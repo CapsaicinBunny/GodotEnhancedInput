@@ -7,7 +7,7 @@ namespace GodotEnhancedInput;
 /// One physical or virtual input that can drive a game action: a key, a key composite, a mouse
 /// button or the mouse itself, a joypad button, axis or stick, a Godot InputMap action, or a named
 /// virtual control. A source only describes what to read; it holds no runtime state, so one
-/// resource can be shared by many bindings and players.
+/// resource can be shared by many bindings and users.
 /// </summary>
 [Tool]
 [Icon("res://addons/godot_enhanced_input/Icons/InputSource.svg")]
@@ -122,7 +122,7 @@ public partial class InputSource : Resource
     /// <summary>The stick for <see cref="SourceKind.JoyStick"/>.</summary>
     [Export] public JoyStickSide JoyStick { get; set; } = JoyStickSide.Left;
 
-    /// <summary>Joypad device index, or −1 for any joypad the player owns.</summary>
+    /// <summary>Joypad device index, or −1 for any joypad the user owns.</summary>
     [Export(PropertyHint.Range, "-1,15,1")] public int Device { get; set; } = SourceKey.AnyDevice;
 
     /// <summary>The InputMap action name for <see cref="SourceKind.InputMapAction"/>.</summary>
@@ -188,7 +188,7 @@ public partial class InputSource : Resource
     private static IEnumerable<InputSource> PartsOf(InputSource source) => source._kind == SourceKind.Composite ? source.Parts : null;
 
     /// <summary>
-    /// How deep composites inside composites are followed: players read parts down to this many composites. Deeper parts
+    /// How deep composites inside composites are followed: users read parts down to this many composites. Deeper parts
     /// are left out, so a source nesting deeper (<see cref="CompositeDepth"/>) is invalid: the validator reports it and
     /// saving refuses it.
     /// </summary>
@@ -239,7 +239,7 @@ public partial class InputSource : Resource
     /// <summary>
     /// When this source holds a composite that contains itself through its parts (directly or deeper): the way there,
     /// from this source to the repeated one; null when there is none. Found by identity, so a part shared by two
-    /// composites is not a cycle. Such a source is invalid: players read nothing from it, and the validator reports it
+    /// composites is not a cycle. Such a source is invalid: users read nothing from it, and the validator reports it
     /// (<c>source-cycle</c>).
     /// </summary>
     [ApiTier(ApiTier.Tooling)]
@@ -291,7 +291,7 @@ public partial class InputSource : Resource
     /// <summary>The mouse position in viewport pixels.</summary>
     public static InputSource ForMousePosition() => new() { Kind = SourceKind.MousePosition };
 
-    /// <summary>A joypad button (any pad the player uses, or one).</summary>
+    /// <summary>A joypad button (any pad the user uses, or one).</summary>
     public static InputSource ForJoyButton(JoyButton button, int device = SourceKey.AnyDevice)
         => new() { Kind = SourceKind.JoyButton, JoyButton = button, Device = device };
 
@@ -453,7 +453,7 @@ public partial class InputSource : Resource
     //  Reading
     // ------------------------------------------------------------------
 
-    /// <summary>Reads this source's value through a reader (normally the player's masked raw state).</summary>
+    /// <summary>Reads this source's value through a reader (normally the user's masked raw state).</summary>
     private static Vector4 V4(float x, float y, float z) => new(x, y, z, 0f);
 
     /// <summary>Reads the source's value (up to four components) through a reader.</summary>
@@ -699,7 +699,7 @@ public partial class InputSource : Resource
     }
 
     /// <summary>
-    /// The parts a player can rebind one by one: the keys of a key composite (negative, positive / up,
+    /// The parts a user can rebind one by one: the keys of a key composite (negative, positive / up,
     /// down, left, right), or the parts of a composite. A plain source has itself as its only part.
     /// </summary>
     public System.Collections.Generic.List<InputSource> GetParts()

@@ -14,7 +14,7 @@ public enum InputLoop
 }
 
 /// <summary>
-/// One update loop's view of a user's input (api-proposal.md §2.5): <see cref="InputUser.Process"/> and
+/// One update loop's view of a user's input: <see cref="InputUser.Process"/> and
 /// <see cref="InputUser.Physics"/>. A reusable live view of the <b>latest publication</b> of its loop: holding it does
 /// not freeze it. It shows what happened between two publications: edges and events that happened at least once
 /// (<see cref="WasPressed"/> and the others), their counts and order (<see cref="GetState"/>), and the values as they
@@ -102,7 +102,7 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
     /// <summary>The action's value at the publication (the zero value of its kind when there is none).</summary>
     public ActionValue Read(EnhancedInputAction action) => Facts(action).Value;
 
-    /// <summary>The action's value at the publication, converted (api-proposal.md §2.4; see <see cref="InputUser.Read{T}"/>).</summary>
+    /// <summary>The action's value at the publication, converted.</summary>
     public T Read<T>(EnhancedInputAction action) => FactReads.Read<T>(action, Facts(action));
 
     /// <summary>Like <see cref="Read{T}"/>, but false instead of an exception, and false when there is no usable value.</summary>
@@ -160,11 +160,11 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// Input buffering as this frame saw it: whether the action became triggered within <paramref name="seconds"/> of
+    /// Input buffering as this frame saw it: whether the action became triggered within <paramref name="withinSeconds"/> of
     /// input time before the publication (or was triggered at it), and that activation has not been consumed. The
     /// consumption is the user's, shared with <see cref="InputUser.TryConsumeBufferedTrigger"/> and the other loop's frame.
     /// </summary>
-    public bool HasBufferedTrigger(EnhancedInputAction action, double seconds) => Buffered(action, seconds, out _, out _);
+    public bool HasBufferedTrigger(EnhancedInputAction action, double withinSeconds = 0.0) => Buffered(action, withinSeconds, out _, out _);
 
     /// <summary>
     /// Input buffering, once per activation, as this frame saw it: true when <see cref="HasBufferedTrigger"/>, and that
@@ -226,7 +226,7 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
     public bool was_canceled(Variant action) => ScriptActionReads.WasCanceled(this, action);
 
     /// <summary>GDScript: input buffering as of the publication (<see cref="HasBufferedTrigger"/>).</summary>
-    public bool has_buffered_trigger(Variant action, double seconds) => ScriptActionReads.HasBufferedTrigger(this, action, seconds);
+    public bool has_buffered_trigger(Variant action, double within_seconds) => ScriptActionReads.HasBufferedTrigger(this, action, within_seconds);
 
     /// <summary>GDScript: input buffering, once per activation, as of the publication (<see cref="TryConsumeBufferedTrigger"/>).</summary>
     public bool try_consume_buffered_trigger(Variant action, double within_seconds) => ScriptActionReads.TryConsumeBufferedTrigger(this, action, within_seconds);
@@ -300,7 +300,7 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
     /// <summary>GDScript: the whole value at the publication, as a Dictionary.</summary>
     public Godot.Collections.Dictionary read(Variant action) => ScriptActionReads.Value(this, action);
 
-    /// <summary>GDScript: the user this frame reads (null for a player's frame).</summary>
+    /// <summary>GDScript: the user this frame reads (null for a user's frame).</summary>
     public InputUser get_user() => User;
 
     /// <summary>GDScript: the loop (0 physics, 1 process).</summary>
@@ -397,13 +397,13 @@ internal sealed class FrameData
 
     public ulong Epoch { get; private set; }
 
-    /// <summary>The player's tick count at the publication.</summary>
+    /// <summary>The user's tick count at the publication.</summary>
     public ulong Tick { get; set; }
 
-    /// <summary>The player's latest tick delta at the publication.</summary>
+    /// <summary>The user's latest tick delta at the publication.</summary>
     public double Delta { get; set; }
 
-    /// <summary>The player's input time at the publication (input buffering measures windows from it).</summary>
+    /// <summary>The user's input time at the publication (input buffering measures windows from it).</summary>
     public double InputTime { get; set; } = double.NegativeInfinity;
 
     // The facts of actions whose state the runtime retired (#27), taken once when they retired: a retired state is idle
@@ -516,7 +516,7 @@ internal sealed class FrameData
     /// </summary>
     internal const int MaxPendingEvents = 256;
 
-    /// <summary>A view made after a tick starts with that tick, so its first read is not empty (players only).</summary>
+    /// <summary>A view made after a tick starts with that tick, so its first read is not empty (users only).</summary>
     public void Seed(EnhancedInputAction action, ActionState state, ulong tick, InputPlayer runtime)
     {
         Collect(action, state, tick);

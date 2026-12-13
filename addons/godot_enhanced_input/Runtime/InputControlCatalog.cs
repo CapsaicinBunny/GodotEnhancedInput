@@ -13,7 +13,7 @@ public sealed class InputControlEntry
 {
     /// <summary>Describes an entry.</summary>
     public InputControlEntry(string group, string label, string path, ActionValueKind kind, string keywords = "", string parent = "",
-        ControllerTypes controllers = ControllerTypes.None)
+        ControllerFamilies controllers = ControllerFamilies.None)
     {
         Controllers = controllers;
         Group = group;
@@ -34,7 +34,7 @@ public sealed class InputControlEntry
     /// The controllers a mapping chosen from it works on (<see cref="ActionBinding.Controllers"/>): a family's pads for the
     /// entries under a make ("PlayStation/DualSense"), none (any controller) for the rest.
     /// </summary>
-    public ControllerTypes Controllers { get; }
+    public ControllerFamilies Controllers { get; }
 
     /// <summary>Where it sits: a device, then a slash and a section ("Keyboard/Letters").</summary>
     public string Group { get; }
@@ -175,33 +175,33 @@ public static class InputControlCatalog
 
     // The makes listed after Gamepad: each its newest controller's controls, named its way, for every controller of the make.
     // Back and Start keep their older names in the label where they differ; the extras say which model has them.
-    private static readonly (string Top, ControllerTypes Set, JoypadStyle Style, string Older, string Back, string Start, bool Touchpad,
+    private static readonly (string Top, ControllerFamilies Set, JoypadStyle Style, string Older, string Back, string Start, bool Touchpad,
         (JoyButton Button, string Name)[] Extras)[] ControllerSections =
     {
-        ("Gamepad/Xbox", ControllerTypeSets.Xbox, JoypadStyle.Xbox, "xbox series x s one 360 elite", "View / Back", "Menu / Start", false,
+        ("Gamepad/Xbox", ControllerBrands.Xbox, JoypadStyle.Xbox, "xbox series x s one 360 elite", "View / Back", "Menu / Start", false,
             new[] { (JoyButton.Misc1, "Share (Series X|S)"), (JoyButton.Paddle1, "P1 (Elite)"), (JoyButton.Paddle3, "P2 (Elite)"),
                 (JoyButton.Paddle2, "P3 (Elite)"), (JoyButton.Paddle4, "P4 (Elite)") }),
-        ("Gamepad/PlayStation", ControllerTypeSets.PlayStation, JoypadStyle.PlayStation, "dualsense dualshock ps5 ps4 ps3 edge sony", "Create / Share", "Options", true,
+        ("Gamepad/PlayStation", ControllerBrands.PlayStation, JoypadStyle.PlayStation, "dualsense dualshock ps5 ps4 ps3 edge sony", "Create / Share", "Options", true,
             new[] { (JoyButton.Misc1, "Mute"), (JoyButton.Paddle1, "Right Back Button (Edge)"), (JoyButton.Paddle2, "Left Back Button (Edge)") }),
-        ("Gamepad/Nintendo Switch", ControllerTypeSets.Nintendo, JoypadStyle.Nintendo, "switch 2 pro joy-con joycon nintendo", null, null, false,
+        ("Gamepad/Nintendo Switch", ControllerBrands.Nintendo, JoypadStyle.Nintendo, "switch 2 pro joy-con joycon nintendo", null, null, false,
             new[] { (JoyButton.Misc1, "Capture"), (JoyButton.Misc2, "C (Switch 2)"), (JoyButton.Paddle1, "GR (Switch 2 Pro)"), (JoyButton.Paddle2, "GL (Switch 2 Pro)") }),
-        ("Gamepad/Steam Deck", ControllerTypes.SteamDeck, JoypadStyle.SteamDeck, "steam deck valve handheld", null, null, false,
+        ("Gamepad/Steam Deck", ControllerFamilies.SteamDeck, JoypadStyle.SteamDeck, "steam deck valve handheld", null, null, false,
             new[] { (JoyButton.Misc1, "Quick Access"), (JoyButton.Paddle2, "L4"), (JoyButton.Paddle4, "L5"), (JoyButton.Paddle1, "R4"), (JoyButton.Paddle3, "R5") }),
     };
 
     // The VR controllers listed under XR, each with its controls by the names of Godot's default OpenXR action map.
     private const ActionValueKind Button = ActionValueKind.Digital, Analog = ActionValueKind.Axis1D, Vector = ActionValueKind.Axis2D;
 
-    private static readonly (string Group, ControllerTypes Set, string Words, (string Control, string Label, ActionValueKind Kind)[] Controls)[] XRSections =
+    private static readonly (string Group, ControllerFamilies Set, string Words, (string Control, string Label, ActionValueKind Kind)[] Controls)[] XRSections =
     {
-        ("XR/Meta Quest", ControllerTypes.MetaTouch, "meta quest oculus touch", new[]
+        ("XR/Meta Quest", ControllerFamilies.MetaTouch, "meta quest oculus touch", new[]
         {
             ("trigger", "Trigger", Analog), ("trigger_touch", "Trigger Touch", Button), ("grip", "Grip", Analog),
             ("primary", "Thumbstick", Vector), ("primary_click", "Thumbstick Press", Button), ("primary_touch", "Thumbstick Touch", Button),
             ("ax_button", "A / X", Button), ("ax_touch", "A / X Touch", Button), ("by_button", "B / Y", Button), ("by_touch", "B / Y Touch", Button),
             ("menu_button", "Menu", Button),
         }),
-        ("XR/Valve Index", ControllerTypes.ValveIndex, "valve index knuckles", new[]
+        ("XR/Valve Index", ControllerFamilies.ValveIndex, "valve index knuckles", new[]
         {
             ("trigger", "Trigger", Analog), ("trigger_click", "Trigger Click", Button), ("trigger_touch", "Trigger Touch", Button),
             ("grip", "Grip", Analog), ("grip_force", "Grip Force", Analog),
@@ -209,13 +209,13 @@ public static class InputControlCatalog
             ("secondary", "Trackpad", Vector), ("secondary_click", "Trackpad Press", Button), ("secondary_touch", "Trackpad Touch", Button),
             ("ax_button", "A", Button), ("ax_touch", "A Touch", Button), ("by_button", "B", Button), ("by_touch", "B Touch", Button),
         }),
-        ("XR/Vive", ControllerTypes.ViveController, "htc vive wand", new[]
+        ("XR/Vive", ControllerFamilies.ViveController, "htc vive wand", new[]
         {
             ("trigger", "Trigger", Analog), ("trigger_click", "Trigger Click", Button), ("grip_click", "Grip", Button),
             ("primary", "Trackpad", Vector), ("primary_click", "Trackpad Press", Button), ("primary_touch", "Trackpad Touch", Button),
             ("menu_button", "Menu", Button),
         }),
-        ("XR/Windows Mixed Reality", ControllerTypes.MixedReality, "wmr windows mixed reality motion", new[]
+        ("XR/Windows Mixed Reality", ControllerFamilies.MixedReality, "wmr windows mixed reality motion", new[]
         {
             ("trigger", "Trigger", Analog), ("grip_click", "Grip", Button),
             ("primary", "Thumbstick", Vector), ("primary_click", "Thumbstick Press", Button),
@@ -388,7 +388,7 @@ public static class InputControlCatalog
         // that make's pads, so another make can put a different action on the same button.
         foreach (var section in ControllerSections) AddController(section);
 
-        void AddController((string Top, ControllerTypes Set, JoypadStyle Style, string Older, string Back, string Start, bool Touchpad,
+        void AddController((string Top, ControllerFamilies Set, JoypadStyle Style, string Older, string Back, string Start, bool Touchpad,
             (JoyButton Button, string Name)[] Extras) section)
         {
             var (group, set, style, older, _, _, _, _) = section;

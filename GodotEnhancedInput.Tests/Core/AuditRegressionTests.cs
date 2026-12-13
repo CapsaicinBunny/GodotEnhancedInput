@@ -102,7 +102,7 @@ public class AuditRegressionTests
     [Fact]
     public void SourcePath_DeviceIndexTooBig_IsAFormatError()
     {
-        InputSourcePath.TryParse("pad99999999999:a").Should().BeNull();
+        InputSourcePath.ParseOrNull("pad99999999999:a").Should().BeNull();
         FluentActions.Invoking(() => InputSourcePath.Parse("pad99999999999:a")).Should().Throw<System.FormatException>();
         InputSourcePath.Parse("pad1:a").Device.Should().Be(1);
     }
@@ -406,7 +406,7 @@ public class AuditRegressionTests
     public void Validator_ReportsASetVariableEffect_WithANonFiniteValue()
     {
         var action = Make.Action("a");
-        action.Events.Add(new ActionEvent { Kind = SequenceEventKind.SetVariable, Variable = "speed", Value = float.NaN, When = ActionEventMoment.Triggered });
+        action.Events.Add(new ActionEventEffect { Kind = SequenceEventKind.SetVariable, Variable = "speed", Value = float.NaN, When = ActionEventMoment.Triggered });
         BindingValidator.Validate(new[] { Make.Context("C", Make.Bind(action, Key.A)) })
             .Should().Contain(i => i.Rule == IssueRules.SettingOutOfRange && i.Action == action);
 

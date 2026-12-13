@@ -18,8 +18,8 @@ internal static class ActionConditions
     }
 
     /// <summary>
-    /// The player to read <paramref name="action"/> from, with the action evaluated first at this step if needed; null
-    /// (the condition does not hold) without an action or a player.
+    /// The user to read <paramref name="action"/> from, with the action evaluated first at this step if needed; null
+    /// (the condition does not hold) without an action or a user.
     /// </summary>
     public static InputPlayer Evaluated(in ConditionContext context, EnhancedInputAction action)
     {

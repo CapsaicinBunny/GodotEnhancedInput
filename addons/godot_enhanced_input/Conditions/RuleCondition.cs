@@ -13,11 +13,11 @@ namespace GodotEnhancedInput;
 /// <para>A rule that does not parse never holds (the validator reports it). Rules are parsed once, but each step runs
 /// Godot's expression interpreter, which is slower than the other conditions and allocates a little: prefer those
 /// for conditions checked on many bindings.</para>
-/// <para>Actions are named by literal strings (<c>held("aim")</c>), so the player can evaluate the actions a rule reads
+/// <para>Actions are named by literal strings (<c>held("aim")</c>), so the user can evaluate the actions a rule reads
 /// before it. A name built while the rule runs (<c>held("a" + x)</c>) reads nothing, and the validator says so.</para>
 /// <para>Asking a rule is re-entrant: a rule reads another action, whose trigger may ask the same (shared) rule for
 /// that action before the first answer is in. Each nesting level has its own parsed expression and scope, made once
-/// and kept, so no level overwrites another's player.</para>
+/// and kept, so no level overwrites another's.</para>
 /// </summary>
 [Tool]
 [BuiltInStage]

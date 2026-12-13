@@ -92,18 +92,18 @@ public partial class ActionBinding : Resource
 
     /// <summary>
     /// Binding groups this binding belongs to ("keyboard_mouse", "gamepad", "touch", "left_handed"…).
-    /// When the player has an active <see cref="InputControlScheme"/>, a binding with groups is evaluated only if
+    /// When the user has an active <see cref="InputControlScheme"/>, a binding with groups is evaluated only if
     /// the scheme turns one of them on. Empty: always evaluated.
     /// </summary>
     [Export] public string[] Groups { get; set; } = System.Array.Empty<string>();
 
     /// <summary>
-    /// The kinds of controller this mapping works on (<see cref="ControllerTypeSets.PlayStation"/>, a DualSense only…):
+    /// The kinds of controller this mapping works on (<see cref="ControllerBrands.PlayStation"/>, a DualSense only…):
     /// its joypad input is read only from pads of those types, so an Xbox mapping and a PlayStation mapping can put
     /// different actions on the same button. Its prompts are listed only for those pads, and a capture for it takes
     /// only their input. Keys, mouse, touch and other devices are not affected. None (the default): any controller.
     /// </summary>
-    [Export] public ControllerTypes Controllers { get; set; } = ControllerTypes.None;
+    [Export] public ControllerFamilies Controllers { get; set; } = ControllerFamilies.None;
 
     /// <summary>
     /// The glyph shown for this binding instead of the one its source would get (presentation only: input is
@@ -193,7 +193,7 @@ public partial class ActionBinding : Resource
     }
 
     /// <summary>
-    /// Makes the binding rebindable: a player's profile can replace its source under this id. Bindings
+    /// Makes the binding rebindable: a user's profile can replace its source under this id. Bindings
     /// in different contexts that share an id are rebound together. Empty: the binding is fixed.
     /// </summary>
     [ExportGroup("Rebinding")]

@@ -20,7 +20,7 @@ namespace GodotEnhancedInput;
 public abstract class InputBackend
 {
     /// <summary>The system this backend is attached to (set by <see cref="EnhancedInput.AddBackend"/>).</summary>
-    public EnhancedInput System { get; internal set; }
+    public EnhancedInput Host { get; internal set; }
 
     /// <summary>A short name for logs and debug views.</summary>
     public abstract string Name { get; }
@@ -35,7 +35,7 @@ public abstract class InputBackend
     /// </summary>
     public virtual void Detached() { }
 
-    /// <summary>Called every tick before the players are evaluated: read the hardware and write control values.</summary>
+    /// <summary>Called every tick before the users are evaluated: read the hardware and write control values.</summary>
     public virtual void Poll(double delta) { }
 
     // Work handed over by the backend's own threads. Posting is open only while the backend is attached, and the lock
@@ -195,7 +195,7 @@ public abstract class InputBackend
         {
             while (_running.TryDequeue(out var entry))
             {
-                if (System == null || attachment == null || !attachment.IsActive) break;   // removed by a posted action
+                if (Host == null || attachment == null || !attachment.IsActive) break;   // removed by a posted action
                 try { entry.Write(); }
                 catch (Exception e) { GD.PushError($"[GodotEnhancedInput] backend {Name}: a posted action failed: {e}"); }
             }
@@ -225,9 +225,9 @@ public abstract class InputBackend
     internal void DropPosted() => EndAttachment();
 
     /// <summary>
-    /// Offered every input event the system receives, before the players see it (once per event): a backend whose
+    /// Offered every input event the system receives, before the users see it (once per event): a backend whose
     /// hardware Godot reports as events (MIDI) writes its controls here. True when the event was this backend's, so the
-    /// players do not get it.
+    /// users do not get it.
     /// </summary>
     public virtual bool HandleEvent(InputEvent @event) => false;
 
@@ -260,7 +260,7 @@ public abstract class InputBackend
     /// runtime index (<see cref="InputDeviceInfo.Index"/>), and this backend keeps using its own.
     /// </summary>
     protected InputDeviceInfo AddDevice(string deviceType, int index, string name, string guid = null)
-        => System?.RegisterCustomDevice(this, deviceType, index, name, guid, null);
+        => Host?.RegisterCustomDevice(this, deviceType, index, name, guid, null);
 
     /// <summary>
     /// Registers (or re-connects) a device of this backend with what it has (see <see cref="SetDeviceFeatures"/>), so
@@ -268,7 +268,7 @@ public abstract class InputBackend
     /// from the start. Otherwise as <see cref="AddDevice(string, int, string, string)"/>.
     /// </summary>
     protected InputDeviceInfo AddDevice(string deviceType, int index, string name, string guid, ControllerFeatures features)
-        => System?.RegisterCustomDevice(this, deviceType, index, name, guid, features);
+        => Host?.RegisterCustomDevice(this, deviceType, index, name, guid, features);
 
     /// <summary>
     /// Says what one of this backend's devices has: <see cref="ControllerFeatures.Rumble"/> (or trigger or HD rumble),
@@ -280,10 +280,10 @@ public abstract class InputBackend
     /// call this for a device whose features change once connected (no event says so).
     /// </summary>
     protected void SetDeviceFeatures(string deviceType, int index, ControllerFeatures features)
-        => System?.SetCustomDeviceFeatures(this, deviceType, index, features);
+        => Host?.SetCustomDeviceFeatures(this, deviceType, index, features);
 
     /// <summary>Marks a device as disconnected and releases its controls.</summary>
-    protected void RemoveDevice(string deviceType, int index) => System?.UnregisterCustomDevice(this, deviceType, index);
+    protected void RemoveDevice(string deviceType, int index) => Host?.UnregisterCustomDevice(this, deviceType, index);
 
     /// <summary>Writes a control value (buttons 0/1, axes, vectors, positions).</summary>
     protected void SetControl(string deviceType, int index, string control, Vector3 value)
@@ -295,7 +295,7 @@ public abstract class InputBackend
 
     /// <summary>Sets a control of one of this backend's devices (up to four components).</summary>
     protected void SetControl(string deviceType, int index, string control, Vector4 value)
-        => System?.SetDeviceControl(this, deviceType, index, control, value, tracked: false);
+        => Host?.SetDeviceControl(this, deviceType, index, control, value, tracked: false);
 
     /// <summary>
     /// Sets a control with the moment the hardware reported the change: <paramref name="timestampUsec"/> in
@@ -305,7 +305,7 @@ public abstract class InputBackend
     /// before the tick's start counts as its start; 0 is the same as no timestamp.
     /// </summary>
     protected void SetControl(string deviceType, int index, string control, Vector4 value, ulong timestampUsec)
-        => System?.SetDeviceControl(this, deviceType, index, control, value, tracked: false, timestampUsec);
+        => Host?.SetDeviceControl(this, deviceType, index, control, value, tracked: false, timestampUsec);
 
     /// <inheritdoc cref="SetControl(string, int, string, Vector4, ulong)"/>
     protected void SetControl(string deviceType, int index, string control, float value, ulong timestampUsec)
@@ -317,7 +317,7 @@ public abstract class InputBackend
     /// <see cref="ClearControl"/> when tracking is lost.
     /// </summary>
     protected void SetTrackedControl(string deviceType, int index, string control, Vector4 value)
-        => System?.SetDeviceControl(this, deviceType, index, control, value, tracked: true);
+        => Host?.SetDeviceControl(this, deviceType, index, control, value, tracked: true);
 
     /// <inheritdoc cref="SetTrackedControl(string, int, string, Vector4)"/>
     protected void SetTrackedControl(string deviceType, int index, string control, Vector3 value)
@@ -329,7 +329,7 @@ public abstract class InputBackend
 
     /// <summary>A control has no value any more (tracking lost): actions reading it end canceled with <see cref="InputEndReason.TrackingLost"/>.</summary>
     protected void ClearControl(string deviceType, int index, string control)
-        => System?.ClearDeviceControl(this, deviceType, index, control);
+        => Host?.ClearDeviceControl(this, deviceType, index, control);
 
     /// <summary>
     /// Commits a whole pose of one of this backend's devices at once: "&lt;pose&gt;/position", "/orientation"
@@ -338,11 +338,11 @@ public abstract class InputBackend
     /// <see cref="ActionValueKind.Pose3D"/> reading knows its fields belong together. Untracked parts are cleared.
     /// </summary>
     protected void SetPose(string deviceType, int index, string poseName, in InputPose pose)
-        => System?.SetDevicePose(this, deviceType, index, poseName, pose);
+        => Host?.SetDevicePose(this, deviceType, index, poseName, pose);
 
     /// <summary>A pose lost tracking: every part is cleared at once (actions reading it end canceled with <see cref="InputEndReason.TrackingLost"/>).</summary>
     protected void ClearPose(string deviceType, int index, string poseName)
-        => System?.SetDevicePose(this, deviceType, index, poseName, default);
+        => Host?.SetDevicePose(this, deviceType, index, poseName, default);
 
     /// <summary>
     /// Commits a whole skeleton (a hand, a body) of one of this backend's devices as one sample: the control
@@ -351,22 +351,22 @@ public abstract class InputBackend
     /// skeleton clears it.
     /// </summary>
     protected void SetSkeleton(string deviceType, int index, string name, InputSkeleton skeleton)
-        => System?.SetDeviceSkeleton(this, deviceType, index, name, skeleton);
+        => Host?.SetDeviceSkeleton(this, deviceType, index, name, skeleton);
 
     /// <summary>A skeleton lost tracking: actions reading it end canceled with <see cref="InputEndReason.TrackingLost"/>.</summary>
     protected void ClearSkeleton(string deviceType, int index, string name)
-        => System?.SetDeviceSkeleton(this, deviceType, index, name, null);
+        => Host?.SetDeviceSkeleton(this, deviceType, index, name, null);
 
     /// <summary>
     /// Commits a custom value (<see cref="ActionValue.FromCustom"/>: its record, four numeric lanes, its flags) of a
     /// control of one of this backend's devices as one sample. A value without <see cref="ActionValueFlags.Present"/> clears it.
     /// </summary>
     protected void SetCustom(string deviceType, int index, string control, in ActionValue sample)
-        => System?.SetDeviceCustom(this, deviceType, index, control, sample);
+        => Host?.SetDeviceCustom(this, deviceType, index, control, sample);
 
     /// <summary>A custom control has no reading any more.</summary>
     protected void ClearCustom(string deviceType, int index, string control)
-        => System?.SetDeviceCustom(this, deviceType, index, control, default);
+        => Host?.SetDeviceCustom(this, deviceType, index, control, default);
 
     /// <summary>Writes a scalar control value.</summary>
     protected void SetControl(string deviceType, int index, string control, float value)

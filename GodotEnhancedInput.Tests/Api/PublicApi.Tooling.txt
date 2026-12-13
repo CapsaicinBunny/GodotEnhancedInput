@@ -71,7 +71,7 @@ class GodotEnhancedInput.AxisHistoryPlot : Godot.Control
   public void SetRest(int channel, float? value)
 static class GodotEnhancedInput.BindingEditing
   public static Godot.Resource Create(string name)
-  public static GodotEnhancedInput.InputDeviceKind DeviceKindOf(GodotEnhancedInput.InputSource source)
+  public static GodotEnhancedInput.DeviceKind DeviceKindOf(GodotEnhancedInput.InputSource source)
   public static GodotEnhancedInput.InputModifier CreateModifier(string name)
   public static GodotEnhancedInput.InputSource KeepSettings(GodotEnhancedInput.InputSource parsed, GodotEnhancedInput.InputSource previous)
   public static GodotEnhancedInput.InputSource TryParsePath(string text, out string error)
@@ -382,8 +382,8 @@ sealed class GodotEnhancedInput.DeviceReportEntry
   public GodotEnhancedInput.ControllerFamily Family { get; set; }
   public GodotEnhancedInput.ControllerFeatures Features { get; set; }
   public GodotEnhancedInput.ControllerFeatures HardwareFeatures { get; set; }
+  public GodotEnhancedInput.DeviceKind Kind { get; set; }
   public GodotEnhancedInput.DeviceRole Role { get; set; }
-  public GodotEnhancedInput.InputDeviceKind Kind { get; set; }
   public GodotEnhancedInput.InputDeviceLayout Layout { get; set; }
   public GodotEnhancedInput.JoypadStyle Style { get; set; }
   public System.Collections.Generic.List<string> Users { get; }
@@ -622,9 +622,9 @@ static class GodotEnhancedInput.InputControlCatalog
   public static System.Collections.Generic.IReadOnlyDictionary<string, System.ValueTuple<string, string>> GroupNotes { get; }
   public static System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputControlEntry> Entries { get; }
 sealed class GodotEnhancedInput.InputControlEntry
-  public .ctor(string group, string label, string path, GodotEnhancedInput.ActionValueKind kind, string keywords = "", string parent = "", GodotEnhancedInput.ControllerTypes controllers = 0)
+  public .ctor(string group, string label, string path, GodotEnhancedInput.ActionValueKind kind, string keywords = "", string parent = "", GodotEnhancedInput.ControllerFamilies controllers = 0)
   public GodotEnhancedInput.ActionValueKind Kind { get; }
-  public GodotEnhancedInput.ControllerTypes Controllers { get; }
+  public GodotEnhancedInput.ControllerFamilies Controllers { get; }
   public GodotEnhancedInput.InputSource CreateSource()
   public bool CanBePart { get; }
   public bool IsSingle { get; }
@@ -1151,7 +1151,7 @@ class GodotEnhancedInput.TypeListPicker : Godot.PopupPanel
   public void OpenAt(Godot.Vector2 screenPosition, Godot.Window window, string title, System.Collections.Generic.IReadOnlyList<System.Type> types, System.Collections.Generic.IReadOnlyList<string> categories, Godot.Color colour, System.Action<System.Type> picked, System.Func<System.Type, string> categoryOf = null)
 sealed class GodotEnhancedInput.UserReportEntry
   public .ctor()
-  public GodotEnhancedInput.InputDeviceKind LastDeviceKind { get; set; }
+  public GodotEnhancedInput.DeviceKind LastDeviceKind { get; set; }
   public System.Collections.Generic.List<System.ValueTuple<string, int>> Contexts { get; }
   public System.Collections.Generic.List<string> Devices { get; }
   public string Id { get; set; }

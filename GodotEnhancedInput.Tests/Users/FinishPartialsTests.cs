@@ -92,7 +92,7 @@ public sealed class FinishPartialsTests
             user.Inject(jump, true);
             host.Tick(Rig.Dt);
             host.PublishFrames(InputLoop.Physics);
-            user.Physics.TryConsumeBufferedTrigger(jump).Should().BeTrue("triggered at the publication: no window needed");
+            user.Physics.TryConsumeBufferedTrigger(jump, 0).Should().BeTrue("triggered at the publication: no window needed");
             user.Close();
             user.Physics.TryConsumeBufferedTrigger(jump, 1.0).Should().BeFalse("a closed user consumes nothing");
         }

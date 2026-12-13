@@ -4,7 +4,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// One hold on an active context (api-proposal.md §2.3), made by <see cref="InputUser.PushContext(EnhancedInputMappingContext, int?, ContextOptions?)"/>.
+/// One hold on an active context, made by <see cref="InputUser.PushContext(EnhancedInputMappingContext, int?, ContextOptions?)"/>.
 /// The context stays active until every hold on it is released. <see cref="Release"/> releases this hold, once;
 /// releasing it again, or after the context was removed another way, does nothing. Disposing it in C# releases it too,
 /// so <c>using</c> works. Dropping it does not release it: a context pushed for the user's whole life can ignore its
@@ -106,7 +106,7 @@ public sealed partial class ContextHandle : RefCounted
     /// <summary>GDScript: what this hold asked for and did not get (<see cref="Conflict"/>), as <see cref="ContextConflict"/> flags.</summary>
     public int get_conflict() => (int)Conflict;
 
-    /// <summary>GDScript: the user (null for a player's handle).</summary>
+    /// <summary>GDScript: the user (null for a user's handle).</summary>
     public InputUser get_user() => User;
 
     public override string ToString()

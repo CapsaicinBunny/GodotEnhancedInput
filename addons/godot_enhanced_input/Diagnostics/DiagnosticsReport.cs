@@ -17,7 +17,7 @@ public sealed class DeviceReportEntry
     /// <summary>A name for menus.</summary>
     public string DisplayName { get; set; } = string.Empty;
     /// <summary>The device family.</summary>
-    public InputDeviceKind Kind { get; set; }
+    public DeviceKind Kind { get; set; }
     /// <summary>What the device is.</summary>
     public DeviceRole Role { get; set; }
     /// <summary>The current index (−1 for keyboard, touch, pen).</summary>
@@ -68,7 +68,7 @@ public sealed class UserReportEntry
     /// <summary>The active control scheme, if any.</summary>
     public string Mode { get; set; } = string.Empty;
     /// <summary>The kind of device used last.</summary>
-    public InputDeviceKind LastDeviceKind { get; set; }
+    public DeviceKind LastDeviceKind { get; set; }
     /// <summary>The ids of the devices its route gives it.</summary>
     public List<string> Devices { get; } = new();
 }
@@ -153,7 +153,7 @@ public sealed class DiagnosticsReport
 
     /// <summary>Adds the keyboard and mouse.</summary>
     public void AddKeyboardMouse()
-        => Devices.Add(new DeviceReportEntry { Id = "keyboard_mouse", Name = "Keyboard and mouse", DisplayName = "Keyboard and mouse", Kind = InputDeviceKind.KeyboardMouse, Role = DeviceRole.KeyboardMouse, Layout = InputDeviceLayout.KeyboardMouse });
+        => Devices.Add(new DeviceReportEntry { Id = "keyboard_mouse", Name = "Keyboard and mouse", DisplayName = "Keyboard and mouse", Kind = DeviceKind.KeyboardMouse, Role = DeviceRole.KeyboardMouse, Layout = InputDeviceLayout.KeyboardMouse });
 
     /// <summary>An entry for a joypad Godot reports, read straight from <c>Input</c> (no system needed).</summary>
     public static DeviceReportEntry JoypadEntry(int device, bool includeSerials = false)
@@ -168,7 +168,7 @@ public sealed class DiagnosticsReport
             Id = $"joypad:{guid}",
             Name = name,
             DisplayName = family is ControllerFamily.Unknown or ControllerFamily.Generic ? name : ControllerDetection.DisplayName(family),
-            Kind = InputDeviceKind.Joypad,
+            Kind = DeviceKind.Joypad,
             Role = InputDeviceInfo.GuessJoypadRole(name),
             Index = device,
             Family = family,
@@ -257,7 +257,7 @@ public sealed class DiagnosticsReport
         foreach (var d in Devices)
         {
             text.AppendLine($"  {d.DisplayName}  [{d.Kind}, {d.Role}{(d.Connected ? "" : ", disconnected")}]  id {d.Id}");
-            if (d.Kind == InputDeviceKind.Joypad)
+            if (d.Kind == DeviceKind.Joypad)
             {
                 text.AppendLine(string.Create(CultureInfo.InvariantCulture, $"    name \"{d.Name}\"  index {d.Index}  family {d.Family} ({d.Style} prompts)  USB {d.VendorId:X4}:{d.ProductId:X4}"));
                 text.AppendLine($"    GUID {d.Guid}{(string.IsNullOrEmpty(d.Serial) ? "" : "  serial " + d.Serial)}");
@@ -269,7 +269,7 @@ public sealed class DiagnosticsReport
             if (d.Layout != null)
             {
                 text.AppendLine($"    layout: {d.Layout.Name}, {d.Layout.Controls.Count} controls");
-                if (IncludeControls && d.Kind != InputDeviceKind.KeyboardMouse)
+                if (IncludeControls && d.Kind != DeviceKind.KeyboardMouse)
                     foreach (var c in d.Layout.Controls) text.AppendLine($"      {c}");
             }
         }
@@ -329,7 +329,7 @@ public sealed class DiagnosticsReport
             {
                 node["layout"] = d.Layout.Name;
                 node["control_count"] = d.Layout.Controls.Count;
-                if (IncludeControls && d.Kind != InputDeviceKind.KeyboardMouse)
+                if (IncludeControls && d.Kind != DeviceKind.KeyboardMouse)
                 {
                     var controls = new JsonArray();
                     foreach (var c in d.Layout.Controls)

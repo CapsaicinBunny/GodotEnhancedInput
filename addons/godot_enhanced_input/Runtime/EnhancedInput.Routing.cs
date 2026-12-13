@@ -120,7 +120,7 @@ public partial class EnhancedInput
     /// <summary>
     /// The open users a joypad or backend device reaches: the users claiming it explicitly; else the users whose
     /// filter selects it (AnyJoypad, AnyXR, AnyBackendDevice); else, for a joypad, the UnclaimedJoypads users; else the
-    /// users whose filter yields (the Single Player preset's pads).
+    /// users whose filter yields (the Single User preset's pads).
     /// </summary>
     private void DeviceTargets(InputDeviceInfo device, List<UserState> into)
     {
@@ -134,9 +134,9 @@ public partial class EnhancedInput
         if (_recipients.Claims.TryGetValue(device, out var claims)) return claims;
         return device.Kind switch
         {
-            InputDeviceKind.Joypad => _recipients.Joypads.Count > 0 ? _recipients.Joypads
+            DeviceKind.Joypad => _recipients.Joypads.Count > 0 ? _recipients.Joypads
                 : _recipients.UnclaimedJoypads.Count > 0 ? _recipients.UnclaimedJoypads : _recipients.YieldingJoypads,
-            InputDeviceKind.Custom => InputRoute.FilterMatches(DeviceFilter.AnyXR, device)
+            DeviceKind.Custom => InputRoute.FilterMatches(DeviceFilter.AnyXR, device)
                 ? (_recipients.XR.Count > 0 ? _recipients.XR : _recipients.YieldingXR)
                 : (_recipients.OtherBackends.Count > 0 ? _recipients.OtherBackends : _recipients.YieldingOtherBackends),
             _ => NoRouteTargets,
@@ -368,7 +368,7 @@ public partial class EnhancedInput
         var targets = new List<UserState>();
         foreach (var device in _devices)
         {
-            if (!device.IsDeviceConnected || device.Kind is not (InputDeviceKind.Joypad or InputDeviceKind.Custom)) continue;
+            if (!device.IsDeviceConnected || device.Kind is not (DeviceKind.Joypad or DeviceKind.Custom)) continue;
             DeviceTargets(device, targets);
             foreach (var state in targets) Of(state).Add(device);
         }
@@ -437,7 +437,7 @@ public partial class EnhancedInput
             case not null when lost == InputMapClaim:
                 runtime.StopPollingInputMap(reason);
                 break;
-            case InputDeviceInfo { Kind: InputDeviceKind.Joypad } pad:
+            case InputDeviceInfo { Kind: DeviceKind.Joypad } pad:
                 runtime.ReleaseHapticDevice(pad);
                 if (discardQueued) runtime.Raw.DiscardPending(key => key.IsJoypad && key.Device == index);
                 runtime.Raw.ClearDevice(index, reason);
@@ -528,7 +528,7 @@ public partial class EnhancedInput
         var targets = new List<UserState>();
         foreach (var device in _devices)
         {
-            if (!device.IsDeviceConnected || device.Kind is not (InputDeviceKind.Joypad or InputDeviceKind.Custom)) continue;
+            if (!device.IsDeviceConnected || device.Kind is not (DeviceKind.Joypad or DeviceKind.Custom)) continue;
             if (!route.ClaimsDevice(device) && route.Filter == null) continue;
             DeviceTargets(device, targets);
             if (targets.Contains(state)) return true;
@@ -557,7 +557,7 @@ public partial class EnhancedInput
     /// <summary>
     /// Tells a user's runtime which connected pads and backend devices reach it now (claimed or selected), so what the
     /// runtime does per device — haptics, force feedback, sensors, a control scheme's required devices — follows the route, and an
-    /// effect on a device the user lost ends (api-proposal.md §2.3: outputs stop through the world's ownership of the
+    /// effect on a device the user lost ends (outputs stop through the plugin's ownership of the
     /// device). Routing itself does not read these: events reach a user by its route.
     /// </summary>
     private void SyncAllDeviceOwnership()
@@ -579,7 +579,7 @@ public partial class EnhancedInput
         var outputCustoms = new HashSet<string>();
         foreach (var device in _devices)
         {
-            if (device.Kind is not (InputDeviceKind.Joypad or InputDeviceKind.Custom)) continue;
+            if (device.Kind is not (DeviceKind.Joypad or DeviceKind.Custom)) continue;
             if (!device.IsDeviceConnected)
             {
                 if (state.Route.ClaimsDevice(device)) owned.Add(device);   // claimed and missing: still the user's
@@ -589,7 +589,7 @@ public partial class EnhancedInput
             if (!targets.Contains(state)) continue;
             owned.Add(device);
             bool drives = targets[0] == state;
-            if (device.Kind == InputDeviceKind.Joypad)
+            if (device.Kind == DeviceKind.Joypad)
             {
                 pads.Add(device.Index);
                 if (drives) outputPads.Add(device.Index);
@@ -656,7 +656,7 @@ public partial class EnhancedInput
 
     /// <summary>
     /// Keeps a relay in every window an open user claims, other than the host's own window (whose events the host
-    /// receives itself) and the windows attached for players (whose relay already hands their events to users).
+    /// receives itself) and the windows attached for users (whose relay already hands their events to users).
     /// </summary>
     private void SyncUserWindowRelays()
     {

@@ -4,11 +4,11 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// An optional adapter (api-proposal.md §6): one user's input drives one piece of UI. Put it under the
+/// An optional adapter: one user's input drives one piece of UI. Put it under the
 /// <see cref="Control"/> that holds a menu (its <see cref="FocusRoot"/>). While it is active, the user's
 /// <see cref="Navigate"/> moves focus between the root's controls, <see cref="Submit"/> presses the focused one,
 /// <see cref="Cancel"/> raises <see cref="Canceled"/>, and <see cref="Scroll"/> scrolls the nearest
-/// <see cref="ScrollContainer"/>. Only that user's actions count, so two players' menus in split screen never move each
+/// <see cref="ScrollContainer"/>. Only that user's actions count, so two users' menus in split screen never move each
 /// other's focus. With a <see cref="Context"/>, the adapter holds it on the user while active: a context with
 /// <see cref="EnhancedInputMappingContext.BlockLowerPriority"/> keeps gameplay from acting while the menu is open
 /// (<see cref="CreateContext"/> makes one).
@@ -656,8 +656,11 @@ public partial class InputUIAdapter : Node
     //  GDScript
     // ------------------------------------------------------------------
 
-    /// <summary>GDScript: the open user the adapter listens to now, or null.</summary>
-    public InputUser get_user() => TargetUser;
+    /// <summary>GDScript: the user set in code (<see cref="User"/>), or null.</summary>
+    public InputUser get_user() => User;
+
+    /// <summary>GDScript: the open user the node uses now (<see cref="TargetUser"/>: <see cref="User"/>, else the user node's), or null.</summary>
+    public InputUser get_target_user() => TargetUser;
 
     /// <summary>GDScript: sets the user whose input drives the UI (null: the <see cref="UserNode"/>'s).</summary>
     public void set_user(InputUser user) => User = user;

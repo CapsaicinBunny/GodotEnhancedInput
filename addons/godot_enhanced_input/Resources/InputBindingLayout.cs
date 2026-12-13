@@ -42,12 +42,12 @@ public readonly struct ResolvedBinding
     public string[] Groups { get; init; }
 
     /// <summary>The controllers it works on (none: every controller).</summary>
-    public ControllerTypes Controllers { get; init; }
+    public ControllerFamilies Controllers { get; init; }
 
-    /// <summary>The slot players rebind it by (empty: not rebindable).</summary>
+    /// <summary>The slot users rebind it by (empty: not rebindable).</summary>
     public string RebindId { get; init; }
 
-    /// <summary>Whether players can rebind it (it has a rebind id).</summary>
+    /// <summary>Whether users can rebind it (it has a rebind id).</summary>
     public bool IsRebindable => !string.IsNullOrEmpty(RebindId);
 
     /// <summary>The properties the layout itself overrides.</summary>
@@ -108,7 +108,7 @@ public sealed class LayoutIssue
 
 /// <summary>
 /// An alternate binding layout ("Southpaw", "Bumper jumper", an accessibility layout): sparse overrides of the
-/// configuration's bindings, and bindings of its own, that a player switches to with
+/// configuration's bindings, and bindings of its own, that a user switches to with
 /// <see cref="InputUserLayouts.Set(string)"/>. Actions and contexts are shared by every layout; a layout changes
 /// bindings — what they read, their modifiers and triggers (sequences included), whether they are used, their
 /// glyph, binding groups, controllers and rebind slot — and the actions' own settings (their modifiers, triggers,
@@ -148,10 +148,10 @@ public partial class InputBindingLayout : Resource
     /// <summary>What it changes of actions themselves (their own modifiers, triggers, events, accumulation).</summary>
     [Export] public Array<ActionLayoutOverride> Actions { get; set; } = new();
 
-    /// <summary>Goes up whenever the layout is changed through its methods (players compile it again).</summary>
+    /// <summary>Goes up whenever the layout is changed through its methods (users compile it again).</summary>
     internal int Version { get; private set; }
 
-    /// <summary>Tells players using this layout (or one inheriting from it) that it was changed in place.</summary>
+    /// <summary>Tells users using this layout (or one inheriting from it) that it was changed in place.</summary>
     public void NotifyChanged() => Version++;
 
     /// <summary>The name shown in menus.</summary>
@@ -211,7 +211,7 @@ public partial class InputBindingLayout : Resource
 
     /// <summary>
     /// Changes whenever this layout or one it inherits from changes (its version, its parent, how many
-    /// overrides it has): what a player compares to know its bindings must be compiled again.
+    /// overrides it has): what a user compares to know its bindings must be compiled again.
     /// </summary>
     internal long Signature
     {
@@ -353,7 +353,7 @@ public partial class InputBindingLayout : Resource
         return new ResolvedAction
         {
             Action = action, Modifiers = modifiers ?? new Array<InputModifier>(), Triggers = triggers ?? new Array<InputTrigger>(),
-            Events = events ?? new Array<ActionEvent>(), Accumulation = accumulation, Overridden = overridden, Inherited = inherited,
+            Events = events ?? new Array<ActionEventEffect>(), Accumulation = accumulation, Overridden = overridden, Inherited = inherited,
         };
     }
 
@@ -567,13 +567,13 @@ public partial class InputBindingLayout : Resource
     }
 
     /// <summary>Overrides the controllers a binding works on in this layout (none: every controller).</summary>
-    public void SetControllers(EnhancedInputMappingContext context, ActionBinding binding, ControllerTypes controllers)
+    public void SetControllers(EnhancedInputMappingContext context, ActionBinding binding, ControllerFamilies controllers)
     {
         if (EditOverride(context, binding, BindingOverrideFields.Controllers) is { } o) o.Controllers = controllers;
     }
 
     /// <summary>
-    /// Overrides the slot players rebind a binding by in this layout: another id keeps this layout's rebinds apart
+    /// Overrides the slot users rebind a binding by in this layout: another id keeps this layout's rebinds apart
     /// from the base's; empty makes it not rebindable here.
     /// </summary>
     public void SetRebindId(EnhancedInputMappingContext context, ActionBinding binding, string rebindId)
@@ -618,9 +618,9 @@ public partial class InputBindingLayout : Resource
     }
 
     /// <summary>Overrides an action's events in this layout.</summary>
-    public void SetActionEvents(EnhancedInputAction action, IEnumerable<ActionEvent> events)
+    public void SetActionEvents(EnhancedInputAction action, IEnumerable<ActionEventEffect> events)
     {
-        if (EditActionOverride(action, ActionOverrideFields.Events) is { } o) o.Events = new Array<ActionEvent>(events ?? System.Array.Empty<ActionEvent>());
+        if (EditActionOverride(action, ActionOverrideFields.Events) is { } o) o.Events = new Array<ActionEventEffect>(events ?? System.Array.Empty<ActionEventEffect>());
     }
 
     /// <summary>Overrides how an action's bindings add up in this layout.</summary>
@@ -731,7 +731,7 @@ public partial class InputBindingLayout : Resource
                 copy.Actions.Add(new ActionLayoutOverride
                 {
                     ActionId = action.ActionId, Fields = action.Fields, Accumulation = action.Accumulation,
-                    Modifiers = new Array<InputModifier>(action.Modifiers), Triggers = new Array<InputTrigger>(action.Triggers), Events = new Array<ActionEvent>(action.Events),
+                    Modifiers = new Array<InputModifier>(action.Modifiers), Triggers = new Array<InputTrigger>(action.Triggers), Events = new Array<ActionEventEffect>(action.Events),
                 });
         return copy;
     }

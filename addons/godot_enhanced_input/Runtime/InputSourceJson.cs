@@ -13,7 +13,7 @@ public static class InputSourceJson
 {
     /// <summary>
     /// A source as JSON (enums by name), for profiles and tools. A composite that holds itself, or nests composites deeper
-    /// than players read (<see cref="InputSource.MaxCompositeDepth"/>), is refused with
+    /// than users read (<see cref="InputSource.MaxCompositeDepth"/>), is refused with
     /// <see cref="InvalidOperationException"/> rather than saved without its deepest parts.
     /// </summary>
     public static JsonObject ToJson(InputSource source)
@@ -124,7 +124,7 @@ public static class InputSourceJson
 
     /// <summary>
     /// Reads a source; returns null (with <paramref name="error"/>) when the object is malformed, or nests composites
-    /// deeper than players read.
+    /// deeper than users read.
     /// </summary>
     public static InputSource FromJson(JsonNode node, out string error) => FromJson(node, 0, out error);
 

@@ -106,7 +106,7 @@ abstract class GodotEnhancedInput.InputBackend
   protected void SetTrackedControl(string deviceType, int index, string control, Godot.Quaternion value)
   protected void SetTrackedControl(string deviceType, int index, string control, Godot.Vector3 value)
   protected void SetTrackedControl(string deviceType, int index, string control, Godot.Vector4 value)
-  public GodotEnhancedInput.EnhancedInput System { get; }
+  public GodotEnhancedInput.EnhancedInput Host { get; }
   public abstract string Name { get; }
   public virtual GodotEnhancedInput.InputDeviceLayout DescribeDevice(GodotEnhancedInput.InputDeviceInfo device)
   public virtual bool HandleEvent(Godot.InputEvent event)

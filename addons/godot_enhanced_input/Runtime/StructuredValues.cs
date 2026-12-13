@@ -32,8 +32,8 @@ public enum TrackingState
 }
 
 /// <summary>
-/// When and where a structured sample was taken: the arrival time on the player's clock (microseconds, Godot's
-/// <c>Time.GetTicksUsec</c> by default), the sequence number of the committed sample (0: not committed as a whole),
+/// When and where a structured sample was taken: the arrival time on the user's clock (microseconds, as
+/// <see cref="Godot.Time.GetTicksUsec"/>), the sequence number of the committed sample (0: not committed as a whole),
 /// and the device index or finger it came from.
 /// </summary>
 public readonly struct InputSampleInfo : IEquatable<InputSampleInfo>
@@ -46,7 +46,7 @@ public readonly struct InputSampleInfo : IEquatable<InputSampleInfo>
         SourceId = sourceId;
     }
 
-    /// <summary>When the sample arrived, in microseconds on the player's clock (0: unknown).</summary>
+    /// <summary>When the sample arrived, in microseconds on the user's clock (0: unknown).</summary>
     public ulong TimestampUsec { get; }
 
     /// <summary>The sample's timestamp in seconds.</summary>
@@ -176,7 +176,7 @@ public readonly struct TouchContact
     /// <summary>Where the contact is in its life.</summary>
     public ContactPhase Phase { get; init; }
 
-    /// <summary>When the sample arrived, in microseconds on the player's clock.</summary>
+    /// <summary>When the sample arrived, in microseconds on the user's clock.</summary>
     public ulong TimestampUsec { get; init; }
 
     /// <summary>True from Began until (not including) Ended or Canceled.</summary>
@@ -213,7 +213,7 @@ public readonly struct PenSample
     /// <summary>Barrel rotation in radians (Godot does not report this; always 0 with its own events).</summary>
     public float BarrelRotation { get; init; }
 
-    /// <summary>When the sample arrived, in microseconds on the player's clock.</summary>
+    /// <summary>When the sample arrived, in microseconds on the user's clock.</summary>
     public ulong TimestampUsec { get; init; }
 
     /// <inheritdoc/>

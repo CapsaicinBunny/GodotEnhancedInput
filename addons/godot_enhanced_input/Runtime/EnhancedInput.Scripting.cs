@@ -3,9 +3,9 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// The host's GDScript forms (api-proposal.md §5): what a host does, in snake_case. Reading actions is a user's
+/// The host's GDScript forms: what a host does, in snake_case. Reading actions is a user's
 /// (<c>EnhancedInput.create_user(route, null)</c>, then the user's own snake_case members): no method here reads a
-/// default user or takes a player index. The user and route forms are in <c>EnhancedInput.Users.cs</c>.
+/// default user or takes a user index. The user and route forms are in <c>EnhancedInput.Users.cs</c>.
 /// </summary>
 public partial class EnhancedInput
 {
@@ -55,8 +55,8 @@ public partial class EnhancedInput
     public InputDeviceInfo get_custom_device(string device_type, int index)
         => string.IsNullOrEmpty(device_type) ? null : GetCustomDevice(device_type, index);
 
-    /// <summary>GDScript: the joypad indices connected now, a copy.</summary>
-    public Godot.Collections.Array<int> get_connected_joypads() => new(ConnectedJoypads);
+    /// <summary>GDScript: the joypad indices connected now (<see cref="ConnectedJoypads"/>), a copy.</summary>
+    internal Godot.Collections.Array<int> get_connected_joypads() => new(ConnectedJoypads);
 
     /// <summary>GDScript: how many stuck keys or buttons the host has released (<see cref="StuckInputReleased"/>).</summary>
     [ApiTier(ApiTier.Tooling)]

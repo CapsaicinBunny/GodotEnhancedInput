@@ -6,7 +6,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// A short text form for sources, for configuration files, consoles, tests and tools — device-independent
-/// where possible ("pad:a" is the bottom face button of whichever pad the player uses).
+/// where possible ("pad:a" is the bottom face button of whichever pad the user uses).
 /// <code>
 /// key:space          physical key        keycode:a / keylabel:a   by key code / printed label
 /// key:left_shift  key:right_ctrl  key:left_alt  key:right_meta   one side only (key:shift: either)
@@ -42,8 +42,8 @@ public static class InputSourcePath
         return ParseExpression(text.Trim());
     }
 
-    /// <summary>Parses a path, or returns null.</summary>
-    public static InputSource TryParse(string text)
+    /// <summary>Parses a path, or returns null when it is not one.</summary>
+    public static InputSource ParseOrNull(string text)
     {
         try { return Parse(text); }
         catch (FormatException) { return null; }

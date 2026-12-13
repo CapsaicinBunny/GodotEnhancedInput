@@ -219,13 +219,14 @@ A `pad:` input reads any pad: `pad:a` is the bottom face button of an Xbox pad, 
 alike. To give each make its own mapping (an Xbox profile and a PlayStation profile that put different
 actions on the same button), limit the mapping with `ActionBinding.Controllers`:
 
-Set both bindings' source to `pad:a`. Set Jump's controller filter to PlayStation and Dodge's to Xbox. The filters correspond to `ControllerTypeSets.PlayStation` and `ControllerTypeSets.Xbox` in C#.
+Set both bindings' source to `pad:a`. Set Jump's controller filter to PlayStation and Dodge's to Xbox. The filters correspond to `ControllerBrands.PlayStation` and `ControllerBrands.Xbox` in C#.
 
-- `ControllerTypes` has one flag per recognised model (`DualSense`, `DualShock4`, `XboxSeries`, `SwitchPro`,
-  `JoyConLeft`, `SteamDeck`…), `SteamInput` for Steam Input's virtual pad and `OtherPads` for the rest; `None`
-  (the default) is any controller. `ControllerTypeSets.Xbox`, `PlayStation`, `Nintendo` and `Steam` are the
-  families (Xbox includes the Steam Input pad, which presents itself as one).
-- XR controllers are kinds too: `MetaTouch`, `ValveIndex`, `ViveController`, `MixedReality` (`ControllerTypeSets.XR`).
+- `ControllerFamilies` is a set of `ControllerFamily` values, one flag per recognised controller with the same
+  name (`PlayStation5`, `PlayStation4`, `XboxSeries`, `SwitchPro`, `JoyConLeft`, `SteamDeck`…), `SteamVirtual` for
+  Steam Input's virtual pad and `Generic` for the rest; `None` (the default) is any controller.
+  `ControllerBrands.Xbox`, `PlayStation`, `Nintendo` and `Steam` are every controller of one brand (Xbox includes
+  the Steam Input pad, which presents itself as one).
+- XR controllers have flags too: `MetaTouch`, `ValveIndex`, `ViveController`, `MixedReality` (`ControllerBrands.XR`).
   The XR backend tells them by their OpenXR interaction profile (`ControllerDetection.FromXRProfile`, kept up to date
   when the runtime switches controllers), so an `@xr:` mapping limited to a Valve Index reads only Index
   controllers, lists its prompt while an Index is in use, and draws the Index glyphs (`InputGlyphs.GetGlyphNames`

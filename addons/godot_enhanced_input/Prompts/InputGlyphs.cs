@@ -80,7 +80,7 @@ public static class InputGlyphs
     }
 
     // A source's glyph files for a mapping limited to some controllers (an XR control draws that controller's glyphs).
-    private static List<string> GetGlyphPaths(InputSource source, JoypadStyle style, ControllerTypes controllers, bool outline)
+    private static List<string> GetGlyphPaths(InputSource source, JoypadStyle style, ControllerFamilies controllers, bool outline)
     {
         var before = _xr;
         _xr = controllers;
@@ -97,13 +97,13 @@ public static class InputGlyphs
     }
 
     // The XR controllers the glyphs being looked up are for (a mapping's ActionBinding.Controllers); see DeviceControlGlyph.
-    [System.ThreadStatic] private static ControllerTypes _xr;
+    [System.ThreadStatic] private static ControllerFamilies _xr;
 
     /// <summary>
     /// As <see cref="GetGlyphNames(InputSource, JoypadStyle)"/> for a mapping limited to <paramref name="controllers"/>: an XR
     /// control is drawn with that controller's glyphs (a Valve Index's buttons from the Index family).
     /// </summary>
-    public static List<string> GetGlyphNames(InputSource source, JoypadStyle style, ControllerTypes controllers)
+    public static List<string> GetGlyphNames(InputSource source, JoypadStyle style, ControllerFamilies controllers)
     {
         var before = _xr;
         _xr = controllers;
@@ -112,7 +112,7 @@ public static class InputGlyphs
     }
 
     /// <summary>As <see cref="FamilyOf(InputSource, JoypadStyle)"/> for a mapping limited to <paramref name="controllers"/>.</summary>
-    public static string FamilyOf(InputSource source, JoypadStyle style, ControllerTypes controllers)
+    public static string FamilyOf(InputSource source, JoypadStyle style, ControllerFamilies controllers)
     {
         var before = _xr;
         _xr = controllers;
@@ -292,7 +292,7 @@ public static class InputGlyphs
     /// controller family (<see cref="ActionPrompt.Style"/>). The binding's own <see cref="ActionBinding.PromptGlyph"/>
     /// shows while it is not rebound (it pictures the original input); its <see cref="ActionBinding.PromptTint"/> and
     /// <see cref="ActionBinding.PromptFlair"/> belong to the mapping and stay. An XR mapping is drawn for the controllers
-    /// the player's layout limits it to (<see cref="ActionPrompt.Controllers"/>). Null when there are no glyphs.
+    /// the user's layout limits it to (<see cref="ActionPrompt.Controllers"/>). Null when there are no glyphs.
     /// </summary>
     public static ImageTexture RenderStrip(ActionPrompt prompt, int height, GlyphTone tone, Color tint, bool outline = false)
     {
@@ -320,7 +320,7 @@ public static class InputGlyphs
 
     // A mapping's strip for the controllers it is limited to: its own glyph (unless rebound to another source), else the
     // source's glyphs; its tint and flair.
-    private static ImageTexture RenderMapping(ActionBinding binding, ControllerTypes controllers, InputSource reboundTo, JoypadStyle style, int height, GlyphTone tone, Color tint, bool outline)
+    private static ImageTexture RenderMapping(ActionBinding binding, ControllerFamilies controllers, InputSource reboundTo, JoypadStyle style, int height, GlyphTone tone, Color tint, bool outline)
     {
         var before = _xr;
         _xr = controllers;
@@ -601,7 +601,7 @@ public static class InputGlyphs
     /// <c>grip</c>, <c>primary</c>, <c>ax_button</c>…), show the Meta Quest set (right hand: XR does not say which);
     /// XR poses (<c>aim/position</c>…) the controller. Null for anything else.
     /// </summary>
-    public static string DeviceControlGlyph(string deviceType, string control) => DeviceControlGlyph(deviceType, control, ControllerTypes.None);
+    public static string DeviceControlGlyph(string deviceType, string control) => DeviceControlGlyph(deviceType, control, ControllerFamilies.None);
 
     /// <summary>
     /// As <see cref="DeviceControlGlyph(string, string)"/> for a mapping limited to <paramref name="controllers"/>: a Valve
@@ -609,11 +609,11 @@ public static class InputGlyphs
     /// Reality controller's trackpad from the Index trackpad (they have no glyphs of their own); the rest, and any other
     /// mapping, from the Meta Quest glyphs.
     /// </summary>
-    public static string DeviceControlGlyph(string deviceType, string control, ControllerTypes controllers)
+    public static string DeviceControlGlyph(string deviceType, string control, ControllerFamilies controllers)
     {
         if (deviceType != "xr" || string.IsNullOrEmpty(control)) return null;
-        var xr = controllers & ControllerTypeSets.XR;
-        if (xr == ControllerTypes.ValveIndex)
+        var xr = controllers & ControllerBrands.XR;
+        if (xr == ControllerFamilies.ValveIndex)
         {
             switch (control)
             {
@@ -627,7 +627,7 @@ public static class InputGlyphs
                 case "menu_button" or "select_button": return Index + "index_button";
             }
         }
-        else if (xr == ControllerTypes.ViveController)
+        else if (xr == ControllerFamilies.ViveController)
         {
             switch (control)
             {
@@ -635,7 +635,7 @@ public static class InputGlyphs
                 case "primary_click": return Index + "index_track_press";
             }
         }
-        else if (xr == ControllerTypes.MixedReality)
+        else if (xr == ControllerFamilies.MixedReality)
         {
             switch (control)
             {

@@ -130,13 +130,13 @@ public class ValidatorCoverageTests
     {
         var jump = Make.Action("jump");
         var keyBinding = Make.Bind(jump, Key.Space);
-        keyBinding.Controllers = ControllerTypes.Xbox360;
+        keyBinding.Controllers = ControllerFamilies.Xbox360;
         var issue = Single(IssueRules.ControllersWithoutPad, Make.Context("C", keyBinding));
         issue.Severity.Should().Be(IssueSeverity.Info);
         issue.Message.Should().StartWith("key:space reads no pad or XR controller: limiting it to ").And.EndWith(" changes nothing.");
 
         var padBinding = Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A));
-        padBinding.Controllers = ControllerTypes.Xbox360;
+        padBinding.Controllers = ControllerFamilies.Xbox360;
         Of(IssueRules.ControllersWithoutPad, Make.Context("C", padBinding)).Should().BeEmpty();
         Of(IssueRules.ControllersWithoutPad, Make.Context("C", Make.Bind(jump, Key.Space))).Should().BeEmpty("an unlimited mapping");
     }
@@ -202,9 +202,9 @@ public class ValidatorCoverageTests
             .Should().BeEmpty("an action-level trigger counts too");
 
         var xbox = Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A));
-        xbox.Controllers = ControllerTypes.Xbox360;
+        xbox.Controllers = ControllerFamilies.Xbox360;
         var ps = Make.Bind(fire, InputSource.ForJoyButton(JoyButton.A));
-        ps.Controllers = ControllerTypes.DualShock3;
+        ps.Controllers = ControllerFamilies.PlayStation3;
         Of(IssueRules.InputDrivesTwoActions, Make.Context("C", xbox, ps)).Should().BeEmpty("controller limits that never overlap");
 
         Of(IssueRules.InputDrivesTwoActions, Make.Context("A", Make.Bind(jump, Key.Space)), Make.Context("B", Make.Bind(fire, Key.Space)))

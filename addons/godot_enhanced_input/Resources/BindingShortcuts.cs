@@ -14,7 +14,7 @@ namespace GodotEnhancedInput;
 /// gameplay.Add(look, "pad:right_stick").Deadzone(0.15f).Scale(3f);
 /// gameplay.Add(fire, "key:space").When(ActionHeldCondition.Of(aim));
 /// </code>
-/// A binding's shortcuts change it in place and tell the context it was added to, so players using that context pick
+/// A binding's shortcuts change it in place and tell the context it was added to, so users using that context pick
 /// the change up at their next tick. Conditions go on with <see cref="ActionBinding.When"/> and
 /// <see cref="ActionBinding.Unless"/>; anything that is not a modifier or trigger among the extras is refused before
 /// anything is added.
@@ -93,7 +93,7 @@ public partial class ActionBinding
         if (!_ownerIds.Contains(id)) _ownerIds.Add(id);
     }
 
-    /// <summary>Invalidates the plans of players using a context or layout that still holds the binding.</summary>
+    /// <summary>Invalidates the plans of users using a context or layout that still holds the binding.</summary>
     internal void Edited()
     {
         if (_ownerIds == null) return;
@@ -121,7 +121,7 @@ public partial class ActionBinding
     public ActionBinding Released() => With(new ReleasedTrigger());
 
     /// <summary>Fires after the input is held for <paramref name="seconds"/> (<see cref="HoldTrigger"/>).</summary>
-    public ActionBinding Hold(float seconds = 0.5f, bool once = false) => With(new HoldTrigger { HoldSeconds = seconds, OneShot = once });
+    public ActionBinding Hold(float seconds = 0.5f, bool oneShot = false) => With(new HoldTrigger { HoldSeconds = seconds, OneShot = oneShot });
 
     /// <summary>
     /// Fires on a release within <paramref name="seconds"/> of the press (<see cref="TapTrigger"/>); with

@@ -52,10 +52,10 @@ public sealed partial class InputUser
     public bool WasCanceled(EnhancedInputAction action) => Reading(action)?.WasCanceled(action) ?? false;
 
     /// <summary>
-    /// Whether the action became triggered within the last <paramref name="seconds"/> of input time, or is triggered
+    /// Whether the action became triggered within the last <paramref name="withinSeconds"/> of input time, or is triggered
     /// now, and that activation was not consumed by <see cref="TryConsumeBufferedTrigger"/>.
     /// </summary>
-    public bool HasBufferedTrigger(EnhancedInputAction action, double seconds) => Reading(action)?.HasBufferedTrigger(action, seconds) ?? false;
+    public bool HasBufferedTrigger(EnhancedInputAction action, double withinSeconds = 0.0) => Reading(action)?.HasBufferedTrigger(action, withinSeconds) ?? false;
 
     /// <summary>
     /// Input buffering: true once for each activation of the action within the last <paramref name="withinSeconds"/>
@@ -73,7 +73,7 @@ public sealed partial class InputUser
         => Reading(action)?.GetValue(action) ?? ActionValue.Zero(action.ValueKind);
 
     /// <summary>
-    /// The action's value converted strictly to <typeparamref name="T"/> (api-proposal.md §2.4): <c>bool</c>,
+    /// The action's value converted strictly to <typeparamref name="T"/>: <c>bool</c>,
     /// <c>float</c>, <c>int</c> (an Enum's option index), <c>string</c> (an Enum's option id), <c>Vector2</c>,
     /// <c>Vector3</c>, <c>Vector4</c>, <c>Quaternion</c>, a structured value of the action's kind, <see cref="InputSample"/>,
     /// or a custom payload's type. A value that is not there reads as the absent value; a closed user, or an action the
@@ -101,7 +101,7 @@ public sealed partial class InputUser
 
     /// <summary>
     /// An immutable copy of the action's state, with the counts and the ordered event log of the latest tick
-    /// (api-proposal.md §2.5). Copying allocates: the queries above do not.
+    ///. Copying allocates: the queries above do not.
     /// </summary>
     public ActionSnapshot GetState(EnhancedInputAction action)
         => Reading(action)?.SnapshotOf(action)
@@ -152,7 +152,7 @@ public sealed partial class InputUser
             : new InputFrameSnapshot(state, runtime.TickCount, runtime.InputTime, runtime.LastDelta, runtime.AllSnapshots());
     }
 
-    /// <summary>The process loop's view: what happened between two rendered frames (api-proposal.md §2.5).</summary>
+    /// <summary>The process loop's view: what happened between two rendered frames.</summary>
     public InputFrame Process => Live.Frame(InputLoop.Process);
 
     /// <summary>The physics loop's view: what happened between two physics steps.</summary>

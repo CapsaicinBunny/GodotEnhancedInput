@@ -5,7 +5,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// A set of bindings that are switched on and off together ("on foot", "driving", "menu"). Add it to
-/// a player with a priority; higher priorities are evaluated first and may consume or block the
+/// a user with a priority; higher priorities are evaluated first and may consume or block the
 /// sources of lower ones. Contexts are compared by resource identity.
 /// </summary>
 [Tool]
@@ -49,7 +49,7 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     internal MappingBindingList BindingList = new();
 
     /// <summary>
-    /// The bindings in this context. Players compile active contexts once and reuse the result; adding
+    /// The bindings in this context. Users compile active contexts once and reuse the result; adding
     /// or removing bindings is noticed, and so are changes made with a binding's shortcuts
     /// (<see cref="ActionBinding.With"/>, <see cref="ActionBinding.Hold"/>, <see cref="ActionBinding.InGroups"/>…). After
     /// setting a binding's properties or editing its lists directly while the context is active, call
@@ -76,7 +76,7 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     /// <summary>Goes up whenever the bindings are known to have changed.</summary>
     internal int Version { get; private set; }
 
-    /// <summary>Tells players using this context that its bindings changed in place.</summary>
+    /// <summary>Tells users using this context that its bindings changed in place.</summary>
     public void NotifyBindingsChanged() => Version++;
 
     /// <summary>
@@ -127,7 +127,7 @@ internal struct MappingBindingList()
     public bool Shared;
 }
 
-/// <summary>Options for adding a context to a player.</summary>
+/// <summary>Options for adding a context to a user.</summary>
 public struct ContextOptions
 {
     /// <summary>

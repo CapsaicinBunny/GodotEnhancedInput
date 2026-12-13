@@ -5,7 +5,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// A user's prompts (api-proposal.md §2.3, module "Prompts"): what to show for an action on the device the user is
+/// A user's prompts: what to show for an action on the device the user is
 /// using, read through the one effective-binding resolver (§2.7). A handle under the lifecycle contract of the user's
 /// feature objects: on a closed user, reads answer empty and changes throw <see cref="ObjectDisposedException"/>; a
 /// disposed handle throws on every member.
@@ -70,7 +70,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     public void Refresh() => _a.Changing().InvalidatePrompts();
 
     /// <summary>Raised when the kind of device the user last used deliberately changed (and the joypad, for a pad).</summary>
-    [Signal] public delegate void InputDeviceChangedEventHandler(InputDeviceKind kind, int joypad);
+    [Signal] public delegate void InputDeviceChangedEventHandler(DeviceKind kind, int joypad);
 
     /// <summary>
     /// Raised when the device the user uses switched (from, to). Kept with the user, so a fresh handle has the same
@@ -94,7 +94,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
 
     /// <summary>The action's prompts: the sources that drive it now, for one device kind (by default the last used one).</summary>
     [UserRead]
-    public IReadOnlyList<ActionPrompt> List(EnhancedInputAction action, InputDeviceKind? kind = null, JoypadStyle? style = null)
+    public IReadOnlyList<ActionPrompt> List(EnhancedInputAction action, DeviceKind? kind = null, JoypadStyle? style = null)
     {
         ArgumentNullException.ThrowIfNull(action);
         return _a.Reading?.GetPrompts(action, kind, style) ?? new List<ActionPrompt>();
@@ -102,7 +102,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
 
     /// <summary>The action's prompts as text ("Space / A").</summary>
     [UserRead]
-    public string Text(EnhancedInputAction action, InputDeviceKind? kind = null, string separator = " / ")
+    public string Text(EnhancedInputAction action, DeviceKind? kind = null, string separator = " / ")
     {
         ArgumentNullException.ThrowIfNull(action);
         return _a.Reading?.GetPromptText(action, kind, separator) ?? string.Empty;
@@ -110,7 +110,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
 
     /// <summary>The action's first prompt as an icon from <see cref="IconSet"/>, or null.</summary>
     [UserRead]
-    public Texture2D Icon(EnhancedInputAction action, InputDeviceKind? kind = null)
+    public Texture2D Icon(EnhancedInputAction action, DeviceKind? kind = null)
     {
         ArgumentNullException.ThrowIfNull(action);
         return _a.Reading?.GetPromptIcon(action, kind);
@@ -118,7 +118,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
 
     /// <summary>The action's prompts as BBCode (icons, or bold text where there is none).</summary>
     [UserRead]
-    public string BBCode(EnhancedInputAction action, InputDeviceKind? kind = null, string separator = " / ", int height = 0)
+    public string BBCode(EnhancedInputAction action, DeviceKind? kind = null, string separator = " / ", int height = 0)
     {
         ArgumentNullException.ThrowIfNull(action);
         return _a.Reading?.GetPromptBBCode(action, kind, separator, height) ?? string.Empty;
@@ -132,7 +132,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     }
 
     /// <summary>The kind of device the user last used deliberately.</summary>
-    public InputDeviceKind LastDeviceKind => _a.Reading?.LastDeviceKind ?? default;
+    public DeviceKind LastDeviceKind => _a.Reading?.LastDeviceKind ?? default;
 
     /// <summary>The joypad the user last used, or −1.</summary>
     public int LastJoypad => _a.Reading?.LastJoypad ?? -1;
@@ -174,12 +174,12 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     //  the _for forms take every argument C# does.
     // ------------------------------------------------------------------
 
-    // An InputDeviceKind as an int (−1: the last used device); false, with an error, for an undefined one.
-    private bool Kind(string method, int kind, out InputDeviceKind? result)
+    // An DeviceKind as an int (−1: the last used device); false, with an error, for an undefined one.
+    private bool Kind(string method, int kind, out DeviceKind? result)
     {
         result = null;
         if (kind < 0) return true;
-        if (!_a.Defined(method, kind, out InputDeviceKind defined)) return false;
+        if (!_a.Defined(method, kind, out DeviceKind defined)) return false;
         result = defined;
         return true;
     }
@@ -263,7 +263,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     [UserChange]
     public bool set_icon_set(PromptIconSet icons) => _a.Change("set_icon_set", () => IconSet = icons);
 
-    /// <summary>GDScript: the kind of device last used (as <see cref="InputDeviceKind"/>).</summary>
+    /// <summary>GDScript: the kind of device last used (as <see cref="DeviceKind"/>).</summary>
     [UserRead]
     public int get_last_device_kind() => (int)LastDeviceKind;
 

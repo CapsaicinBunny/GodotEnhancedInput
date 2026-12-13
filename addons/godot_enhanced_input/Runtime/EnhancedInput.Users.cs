@@ -19,7 +19,7 @@ public partial class EnhancedInput
 
     /// <summary>
     /// Creates a user and returns it. Transactional: when the route conflicts with another user's claims
-    /// (api-proposal.md §2.2), no user is created. A user that takes a device another user's filter selected cuts that
+    ///, no user is created. A user that takes a device another user's filter selected cuts that
     /// user's held input on it (<see cref="InputEndReason.DeviceReassigned"/>). The user loads the options'
     /// configuration (null: the host's, as it is now: a later change of the host's configuration does not reach the
     /// user) and, by default, activates its startup contexts. A user's actions are mirrored to Godot's InputMap only with

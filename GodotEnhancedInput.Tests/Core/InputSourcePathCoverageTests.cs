@@ -311,13 +311,13 @@ public class InputSourcePathCoverageTests
     {
         var parse = () => InputSourcePath.Parse(path);
         parse.Should().Throw<FormatException>().Which.Message.Should().Contain(why);
-        InputSourcePath.TryParse(path).Should().BeNull();
+        InputSourcePath.ParseOrNull(path).Should().BeNull();
     }
 
     [Fact]
     public void TryParse_OfNothing_IsNull_AndFormat_OfNothing_IsNone()
     {
-        InputSourcePath.TryParse(null).Should().BeNull();
+        InputSourcePath.ParseOrNull(null).Should().BeNull();
         var parse = () => InputSourcePath.Parse(null);
         parse.Should().Throw<FormatException>().WithMessage("empty source path");
         InputSourcePath.Format(null).Should().Be("none");

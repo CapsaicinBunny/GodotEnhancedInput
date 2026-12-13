@@ -293,16 +293,16 @@ public abstract partial class InputTrigger : Resource
             property["usage"] = (int)PropertyUsageFlags.NoEditor;
     }
 
-    /// <summary>Player setting that scales hold times (hold, hold-release, long presses). 1 when not set.</summary>
+    /// <summary>User setting that scales hold times (hold, hold-release, long presses). 1 when not set.</summary>
     public const string HoldTimeScaleSetting = "hold_time_scale";
 
-    /// <summary>Player setting that scales tap windows (tap, multi-tap). 1 when not set.</summary>
+    /// <summary>User setting that scales tap windows (tap, multi-tap). 1 when not set.</summary>
     public const string TapTimeScaleSetting = "tap_time_scale";
 
-    /// <summary>Player setting that scales repeat and pulse intervals. 1 when not set.</summary>
+    /// <summary>User setting that scales repeat and pulse intervals. 1 when not set.</summary>
     public const string RepeatTimeScaleSetting = "repeat_time_scale";
 
-    /// <summary>A duration scaled by one of the player's timing settings (accessibility, comfort).</summary>
+    /// <summary>A duration scaled by one of the user's timing settings (accessibility, comfort).</summary>
     protected static double Scaled(in TriggerContext context, double seconds, string setting)
         => seconds * (context.Player?.GetSetting(setting, 1.0) ?? 1.0);
 
@@ -347,7 +347,7 @@ public abstract partial class InputTrigger : Resource
     internal virtual void PrimeHeld(TriggerMemory memory, Vector4 value, float magnitude) { }
 
     /// <summary>The trigger's logic for one tick.</summary>
-    /// <param name="context">Value, timing, player and memory.</param>
+    /// <param name="context">Value, timing, user and memory.</param>
     /// <param name="actuated">Whether the value is actuated this tick.</param>
     /// <param name="wasActuated">Whether it was actuated last tick.</param>
     protected abstract TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated);

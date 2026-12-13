@@ -228,7 +228,7 @@ public enum MotionSensor
     /// <summary>Magnetic field (handheld only).</summary>
     Magnetometer,
     /// <summary>
-    /// Orientation as a quaternion, fused by the player from the gyroscope and the accelerometer (pads) or
+    /// Orientation as a quaternion, fused by the user from the gyroscope and the accelerometer (pads) or
     /// gravity sensor (handheld): the gyroscope turns it, gravity keeps its tilt from drifting. Heading
     /// (yaw) has no reference and drifts slowly; <see cref="InputUserSensors.ResetOrientation"/> recentres it.
     /// </summary>
@@ -273,7 +273,7 @@ public enum CompositeMode
     Pose2D,
     /// <summary>
     /// A ray from parts read on one device: origin and direction (a quaternion part points along its −Z), or a
-    /// single pointer position projected through the player's view camera.
+    /// single pointer position projected through the user's view camera.
     /// </summary>
     Ray,
     /// <summary>
@@ -331,8 +331,8 @@ public enum JoinMode
     OnButtonPress,
 }
 
-/// <summary>A family of input devices, for prompts and "last used device" tracking.</summary>
-public enum InputDeviceKind
+/// <summary>A kind of input device, for prompts and "last used device" tracking. <see cref="DeviceKinds"/> is a set of them.</summary>
+public enum DeviceKind
 {
     /// <summary>Not known yet, or not tied to a device (InputMap actions).</summary>
     Other,
@@ -348,7 +348,7 @@ public enum InputDeviceKind
     Custom,
 }
 
-/// <summary>A set of device families (for <see cref="InputControlScheme"/>).</summary>
+/// <summary>A set of <see cref="DeviceKind"/> values (for <see cref="InputControlScheme"/>). <see cref="DeviceKind.Other"/> has no flag: a set never holds an unknown device.</summary>
 [Flags]
 public enum DeviceKinds
 {
@@ -366,22 +366,22 @@ public enum DeviceKinds
     Custom = 1 << 4,
 }
 
-/// <summary>Conversions between <see cref="InputDeviceKind"/> and <see cref="DeviceKinds"/>.</summary>
+/// <summary>Conversions between <see cref="DeviceKind"/> and <see cref="DeviceKinds"/>.</summary>
 public static class DeviceKindsExtensions
 {
-    /// <summary>The flag of one device family (none for <see cref="InputDeviceKind.Other"/>).</summary>
-    public static DeviceKinds ToFlag(this InputDeviceKind kind) => kind switch
+    /// <summary>The flag of one device kind (none for <see cref="DeviceKind.Other"/>).</summary>
+    public static DeviceKinds ToFlag(this DeviceKind kind) => kind switch
     {
-        InputDeviceKind.KeyboardMouse => DeviceKinds.KeyboardMouse,
-        InputDeviceKind.Joypad => DeviceKinds.Joypad,
-        InputDeviceKind.Touch => DeviceKinds.Touch,
-        InputDeviceKind.Pen => DeviceKinds.Pen,
-        InputDeviceKind.Custom => DeviceKinds.Custom,
+        DeviceKind.KeyboardMouse => DeviceKinds.KeyboardMouse,
+        DeviceKind.Joypad => DeviceKinds.Joypad,
+        DeviceKind.Touch => DeviceKinds.Touch,
+        DeviceKind.Pen => DeviceKinds.Pen,
+        DeviceKind.Custom => DeviceKinds.Custom,
         _ => DeviceKinds.None,
     };
 
-    /// <summary>Whether the set contains a family.</summary>
-    public static bool Has(this DeviceKinds set, InputDeviceKind kind) => kind != InputDeviceKind.Other && (set & kind.ToFlag()) != 0;
+    /// <summary>Whether the set contains a kind.</summary>
+    public static bool Has(this DeviceKinds set, DeviceKind kind) => kind != DeviceKind.Other && (set & kind.ToFlag()) != 0;
 }
 
 /// <summary>How joypad buttons and axes are named in prompts.</summary>
@@ -457,7 +457,7 @@ public enum ConflictScope
 {
     /// <summary>Only in contexts that contain the slot being rebound.</summary>
     SameContext,
-    /// <summary>In every context the player knows (active or registered for rebinding).</summary>
+    /// <summary>In every context the user knows (active or registered for rebinding).</summary>
     AllContexts,
 }
 
@@ -507,14 +507,14 @@ public enum IntakeStage
 public enum ReconnectPolicy
 {
     /// <summary>
-    /// Give it back: to the only player who lost a pad of that model, or — when several did — to the
+    /// Give it back: to the only user who lost a pad of that model, or — when several did — to the
     /// one who lost theirs first. <see cref="EnhancedInput.JoypadReconnectAmbiguous"/> fires in the
     /// second case so the game can correct it with <see cref="EnhancedInput.ResolveJoypadReconnect"/>.
     /// </summary>
     Automatic,
 
     /// <summary>
-    /// Never guess for pads without a serial number: such a pad that could be a player's missing pad
+    /// Never guess for pads without a serial number: such a pad that could be a user's missing pad
     /// stays unassigned and its input reaches nobody until the game calls
     /// <see cref="EnhancedInput.ResolveJoypadReconnect"/> (for example after "Player 2, press a button").
     /// Pads with serial numbers still return on their own.
@@ -551,7 +551,7 @@ public enum AnalogSampling
     All,
 }
 
-/// <summary>Why held input ended without being released by the player.</summary>
+/// <summary>Why held input ended without being released by the user.</summary>
 public enum InputEndReason
 {
     /// <summary>A genuine release (or the action simply stopped firing).</summary>
@@ -564,11 +564,11 @@ public enum InputEndReason
     ApplicationSuspended,
     /// <summary>The context that bound the input was removed.</summary>
     ContextRemoved,
-    /// <summary>The device went to another player.</summary>
+    /// <summary>The device went to another user.</summary>
     DeviceReassigned,
     /// <summary>The binding was rebound or its modifiers or triggers changed.</summary>
     BindingChanged,
-    /// <summary>The player's control scheme changed and the binding's group is no longer active.</summary>
+    /// <summary>The user's control scheme changed and the binding's group is no longer active.</summary>
     ControlSchemeChanged,
     /// <summary>Blocked by a higher context, consumed, or ignored until released.</summary>
     Blocked,
@@ -584,7 +584,7 @@ public enum InputEndReason
     SystemCanceled,
     /// <summary>A newer input took over (a touch contact with <see cref="ContactSelection.Latest"/> moving to a newer finger).</summary>
     TakenOver,
-    /// <summary>The player switched binding layouts and the binding changed in the new one (<see cref="InputUserLayouts.Set(string)"/>).</summary>
+    /// <summary>The user switched binding layouts and the binding changed in the new one (<see cref="InputUserLayouts.Set(string)"/>).</summary>
     LayoutChanged,
 }
 

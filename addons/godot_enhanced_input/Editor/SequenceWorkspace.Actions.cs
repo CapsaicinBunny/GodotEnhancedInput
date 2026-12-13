@@ -1443,7 +1443,7 @@ public partial class SequenceWorkspace
             }
             case GraphKind.ActionEvent:
             {
-                var shared = (ActionEvent)item.Target;
+                var shared = (ActionEventEffect)item.Target;
                 _form.AddChild(ui.Subheading($"Event: {shared.Name}"));
                 _form.AddChild(ui.MutedLabel("Shared by every binding of the action. It runs at its moment, or when a macro's Event step names it. "
                                              + "Your game gets it as SequenceEvent, with when it ran and, for a failed macro, why.", small: true, wrap: true));
@@ -1575,7 +1575,7 @@ public partial class SequenceWorkspace
         return stages != null && item.Stage >= 0 && item.Stage < stages.Count && item.Alt >= 0 && item.Alt < stages[item.Stage].Count ? stages[item.Stage][item.Alt] : null;
     }
 
-    private void EditActionEvents(EnhancedInputAction action, Action<Godot.Collections.Array<ActionEvent>> change, string label)
+    private void EditActionEvents(EnhancedInputAction action, Action<Godot.Collections.Array<ActionEventEffect>> change, string label)
     {
         if (Host?.EditingLayout != null && Host.ActionLayoutOwner(action, ActionOverrideFields.Events, null) is { } inLayout)
         {
@@ -1585,14 +1585,14 @@ public partial class SequenceWorkspace
             Host.EditLayout(label, u => u.SetProperty(inLayout, ActionLayoutOverride.PropertyName.Events, edited, was));
             return;
         }
-        var copy = ArrayEdit.Edited(action.Events ?? new Godot.Collections.Array<ActionEvent>(), change);
+        var copy = ArrayEdit.Edited(action.Events ?? new Godot.Collections.Array<ActionEventEffect>(), change);
         Host?.EditAction(action, label, u => u.SetProperty(action, EnhancedInputAction.PropertyName.Events, copy, action.Events));
     }
 
     private void AddActionEvent(EnhancedInputAction action)
     {
         int n = ActionInLayout(action).Events.Count + 1;
-        var made = ActionEvent.Named($"{action.Name}_event{n}");
+        var made = ActionEventEffect.Named($"{action.Name}_event{n}");
         _selectAfterBuild = made;
         EditActionEvents(action, l => l.Add(made), "Add event");
     }

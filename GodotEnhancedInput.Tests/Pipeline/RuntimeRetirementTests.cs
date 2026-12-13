@@ -39,7 +39,7 @@ public sealed class RuntimeRetirementTests(EngineFixture fixture)
         {
             Assert.Throws<InvalidOperationException>(() => host.AddBackend(backend));
             Assert.Empty(host.Backends);
-            Assert.Null(backend.System);
+            Assert.Null(backend.Host);
             Assert.False(backend.First.IsDeviceConnected);
             Assert.Null(backend.First.Backend);
         }
@@ -258,7 +258,7 @@ public sealed class RuntimeRetirementTests(EngineFixture fixture)
         {
             Polls++;
             if (!RemoveOnPoll) return;
-            System.RemoveBackend(this);
+            Host.RemoveBackend(this);
             throw new InvalidOperationException("Simulated error after synchronous removal");
         }
 

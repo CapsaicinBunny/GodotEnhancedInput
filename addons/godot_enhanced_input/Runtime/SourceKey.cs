@@ -68,7 +68,7 @@ public enum RawKind
 /// </summary>
 public readonly record struct SourceKey(RawKind Kind, long Code, int Device, string Name)
 {
-    /// <summary>Device value meaning "any device the player owns".</summary>
+    /// <summary>Device value meaning "any device the user owns".</summary>
     public const int AnyDevice = -1;
 
     /// <summary>Device value for the handheld device itself (phone or tablet sensors).</summary>
@@ -194,7 +194,7 @@ public readonly record struct SourceKey(RawKind Kind, long Code, int Device, str
     };
 }
 
-/// <summary>Reads raw input channels. Implemented by the player, which applies consumption and blocking.</summary>
+/// <summary>Reads raw input channels. Implemented by the user, which applies consumption and blocking.</summary>
 internal interface ISourceReader
 {
     /// <summary>The current value of a channel (scalar channels use X).</summary>
@@ -221,7 +221,7 @@ internal interface ISourceReader
     /// <summary>The sequence number of the whole sample a channel was last committed with (0: written on its own).</summary>
     uint SequenceOf(in SourceKey key) => 0;
 
-    /// <summary>When a channel was last written, in microseconds on the player's clock (0: unknown).</summary>
+    /// <summary>When a channel was last written, in microseconds on the user's clock (0: unknown).</summary>
     ulong StampOf(in SourceKey key) => 0;
 
     /// <summary>The frame (tick) being evaluated, counting up (0: unknown) — a contact's final sample is kept for the rest of its frame.</summary>

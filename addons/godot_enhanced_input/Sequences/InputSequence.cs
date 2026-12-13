@@ -6,11 +6,11 @@ using Godot.Collections;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// A macro: a graph of steps a player performs in order — presses, chords, stick motions, waits, conditions — with
+/// A macro: a graph of steps a user performs in order — presses, chords, stick motions, waits, conditions — with
 /// markers on the way that raise events, fire actions or play haptics. It starts at its <see cref="StartNode"/>; after
 /// each node come the nodes it links to, and when several follow one, the first to be done wins (alternatives). Reaching
 /// an <see cref="EndNode"/> completes it. A <see cref="SequenceTrigger"/> on a mapping (usually one with no input) fires
-/// its action then. Each player's progress is its own; the resource is shared.
+/// its action then. Each user's progress is its own; the resource is shared.
 /// </summary>
 [Tool]
 [Icon("res://addons/godot_enhanced_input/Icons/InputTrigger.svg")]
@@ -387,7 +387,7 @@ public partial class InputSequence : Resource
     /// <summary>
     /// When the sequence contains itself — a Trigger step holding a Sequence trigger whose sequence leads back to it,
     /// directly or through others — the sequences on the way, from this one to the repeated one; null when it does not.
-    /// The nested copy never fires (a player refuses to step a sequence inside itself) and the validator reports it
+    /// The nested copy never fires (a user refuses to step a sequence inside itself) and the validator reports it
     /// (<c>sequence-nested-cycle</c>). A sequence that loops back to an earlier step in its own graph is not this: that
     /// waits for new input.
     /// </summary>
@@ -414,8 +414,8 @@ public partial class InputSequence : Resource
     }
 
     /// <summary>
-    /// One step of a player's run: the nodes waited for are updated, the first one done moves the run on (passing
-    /// markers, which are queued on the player), and reaching the end completes it. Returns Triggered on the step it
+    /// One step of a user's run: the nodes waited for are updated, the first one done moves the run on (passing
+    /// markers, which are queued on the user), and reaching the end completes it. Returns Triggered on the step it
     /// completes, Ongoing while partway, Idle before the first input.
     /// </summary>
     internal TriggerPhase Step(SequenceRun run, in SequenceContext context)

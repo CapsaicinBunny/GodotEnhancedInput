@@ -130,16 +130,16 @@ public sealed class UserFeatureCoverageTests(EngineFixture fixture)
         {
             user.ControlSchemes.Available.Should().Equal(keys, pad);
             user.ControlSchemes.Active.Should().BeNull();
-            user.ControlSchemes.IsBindingActive(keyBinding, context).Should().BeTrue("no mode: every group");
-            user.ControlSchemes.IsBindingActive(padBinding, context).Should().BeTrue();
+            user.ControlSchemes.IsBindingActive(context, keyBinding).Should().BeTrue("no mode: every group");
+            user.ControlSchemes.IsBindingActive(context, padBinding).Should().BeTrue();
             var changes = new List<InputControlScheme>();
             user.ControlSchemes.ControlSchemeChanged += changes.Add;
 
             user.ControlSchemes.Lock(pad);
             user.ControlSchemes.IsLocked.Should().BeTrue();
             user.ControlSchemes.Active.Should().BeSameAs(pad);
-            user.ControlSchemes.IsBindingActive(keyBinding, context).Should().BeFalse();
-            user.ControlSchemes.IsBindingActive(padBinding, context).Should().BeTrue();
+            user.ControlSchemes.IsBindingActive(context, keyBinding).Should().BeFalse();
+            user.ControlSchemes.IsBindingActive(context, padBinding).Should().BeTrue();
             user.Feed(Rig.KeyEvent(Key.Space, true));
             host.Tick(Rig.Dt);
             user.ControlSchemes.Active.Should().BeSameAs(pad, "locked: a key does not switch it");
@@ -151,8 +151,8 @@ public sealed class UserFeatureCoverageTests(EngineFixture fixture)
             user.ControlSchemes.Active = keys;
             changes.Should().Equal(pad, keys);
 
-            Assert.Throws<ArgumentNullException>(() => user.ControlSchemes.IsBindingActive(null, context));
-            Assert.Throws<ArgumentNullException>(() => user.ControlSchemes.IsBindingActive(keyBinding, null));
+            Assert.Throws<ArgumentNullException>(() => user.ControlSchemes.IsBindingActive(context, null));
+            Assert.Throws<ArgumentNullException>(() => user.ControlSchemes.IsBindingActive(null, keyBinding));
             Assert.Throws<ArgumentNullException>(() => user.ControlSchemes.RequiredDevicesAvailable(null));
         }
         finally { host.Free(); }

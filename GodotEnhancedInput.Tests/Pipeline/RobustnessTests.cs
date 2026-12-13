@@ -385,7 +385,7 @@ public class RobustnessTests(EngineFixture fixture)
     public void AHoldThatFiresItselfWhenCanceled_IsALoop_AndStops()
     {
         var charge = Make.Action("charge");
-        charge.Events.Add(new ActionEvent { Kind = SequenceEventKind.FireAction, Action = charge, When = ActionEventMoment.Canceled });
+        charge.Events.Add(new ActionEventEffect { Kind = SequenceEventKind.FireAction, Action = charge, When = ActionEventMoment.Canceled });
         var context = Make.Context("C", Make.Bind(charge, Key.Space, new HoldTrigger { HoldSeconds = 1f }));
         BindingValidator.Validate(new[] { context }).Should().Contain(i => i.Rule == IssueRules.ActionEventLoop, "an injected press cancels the hold again");
 

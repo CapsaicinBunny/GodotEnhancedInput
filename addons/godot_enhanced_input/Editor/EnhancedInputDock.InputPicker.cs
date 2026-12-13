@@ -34,7 +34,7 @@ public partial class EnhancedInputDock
     private readonly List<InputSource> _pickedParts = new();
     private CompoundLayout _pickLayout;
     // The controllers of the first part chosen under a make, for a mapping not limited yet.
-    private ControllerTypes? _pickedLimit;
+    private ControllerFamilies? _pickedLimit;
     private int _pickNeeded => _pickLayout?.Slots.Count ?? 0;
     // Listening for one part of the compound input (-1: Listen sets the whole input).
     private int _listenPart = -1;
@@ -186,7 +186,7 @@ public partial class EnhancedInputDock
         // A path typed into the search that the list does not have.
         if (searching)
         {
-            var typed = InputSourcePath.TryParse(search.Trim());
+            var typed = InputSourcePath.ParseOrNull(search.Trim());
             string path = typed == null ? null : InputSourcePath.Format(typed);
             if (path != null && !_pickerEntries.Any(e => string.Equals(e.Path, path, StringComparison.OrdinalIgnoreCase)))
             {
@@ -228,7 +228,7 @@ public partial class EnhancedInputDock
             item.Collapsed = !searching;
             // The current input, where the mapping's controllers put it (a PlayStation mapping under PlayStation).
             if (current != null && string.Equals(entry.Path, current, StringComparison.OrdinalIgnoreCase)
-                && (partsOnly || LayoutPick.Active || entry.Controllers == (SelectedBinding()?.Controllers ?? ControllerTypes.None)))
+                && (partsOnly || LayoutPick.Active || entry.Controllers == (SelectedBinding()?.Controllers ?? ControllerFamilies.None)))
             {
                 chosen ??= item;   // marked wherever it sits; the list opens on the first
                 item.SetCustomColor(0, _ui.Accent);
@@ -370,7 +370,7 @@ public partial class EnhancedInputDock
     {
         if (item == null) return;
         if (IsChoice(item))
-            PickPath(item.GetMetadata(0).AsString(), item.GetMetadata(1).VariantType == Variant.Type.Int ? (ControllerTypes)item.GetMetadata(1).AsInt32() : null);
+            PickPath(item.GetMetadata(0).AsString(), item.GetMetadata(1).VariantType == Variant.Type.Int ? (ControllerFamilies)item.GetMetadata(1).AsInt32() : null);
         else if (item.GetChildCount() > 0) item.Collapsed = !item.Collapsed;
     }
 
@@ -379,18 +379,18 @@ public partial class EnhancedInputDock
     /// controllers (<paramref name="controllers"/>: a make's for the entries under it, any for the rest); a typed path
     /// leaves them. A part chosen under a make limits a mapping that is not limited yet.
     /// </summary>
-    private void PickPath(string path, ControllerTypes? controllers = null)
+    private void PickPath(string path, ControllerFamilies? controllers = null)
     {
         if (LayoutPick.Active)
         {
             // Chosen for a layout override: the input goes there, the mapping is not touched.
-            var picked = InputSourcePath.TryParse(path);
+            var picked = InputSourcePath.ParseOrNull(path);
             if (picked == null) return;
             LayoutPick.Deliver(picked);
             _picker.Hide();
             return;
         }
-        var source = InputSourcePath.TryParse(path);
+        var source = InputSourcePath.ParseOrNull(path);
         var binding = SelectedBinding();
         if (source == null || binding == null) return;
 
@@ -403,7 +403,7 @@ public partial class EnhancedInputDock
                 return;
             }
             _pickedParts.Add(source);
-            if (controllers is { } made && made != ControllerTypes.None) _pickedLimit ??= made;
+            if (controllers is { } made && made != ControllerFamilies.None) _pickedLimit ??= made;
             if (_pickedParts.Count < _pickNeeded)
             {
                 // The list stays open for the next part.
@@ -415,7 +415,7 @@ public partial class EnhancedInputDock
             }
             var layout = _pickLayout;
             var compound = layout.Build(_pickedParts, binding.Source);
-            var limit = binding.Controllers == ControllerTypes.None ? _pickedLimit : null;
+            var limit = binding.Controllers == ControllerFamilies.None ? _pickedLimit : null;
             EndPickSequence();
             _picker.Hide();
             AssignParts("Assign input", binding, layout, compound, limit: limit);
@@ -426,7 +426,7 @@ public partial class EnhancedInputDock
         _picker.Hide();
         if (part >= 0)
         {
-            SetCompoundPart(part, source, controllers is { } made && made != ControllerTypes.None && binding.Controllers == ControllerTypes.None ? made : null);
+            SetCompoundPart(part, source, controllers is { } made && made != ControllerFamilies.None && binding.Controllers == ControllerFamilies.None ? made : null);
             return;
         }
         if (controllers == null)
@@ -443,7 +443,7 @@ public partial class EnhancedInputDock
             if (controllers.Value != binding.Controllers)
                 undo.SetProperty(binding, ActionBinding.PropertyName.Controllers, (int)controllers.Value, (int)binding.Controllers);
         }, this, MethodName.SaveContext, _selectedPath);
-        SetStatus($"{binding.Action?.Name ?? "binding"}  ←  {InputSourcePath.Format(source)}  ·  {ControllerTypeSets.Describe(binding.Controllers)}");
+        SetStatus($"{binding.Action?.Name ?? "binding"}  ←  {InputSourcePath.Format(source)}  ·  {ControllerBrands.Describe(binding.Controllers)}");
     }
 
     private void OnPickerHidden()
@@ -594,7 +594,7 @@ public partial class EnhancedInputDock
     }
 
     /// <summary>Sets one part of the mapping's input (refused when another part already reads that input); the others stay.</summary>
-    private void SetCompoundPart(int index, InputSource part, ControllerTypes? limit = null)
+    private void SetCompoundPart(int index, InputSource part, ControllerFamilies? limit = null)
     {
         var binding = SelectedBinding();
         if (part == null || binding == null) return;
@@ -622,7 +622,7 @@ public partial class EnhancedInputDock
     /// Sets the mapping's input to one built from parts, as one undo step: a quaternion action's parts also get the
     /// Rotation Convert modifier (Euler → quaternion) when the mapping has none.
     /// </summary>
-    private void AssignParts(string label, ActionBinding binding, CompoundLayout layout, InputSource source, int dropped = 0, ControllerTypes? limit = null)
+    private void AssignParts(string label, ActionBinding binding, CompoundLayout layout, InputSource source, int dropped = 0, ControllerFamilies? limit = null)
     {
         bool convert = layout?.NeedsEulerToQuaternion == true && !HasEulerToQuaternion(binding);
         _plugin.GetUndoRedo().Commit(label, undo =>
@@ -642,7 +642,7 @@ public partial class EnhancedInputDock
         string status = $"{binding.Action?.Name ?? "binding"}  ←  {InputSourcePath.Format(source)}";
         if (convert) status += "  ·  added Rotation Convert (Euler → quaternion)";
         if (dropped > 0) status += $"  ·  dropped {dropped} part{(dropped == 1 ? "" : "s")} the control type has no place for";
-        if (limit is { } set && set != ControllerTypes.None) status += $"  ·  {ControllerTypeSets.Describe(set)} only";
+        if (limit is { } set && set != ControllerFamilies.None) status += $"  ·  {ControllerBrands.Describe(set)} only";
         SetStatus(status);
     }
 

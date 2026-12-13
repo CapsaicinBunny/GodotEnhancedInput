@@ -17,4 +17,4 @@ See [sequences and macros](../../sequences.md), the [node reference](../sequence
 - [InputSequence](xref:GodotEnhancedInput.InputSequence)
 - [SequenceTrigger](xref:GodotEnhancedInput.SequenceTrigger)
 - [SequenceNode](xref:GodotEnhancedInput.SequenceNode)
-- [ActionEvent](xref:GodotEnhancedInput.ActionEvent)
+- [ActionEventEffect](xref:GodotEnhancedInput.ActionEventEffect)

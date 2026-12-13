@@ -3,8 +3,8 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// True while the player's control scheme is a given one — "keyboard and mouse", "gamepad" — that is, while that
-/// <see cref="InputControlScheme"/> is the active one.
+/// True while the user's control scheme is a given one — "keyboard and mouse", "gamepad" — that is, while that
+/// <see cref="InputControlScheme"/> is active (a configuration's control schemes become the user's control schemes).
 /// </summary>
 [Tool]
 [BuiltInStage]

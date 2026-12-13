@@ -73,7 +73,7 @@ public sealed class HapticHandleLifetimeTests
             Assert.Throws<ObjectDisposedException>(() => handle.IsPlaying);
             Assert.Throws<ObjectDisposedException>(() => handle.Effect);
             Assert.Throws<ObjectDisposedException>(() => handle.Device);
-            Assert.Throws<ObjectDisposedException>(() => handle.Loop);
+            Assert.Throws<ObjectDisposedException>(() => handle.IsLooping);
             Assert.Throws<ObjectDisposedException>(() => handle.Time);
             Assert.Throws<ObjectDisposedException>(() => handle.Strength);
             Assert.Throws<ObjectDisposedException>(() => handle.Strength = 0.5f);
@@ -142,7 +142,7 @@ public sealed class HapticHandleLifetimeTests
             user.Close();
             handle.IsPlaying.Should().BeFalse();
             output.Log.Should().Contain("stop 0");
-            handle.Loop.Should().BeTrue("not disposed: its members still answer");
+            handle.IsLooping.Should().BeTrue("not disposed: its members still answer");
             handle.Stop();
         }
         finally { host.Free(); }
@@ -248,7 +248,7 @@ public sealed class HapticHandleLifetimeTests
             user.Haptics.rumble_on(pad, 0.5f, 0.5f, seconds).Should().BeNull();
             user.Haptics.Playing.Should().BeEmpty();
 
-            user.Haptics.Rumble(0.5f, 0.5f, 0f).Loop.Should().BeFalse("0 is still until stopped");
+            user.Haptics.Rumble(0.5f, 0.5f, 0f).IsLooping.Should().BeFalse("0 is still until stopped");
             user.Haptics.Playing.Should().ContainSingle();
         }
         finally { host.Free(); }

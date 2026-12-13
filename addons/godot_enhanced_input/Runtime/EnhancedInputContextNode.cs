@@ -8,8 +8,7 @@ namespace GodotEnhancedInput;
 /// level, and its controls come and go with it, without code. It holds the context on a user: the
 /// <see cref="InputUserNode"/> that <see cref="UserNode"/> points to, or a <see cref="User"/> set in code (which wins).
 /// With neither it holds nothing: there is no default user. Several nodes may hold the same context (holds are counted,
-/// see <see cref="InputUser.PushContext(EnhancedInputMappingContext, int?, ContextOptions?)"/>). An adapter (api-proposal.md
-/// §6) built on the public user API only.
+/// see <see cref="InputUser.PushContext(EnhancedInputMappingContext, int?, ContextOptions?)"/>). An adapter built on the public user API only.
 /// </summary>
 [GlobalClass]
 [Icon("res://addons/godot_enhanced_input/Icons/EnhancedInputMappingContext.svg")]
@@ -159,8 +158,11 @@ public partial class EnhancedInputContextNode : Node
     //  GDScript
     // ------------------------------------------------------------------
 
-    /// <summary>GDScript: the open user the node holds the context on now, or null.</summary>
-    public InputUser get_user() => TargetUser;
+    /// <summary>GDScript: the user set in code (<see cref="User"/>), or null.</summary>
+    public InputUser get_user() => User;
+
+    /// <summary>GDScript: the open user the node uses now (<see cref="TargetUser"/>: <see cref="User"/>, else the user node's), or null.</summary>
+    public InputUser get_target_user() => TargetUser;
 
     /// <summary>GDScript: sets the user that holds the context (null: the <see cref="UserNode"/>'s).</summary>
     public void set_user(InputUser user) => User = user;

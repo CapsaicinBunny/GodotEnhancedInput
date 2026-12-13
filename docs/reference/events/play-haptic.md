@@ -7,4 +7,4 @@ consumer's output routing and device capabilities.
 Verify the target device in the [Devices workspace](../editor/devices.md)
 before testing the macro or action that plays the effect.
 
-[Effect kinds API](xref:GodotEnhancedInput.SequenceEventKind) · [ActionEvent](ActionEvent.md) · [EventNode](../sequences/EventNode.md)
+[Effect kinds API](xref:GodotEnhancedInput.SequenceEventKind) · [ActionEventEffect](ActionEventEffect.md) · [EventNode](../sequences/EventNode.md)

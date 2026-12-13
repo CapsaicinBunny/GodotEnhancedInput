@@ -8,7 +8,7 @@ namespace GodotEnhancedInput;
 /// input that counts as activity to the action (or put it on the action, which sees them all combined). With
 /// <see cref="OneShot"/> (the default) it fires once per pause, then waits for input; without, it stays triggered while
 /// the pause lasts. Idle while counting, so the action does not look busy; its progress shows the count. Any input
-/// starts it over. The time scales with the player's "hold_time_scale" setting.
+/// starts it over. The time scales with the user's "hold_time_scale" setting.
 /// </summary>
 [Tool]
 [BuiltInStage]

@@ -92,7 +92,7 @@ public sealed class BackendContractTests
         s.Host.RemoveBackend(s.Backend);
         s.Backend.Calls.Should().Equal("attached", "poll", "event", "poll", "detached");
         polledOn.Should().Be(thread);
-        s.Backend.System.Should().BeNull();
+        s.Backend.Host.Should().BeNull();
     }
 
     [Fact]

@@ -2,7 +2,7 @@ using System;
 
 namespace GodotEnhancedInput;
 
-/// <summary>One node's progress while it is waited for, per player (sequence resources are shared).</summary>
+/// <summary>One node's progress while it is waited for, per user (sequence resources are shared).</summary>
 public sealed class NodeRun
 {
     /// <summary>Seconds since the node was reached.</summary>
@@ -100,7 +100,7 @@ public enum SequenceBreak
     OutOfTurn,
 }
 
-/// <summary>A sequence's progress for one player (kept in the trigger's memory).</summary>
+/// <summary>A sequence's progress for one user (kept in the trigger's memory).</summary>
 internal sealed class SequenceRun
 {
     /// <summary>The nodes being waited for, by index into the sequence's nodes.</summary>

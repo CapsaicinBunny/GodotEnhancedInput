@@ -5,7 +5,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// A user's control schemes (api-proposal.md §2.3, module "Control schemes"): the active scheme (keyboard and mouse,
+/// A user's control schemes: the active scheme (keyboard and mouse,
 /// gamepad, touch… and the binding groups it allows), switching on device use, and the devices a scheme requires. The
 /// user's own settings and flags, which a scheme can give defaults for, are <see cref="InputUser.Settings"/>. A handle under the lifecycle
 /// contract of the user's feature objects: on a closed user, reads answer idle and changes throw
@@ -66,7 +66,7 @@ public sealed partial class InputUserControlSchemes : RefCounted, IUserFeature
 
     /// <summary>Whether the active control scheme allows a binding (its groups as the user's layout has them in <paramref name="context"/>).</summary>
     [UserRead]
-    public bool IsBindingActive(ActionBinding binding, EnhancedInputMappingContext context)
+    public bool IsBindingActive(EnhancedInputMappingContext context, ActionBinding binding)
     {
         ArgumentNullException.ThrowIfNull(binding);
         ArgumentNullException.ThrowIfNull(context);
@@ -134,8 +134,8 @@ public sealed partial class InputUserControlSchemes : RefCounted, IUserFeature
 
     /// <summary>GDScript: whether the active control scheme allows a binding in a context (the resource, its id or its name).</summary>
     [UserRead]
-    public bool is_binding_active(ActionBinding binding, Variant context)
-        => _a.Binding(binding, context, "is_binding_active", out var c) && IsBindingActive(binding, c);
+    public bool is_binding_active(Variant context, ActionBinding binding)
+        => _a.Binding(binding, context, "is_binding_active", out var c) && IsBindingActive(c, binding);
 
     /// <summary>GDScript: the devices the user owns.</summary>
     [UserRead]

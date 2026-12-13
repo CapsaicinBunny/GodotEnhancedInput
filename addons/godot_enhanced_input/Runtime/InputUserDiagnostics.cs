@@ -4,7 +4,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// A user's diagnostics (api-proposal.md §2.3, module "Profiler &amp; debug"): it observes and never steers. Its state as
+/// A user's diagnostics: it observes and never steers. Its state as
 /// text, the opt-in profiler and hardware monitor, a binding's modifier memory, the tick counters and the raw input
 /// as read. A handle under the lifecycle contract of the user's feature objects.
 /// </summary>

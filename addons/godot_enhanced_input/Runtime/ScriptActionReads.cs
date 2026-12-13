@@ -32,7 +32,7 @@ internal interface IScriptActionReader
 }
 
 /// <summary>
-/// The GDScript getters of an <see cref="IScriptActionReader"/> (api-proposal.md §5), named after the calling export,
+/// The GDScript getters of an <see cref="IScriptActionReader"/>, named after the calling export,
 /// which reports its own name in an error. An action GDScript gives that is unknown reads as the neutral value.
 /// </summary>
 internal static class ScriptActionReads

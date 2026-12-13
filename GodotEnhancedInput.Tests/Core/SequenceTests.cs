@@ -501,10 +501,10 @@ public class SequenceTests
             new PressNode { Input = Key(Godot.Key.B), MaxSeconds = 0.3f });
         var (rig, special) = Macro(sequence);
         using var _ = rig;
-        special.Events.Add(new ActionEvent { Name = new StringName("move_left"), Kind = SequenceEventKind.SetVariable, Variable = "leaning", Value = 1 });
-        special.Events.Add(ActionEvent.Named("failed", ActionEventMoment.MacroFailed));
-        special.Events.Add(ActionEvent.Named("done", ActionEventMoment.MacroDone));
-        special.Events.Add(ActionEvent.Named("started", ActionEventMoment.Started));
+        special.Events.Add(new ActionEventEffect { Name = new StringName("move_left"), Kind = SequenceEventKind.SetVariable, Variable = "leaning", Value = 1 });
+        special.Events.Add(ActionEventEffect.Named("failed", ActionEventMoment.MacroFailed));
+        special.Events.Add(ActionEventEffect.Named("done", ActionEventMoment.MacroDone));
+        special.Events.Add(ActionEventEffect.Named("started", ActionEventMoment.Started));
         var seen = new List<(string Name, ActionEventMoment Moment, SequenceBreak Reason)>();
         rig.Player.SequenceEventRaised += e => seen.Add((e.Name, e.Moment, e.Reason));
 

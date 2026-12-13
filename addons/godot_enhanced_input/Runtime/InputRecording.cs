@@ -9,7 +9,7 @@ namespace GodotEnhancedInput;
 /// <summary>What one recorded input did.</summary>
 public enum RecordedInputKind
 {
-    /// <summary>An input event fed to the player.</summary>
+    /// <summary>An input event fed to the user.</summary>
     Event,
     /// <summary>A virtual control was set.</summary>
     Virtual,
@@ -48,7 +48,7 @@ public enum RecordedInputKind
     InjectHold,
 }
 
-/// <summary>One input that reached a player between two ticks.</summary>
+/// <summary>One input that reached a user between two ticks.</summary>
 public sealed class RecordedInput
 {
     /// <summary>What kind of input this is.</summary>
@@ -114,7 +114,7 @@ public sealed class RecordedInput
     /// <summary>The record of a skeleton or custom value (an <see cref="InputSkeleton"/>, an <see cref="ICustomInputPayload"/>), or null.</summary>
     public object Payload { get; init; }
 
-    /// <summary>Arrival time on the player's clock (microseconds), turned into <see cref="At"/> when the tick closes.</summary>
+    /// <summary>Arrival time on the user's clock (microseconds), turned into <see cref="At"/> when the tick closes.</summary>
     internal ulong Stamp;
 
     /// <summary>The injected value this entry holds (structured values keep every lane, flag and the phase).</summary>
@@ -137,7 +137,7 @@ public sealed class RecordedInput
     }
 }
 
-/// <summary>Everything a player received before one tick, and the time step of that tick.</summary>
+/// <summary>Everything a user received before one tick, and the time step of that tick.</summary>
 public sealed class RecordedTick
 {
     /// <summary>The tick's time step, in seconds.</summary>
@@ -150,10 +150,10 @@ public sealed class RecordedTick
 }
 
 /// <summary>
-/// The input a player received, tick by tick: events, virtual controls and injections, with each
-/// tick's time step. Replaying it into a player with the same contexts gives the same action values,
+/// The input a user received, tick by tick: events, virtual controls and injections, with each
+/// tick's time step. Replaying it into a user with the same contexts gives the same action values,
 /// phases and events on the same ticks — for bug reports, automated tests, demos and attract modes.
-/// Values the player polls itself (motion sensors, the project's InputMap) are not recorded and are
+/// Values the user polls itself (motion sensors, the project's InputMap) are not recorded and are
 /// not polled during a replay. Saved as JSON (<see cref="ToJson"/>, <see cref="Save"/>).
 /// </summary>
 public sealed class InputRecording

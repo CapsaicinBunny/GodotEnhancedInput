@@ -5,7 +5,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// One independent consumer of input (api-proposal.md §2.3): made by <see cref="EnhancedInput.CreateUser"/>, ended by
+/// One independent consumer of input: made by <see cref="EnhancedInput.CreateUser"/>, ended by
 /// <see cref="Close"/>. This object is a handle: the user's state belongs to its host's world, so disposing the handle
 /// ends that handle only (the user stays open, and the host hands out a fresh handle for it); <see cref="Close"/> is
 /// how a user ends. Three cases: a valid handle of an open user does everything; a valid handle of a closed user is a
@@ -94,7 +94,7 @@ public sealed partial class InputUser : RefCounted
     public IReadOnlyList<InputDeviceInfo> GetUsableDevices() => ControlSchemes?.GetUsableDevices() ?? Array.Empty<InputDeviceInfo>();
 
     /// <summary>
-    /// Takes a new route (api-proposal.md §2.2). Transactional: on a conflict with another user's claims nothing
+    /// Takes a new route. Transactional: on a conflict with another user's claims nothing
     /// changes. What the user no longer receives (a window, a device claimed or selected before) ends as cut off with
     /// <see cref="InputEndReason.DeviceReassigned"/>, never as a release; from the user's own callback, when its tick
     /// ends. Raises <see cref="RouteChanged"/>.

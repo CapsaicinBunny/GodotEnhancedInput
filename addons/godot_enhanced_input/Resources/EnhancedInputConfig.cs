@@ -8,7 +8,7 @@ namespace GodotEnhancedInput;
 /// in code): its actions, binding contexts and the ones active from the start, control schemes
 /// (<see cref="InputControlScheme"/>s), default settings, haptic effects, touch layouts and prompt icons.
 /// <code>
-/// var user = host.CreateUser(route, new InputUserOptions { Configuration = gameInput });   // or EnhancedInput.Configuration for every user
+/// user.LoadConfiguration(gameInput);     // or EnhancedInput.Configuration for every user
 /// user.PushContext("vehicle");
 /// </code>
 /// Everything is found by stable id or by name, so files can be renamed and moved.
@@ -77,7 +77,7 @@ public partial class EnhancedInputConfig : EnhancedInputResource
         return converted;
     }
 
-    /// <summary>Setting values used when neither the player's profile nor the active control scheme sets them.</summary>
+    /// <summary>Setting values used when neither the user's profile nor the active control scheme sets them.</summary>
     [Export] public Dictionary<string, double> DefaultSettings { get; set; } = new();
 
     /// <summary>Haptic effects the game plays, found by name with <see cref="FindHapticEffect"/>.</summary>
@@ -91,7 +91,7 @@ public partial class EnhancedInputConfig : EnhancedInputResource
 
     /// <summary>
     /// Alternate binding layouts ("Southpaw", "Bumper jumper"…): sparse overrides of the contexts' bindings that a
-    /// player switches to with <see cref="InputUserLayouts.Set(string)"/>. The bindings themselves are the default
+    /// user switches to with <see cref="InputUserLayouts.Set(string)"/>. The bindings themselves are the default
     /// layout. See <see cref="InputBindingLayout"/>.
     /// </summary>
     [Export] public Array<InputBindingLayout> Layouts { get; set; } = new();

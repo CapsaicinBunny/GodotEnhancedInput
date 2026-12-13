@@ -5,7 +5,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// A host of input users (api-proposal.md §2.1), normally the autoload: it receives Godot's input events, routes each
+/// A host of input users, normally the autoload: it receives Godot's input events, routes each
 /// to the users whose routes take it, and ticks its users together. It never marks events as handled (except a press
 /// captured for rebinding), so the GUI and other nodes keep receiving all input. It creates no user by itself: the
 /// game creates them (<see cref="CreateUser"/>, or an <see cref="InputUserNode"/>).
@@ -169,7 +169,7 @@ public partial class EnhancedInput : Node
             {
                 try { backend.Detached(); }
                 catch (System.Exception e) { GD.PushError($"[GodotEnhancedInput] backend {backend.Name} failed to detach: {e}"); }
-                backend.System = null;
+                backend.Host = null;
             }
             _backends.Clear();
             return;
@@ -243,7 +243,7 @@ public partial class EnhancedInput : Node
     }
 
     /// <summary>
-    /// Offers an event to the users the routes give it to (api-proposal.md §2.2): the host's window's events to the
+    /// Offers an event to the users the routes give it to: the host's window's events to the
     /// users claiming that window, a joypad's or a backend device's to the users claiming or selecting it. Returns
     /// true when a user's running rebind capture took it.
     /// </summary>

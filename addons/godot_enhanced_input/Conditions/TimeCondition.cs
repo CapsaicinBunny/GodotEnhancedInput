@@ -7,7 +7,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// True while an action's time is within a range: "held longer than 500 ms", "started firing less than a second ago". Times
-/// come from the action's state (see <see cref="ActionSnapshot"/>), in the player's input time, so they pause with the
+/// come from the action's state (see <see cref="ActionSnapshot"/>), in the user's input time, so they pause with the
 /// game and replay exactly.
 /// </summary>
 [Tool]

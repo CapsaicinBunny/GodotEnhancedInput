@@ -40,7 +40,7 @@ public sealed class GdscriptMemberParityTests
         ["InputTester.Release"] = new[] { "release_key", "release_mouse", "release_button" },
         ["InputTester.Tap"] = new[] { "tap_key" },
         ["InputScope.Keep"] = new[] { "keep" },
-        ["HapticHandle.Loop"] = new[] { "is_looping" },
+        ["HapticHandle.IsLooping"] = new[] { "is_looping" },
         ["EnhancedInput.GetUser"] = new[] { "get_user" },           // by the id's string form
         ["EnhancedInput.FeedEvent"] = new[] { "feed_event" },
         ["InputRoute.ForDevices"] = new[] { "device_route" },       // on the host: GDScript calls no C# statics

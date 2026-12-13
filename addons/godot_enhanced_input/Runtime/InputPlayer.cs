@@ -170,7 +170,7 @@ internal partial class InputPlayer : Node, ISourceReader
         public EnhancedInputAction Action;
         public InputSource Source;
         public SourceKey[] Keys;
-        public ControllerTypes Controllers;   // the controllers it reads, as the layout has them
+        public ControllerFamilies Controllers;   // the controllers it reads, as the layout has them
         public InputModifier[] Modifiers;
         public InputTrigger[] Triggers;
         public bool HasTriggers;
@@ -498,7 +498,7 @@ internal partial class InputPlayer : Node, ISourceReader
 
     // Reader masking for the binding being read: its context entry, and the controllers it is limited to.
     private ContextEntry _readEntry;
-    private ControllerTypes _readControllers;
+    private ControllerFamilies _readControllers;
     private SourceKey[] _readKeys;   // the channels of the binding being evaluated (where its press came from)
     private SourceKey[] _actionKeys; // at an action's own stage: the channels of the binding its input came from
 

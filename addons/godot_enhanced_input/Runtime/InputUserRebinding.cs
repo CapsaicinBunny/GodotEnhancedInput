@@ -5,7 +5,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// A user's rebinding (api-proposal.md §2.3, module "Rebinding &amp; profiles"): rebind slots, conflicts, rebinding and
+/// A user's rebinding: rebind slots, conflicts, rebinding and
 /// capturing a press, read and written through the one effective-binding resolver (§2.7). Rebinds are kept in the
 /// user's profile (<see cref="InputUser.Profiles"/>). A handle under the lifecycle contract of the user's feature
 /// objects: on a closed user, reads answer empty and changes throw <see cref="ObjectDisposedException"/>.

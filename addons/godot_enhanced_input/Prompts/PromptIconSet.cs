@@ -40,7 +40,7 @@ public partial class PromptIconSet : Resource
     /// The icon for a prompt, or null. A binding's own glyph for the prompt's family
     /// (<see cref="ActionBinding.PromptGlyphFor"/>: its family override, else <see cref="ActionBinding.PromptGlyph"/>)
     /// wins while the binding is not rebound (a rebound source gets the icon of what it was rebound to). The family is the
-    /// one of the controllers the player's layout limits the binding to (<see cref="ActionPrompt.Controllers"/>).
+    /// one of the controllers the user's layout limits the binding to (<see cref="ActionPrompt.Controllers"/>).
     /// </summary>
     public Texture2D GetIcon(ActionPrompt prompt)
     {

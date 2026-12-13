@@ -5,7 +5,7 @@ namespace GodotEnhancedInput;
 /// <summary>What <see cref="ViewRelativeModifier"/> turns directions with.</summary>
 public enum RelativeTo
 {
-    /// <summary>The player's view: its camera, or <see cref="InputUserView.BasisOverride"/>.</summary>
+    /// <summary>The user's view: its camera, or <see cref="InputUserView.BasisOverride"/>.</summary>
     View,
     /// <summary>
     /// The first node in a group (<see cref="ViewRelativeModifier.Group"/>): a Node3D's orientation (a vehicle, the
@@ -15,7 +15,7 @@ public enum RelativeTo
 }
 
 /// <summary>
-/// Rotates a world direction by the player's view (its camera, or <see cref="InputUserView.BasisOverride"/>), or by a
+/// Rotates a world direction by the user's view (its camera, or <see cref="InputUserView.BasisOverride"/>), or by a
 /// node's orientation, so "forward" means "away from the camera" (or "where the ship points"). With
 /// <see cref="YawOnly"/>, only the heading is used and the result stays on the ground plane. Usually placed after
 /// <see cref="WorldAxesModifier"/>. A Node2D turns a 2D value by its rotation.

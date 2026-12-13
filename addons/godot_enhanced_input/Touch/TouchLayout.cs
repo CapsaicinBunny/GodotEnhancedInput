@@ -7,8 +7,8 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// Where each on-screen control sits, as fractions of the screen (0…1), plus a size scale and an
-/// opacity for all of them — so players can move, resize and fade controls, and the result can be
-/// saved per player. Applied by <see cref="TouchLayoutRoot"/> to its child controls by node name.
+/// opacity for all of them — so users can move, resize and fade controls, and the result can be
+/// saved per user. Applied by <see cref="TouchLayoutRoot"/> to its child controls by node name.
 /// </summary>
 [Tool]
 public partial class TouchLayout : Resource

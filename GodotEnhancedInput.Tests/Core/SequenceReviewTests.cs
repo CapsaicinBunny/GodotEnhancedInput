@@ -302,10 +302,10 @@ public class SequenceReviewTests
     {
         var a = Make.Action("a");
         var b = Make.Action("b");
-        a.Events.Add(new ActionEvent { When = ActionEventMoment.Triggered, Kind = SequenceEventKind.FireAction, Action = b });
-        b.Events.Add(new ActionEvent { When = ActionEventMoment.Completed, Kind = SequenceEventKind.FireAction, Action = a });
+        a.Events.Add(new ActionEventEffect { When = ActionEventMoment.Triggered, Kind = SequenceEventKind.FireAction, Action = b });
+        b.Events.Add(new ActionEventEffect { When = ActionEventMoment.Completed, Kind = SequenceEventKind.FireAction, Action = a });
         var fine = Make.Action("fine");
-        fine.Events.Add(new ActionEvent { When = ActionEventMoment.Raised, Kind = SequenceEventKind.FireAction, Action = fine });
+        fine.Events.Add(new ActionEventEffect { When = ActionEventMoment.Raised, Kind = SequenceEventKind.FireAction, Action = fine });
         var issues = BindingValidator.Validate(new[] { Make.Context("C", Make.Bind(a, Godot.Key.A), Make.Bind(b, Godot.Key.B), Make.Bind(fine, Godot.Key.F)) }).ToList();
         issues.Should().Contain(i => i.Rule == IssueRules.ActionEventLoop && i.Action == a && i.Severity == IssueSeverity.Error)
             .Which.Message.Should().Contain("a → b → a");

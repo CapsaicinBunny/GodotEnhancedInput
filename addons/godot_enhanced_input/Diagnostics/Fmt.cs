@@ -6,7 +6,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// Numbers, shares and vectors as short text for the diagnostics screens and the dock's read-outs, always in the
-/// invariant culture (a point for decimals, whatever the player's locale). Each caller passes its own number format
+/// invariant culture (a point for decimals, whatever the user's locale). Each caller passes its own number format
 /// (one of the constants below, such as <see cref="Brief"/> or <see cref="Fixed3"/>), so a read-out keeps the
 /// precision it was designed with.
 /// </summary>

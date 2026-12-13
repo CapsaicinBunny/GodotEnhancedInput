@@ -10,7 +10,7 @@ namespace GodotEnhancedInput;
 /// (blinking, looking away) the tracker clears it and the dwell starts over. A structured value (a touch contact, a
 /// pose, a ray…) says itself whether it is there: a finger down or a tracked pose dwells anywhere, the origin included,
 /// and lifting it or losing tracking starts over. A plain number has no such flag, so there an all-zero position
-/// counts as no position, and so does one that is not a finite number. Dwell time scales with the player's "hold_time_scale" setting.
+/// counts as no position, and so does one that is not a finite number. Dwell time scales with the user's "hold_time_scale" setting.
 /// </summary>
 [Tool]
 [BuiltInStage]

@@ -4,7 +4,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// GDScript's getters, shared by <see cref="InputUser"/> and <see cref="InputFrame"/> (api-proposal.md §5): one getter
+/// GDScript's getters, shared by <see cref="InputUser"/> and <see cref="InputFrame"/>: one getter
 /// per type <c>Read&lt;T&gt;</c> reads, through the same conversion. GDScript never throws: an unknown action, an
 /// incompatible kind or an unsupported type reports an error and returns the neutral value.
 /// </summary>

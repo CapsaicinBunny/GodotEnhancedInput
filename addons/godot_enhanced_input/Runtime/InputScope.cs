@@ -5,7 +5,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// Subscriptions, context holds and injection or virtual-control handles of one owner, released together (api-proposal.md §2.3), made by
+/// Subscriptions, context holds and injection or virtual-control handles of one owner, released together, made by
 /// <see cref="InputUser.CreateScope"/>. With an owner node, it is released when the node leaves the tree, so a
 /// character or a screen never leaves callbacks or contexts behind. <see cref="Release"/> releases it, once; disposing
 /// it in C# releases it too. Closing its user releases it.
@@ -311,6 +311,15 @@ public sealed partial class InputScope : RefCounted
         return null;
     }
 
+    /// <summary>GDScript: plays an effect on one device of the user's until it finishes or the scope ends (<see cref="PlayHaptic(InputDeviceInfo, HapticEffect, float, bool)"/>); null when the device is skipped, and with an error for no device or no effect.</summary>
+    public HapticHandle play_haptic_on(InputDeviceInfo device, HapticEffect effect, float strength, bool loop)
+    {
+        if (ForUser("play_haptic_on", default) is not { } user) return null;
+        if (effect != null) return KeepHaptic(user.Haptics.play_on(device, effect, strength, loop));
+        GD.PushError("[GodotEnhancedInput] play_haptic_on: no effect.");
+        return null;
+    }
+
     /// <summary>
     /// GDScript: keeps a handle in the scope (<see cref="Keep{T}"/>): a context hold, a subscription, an injection or
     /// virtual control handle, or another scope, released with it (at once when the scope has ended). Returns the
@@ -337,7 +346,7 @@ public sealed partial class InputScope : RefCounted
     /// <summary>GDScript: whether the scope is still active.</summary>
     public bool is_active() => IsActive;
 
-    /// <summary>GDScript: the user (null for a player's scope).</summary>
+    /// <summary>GDScript: the user (null for a user's scope).</summary>
     public InputUser get_user() => User;
 
     public override string ToString() => $"scope of {(_user != null ? _user.Id.ToString() : "a player")}{(!IsInstanceValid(this) ? " (disposed handle)" : _active ? "" : " (released)")}";
