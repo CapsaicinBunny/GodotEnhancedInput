@@ -1,0 +1,77 @@
+{
+  "Version": 1,
+  "Scenario": "world",
+  "Users": 1,
+  "Note": "shrunk from 27 to 4 operations (INV-PUB-2/flags); scenario01 at fixed 60 fps",
+  "World": {
+    "Name": "scenario01",
+    "Devices": [
+      {
+        "Id": "kb"
+      },
+      {
+        "Id": "mouse",
+        "Kind": "Mouse"
+      },
+      {
+        "Id": "pad0",
+        "Kind": "Pad"
+      }
+    ],
+    "Users": [
+      {
+        "Name": "P1",
+        "Window": true,
+        "Devices": [
+          "pad0"
+        ],
+        "Startup": [
+          {
+            "Context": "gameplay"
+          }
+        ]
+      }
+    ],
+    "Actions": [
+      {
+        "Name": "jump"
+      }
+    ],
+    "Contexts": [
+      {
+        "Name": "gameplay",
+        "Bindings": [
+          {
+            "Id": "jump_key",
+            "Action": "jump",
+            "Source": "key:space"
+          }
+        ]
+      }
+    ]
+  },
+  "Schedule": {
+    "Fps": 60
+  },
+  "Ops": [
+    {
+      "At": 1020000,
+      "Name": "Space",
+      "Pressed": true
+    },
+    {
+      "Kind": "Tick",
+      "At": 1033333,
+      "Delta": 0.033333
+    },
+    {
+      "At": 1050000,
+      "Name": "Space"
+    },
+    {
+      "Kind": "Tick",
+      "At": 1066667,
+      "Delta": 0.033334
+    }
+  ]
+}

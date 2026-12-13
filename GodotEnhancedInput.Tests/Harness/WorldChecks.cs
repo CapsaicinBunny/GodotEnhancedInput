@@ -40,9 +40,21 @@ public static class WorldChecks
 
     /// <summary>Runs the trace and the paired checks; null when every invariant holds.</summary>
     public static WorldFailure CheckAll(InputTrace trace, PairedChecks paired = PairedChecks.All, Func<IWorldInvariant[]> oracle = null)
+        => CheckEvery(trace, paired, oracle).FirstOrDefault();
+
+    /// <summary>
+    /// Every failure of the online invariants, in the order found; when there is none, the first failure of the paired
+    /// checks (each costs whole runs, so they stop at the first). Empty when everything holds.
+    /// </summary>
+    public static List<WorldFailure> CheckEvery(InputTrace trace, PairedChecks paired = PairedChecks.All, Func<IWorldInvariant[]> oracle = null)
     {
         var run = WorldRunner.Run(trace, WorldInvariants.With(oracle?.Invoke() ?? Array.Empty<IWorldInvariant>()));
-        if (run.First != null) return run.First;
+        if (run.Failures.Count > 0) return run.Failures;
+        return PairedFailure(trace, run, paired) is { } f ? new List<WorldFailure> { f } : new List<WorldFailure>();
+    }
+
+    private static WorldFailure PairedFailure(InputTrace trace, WorldRun run, PairedChecks paired)
+    {
         if (paired.HasFlag(PairedChecks.Determinism) && CheckDeterminism(trace, run.Log) is { } d) return d;
         // Actions with a known deviation (a suspected bug with its own test) are left out of the paired comparisons:
         // the deviation would show again as a difference. Once it is fixed they are compared again.
@@ -264,19 +276,24 @@ public static class WorldChecks
     {
         var failure = CheckAll(trace, paired, oracle);
         if (failure == null) return;
-        Xunit.Assert.Fail(Report(trace, name, failure, t => CheckAll(t, paired, oracle), shrink));
+        Xunit.Assert.Fail(Report(trace, name, failure, t => CheckEvery(t, paired, oracle), shrink));
     }
 
     /// <summary>The report for a failure: seed, schedule, initial configuration, minimal operations, expected, actual, the first divergent record; the trace is saved.</summary>
     public static string Report(InputTrace trace, string name, WorldFailure failure, Func<InputTrace, WorldFailure> check, bool shrink = true)
+        => Report(trace, name, failure, t => check(t) is { } f ? new List<WorldFailure> { f } : new List<WorldFailure>(), shrink);
+
+    /// <summary>
+    /// The report, shrinking with <paramref name="every"/>: a candidate keeps the failure when the same invariant
+    /// fails in the same way (id and identity) anywhere in it, not only first (an oracle may then fail elsewhere too).
+    /// </summary>
+    public static string Report(InputTrace trace, string name, WorldFailure failure, Func<InputTrace, List<WorldFailure>> every, bool shrink = true)
     {
+        WorldFailure Same(InputTrace t) => every(t).FirstOrDefault(f => f.Id == failure.Id && f.Identity == failure.Identity);
         var minimal = trace;
         if (shrink)
-        {
-            var property = failure.AsProperty();
-            minimal = TraceShrinker.Shrink(trace, t => check(t)?.AsProperty(), property, maxRuns: 300);
-        }
-        var final = !ReferenceEquals(minimal, trace) ? check(minimal) ?? failure : failure;
+            minimal = TraceShrinker.ShrinkWorld(trace, t => Same(t)?.AsProperty(), failure.AsProperty(), maxRuns: 400);
+        var final = !ReferenceEquals(minimal, trace) ? Same(minimal) ?? failure : failure;
         var run = WorldRunner.Run(minimal);
         string dir = TraceFiles.SaveFailure(name, minimal, null, null);
         File.WriteAllText(Path.Combine(dir, "world-log.json"), run.Log.ToJson());
@@ -284,8 +301,8 @@ public static class WorldChecks
         text.AppendLine(final.ToString());
         text.AppendLine();
         text.AppendLine(CultureInfo.InvariantCulture, $"seed: {trace.Seed}   schedule: {trace.Schedule?.ToString() ?? "(as written)"}   note: {trace.Note}");
-        text.AppendLine("initial configuration:");
-        text.Append(trace.World.Describe());
+        text.AppendLine("initial configuration (as shrunk):");
+        text.Append(minimal.World.Describe());
         text.AppendLine(CultureInfo.InvariantCulture, $"minimal operation sequence ({minimal.Ops.Count} of {trace.Ops.Count} operations):");
         foreach (var op in minimal.Ops) text.AppendLine("  " + op);
         text.AppendLine(CultureInfo.InvariantCulture, $"first divergent step: {final.At?.ToString() ?? "(end of run)"}");

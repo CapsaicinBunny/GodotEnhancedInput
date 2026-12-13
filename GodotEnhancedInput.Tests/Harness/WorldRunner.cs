@@ -400,6 +400,7 @@ public static class WorldRunner
             }
 
             Mutation(op.User, "before " + op);
+            string result = null;
             switch (op.Kind)
             {
                 case TraceOpKind.Virtual:
@@ -433,7 +434,7 @@ public static class WorldRunner
                     if (user != null) _host.TransferDevice(_host.GetJoypadDevice(op.Device), user);
                     break;
                 case TraceOpKind.Rumble:
-                    user?.Haptics.Rumble(DeviceInfo(_spec.Device(op.Text)), op.X, op.Y, op.Z);
+                    result = user?.Haptics.Rumble(DeviceInfo(_spec.Device(op.Text)), op.X, op.Y, op.Z) is { } handle ? "playing" : "refused (no handle)";
                     break;
                 case TraceOpKind.SetActionEnabled:
                     user?.SetActionEnabled(_res.Action(op.Name), op.Pressed);
@@ -449,7 +450,7 @@ public static class WorldRunner
                 default:
                     throw new NotSupportedException($"world traces do not support {op.Kind}");
             }
-            Mutation(op.User, "after " + op.Kind);
+            Mutation(op.User, "after " + op.Kind + (result != null ? ": " + result : ""));
         }
 
         public void Dispose()

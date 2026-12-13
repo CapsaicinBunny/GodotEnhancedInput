@@ -79,6 +79,28 @@ public sealed class HarnessSuspectedBugTests
         Assert.True(checkedFrames >= 2, "the press and the release frames were published");
     }
 
+    /// <summary>
+    /// The pinned world regressions (Harness/Regressions/World) with the known deviations reported: a pinned trace of
+    /// a suspected bug (published-flags-release-frame.json: <see cref="PublishedEvents_AreTheDispatchedEvents"/>,
+    /// shrunk by the harness from Scenario 01) fails here until the bug is fixed. The default run checks the same
+    /// files with the known deviations left out (WorldHarnessTests.APinnedWorldRegression_StillHolds).
+    /// </summary>
+    [Fact(Explicit = true)]
+    public void PinnedWorldRegressions_HoldWithKnownDeviationsReported()
+    {
+        bool saved = WorldInvariants.ReportKnownDeviations;
+        WorldInvariants.ReportKnownDeviations = true;
+        try
+        {
+            var failures = new List<string>();
+            foreach (var file in Directory.GetFiles(Path.Combine(TraceFiles.RegressionDir, "World"), "*.json"))
+                if (WorldChecks.CheckAll(InputTrace.FromJson(File.ReadAllText(file)), PairedChecks.None) is { } f)
+                    failures.Add($"{Path.GetFileName(file)}: {f}");
+            Assert.True(failures.Count == 0, string.Join("\n\n", failures));
+        }
+        finally { WorldInvariants.ReportKnownDeviations = saved; }
+    }
+
     private static WorldRun Run(WorldTimeline timeline, string action = "e", Key key = Key.E, bool hold = true)
     {
         var world = new WorldBuilder("suspected")
