@@ -10,13 +10,21 @@
     <IsPackable>false</IsPackable>
     <InvariantGlobalization>true</InvariantGlobalization>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- The Godot version is the plugin's own (its Godot.NET.Sdk/x.y.z), read from GodotEnhancedInput.csproj, so the API
+         the analysis compiles against cannot drift from the one the plugin builds against. A generator test checks it. -->
+    <PluginProject>$(MSBuildThisFileDirectory)../../GodotEnhancedInput.csproj</PluginProject>
+    <GodotVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText($(PluginProject))), 'Sdk="Godot\.NET\.Sdk/([^"]+)"').Groups[1].Value)</GodotVersion>
   </PropertyGroup>
+
+  <Target Name="CheckGodotVersion" BeforeTargets="CollectPackageReferences">
+    <Error Condition="'$(GodotVersion)' == ''" Text="No Godot.NET.Sdk version in $(PluginProject)." />
+  </Target>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
     <!-- Godot's C# API, only as metadata the analysis compiles the plugin against (never loaded or run). -->
-    <PackageReference Include="GodotSharp" Version="4.8.0" />
-    <PackageReference Include="GodotSharpEditor" Version="4.8.0" />
+    <PackageReference Include="GodotSharp" Version="$(GodotVersion)" />
+    <PackageReference Include="GodotSharpEditor" Version="$(GodotVersion)" />
   </ItemGroup>
 
   <ItemGroup>

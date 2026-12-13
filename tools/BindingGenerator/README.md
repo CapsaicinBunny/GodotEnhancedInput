@@ -45,6 +45,11 @@ generics or `ref`/`out`, and only Variant-compatible types (Godot skips any othe
 value is not carried over: the script form takes every argument. The GDScript target adds its own rules: no reserved
 word as a name, and no name a Godot base class already uses (`is_connected`, `get_name` on a node).
 
+An enum crosses into a script as an int, so any number can arrive: a generated method checks it is one of the enum's
+values (or made of its flags) before the call, and otherwise reports `GEI2004` and returns its neutral value. A setter
+cannot answer that it refused, so a property of an enum type gets a hand-written setter. A generic method is never
+generated (scripts get typed forms written by hand), and Godot does not bind one anyway.
+
 Generated methods only forward: `public bool is_open() => IsOpen;`. Validation and conversion stay in shared C# helpers.
 A list of Godot objects is returned as a typed `Array[T]`, a list of strings as a `PackedStringArray`; `[UserRead]`,
 `[UserChange]` and `[ApiTier]` on the member are copied onto its form, and on a user feature a property's getter is a
@@ -62,6 +67,31 @@ Two assembly attributes teach the generator a conversion once, for every type:
 
 So a new action read on `InputUser` or `InputFrame` gets its GDScript form with no hand-written code. The manifest marks
 an adapted argument with `accepts`.
+
+## What the analysis compiles, and what it cannot see
+
+The analysis compiles the plugin with the settings `GodotEnhancedInput.csproj` builds it with: `BuildConfiguration` in
+`Core/SourceSet.cs` holds each configuration's compiler symbols (the editor build, Debug with `TOOLS`; `ExportDebug`;
+`ExportRelease`), the language version, nullable and unsafe settings, and a generator test reads the real values from
+MSBuild and fails when they drift. The bindings come from the editor build; each export build is analyzed too and must
+give the same files (`SB051`: keep script members out of `#if TOOLS`). Each configuration, with the files the
+generator writes, must compile with no error at all (`SB050`): Godot's own source generators do not run here, so
+`Core/GodotGeneratedMembers.cs` stands in for what they add (the `MethodName`/`PropertyName`/`SignalName` tables, each
+signal's event and `backing_` field), and any other error means the analysis read something the build does not compile.
+The Godot API it compiles against is the plugin's own version: `BindingGenerator.csproj` reads it from the
+`Godot.NET.Sdk/x.y.z` of `GodotEnhancedInput.csproj`, and a test checks the test engine (2dog) has it too.
+
+Stand-ins only name things; what Godot really binds is checked against the running engine, in the plugin's test suite:
+
+- `ScriptBindingManifestTests` compares the manifest with each script's method and property lists as Godot reports
+  them, signatures included.
+- `WhatScriptsCanReach_IsTheCommittedSurface` writes everything a script can reach on each script-facing type to
+  `GodotEnhancedInput.Tests/Api/ScriptSurface.txt`, with the C# access of each member. Godot exposes every method,
+  property and field of a C# script class whose types it can marshal, private ones included (a script can call them,
+  and read and write the fields); the file makes that surface explicit, and a new member shows up in its diff. Rewrite
+  it on purpose with `GEI_WRITE_API=1`.
+- `GdscriptValidationTests` calls every snake_case method from GDScript with hostile arguments, an undefined enum value
+  among them, and requires each to be refused with a report.
 
 ## Languages
 

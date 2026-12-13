@@ -9,10 +9,65 @@ internal static class Generator
 {
     public const string AddonRelative = "addons/godot_enhanced_input";
 
+    /// <summary>
+    /// The plugin in the repository: analyzed as the editor build, then checked as every build configuration (each must
+    /// compile with no error but Godot's generated members, and the export builds must give the same output).
+    /// </summary>
     public static GeneratorResult Run(string root, AnalyzerOptions options, IEnumerable<IScriptTarget> targets, string addonRelative = AddonRelative)
     {
-        var source = SourceSet.Load(root, addonRelative);
-        return Run(source, options, targets, addonRelative);
+        var targetList = targets.ToList();
+        var editor = SourceSet.Load(root, addonRelative, BuildConfiguration.Editor);
+        var result = Run(editor, options, targetList, addonRelative);
+        // The configurations are independent: checked side by side (Roslyn compilations are safe to read in parallel).
+        var checks = BuildConfiguration.All.Select(configuration => Task.Run(() =>
+        {
+            if (configuration == BuildConfiguration.Editor) return CheckCompiles(editor, result).ToList();
+            var source = SourceSet.Load(root, addonRelative, configuration);
+            var other = Run(source, options, targetList, addonRelative);
+            return CheckCompiles(source, other).Concat(CheckSameOutput(result, other, configuration)).ToList();
+        })).ToArray();
+        var diagnostics = (List<Diagnostic>)result.Diagnostics;
+        foreach (var check in checks) diagnostics.AddRange(check.GetAwaiter().GetResult());
+        return result;
+    }
+
+    /// <summary>
+    /// SB050: an error in the source, with the C# files <paramref name="result"/> generates, as a build configuration
+    /// compiles it (Godot's generated members stood in for).
+    /// </summary>
+    public static IEnumerable<Diagnostic> CheckCompiles(SourceSet source, GeneratorResult result)
+    {
+        var errors = source.CompileErrors(result.Files.Where(f => f.Key.EndsWith(SourceSet.GeneratedSuffix, StringComparison.Ordinal))
+            .Select(f => (f.Key, f.Value)));
+        foreach (var e in errors.Take(10))
+        {
+            var span = e.Location.GetLineSpan();
+            yield return new Diagnostic(Severity.Error, "SB050",
+                $"the {source.Configuration.Name} build does not compile for the analysis: {e.Id} {e.GetMessage(System.Globalization.CultureInfo.InvariantCulture)}",
+                e.Location.IsInSource ? $"{span.Path}:{span.StartLinePosition.Line + 1}" : null);
+        }
+        if (errors.Count > 10)
+            yield return new Diagnostic(Severity.Error, "SB050", $"... and {errors.Count - 10} more error(s) in the {source.Configuration.Name} build.");
+    }
+
+    /// <summary>
+    /// SB051: a build configuration gives other outputs than the editor build (a script member under #if TOOLS, say):
+    /// the committed files would not match what that build compiles.
+    /// </summary>
+    public static IEnumerable<Diagnostic> CheckSameOutput(GeneratorResult editor, GeneratorResult other, BuildConfiguration configuration)
+    {
+        foreach (var path in editor.Files.Keys.Union(other.Files.Keys).OrderBy(p => p, StringComparer.Ordinal))
+        {
+            editor.Files.TryGetValue(path, out var a);
+            other.Files.TryGetValue(path, out var b);
+            if (a == b) continue;
+            yield return new Diagnostic(Severity.Error, "SB051", a == null ? $"only the {configuration.Name} build generates {path}."
+                : b == null ? $"the {configuration.Name} build does not generate {path}: keep script members out of #if TOOLS."
+                : $"{path} differs in the {configuration.Name} build: keep script members out of #if TOOLS.", path);
+        }
+        foreach (var code in other.Diagnostics.Where(d => d.Severity == Severity.Error).Select(d => d.ToString())
+                     .Except(editor.Diagnostics.Where(d => d.Severity == Severity.Error).Select(d => d.ToString())))
+            yield return new Diagnostic(Severity.Error, "SB051", $"only in the {configuration.Name} build: {code}");
     }
 
     public static GeneratorResult Run(SourceSet source, AnalyzerOptions options, IEnumerable<IScriptTarget> targets, string addonRelative = AddonRelative)

@@ -114,6 +114,78 @@ public sealed class ScriptBindingManifestTests
         Assert.True(problems.Count == 0, string.Join("\n", problems));
     }
 
+    /// <summary>
+    /// Everything Godot lets a script reach on each script-facing type, as the running engine reports it, against the
+    /// committed Api/ScriptSurface.txt. Godot exposes every method, property and field of a C# script class whose types it
+    /// can marshal, whatever its C# access: the snake_case methods are the script API (the manifest), and the rest is the
+    /// C# surface a script can also call, read or write, with the access C# gives it. A new nonpublic member a script can
+    /// reach shows up in the diff of that file. Rewrite it on purpose with GEI_WRITE_API=1.
+    /// </summary>
+    [Fact]
+    public void WhatScriptsCanReach_IsTheCommittedSurface()
+    {
+        var lines = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var name in Manifest().Keys)
+        {
+            var type = ClrType(name);
+            var script = ResourceLoader.Load<Script>(type.GetCustomAttribute<ScriptPathAttribute>(inherit: false)!.Path);
+            foreach (var d in script.GetScriptMethodList())
+            {
+                var method = d["name"].AsString();
+                lines.Add(method.Length > 0 && char.IsLower(method[0]) ? $"{name}.{method}() script" : $"{name}.{method}() {Access(type, method)}");
+            }
+            foreach (var d in script.GetScriptPropertyList())
+            {
+                var property = d["name"].AsString();
+                var member = Member(type, property);
+                bool writable = member switch { PropertyInfo p => p.SetMethod != null, FieldInfo f => !f.IsInitOnly, _ => false };
+                lines.Add($"{name}.{property} {(member == null ? "script" : Access(type, property))} {(writable ? "read-write" : "read-only")}");
+            }
+            foreach (var d in script.GetScriptSignalList()) lines.Add($"{name}.{d["name"].AsString()} signal");
+        }
+
+        string path = Path.Combine(PublicApiTests.SnapshotDirectory, "ScriptSurface.txt");
+        string text = "# What scripts can reach on each script-facing type (see ScriptBindingManifestTests). Generated: GEI_WRITE_API=1.\n"
+                      + string.Join("\n", lines) + "\n";
+        if (System.Environment.GetEnvironmentVariable("GEI_WRITE_API") == "1") File.WriteAllText(path, text);
+        Assert.True(File.Exists(path), $"No script surface at {path}: run once with GEI_WRITE_API=1.");
+        var committed = File.ReadAllLines(path).Where(l => !l.StartsWith('#')).ToHashSet(StringComparer.Ordinal);
+        var added = lines.Except(committed).ToList();
+        var removed = committed.Except(lines).ToList();
+        Assert.True(added.Count + removed.Count == 0, "What scripts can reach changed. If that is intended, run with GEI_WRITE_API=1 and review "
+            + "the diff of Api/ScriptSurface.txt.\n" + string.Join("\n", added.Select(l => "+ " + l).Concat(removed.Select(l => "- " + l))));
+    }
+
+    private const BindingFlags All = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+
+    // The C# access of a member a script reaches (every overload's, from the class that declares it up the hierarchy).
+    private static string Access(Type type, string name)
+    {
+        for (var t = type; t != null; t = t.BaseType)
+        {
+            var found = t.GetMember(name, All);
+            if (found.Length == 0) continue;
+            return string.Join(",", found.Select(m => m switch
+            {
+                MethodInfo x => AccessOf(x),
+                PropertyInfo p => AccessOf(p.GetMethod ?? p.SetMethod),
+                FieldInfo f => f.IsPublic ? "public" : f.IsAssembly ? "internal" : f.IsFamily ? "protected" : f.IsFamilyOrAssembly ? "protected internal" : "private",
+                _ => "other",
+            }).Distinct().Order(StringComparer.Ordinal));
+        }
+        return "engine";
+    }
+
+    private static string AccessOf(MethodBase m)
+        => m.IsPublic ? "public" : m.IsAssembly ? "internal" : m.IsFamily ? "protected" : m.IsFamilyOrAssembly ? "protected internal" : "private";
+
+    private static MemberInfo Member(Type type, string name)
+    {
+        for (var t = type; t != null; t = t.BaseType)
+            if (t.GetMember(name, All).FirstOrDefault(m => m is PropertyInfo or FieldInfo) is { } m) return m;
+        return null;
+    }
+
     // The manifest's types are the C# classes it names, deriving from what it says.
     [Fact]
     public void TheManifestsTypes_AreThePluginsClasses()

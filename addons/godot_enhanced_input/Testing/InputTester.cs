@@ -150,28 +150,49 @@ public sealed partial class InputTester : RefCounted
     // ------------------------------------------------------------------
 
     /// <summary>Presses a key (by its physical location, as bindings read keys by default).</summary>
-    public InputTester Press(Key key) => Feed(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = true });
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="key"/> is no key: neither a named <see cref="Key"/> nor a Unicode character.</exception>
+    public InputTester Press(Key key) => Feed(new InputEventKey { PhysicalKeycode = Valid.Checked(key), Keycode = key, Pressed = true });
 
     /// <summary>Releases a key.</summary>
-    public InputTester Release(Key key) => Feed(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = false });
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="key"/> is no key.</exception>
+    public InputTester Release(Key key) => Feed(new InputEventKey { PhysicalKeycode = Valid.Checked(key), Keycode = key, Pressed = false });
 
     /// <summary>Presses a key for one tick: press, tick, release, tick.</summary>
     public InputTester Tap(Key key) => Press(key).Tick().Release(key).Tick();
 
     /// <summary>Presses a mouse button.</summary>
-    public InputTester Press(MouseButton button) => Feed(new InputEventMouseButton { ButtonIndex = button, Pressed = true });
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="button"/> is no mouse button.</exception>
+    public InputTester Press(MouseButton button) => Feed(new InputEventMouseButton { ButtonIndex = Valid.Checked(button), Pressed = true });
 
     /// <summary>Releases a mouse button.</summary>
-    public InputTester Release(MouseButton button) => Feed(new InputEventMouseButton { ButtonIndex = button, Pressed = false });
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="button"/> is no mouse button.</exception>
+    public InputTester Release(MouseButton button) => Feed(new InputEventMouseButton { ButtonIndex = Valid.Checked(button), Pressed = false });
 
     /// <summary>Moves the mouse by <paramref name="relative"/> pixels.</summary>
     public InputTester MoveMouse(Vector2 relative) => Feed(new InputEventMouseMotion { Relative = relative, ScreenRelative = relative });
 
     /// <summary>Presses a pad button on pad <paramref name="pad"/>.</summary>
-    public InputTester Press(JoyButton button, int pad = 0) => Feed(new InputEventJoypadButton { ButtonIndex = button, Pressed = true, Device = pad });
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="button"/> is no pad button (0 to <c>JoyButton.Max</c> − 1).</exception>
+    public InputTester Press(JoyButton button, int pad = 0) => Feed(new InputEventJoypadButton { ButtonIndex = Valid.Checked(button), Pressed = true, Device = pad });
 
     /// <summary>Releases a pad button.</summary>
-    public InputTester Release(JoyButton button, int pad = 0) => Feed(new InputEventJoypadButton { ButtonIndex = button, Pressed = false, Device = pad });
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="button"/> is no pad button.</exception>
+    public InputTester Release(JoyButton button, int pad = 0) => Feed(new InputEventJoypadButton { ButtonIndex = Valid.Checked(button), Pressed = false, Device = pad });
+
+    // Scripts pass these as ints, so any number arrives: one that names no key or button is refused, not fed. In a class of
+    // their own: Godot lets scripts call every method of the tester itself, private ones too.
+    private static class Valid
+    {
+        internal static Key Checked(Key key)
+            => Enum.IsDefined(key) && key != Key.None || key > 0 && (long)key <= 0x10FFFF ? key
+                : throw new ArgumentOutOfRangeException(nameof(key), key, "not a key (a Key value or a Unicode character).");
+
+        internal static MouseButton Checked(MouseButton button)
+            => Enum.IsDefined(button) && button != MouseButton.None ? button : throw new ArgumentOutOfRangeException(nameof(button), button, "not a mouse button.");
+
+        internal static JoyButton Checked(JoyButton button)
+            => button >= 0 && button < JoyButton.Max ? button : throw new ArgumentOutOfRangeException(nameof(button), button, "not a joypad button.");
+    }
 
     /// <summary>Sets a pad axis (−1…1 for a stick, 0…1 for a trigger).</summary>
     public InputTester SetAxis(JoyAxis axis, float value, int pad = 0)

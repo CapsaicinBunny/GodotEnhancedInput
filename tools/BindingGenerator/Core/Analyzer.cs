@@ -394,6 +394,12 @@ internal sealed class Analyzer
                 {
                     var t = TypeMapper.Map(p.Type, out var why);
                     if (t == null) { Fail($"{entry.Type}.{p.Name}'s setter cannot be generated: {why}."); return null; }
+                    if (p.Type.TypeKind == TypeKind.Enum)
+                    {
+                        Fail($"{entry.Type}.{p.Name}'s setter takes an enum, which scripts pass as any int, and a setter cannot answer that it " +
+                             "refused one: write its form by hand ([ScriptManual]), refusing undefined values with an error.");
+                        return null;
+                    }
                     var parameter = new BindingParameter(Naming.Parameter(char.ToLowerInvariant(p.Name[0]) + p.Name[1..]), t, TypeMapper.CSharpName(p.Type));
                     return new ScriptMethod(type.Name, form, new[] { parameter }, BindingType.Void, FormOrigin.Generated, p.Name, null)
                     { Body = $"{Self(p)} = {Escape(parameter.Name)}", CSharpReturn = "void" };
@@ -430,16 +436,20 @@ internal sealed class Analyzer
                     if (t == null) { Fail($"{entry.Type}.{m.Name} cannot be generated: parameter {p.Name}: {why}."); return null; }
                     parameters.Add(new BindingParameter(name, t, TypeMapper.CSharpName(p.Type)));
                     arguments.Add(Escape(name));
+                    // An enum crosses as an int, so any number can arrive: one the enum does not define is refused.
+                    if (p.Type.TypeKind == TypeKind.Enum)
+                        resolved.Add($"global::GodotEnhancedInput.ScriptArguments.Defined({Escape(name)}, \"{form}\", \"{name}\")");
                 }
                 var call = $"{Self(m)}({string.Join(", ", arguments)})";
                 var method = Returning(m.ReturnType, call, parameters, m.Name);
                 if (method == null || resolved.Count == 0) return method;
                 if (m.ReturnsVoid)
                 {
-                    Fail($"{entry.Type}.{m.Name} returns nothing, so a script cannot tell an unresolved argument from a call: write its form by hand ([ScriptManual]).");
+                    Fail($"{entry.Type}.{m.Name} returns nothing, so a script cannot tell a refused argument (an action it cannot resolve, " +
+                         "a number its enum does not define) from a call: write its form by hand ([ScriptManual]).");
                     return null;
                 }
-                // Unresolved (the resolver reported it): the neutral value, without calling the member.
+                // Unresolved or undefined (reported): the neutral value, without calling the member.
                 return method with { Body = $"{string.Join(" && ", resolved)} ? {method.Body} : default" };
             }
             default:

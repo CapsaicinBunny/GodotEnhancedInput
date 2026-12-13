@@ -19,14 +19,16 @@ public sealed class GeneratorTests
     private static readonly string Attributes = File.ReadAllText(Path.Combine(Root, "addons/godot_enhanced_input/Scripting/ScriptBindingAttributes.cs"));
 
     // Assembly attributes go before the namespace declaration: the tests write them anywhere and they are moved up.
-    private static GeneratorResult Run(string source, bool strict = false)
+    private static GeneratorResult Run(string source, bool strict = false, BuildConfiguration? configuration = null)
+        => Generator.Run(Sources(source, configuration), new AnalyzerOptions { Strict = strict }, new IScriptTarget[] { new GDScriptTarget("addons/x") }, "addons/x");
+
+    private static SourceSet Sources(string source, BuildConfiguration? configuration = null)
     {
         var lines = source.Split('\n');
         source = string.Join('\n', lines.Where(l => l.StartsWith("using ", StringComparison.Ordinal)))
                  + "\n" + string.Join('\n', lines.Where(l => l.TrimStart().StartsWith("[assembly:", StringComparison.Ordinal)))
                  + "\n" + string.Join('\n', lines.Where(l => !l.StartsWith("using ", StringComparison.Ordinal) && !l.TrimStart().StartsWith("[assembly:", StringComparison.Ordinal)));
-        var set = SourceSet.FromSources(new[] { ("addons/x/Attributes.cs", Attributes), ("addons/x/Source.cs", source) });
-        return Generator.Run(set, new AnalyzerOptions { Strict = strict }, new IScriptTarget[] { new GDScriptTarget("addons/x") }, "addons/x");
+        return SourceSet.FromSources(new[] { ("addons/x/Attributes.cs", Attributes), ("addons/x/Source.cs", source) }, configuration: configuration);
     }
 
     private static string Codes(GeneratorResult r, Severity severity = Severity.Error)
@@ -429,6 +431,122 @@ public sealed class GeneratorTests
             Assert.Empty(Generator.Compare(dir.FullName, r));
         }
         finally { dir.Delete(recursive: true); }
+    }
+
+    // Scripts pass enums as ints: a generated method checks the number is one of the enum's before calling, and a setter
+    // (which cannot answer that it refused) is left to a hand-written form.
+    [Fact]
+    public void AnEnumArgument_IsCheckedBeforeTheCall_AndAnEnumSetterIsNotGenerated()
+    {
+        var r = Run(Header + """
+            public enum Mode { Off, On }
+            [assembly: ScriptApi(typeof(Thing))]
+            public partial class Thing : RefCounted
+            {
+                public bool Use(Mode mode) => true;
+                public Mode Current { get; set; }
+            }
+            """);
+        Assert.Contains("public bool use(Mode mode) => global::GodotEnhancedInput.ScriptArguments.Defined(mode, \"use\", \"mode\") ? Use(mode) : default;",
+            r.Files["addons/x/Generated/Thing.Bindings.g.cs"]);
+        Assert.Contains(r.Diagnostics, d => d.Code == "SB021" && d.Message.Contains("Current's setter takes an enum", StringComparison.Ordinal));
+    }
+
+    private static GeneratorResult RunAs(BuildConfiguration configuration, string source) => Run(source, configuration: configuration);
+
+    private const string Signals = Header + """
+        [assembly: ScriptApi(typeof(Thing))]
+        public partial class Thing : RefCounted
+        {
+            [Signal] public delegate void OpenedEventHandler(int id);
+            public bool IsOpen => true;
+            internal bool Listened => backing_Opened != null;
+            internal void Raise() { EmitSignal(SignalName.Opened, 1); Call(MethodName.Raise); Opened += _ => { }; }
+            internal StringName Name => PropertyName.IsOpen;
+        }
+        """;
+
+    // The members Godot's generators add (tables, signal events, backing fields) are stood in for, so the compile check
+    // finds only real errors, in the source or in the generated files.
+    [Fact]
+    public void TheCompileCheck_StandsInForGodotsMembers_AndReportsRealErrors()
+    {
+        var r = Run(Signals);
+        Assert.Equal("", Codes(r));
+        Assert.Empty(Generator.CheckCompiles(Sources(Signals), r));
+
+        var broken = Sources(Signals.Replace("PropertyName.IsOpen", "PropertyName.IsShut"));
+        var errors = Generator.CheckCompiles(broken, RunAs(BuildConfiguration.Editor, Signals)).ToList();
+        Assert.Contains(errors, d => d.Code == "SB050" && d.Message.Contains("IsShut", StringComparison.Ordinal));
+    }
+
+    // A script member only the editor build has: the export builds would compile other bindings than the committed ones.
+    [Fact]
+    public void AScriptMemberUnderToolsOnly_FailsTheConfigurationCheck()
+    {
+        const string source = Header + """
+            [assembly: ScriptApi(typeof(Thing))]
+            public partial class Thing : RefCounted
+            {
+                public bool IsOpen => true;
+            #if TOOLS
+                public bool IsEditing => true;
+            #endif
+            }
+            """;
+        var editor = RunAs(BuildConfiguration.Editor, source);
+        Assert.Contains(editor.Model.Types.Single().Methods, m => m.Name == "is_editing");
+        foreach (var export in new[] { BuildConfiguration.ExportDebug, BuildConfiguration.ExportRelease })
+            Assert.Contains(Generator.CheckSameOutput(editor, RunAs(export, source), export), d => d.Code == "SB051");
+        Assert.Empty(Generator.CheckSameOutput(editor, RunAs(BuildConfiguration.ExportRelease, source.Replace("#if TOOLS", "#if GODOT")), BuildConfiguration.ExportRelease));
+    }
+
+    // The analysis compiles the plugin with the settings it builds with: MSBuild's values for GodotEnhancedInput.csproj in
+    // each configuration (Godot.NET.Sdk sets most of them) are the ones BuildConfiguration hard-codes.
+    [Fact]
+    public void TheAnalysisSettings_AreTheProjectsOwn()
+    {
+        foreach (var configuration in BuildConfiguration.All)
+        {
+            var properties = MsBuildProperties(configuration.Name, "DefineConstants", "LangVersion", "Nullable", "AllowUnsafeBlocks");
+            var symbols = properties["DefineConstants"].Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(s => !BuildConfiguration.IsPlatformSymbol(s)).Order(StringComparer.Ordinal);
+            Assert.Equal(string.Join(";", symbols), string.Join(";", configuration.Symbols.Order(StringComparer.Ordinal)));
+            Assert.True(Microsoft.CodeAnalysis.CSharp.LanguageVersionFacts.TryParse(properties["LangVersion"], out var language),
+                $"The generator's Roslyn does not know the project's LangVersion {properties["LangVersion"]}: update Microsoft.CodeAnalysis.CSharp.");
+            Assert.Equal(BuildConfiguration.Language, Microsoft.CodeAnalysis.CSharp.LanguageVersionFacts.MapSpecifiedToEffectiveVersion(language));
+            Assert.Equal(BuildConfiguration.Nullable == Microsoft.CodeAnalysis.NullableContextOptions.Disable ? "" : "enable", properties["Nullable"]);
+            Assert.Equal(BuildConfiguration.AllowUnsafe, properties["AllowUnsafeBlocks"] == "true");
+        }
+    }
+
+    // One Godot version: the plugin's Godot.NET.Sdk, the API the generator compiles against (its csproj reads the SDK's
+    // version), and the engine the tests run on.
+    [Fact]
+    public void GodotVersions_CannotDriftApart()
+    {
+        string sdk = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(Path.Combine(Root, "GodotEnhancedInput.csproj")),
+            "Sdk=\"Godot\\.NET\\.Sdk/([^\"]+)\"").Groups[1].Value;
+        Assert.NotEqual("", sdk);
+        var api = System.Reflection.AssemblyName.GetAssemblyName(Path.Combine(AppContext.BaseDirectory, "GodotSharp.dll")).Version!;
+        Assert.Equal(new Version(sdk).ToString(3), api.ToString(3));
+        string tests = File.ReadAllText(Path.Combine(Root, "GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj"));
+        var engines = System.Text.RegularExpressions.Regex.Matches(tests, "Include=\"2dog\\.[a-z]+\" Version=\"([^\"]+)\"");
+        Assert.NotEmpty(engines);
+        foreach (System.Text.RegularExpressions.Match m in engines) Assert.StartsWith(sdk + ".", m.Groups[1].Value);
+    }
+
+    private static Dictionary<string, string> MsBuildProperties(string configuration, params string[] names)
+    {
+        var info = new System.Diagnostics.ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Root };
+        foreach (var a in new[] { "msbuild", "GodotEnhancedInput.csproj", $"-p:Configuration={configuration}" }.Concat(names.Select(n => $"-getProperty:{n}")))
+            info.ArgumentList.Add(a);
+        using var process = System.Diagnostics.Process.Start(info)!;
+        string output = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        Assert.True(process.ExitCode == 0, $"dotnet msbuild failed: {output}{process.StandardError.ReadToEnd()}");
+        using var json = System.Text.Json.JsonDocument.Parse(output);
+        return json.RootElement.GetProperty("Properties").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString() ?? "");
     }
 
     // The repository itself: the committed bindings, manifest and gei.gd are what the generator writes.

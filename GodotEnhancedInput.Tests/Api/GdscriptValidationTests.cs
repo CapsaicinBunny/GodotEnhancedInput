@@ -237,7 +237,15 @@ public sealed class GdscriptValidationTests
     //  Arguments
     // ------------------------------------------------------------------
 
-    private enum Hostility { Nulls, WrongType, WrongObject, Plausible, PropertyRead }
+    private enum Hostility { Nulls, WrongType, WrongObject, Plausible, UndefinedEnum, PropertyRead }
+
+    // A number no enum here defines, for UndefinedEnum.
+    private const int Undefined = 1_234_567;
+
+    // A parameter that takes an enum: a C# enum (scripts pass any int for it), or an int a hand-written form documents as
+    // one (an IntakeStage, a device kind, a trigger side).
+    internal static bool TakesAnEnum(ParameterInfo p)
+        => p.ParameterType.IsEnum || p.ParameterType == typeof(int) && p.Name is "stage" or "kind" or "side";
 
     private static Variant Argument(World w, GodotObject caller, ParameterInfo p, Hostility how)
     {
@@ -245,6 +253,7 @@ public sealed class GdscriptValidationTests
         string name = p.Name ?? string.Empty;
         bool isPath = t == typeof(string) && (name.Contains("path") || name == "file");
         if (how == Hostility.Nulls) return default;
+        if (how == Hostility.UndefinedEnum) return TakesAnEnum(p) ? Undefined : Plausible(w, caller, t, name);
         if (isPath) return how == Hostility.Plausible ? $"{ScratchFolder}/hostile.json" : $"{ScratchFolder}/../{ProfileId}/no/such/dir/x.json";
         switch (how)
         {
@@ -368,7 +377,8 @@ public sealed class GdscriptValidationTests
                         foreach (var method in methods)
                             foreach (var how in Enum.GetValues<Hostility>().Where(h => h != Hostility.PropertyRead))
                             {
-                                if (variant != "live" && how is Hostility.WrongType or Hostility.WrongObject) continue;
+                                if (variant != "live" && how is Hostility.WrongType or Hostility.WrongObject or Hostility.UndefinedEnum) continue;
+                                if (how == Hostility.UndefinedEnum && !method.GetParameters().Any(TakesAnEnum)) continue;
                                 if (method.GetParameters().Length == 0 && how != Hostility.Plausible) continue;
                                 var w = new World();
                                 try
@@ -489,6 +499,20 @@ public sealed class GdscriptValidationTests
             .SelectMany(c => c.Errors.Where(IsEscapedException).Select(e => $"{c}: {FirstLine(e.Message)} {Origin(e.Message)}"))
             .Distinct().ToList();
         Assert.True(escaped.Count == 0, $"{escaped.Count} exceptions escaped:\n" + string.Join("\n", escaped));
+    }
+
+    // Scripts pass enums as ints, so any number reaches a method that takes one, generated or hand-written. A number the
+    // enum does not define is refused: the neutral value and an error that names the method, never used as if it were one.
+    [Fact]
+    public void AnUndefinedEnumValue_IsRefusedWithAReport()
+    {
+        var calls = Result.Value.Calls.Where(c => c.How == Hostility.UndefinedEnum).ToList();
+        Assert.True(calls.Count >= 10, $"{calls.Count} calls with an undefined enum value");
+        var problems = calls
+            .Where(c => !c.ResultIsNeutral || !c.Errors.Any(e => !IsEscapedException(e) && e.ErrorType == ErrorTypeError))
+            .Select(c => $"{c}: returned {c.ResultType} {c.ResultText} with {c.Errors.Count} error(s)")
+            .Distinct().ToList();
+        Assert.True(problems.Count == 0, $"{problems.Count} methods accept an undefined enum value:\n" + string.Join("\n", problems));
     }
 
     [Fact]
