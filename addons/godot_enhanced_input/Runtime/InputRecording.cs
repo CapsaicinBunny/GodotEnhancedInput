@@ -242,31 +242,25 @@ public sealed class InputRecording
 
     /// <summary>
     /// The JSON format written and read: committed poses, skeletons and custom values, structured injections (every lane,
-    /// flag, the phase and the record) and enum selections at the start. A recording of another format is refused.
+    /// flag, the phase and the record) and enum selections at the start. An older recording is migrated when read; a
+    /// newer one is refused (and saving over it keeps it as a backup first).
     /// </summary>
     public const int FormatVersion = 3;
 
     /// <summary>
     /// Reads a recording from JSON text, or returns null (with a warning saying why). Entries of unknown types are
-    /// skipped; a malformed entry is skipped with a warning and the rest still loads; a recording of an older or newer
-    /// format than <see cref="FormatVersion"/> is refused.
+    /// skipped; a malformed entry is skipped with a warning and the rest still loads. A recording of an older format is
+    /// migrated to <see cref="FormatVersion"/> first; one of a newer format, or older than the oldest still read, is refused.
     /// </summary>
     public static InputRecording FromJson(string text)
     {
         try
         {
-            if (JsonNode.Parse(text) is not JsonObject root || root["ticks"] is not JsonArray ticks)
+            // The envelope (JSON, the format number, migrations from older formats) is read as for every saved format.
+            var read = SavedJsonFormats.RecordingJson.Read(text, out var root, out _, out var problem);
+            if (read != SavedJsonStatus.Read || root["ticks"] is not JsonArray ticks)
             {
-                GD.PushWarning("[GodotEnhancedInput] Not an input recording (no \"ticks\").");
-                return null;
-            }
-            // No number: taken as the first format. A whole number may be written as 3.0 (GDScript's JSON).
-            int format = root["format"] is not { } formatNode ? 1
-                : JsonIO.TryWholeNumber(formatNode, out int written) ? written : throw new FormatException("the format is not a whole number");
-            if (format != FormatVersion)
-            {
-                string age = format > FormatVersion ? "newer" : "older";
-                GD.PushWarning($"[GodotEnhancedInput] The recording has format {format}, {age} than the one this version reads ({FormatVersion}); it is not loaded.");
+                GD.PushWarning($"[GodotEnhancedInput] {(read == SavedJsonStatus.Read ? "Not an input recording (\"ticks\" is not a list)." : Capitalized(problem))}");
                 return null;
             }
             var recording = new InputRecording { Notes = (string)root["notes"] ?? string.Empty };
@@ -303,6 +297,8 @@ public sealed class InputRecording
         }
     }
 
+    private static string Capitalized(string text) => string.IsNullOrEmpty(text) ? text : char.ToUpperInvariant(text[0]) + text[1..] + ".";
+
     /// <summary>
     /// Saves the recording as JSON (e.g. under user://). <see cref="Error.InvalidData"/>, with an error, when it holds
     /// a number JSON cannot write (NaN or infinity, as given to <see cref="InputUser.SetVirtualControl(string, float)"/>, say).
@@ -316,7 +312,7 @@ public sealed class InputRecording
             GD.PushError($"[GodotEnhancedInput] The recording could not be saved to {path}: {e.Message}");
             return Error.InvalidData;
         }
-        return TextFiles.Write(path, json);
+        return SavedJsonFormats.RecordingJson.Write(path, json);
     }
 
     /// <summary>Loads a recording saved with <see cref="Save"/>, or returns null.</summary>

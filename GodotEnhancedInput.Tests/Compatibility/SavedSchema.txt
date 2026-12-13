@@ -851,3 +851,9 @@ resource WorldAxesModifier res://addons/godot_enhanced_input/Modifiers/WorldAxes
   Enabled Bool
   Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3
   Plane Int enum 0=GroundXZ 1=UprightXY
+json profile format 1 reads 1-1
+json recording format 3 reads 3-3
+json touch_layout format 1 reads 1-1
+json profiler_trace format 2 reads 2-2
+json capture format 1 reads 1-1 (written only)
+json diagnostics_report format 2 reads 2-2 (written only)

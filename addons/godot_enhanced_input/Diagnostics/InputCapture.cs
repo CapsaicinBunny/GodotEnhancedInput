@@ -623,7 +623,7 @@ public sealed class InputCapture
         var log = new JsonArray();
         foreach (var s in samples)
             log.Add(new JsonArray(Math.Round((s.Usec - _startUsec) / 1_000_000.0, 6), s.Channel.Id, s.Value.X, s.Value.Y, s.Value.Z));
-        return new JsonObject { ["format"] = 1, ["channels"] = channels, ["log"] = log }
+        return new JsonObject { ["format"] = SavedJsonFormats.CaptureJson.Current, ["channels"] = channels, ["log"] = log }
             .ToJsonString(JsonIO.Compact);
     }
 

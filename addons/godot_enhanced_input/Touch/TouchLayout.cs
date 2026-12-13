@@ -28,7 +28,7 @@ public partial class TouchLayout : Resource
         var rects = new JsonObject();
         foreach (var pair in Rects)
             rects[pair.Key] = new JsonArray(pair.Value.Position.X, pair.Value.Position.Y, pair.Value.Size.X, pair.Value.Size.Y);
-        return new JsonObject { ["format"] = 1, ["scale"] = Scale, ["opacity"] = Opacity, ["rects"] = rects }
+        return new JsonObject { ["format"] = SavedJsonFormats.TouchLayoutJson.Current, ["scale"] = Scale, ["opacity"] = Opacity, ["rects"] = rects }
             .ToJsonString(JsonIO.Indented);
     }
 
@@ -41,7 +41,8 @@ public partial class TouchLayout : Resource
         if (string.IsNullOrEmpty(text)) return null;
         try
         {
-            if (JsonNode.Parse(text) is not JsonObject root) return null;
+            // A layout of a format this version does not read (a newer one) is not guessed at.
+            if (SavedJsonFormats.TouchLayoutJson.Read(text, out var root, out _, out _) != SavedJsonStatus.Read) return null;
             var layout = new TouchLayout();
             if (TryFinite(root["scale"], out var scale)) layout.Scale = Mathf.Clamp(scale, 0.5f, 3f);
             if (TryFinite(root["opacity"], out var opacity)) layout.Opacity = Mathf.Clamp(opacity, 0.1f, 1f);
@@ -66,7 +67,7 @@ public partial class TouchLayout : Resource
     /// <summary>Saves the layout as JSON (e.g. under user://).</summary>
     public Error SaveJson(string path)
     {
-        return TextFiles.Write(path, ToJson());
+        return SavedJsonFormats.TouchLayoutJson.Write(path, ToJson());
     }
 
     /// <summary>Loads a layout saved with <see cref="SaveJson"/>, or returns null.</summary>

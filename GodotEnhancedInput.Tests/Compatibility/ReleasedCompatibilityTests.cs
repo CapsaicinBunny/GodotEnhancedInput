@@ -23,13 +23,13 @@ public partial class ReleasedCompatibilityTests
     internal static string FixturesFolder => System.IO.Path.Combine(Root, "GodotEnhancedInput.Tests", "Compatibility", "Fixtures");
 
     /// <summary>Every captured version, oldest first.</summary>
-    public static TheoryData<string> Versions()
+    public static TheoryData<string> Versions() => new(VersionNames());
+
+    internal static List<string> VersionNames()
     {
-        var data = new TheoryData<string>();
         var names = System.IO.Directory.GetDirectories(FixturesFolder).Select(System.IO.Path.GetFileName).ToList();
         names.Sort(StringComparer.Ordinal);
-        foreach (var name in names) data.Add(name);
-        return data;
+        return names;
     }
 
     private static List<SavedSchema.SavedType> ReleasedSchema(string version)
@@ -49,13 +49,22 @@ public partial class ReleasedCompatibilityTests
     {
         string path = System.IO.Path.Combine(Root, "GodotEnhancedInput.Tests", "Compatibility", "SavedSchema.txt");
         string text = "# What a saved file of the add-on can hold. Generated (GEI_WRITE_API=1 dotnet run ...): do not edit by hand.\n"
-                      + SavedSchema.Write(SavedSchema.Read());
+                      + SavedSchema.Write(SavedSchema.Read()) + JsonFormatLines();
         if (System.Environment.GetEnvironmentVariable("GEI_WRITE_API") == "1") System.IO.File.WriteAllText(path, text);
         string stored = System.IO.File.Exists(path) ? System.IO.File.ReadAllText(path).ReplaceLineEndings("\n") : "";
         Assert.True(stored == text,
             "The saved schema changed (a stored property, enum number, script path or uid). Rewrite "
             + "GodotEnhancedInput.Tests/Compatibility/SavedSchema.txt with GEI_WRITE_API=1 and review the diff; "
             + "ReleasedCompatibilityTests then say whether released files still load.\n" + FirstDifference(stored, text));
+    }
+
+    // The JSON formats, so a format number that changes shows in the same diff.
+    private static string JsonFormatLines()
+    {
+        var text = new System.Text.StringBuilder();
+        foreach (var entry in SavedJsonFormats.All)
+            text.Append($"json {entry.Format.Name} format {entry.Format.Current} reads {entry.Format.Oldest}-{entry.Format.Current}{(entry.Load == null ? " (written only)" : "")}\n");
+        return text.ToString();
     }
 
     private static string FirstDifference(string expected, string actual)

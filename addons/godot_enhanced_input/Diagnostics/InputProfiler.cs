@@ -288,7 +288,14 @@ public sealed class EventArrivalStats
     public ulong MinIntervalUsec { get; private set; } = ulong.MaxValue;
 
     /// <summary>Average events per second over the whole span measured.</summary>
-    public double AverageRate => Count < 2 || LastUsec <= FirstUsec ? 0.0 : (Count - 1) * 1_000_000.0 / (LastUsec - FirstUsec);
+    public double AverageRate => _readRate ?? (Count < 2 || LastUsec <= FirstUsec ? 0.0 : (Count - 1) * 1_000_000.0 / (LastUsec - FirstUsec));
+
+    // A trace holds a device's count and average rate, not its times: what a read trace reports until it counts more.
+    private double? _readRate;
+
+    /// <summary>Stats read from a trace (<see cref="InputProfiler.FromJson"/>): its count and average rate, no times.</summary>
+    internal static EventArrivalStats Read(string device, long count, double averagePerSecond)
+        => new(device) { Count = count, _readRate = averagePerSecond };
 
     /// <summary>Events per second over the last second before <paramref name="nowUsec"/>.</summary>
     public double RecentRate(ulong nowUsec)
@@ -306,6 +313,7 @@ public sealed class EventArrivalStats
     /// <summary>Counts one event that arrived at <paramref name="usec"/>.</summary>
     public void Add(ulong usec)
     {
+        _readRate = null;
         if (Count == 0) FirstUsec = usec;
         else if (usec >= LastUsec) MinIntervalUsec = Math.Min(MinIntervalUsec, usec - LastUsec);
         LastUsec = usec;
@@ -753,7 +761,7 @@ public sealed class InputProfiler
             arrivals.Add(new JsonObject { ["device"] = s.Device, ["count"] = s.Count, ["average_per_second"] = Math.Round(s.AverageRate, 2), ["kind"] = "measured_event_arrival" });
         return new JsonObject
         {
-            ["format"] = 2,   // 2: a frame names its user ("user", "user_name") instead of a player index
+            ["format"] = SavedJsonFormats.ProfilerTraceJson.Current,   // 2: a frame names its user ("user", "user_name") instead of a player index
             ["note"] = "Arrival times are when events reached the user; hardware polling rate and end-to-end latency are not measured.",
             ["arrivals"] = arrivals,
             ["frames"] = frames,
@@ -765,10 +773,15 @@ public sealed class InputProfiler
     {
         try
         {
-            if (JsonNode.Parse(text) is not JsonObject root || root["frames"] is not JsonArray frames) return null;
+            if (SavedJsonFormats.ProfilerTraceJson.Read(text, out var root, out _, out _) != SavedJsonStatus.Read || root["frames"] is not JsonArray frames) return null;
             var profiler = new InputProfiler(capacity > 0 ? capacity : Math.Max(1, frames.Count));
             foreach (var f in frames)
                 if (f is JsonObject o) profiler.AddFrame(FrameFromJson(o));
+            // The arrival counts too, so a trace read and written again says what it said (they were dropped before).
+            if (root["arrivals"] is JsonArray arrivals)
+                foreach (var a in arrivals)
+                    if (a is JsonObject o && (string)o["device"] is { Length: > 0 } device)
+                        profiler._arrivals[device] = EventArrivalStats.Read(device, JsonIO.Long(o["count"]) ?? 0, JsonIO.FiniteDouble(o["average_per_second"]) ?? 0);
             return profiler;
         }
         // ArgumentException: an object that repeats a key throws it when first read, not when the text is parsed.
