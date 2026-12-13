@@ -149,6 +149,9 @@ internal partial class InputPlayer
     private readonly HashSet<EnhancedInputAction> _mirrored = new();
     private readonly List<(EnhancedInputAction Action, string Target, float Strength)> _contributions = new();
     private int _mirrorPlan = -1;
+    private readonly List<ActionBinding> _mirrorBindingScratch = new();
+    private readonly List<SourceKey> _mirrorKeyScratch = new();
+    private static readonly List<(EnhancedInputAction Action, string From, string To)> NoMirrorLinks = new();   // never kept: SetLinks only removes on empty
     private bool _bridgeActive;
 
     private readonly List<ActionState> _frameChanges = new();
@@ -231,10 +234,14 @@ internal partial class InputPlayer
     {
         _mirrorPlan = PlanCompileCount;
         _mirrored.Clear();
-        var links = new List<(EnhancedInputAction Action, string From, string To)>();
-        var keys = new List<SourceKey>();
+        // Runs after every plan compile (every context switch): scratch lists, and a links list only when one is kept.
+        List<(EnhancedInputAction Action, string From, string To)> links = null;
+        var keys = _mirrorKeyScratch;
+        var bindings = _mirrorBindingScratch;
         foreach (var entry in _entries)
-            foreach (var binding in GetBindings(entry.Context))
+        {
+            CollectContextBindings(entry.Context, bindings);
+            foreach (var binding in bindings)
             {
                 var action = binding?.Action;
                 if (action == null || string.IsNullOrEmpty(action.MirrorToInputMap)) continue;
@@ -244,8 +251,11 @@ internal partial class InputPlayer
                 keys.Clear();
                 source.CollectKeys(keys);
                 foreach (var key in keys)
-                    if (key.Kind == RawKind.InputMapAction && !string.IsNullOrEmpty(key.Name)) links.Add((action, key.Name, action.MirrorToInputMap));
+                    if (key.Kind == RawKind.InputMapAction && !string.IsNullOrEmpty(key.Name)) (links ??= new()).Add((action, key.Name, action.MirrorToInputMap));
             }
-        InputMapBridge.SetLinks(this, links);
+        }
+        bindings.Clear();
+        keys.Clear();
+        InputMapBridge.SetLinks(this, links ?? NoMirrorLinks);
     }
 }
