@@ -89,42 +89,6 @@ public sealed partial class InputUser : IScriptActionReader
 
     ActionFacts IScriptActionReader.ScriptFacts(EnhancedInputAction action) => ValueFacts(action);
 
-    /// <summary>GDScript: whether the action is triggered now.</summary>
-    public bool is_triggered(Variant action) => ScriptActionReads.IsTriggered(this, action);
-
-    /// <summary>GDScript: whether the action's input is down now.</summary>
-    public bool is_input_down(Variant action) => ScriptActionReads.IsInputDown(this, action);
-
-    /// <summary>GDScript: the action's input went down on the latest tick.</summary>
-    public bool was_pressed(Variant action) => ScriptActionReads.WasPressed(this, action);
-
-    /// <summary>GDScript: the action's input was let go on the latest tick.</summary>
-    public bool was_released(Variant action) => ScriptActionReads.WasReleased(this, action);
-
-    /// <summary>GDScript: the action started on the latest tick.</summary>
-    public bool was_started(Variant action) => ScriptActionReads.WasStarted(this, action);
-
-    /// <summary>GDScript: the action triggered on the latest tick.</summary>
-    public bool was_triggered(Variant action) => ScriptActionReads.WasTriggered(this, action);
-
-    /// <summary>GDScript: the action completed on the latest tick.</summary>
-    public bool was_completed(Variant action) => ScriptActionReads.WasCompleted(this, action);
-
-    /// <summary>GDScript: the action was canceled or cut off on the latest tick.</summary>
-    public bool was_canceled(Variant action) => ScriptActionReads.WasCanceled(this, action);
-
-    /// <summary>GDScript: the action became triggered within the last <paramref name="seconds"/> and was not consumed.</summary>
-    public bool has_buffered_trigger(Variant action, double within_seconds) => ScriptActionReads.HasBufferedTrigger(this, action, within_seconds);
-
-    /// <summary>GDScript: input buffering, once per activation (<see cref="TryConsumeBufferedTrigger"/>).</summary>
-    public bool try_consume_buffered_trigger(Variant action, double within_seconds) => ScriptActionReads.TryConsumeBufferedTrigger(this, action, within_seconds);
-
-    /// <summary>GDScript: the action's phase (0 idle, 1 ongoing, 2 triggered).</summary>
-    public int get_phase(Variant action) => ScriptActionReads.Phase(this, action);
-
-    /// <summary>GDScript: a copy of the action's state with the latest tick's counts and event log, as a Dictionary.</summary>
-    public Godot.Collections.Dictionary get_state(Variant action) => ScriptActionReads.State(this, action);
-
     /// <summary>GDScript: an immutable copy of the whole frame (<see cref="CaptureTick"/>). Null, with an error, from a callback during a tick.</summary>
     public InputFrameSnapshot capture_tick()
     {

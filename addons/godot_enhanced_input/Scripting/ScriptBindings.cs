@@ -140,3 +140,8 @@ using GodotEnhancedInput;
 [assembly: ScriptEnum(typeof(TriggerSide), "TriggerSide")]
 [assembly: ScriptEnum(typeof(InputUserNodeRoute), "UserNodeRoute")]
 [assembly: ScriptEnum(typeof(ValueAccumulation), "ValueAccumulation")]
+
+// Adapters: an action parameter is a Variant in scripts (the resource, its id or its name), resolved by the reader's
+// ScriptAction, which reports an unknown one; a snapshot reaches scripts as its dictionary.
+[assembly: ScriptParameter(typeof(EnhancedInputAction), "ScriptAction")]
+[assembly: ScriptReturn(typeof(ActionSnapshot), "ScriptValues.SnapshotData")]

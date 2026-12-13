@@ -25,7 +25,12 @@ internal sealed class Analyzer
     private readonly SourceSet _source;
     private readonly AnalyzerOptions _options;
     private readonly List<Diagnostic> _diagnostics = new();
-    private readonly INamedTypeSymbol? _api, _bind, _manual, _ignore, _only, _enum;
+    private readonly INamedTypeSymbol? _api, _bind, _manual, _ignore, _only, _enum, _parameter, _return;
+
+    // Adapters ([ScriptParameter], [ScriptReturn]): a C# type scripts pass as a Variant, by the name of its resolver;
+    // a C# type scripts get converted, by its converter.
+    private readonly Dictionary<ITypeSymbol, string> _parameterAdapters = new(SymbolEqualityComparer.Default);
+    private readonly Dictionary<ITypeSymbol, (string Call, ITypeSymbol Returns)> _returnAdapters = new(SymbolEqualityComparer.Default);
 
     private sealed record Classification(MemberClass Class, string[] Forms, string? Reason, string? Setter, INamedTypeSymbol? On, string Location);
 
@@ -43,6 +48,8 @@ internal sealed class Analyzer
         _ignore = c.GetTypeByMetadataName(Ns + "ScriptIgnoreAttribute");
         _only = c.GetTypeByMetadataName(Ns + "ScriptOnlyAttribute");
         _enum = c.GetTypeByMetadataName(Ns + "ScriptEnumAttribute");
+        _parameter = c.GetTypeByMetadataName(Ns + "ScriptParameterAttribute");
+        _return = c.GetTypeByMetadataName(Ns + "ScriptReturnAttribute");
     }
 
     public IReadOnlyList<Diagnostic> Diagnostics => _diagnostics;
@@ -56,6 +63,7 @@ internal sealed class Analyzer
         }
 
         var types = ScriptTypes();
+        ReadAdapters();
         ReadClassifications(types);
 
         // A type with script methods that is not [ScriptApi] escapes every check here.
@@ -386,17 +394,43 @@ internal sealed class Analyzer
             {
                 if (m.IsGenericMethod) { Fail($"{entry.Type}.{m.Name} is generic: give scripts typed forms by hand ([ScriptManual])."); return null; }
                 var parameters = new List<BindingParameter>();
+                var arguments = new List<string>();
+                var resolved = new List<string>();
                 foreach (var p in m.Parameters)
                 {
                     if (p.RefKind != RefKind.None) { Fail($"{entry.Type}.{m.Name} has a {p.RefKind.ToString().ToLowerInvariant()} parameter ({p.Name})."); return null; }
                     if (p.IsParams) { Fail($"{entry.Type}.{m.Name} takes params ({p.Name})."); return null; }
-                    if (p.HasExplicitDefaultValue) { Fail($"{entry.Type}.{m.Name} has a default value ({p.Name}): script methods keep every argument explicit."); return null; }
+                    // A C# default value is not carried over: the script form takes every argument, as script methods here do.
+                    var name = Naming.Parameter(p.Name);
+                    if (_parameterAdapters.TryGetValue(p.Type, out var resolverName))
+                    {
+                        if (Resolver(type, resolverName, p.Type) is not { } resolver)
+                        {
+                            Fail($"{entry.Type}.{m.Name}: {p.Name} is a {p.Type.Name}, which scripts pass through {resolverName}, and " +
+                                 $"{type.Name} has no {resolverName}(Variant, string) returning {p.Type.Name}.");
+                            return null;
+                        }
+                        string local = "resolved" + resolved.Count;
+                        resolved.Add($"{resolver}({Escape(name)}, \"{form}\") is {{ }} {local}");
+                        parameters.Add(new BindingParameter(name, BindingType.Variant, "Variant") { Accepts = p.Type.Name });
+                        arguments.Add(local);
+                        continue;
+                    }
                     var t = TypeMapper.Map(p.Type, out var why);
                     if (t == null) { Fail($"{entry.Type}.{m.Name} cannot be generated: parameter {p.Name}: {why}."); return null; }
-                    parameters.Add(new BindingParameter(Naming.Parameter(p.Name), t, TypeMapper.CSharpName(p.Type)));
+                    parameters.Add(new BindingParameter(name, t, TypeMapper.CSharpName(p.Type)));
+                    arguments.Add(Escape(name));
                 }
-                var call = $"{Self(m)}({string.Join(", ", parameters.Select(p => Escape(p.Name)))})";
-                return Returning(m.ReturnType, call, parameters, m.Name);
+                var call = $"{Self(m)}({string.Join(", ", arguments)})";
+                var method = Returning(m.ReturnType, call, parameters, m.Name);
+                if (method == null || resolved.Count == 0) return method;
+                if (m.ReturnsVoid)
+                {
+                    Fail($"{entry.Type}.{m.Name} returns nothing, so a script cannot tell an unresolved argument from a call: write its form by hand ([ScriptManual]).");
+                    return null;
+                }
+                // Unresolved (the resolver reported it): the neutral value, without calling the member.
+                return method with { Body = $"{string.Join(" && ", resolved)} ? {method.Body} : default" };
             }
             default:
                 return null;
@@ -414,6 +448,9 @@ internal sealed class Analyzer
                     Body = converted.Conversion == Conversion.ToTypedArray ? $"new {converted.CSharpType}({expression})" : $"[.. {expression}]",
                     CSharpReturn = converted.CSharpType,
                 };
+            if (_returnAdapters.TryGetValue(returnType, out var adapter) && TypeMapper.Map(adapter.Returns, out _) is { } adapted)
+                return new ScriptMethod(type.Name, form, parameters, adapted, FormOrigin.Generated, member, null)
+                { Body = $"{adapter.Call}({expression})", CSharpReturn = TypeMapper.CSharpName(adapter.Returns) };
             Fail($"{entry.Type}.{member} cannot be generated: it returns {returnType.ToDisplayString()}: {why}. Write its form by hand " +
                  "([ScriptManual]) or mark it [ScriptIgnore].");
             return null;
@@ -423,6 +460,47 @@ internal sealed class Analyzer
         {
             if (report) Error("SB021", message, where);
         }
+    }
+
+    // The adapters the assembly declares. A converter is Type.Method: a static method of one parameter, of the adapted type.
+    private void ReadAdapters()
+    {
+        foreach (var a in AssemblyAttributes(_parameter))
+        {
+            if (a.ConstructorArguments is [{ Value: ITypeSymbol type }, { Value: string resolver }] && SyntaxFacts.IsValidIdentifier(resolver))
+            {
+                if (!_parameterAdapters.TryAdd(type, resolver)) Error("SB042", $"{type.Name} has two [ScriptParameter] adapters.", Where(a));
+            }
+            else Error("SB042", "[ScriptParameter] needs a type and the name of its resolver method.", Where(a));
+        }
+        foreach (var a in AssemblyAttributes(_return))
+        {
+            if (a.ConstructorArguments is not [{ Value: ITypeSymbol type }, { Value: string converter }] || converter.LastIndexOf('.') <= 0)
+            {
+                Error("SB043", "[ScriptReturn] needs a type and its converter (Type.Method).", Where(a));
+                continue;
+            }
+            int split = converter.LastIndexOf('.');
+            var method = AllTypes().Where(t => t.Name == converter[..split])
+                .SelectMany(t => t.GetMembers(converter[(split + 1)..]).OfType<IMethodSymbol>())
+                .FirstOrDefault(m => m.IsStatic && m.Parameters.Length == 1 && SymbolEqualityComparer.Default.Equals(m.Parameters[0].Type, type));
+            if (method == null) Error("SB043", $"[ScriptReturn] for {type.Name}: no static {converter}({type.Name}).", Where(a));
+            else if (!_returnAdapters.TryAdd(type, (converter, method.ReturnType))) Error("SB043", $"{type.Name} has two [ScriptReturn] converters.", Where(a));
+        }
+    }
+
+    // How generated code inside the type calls a resolver: by name, or through the interface that declares it
+    // explicitly. Null when the type has none of the shape (Variant, string) -> T.
+    private static string? Resolver(INamedTypeSymbol type, string name, ITypeSymbol returns)
+    {
+        bool Fits(IMethodSymbol m) => !m.IsStatic && m.Parameters.Length == 2 && m.Parameters[0].Type.ToDisplayString() == "Godot.Variant"
+                                      && m.Parameters[1].Type.SpecialType == SpecialType.System_String
+                                      && SymbolEqualityComparer.Default.Equals(m.ReturnType, returns);
+        for (var t = type; t != null; t = t.BaseType)
+            if (t.GetMembers(name).OfType<IMethodSymbol>().Any(Fits)) return name;
+        foreach (var i in type.AllInterfaces)
+            if (i.GetMembers(name).OfType<IMethodSymbol>().Any(Fits)) return $"(({i.Name})this).{name}";
+        return null;
     }
 
     private static string Self(ISymbol member) => member.IsStatic ? $"{member.ContainingType.Name}.{member.Name}" : member.Name;

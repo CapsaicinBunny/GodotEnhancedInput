@@ -92,10 +92,6 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
     /// <summary>Whether the scene tree is paused for the user's runtime.</summary>
     public bool IsTreePaused => _a.Reading?.IsTreePaused ?? false;
 
-    /// <summary>GDScript: the user's state as text.</summary>
-    [UserRead]
-    public string describe_state(bool only_active) => DescribeState(only_active);
-
     /// <summary>GDScript: starts profiling. False, with an error, on a closed user.</summary>
     [UserChange]
     public bool start_profiling(int capacity) => _a.Change("start_profiling", () => StartProfiling(capacity));

@@ -92,3 +92,29 @@ internal sealed class ScriptEnumAttribute : Attribute
     /// <summary>The enum, and its name in scripts.</summary>
     public ScriptEnumAttribute(Type type, string name) { }
 }
+
+/// <summary>
+/// A C# parameter type scripts pass as a Variant (for an action: the resource, its id or its name). A generated binding
+/// takes the Variant and converts it with <c>resolver</c>, an instance method of the script type (or of an interface it
+/// implements) taking the Variant and the script method's name and returning the C# value, or null after reporting the
+/// error. On null the binding returns its neutral value (false, 0, null) without calling the member.
+/// </summary>
+[AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
+[Conditional("GEI_SCRIPT_BINDINGS")]
+internal sealed class ScriptParameterAttribute : Attribute
+{
+    /// <summary>The C# parameter type, and the name of the method that resolves a script's Variant to it.</summary>
+    public ScriptParameterAttribute(Type type, string resolver) { }
+}
+
+/// <summary>
+/// A C# return type scripts get converted: a generated binding returns <c>converter(value)</c>, a static method
+/// (Type.Method) taking the C# value and returning a Variant-compatible one (for a snapshot: its dictionary).
+/// </summary>
+[AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
+[Conditional("GEI_SCRIPT_BINDINGS")]
+internal sealed class ScriptReturnAttribute : Attribute
+{
+    /// <summary>The C# return type, and the static method (Type.Method) that converts it for scripts.</summary>
+    public ScriptReturnAttribute(Type type, string converter) { }
+}

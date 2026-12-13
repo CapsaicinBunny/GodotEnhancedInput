@@ -104,6 +104,49 @@ public sealed class GeneratorTests
     }
 
     [Fact]
+    public void Adapters_ResolveVariantArguments_AndConvertReturns()
+    {
+        var r = Run(Header + """
+            [assembly: ScriptApi(typeof(Reader))]
+            [assembly: ScriptParameter(typeof(Act), "ScriptAction")]
+            [assembly: ScriptReturn(typeof(Snap), "Convert.Data")]
+            [assembly: ScriptIgnore(typeof(Reader), nameof(Reader.Touch), "C# only")]
+            public partial class Act : Resource { }
+            public struct Snap { }
+            internal static class Convert { public static Godot.Collections.Dictionary Data(Snap s) => null; }
+            internal interface IReader { Act ScriptAction(Variant action, string method); }
+            public partial class Reader : RefCounted, IReader
+            {
+                Act IReader.ScriptAction(Variant action, string method) => null;
+                public bool WasPressed(Act action) => false;
+                public Snap GetState(Act action) => default;
+                public void Touch(Act action) { }
+            }
+            """);
+        Assert.Equal("", Codes(r));
+        var file = r.Files["addons/x/Generated/Reader.Bindings.g.cs"];
+        Assert.Contains("public bool was_pressed(Variant action) => ((IReader)this).ScriptAction(action, \"was_pressed\") is { } resolved0 ? WasPressed(resolved0) : default;", file);
+        Assert.Contains("public Godot.Collections.Dictionary get_state(Variant action) => ((IReader)this).ScriptAction(action, \"get_state\") is { } resolved0 ? Convert.Data(GetState(resolved0)) : default;", file);
+        Assert.Equal("Act", Method(r, "Reader", "was_pressed").Parameters[0].Accepts);
+    }
+
+    [Fact]
+    public void AnAdaptedArgument_OnAMethodReturningNothing_CannotBeGenerated()
+    {
+        var r = Run(Header + """
+            [assembly: ScriptApi(typeof(Reader))]
+            [assembly: ScriptParameter(typeof(Act), "ScriptAction")]
+            public partial class Act : Resource { }
+            public partial class Reader : RefCounted
+            {
+                internal Act ScriptAction(Variant action, string method) => null;
+                public void Touch(Act action) { }
+            }
+            """);
+        Assert.Contains("SB021", Codes(r));
+    }
+
+    [Fact]
     public void AHandWrittenForwarder_IsRecognized_AndOneDoingMore_IsCustom()
     {
         var r = Run(Header + """

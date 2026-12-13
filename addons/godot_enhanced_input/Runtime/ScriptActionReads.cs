@@ -6,7 +6,8 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// A reader of actions with the GDScript getters of <see cref="ScriptActionReads"/>: <see cref="InputUser"/> (the latest
-/// tick) and <see cref="InputFrame"/> (a loop's publication). Its C# reads answer the getters.
+/// tick) and <see cref="InputFrame"/> (a loop's publication). Its C# reads answer the getters. The generated bindings of
+/// its action reads (was_pressed, get_phase...) resolve their action through <see cref="ScriptAction"/> too.
 /// </summary>
 internal interface IScriptActionReader
 {
@@ -16,18 +17,7 @@ internal interface IScriptActionReader
     /// <summary>The facts the typed getters convert, for an action that is not null.</summary>
     ActionFacts ScriptFacts(EnhancedInputAction action);
 
-    bool IsTriggered(EnhancedInputAction action);
-    bool IsInputDown(EnhancedInputAction action);
-    bool WasPressed(EnhancedInputAction action);
-    bool WasReleased(EnhancedInputAction action);
-    bool WasStarted(EnhancedInputAction action);
-    bool WasTriggered(EnhancedInputAction action);
-    bool WasCompleted(EnhancedInputAction action);
-    bool WasCanceled(EnhancedInputAction action);
-    bool HasBufferedTrigger(EnhancedInputAction action, double seconds);
-    bool TryConsumeBufferedTrigger(EnhancedInputAction action, double withinSeconds);
-    TriggerPhase GetPhase(EnhancedInputAction action);
-    ActionSnapshot GetState(EnhancedInputAction action);
+    /// <summary>The value the dictionary read (read) converts.</summary>
     ActionValue Read(EnhancedInputAction action);
 }
 
@@ -37,42 +27,6 @@ internal interface IScriptActionReader
 /// </summary>
 internal static class ScriptActionReads
 {
-    public static bool IsTriggered(IScriptActionReader reader, Variant action, [CallerMemberName] string method = null)
-        => reader.ScriptAction(action, method) is { } a && reader.IsTriggered(a);
-
-    public static bool IsInputDown(IScriptActionReader reader, Variant action, [CallerMemberName] string method = null)
-        => reader.ScriptAction(action, method) is { } a && reader.IsInputDown(a);
-
-    public static bool WasPressed(IScriptActionReader reader, Variant action, [CallerMemberName] string method = null)
-        => reader.ScriptAction(action, method) is { } a && reader.WasPressed(a);
-
-    public static bool WasReleased(IScriptActionReader reader, Variant action, [CallerMemberName] string method = null)
-        => reader.ScriptAction(action, method) is { } a && reader.WasReleased(a);
-
-    public static bool WasStarted(IScriptActionReader reader, Variant action, [CallerMemberName] string method = null)
-        => reader.ScriptAction(action, method) is { } a && reader.WasStarted(a);
-
-    public static bool WasTriggered(IScriptActionReader reader, Variant action, [CallerMemberName] string method = null)
-        => reader.ScriptAction(action, method) is { } a && reader.WasTriggered(a);
-
-    public static bool WasCompleted(IScriptActionReader reader, Variant action, [CallerMemberName] string method = null)
-        => reader.ScriptAction(action, method) is { } a && reader.WasCompleted(a);
-
-    public static bool WasCanceled(IScriptActionReader reader, Variant action, [CallerMemberName] string method = null)
-        => reader.ScriptAction(action, method) is { } a && reader.WasCanceled(a);
-
-    public static bool HasBufferedTrigger(IScriptActionReader reader, Variant action, double seconds, [CallerMemberName] string method = null)
-        => reader.ScriptAction(action, method) is { } a && reader.HasBufferedTrigger(a, seconds);
-
-    public static bool TryConsumeBufferedTrigger(IScriptActionReader reader, Variant action, double withinSeconds, [CallerMemberName] string method = null)
-        => reader.ScriptAction(action, method) is { } a && reader.TryConsumeBufferedTrigger(a, withinSeconds);
-
-    public static int Phase(IScriptActionReader reader, Variant action, [CallerMemberName] string method = null)
-        => reader.ScriptAction(action, method) is { } a ? (int)reader.GetPhase(a) : 0;
-
-    public static Godot.Collections.Dictionary State(IScriptActionReader reader, Variant action, [CallerMemberName] string method = null)
-        => reader.ScriptAction(action, method) is { } a ? ScriptValues.SnapshotData(reader.GetState(a)) : null;
-
     public static Godot.Collections.Dictionary Value(IScriptActionReader reader, Variant action, [CallerMemberName] string method = null)
         => reader.ScriptAction(action, method) is { } a ? ScriptValues.ValueData(reader.Read(a)) : null;
 

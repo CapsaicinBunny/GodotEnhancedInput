@@ -36,7 +36,11 @@ internal enum Conversion
     ToStringArray,
 }
 
-internal sealed record BindingParameter(string Name, BindingType Type, string CSharpType);
+internal sealed record BindingParameter(string Name, BindingType Type, string CSharpType)
+{
+    /// <summary>For a Variant a [ScriptParameter] adapter resolves: the C# type it resolves to (EnhancedInputAction).</summary>
+    public string? Accepts { get; init; }
+}
 
 /// <summary>Where a script method comes from.</summary>
 internal enum FormOrigin

@@ -9,6 +9,10 @@ namespace GodotEnhancedInput;
 
 partial class EnhancedInput
 {
+    /// <inheritdoc cref="DescribeState"/>
+    [ApiTier(ApiTier.Tooling)]
+    public string describe_state(bool only_active) => DescribeState(only_active);
+
     /// <inheritdoc cref="GetDevice"/>
     public InputDeviceInfo get_device(string id) => GetDevice(id);
 

@@ -40,10 +40,6 @@ public partial class EnhancedInput
     /// <summary>GDScript: the joypad indices connected now (<see cref="ConnectedJoypads"/>), a copy.</summary>
     internal Godot.Collections.Array<int> get_connected_joypads() => new(ConnectedJoypads);
 
-    /// <summary>GDScript: every open user's state as text, plus the host's settings (<see cref="DescribeState"/>).</summary>
-    [ApiTier(ApiTier.Tooling)]
-    public string describe_state(bool only_active) => DescribeState(only_active);
-
     /// <summary>
     /// GDScript: starts a new frame of a loop for every user (<see cref="PublishFrames"/>): with
     /// <see cref="TickMode.Manual"/>, after <c>tick</c>. <paramref name="loop"/> is an <see cref="InputLoop"/>

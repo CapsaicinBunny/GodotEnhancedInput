@@ -117,7 +117,7 @@
             }
           ],
           "returns": "String",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "DescribeState"
         },
         {
@@ -1037,11 +1037,13 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "int",
-          "binding": "hand-written",
+          "returnsEnum": "GEI.TriggerPhase",
+          "binding": "generated",
           "member": "GetPhase"
         },
         {
@@ -1133,11 +1135,12 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "Dictionary",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "GetState"
         },
         {
@@ -1200,7 +1203,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "within_seconds",
@@ -1208,7 +1212,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "HasBufferedTrigger"
         },
         {
@@ -1228,11 +1232,12 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "IsInputDown"
         },
         {
@@ -1240,11 +1245,12 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "IsTriggered"
         },
         {
@@ -1264,7 +1270,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "within_seconds",
@@ -1272,7 +1279,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "TryConsumeBufferedTrigger"
         },
         {
@@ -1280,11 +1287,12 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "WasCanceled"
         },
         {
@@ -1292,11 +1300,12 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "WasCompleted"
         },
         {
@@ -1304,11 +1313,12 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "WasPressed"
         },
         {
@@ -1316,11 +1326,12 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "WasReleased"
         },
         {
@@ -1328,11 +1339,12 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "WasStarted"
         },
         {
@@ -1340,11 +1352,12 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "WasTriggered"
         }
       ],
@@ -2783,11 +2796,13 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "int",
-          "binding": "hand-written",
+          "returnsEnum": "GEI.TriggerPhase",
+          "binding": "generated",
           "member": "GetPhase"
         },
         {
@@ -2886,11 +2901,12 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "Dictionary",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "GetState"
         },
         {
@@ -2973,7 +2989,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "within_seconds",
@@ -2981,7 +2998,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "HasBufferedTrigger"
         },
         {
@@ -3052,11 +3069,12 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "IsInputDown"
         },
         {
@@ -3071,11 +3089,12 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "IsTriggered"
         },
         {
@@ -3454,7 +3473,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "within_seconds",
@@ -3462,7 +3482,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "TryConsumeBufferedTrigger"
         },
         {
@@ -3490,11 +3510,12 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "WasCanceled"
         },
         {
@@ -3502,11 +3523,12 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "WasCompleted"
         },
         {
@@ -3514,11 +3536,12 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "WasPressed"
         },
         {
@@ -3526,11 +3549,12 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "WasReleased"
         },
         {
@@ -3538,11 +3562,12 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "WasStarted"
         },
         {
@@ -3550,11 +3575,12 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "WasTriggered"
         }
       ],
@@ -3716,7 +3742,7 @@
             }
           ],
           "returns": "String",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "DescribeState"
         },
         {
@@ -5248,7 +5274,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "GetFlag"
         },
         {
@@ -5271,7 +5297,7 @@
             }
           ],
           "returns": "float",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "GetValue"
         },
         {

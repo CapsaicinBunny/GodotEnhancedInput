@@ -9,7 +9,15 @@ namespace GodotEnhancedInput;
 
 partial class InputUserSettings
 {
+    /// <inheritdoc cref="GetFlag"/>
+    [UserRead]
+    public bool get_flag(string name, bool fallback) => GetFlag(name, fallback);
+
     /// <inheritdoc cref="User"/>
     [UserRead]
     public InputUser get_user() => User;
+
+    /// <inheritdoc cref="GetValue"/>
+    [UserRead]
+    public double get_value(string name, double fallback) => GetValue(name, fallback);
 }

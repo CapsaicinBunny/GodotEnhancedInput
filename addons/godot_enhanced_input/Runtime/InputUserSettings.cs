@@ -76,14 +76,6 @@ public sealed partial class InputUserSettings : RefCounted, IUserFeature
         return _a.Reading?.IsHoldToToggle(action) ?? false;
     }
 
-    /// <summary>GDScript: a setting, else <paramref name="fallback"/>.</summary>
-    [UserRead]
-    public double get_value(string name, double fallback) => GetValue(name, fallback);
-
-    /// <summary>GDScript: a flag, else <paramref name="fallback"/>.</summary>
-    [UserRead]
-    public bool get_flag(string name, bool fallback) => GetFlag(name, fallback);
-
     /// <summary>GDScript: sets a setting. False, with an error, on a closed user or an empty name.</summary>
     [UserChange]
     public bool set_value(string name, double value) => _a.Named("set_value", name, "setting name") && _a.Change("set_value", () => SetValue(name, value));

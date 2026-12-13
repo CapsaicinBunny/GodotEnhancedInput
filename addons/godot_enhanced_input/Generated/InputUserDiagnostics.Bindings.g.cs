@@ -9,6 +9,10 @@ namespace GodotEnhancedInput;
 
 partial class InputUserDiagnostics
 {
+    /// <inheritdoc cref="DescribeState"/>
+    [UserRead]
+    public string describe_state(bool only_active) => DescribeState(only_active);
+
     /// <inheritdoc cref="InputTime"/>
     [UserRead]
     public double get_input_time() => InputTime;

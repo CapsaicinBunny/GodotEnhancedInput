@@ -99,6 +99,7 @@ internal sealed class GDScriptTarget : IScriptTarget
                         json.WriteString("name", p.Name);
                         json.WriteString("type", TypeName(p.Type));
                         if (p.Type.Kind == VariantKind.Enum) json.WriteString("enum", enums.GetValueOrDefault(p.Type.Name!) ?? p.Type.Name);
+                        if (p.Accepts != null) json.WriteString("accepts", p.Accepts);
                         json.WriteEndObject();
                     }
                     json.WriteEndArray();

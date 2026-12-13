@@ -30,18 +30,54 @@ partial class InputUser
     /// <inheritdoc cref="GetOwnedDevices"/>
     public Godot.Collections.Array<InputDeviceInfo> get_owned_devices() => new Godot.Collections.Array<InputDeviceInfo>(GetOwnedDevices());
 
+    /// <inheritdoc cref="GetPhase"/>
+    public TriggerPhase get_phase(Variant action) => ((IScriptActionReader)this).ScriptAction(action, "get_phase") is { } resolved0 ? GetPhase(resolved0) : default;
+
     /// <inheritdoc cref="Route"/>
     public InputRoute get_route() => Route;
+
+    /// <inheritdoc cref="GetState"/>
+    public Godot.Collections.Dictionary get_state(Variant action) => ((IScriptActionReader)this).ScriptAction(action, "get_state") is { } resolved0 ? ScriptValues.SnapshotData(GetState(resolved0)) : default;
 
     /// <inheritdoc cref="GetUsableDevices"/>
     public Godot.Collections.Array<InputDeviceInfo> get_usable_devices() => new Godot.Collections.Array<InputDeviceInfo>(GetUsableDevices());
 
+    /// <inheritdoc cref="HasBufferedTrigger"/>
+    public bool has_buffered_trigger(Variant action, double within_seconds) => ((IScriptActionReader)this).ScriptAction(action, "has_buffered_trigger") is { } resolved0 ? HasBufferedTrigger(resolved0, within_seconds) : default;
+
     /// <inheritdoc cref="HasDevices"/>
     public bool has_devices() => HasDevices;
+
+    /// <inheritdoc cref="IsInputDown"/>
+    public bool is_input_down(Variant action) => ((IScriptActionReader)this).ScriptAction(action, "is_input_down") is { } resolved0 ? IsInputDown(resolved0) : default;
 
     /// <inheritdoc cref="IsOpen"/>
     public bool is_open() => IsOpen;
 
+    /// <inheritdoc cref="IsTriggered"/>
+    public bool is_triggered(Variant action) => ((IScriptActionReader)this).ScriptAction(action, "is_triggered") is { } resolved0 ? IsTriggered(resolved0) : default;
+
     /// <inheritdoc cref="Name"/>
     public void set_name(string name) => Name = name;
+
+    /// <inheritdoc cref="TryConsumeBufferedTrigger"/>
+    public bool try_consume_buffered_trigger(Variant action, double within_seconds) => ((IScriptActionReader)this).ScriptAction(action, "try_consume_buffered_trigger") is { } resolved0 ? TryConsumeBufferedTrigger(resolved0, within_seconds) : default;
+
+    /// <inheritdoc cref="WasCanceled"/>
+    public bool was_canceled(Variant action) => ((IScriptActionReader)this).ScriptAction(action, "was_canceled") is { } resolved0 ? WasCanceled(resolved0) : default;
+
+    /// <inheritdoc cref="WasCompleted"/>
+    public bool was_completed(Variant action) => ((IScriptActionReader)this).ScriptAction(action, "was_completed") is { } resolved0 ? WasCompleted(resolved0) : default;
+
+    /// <inheritdoc cref="WasPressed"/>
+    public bool was_pressed(Variant action) => ((IScriptActionReader)this).ScriptAction(action, "was_pressed") is { } resolved0 ? WasPressed(resolved0) : default;
+
+    /// <inheritdoc cref="WasReleased"/>
+    public bool was_released(Variant action) => ((IScriptActionReader)this).ScriptAction(action, "was_released") is { } resolved0 ? WasReleased(resolved0) : default;
+
+    /// <inheritdoc cref="WasStarted"/>
+    public bool was_started(Variant action) => ((IScriptActionReader)this).ScriptAction(action, "was_started") is { } resolved0 ? WasStarted(resolved0) : default;
+
+    /// <inheritdoc cref="WasTriggered"/>
+    public bool was_triggered(Variant action) => ((IScriptActionReader)this).ScriptAction(action, "was_triggered") is { } resolved0 ? WasTriggered(resolved0) : default;
 }
