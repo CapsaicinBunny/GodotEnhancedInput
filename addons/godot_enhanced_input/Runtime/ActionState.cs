@@ -165,6 +165,9 @@ internal sealed class ActionState
     internal ulong FrameDispatchTick;
     internal ulong FrameCollectTick;
     internal FrameData.PublishedFacts ProcessFacts, PhysicsFacts;
+    // The latest publication of each loop that held this state (FrameData.RecordMembers stamps it).
+    internal ulong ProcessMemberStamp, PhysicsMemberStamp;
+    internal int ProcessMemberIndex, PhysicsMemberIndex;
 
     internal void InvalidatePublishedFacts()
     {

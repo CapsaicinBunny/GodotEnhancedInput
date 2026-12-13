@@ -331,7 +331,47 @@ internal partial class InputPlayer
     public IEnumerable<ActionState> GetAllStates()
     {
         foreach (var state in _states.Values) yield return state;
-        foreach (var pair in _dormantStates) yield return pair.Value;
+        for (int i = 0; i < _dormantOrder.Count; i++)
+            if (_dormantOrder[i].TryGetTarget(out var state)) yield return state;
+    }
+
+    /// <summary>The live states, in <see cref="GetAllStates"/> order (the dormant ones follow: <see cref="DormantStateAt"/>).</summary>
+    internal Dictionary<EnhancedInputAction, ActionState>.ValueCollection ActiveStates => _states.Values;
+
+    /// <summary>How many dormant states <see cref="DormantStateAt"/> can give (some may since have been collected).</summary>
+    internal int DormantStateCount => _dormantOrder.Count;
+
+    /// <summary>The <paramref name="index"/>th dormant state in retirement order, or null when its action was collected.</summary>
+    internal ActionState DormantStateAt(int index) => _dormantOrder[index].TryGetTarget(out var state) ? state : null;
+
+    private void AddDormant(EnhancedInputAction action, ActionState state)
+    {
+        _dormantStates.Add(action, state);
+        // Drop the references of collected actions' states first, so the list stays as long as the table.
+        for (int i = _dormantOrder.Count - 1; i >= 0; i--)
+            if (!_dormantOrder[i].TryGetTarget(out _)) FreeDormantRef(i);
+        if (_freeDormantRefs.TryPop(out var reference)) reference.SetTarget(state);
+        else reference = new WeakReference<ActionState>(state);
+        _dormantOrder.Add(reference);
+    }
+
+    private void RemoveDormant(EnhancedInputAction action, ActionState state)
+    {
+        _dormantStates.Remove(action);
+        for (int i = _dormantOrder.Count - 1; i >= 0; i--)
+            if (_dormantOrder[i].TryGetTarget(out var held) && ReferenceEquals(held, state))
+            {
+                FreeDormantRef(i);
+                return;
+            }
+    }
+
+    private void FreeDormantRef(int index)
+    {
+        var reference = _dormantOrder[index];
+        _dormantOrder.RemoveAt(index);
+        reference.SetTarget(null);
+        _freeDormantRefs.Push(reference);
     }
 
     /// <summary>
@@ -374,7 +414,7 @@ internal partial class InputPlayer
     private ActionState GetOrCreateState(EnhancedInputAction action)
     {
         if (_states.TryGetValue(action, out var state)) return state;
-        if (_dormantStates.TryGetValue(action, out state)) _dormantStates.Remove(action);
+        if (_dormantStates.TryGetValue(action, out state)) RemoveDormant(action, state);
         else state = new ActionState(action);
         _states.Add(action, state);
         StateSetVersion++;

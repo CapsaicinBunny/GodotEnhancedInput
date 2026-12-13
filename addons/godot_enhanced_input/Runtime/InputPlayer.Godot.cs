@@ -43,7 +43,8 @@ internal partial class InputPlayer
             if (_tick > 0)
                 foreach (var pair in _states)
                     if (pair.Value.LastTick == _tick) data.Seed(pair.Key, pair.Value, _tick, this);
-            foreach (var pair in _dormantStates) data.Retire(pair.Key, FactsOf(pair.Value));   // once, when the view is made
+            for (int i = 0; i < _dormantOrder.Count; i++)   // once, when the view is made
+                if (_dormantOrder[i].TryGetTarget(out var dormant)) data.Retire(dormant, FactsOf(dormant));
             data.RecordMembers(this);   // what it starts with, until its first publication
             if (physics) _physicsData = data;
             else _processData = data;
@@ -72,8 +73,8 @@ internal partial class InputPlayer
     {
         if (_physicsData == null && _processData == null) return;
         var facts = FactsOf(state);
-        _physicsData?.Retire(action, facts);
-        _processData?.Retire(action, facts);
+        _physicsData?.Retire(state, facts);
+        _processData?.Retire(state, facts);
     }
 
     /// <summary>The live state of an action as facts (none when the action has no state).</summary>

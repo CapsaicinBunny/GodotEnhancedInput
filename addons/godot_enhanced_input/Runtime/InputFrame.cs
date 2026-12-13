@@ -148,9 +148,9 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
         if (!Reads) return new InputFrameCapture(_owner, 0, 0, 0, null, true, data.Loop, data.Epoch);
         // The actions the publication held, not the runtime's now: a tick since (a context pushed or removed, an
         // action retired) changes neither the list nor a value until this loop publishes again.
-        var actions = new List<ActionSnapshot>(data.MemberCount);
-        for (int i = 0; i < data.MemberCount; i++)
-            if (data.MemberAt(i) is { } action) actions.Add(GetState(action));
+        var members = data.Members(_runtime);
+        var actions = new List<ActionSnapshot>(members.Count);
+        foreach (var action in members) actions.Add(GetState(action));
         double time = double.IsNegativeInfinity(data.InputTime) ? 0 : data.InputTime;
         return new InputFrameCapture(_owner, data.Tick, time, data.Delta, actions, true, data.Loop, data.Epoch);
     }
@@ -386,8 +386,9 @@ internal sealed class FrameData
         public ulong Step;
     }
 
-    private sealed class RetiredFacts(in ActionFacts facts)
+    private sealed class RetiredFacts(ActionState state, in ActionFacts facts)
     {
+        public readonly ActionState State = state;
         public readonly ActionFacts Facts = facts;
     }
 
@@ -421,37 +422,21 @@ internal sealed class FrameData
     {
         if (_facts.TryGetValue(action, out var facts)) return facts.Facts;
         // An action that retired before the publication held it (made and retired since) has no state in it yet.
-        return _retired.TryGetValue(action, out var retired) && IsMember(action) ? retired.Facts : ActionFacts.None(action);
+        return _retired.TryGetValue(action, out var retired) && IsMember(retired.State) ? retired.Facts : ActionFacts.None(action);
     }
 
     // ------------------------------------------------------------------
     //  Membership: the actions the runtime held a state for at the publication (active and retired), in its order
     // ------------------------------------------------------------------
 
-    // Weak, as the runtime keeps a retired state: a publication does not keep an action alive. Rebuilt only when the
-    // runtime's set of states changed since (StateSetVersion), reusing its references: steady publishing allocates nothing.
-    private readonly List<WeakReference<EnhancedInputAction>> _members = new();
-    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<EnhancedInputAction, MemberMark> _memberMarks = new();
+    // Each state the publication held carries its stamp and its place in the runtime's order then; nothing else is kept,
+    // so a publication keeps no action alive and recording allocates nothing. A state only moves between live and
+    // dormant or is collected with its action, so the states with the current stamp are the publication's that remain.
     private int _memberCount, _memberVersion = -1;
     private ulong _memberStamp;
 
-    private sealed class MemberMark
-    {
-        public ulong Stamp;
-    }
-
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<EnhancedInputAction, MemberMark>.CreateValueCallback NewMark
-        = _ => new MemberMark();
-
-    /// <summary>How many actions the publication held (some may since have been collected: see <see cref="MemberAt"/>).</summary>
-    public int MemberCount => _memberCount;
-
-    /// <summary>The publication's <paramref name="index"/>th action, or null when nothing holds it any more.</summary>
-    public EnhancedInputAction MemberAt(int index) => _members[index].TryGetTarget(out var action) ? action : null;
-
-    /// <summary>Whether the publication held a state for the action.</summary>
-    public bool IsMember(EnhancedInputAction action)
-        => _memberMarks.TryGetValue(action, out var mark) && mark.Stamp == _memberStamp;
+    private bool IsMember(ActionState state)
+        => (Loop == InputLoop.Physics ? state.PhysicsMemberStamp : state.ProcessMemberStamp) == _memberStamp;
 
     /// <summary>Records the runtime's states as this publication's (or, before the first, the frame's start's).</summary>
     public void RecordMembers(InputPlayer runtime)
@@ -460,22 +445,49 @@ internal sealed class FrameData
         _memberVersion = runtime.StateSetVersion;
         _memberStamp++;
         int count = 0;
-        foreach (var state in runtime.GetAllStates())
-        {
-            var action = state.Action;
-            if (count < _members.Count) _members[count].SetTarget(action);
-            else _members.Add(new WeakReference<EnhancedInputAction>(action));
-            _memberMarks.GetValue(action, NewMark).Stamp = _memberStamp;
-            count++;
-        }
-        for (int i = count; i < _memberCount; i++) _members[i].SetTarget(null);
+        foreach (var state in runtime.ActiveStates) RecordMember(state, ref count);
+        for (int i = 0; i < runtime.DormantStateCount; i++)
+            if (runtime.DormantStateAt(i) is { } dormant) RecordMember(dormant, ref count);
         _memberCount = count;
     }
 
-    /// <summary>Keeps the facts of an action whose state was retired, for every publication until it is captured again.</summary>
-    public void Retire(EnhancedInputAction action, in ActionFacts facts)
+    private void RecordMember(ActionState state, ref int count)
     {
-        _retired.AddOrUpdate(action, new RetiredFacts(facts));
+        if (Loop == InputLoop.Physics)
+        {
+            state.PhysicsMemberStamp = _memberStamp;
+            state.PhysicsMemberIndex = count;
+        }
+        else
+        {
+            state.ProcessMemberStamp = _memberStamp;
+            state.ProcessMemberIndex = count;
+        }
+        count++;
+    }
+
+    /// <summary>The actions the publication held that are still alive, in the runtime's order at the publication (allocates).</summary>
+    public List<EnhancedInputAction> Members(InputPlayer runtime)
+    {
+        var held = new List<ActionState>(_memberCount);
+        if (runtime != null && GodotObject.IsInstanceValid(runtime))
+        {
+            foreach (var state in runtime.ActiveStates) if (IsMember(state)) held.Add(state);
+            for (int i = 0; i < runtime.DormantStateCount; i++)
+                if (runtime.DormantStateAt(i) is { } dormant && IsMember(dormant)) held.Add(dormant);
+        }
+        bool physics = Loop == InputLoop.Physics;
+        held.Sort((a, b) => physics ? a.PhysicsMemberIndex.CompareTo(b.PhysicsMemberIndex) : a.ProcessMemberIndex.CompareTo(b.ProcessMemberIndex));
+        var actions = new List<EnhancedInputAction>(held.Count);
+        foreach (var state in held) actions.Add(state.Action);
+        return actions;
+    }
+
+    /// <summary>Keeps the facts of an action whose state was retired, for every publication until it is captured again.</summary>
+    public void Retire(ActionState state, in ActionFacts facts)
+    {
+        var action = state.Action;
+        _retired.AddOrUpdate(action, new RetiredFacts(state, facts));
         if (_facts.ContainsKey(action)) _retireAtPublish.Add(action);
     }
 
