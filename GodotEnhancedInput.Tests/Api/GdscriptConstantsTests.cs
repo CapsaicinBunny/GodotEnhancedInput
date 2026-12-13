@@ -14,7 +14,7 @@ public sealed class GdscriptConstantsTests
 {
     // The enums GDScript methods take or return as ints, under the names scripts use. Short names where the C# one is
     // long only because C# has no namespaces of its own for them.
-    private static readonly (string Name, Type Enum)[] Enums =
+    internal static readonly (string Name, Type Enum)[] Enums =
     {
         ("ActionEvents", typeof(ActionEvents)),
         ("ActionOverrideFields", typeof(ActionOverrideFields)),

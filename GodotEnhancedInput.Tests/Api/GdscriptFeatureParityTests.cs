@@ -427,7 +427,8 @@ public sealed class GdscriptFeatureParityTests
         try { r = Run(Script(), "haptics", rig.User); }
         finally { OS.RemoveLogger(log); }
         // A valid command is accepted without an error; it returns false here only because no pad of the user's has
-        // adaptive triggers or force feedback (the result says whether it went to a device, docs/haptics.md).
+        // adaptive triggers or force feedback (the result says whether it went to a device: docs/sources-and-devices.md,
+        // "What a command's result means").
         Assert.False(r["resistance_ok"].AsBool());
         Assert.False(r["resistance_off"].AsBool());
         Assert.False(r["force_ok"].AsBool());
