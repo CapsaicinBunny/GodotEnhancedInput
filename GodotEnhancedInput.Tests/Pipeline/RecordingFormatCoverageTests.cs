@@ -284,6 +284,43 @@ public class RecordingFormatCoverageTests
     }
 
     [Fact]
+    public void ARecordingPassedThroughGodotsJson_LoadsTheSameEntries()
+    {
+        // Godot's JSON (GDScript's JSON.parse_string and JSON.stringify) reads every number as a float and writes it back
+        // as 1.0: a recording a script opened and saved again must still load every entry, not only its format.
+        var recording = One(
+            new RecordedInput { Kind = RecordedInputKind.Event, Event = new InputEventKey { PhysicalKeycode = Key.A, Keycode = Key.A, Pressed = true, Device = 2 } },
+            new RecordedInput { Kind = RecordedInputKind.Event, Event = new InputEventJoypadButton { ButtonIndex = JoyButton.B, Pressed = true, Device = 1 } },
+            new RecordedInput { Kind = RecordedInputKind.DeviceControl, Name = "trigger", Device = 3, Value = new Vector4(0.5f, 0, 0, 0) },
+            new RecordedInput { Kind = RecordedInputKind.Cancel, ChannelKind = RawKind.PhysicalKey, Code = (long)Key.A, Device = 0, Reason = InputEndReason.FocusLost },
+            new RecordedInput { Kind = RecordedInputKind.EnumInitial, Name = "mode", ValueKind = 2 },
+            new RecordedInput
+            {
+                Kind = RecordedInputKind.Pose, Name = "grip", Device = 1, Value = new Vector4(1, 2, 3, 0), Lane1 = new Vector4(0, 0, 0, 1),
+                Flags = (int)(TrackingFlags.Position | TrackingFlags.Rotation), Sequence = 7,
+            },
+            RecordedInput.Injection(RecordedInputKind.Inject, "touch", ActionValue.FromTouch(new TouchContact { FingerId = 1, Position = new Vector2(4, 5), Phase = ContactPhase.Moved })));
+        string text = recording.ToJson();
+        var direct = InputRecording.FromJson(text);
+        string viaGodot = Godot.Json.Stringify(Godot.Json.ParseString(text));
+        viaGodot.Should().Contain("\"dev\":2.0", "Godot's JSON writes a whole number as a float");
+
+        var loaded = InputRecording.FromJson(viaGodot);
+        loaded.Should().NotBeNull();
+        var inputs = loaded.Ticks.Should().ContainSingle().Subject.Inputs;
+        inputs.Should().HaveCount(direct.Ticks[0].Inputs.Count, "no entry is skipped");
+        for (int i = 0; i < inputs.Count; i++)
+        {
+            var (a, b) = (direct.Ticks[0].Inputs[i], inputs[i]);
+            (b.Kind, b.Name, b.Device, b.Code, b.Reason, b.ValueKind, b.Flags, b.Sequence, b.SourceId, b.Value, b.Lane1)
+                .Should().Be((a.Kind, a.Name, a.Device, a.Code, a.Reason, a.ValueKind, a.Flags, a.Sequence, a.SourceId, a.Value, a.Lane1), $"entry {i}");
+        }
+        var key = (InputEventKey)inputs[0].Event;
+        (key.PhysicalKeycode, key.Keycode, key.Pressed, key.Device).Should().Be((Key.A, Key.A, true, 2));
+        ((InputEventJoypadButton)inputs[1].Event).ButtonIndex.Should().Be(JoyButton.B);
+    }
+
+    [Fact]
     public void ShortVectors_ReadAsZero()
     {
         var loaded = InputRecording.FromJson(Json("{\"t\":\"virtual\",\"name\":\"a\",\"v\":[1,2]},{\"t\":\"mouse_motion\",\"pos\":[3]}"));

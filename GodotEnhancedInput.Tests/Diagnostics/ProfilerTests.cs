@@ -227,6 +227,14 @@ public class ProfilerTests
             copy.Latest.Delta.Should().BeApproximately(Rig.Dt, 1e-9);
             InputProfiler.FromJson("not json").Should().BeNull();
 
+            // A trace a script opened and saved again (Godot's JSON writes every number as 1.0) still loads.
+            var viaGodot = InputProfiler.FromJson(Json.Stringify(Json.ParseString(profiler.ToJson())));
+            viaGodot.Should().NotBeNull("Godot's JSON writes whole numbers as floats");
+            viaGodot.FrameCount.Should().Be(5);
+            viaGodot.Latest.Tick.Should().Be(profiler.Latest.Tick);
+            viaGodot.Latest.Final("move").Bindings[0].ContextPriority.Should().Be(5);
+            viaGodot.Latest.Final("move").Events.Should().Be(original.Events);
+
             var stopped = rig.Player.StopProfiling();
             stopped.Should().BeSameAs(profiler);
             rig.Player.Profiler.Should().BeNull();

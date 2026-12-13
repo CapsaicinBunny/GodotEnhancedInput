@@ -64,6 +64,60 @@ internal static class JsonIO
     /// <summary>The whole number <see cref="TryWholeNumber"/> reads, or <paramref name="fallback"/>.</summary>
     internal static int WholeNumberOr(JsonNode node, int fallback) => TryWholeNumber(node, out int number) ? number : fallback;
 
+    /// <summary>
+    /// A whole number field, written as 1 or as 1.0 (GDScript's JSON): null for a missing node; a
+    /// <see cref="FormatException"/> for a non-number, a fraction or a number outside [<paramref name="min"/>, <paramref name="max"/>].
+    /// </summary>
+    internal static long? Whole(JsonNode node, long min, long max)
+    {
+        if (node == null) return null;
+        if (node is JsonValue value)
+        {
+            // Parsed text answers for any number type; a node built in memory only for the type it holds.
+            if (IntegerOf(value) is { } whole) { if (whole >= min && whole <= max) return whole; }
+            else if (DoubleOf(value) is { } d && double.IsFinite(d) && d == Math.Floor(d) && d >= min && d <= max && Math.Abs(d) < 9.2233720368547758e18) return (long)d;
+        }
+        throw new FormatException($"{node.ToJsonString()} is not a whole number from {min} to {max}");
+    }
+
+    private static long? IntegerOf(JsonValue value)
+    {
+        if (value.TryGetValue(out long l)) return l;
+        if (value.TryGetValue(out int i)) return i;
+        if (value.TryGetValue(out uint u)) return u;
+        if (value.TryGetValue(out ulong ul)) return ul <= long.MaxValue ? (long)ul : null;
+        if (value.TryGetValue(out short s)) return s;
+        if (value.TryGetValue(out ushort us)) return us;
+        if (value.TryGetValue(out byte b)) return b;
+        if (value.TryGetValue(out sbyte sb)) return sb;
+        return null;
+    }
+
+    private static double? DoubleOf(JsonValue value)
+    {
+        if (value.TryGetValue(out double d)) return d;
+        if (value.TryGetValue(out float f)) return f;
+        if (value.TryGetValue(out decimal m)) return (double)m;
+        if (value.TryGetValue(out ulong ul)) return ul;   // above long.MaxValue: out of every range Whole reads
+        return null;
+    }
+
+    /// <summary><see cref="Whole"/> as an int.</summary>
+    internal static int? Int(JsonNode node) => (int?)Whole(node, int.MinValue, int.MaxValue);
+
+    /// <summary><see cref="Whole"/> as a long.</summary>
+    internal static long? Long(JsonNode node) => Whole(node, long.MinValue, long.MaxValue);
+
+    /// <summary>A whole number from 0 to <see cref="ulong.MaxValue"/>, as <see cref="Whole"/> reads one.</summary>
+    internal static ulong? ULong(JsonNode node)
+    {
+        if (node is JsonValue value && value.TryGetValue(out ulong whole)) return whole;
+        return (ulong?)Whole(node, 0, long.MaxValue);
+    }
+
+    /// <summary><see cref="Whole"/> as a uint.</summary>
+    internal static uint? UInt(JsonNode node) => (uint?)Whole(node, uint.MinValue, uint.MaxValue);
+
     // ---- enums ---------------------------------------------------------------------------------------------------
 
     /// <summary>
