@@ -73,10 +73,33 @@ internal static class JsonIO
         if (node == null) return null;
         if (node is JsonValue value)
         {
-            if (value.TryGetValue(out long whole) && whole >= min && whole <= max) return whole;
-            if (value.TryGetValue(out double d) && double.IsFinite(d) && d == Math.Floor(d) && d >= min && d <= max && Math.Abs(d) < 9.2233720368547758e18) return (long)d;
+            // Parsed text answers for any number type; a node built in memory only for the type it holds.
+            if (IntegerOf(value) is { } whole) { if (whole >= min && whole <= max) return whole; }
+            else if (DoubleOf(value) is { } d && double.IsFinite(d) && d == Math.Floor(d) && d >= min && d <= max && Math.Abs(d) < 9.2233720368547758e18) return (long)d;
         }
         throw new FormatException($"{node.ToJsonString()} is not a whole number from {min} to {max}");
+    }
+
+    private static long? IntegerOf(JsonValue value)
+    {
+        if (value.TryGetValue(out long l)) return l;
+        if (value.TryGetValue(out int i)) return i;
+        if (value.TryGetValue(out uint u)) return u;
+        if (value.TryGetValue(out ulong ul)) return ul <= long.MaxValue ? (long)ul : null;
+        if (value.TryGetValue(out short s)) return s;
+        if (value.TryGetValue(out ushort us)) return us;
+        if (value.TryGetValue(out byte b)) return b;
+        if (value.TryGetValue(out sbyte sb)) return sb;
+        return null;
+    }
+
+    private static double? DoubleOf(JsonValue value)
+    {
+        if (value.TryGetValue(out double d)) return d;
+        if (value.TryGetValue(out float f)) return f;
+        if (value.TryGetValue(out decimal m)) return (double)m;
+        if (value.TryGetValue(out ulong ul)) return ul;   // above long.MaxValue: out of every range Whole reads
+        return null;
     }
 
     /// <summary><see cref="Whole"/> as an int.</summary>
