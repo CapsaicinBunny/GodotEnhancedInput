@@ -205,6 +205,19 @@ public partial class SequenceWorkspace
         return box;
     }
 
+    // A trigger's block in a chain: its name and role; `remove` takes it out.
+    private PanelContainer TriggerBlock(DockUi ui, GraphItem item, InputTrigger trigger, Action remove)
+        => Block(item, trigger == null ? "(empty)" : TriggerLabel(trigger), trigger == null ? string.Empty : RoleOf(trigger), ui.Trigger, remove);
+
+    // A modifier's block in a chain: its name, what it does and its response; `remove` takes it out.
+    private PanelContainer ModifierBlock(DockUi ui, GraphItem item, InputModifier modifier, Action remove)
+        => Block(item, modifier == null ? "(empty)" : InspectorName(modifier.GetType()), modifier == null ? string.Empty : StackEntryInfo.SummaryOf(modifier.GetType()), ui.Modifier,
+            remove, below: Response(modifier));
+
+    // Takes a binding's or the action's trigger or modifier (the item's index) out of its list.
+    private Action RemoveFromChain(GraphItem item, bool trigger)
+        => () => { _selectedKey = string.Empty; EditList(item, trigger, trigger ? "Remove trigger" : "Remove modifier", l => l.RemoveAt(item.Index)); };
+
     // A block inside a node: a coloured dot, its name, its value on the right, and (for modifiers and triggers) a remove button.
     private PanelContainer Block(GraphItem item, string title, string summary, Color colour, Action remove = null, Control extra = null, Control below = null)
     {
@@ -479,9 +492,7 @@ public partial class SequenceWorkspace
             var trigger = triggers[t];
             if (trigger is SequenceTrigger) continue;
             var item = new GraphItem($"t{key}|{t}", GraphKind.Trigger, path, binding, t, trigger);
-            int index = t;
-            triggerBlocks.Add(Block(item, trigger == null ? "(empty)" : TriggerLabel(trigger), trigger == null ? string.Empty : RoleOf(trigger), ui.Trigger,
-                () => { _selectedKey = string.Empty; EditList(item, true, "Remove trigger", l => l.RemoveAt(index)); }));
+            triggerBlocks.Add(TriggerBlock(ui, item, trigger, RemoveFromChain(item, trigger: true)));
         }
         node.AddChild(Group("Triggers", ui.Trigger, anchor => OpenChainList(anchor, null, inputItem, -1, modifiers: false), triggerBlocks));
 
@@ -490,9 +501,7 @@ public partial class SequenceWorkspace
         {
             var modifier = modifiers[m];
             var item = new GraphItem($"m{key}|{m}", GraphKind.Modifier, path, binding, m, modifier);
-            int index = m;
-            modifierBlocks.Add(Block(item, modifier == null ? "(empty)" : InspectorName(modifier.GetType()), modifier == null ? string.Empty : StackEntryInfo.SummaryOf(modifier.GetType()), ui.Modifier,
-                () => { _selectedKey = string.Empty; EditList(item, false, "Remove modifier", l => l.RemoveAt(index)); }, below: Response(modifier)));
+            modifierBlocks.Add(ModifierBlock(ui, item, modifier, RemoveFromChain(item, trigger: false)));
         }
         node.AddChild(Group("Modifiers", ui.Modifier, anchor => OpenChainList(anchor, null, inputItem, modifiers.Count, triggers: false), modifierBlocks));
 
@@ -714,8 +723,7 @@ public partial class SequenceWorkspace
                 var trigger = list[i];
                 int index = i;
                 var sub = item with { Key = $"{item.Key}|t{i}", Kind = GraphKind.StepTrigger, Target = trigger, Sub = i };
-                blocks.Add(Block(sub, trigger == null ? "(empty)" : TriggerLabel(trigger), trigger == null ? string.Empty : RoleOf(trigger), ui.Trigger,
-                    () => SetStepTriggers(sub, triggerStep, l => l.RemoveAt(index), "Remove trigger")));
+                blocks.Add(TriggerBlock(ui, sub, trigger, () => SetStepTriggers(sub, triggerStep, l => l.RemoveAt(index), "Remove trigger")));
             }
             column.AddChild(Group("Triggers", ui.Trigger, anchor => PickStepTrigger(anchor, item, triggerStep), blocks));
         }
@@ -726,9 +734,7 @@ public partial class SequenceWorkspace
         {
             var modifierNode = chain[i];
             var sub = item with { Key = $"{item.Key}|m{i}", Kind = GraphKind.StepModifier, Target = modifierNode, Sub = i };
-            modifierBlocks.Add(Block(sub, modifierNode.Modifier == null ? "(empty)" : InspectorName(modifierNode.Modifier.GetType()),
-                modifierNode.Modifier == null ? string.Empty : StackEntryInfo.SummaryOf(modifierNode.Modifier.GetType()), ui.Modifier,
-                () => RemoveStepModifier(sub, sequence, modifierNode), below: Response(modifierNode.Modifier)));
+            modifierBlocks.Add(ModifierBlock(ui, sub, modifierNode.Modifier, () => RemoveStepModifier(sub, sequence, modifierNode)));
         }
         column.AddChild(Group("Modifiers", ui.Modifier, anchor => PickStepModifier(anchor, item, sequence, step), modifierBlocks));
         panel.AddChild(column);
@@ -1064,9 +1070,7 @@ public partial class SequenceWorkspace
         {
             var trigger = ownTriggers[t];
             var item = new GraphItem($"at{t}", GraphKind.ActionTrigger, null, null, t, trigger);
-            int index = t;
-            triggerBlocks.Add(Block(item, trigger == null ? "(empty)" : TriggerLabel(trigger), trigger == null ? string.Empty : RoleOf(trigger), ui.Trigger,
-                () => { _selectedKey = string.Empty; EditList(item, true, "Remove trigger", l => l.RemoveAt(index)); }));
+            triggerBlocks.Add(TriggerBlock(ui, item, trigger, RemoveFromChain(item, trigger: true)));
         }
         master.AddChild(Group("Triggers", ui.Trigger, anchor => OpenChainList(anchor, null, actionItem, -1, modifiers: false), triggerBlocks));
         var modifierBlocks = new List<Control>();
@@ -1074,9 +1078,7 @@ public partial class SequenceWorkspace
         {
             var modifier = ownModifiers[m];
             var item = new GraphItem($"am{m}", GraphKind.ActionModifier, null, null, m, modifier);
-            int index = m;
-            modifierBlocks.Add(Block(item, modifier == null ? "(empty)" : InspectorName(modifier.GetType()), modifier == null ? string.Empty : StackEntryInfo.SummaryOf(modifier.GetType()), ui.Modifier,
-                () => { _selectedKey = string.Empty; EditList(item, false, "Remove modifier", l => l.RemoveAt(index)); }, below: Response(modifier)));
+            modifierBlocks.Add(ModifierBlock(ui, item, modifier, RemoveFromChain(item, trigger: false)));
         }
         master.AddChild(Group("Modifiers", ui.Modifier, anchor => OpenChainList(anchor, null, actionItem, ownModifiers.Count, triggers: false), modifierBlocks));
         var addBinding = new MenuButton { Text = "+ Binding", Flat = false, TooltipText = "A new binding for this action, in a context: a node you give an input, triggers, modifiers or macro steps" };
