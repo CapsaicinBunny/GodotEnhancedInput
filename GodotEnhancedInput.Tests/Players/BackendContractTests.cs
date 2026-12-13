@@ -95,18 +95,13 @@ public sealed class BackendContractTests
         s.Backend.System.Should().BeNull();
     }
 
-    [Fact]
-    public void ATimestampedPressAndRelease_InOnePoll_KeepTheTimeBetweenThem()
-    {
-        // A 2 fps frame whose poll reads a press 50 ms in and its release 400 ms later from the driver's buffer.
-        PlaceInOneSlowFrame(stamped: true).Should().Be((false, true), "held 0.4 s by the hardware's clock: a hold, not a tap");
-    }
-
-    [Fact]
-    public void WithoutTimestamps_BothChangesArriveWhenPolled()
-    {
-        PlaceInOneSlowFrame(stamped: false).Should().Be((true, false), "both changes arrive at the poll, no time apart: a tap");
-    }
+    // A 2 fps frame whose poll reads a press 50 ms in and its release 400 ms later from the driver's buffer. Stamped, the
+    // hardware's clock keeps them 0.4 s apart: a hold, not a tap. Unstamped, both arrive at the poll, no time apart: a tap.
+    [Theory]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, false)]
+    public void APressAndReleaseInOnePoll_AreAsFarApartAsTheirTimestamps(bool stamped, bool tap, bool hold)
+        => PlaceInOneSlowFrame(stamped).Should().Be((tap, hold));
 
     private static (bool Tap, bool Hold) PlaceInOneSlowFrame(bool stamped)
     {
@@ -174,33 +169,22 @@ public sealed class BackendContractTests
     }
 
     [Fact]
-    public void Post_WhatIsWaiting_IsDroppedWhenTheBackendIsRemoved()
-    {
-        using var s = new Setup();
-        bool ran = false;
-        s.Backend.Later(() => ran = true);
-        s.Host.RemoveBackend(s.Backend);
-        s.Host.AddBackend(s.Backend);
-        s.Host.Tick(Rig.Dt);
-        ran.Should().BeFalse();
-    }
-
-    [Fact]
-    public void Post_WhileDetached_IsDropped_SoNothingReachesTheNextAttachment()
+    public void Posts_WaitingAtRemoval_OrMadeWhileDetached_AreDropped_SoNothingReachesTheNextAttachment()
     {
         var early = new Pedal();
         bool ranEarly = false;
         early.Later(() => ranEarly = true);   // before it was ever added
         using var s = new Setup();
-        bool ranBetween = false;
+        bool ranWaiting = false, ranBetween = false;
+        s.Backend.Later(() => ranWaiting = true);   // waiting when the backend is removed
         s.Host.RemoveBackend(s.Backend);
+        s.Backend.Waiting.Should().Be(0, "dropped with the attachment");
         s.Backend.Later(() => ranBetween = true);   // a reading thread still running after the removal
         s.Backend.Waiting.Should().Be(0);
         s.Host.AddBackend(s.Backend);
         s.Host.AddBackend(early);
         s.Host.Tick(Rig.Dt);
-        ranBetween.Should().BeFalse();
-        ranEarly.Should().BeFalse();
+        $"{ranWaiting} {ranBetween} {ranEarly}".Should().Be("False False False");
         s.Host.RemoveBackend(early);
     }
 
