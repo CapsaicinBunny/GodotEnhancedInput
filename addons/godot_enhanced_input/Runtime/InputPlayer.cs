@@ -220,7 +220,10 @@ internal partial class InputPlayer : Node, ISourceReader
             foreach (var t in Triggers) t?.Reset();
         }
 
-        /// <summary>Set while the binding is hidden (blocked, consumed, paused); see <see cref="Resume"/>.</summary>
+        /// <summary>
+        /// Set while the binding is hidden (blocked, consumed, paused). When it is shown again, input held then was held
+        /// all along: its triggers start as actuated (InputPlayer.PrimeResumed), so a held key does not look freshly pressed.
+        /// </summary>
         public bool Suppressed;
 
         /// <summary>Whether the binding's input was non-zero when it was last read (numeric bindings).</summary>
@@ -234,21 +237,6 @@ internal partial class InputPlayer : Node, ISourceReader
 
         /// <summary>The binding's current structured value, as its triggers see it (created on first use).</summary>
         public SampleBox Box;
-
-        /// <summary>
-        /// The binding is evaluated again after being hidden. If its input is held now, it was held all
-        /// along: its triggers start as already actuated, so a held key does not look freshly pressed
-        /// (closing a menu with Esc does not also press "pause"), while held actions simply continue.
-        /// Structured bindings (actuated by their flags); a numeric binding's triggers are primed by
-        /// <see cref="PrimeResumed"/>, each by its own threshold.
-        /// </summary>
-        public void Resume(bool held)
-        {
-            Suppressed = false;
-            if (!held) return;
-            foreach (var t in Triggers)
-                if (t != null) t.WasActuated = true;
-        }
     }
 
     private sealed class Injection

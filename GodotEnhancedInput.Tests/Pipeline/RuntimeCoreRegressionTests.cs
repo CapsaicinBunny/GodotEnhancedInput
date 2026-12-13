@@ -210,4 +210,21 @@ public class RuntimeCoreRegressionTests
         for (int i = 0; i < 5; i++) seen |= rig.Tick().Player.GetState(brake).Events;
         seen.Should().Be(ActionEvents.None, "the trigger rests at 0.2, below the 0.5 threshold: nothing was pressed or let go");
     }
+
+    [Fact]
+    public void APressedTriggerInAGroup_DoesNotFire_WhenItsKeyHeldAllAlongIsShownAgain()
+    {
+        var pause = Make.Action("Pause");
+        var close = Make.Action("Close");
+        var game = Make.Context("Game", Make.Bind(pause, Key.Escape, TriggerGroup.Of(TriggerGroupMode.Any, new PressedTrigger())));
+        var menu = Make.Context("Menu", Make.Bind(close, Key.Escape, new PressedTrigger()));
+        using var rig = new Rig().Add(game, 0).Add(menu, 10);
+        rig.Press(Key.Escape).Tick();
+        rig.Player.ForceRemoveContext(menu);
+        bool fired = false;
+        for (int i = 0; i < 5; i++) fired |= rig.Tick().Player.WasTriggered(pause);
+        fired.Should().BeFalse("Esc was held all along, as for a Pressed trigger outside a group");
+        rig.Release(Key.Escape).Tick().Press(Key.Escape).Tick();
+        rig.Player.WasTriggered(pause).Should().BeTrue();
+    }
 }

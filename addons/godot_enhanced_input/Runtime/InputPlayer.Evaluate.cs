@@ -573,19 +573,11 @@ internal partial class InputPlayer : IChannelMask
     /// a value resting below a trigger's threshold is not taken for a release.
     /// </summary>
     private static void PrimeResumed(IList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, float magnitude)
-    {
-        if (triggers == null || memories == null) return;
-        for (int i = 0; i < triggers.Count && i < memories.Count; i++)
-            if (triggers[i] is { } trigger && memories[i] is { } memory) memory.WasActuated = trigger.IsActuated(magnitude);
-    }
+        => TriggerSet.Prime(triggers, memories, magnitude, null);
 
     /// <summary>As <see cref="PrimeResumed(IList{InputTrigger}, IReadOnlyList{TriggerMemory}, float)"/> for a structured sample, actuated by its flags.</summary>
     private static void PrimeResumed(IList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, bool actuated)
-    {
-        if (triggers == null || memories == null) return;
-        for (int i = 0; i < triggers.Count && i < memories.Count; i++)
-            if (triggers[i] != null && memories[i] is { } memory) memory.WasActuated = actuated;
-    }
+        => TriggerSet.Prime(triggers, memories, 0f, actuated);
 
     private static bool HasTriggers(IList<InputTrigger> triggers)
     {

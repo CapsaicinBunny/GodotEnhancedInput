@@ -124,6 +124,22 @@ internal static class TriggerSet
         return reduction;
     }
 
+    /// <summary>
+    /// Marks each trigger of a set (and of the groups in it, at any depth) as already actuated where the value it sees
+    /// actuates it: by its own threshold for a <paramref name="magnitude"/>, or as a structured sample's flags say
+    /// (<paramref name="sampleActuated"/>). For input held all along while its binding was hidden (see InputPlayer.PrimeResumed).
+    /// </summary>
+    internal static void Prime(IList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, float magnitude, bool? sampleActuated)
+    {
+        if (triggers == null || memories == null) return;
+        for (int i = 0; i < triggers.Count && i < memories.Count; i++)
+        {
+            if (triggers[i] is not { } trigger || memories[i] is not { } memory) continue;
+            memory.WasActuated = sampleActuated ?? trigger.IsActuated(magnitude);
+            if (trigger is TriggerGroup group) group.Prime(memory, magnitude, sampleActuated);
+        }
+    }
+
     // A disabled trigger is not in the set: it adds no phase, and its memory starts afresh when it is enabled again.
     private static void Skip(IReadOnlyList<TriggerMemory> memories, TriggerPhase[] phases, int i)
     {
