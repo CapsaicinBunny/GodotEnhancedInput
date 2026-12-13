@@ -46,33 +46,16 @@ public partial class TypeListPicker : PopupPanel
         };
         _search.TextChanged += _ => Fill();
         _search.TextSubmitted += _ => PickSelectedOrFirst();
-        _search.GuiInput += @event =>
-        {
-            if (@event is not InputEventKey { Pressed: true, Keycode: Key.Down }) return;
-            _tree.GrabFocus();
-            if (_tree.GetSelected() == null) FirstChoice(_tree.GetRoot())?.Select(0);
-            _search.AcceptEvent();
-        };
+        _search.GuiInput += @event => TreeChoices.MoveDownToList(@event, _search, _tree, Choice);
         head.AddChild(_search);
         _filter = new OptionButton { FitToLongestItem = false, TooltipText = "Show one category" };
         _filter.ItemSelected += _ => Fill();
         head.AddChild(_filter);
         box.AddChild(head);
-        _tree = new Tree
-        {
-            Columns = 2, HideRoot = true, SelectMode = Tree.SelectModeEnum.Row,
-            SizeFlagsVertical = Control.SizeFlags.ExpandFill, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-        };
+        _tree = TreeChoices.List(Pick);
         // Names keep their width (the longest is about 16 letters); the line takes the rest.
         _tree.SetColumnExpand(0, false);
         _tree.SetColumnCustomMinimumWidth(0, _ui.Px(170));
-        _tree.SetColumnClipContent(0, true);
-        _tree.SetColumnClipContent(1, true);
-        _tree.ItemActivated += () => Pick(_tree.GetSelected());
-        _tree.ItemMouseSelected += (_, button) =>
-        {
-            if ((MouseButton)(int)button == MouseButton.Left) Pick(_tree.GetSelected());
-        };
         box.AddChild(_tree);
         box.AddChild(_ui.MutedLabel("Click or Enter picks  ·  ↓ moves from the search to the list  ·  Esc closes", small: true));
         AddChild(box);
@@ -111,15 +94,7 @@ public partial class TypeListPicker : PopupPanel
 
     private void ShowAt(Vector2I top, int anchorHeight, int width, Window window)
     {
-        var size = new Vector2I(width, _ui.Px(440));
-        var at = top + new Vector2I(0, anchorHeight + _ui.Px(2));
-        if (!IsEmbedded())
-        {
-            var screen = DisplayServer.ScreenGetUsableRect(window.CurrentScreen);
-            at.X = Math.Clamp(at.X, screen.Position.X, Math.Max(screen.Position.X, screen.End.X - size.X));
-            if (at.Y + size.Y > screen.End.Y) at.Y = Math.Max(screen.Position.Y, top.Y - size.Y - _ui.Px(2));
-        }
-        Popup(new Rect2I(at, size));
+        TreeChoices.PopupBelow(this, top, anchorHeight, new Vector2I(width, _ui.Px(440)), window, _ui.Px(2));
         _search.GrabFocus();
     }
 

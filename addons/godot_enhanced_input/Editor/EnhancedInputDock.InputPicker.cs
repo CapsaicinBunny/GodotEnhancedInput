@@ -72,20 +72,9 @@ public partial class EnhancedInputDock
         _pickerSearch.GuiInput += OnPickerSearchInput;
         head.AddChild(_pickerSearch);
         box.AddChild(head);
-        _pickerTree = new Tree
-        {
-            Columns = 2, HideRoot = true, SelectMode = Tree.SelectModeEnum.Row,
-            SizeFlagsVertical = Control.SizeFlags.ExpandFill, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-        };
+        _pickerTree = TreeChoices.List(PickItem);
         _pickerTree.SetColumnExpandRatio(0, 3);
         _pickerTree.SetColumnExpandRatio(1, 2);
-        _pickerTree.SetColumnClipContent(0, true);
-        _pickerTree.SetColumnClipContent(1, true);
-        _pickerTree.ItemActivated += () => PickItem(_pickerTree.GetSelected());
-        _pickerTree.ItemMouseSelected += (_, button) =>
-        {
-            if ((MouseButton)(int)button == MouseButton.Left) PickItem(_pickerTree.GetSelected());
-        };
         box.AddChild(_pickerTree);
         box.AddChild(_ui.MutedLabel("Click or Enter chooses  ·  ↓ moves from the search to the list  ·  Esc closes", small: true));
         _picker.AddChild(box);
@@ -119,17 +108,9 @@ public partial class EnhancedInputDock
     /// <summary>Shows the list under <paramref name="anchor"/>, kept on screen, with the search focused.</summary>
     private void PopupPicker(Control anchor)
     {
+        // Kept on screen: right-aligned when the dock sits at the right edge, above the anchor when there is no room below.
         var size = new Vector2I(Math.Max(_ui.Px(380), (int)anchor.Size.X), _ui.Px(460));
-        var top = (Vector2I)anchor.GetScreenPosition();
-        var at = top + new Vector2I(0, (int)anchor.Size.Y + _ui.Px(2));
-        if (!_picker.IsEmbedded())
-        {
-            // Keep it on screen: right-aligned when the dock sits at the right edge, above the anchor when there is no room below.
-            var screen = DisplayServer.ScreenGetUsableRect(GetWindow().CurrentScreen);
-            at.X = Math.Clamp(at.X, screen.Position.X, Math.Max(screen.Position.X, screen.End.X - size.X));
-            if (at.Y + size.Y > screen.End.Y) at.Y = Math.Max(screen.Position.Y, top.Y - size.Y - _ui.Px(2));
-        }
-        _picker.Popup(new Rect2I(at, size));
+        TreeChoices.PopupBelow(_picker, (Vector2I)anchor.GetScreenPosition(), (int)anchor.Size.Y, size, GetWindow(), _ui.Px(2));
         _pickerSearch.GrabFocus();
     }
 
@@ -345,14 +326,7 @@ public partial class EnhancedInputDock
 
     private static string DeviceIconName(string device) => InputDeviceIcons.IconName(device);
 
-    private void OnPickerSearchInput(InputEvent @event)
-    {
-        if (@event is not InputEventKey { Pressed: true, Keycode: Key.Down }) return;
-        var first = FirstChoice(_pickerTree.GetRoot());
-        _pickerTree.GrabFocus();
-        if (_pickerTree.GetSelected() == null && first != null) first.Select(0);
-        _pickerSearch.AcceptEvent();
-    }
+    private void OnPickerSearchInput(InputEvent @event) => TreeChoices.MoveDownToList(@event, _pickerSearch, _pickerTree, PickerChoice);
 
     private void PickSelectedOrFirst() => PickItem(TreeChoices.SelectedOrFirst(_pickerTree, PickerChoice));
 
@@ -361,9 +335,6 @@ public partial class EnhancedInputDock
 
     /// <summary>An item that sets an input (it carries a path), as against a group or a heading.</summary>
     private static bool IsChoice(TreeItem item) => TreeChoices.IsChoice(item, PickerChoice);
-
-    /// <summary>The first choice in list order (a control comes before its parts).</summary>
-    private static TreeItem FirstChoice(TreeItem item) => TreeChoices.First(item, PickerChoice);
 
     /// <summary>A choice sets the input; a group or a heading opens or folds.</summary>
     private void PickItem(TreeItem item)
