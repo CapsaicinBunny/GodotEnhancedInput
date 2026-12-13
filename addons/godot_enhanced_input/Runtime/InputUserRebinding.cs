@@ -47,7 +47,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     /// <summary>
     /// Raised when a capture ended without a press, with the reason: a cancel key or button, a timeout, its handle's
     /// <see cref="RebindCapture.Cancel"/> or <see cref="ForceCancelCapture"/>, another capture replacing it, or the session
-    /// it ran in ending. The capture is already over (<see cref="CurrentCapture"/> is null, or the capture that replaced
+    /// it ran in ending. The capture is already over (<see cref="CurrentCapture"/> is null, also when another capture replaces
     /// it) and its handle's <see cref="RebindCapture.Status"/> reads how it ended; the handle's own
     /// <see cref="RebindCapture.Canceled"/> follows. Not raised when the user closes (the handle's signal still is).
     /// </summary>
