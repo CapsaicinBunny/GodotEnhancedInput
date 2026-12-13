@@ -175,7 +175,7 @@ public readonly struct ModifierContext
     /// <exception cref="ArgumentNullException">No action.</exception>
     public bool IsInputDown(EnhancedInputAction action) => StepReads.InputDown(Player, action);
 
-    /// <summary>One of the user's settings (<see cref="InputUserControlSchemes.SetSetting"/>), or <paramref name="fallback"/>.</summary>
+    /// <summary>One of the user's settings (<see cref="InputUserSettings.SetValue"/>), or <paramref name="fallback"/>.</summary>
     public double GetSetting(string name, double fallback = 0) => StepReads.Setting(Player, name, fallback);
 
 }
