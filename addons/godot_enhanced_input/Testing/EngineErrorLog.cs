@@ -11,13 +11,18 @@ namespace GodotEnhancedInput;
 /// </summary>
 internal sealed partial class EngineErrorLog : Logger
 {
-    /// <summary>One reported error: where it was raised, its code and its text, as Godot gives them.</summary>
-    public readonly record struct Entry(string Function, string File, int Line, string Code, string Rationale, int ErrorType)
+    /// <summary>
+    /// One reported error: where it was raised, its code and its text, as Godot gives them, and whether it was raised on
+    /// Godot's main thread. One raised elsewhere (the .NET finalizer releasing an object nobody disposed, say) is not
+    /// the doing of whatever the main thread was calling at the time.
+    /// </summary>
+    public readonly record struct Entry(string Function, string File, int Line, string Code, string Rationale, int ErrorType,
+                                        bool OnMainThread = true)
     {
         /// <summary>The error's text: GD.PushError's message and an escaped exception's text are its code.</summary>
         public string Message => string.IsNullOrEmpty(Rationale) ? Code ?? string.Empty : string.IsNullOrEmpty(Code) ? Rationale : $"{Code}: {Rationale}";
 
-        public override string ToString() => $"{Message} (at {Function} in {File}:{Line}, type {ErrorType})";
+        public override string ToString() => $"{Message} (at {Function} in {File}:{Line}, type {ErrorType}{(OnMainThread ? "" : ", off the main thread")})";
     }
 
     private readonly List<Entry> _entries = new();
@@ -37,6 +42,7 @@ internal sealed partial class EngineErrorLog : Logger
     public override void _LogError(string function, string file, int line, string code, string rationale, bool editorNotify,
                                    int errorType, Godot.Collections.Array<ScriptBacktrace> scriptBacktraces)
     {
-        lock (_entries) _entries.Add(new Entry(function, file, line, code, rationale, errorType));
+        bool main = OS.GetThreadCallerId() == OS.GetMainThreadId();
+        lock (_entries) _entries.Add(new Entry(function, file, line, code, rationale, errorType, main));
     }
 }

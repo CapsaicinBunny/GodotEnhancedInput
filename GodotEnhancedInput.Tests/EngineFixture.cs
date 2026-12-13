@@ -76,8 +76,25 @@ public sealed class EngineFixture : IDisposable
 
     private readonly List<Script> _scripts = new();
 
+    // Tests drop Godot objects (users' handles, mostly) without disposing them, leaving them to the .NET finalizer.
+    // Whatever it has not run on by the time Godot shuts down, Godot reports at exit: "Leaked unsafe reference to
+    // object: user 0.1@…" for each handle and "N ObjectDB instances were leaked". How many were still waiting
+    // depended on when the collector last ran, so the count changed from run to run. They are finalized here, while
+    // Godot still runs, with a frame after each pass for what the releases queue.
+    private void ReleaseUndisposedObjects()
+    {
+        for (int pass = 0; pass < 3; pass++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            _engine.Update(0);
+        }
+    }
+
     public void Dispose()
     {
+        try { ReleaseUndisposedObjects(); }
+        catch (Exception e) { Console.WriteLine($"[EngineFixture] releasing undisposed objects failed: {e}"); }
         try { _godot.Dispose(); }
         finally { _engine.Dispose(); }
     }
