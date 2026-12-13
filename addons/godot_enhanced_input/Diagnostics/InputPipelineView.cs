@@ -50,8 +50,7 @@ public partial class InputPipelineView : VBoxContainer
         if (b != null)
         {
             Stage("Raw source", b.Source + "  (after the device profile, if any)", Fmt.Vec(b.RawValue, n, Fmt.Fixed3), ValueColor);
-            foreach (var m in b.Modifiers) Stage(Short(m.Modifier), "binding modifier", Fmt.Vec(m.Output, n, Fmt.Fixed3), ValueColor);
-            foreach (var t in b.Triggers) Stage(Short(t.Trigger), "binding trigger", t.Phase.ToString(), t.Phase == TriggerPhase.Triggered ? GoodColor : WarnColor);
+            Chain(b.Modifiers, b.Triggers, "binding", n);
             var left = new List<string>();
             foreach (var other in a.Bindings)
                 if (other.Status != BindingTraceStatus.Evaluated)
@@ -61,8 +60,7 @@ public partial class InputPipelineView : VBoxContainer
         }
         else Stage("No binding", a.Injected ? "injected value" : "no binding evaluated", "", WarnColor);
         if (a.Bindings.Count > 1) Stage("Combined", $"{a.Bindings.Count} bindings", Fmt.Vec(a.Combined, n, Fmt.Fixed3), ValueColor);
-        foreach (var m in a.Modifiers) Stage(Short(m.Modifier), "action modifier", Fmt.Vec(m.Output, n, Fmt.Fixed3), ValueColor);
-        foreach (var t in a.Triggers) Stage(Short(t.Trigger), "action trigger", t.Phase.ToString(), t.Phase == TriggerPhase.Triggered ? GoodColor : WarnColor);
+        Chain(a.Modifiers, a.Triggers, "action", n);
         Stage("Action", $"{a.Action} · {a.Kind} · {a.Phase}{(a.Events != ActionEvents.None ? " · " + a.Events : "")}{(a.EndReason.HasValue ? " · ended: " + a.EndReason : "")}",
             Fmt.Vec(a.Value, n, Fmt.Fixed3), a.Phase == TriggerPhase.Triggered ? GoodColor : ValueColor);
         if (frame != null)
@@ -72,6 +70,14 @@ public partial class InputPipelineView : VBoxContainer
                 $"#{frame.Tick} · {frame.Events.Count} event(s) · {frame.Steps} step(s){(frame.ProcessUsec > 0 ? " · processed in " + frame.ProcessUsec.ToString("0", CultureInfo.InvariantCulture) + " µs" : "")}{(delay > 0 ? " · input-to-action up to " + (delay / 1000.0).ToString("0.##", CultureInfo.InvariantCulture) + " ms" : "")}"),
                 string.Create(CultureInfo.InvariantCulture, $"{a.TimeInTick * 1000.0:0.##} ms in"), new Color(1, 1, 1, 0.6f));
         }
+    }
+
+    // A binding's or the action's modifiers, each with its output, then its triggers, each with its phase.
+    [IgnoreMember]
+    private void Chain(List<ProfiledModifierStage> modifiers, List<ProfiledTriggerResult> triggers, string owner, int components)
+    {
+        foreach (var m in modifiers) Stage(Short(m.Modifier), owner + " modifier", Fmt.Vec(m.Output, components, Fmt.Fixed3), ValueColor);
+        foreach (var t in triggers) Stage(Short(t.Trigger), owner + " trigger", t.Phase.ToString(), t.Phase == TriggerPhase.Triggered ? GoodColor : WarnColor);
     }
 
     [IgnoreMember]
