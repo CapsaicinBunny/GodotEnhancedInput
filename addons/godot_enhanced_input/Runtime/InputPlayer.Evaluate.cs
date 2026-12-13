@@ -154,7 +154,9 @@ internal partial class InputPlayer : IChannelMask
                     // The binding reads through its context's mask (consumption, ignore-until-release, its
                     // controllers) — its source, and the raw inputs its triggers read (macro steps) as well.
                     BeginBindingRead(compiled);
-                    var value = source?.Read(this) ?? Vector4.Zero;
+                    // A device reading that is not a finite number (NaN, an infinity) is no input: the plug-in cannot
+                    // refuse a device's sample, so it never reaches modifiers, triggers or the action's value.
+                    var value = ModifierMath.Finite(source?.Read(this) ?? Vector4.Zero);
                     ProfiledBinding bindingTrace = null;
                     if (trace != null)
                     {
