@@ -546,6 +546,10 @@ internal partial class InputPlayer
         return names;
     }
 
+    // The file of a named profile in ProfileFolder (one ListProfiles lists).
+    [IgnoreMember]
+    private string NamedProfilePath(string name) => $"{ProfileFolder}/{name}.json";
+
     private static readonly char[] NotInProfileNames = { '/', '\\', ':' };
 
     /// <summary>
@@ -568,7 +572,7 @@ internal partial class InputPlayer
         WarnIfProfileIdGenerated();
         var previous = Profile.Name;
         Profile.Name = name;   // written into the file
-        var saved = Profile.Save($"{ProfileFolder}/{name}.json");
+        var saved = Profile.Save(NamedProfilePath(name));
         if (saved != Error.Ok) Profile.Name = previous;
         return saved;
     }
@@ -579,7 +583,7 @@ internal partial class InputPlayer
     /// </summary>
     public ProfileLoadStatus LoadProfileNamed(string name)
     {
-        if (IsValidProfileName(name)) return LoadProfile($"{ProfileFolder}/{name}.json");
+        if (IsValidProfileName(name)) return LoadProfile(NamedProfilePath(name));
         LastProfileLoadStatus = ProfileLoadStatus.InvalidName;   // the last load's report is not this one's
         LastProfileLoadWarnings = System.Array.Empty<string>();
         return ProfileLoadStatus.InvalidName;
@@ -592,7 +596,7 @@ internal partial class InputPlayer
     public Error DeleteProfile(string name)
     {
         if (!IsValidProfileName(name)) return Error.InvalidParameter;
-        var absolute = ProjectSettings.GlobalizePath($"{ProfileFolder}/{name}.json");
+        var absolute = ProjectSettings.GlobalizePath(NamedProfilePath(name));
         return FileAccess.FileExists(absolute) ? DirAccess.RemoveAbsolute(absolute) : Error.FileNotFound;
     }
 
@@ -618,7 +622,7 @@ internal partial class InputPlayer
         var names = new List<string>();
         if (Configuration?.ProfilePresets == null) return names;
         foreach (var path in Configuration.ProfilePresets)
-            if (!string.IsNullOrEmpty(path)) names.Add(path.GetFile().GetBaseName());
+            if (!string.IsNullOrEmpty(path)) names.Add(PresetName(path));
         return names;
     }
 
@@ -632,10 +636,14 @@ internal partial class InputPlayer
         if (string.IsNullOrWhiteSpace(nameOrPath)) return ProfileLoadStatus.InvalidName;
         if (Configuration?.ProfilePresets != null)
             foreach (var path in Configuration.ProfilePresets)
-                if (!string.IsNullOrEmpty(path) && (path == nameOrPath || path.GetFile().GetBaseName() == nameOrPath))
+                if (!string.IsNullOrEmpty(path) && (path == nameOrPath || PresetName(path) == nameOrPath))
                     return ImportPreset(path, replace);
         return ImportPreset(nameOrPath, replace);
     }
+
+    // The name GetPresets gives a preset file and ApplyPreset finds it by.
+    [IgnoreMember]
+    private static string PresetName(string path) => path.GetFile().GetBaseName();
 
     /// <summary>Writes the current profile to any path, to share as a preset.</summary>
     public Error ExportProfile(string path) => Profile.Save(path);
