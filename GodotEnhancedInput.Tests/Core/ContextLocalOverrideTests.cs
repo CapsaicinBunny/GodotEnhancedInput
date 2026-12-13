@@ -22,7 +22,7 @@ public sealed class ContextLocalOverrideTests
     }
 
     [Fact]
-    public void EditingOneContext_LeavesTheOtherContextUntouched()
+    public void EditingOneContext_LeavesTheOtherContextUntouched_UntilItIsSetToo_WithAnOverrideOfItsOwn()
     {
         var (jump, gameplay, vehicle, _) = SharedJump();
         var southpaw = new InputBindingLayout { Id = "southpaw" };
@@ -33,18 +33,11 @@ public sealed class ContextLocalOverrideTests
         Assert.Equal(BindingOverrideFields.None, southpaw.Resolve(vehicle, jump).Overridden);
         Assert.Null(southpaw.FindOverride(vehicle, jump));
         Assert.Null(southpaw.GetOverride(vehicle, jump, create: false));
-    }
 
-    [Fact]
-    public void SettingTheOtherContext_MakesItsOwnOverride()
-    {
-        var (jump, gameplay, vehicle, _) = SharedJump();
-        var southpaw = new InputBindingLayout { Id = "southpaw" };
-        southpaw.SetSource(gameplay, jump, InputSource.ForKey(Key.Y));
         southpaw.SetSource(vehicle, jump, InputSource.ForKey(Key.X));
-
         Assert.Equal(Key.Y, southpaw.Resolve(gameplay, jump).Source.Key);
         Assert.Equal(Key.X, southpaw.Resolve(vehicle, jump).Source.Key);
+        Assert.NotNull(southpaw.FindOverride(vehicle, jump));
         Assert.NotSame(southpaw.FindOverride(gameplay, jump), southpaw.FindOverride(vehicle, jump));
     }
 

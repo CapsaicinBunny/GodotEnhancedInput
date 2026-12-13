@@ -150,10 +150,12 @@ public sealed class PlatformerSampleTests(EngineFixture fixture)
     }
 
     [Theory, MemberData(nameof(Scenes))]
-    public void Hud_ShowsKeyboardPrompts(string scene)
+    public void Hud_ShowsKeyboardAndPadPrompts_BeforeEitherIsUsed(string scene)
     {
         using var rig = new SampleRig(fixture, scene);
         var game = new Game(rig.Root);
-        game.HudText.Should().Contain("Space").And.Contain("J");
+        // No device has been used yet: the keyboard's prompt, then the pad's (whose names depend on the pad model, so a
+        // wildcard), for each action in the HUD's order.
+        game.HudText.Should().Match("A/D / * run   Space / * jump   J charge");
     }
 }

@@ -53,7 +53,9 @@ public class RebindTests
 
         s.Player.GetRebindSlot("dive_key").Should().BeNull();
         s.Player.RegisterRebindContext(swim);
-        s.Player.GetRebindSlot("dive_key").Should().NotBeNull();
+        var dive = s.Player.GetRebindSlot("dive_key");
+        dive.Should().NotBeNull();
+        (dive.DisplayName, dive.CurrentSource.Key, dive.Action).Should().Be(("Dive", Key.G, s.Fire));
         s.Player.GetRebindSlot("jump_key").Bindings.Should().HaveCount(2);
     }
 

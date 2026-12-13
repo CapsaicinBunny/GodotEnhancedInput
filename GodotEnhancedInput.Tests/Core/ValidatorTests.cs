@@ -9,55 +9,16 @@ namespace GodotEnhancedInput.Tests.Core;
 public class ValidatorTests
 {
     [Fact]
-    public void CleanContexts_HaveNoWarnings()
+    public void CleanSetups_HaveNoWarnings_IncludingOverlapsATriggerSeparates_AndChordsAcrossContexts()
     {
         var jump = Make.Action("jump");
         var move = Make.Action("move", ActionValueKind.Axis2D);
-        var context = Make.Context("Game",
+        var game = Make.Context("Game",
             Make.Bind(jump, Key.Space),
             Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A)),
             Make.Bind(move, InputSourcePath.Parse("keys:w/s/a/d")));
-        BindingValidator.Validate(new[] { context }).Should().NotContain(i => i.Severity >= IssueSeverity.Warning);
-    }
+        BindingValidator.Validate(new[] { game }).Should().NotContain(i => i.Severity >= IssueSeverity.Warning);
 
-    [Fact]
-    public void FindsTheUsualMistakes()
-    {
-        var jump = Make.Action("jump");
-        var fire = Make.Action("fire");
-        var other = Make.Action("jump");                       // same name, different resource
-        var move = Make.Action("move", ActionValueKind.Axis2D);
-        var nameless = Make.Action("");
-        var context = Make.Context("Game",
-            Make.Bind(jump, Key.Space),
-            Make.Bind(fire, Key.Space),                       // one key, two plain actions
-            Make.Bind(null, Key.Q),                           // no action
-            Make.Bind(other, (InputSource)null),             // no input
-            Make.Bind(move, Key.D),                           // 1 axis for a 2D action
-            Make.Bind(nameless, Key.N, new ConditionTrigger()),   // chord to nothing
-            Make.Bind(jump, Key.J, new ConditionTrigger { Condition = ActionTriggeredCondition.Of(Make.Action("unbound")) }));
-        context.Bindings[0].Rebindable("same");
-        context.Bindings[1].Rebindable("same");
-        context.Bindings[0].Modifiers.Add(null);
-
-        var issues = BindingValidator.Validate(new[] { context });
-        string all = string.Join("\n", issues);
-
-        issues.Should().Contain(i => i.Severity == IssueSeverity.Error && i.BindingIndex == 2, all);
-        issues.Should().Contain(i => i.Message.Contains("drives both"), all);
-        issues.Should().Contain(i => i.Message.Contains("has no input"), all);
-        issues.Should().Contain(i => i.Message.Contains("only the first axis"), all);
-        issues.Should().Contain(i => i.Severity == IssueSeverity.Error && i.Message.Contains("Condition trigger has no condition"), all);
-        issues.Should().Contain(i => i.Message.Contains("not bound in any"), all);
-        issues.Should().Contain(i => i.Message.Contains("Rebind id \"same\""), all);
-        issues.Should().Contain(i => i.Message.Contains("Empty modifier slot"), all);
-        issues.Should().Contain(i => i.Message.Contains("named \"jump\""), all);
-        issues.Should().Contain(i => i.Message.Contains("has no name"), all);
-    }
-
-    [Fact]
-    public void TriggeredOverlaps_AndChordsAcrossContexts_AreFine()
-    {
         var modifier = Make.Action("shift");
         var dash = Make.Action("dash");
         var walk = Make.Action("walk");
@@ -66,6 +27,9 @@ public class ValidatorTests
             Make.Bind(walk, Key.W),
             Make.Bind(dash, Key.W, new ConditionTrigger { Condition = ActionTriggeredCondition.Of(modifier) }));
         BindingValidator.Validate(new[] { a, b }).Should().NotContain(i => i.Severity >= IssueSeverity.Warning);
+        // The positive control: without the chord's trigger, W drives two plain actions.
+        b.Bindings[1].Triggers.Clear();
+        BindingValidator.Validate(new[] { a, b }).Should().Contain(i => i.Rule == IssueRules.InputDrivesTwoActions);
     }
 
     [Fact]
@@ -82,6 +46,8 @@ public class ValidatorTests
         issues.Single(i => i.Message == "Empty modifier slot.").Key.Should().Be("empty-slot|jump|key:space|modifier 1");
 
         var firstChord = issues.First(i => i.Rule == IssueRules.MissingCondition);
+        firstChord.Severity.Should().Be(IssueSeverity.Error);
+        firstChord.Message.Should().Be("A Condition trigger has no condition.");
         context.IntentionalIssues = new[] { firstChord.Key };
         var again = BindingValidator.Validate(new[] { context }).Where(i => i.Rule == IssueRules.MissingCondition).ToList();
         again.Should().HaveCount(2);

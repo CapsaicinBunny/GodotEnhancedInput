@@ -55,21 +55,11 @@ public class InputMapTests
             Input.ActionRelease(MapAction);
             rig.Tick();
             rig.Player.WasCompleted(jump).Should().BeTrue();
-        });
-    }
 
-    [Fact]
-    public void InputMapSource_IgnoresPolling_WhenDisabled()
-    {
-        WithInputMapAction(() =>
-        {
-            var jump = Make.Action("Jump");
-            using var rig = new Rig().Add(Make.Context("C", Make.Bind(jump, InputSource.ForInputMapAction(MapAction))));
             rig.Player.PollInputMap = false;
-
             Input.ActionPress(MapAction);
             rig.Tick();
-            rig.Player.IsTriggered(jump).Should().BeFalse();
+            rig.Player.IsTriggered(jump).Should().BeFalse("with polling off, Input's state is not read");
         });
     }
 
@@ -106,24 +96,22 @@ public class InputMapTests
     }
 
     [Fact]
-    public void InputEventAction_Routing_CanBeTurnedOff()
+    public void InputEventAction_IsIgnored_WithRoutingOff_OrForAnActionOutsideTheActiveContexts()
     {
         var jump = Make.Action("Jump");
+        var other = Make.Action("Other");
         using var rig = new Rig().Add(Make.Context("C", Make.Bind(jump, Key.Space)));
         rig.Player.RouteGameActionEvents = false;
-
         rig.Player.FeedEvent(new InputEventAction { Action = "Jump", Pressed = true, Strength = 1f });
         rig.Tick();
-        rig.Player.IsTriggered(jump).Should().BeFalse();
-    }
+        rig.Player.IsTriggered(jump).Should().BeFalse("routing is off");
 
-    [Fact]
-    public void InputEventAction_ForActionOutsideActiveContexts_IsIgnored()
-    {
-        var jump = Make.Action("Jump");
-        using var rig = new Rig();
+        rig.Player.RouteGameActionEvents = true;
         rig.Player.FeedEvent(new InputEventAction { Action = "Jump", Pressed = true, Strength = 1f });
+        rig.Player.FeedEvent(new InputEventAction { Action = "Other", Pressed = true, Strength = 1f });
         rig.Tick();
-        rig.Player.IsTriggered(jump).Should().BeFalse();
+        rig.Player.IsTriggered(jump).Should().BeTrue("the positive control: routed, the same event drives it");
+        rig.Player.IsTriggered(other).Should().BeFalse("Other is in no active context");
+        rig.Player.GetValue(other).IsNonZero.Should().BeFalse();
     }
 }

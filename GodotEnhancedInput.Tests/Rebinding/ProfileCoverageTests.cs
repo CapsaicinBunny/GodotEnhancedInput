@@ -275,7 +275,9 @@ public sealed class ProfileCoverageTests
             { "id": "bad_kind", "source": { "kind": "Laser" } },
             { "id": "missing_key", "source": { "kind": "Key" } },
             { "id": "cleared", "source": { "kind": "None" } },
-            { "id": "numeric_key", "source": { "kind": "Key", "key": 32 } }
+            { "id": "numeric_key", "source": { "kind": "Key", "key": 32 } },
+            { "id": "unknown_key_name", "source": { "kind": "Key", "key": "NotAKey" } },
+            { "id": "from_a_future_context", "source": { "kind": "MouseButton", "mouseButton": "Right" } }
           ],
           "settings": { "a": 0.5, "b": true, "c": false, "d": "1", "e": null, "f": [1], "g": -3 }
         }
@@ -285,7 +287,7 @@ public sealed class ProfileCoverageTests
         status.Should().Be(ProfileLoadStatus.Loaded);
         profile.Name.Should().Be("default", "a name that is not text is ignored");
         profile.Layout.Should().BeNull();
-        profile.OverriddenIds.Should().BeEquivalentTo(new[] { "ok", "cleared" });
+        profile.OverriddenIds.Should().BeEquivalentTo(new[] { "ok", "cleared", "from_a_future_context" }, "an id no context has yet is kept");
         profile.TryGetOverride("ok", out var ok).Should().BeTrue();
         ok.Key.Should().Be(Key.K, "a repeated id: the last one counts");
         profile.TryGetOverride("cleared", out var cleared).Should().BeTrue();
@@ -296,7 +298,8 @@ public sealed class ProfileCoverageTests
         profile.GetSetting("g").Should().Be(-3);
         profile.SettingNames.Should().BeEquivalentTo(new[] { "a", "b", "c", "g" });
 
-        warnings.Should().HaveCount(11);
+        warnings.Should().HaveCount(12);
+        warnings.Should().ContainSingle(w => w.StartsWith("skipped 'unknown_key_name':"));
         warnings.Count(w => w == "skipped an entry without an id").Should().Be(4);
         warnings.Should().Contain("skipped 'no_source': not an object");
         warnings.Should().Contain("skipped 'bad_kind': unknown kind 'Laser'");

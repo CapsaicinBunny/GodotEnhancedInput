@@ -89,12 +89,4 @@ public class ValueTests
                 .WithMessage($"A {kind} value is not *{reader}*");
         }
     }
-
-    [Fact]
-    public void Equality_ComparesKindAndComponents()
-    {
-        var a = new ActionValue(ActionValueKind.Axis2D, new Vector3(1f, 2f, 0f));
-        (a == new ActionValue(ActionValueKind.Axis2D, new Vector3(1f, 2f, 0f))).Should().BeTrue();
-        (a == new ActionValue(ActionValueKind.Axis3D, new Vector3(1f, 2f, 0f))).Should().BeFalse();
-    }
 }

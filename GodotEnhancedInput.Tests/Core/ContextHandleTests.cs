@@ -16,35 +16,28 @@ public class ContextHandleTests
     }
 
     [Fact]
-    public void TwoHandles_ContextStaysUntilTheLastIsDisposed()
+    public void TwoHandles_ContextKeepsDrivingItsActions_UntilTheLastIsReleased_AndASecondDisposeIsANoOp()
     {
         var vehicle = Vehicle();
+        var honk = vehicle.Bindings[0].Action;
         using var rig = new Rig();
         var first = rig.Player.PushContext(vehicle, 10);
         var second = rig.Player.PushContext(vehicle, 10);
+        rig.Press(Key.H).Tick();
+        rig.Player.IsTriggered(honk).Should().BeTrue();
 
         first.Release();
-        rig.Player.HasContext(vehicle).Should().BeTrue("the second handle still holds it");
         first.IsActive.Should().BeFalse();
         second.IsActive.Should().BeTrue();
+        first.Dispose();   // already released: must not take the second handle's hold with it
+        rig.Tick();
+        rig.Player.HasContext(vehicle).Should().BeTrue("the second handle still holds it");
+        rig.Player.IsTriggered(honk).Should().BeTrue("the context still maps the held key");
 
         second.Dispose();
+        rig.Tick();
         rig.Player.HasContext(vehicle).Should().BeFalse();
-    }
-
-    [Fact]
-    public void DisposingTwice_ReleasesOnce()
-    {
-        var vehicle = Vehicle();
-        using var rig = new Rig();
-        var first = rig.Player.PushContext(vehicle);
-        var second = rig.Player.PushContext(vehicle);
-
-        first.Dispose();
-        first.Dispose();
-        rig.Player.HasContext(vehicle).Should().BeTrue();
-        second.Dispose();
-        rig.Player.HasContext(vehicle).Should().BeFalse();
+        rig.Player.IsTriggered(honk).Should().BeFalse();
     }
 
     [Fact]
@@ -108,24 +101,5 @@ public class ContextHandleTests
         fresh.IsActive.Should().BeFalse();
         fresh.Dispose();
         rig.Player.HasContext(vehicle).Should().BeFalse();
-    }
-
-    [Fact]
-    public void Contexts_AreReleasedTogether_AtTheNextTick()
-    {
-        var vehicle = Vehicle();
-        var honk = vehicle.Bindings[0].Action;
-        using var rig = new Rig();
-        var a = rig.Player.PushContext(vehicle);
-        var b = rig.Player.PushContext(vehicle);
-        rig.Press(Key.H).Tick();
-        rig.Player.IsTriggered(honk).Should().BeTrue();
-
-        a.Dispose();
-        rig.Tick();
-        rig.Player.IsTriggered(honk).Should().BeTrue("still held by the other handle");
-        b.Dispose();
-        rig.Tick();
-        rig.Player.IsTriggered(honk).Should().BeFalse();
     }
 }
