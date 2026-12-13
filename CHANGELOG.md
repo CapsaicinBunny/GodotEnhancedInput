@@ -86,6 +86,7 @@ the minimum.
 - `InputUserLayouts.ResolveEffectiveBinding` (GDScript `resolve_effective_binding`): the binding fully resolved as the user reads it, the layout and then the profile, with `ResolvedBinding.IsRebound` (GDScript key `rebound`); a rebound binding has the override as its source (a copy) and no prompt glyph.
 
 ### Fixed
+- `StickAnalyzer` and `CalibrationSession` put a reading that lies exactly on a sector boundary (a stick straight left or straight down) in the same direction sector on every platform. The single-precision angle of a reading straight left rounds differently on macOS, which put it in sector 3 there and 4 elsewhere.
 - `TickMode.Auto` times triggers by the game's frame time (the process delta, so `Engine.TimeScale`, `--fixed-fps` and Movie Maker apply) rather than the wall clock: holds, taps and pulses ran on real time in stepped and fixed-fps runs. A tick is capped at one second of game time.
 - A captured rebind is recorded by the open `InputRebindSession` before `RebindCaptured` and `BindingsChanged` are raised, and `RebindCaptured` comes after the slot is rebound (still before `RebindCompleted`): handlers saw `UndoCount` one step short and the old binding.
 - The periodic device check no longer unplugs a pad that only the game reported (`NotifyJoypadConnection`, from a test or a backend): it disconnects only pads Godot itself had reported. A direct `VerifyConnectedDevices()` call still drops every pad Godot does not list.

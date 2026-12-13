@@ -55,6 +55,17 @@ public sealed class StickAnalyzer
     /// <summary>How many directions the outline is measured in.</summary>
     public int Sectors => _sectorRadius.Length;
 
+    // Which of `sectors` equal slices a direction falls in, sector 0 starting at right and turning clockwise on screen.
+    // In double precision: the float atan2 of a reading straight left is π rounded down on some platforms' math
+    // libraries and up on others, which put the same reading in sector 3 on one machine and 4 on another. The double
+    // atan2 of an axis direction is exact everywhere (IEEE 754 special cases), so readings on a boundary land the same.
+    internal static int SectorOf(Vector2 value, int sectors)
+    {
+        double angle = Math.Atan2(value.Y, value.X);
+        if (angle < 0) angle += Math.Tau;
+        return Math.Min(sectors - 1, (int)(angle / Math.Tau * sectors));
+    }
+
     /// <summary>The furthest the stick went in one direction (sector 0 points right, then clockwise on screen).</summary>
     public float SectorRadius(int sector) => _sectorRadius[(sector % Sectors + Sectors) % Sectors];
 
@@ -146,8 +157,7 @@ public sealed class StickAnalyzer
         float radius = value.Length();
         if (radius > 1e-4f)
         {
-            float angle = Mathf.PosMod(Mathf.Atan2(value.Y, value.X), Mathf.Tau);
-            int sector = Math.Min(Sectors - 1, (int)(angle / Mathf.Tau * Sectors));
+            int sector = SectorOf(value, Sectors);
             if (radius > _sectorRadius[sector]) _sectorRadius[sector] = radius;
         }
 

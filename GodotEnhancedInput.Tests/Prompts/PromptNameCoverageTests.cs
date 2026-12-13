@@ -177,7 +177,9 @@ public class PromptNameCoverageTests
     [Fact]
     public void KeyNames_WithASide_AndAKeyThatIsNone()
     {
-        InputPrompts.KeyName(Key.Alt, KeyMatch.Logical, KeyLocation.Right).Should().Be("Right Alt");
+        // Godot names the key per platform ("Alt", "Option" on macOS): the side goes before whatever the name is.
+        InputPrompts.KeyName(Key.Alt, KeyMatch.Logical, KeyLocation.Right).Should().Be("Right " + OS.GetKeycodeString(Key.Alt));
+        InputPrompts.KeyName(Key.Shift, KeyMatch.Logical, KeyLocation.Left).Should().Be("Left Shift");
         InputPrompts.KeyName(Key.None, KeyMatch.Logical, KeyLocation.Left).Should().BeEmpty("no key: no side either");
         InputPrompts.KeyName(Key.A, KeyMatch.Logical, KeyLocation.Unspecified).Should().Be("A");
     }

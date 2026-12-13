@@ -92,6 +92,7 @@ public sealed class GdscriptValidationTests
         public readonly InputDeviceInfo Keyboard, Pad, GonePad;
         private readonly List<Node> _nodes = new();
         private readonly List<InputTester> _testers = new();
+        private readonly List<InputUser> _users = new();
 
         public World()
         {
@@ -108,8 +109,17 @@ public sealed class GdscriptValidationTests
 
         public InputUser NewUser()
         {
-            var user = Host.CreateUser(InputRoute.Manual(), new InputUserOptions { ProfileId = ProfileId });
+            var user = Track(Host.CreateUser(InputRoute.Manual(), new InputUserOptions { ProfileId = ProfileId }));
             user.PushContext(Game);
+            return user;
+        }
+
+        // Every handle the world makes is disposed with it, on the main thread. A handle left to the .NET finalizer is
+        // released on the finalizer's thread whenever it runs, and anything Godot reports then landed in whichever
+        // call the sweep was making at the time (seen on Windows and macOS CI, never on Linux).
+        public InputUser Track(InputUser user)
+        {
+            _users.Add(user);
             return user;
         }
 
@@ -135,6 +145,7 @@ public sealed class GdscriptValidationTests
                     node.Free();
                 }
             if (GodotObject.IsInstanceValid(Host)) Host.Free();
+            foreach (var user in _users) user.Dispose();
         }
     }
 
@@ -189,7 +200,7 @@ public sealed class GdscriptValidationTests
     private static GodotObject Conflict(World w)
     {
         var exclusive = InputRoute.ForDevices(DeviceFilter.AnyJoypad);
-        w.Host.CreateUser(exclusive);
+        w.Track(w.Host.CreateUser(exclusive));
         w.User.TrySetRoute(exclusive, out var conflicts);
         return conflicts.Count > 0 ? conflicts[0] : null;
     }
@@ -314,7 +325,10 @@ public sealed class GdscriptValidationTests
     //  The sweep
     // ------------------------------------------------------------------
 
-    private sealed record Call(string Type, string Variant, string Method, Hostility How, Variant Result, Type ReturnType,
+    // What a call returned is kept as a summary, not as the Variant: a returned handle (a user, a frame) held by this
+    // static result stayed alive to the end of the run, and Godot reported each at exit as a leaked reference.
+    private sealed record Call(string Type, string Variant, string Method, Hostility How, Variant.Type ResultType,
+                               bool ResultIsNeutral, string ResultShown, string ResultText, Type ReturnType,
                                List<EngineErrorLog.Entry> Errors)
     {
         public override string ToString() => $"{Type}.{Method} ({Variant}, {How})";
@@ -324,6 +338,8 @@ public sealed class GdscriptValidationTests
     {
         public readonly List<Call> Calls = new();
         public readonly List<string> Setup = new();
+        public readonly List<string> Teardown = new();
+        public readonly List<string> OffMainThread = new();
         public long NodesBefore, NodesAfter;
         public int Classes;
     }
@@ -354,35 +370,43 @@ public sealed class GdscriptValidationTests
                             {
                                 if (variant != "live" && how is Hostility.WrongType or Hostility.WrongObject) continue;
                                 if (method.GetParameters().Length == 0 && how != Hostility.Plausible) continue;
-                                using var w = new World();
-                                GodotObject target;
-                                log.Clear();
-                                try { target = make(w); }
-                                catch (Exception e)
+                                var w = new World();
+                                try
                                 {
-                                    sweep.Setup.Add($"{type.Name} ({variant}): {e.GetType().Name}: {e.Message}");
-                                    continue;
+                                    GodotObject target;
+                                    log.Clear();
+                                    try { target = make(w); }
+                                    catch (Exception e)
+                                    {
+                                        sweep.Setup.Add($"{type.Name} ({variant}): {e.GetType().Name}: {e.Message}");
+                                        continue;
+                                    }
+                                    if (target == null)
+                                    {
+                                        sweep.Setup.Add($"{type.Name} ({variant}): no instance");
+                                        continue;
+                                    }
+                                    var args = new Godot.Collections.Array(method.GetParameters().Select(p => Argument(w, caller, p, how)));
+                                    log.Clear();
+                                    using var result = caller.Call("invoke", target, method.Name, args);
+                                    Record(sweep, Made(type.Name, variant, method.Name, how, result, method.ReturnType), log);
                                 }
-                                if (target == null)
-                                {
-                                    sweep.Setup.Add($"{type.Name} ({variant}): no instance");
-                                    continue;
-                                }
-                                var args = new Godot.Collections.Array(method.GetParameters().Select(p => Argument(w, caller, p, how)));
-                                log.Clear();
-                                var result = caller.Call("invoke", target, method.Name, args);
-                                sweep.Calls.Add(new Call(type.Name, variant, method.Name, how, result, method.ReturnType, log.Entries));
+                                finally { TearDown(sweep, w, log, $"{type.Name}.{method.Name} ({variant}, {how})"); }
                             }
                     foreach (var (variant, make) in VariantsOf(type))
                         foreach (var property in SnakeCaseProperties(type))
                         {
-                            using var w = new World();
-                            log.Clear();
-                            var target = make(w);
-                            if (target == null) continue;
-                            log.Clear();
-                            var result = caller.Call("read", target, property.Name);
-                            sweep.Calls.Add(new Call(type.Name, variant, property.Name, Hostility.PropertyRead, result, property.PropertyType, log.Entries));
+                            var w = new World();
+                            try
+                            {
+                                log.Clear();
+                                var target = make(w);
+                                if (target == null) continue;
+                                log.Clear();
+                                using var result = caller.Call("read", target, property.Name);
+                                Record(sweep, Made(type.Name, variant, property.Name, Hostility.PropertyRead, result, property.PropertyType), log);
+                            }
+                            finally { TearDown(sweep, w, log, $"{type.Name}.{property.Name} ({variant}, {Hostility.PropertyRead})"); }
                         }
                 }
             }
@@ -396,8 +420,33 @@ public sealed class GdscriptValidationTests
         // GEI_VALIDATION_DUMP=<file>: every call with its result and reports, one per line, to review by eye.
         if (System.Environment.GetEnvironmentVariable("GEI_VALIDATION_DUMP") is { Length: > 0 } dump)
             File.WriteAllLines(dump, sweep.Calls.Select(c =>
-                $"{c.Type}\t{c.Method}\t{c.Variant}\t{c.How}\t{c.Result.VariantType}\t{Show(c.Result)}\t{string.Join(" | ", c.Errors.Select(e => FirstLine(e.Message)))}"));
+                $"{c.Type}\t{c.Method}\t{c.Variant}\t{c.How}\t{c.ResultType}\t{c.ResultShown}\t{string.Join(" | ", c.Errors.Select(e => FirstLine(e.Message)))}"));
         return sweep;
+    }
+
+    // A call's errors are those raised on the main thread while it ran. One raised on another thread (the finalizer
+    // releasing an object some earlier test never disposed) is kept apart: it is not the call's report.
+    private static Call Made(string type, string variant, string member, Hostility how, Variant result, Type returnType)
+        => new(type, variant, member, how, result.VariantType, IsNeutral(result, returnType), Show(result), result.ToString(), returnType, null);
+
+    private static void Record(Sweep sweep, Call call, EngineErrorLog log)
+    {
+        var entries = log.Entries;
+        sweep.Calls.Add(call with { Errors = entries.Where(e => e.OnMainThread).ToList() });
+        sweep.OffMainThread.AddRange(entries.Where(e => !e.OnMainThread).Select(e => $"during {call}: {FirstLine(e.Message)}"));
+    }
+
+    // Closing the world (its users, its host, its handles) reports nothing: a report here is a lifecycle error.
+    private static void TearDown(Sweep sweep, World w, EngineErrorLog log, string after)
+    {
+        log.Clear();
+        w.Dispose();
+        foreach (var e in log.Entries)
+        {
+            if (!e.OnMainThread) sweep.OffMainThread.Add($"tearing down after {after}: {FirstLine(e.Message)}");
+            else if (e.ErrorType == ErrorTypeError) sweep.Teardown.Add($"after {after}: {FirstLine(e.Message)}");
+        }
+        log.Clear();
     }
 
     private static void DeleteScratch()
@@ -458,10 +507,20 @@ public sealed class GdscriptValidationTests
                 else if (!Regex.IsMatch(r.Message, $@"(^|[^a-z_.]){Regex.Escape(name)}([^a-z_]|$)"))
                     problems.Add($"{c}: the report does not name {name}: {FirstLine(r.Message)}");
             }
-            if (!IsNeutral(c.Result, c.ReturnType)) problems.Add($"{c}: reported an error but returned {c.Result.VariantType} {c.Result}");
+            if (!c.ResultIsNeutral) problems.Add($"{c}: reported an error but returned {c.ResultType} {c.ResultText}");
         }
         problems = problems.Distinct().ToList();
         Assert.True(problems.Count == 0, $"{problems.Count} inconsistent reports:\n" + string.Join("\n", problems));
+    }
+
+    [Fact]
+    public void ClosingEachWorld_ReportsNothing()
+    {
+        // Every handle the sweep made is disposed on the main thread, so an engine error from releasing one (a C#
+        // event's signal connection already gone, say) is raised here, deterministically, and not later by the
+        // finalizer into an unrelated call.
+        var teardown = Result.Value.Teardown.Distinct().ToList();
+        Assert.True(teardown.Count == 0, $"{teardown.Count} errors closing a world:\n" + string.Join("\n", teardown.Take(20)));
     }
 
     [Fact]

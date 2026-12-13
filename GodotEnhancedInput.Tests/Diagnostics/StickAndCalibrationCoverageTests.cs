@@ -49,6 +49,28 @@ public class StickAndCalibrationCoverageTests
         a.EdgeCoverage.Should().Be(3f / 8f, "0.9, 0.8 and 0.7 reach the default edge of 0.7 (the edge itself counts); 0.6 does not");
     }
 
+    [Theory]
+    [InlineData(1f, 0f, 0)]
+    [InlineData(0f, 1f, 2)]       // down on screen
+    [InlineData(-1f, 0f, 4)]
+    [InlineData(0f, -1f, 6)]      // up
+    public void StickAnalyzer_ADirectionOnASectorBoundary_LandsInTheSameSectorOnEveryPlatform(float x, float y, int expected)
+    {
+        // The float atan2 of a reading straight left is π rounded down on some math libraries (seen on macOS arm64)
+        // and up on others: the reading went to sector 3 there and 4 elsewhere.
+        StickAnalyzer.SectorOf(new Vector2(x, y), 8).Should().Be(expected);
+        var a = new StickAnalyzer(sectors: 8);
+        a.Add(new Vector2(x, y) * 0.9f, 0);
+        a.SectorRadius(expected).Should().BeGreaterThan(0f);
+    }
+
+    [Fact]
+    public void StickAnalyzer_StraightLeftWithANegativeZero_IsTheSameDirection()
+    {
+        // atan2(−0, −1) is −π, not π: the direction is the same and so is the sector.
+        StickAnalyzer.SectorOf(new Vector2(-1f, -0f), 8).Should().Be(4);
+    }
+
     [Fact]
     public void StickAnalyzer_CircularityError_NeedsAQuarterOfTheDirections()
     {
