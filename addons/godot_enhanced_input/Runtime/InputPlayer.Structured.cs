@@ -148,6 +148,10 @@ internal partial class InputPlayer
             }
         }
         EndBindingRead();
+        // The owner's binding left the plan while it owned the action (the control scheme leaves it out, the layout
+        // disables it, its context was removed): taken away like a hidden owner, never a release.
+        if (_planCuts.Count > 0 && _planCuts.Remove(action, out var planCut) && !owner.Exists && state.Phase != TriggerPhase.Idle)
+            hiddenOwnerCut ??= planCut;
 
         // Injected input: one more candidate under the same policy, after the bound ones in priority order. Its cut-off
         // (StopInjecting with a reason) ends the activation only when it is the owner.
