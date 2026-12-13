@@ -276,7 +276,7 @@ half-finished rebind must not drive the player.
 | `ExcludedKeys`, `ExcludedJoyButtons` | inputs that never bind (keys the menu uses); pressing them does nothing |
 | `Filter` | a function that accepts or ignores each captured source (e.g. "triggers only") |
 | `WaitForRelease` (on) | inputs already held — and sticks off-centre — when the capture starts are ignored until released, so the button that opened the prompt is not captured |
-| `AllowChords` | holding Ctrl and pressing S binds "Ctrl + S"; a modifier released alone binds itself |
+| `AllowChords` | modifier keys (Ctrl, Shift, Alt, Meta) wait for what they go with: holding Ctrl and pressing S (or clicking) binds "Ctrl + S" (or "Ctrl + click"), the modifiers in the order pressed; the first modifier released before that binds every modifier held then: one alone binds itself, Ctrl and Shift held bind "Ctrl + Shift", whichever is released first |
 | `TimeoutSeconds` | give up after this long without a usable press (counted in ticks); the capture's `Status` (`TimedOut`) tells a timeout from a cancel |
 
 A slot whose mappings are all limited to some controllers (`ActionBinding.Controllers`: a PlayStation slot) takes

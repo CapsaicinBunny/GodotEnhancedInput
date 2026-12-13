@@ -559,6 +559,123 @@ public sealed class UserRebindingCoverageTests
         s.Current("fire_key").Key.Should().Be(Key.Alt);
     }
 
+    // Every order of one to three modifiers. A key pressed with them held binds the chord (modifiers in the order
+    // pressed); the first modifier released with no key pressed binds every modifier held then: one alone, several as a
+    // modifiers-only chord in the order pressed, whichever of them is released.
+    [Theory]
+    [InlineData("ctrl")]
+    [InlineData("shift")]
+    [InlineData("alt")]
+    [InlineData("ctrl,shift")]
+    [InlineData("shift,ctrl")]
+    [InlineData("ctrl,alt")]
+    [InlineData("alt,ctrl")]
+    [InlineData("shift,alt")]
+    [InlineData("alt,shift")]
+    [InlineData("ctrl,shift,alt")]
+    [InlineData("ctrl,alt,shift")]
+    [InlineData("shift,ctrl,alt")]
+    [InlineData("shift,alt,ctrl")]
+    [InlineData("alt,ctrl,shift")]
+    [InlineData("alt,shift,ctrl")]
+    public void Capture_Chords_BindWhatIsHeld_InEveryOrderOfPressAndRelease(string order)
+    {
+        using var s = new Setup();
+        var names = order.Split(',');
+        var mods = Array.ConvertAll(names, n => n switch { "ctrl" => Key.Ctrl, "shift" => Key.Shift, _ => Key.Alt });
+        string held = string.Join(" + ", Array.ConvertAll(names, n => "key:" + n));
+        var options = new CaptureOptions { AllowChords = true, WaitForRelease = false, ConflictPolicy = RebindConflictPolicy.Allow };
+
+        void PressAll()
+        {
+            s.Rebinding.StartCapture("jump_key", options).Should().BeTrue();
+            foreach (var mod in mods) s.Feed(Rig.KeyEvent(mod, true)).Should().BeTrue("a modifier waits for its key");
+            s.Rebinding.IsCapturing.Should().BeTrue();
+        }
+        void ReleaseAll()
+        {
+            foreach (var mod in mods) s.Feed(Rig.KeyEvent(mod, false));
+            s.Feed(Rig.KeyEvent(Key.S, false));
+        }
+
+        PressAll();
+        s.Feed(Rig.KeyEvent(Key.S, true)).Should().BeTrue();
+        s.Rebinding.IsCapturing.Should().BeFalse();
+        InputSourcePath.Format(s.Current("jump_key")).Should().Be(held + " + key:s");
+        ReleaseAll();
+
+        foreach (var released in mods)
+        {
+            PressAll();
+            s.Feed(Rig.KeyEvent(released, false)).Should().BeTrue();
+            s.Rebinding.IsCapturing.Should().BeFalse();
+            InputSourcePath.Format(s.Current("jump_key")).Should().Be(held, $"{released} released first, with {order} held");
+            ReleaseAll();
+        }
+    }
+
+    [Fact]
+    public void Capture_Chords_AModifiersOnlyChord_FiresWhicheverModifierIsPressedFirst()
+    {
+        using var s = new Setup();
+        s.Rebinding.StartCapture("jump_key", new CaptureOptions { AllowChords = true, ConflictPolicy = RebindConflictPolicy.Allow });
+        s.Feed(Rig.KeyEvent(Key.Ctrl, true));
+        s.Feed(Rig.KeyEvent(Key.Shift, true));
+        s.Feed(Rig.KeyEvent(Key.Ctrl, false)).Should().BeTrue();
+        InputSourcePath.Format(s.Current("jump_key")).Should().Be("key:ctrl + key:shift");
+        s.Feed(Rig.KeyEvent(Key.Shift, false));
+        s.Host.Tick(Rig.Dt);
+
+        foreach (var (first, second) in new[] { (Key.Ctrl, Key.Shift), (Key.Shift, Key.Ctrl) })
+        {
+            s.Feed(Rig.KeyEvent(first, true));
+            s.Host.Tick(Rig.Dt);
+            s.User.IsTriggered(s.Jump).Should().BeFalse($"{first} alone");
+            s.Feed(Rig.KeyEvent(second, true));
+            s.Host.Tick(Rig.Dt);
+            s.User.IsTriggered(s.Jump).Should().BeTrue($"{first} then {second}");
+            s.Feed(Rig.KeyEvent(first, false));
+            s.Feed(Rig.KeyEvent(second, false));
+            s.Host.Tick(Rig.Dt);
+        }
+    }
+
+    [Fact]
+    public void Capture_Chords_AMouseButtonPressedWithModifiersHeld_BindsTheChord()
+    {
+        using var s = new Setup();
+        s.Rebinding.StartCapture("jump_key", new CaptureOptions { AllowChords = true, Mouse = true, ConflictPolicy = RebindConflictPolicy.Allow });
+        s.Feed(Rig.KeyEvent(Key.Ctrl, true));
+        s.Feed(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true }).Should().BeTrue();
+        InputSourcePath.Format(s.Current("jump_key")).Should().Be("key:ctrl + mouse:left", "Ctrl + click, not the click alone");
+    }
+
+    [Fact]
+    public void Capture_Chords_ModifiersOnly_SkipExcludedAndFilteredModifiers()
+    {
+        using var s = new Setup();
+        // Shift is excluded: Ctrl and Shift held, Shift released: Ctrl alone is what is held and can be bound.
+        s.Rebinding.StartCapture("jump_key", new CaptureOptions { AllowChords = true, ExcludedKeys = new[] { Key.Shift }, ConflictPolicy = RebindConflictPolicy.Allow });
+        s.Feed(Rig.KeyEvent(Key.Ctrl, true));
+        s.Feed(Rig.KeyEvent(Key.Shift, true));
+        s.Feed(Rig.KeyEvent(Key.Shift, false)).Should().BeTrue();
+        InputSourcePath.Format(s.Current("jump_key")).Should().Be("key:ctrl");
+        s.Feed(Rig.KeyEvent(Key.Ctrl, false));
+
+        // The filter refuses the modifiers-only chord: the released modifier is let go, and the capture goes on.
+        s.Rebinding.StartCapture("fire_key", new CaptureOptions
+        {
+            AllowChords = true, ConflictPolicy = RebindConflictPolicy.Allow,
+            Filter = source => source.Kind != SourceKind.Composite || source.Parts[^1].Kind != SourceKind.Key || source.Parts[^1].Key is not (Key.Ctrl or Key.Shift or Key.Alt),
+        });
+        s.Feed(Rig.KeyEvent(Key.Ctrl, true));
+        s.Feed(Rig.KeyEvent(Key.Shift, true));
+        s.Feed(Rig.KeyEvent(Key.Shift, false)).Should().BeTrue();
+        s.Rebinding.IsCapturing.Should().BeTrue("the chord was refused");
+        s.Feed(Rig.KeyEvent(Key.G, true)).Should().BeTrue();
+        InputSourcePath.Format(s.Current("fire_key")).Should().Be("key:ctrl + key:g", "Shift was let go");
+    }
+
     [Fact]
     public void Capture_ExcludedKeysAndButtons_AreSwallowed_AndCaptureGoesOn()
     {
