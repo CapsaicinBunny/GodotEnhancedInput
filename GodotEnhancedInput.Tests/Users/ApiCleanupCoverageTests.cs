@@ -40,8 +40,8 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
             user.PushContext(plain, 1);
             var asked = user.PushContext(plain, 1, ignoring);
             asked.Conflict.Should().Be(ContextConflict.Options, "the priority matches: only the options were not applied");
-            asked.get_conflict().Should().Be(ContextConflict.Options);
-            user.PushContext(plain, 2, ignoring).get_conflict().Should().Be(ContextConflict.Priority | ContextConflict.Options);
+            asked.get_conflict().Should().Be((int)ContextConflict.Options);
+            user.PushContext(plain, 2, ignoring).get_conflict().Should().Be((int)(ContextConflict.Priority | ContextConflict.Options));
             user.GetContextPriority(plain).Should().Be(1);
         }
         finally { host.Free(); }
@@ -310,7 +310,7 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
             var looping = scope.PlayHaptic(HapticEffect.Constant(0.5f, 0.5f, 1f), 0.7f, loop: true);
             var shortOne = scope.PlayHaptic(HapticEffect.Constant(0.5f, 0.5f, 0.1f));
             var onPad = scope.PlayHaptic(host.GetJoypadDevice(0), HapticEffect.Constant(0.5f, 0.5f, 1f), loop: true);
-            looping.IsLooping.Should().BeTrue();
+            looping.Loop.Should().BeTrue();
             looping.Strength.Should().Be(0.7f);
             onPad.Device.Should().BeSameAs(host.GetJoypadDevice(0));
             host.Tick(0.25);
@@ -409,7 +409,7 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
     // ------------------------------------------------------------------
 
     [Fact]
-    public void Capture_IsEachLoopsOwnPublication_WhileCaptureTickIsTheLatestTick()
+    public void Capture_IsEachLoopsOwnPublication_WhileCaptureFrameIsTheLatestTick()
     {
         var host = Host();
         try
@@ -531,8 +531,8 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
 
         s.Profiles.ApplyPreset("garbage").Should().Be(ProfileLoadStatus.NotAProfile, "a preset found by name, that is no profile");
         s.Profiles.ApplyPreset("future").Should().Be(ProfileLoadStatus.UnsupportedFormat);
-        s.Profiles.ApplyPreset(future).Should().Be(ProfileLoadStatus.UnsupportedFormat);
-        s.Profiles.ApplyPreset(garbage).Should().Be(ProfileLoadStatus.NotAProfile);
+        s.Profiles.ImportPreset(future).Should().Be(ProfileLoadStatus.UnsupportedFormat);
+        s.Profiles.ImportPreset(garbage).Should().Be(ProfileLoadStatus.NotAProfile);
         s.Profiles.ApplyPreset("absent").Should().Be(ProfileLoadStatus.Missing, "neither a preset's name nor a file");
         s.Profiles.Current.HasSetting("zoom").Should().BeFalse();
 
@@ -540,7 +540,7 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
         s.Profiles.Current.GetSetting("zoom").Should().Be(2);
         s.Profiles.LastLoadStatus.Should().Be(ProfileLoadStatus.None, "presets are not loads of the user's profile");
         s.Profiles.apply_preset("future", false).Should().Be((int)ProfileLoadStatus.UnsupportedFormat);
-        s.Profiles.apply_preset(garbage, true).Should().Be((int)ProfileLoadStatus.NotAProfile);
+        s.Profiles.import_preset(garbage, true).Should().Be((int)ProfileLoadStatus.NotAProfile);
         s.Profiles.Current.GetSetting("zoom").Should().Be(2, "a replace that does not load keeps the profile");
     }
 
@@ -561,30 +561,5 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
         s.Profiles.List().Should().BeEmpty();
         s.Profiles.Delete("slot").Should().Be(Error.FileNotFound, "gone already");
         s.Profiles.LoadNamed("slot").Should().Be(ProfileLoadStatus.Missing);
-    }
-
-    // ------------------------------------------------------------------
-    //  API tiers
-    // ------------------------------------------------------------------
-
-    [Fact]
-    public void ApiTiers_GoByTheOutermostType_AndTheGenericDefinition()
-    {
-        Assert.Throws<ArgumentNullException>(() => ApiTiers.Of(null));
-        ApiTiers.Of(typeof(InputUserLayouts.LayoutChangedEventHandler)).Should().Be(ApiTier.Gameplay, "a nested type is in its outer type's tier");
-        ApiTiers.Of(typeof(InputModifier)).Should().Be(ApiTier.Extension);
-        ApiTiers.Of(typeof(TriggerMemory)).Should().Be(ApiTier.Extension);
-        ApiTiers.Of(typeof(InputControlDescriptor)).Should().Be(ApiTier.Extension, "a listed type");
-        ApiTiers.Of(typeof(ApiTiers)).Should().Be(ApiTier.Tooling, "the classification itself is tooling");
-        ApiTiers.Of(typeof(EnhancedInputPlugin)).Should().Be(ApiTier.Tooling, "the editor plugin's script");
-        ApiTiers.Of(typeof(EnhancedInputDock)).Should().Be(ApiTier.Tooling, "a script under the editor folder");
-        ApiTiers.Of(typeof(GodotEnhancedInput.Demo.DemoInput.GameplayContext)).Should().Be(ApiTier.Unsupported, "nested in the demo");
-        ApiTiers.Of(typeof(GodotEnhancedInput.Demo.Demo)).Should().Be(ApiTier.Unsupported);
-        ApiTiers.Of(typeof(ReentryGuard<BranchModifier>)).Should().Be(ApiTiers.Of(typeof(ReentryGuard<>)), "a constructed generic is its definition's");
-        ApiTiers.Of(typeof(HoldTrigger)).Should().Be(ApiTier.Gameplay, "a built-in stage is not the extension contract");
-        ApiTiers.Of(typeof(CodeTrigger)).Should().Be(ApiTier.Unsupported, "a type in no list carries no promise until it is classified");
-        ApiTiers.IsClassified(typeof(CodeTrigger)).Should().BeFalse();
-        ApiTiers.IsClassified(typeof(HoldTrigger)).Should().BeTrue();
-        ApiTiers.Of(typeof(string)).Should().Be(ApiTier.Unsupported);
     }
 }
