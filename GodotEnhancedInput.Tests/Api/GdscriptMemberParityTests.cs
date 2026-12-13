@@ -83,8 +83,6 @@ public sealed class GdscriptMemberParityTests
         ["InputUserDiagnostics.ReadRaw"] = "SourceKey is a C# struct",
         ["InputUserPrompts.DeviceSwitched"] = "a C# event; GDScript has the InputDeviceChanged signal",
         ["InputUserRebinding.RebindCompleted"] = "a C# event; GDScript gets each result from its call",
-        ["InputUIAdapter.TargetUser"] = "what get_user() returns", ["EnhancedInputContextNode.TargetUser"] = "what get_user() returns",
-        ["TouchControl.TargetUser"] = "what get_user() returns",
     };
 
     private static string Snake(string pascal)

@@ -482,6 +482,8 @@ public sealed class InputUIAdapterTests
         using var rig = new UserRig();
         using var menu = new Menu(rig.User, "ui_closed", Key.W, Key.S, Key.E, Key.Q);
         menu.Adapter.IsListening.Should().BeTrue();
+        menu.Adapter.get_user().Should().BeSameAs(rig.User, "GDScript get_user() is User, set in code");
+        menu.Adapter.get_target_user().Should().BeSameAs(rig.User, "get_target_user() is TargetUser");
         rig.User.Close();
         menu.Adapter.IsListening.Should().BeFalse();
         menu.Adapter.TargetUser.Should().BeNull();

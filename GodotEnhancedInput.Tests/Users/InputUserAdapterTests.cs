@@ -403,6 +403,8 @@ public sealed class InputUserAdapterTests(EngineFixture fixture)
             var first = player.User;
             Assert.Contains(menu, first.Contexts);
             Assert.Same(first, node.TargetUser);
+            Assert.Null(node.get_user());                  // GDScript get_user() is User (set in code): unset
+            Assert.Same(first, node.get_target_user());    // get_target_user() is TargetUser: the user node's
 
             fixture.Tree.Root.RemoveChild(scene);
             Assert.False(first.IsOpen);
@@ -439,6 +441,8 @@ public sealed class InputUserAdapterTests(EngineFixture fixture)
 
             button.UserNode = button.GetPathTo(player);
             Assert.Same(player.User, button.TargetUser);
+            Assert.Null(button.get_user());                     // GDScript get_user() is User (set in code): unset
+            Assert.Same(player.User, button.get_target_user()); // get_target_user() is TargetUser
             button.HandlePointerEvent(new InputEventScreenTouch { Index = 0, Pressed = true, Position = new Vector2(50, 50) });
             player.Host.Tick(Rig.Dt);
             Assert.True(player.User.IsTriggered(jump));

@@ -18,7 +18,7 @@ An optional adapter (api-proposal.md §6): one user's actions drive one menu. Pu
 
 ## From code
 
-- **User** (GDScript `set_user`). The user whose actions drive the menu; `TargetUser` (GDScript `get_user()`) is the open user it listens to now, from `User` or else `UserNode`.
+- **User** (GDScript `get_user`, `set_user`). The user whose actions drive the menu, set in code; `TargetUser` (GDScript `get_target_user()`) is the open user it listens to now, from `User` or else `UserNode`.
 - **IsListening**. Whether it listens now: in the tree, `Active`, its root visible, with a user. `Refresh()` re-checks this; the adapter calls it itself on every change.
 - **Focused, FocusRoot**. The control it focused and the root focus moves within.
 - **MoveFocus(side)**. Moves focus a step toward a `Side`, as `Navigate` does (with nothing focused, to the first control); false when focus did not move.
