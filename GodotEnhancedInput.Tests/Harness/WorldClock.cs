@@ -144,9 +144,11 @@ public sealed class WorldTimeline
     /// <summary>
     /// The trace of this timeline under <paramref name="schedule"/>: every operation in the tick whose window
     /// (start, end] holds its time (an operation exactly at a tick's end belongs to that tick), then the tick; ticks
-    /// run until <paramref name="tailMs"/> past the last operation.
+    /// run until <paramref name="tailMs"/> past the last operation, and for at least <paramref name="tailTicks"/> ticks
+    /// after the tick of the last operation (so a one-shot that fires in the last frame, or after a stall that covers
+    /// the whole timeline, still ends).
     /// </summary>
-    public InputTrace Compile(WorldSpec world, ScheduleSpec schedule, double tailMs = 100, int seed = 0, string note = null)
+    public InputTrace Compile(WorldSpec world, ScheduleSpec schedule, double tailMs = 100, int seed = 0, string note = null, int tailTicks = 2)
     {
         var trace = new InputTrace { Scenario = "world", World = world, Schedule = schedule, Users = world.Users.Count, Seed = seed, Note = note ?? $"{world.Name} at {schedule}" };
         var ordered = _ops.Select((op, i) => (op, i)).OrderBy(p => p.op.At).ThenBy(p => p.i).Select(p => p.op).ToList();
@@ -154,8 +156,11 @@ public sealed class WorldTimeline
         ulong previous = TraceRunner.StartUsec;
         ulong end = EndUsec + (ulong)Math.Round(tailMs * 1000.0);
         // Operations at the very start belong to the first tick.
-        foreach (ulong tickEnd in schedule.TickEnds(end))
+        int after = 0;
+        foreach (ulong tickEnd in schedule.TickEnds(ulong.MaxValue))
         {
+            if (tickEnd >= end && next >= ordered.Count && after >= tailTicks) break;
+            if (next >= ordered.Count) after++;
             while (next < ordered.Count && ordered[next].At <= tickEnd) trace.Ops.Add(ordered[next++].Clone());
             trace.Ops.Add(new TraceOp { Kind = TraceOpKind.Tick, At = tickEnd, Delta = (tickEnd - previous) / 1_000_000.0 });
             previous = tickEnd;

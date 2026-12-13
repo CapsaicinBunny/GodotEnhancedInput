@@ -115,6 +115,46 @@ public sealed class Scenario01MultiDeviceTests
         => WorldChecks.Assert(Timeline().Compile(World(timed: true), Schedule(cadence)), "scenario01-timed-" + cadence.Replace(':', '-'),
             cadence == "fps:60" ? PairedChecks.All : PairedChecks.None, () => new IWorldInvariant[] { new Scenario01Oracle(Plans(true)) });
 
+    /// <summary>
+    /// INV-TIME-4: the same timestamped trace gives the same logical outcome at every cadence. Per action: the same
+    /// events in the same order (repeats of a steady event collapsed: how many frames a held action spans is the one
+    /// documented difference), the same phases, end reasons and devices. The values the events carry are compared by
+    /// the opt-in SuspectedBugs/HarnessSuspectedBugTests.TheEventValues_AreTheSameAtEveryCadence: at 15 fps Move's
+    /// diagonal is never dispatched (the release frame drops its steady Triggered, as in PublishedEvents_AreTheDispatchedEvents).
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheEventSequence_IsTheSameAtEveryCadence(bool timed) => CheckCadences(timed, values: false);
+
+    internal static void CheckCadences(bool timed, bool values)
+    {
+        var reference = Logical(WorldRunner.Run(Timeline().Compile(World(timed), ScheduleSpec.FixedFps(60))).Log, values);
+        foreach (var row in Cadences())
+        {
+            string cadence = row.Data;
+            var run = WorldRunner.Run(Timeline().Compile(World(timed), Schedule(cadence)));
+            Assert.True(run.First == null, run.First?.ToString());
+            var actual = Logical(run.Log, values);
+            foreach (var plan in Plans(timed))
+                Assert.True(reference[plan.Action].SequenceEqual(actual[plan.Action]),
+                    $"[INV-TIME-4] {plan.Action} at {cadence}:\n  expected (60 fps): {string.Join(" | ", reference[plan.Action])}\n  actual:            {string.Join(" | ", actual[plan.Action])}");
+        }
+    }
+
+    private static Dictionary<string, List<string>> Logical(WorldLog log, bool values)
+    {
+        var result = new Dictionary<string, List<string>>();
+        foreach (var r in log.OfKind(WorldRecordKind.Event))
+        {
+            var e = r.Event;
+            if (!result.TryGetValue(e.Action, out var list)) result[e.Action] = list = new();
+            string line = string.Create(CultureInfo.InvariantCulture, $"{e.Event} {e.Phase}{(values ? " " + WorldFormat.Value(e.Value) : "")} {e.Reason} {e.Device}");
+            if (list.Count == 0 || list[^1] != line || e.Event is not (ActionEvents.Triggered or ActionEvents.Ongoing)) list.Add(line);
+        }
+        return result;
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

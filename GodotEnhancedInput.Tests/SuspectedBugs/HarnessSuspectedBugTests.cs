@@ -80,6 +80,25 @@ public sealed class HarnessSuspectedBugTests
     }
 
     /// <summary>
+    /// INV-TIME-4 (Contracts.md: "the same timestamped input gives the same logical outcome (events, order, phases,
+    /// end reasons; values within tolerance) at any cadence"; design.md PRF-2).
+    /// Expected: Scenario 01's events carry the same values at every cadence of the timing matrix (steady repeats
+    /// collapsed). Actual: at 15 fps Move (W and D both pressed at 0 ms, released at 100 ms) never dispatches the
+    /// diagonal (1, -1): its only Triggered is the one raised with Started at W's step, carrying (0, -1); D's step in
+    /// the same frame raises a steady Triggered held back to the frame's end, where the frame has already dispatched
+    /// one (InputPlayer.Tick.cs:1474), and the next frame ends in the release, which drops its steady Triggered (as in
+    /// <see cref="PublishedEvents_AreTheDispatchedEvents"/>). At 60 fps a frame in between dispatches (1, -1). An
+    /// event-driven listener sees a different value stream at 15 fps. Same root cause as the published flags; also
+    /// arguable under EVT-9 ("at most once per frame") whether a frame's one Triggered should carry its final value:
+    /// proposed resolution: the frame's steady event carries the frame's last value, and a release frame dispatches it
+    /// before Completed.
+    /// </summary>
+    [Theory(Explicit = true)]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheEventValues_AreTheSameAtEveryCadence(bool timed) => Scenario01MultiDeviceTests.CheckCadences(timed, values: true);
+
+    /// <summary>
     /// The pinned world regressions (Harness/Regressions/World) with the known deviations reported: a pinned trace of
     /// a suspected bug (published-flags-release-frame.json: <see cref="PublishedEvents_AreTheDispatchedEvents"/>,
     /// shrunk by the harness from Scenario 01) fails here until the bug is fixed. The default run checks the same

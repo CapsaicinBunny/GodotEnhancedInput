@@ -71,7 +71,7 @@ public sealed class WorldHarnessTests
             .At(10).Key(Key.A, true).Key(Key.B, true)   // equal times keep the order they were added in
             .At(20).Key(Key.A, false)                     // exactly at a tick's end (50 fps): in that tick
             .At(20.001).Key(Key.B, false);                // 1 µs later: the next tick
-        var trace = timeline.Compile(world, ScheduleSpec.FixedFps(50), tailMs: 0);
+        var trace = timeline.Compile(world, ScheduleSpec.FixedFps(50), tailMs: 0, tailTicks: 0);
         var lines = trace.Ops.Select(o => o.Kind == TraceOpKind.Tick ? $"tick {(o.At - TraceRunner.StartUsec) / 1000.0}" : $"{o.Name} {(o.Pressed ? "down" : "up")}").ToList();
         Assert.Equal(new[] { "A down", "B down", "A up", "tick 20", "B up", "tick 40" }, lines);
         // The deltas add up to the clock.
