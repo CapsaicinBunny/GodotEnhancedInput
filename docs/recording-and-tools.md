@@ -569,6 +569,9 @@ errors, warnings or notes:
 - actions without a name, or two different actions with the same name;
 - a one-axis input bound to a 2D or 3D action without a swizzle;
 - a composite input nesting composites deeper than players read (`source-too-deep`; it cannot be saved either);
+- an input that is not one (`invalid-source`): a sentinel joypad button or axis (`Invalid`, `SdlMax`, `Max`), a side
+  on a key that has none, an index below −1, a composite whose part count does not fit its mode — it has no
+  [source path](sources-and-devices.md#source-paths);
 - resources that hold themselves: a composite input among its own parts (`source-cycle`; it reads nothing), a
   Branch modifier in its own chains (`modifier-cycle`; met inside itself it passes its value through), a macro
   inside itself (`sequence-nested-cycle`), a condition inside itself (`condition-cycle`), a trigger group inside
