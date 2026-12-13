@@ -438,7 +438,9 @@ public sealed class GdscriptHostParityTests
             {
                 Assert.Null(Invoke(script, host, "device_route", wrong).AsGodotObject());
                 Assert.Null(Invoke(script, InputRoute.ForDevices(pad), "with_devices", wrong).AsGodotObject());
-                Assert.Null(Invoke(script, InputRoute.ForDevices(pad), "without_devices", wrong).AsGodotObject());
+                // without_devices ignores a null, as C#'s WithoutDevices does: only other elements are refused.
+                if (wrong[0].VariantType != Variant.Type.Nil)
+                    Assert.Null(Invoke(script, InputRoute.ForDevices(pad), "without_devices", wrong).AsGodotObject());
             }
             var keyboard = host.GetDevice("keyboard_mouse");
             Assert.Null(Invoke(script, host, "device_route", new Godot.Collections.Array { keyboard }).AsGodotObject());

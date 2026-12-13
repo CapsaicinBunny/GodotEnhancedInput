@@ -386,7 +386,7 @@ public sealed class InputUserLifecycleTests
             Assert.True(r["open"].AsBool());
             Assert.Equal("gd", r["name"].AsString());
             Assert.True(r["manual"].AsBool());
-            Assert.True(r["fed"].AsBool());
+            Assert.False(r["fed"].AsBool());            // C#'s answer: no rebinding capture took the event
             Assert.Equal(1, r["listed"].AsInt32());
             Assert.True(r["same_host"].AsBool());
             Assert.False(r["open_after"].AsBool());

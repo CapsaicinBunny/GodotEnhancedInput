@@ -53,7 +53,12 @@ public sealed partial class InputRoute : RefCounted
         => new() { _devices = Checked(devices), _built = true };
 
     /// <summary>The devices a filter selects, re-evaluated as devices come and go and claims change.</summary>
-    public static InputRoute ForDevices(DeviceFilter filter) => new() { Filter = filter, _built = true };
+    /// <exception cref="ArgumentException">Not a <see cref="DeviceFilter"/>.</exception>
+    public static InputRoute ForDevices(DeviceFilter filter)
+    {
+        if (!Enum.IsDefined(filter)) throw new ArgumentException($"{filter} is not a device filter.", nameof(filter));
+        return new() { Filter = filter, _built = true };
+    }
 
     /// <summary>Whether the route takes nothing from Godot.</summary>
     public bool IsManual { get; private init; }
@@ -251,8 +256,9 @@ public sealed partial class InputRoute : RefCounted
         return Scripted(() => WithDevices(parsed), "with_filter");
     }
 
-    /// <summary>GDScript: this route without these devices (<see cref="WithoutDevices"/>).</summary>
-    public InputRoute without_devices(Godot.Collections.Array devices) => Scripted(() => WithoutDevices(EnhancedInput.DevicesOf(devices)), "without_devices");
+    /// <summary>GDScript: this route without these devices (<see cref="WithoutDevices"/>: a device it does not claim, or null, is ignored).</summary>
+    public InputRoute without_devices(Godot.Collections.Array devices)
+        => Scripted(() => WithoutDevices(EnhancedInput.DevicesOf(devices, allowNull: true)), "without_devices");
 
     /// <summary>GDScript: this route with one device in place of another (<see cref="Replace"/>).</summary>
     public InputRoute replace(InputDeviceInfo from, InputDeviceInfo to) => Scripted(() => Replace(from, to), "replace");

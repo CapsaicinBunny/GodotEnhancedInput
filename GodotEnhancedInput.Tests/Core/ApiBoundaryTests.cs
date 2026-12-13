@@ -255,6 +255,7 @@ public class ApiBoundaryTests
             "get_reconnect_candidates", "is_joypad_reconnect_pending", "is_joypad_reconnect_correctable", "resolve_joypad_reconnect",
             "get_user", "get_joypad_device", "get_custom_device", "get_stuck_input_released", "describe_state",
             "publish_frames", "reset_all_input", "verify_connected_devices", "notify_joypad_connection", "set_device_control", "set_device_pose",
+            "add_backend", "remove_backend", "get_backends",
         });
     }
 

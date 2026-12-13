@@ -65,19 +65,25 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     }
 
     /// <summary>Plays an effect each time an action raises one of <paramref name="events"/>, until the subscription is released.</summary>
+    /// <exception cref="ArgumentNullException">No action or no effect.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="events"/> is none, or has bits that are no <see cref="ActionEvents"/>
+    /// (the effect would never play); or an effect whose durations are not finite.</exception>
     [UserChange]
     public ActionSubscription Bind(EnhancedInputAction action, ActionEvents events, HapticEffect effect, float strength = 1f)
     {
+        var runtime = _a.Changing();   // a closed user or a disposed feature first, as every change
         ArgumentNullException.ThrowIfNull(action);
         ArgumentNullException.ThrowIfNull(effect);
-        return _a.Changing().BindHaptic(action, events, effect, strength);
+        if (events == ActionEvents.None || (events & ~ActionEvents.All) != 0)
+            throw new ArgumentOutOfRangeException(nameof(events), events, "Expected one or more ActionEvents: the effect would never play.");
+        return runtime.BindHaptic(action, events, effect, strength);
     }
 
-    /// <summary>Stops one playing effect (the same as <see cref="HapticHandle.Stop"/>).</summary>
+    /// <summary>Stops one playing effect (the same as <see cref="HapticHandle.Stop"/>). Null, a handle that ended or another user's stops nothing.</summary>
     [UserChange]
     public void Stop(HapticHandle handle) => _a.Changing().StopHaptic(handle);
 
-    /// <summary>Stops every playing instance of an effect, whoever played it.</summary>
+    /// <summary>Stops every playing instance of an effect, whoever played it (null stops nothing).</summary>
     [UserChange]
     public void StopEffect(HapticEffect effect) => _a.Changing().StopHaptic(effect);
 
@@ -145,17 +151,43 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// Sets the adaptive resistance of a trigger on every pad of the user's that has adaptive triggers. True when it went
     /// to at least one; false when none has them or the output cannot drive them (<see cref="IAdaptiveTriggerOutput"/>).
     /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">An undefined side or mode, or a position, strength or frequency that is NaN or infinite.</exception>
     [UserChange]
     public bool SetTriggerResistance(TriggerSide side, TriggerResistance resistance)
-        => _a.Changing().SetTriggerResistance(side, resistance, SourceKey.AnyDevice) > 0;
+    {
+        var runtime = _a.Changing();
+        CheckResistance(side, resistance);
+        return runtime.SetTriggerResistance(side, resistance, SourceKey.AnyDevice) > 0;
+    }
 
     /// <summary>
     /// Sets the adaptive resistance of a trigger on one of the user's pads. False when it is not a connected pad of the
     /// user's, has no adaptive triggers, or the output cannot drive them.
     /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">As <see cref="SetTriggerResistance(TriggerSide, TriggerResistance)"/>, whatever the device.</exception>
     [UserChange]
     public bool SetTriggerResistance(InputDeviceInfo device, TriggerSide side, TriggerResistance resistance)
-        => OnPad(device, (runtime, pad) => runtime.SetTriggerResistance(side, resistance, pad) > 0);
+    {
+        var runtime = OnDevice(device, out var pad);
+        CheckResistance(side, resistance);   // refused whatever the device
+        return pad is { } index && runtime.SetTriggerResistance(side, resistance, index) > 0;
+    }
+
+    // What no output can be sent: an undefined enum value (a cast int), or a number that is not finite.
+    private static void CheckResistance(TriggerSide side, TriggerResistance resistance)
+    {
+        if (!Enum.IsDefined(side)) throw new ArgumentOutOfRangeException(nameof(side), side, "Expected TriggerSide.Left or Right.");
+        if (!Enum.IsDefined(resistance.Mode)) throw new ArgumentOutOfRangeException(nameof(resistance), resistance.Mode, "Expected a TriggerResistanceMode.");
+        if (!float.IsFinite(resistance.Start) || !float.IsFinite(resistance.End) || !float.IsFinite(resistance.Strength) || !float.IsFinite(resistance.Frequency))
+            throw new ArgumentOutOfRangeException(nameof(resistance), "A trigger resistance's start, end, strength and frequency must be finite.");
+    }
+
+    private static void CheckForce(ForceFeedback force)
+    {
+        if (!float.IsFinite(force.Constant) || !float.IsFinite(force.Spring) || !float.IsFinite(force.Damper) || !float.IsFinite(force.Friction)
+            || !float.IsFinite(force.Center) || !float.IsFinite(force.Jolt))
+            throw new ArgumentOutOfRangeException(nameof(force), "A force feedback's constant, spring, damper, friction, center and jolt must be finite.");
+    }
 
     /// <summary>
     /// Vibrates the handheld device the game runs on (a phone), if the user has the touchscreen. False when the user has
@@ -168,15 +200,27 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// Sets the force feedback of every wheel of the user's, scaled by the user's force feedback strength. True when it
     /// went to at least one wheel (a joypad through an <see cref="IForceFeedbackOutput"/>, or a backend device).
     /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">A field that is NaN or infinite.</exception>
     [UserChange]
-    public bool SetForceFeedback(ForceFeedback force) => _a.Changing().SetForceFeedback(force, SourceKey.AnyDevice) > 0;
+    public bool SetForceFeedback(ForceFeedback force)
+    {
+        var runtime = _a.Changing();
+        CheckForce(force);
+        return runtime.SetForceFeedback(force, SourceKey.AnyDevice) > 0;
+    }
 
     /// <summary>
     /// Sets the force feedback of one of the user's wheels, which Godot sees as joypads. False when it is not a connected
     /// joypad of the user's, or the output cannot drive force feedback.
     /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">A field that is NaN or infinite, whatever the device.</exception>
     [UserChange]
-    public bool SetForceFeedback(InputDeviceInfo device, ForceFeedback force) => OnPad(device, (runtime, pad) => runtime.SetForceFeedback(force, pad) > 0);
+    public bool SetForceFeedback(InputDeviceInfo device, ForceFeedback force)
+    {
+        var runtime = OnDevice(device, out var pad);
+        CheckForce(force);   // refused whatever the device
+        return pad is { } index && runtime.SetForceFeedback(force, index) > 0;
+    }
 
     // The runtime a command for one device goes through, with the device's pad index when it is a pad the user may use
     // (null otherwise). A closed user rejects the change before its arguments are looked at.
@@ -258,9 +302,9 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     public ActionSubscription bind(Variant action, Variant events, HapticEffect effect, float strength)
     {
         if (!Effect(effect, "bind") || !_a.Open("bind") || _a.Action(action, "bind") is not { } a) return null;
-        if (ScriptReads.Events(events) is not { } flags || flags == ActionEvents.None)
+        if (ScriptReads.Events(events) is not { } flags)
         {
-            _a.Error("bind", "events must be a name, an array of names, or flags.");
+            _a.Error("bind", "events must be a name (started, ongoing, triggered, completed, canceled), an array of names, or flags.");
             return null;
         }
         return _a.Answer("bind", () => Bind(a, flags, effect, strength), null);
@@ -269,13 +313,13 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     [IgnoreMember]
     private bool Effect(HapticEffect effect, string method) => _a.Present(method, effect, "effect");
 
-    /// <summary>GDScript: stops one playing effect (the same as the handle's <c>stop()</c>).</summary>
+    /// <summary>GDScript: stops one playing effect (the same as the handle's <c>stop()</c>; null, or a handle that ended, stops nothing, as in C#).</summary>
     [UserChange]
-    public bool stop(HapticHandle handle) => _a.Present("stop", handle, "handle") && _a.Change("stop", () => Stop(handle));
+    public bool stop(HapticHandle handle) => _a.Change("stop", () => Stop(handle));
 
-    /// <summary>GDScript: stops every playing instance of an effect, whoever played it.</summary>
+    /// <summary>GDScript: stops every playing instance of an effect, whoever played it (null stops nothing, as in C#).</summary>
     [UserChange]
-    public bool stop_effect(HapticEffect effect) => Effect(effect, "stop_effect") && _a.Change("stop_effect", () => StopEffect(effect));
+    public bool stop_effect(HapticEffect effect) => _a.Change("stop_effect", () => StopEffect(effect));
 
     /// <summary>GDScript: stops every effect.</summary>
     [UserChange]

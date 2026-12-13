@@ -922,6 +922,7 @@ sealed class GodotEnhancedInput.InputUserDiagnostics : Godot.RefCounted
   public long get_tick_count()
   public string DescribeState(bool onlyActive = false)
   public string describe_state(bool only_active)
+  public string get_hardware_monitor_text()
   public ulong TickCount { get; }
 enum GodotEnhancedInput.IssueSeverity : int
   Info = 0

@@ -51,15 +51,15 @@ public sealed partial class InputUser : IScriptActionReader
     }
 
     /// <summary>
-    /// GDScript: gives the user an event at the direct intake stage (<see cref="Feed"/>). True when it was given (unlike
-    /// C#, not whether a rebinding capture took it); false, with an error, on a closed user or without an event.
+    /// GDScript: gives the user an event at the direct intake stage (<see cref="Feed"/>), with C#'s answer: true when a
+    /// running rebinding capture took it, false otherwise (also for no event). False, with an error, on a closed user.
     /// </summary>
     public bool feed(InputEvent @event) => FeedAt(@event, (int)IntakeStage.Direct, "feed");
 
     /// <summary>
     /// GDScript: gives the user an event at an intake stage (<see cref="Feed"/> with its <c>stage</c>): an
-    /// <see cref="IntakeStage"/> as an int (0 direct, 1 early, 2 unhandled). As <see cref="feed"/>, false with an error
-    /// for no event, an unknown stage or a closed user.
+    /// <see cref="IntakeStage"/> as an int (0 direct, 1 early, 2 unhandled). Answers as <see cref="feed"/>; false, with an
+    /// error, for an unknown stage or a closed user.
     /// </summary>
     public bool feed_at_stage(InputEvent @event, int stage) => FeedAt(@event, stage, "feed_at_stage");
 
@@ -67,18 +67,12 @@ public sealed partial class InputUser : IScriptActionReader
     private bool FeedAt(InputEvent @event, int stage, string method)
     {
         if (!Open(method)) return false;
-        if (@event == null)
-        {
-            GD.PushError($"[GodotEnhancedInput] {method} on {this}: no event.");
-            return false;
-        }
         if (!Enum.IsDefined((IntakeStage)stage))
         {
             GD.PushError($"[GodotEnhancedInput] {method} on {this}: no intake stage {stage} (0 direct, 1 early, 2 unhandled).");
             return false;
         }
-        Feed(@event, (IntakeStage)stage);
-        return true;
+        return Feed(@event, (IntakeStage)stage);
     }
 
     // ------------------------------------------------------------------
@@ -184,10 +178,10 @@ public sealed partial class InputUser : IScriptActionReader
     public Godot.Collections.Dictionary read(Variant action) => ScriptActionReads.Value(this, action);
 
     /// <summary>GDScript: the process loop's view (<see cref="Process"/>); null for a user made by <c>InputUser.new()</c>.</summary>
-    public InputFrame process => Live?.Frame(InputLoop.Process);
+    public InputFrame process => Process;
 
     /// <summary>GDScript: the physics loop's view (<see cref="Physics"/>); null for a user made by <c>InputUser.new()</c>.</summary>
-    public InputFrame physics => Live?.Frame(InputLoop.Physics);
+    public InputFrame physics => Physics;
 
     // ------------------------------------------------------------------
     //  Changes: on a closed user, an error and a neutral result

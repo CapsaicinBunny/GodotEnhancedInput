@@ -196,7 +196,19 @@ public partial class EnhancedInput
     /// <summary>Sets a control of a backend device (up to four components, e.g. a rotation as x, y, z, w).</summary>
     [ApiTier(ApiTier.Extension)]
     public void SetDeviceControl(string deviceType, int index, string control, Vector4 value)
-        => RouteDeviceControl(deviceType, index, control, value, tracked: false, clear: false);
+    {
+        CheckDeviceControl(deviceType, index, control, nameof(control));
+        RouteDeviceControl(deviceType, index, control, value, tracked: false, clear: false);
+    }
+
+    // A backend device's type, runtime index and control (or pose) name, as a caller of the public forms gives them.
+    [IgnoreMember]
+    private static void CheckDeviceControl(string deviceType, int index, string control, string controlParameter)
+    {
+        if (string.IsNullOrEmpty(deviceType)) throw new ArgumentException("A device type is required.", nameof(deviceType));
+        if (index < 0) throw new ArgumentOutOfRangeException(nameof(index), index, "A device index is zero or more.");
+        if (string.IsNullOrEmpty(control)) throw new ArgumentException($"A {(controlParameter == "poseName" ? "pose" : "control")} name is required.", controlParameter);
+    }
 
     [IgnoreMember]
     internal void SetDeviceControl(InputBackend backend, string deviceType, int index, string control, Vector4 value, bool tracked, ulong arrivedUsec = 0)
@@ -234,6 +246,7 @@ public partial class EnhancedInput
     [ApiTier(ApiTier.Extension)]
     public void SetDevicePose(string deviceType, int index, string poseName, in InputPose pose)
     {
+        CheckDeviceControl(deviceType, index, poseName, nameof(poseName));
         if (HasUsers) RouteDevicePose(GetCustomDevice(deviceType, index), deviceType, index, poseName, pose);
     }
 

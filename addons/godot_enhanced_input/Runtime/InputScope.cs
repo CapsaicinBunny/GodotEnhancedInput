@@ -54,8 +54,14 @@ public sealed partial class InputScope : RefCounted
     private bool _active = true;
 
     /// <summary>Calls <paramref name="callback"/> for the given events of an action until the scope ends.</summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="events"/> is <see cref="ActionEvents.None"/> or holds a bit that is no event.</exception>
     public ActionSubscription On(EnhancedInputAction action, ActionEvents events, Action<ActionEventArgs> callback)
-        => Live.Keep(_user != null ? _user.View().On(action, events, callback) : _runtime.Bind(action, events, callback));
+    {
+        _ = Live;
+        if (events == ActionEvents.None || (events & ~ActionEvents.All) != 0)
+            throw new ArgumentOutOfRangeException(nameof(events), events, "Not a set of action events (Started, Ongoing, Triggered, Completed, Canceled).");
+        return Keep(_user != null ? _user.View().On(action, events, callback) : _runtime.Bind(action, events, callback));
+    }
 
     /// <summary>Calls <paramref name="callback"/> each time the action fires, until the scope ends.</summary>
     public ActionSubscription OnTriggered(EnhancedInputAction action, Action callback) => On(action, ActionEvents.Triggered, Bare(callback));
@@ -317,29 +323,46 @@ public sealed partial class InputScope : RefCounted
     /// <summary>GDScript: plays a haptic effect on every device of the user's until it finishes or the scope ends (see <see cref="InputUserHaptics.play"/>).</summary>
     public HapticHandle play_haptic(HapticEffect effect, float strength, bool loop)
     {
-        if (ForUser("play_haptic", default) is not { } user) return null;
-        if (effect != null) return KeepHaptic(user.Haptics.play(effect, strength, loop));
-        GD.PushError("[GodotEnhancedInput] play_haptic: no effect.");
-        return null;
+        if (ForUser("play_haptic", default) is null) return null;
+        if (effect == null)
+        {
+            GD.PushError("[GodotEnhancedInput] play_haptic: no effect.");
+            return null;
+        }
+        try { return PlayHaptic(effect, strength, loop); }
+        catch (Exception e) when (UserChanges.IsCallerError(e))
+        {
+            GD.PushError($"[GodotEnhancedInput] play_haptic: {e.Message}");
+            return null;
+        }
     }
 
     /// <summary>GDScript: plays an effect on one device of the user's until it finishes or the scope ends (<see cref="PlayHaptic(InputDeviceInfo, HapticEffect, float, bool)"/>); null when the device is skipped, and with an error for no device or no effect.</summary>
     public HapticHandle play_haptic_on(InputDeviceInfo device, HapticEffect effect, float strength, bool loop)
     {
-        if (ForUser("play_haptic_on", default) is not { } user) return null;
-        if (effect != null) return KeepHaptic(user.Haptics.play_on(device, effect, strength, loop));
-        GD.PushError("[GodotEnhancedInput] play_haptic_on: no effect.");
-        return null;
+        if (ForUser("play_haptic_on", default) is null) return null;
+        if (device == null || effect == null)
+        {
+            GD.PushError($"[GodotEnhancedInput] play_haptic_on: no {(device == null ? "device (null); play_haptic reaches every device of the user's" : "effect")}.");
+            return null;
+        }
+        try { return PlayHaptic(device, effect, strength, loop); }
+        catch (Exception e) when (UserChanges.IsCallerError(e))
+        {
+            GD.PushError($"[GodotEnhancedInput] play_haptic_on: {e.Message}");
+            return null;
+        }
     }
 
     /// <summary>
     /// GDScript: keeps a handle in the scope (<see cref="Keep{T}"/>): a context hold, a subscription, an injection or
     /// virtual control handle, or another scope, released with it (at once when the scope has ended). Returns the
-    /// item; null, with an error, for anything else.
+    /// item; null for null (nothing kept, as <see cref="Keep{T}"/>); null, with an error, for anything else.
     /// </summary>
     public GodotObject keep(GodotObject item)
     {
         _ = Live;   // a disposed handle throws, as every member does
+        if (item == null) return null;
         if (item is not (ContextHandle or HapticHandle or ActionSubscription or InjectionHandle or VirtualControlHandle or InputScope) || ReferenceEquals(item, this))
         {
             GD.PushError($"[GodotEnhancedInput] keep: expected a ContextHandle, HapticHandle, ActionSubscription, InjectionHandle, VirtualControlHandle or another InputScope; got {(item == null ? "null" : item.GetClass())}.");

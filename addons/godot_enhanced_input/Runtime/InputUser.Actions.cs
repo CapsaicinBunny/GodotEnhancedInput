@@ -155,10 +155,10 @@ public sealed partial class InputUser
     }
 
     /// <summary>The process loop's view: what happened between two rendered frames.</summary>
-    public InputFrame Process => Live.Frame(InputLoop.Process);
+    public InputFrame Process => Live?.Frame(InputLoop.Process);
 
     /// <summary>The physics loop's view: what happened between two physics steps.</summary>
-    public InputFrame Physics => Live.Frame(InputLoop.Physics);
+    public InputFrame Physics => Live?.Frame(InputLoop.Physics);
 
     // ------------------------------------------------------------------
     //  Events
@@ -207,11 +207,16 @@ public sealed partial class InputUser
     /// Calls <paramref name="callback"/> once for each of the given events the action raises, after each evaluation step,
     /// until the subscription is released, its scope ends or the user closes.
     /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="events"/> is <see cref="ActionEvents.None"/> or holds a bit that is no event.</exception>
+    /// <exception cref="ObjectDisposedException">The user is closing or closed.</exception>
     public ActionSubscription On(EnhancedInputAction action, ActionEvents events, Action<ActionEventArgs> callback)
     {
         ArgumentNullException.ThrowIfNull(action);
         ArgumentNullException.ThrowIfNull(callback);
-        return Changing().Bind(action, events, callback);
+        var runtime = Changing();
+        if (events == ActionEvents.None || (events & ~ActionEvents.All) != 0)
+            throw new ArgumentOutOfRangeException(nameof(events), events, "Not a set of action events (Started, Ongoing, Triggered, Completed, Canceled).");
+        return runtime.Bind(action, events, callback);
     }
 
     /// <summary>Calls <paramref name="callback"/> each time the action triggers.</summary>
@@ -266,12 +271,15 @@ public sealed partial class InputUser
 
     /// <summary>
     /// Gives the user an event, as if its route had delivered it (the only intake of a <see cref="InputRoute.Manual"/>
-    /// route). True when a running capture took it. What it holds is the game's: the host's stuck-input check
-    /// (<see cref="EnhancedInput.ReleaseStuckInput"/>) never lets it go, so feed the release too.
+    /// route). True when a running capture took it; false for no event. What it holds is the game's: the host's
+    /// stuck-input check (<see cref="EnhancedInput.ReleaseStuckInput"/>) never lets it go, so feed the release too.
     /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="stage"/> is not an <see cref="IntakeStage"/>.</exception>
+    /// <exception cref="ObjectDisposedException">The user is closing or closed.</exception>
     public bool Feed(InputEvent @event, IntakeStage stage = IntakeStage.Direct)
     {
         var runtime = Changing();
+        if (!Enum.IsDefined(stage)) throw new ArgumentOutOfRangeException(nameof(stage), stage, "Not an intake stage (Direct, Early or Unhandled).");
         if (@event == null) return false;
         var raw = runtime.Raw;
         bool was = raw.WritingFed;
@@ -285,26 +293,27 @@ public sealed partial class InputUser
     /// action's own still apply). Injected from a callback, it applies from the next tick. Values given from code must be
     /// finite numbers.
     /// </summary>
-    /// <exception cref="ArgumentException">A number of the value is NaN or an infinity: nothing is injected.</exception>
+    /// <exception cref="ArgumentException">A number of the value is NaN or an infinity, or plain numbers (any overload but
+    /// this one) were given to a pose, ray, touch or pen action: nothing is injected.</exception>
     public void Inject(EnhancedInputAction action, ActionValue value) => Injecting(action).InjectInput(action, value);
 
     /// <inheritdoc cref="Inject(EnhancedInputAction, ActionValue)"/>
-    public void Inject(EnhancedInputAction action, bool value) => Injecting(action).InjectInput(action, value);
+    public void Inject(EnhancedInputAction action, bool value) => InjectingNumbers(action).InjectInput(action, value);
 
     /// <inheritdoc cref="Inject(EnhancedInputAction, ActionValue)"/>
-    public void Inject(EnhancedInputAction action, float value) => Injecting(action).InjectInput(action, value);
+    public void Inject(EnhancedInputAction action, float value) => InjectingNumbers(action).InjectInput(action, value);
 
     /// <inheritdoc cref="Inject(EnhancedInputAction, ActionValue)"/>
-    public void Inject(EnhancedInputAction action, Vector2 value) => Injecting(action).InjectInput(action, value);
+    public void Inject(EnhancedInputAction action, Vector2 value) => InjectingNumbers(action).InjectInput(action, value);
 
     /// <inheritdoc cref="Inject(EnhancedInputAction, ActionValue)"/>
-    public void Inject(EnhancedInputAction action, Vector3 value) => Injecting(action).InjectInput(action, value);
+    public void Inject(EnhancedInputAction action, Vector3 value) => InjectingNumbers(action).InjectInput(action, value);
 
     /// <inheritdoc cref="Inject(EnhancedInputAction, ActionValue)"/>
-    public void Inject(EnhancedInputAction action, Vector4 value) => Injecting(action).InjectInput(action, value);
+    public void Inject(EnhancedInputAction action, Vector4 value) => InjectingNumbers(action).InjectInput(action, value);
 
     /// <inheritdoc cref="Inject(EnhancedInputAction, ActionValue)"/>
-    public void Inject(EnhancedInputAction action, Quaternion value) => Injecting(action).InjectInput(action, value);
+    public void Inject(EnhancedInputAction action, Quaternion value) => InjectingNumbers(action).InjectInput(action, value);
 
     // The shared continuous slot: one per action, which StopInjecting ends for everyone. Internal since alpha 6: replays and
     // tests use it; games own their continuous input through BeginInjection handles.
@@ -383,6 +392,16 @@ public sealed partial class InputUser
         return Changing();
     }
 
+    // Plain numbers make no pose, ray, touch or pen sample: refused, as BeginInjection and GDScript's inject refuse them.
+    [IgnoreMember]
+    private InputPlayer InjectingNumbers(EnhancedInputAction action)
+    {
+        var runtime = Injecting(action);
+        if (action.ValueKind != ActionValueKind.Enum && ValueFields.IsStructured(action.ValueKind))
+            throw new ArgumentException($"{action} is a {action.ValueKind} action: plain numbers cannot make a {action.ValueKind} sample; give a whole ActionValue.", nameof(action));
+        return runtime;
+    }
+
     /// <summary>Sets a named virtual control (an on-screen stick, a test), held until changed or canceled.</summary>
     /// <exception cref="ArgumentException">A number of the value is NaN or an infinity: the control is left as it was.</exception>
     public void SetVirtualControl(string name, Vector4 value) => Changing().SetVirtualControl(name, value);
@@ -413,7 +432,9 @@ public sealed partial class InputUser
     /// Cuts a virtual control off: what it held ends canceled with <paramref name="reason"/>, never released. Every handle
     /// holding it (<see cref="HoldVirtualControl(string, Vector4)"/>) ends too; to let one go, cancel its handle.
     /// </summary>
-    public void CancelVirtualControl(string name, InputEndReason reason = InputEndReason.Cleared) => Changing().CancelVirtualControl(name, reason);
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="reason"/> is not an <see cref="InputEndReason"/>.</exception>
+    /// <exception cref="ObjectDisposedException">The user is closing or closed.</exception>
+    public void CancelVirtualControl(string name, InputEndReason reason = InputEndReason.Cleared) => Changing().CancelVirtualControl(name, Defined(reason));
 
     /// <summary>
     /// Holds a named virtual control at <paramref name="value"/> through the returned handle, until it is released or
@@ -437,7 +458,14 @@ public sealed partial class InputUser
     public VirtualControlHandle HoldVirtualControl(string name, Quaternion value) => HoldVirtualControl(name, Lanes.Of(value));
 
     /// <summary>Cuts off everything the user holds (raw input, injections, virtual controls): actions end canceled with <paramref name="reason"/>.</summary>
-    public void ClearInput(InputEndReason reason = InputEndReason.Cleared) => Changing().ClearRawInput(reason);
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="reason"/> is not an <see cref="InputEndReason"/>.</exception>
+    /// <exception cref="ObjectDisposedException">The user is closing or closed.</exception>
+    public void ClearInput(InputEndReason reason = InputEndReason.Cleared) => Changing().ClearRawInput(Defined(reason));
+
+    [IgnoreMember]
+
+    private static InputEndReason Defined(InputEndReason reason)
+        => Enum.IsDefined(reason) ? reason : throw new ArgumentOutOfRangeException(nameof(reason), reason, "Not an end reason.");
 
     /// <summary>
     /// Turns one action off or on without touching contexts. A disabled action receives no input: held input ends

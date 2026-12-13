@@ -597,8 +597,10 @@ public partial class InputUIAdapter : Node
     /// layout decide which control). With nothing focused yet, focuses the root's first focusable control. False when
     /// focus did not move.
     /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="side"/> is not a <see cref="Side"/>.</exception>
     public bool MoveFocus(Side side)
     {
+        if (!Enum.IsDefined(side)) throw new ArgumentOutOfRangeException(nameof(side), side, "Not a Side.");
         if (_root == null || !IsInstanceValid(_root)) return false;
         var from = Focused;
         var to = from == null ? FirstFocusable(_root) : NextFocusable(from, side);

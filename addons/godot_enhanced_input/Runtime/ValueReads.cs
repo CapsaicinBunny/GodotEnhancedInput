@@ -239,9 +239,14 @@ internal static class ScriptValues
     public static Godot.Collections.Dictionary ValueData(in ActionValue value)
     {
         var data = Common(value);
-        data["kind"] = value.Kind.ToString();
+        data["kind"] = (int)value.Kind;
+        data["phase"] = (int)value.Phase;
         data["value"] = value.Raw;
         data["lanes"] = new Godot.Collections.Array { value.Raw, value.Lane1, value.Lane2, value.Lane3 };
+        data["magnitude"] = value.Magnitude;
+        data["strength"] = value.Strength;
+        data["sequence"] = (long)value.Sample.Sequence;
+        data["source_id"] = value.Sample.SourceId;
         return data;
     }
 
@@ -263,7 +268,7 @@ internal static class ScriptValues
         data["linear_velocity"] = pose.LinearVelocity;
         data["angular_velocity"] = pose.AngularVelocity;
         data["tracking"] = (int)pose.Tracking;
-        data["state"] = pose.State.ToString();
+        data["state"] = (int)pose.State;
         data["transform"] = pose.Transform;
         return data;
     }
@@ -288,6 +293,7 @@ internal static class ScriptValues
         data["origin"] = ray.Origin;
         data["direction"] = ray.Direction;
         data["has_origin"] = ray.HasOrigin;
+        data["has_direction"] = ray.HasDirection;
         return data;
     }
 
@@ -301,7 +307,8 @@ internal static class ScriptValues
         data["velocity"] = touch.Velocity;
         data["velocity_valid"] = touch.VelocityValid;
         data["pressure"] = touch.Pressure;
-        data["phase"] = touch.Phase.ToString();
+        data["phase"] = (int)touch.Phase;
+        data["is_down"] = touch.IsDown;
         return data;
     }
 
@@ -363,16 +370,19 @@ internal static class ScriptValues
     {
         var log = new Godot.Collections.Array();
         foreach (var record in s.EventLog)
-            log.Add(new Godot.Collections.Dictionary
+        {
+            var entry = new Godot.Collections.Dictionary
             {
-                ["event"] = record.Event.ToString(), ["time"] = record.Time, ["end_reason"] = record.EndReason?.ToString() ?? string.Empty,
-                ["binding"] = record.Provenance.Binding, ["device"] = record.Provenance.Device, ["device_id"] = record.Provenance.DeviceId,
-            });
-        return new Godot.Collections.Dictionary
+                ["event"] = (int)record.Event, ["time"] = record.Time,
+                ["end_reason"] = record.EndReason is { } reason ? (int)reason : default(Variant),
+            };
+            log.Add(Provenance(entry, record.Provenance));
+        }
+        var data = new Godot.Collections.Dictionary
         {
             ["action"] = s.Action,
-            ["phase"] = s.Phase.ToString(),
-            ["previous_phase"] = s.PreviousPhase.ToString(),
+            ["phase"] = (int)s.Phase,
+            ["previous_phase"] = (int)s.PreviousPhase,
             ["value"] = ValueData(s.Value),
             ["is_input_down"] = s.IsInputDown,
             ["input_edges"] = (int)s.InputEdges,
@@ -386,18 +396,43 @@ internal static class ScriptValues
             ["canceled_count"] = s.CanceledCount,
             ["dropped_event_count"] = s.DroppedEventCount,
             ["event_log_truncated"] = s.EventLogTruncated,
-            ["end_reason"] = s.EndReason.ToString(),
+            ["end_reason"] = (int)s.EndReason,
             ["elapsed_seconds"] = s.ElapsedSeconds,
             ["triggered_seconds"] = s.TriggeredSeconds,
             ["last_triggered_time"] = s.LastTriggeredTime,
             ["activation_count"] = (long)s.ActivationCount,
-            ["binding"] = s.Provenance.Binding,
-            ["context"] = s.Provenance.Context,
-            ["device"] = s.Provenance.Device,
-            ["device_id"] = s.Provenance.DeviceId,
             ["is_tracked"] = s.IsTracked,
+            ["explicit_owner"] = OwnerData(s.ExplicitOwner),
         };
+        return Provenance(data, s.Provenance);
     }
+
+    /// <summary>An explicit owner: <c>kind</c> (an <see cref="ExplicitOwnerKind"/>), <c>context</c> and <c>binding_id</c>.</summary>
+    public static Godot.Collections.Dictionary OwnerData(in ExplicitOwner owner) => new()
+    {
+        ["kind"] = (int)owner.Kind, ["context"] = owner.Binding.Context, ["binding_id"] = owner.Binding.BindingId ?? string.Empty,
+    };
+
+    /// <summary>
+    /// Where input came from, into <paramref name="data"/>: <c>binding</c>, <c>context</c>, <c>binding_id</c> (the
+    /// address), <c>source</c> (<see cref="SourceData"/>), <c>device</c>, <c>device_id</c> and <c>pass_through</c>.
+    /// </summary>
+    public static Godot.Collections.Dictionary Provenance(Godot.Collections.Dictionary data, in InputProvenance p)
+    {
+        data["binding"] = p.Binding;
+        data["context"] = p.Context;
+        data["binding_id"] = p.Address.BindingId ?? string.Empty;
+        data["source"] = SourceData(p.Source);
+        data["device"] = p.Device;
+        data["device_id"] = p.DeviceId;
+        data["pass_through"] = p.PassThrough;
+        return data;
+    }
+
+    /// <summary>A raw channel: <c>kind</c> (a <see cref="RawKind"/>), <c>code</c>, <c>device</c> and <c>name</c>; null when unknown.</summary>
+    public static Variant SourceData(SourceKey? source) => source is { } s
+        ? new Godot.Collections.Dictionary { ["kind"] = (int)s.Kind, ["code"] = s.Code, ["device"] = s.Device, ["name"] = s.Name ?? string.Empty }
+        : default(Variant);
 
     /// <summary>One trigger's progress, as GDScript reads it.</summary>
     public static Godot.Collections.Dictionary ProgressData(in TriggerProgress p) => new()
@@ -405,7 +440,7 @@ internal static class ScriptValues
         ["trigger"] = p.Trigger,
         ["binding"] = p.Binding,
         ["context"] = p.Context,
-        ["phase"] = p.Phase.ToString(),
+        ["phase"] = (int)p.Phase,
         ["elapsed"] = p.Elapsed,
         ["duration"] = p.Duration,
         ["remaining"] = p.Remaining,
@@ -414,19 +449,26 @@ internal static class ScriptValues
         ["target"] = p.Target,
     };
 
-    /// <summary>One dispatched event, as a GDScript callback gets it.</summary>
+    /// <summary>
+    /// One dispatched event, as a GDScript callback gets it: every field of <see cref="ActionEventArgs"/>, enums as their
+    /// numbers (<c>end_reason</c> null but for a completion or a cancel), the binding's address as <c>context</c> and
+    /// <c>binding_id</c>.
+    /// </summary>
     public static Godot.Collections.Dictionary EventData(in ActionEventArgs e) => new()
     {
         ["user"] = e.User,
         ["action"] = e.Action,
-        ["event"] = e.Event.ToString(),
-        ["phase"] = e.Phase.ToString(),
+        ["event"] = (int)e.Event,
+        ["phase"] = (int)e.Phase,
         ["value"] = ValueData(e.Value),
         ["elapsed_seconds"] = e.ElapsedSeconds,
         ["triggered_seconds"] = e.TriggeredSeconds,
-        ["end_reason"] = e.EndReason?.ToString() ?? string.Empty,
+        ["end_reason"] = e.EndReason is { } reason ? (int)reason : default(Variant),
         ["timestamp"] = e.Timestamp,
         ["binding"] = e.Binding,
+        ["context"] = e.BindingAddress.Context,
+        ["binding_id"] = e.BindingAddress.BindingId ?? string.Empty,
+        ["source"] = SourceData(e.Source),
         ["device"] = e.Device,
     };
 }

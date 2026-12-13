@@ -300,7 +300,7 @@ public sealed class TriggerProgressTests
         var d = all[0].AsGodotDictionary();
         d["trigger"].AsGodotObject().Should().BeSameAs(hold);
         d["binding"].AsGodotObject().Should().BeSameAs(s.Binding);
-        d["phase"].AsString().Should().Be("Ongoing");
+        d["phase"].AsInt32().Should().Be((int)TriggerPhase.Ongoing);
         d["duration"].AsDouble().Should().BeApproximately(0.5, 1e-6);
         d["fraction"].AsDouble().Should().BeApproximately(0.5, 2 * Tolerance);
         foreach (var key in new[] { "context", "elapsed", "remaining", "count", "target" }) d.ContainsKey(key).Should().BeTrue();

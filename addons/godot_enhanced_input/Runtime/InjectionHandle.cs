@@ -102,7 +102,12 @@ public sealed partial class InjectionHandle : RefCounted
     /// Stops injecting (once), cut off: when nothing else holds the action, it ends canceled with
     /// <paramref name="reason"/>, so release-based triggers do not fire.
     /// </summary>
-    public void Cancel(InputEndReason reason = InputEndReason.Cleared) => Live.End(reason);
+    /// <exception cref="ArgumentOutOfRangeException">The reason is not a defined <see cref="InputEndReason"/>.</exception>
+    public void Cancel(InputEndReason reason = InputEndReason.Cleared)
+    {
+        if (!Enum.IsDefined(reason)) throw new ArgumentOutOfRangeException(nameof(reason), reason, "Not an InputEndReason.");
+        Live.End(reason);
+    }
 
     // Never throws.
     internal void End(InputEndReason? cut)

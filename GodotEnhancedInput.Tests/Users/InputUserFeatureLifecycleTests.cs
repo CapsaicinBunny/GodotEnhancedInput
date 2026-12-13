@@ -120,7 +120,7 @@ public sealed class InputUserFeatureLifecycleTests
         => type.GetEvents(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).Where(e => !IsSignalEvent(e));
 
     private static bool LoadsAProfile(MethodInfo m)
-        => m.DeclaringType == typeof(InputUserProfiles) && m.Name is "load" or "load_named" or "apply_preset";
+        => m.DeclaringType == typeof(InputUserProfiles) && m.Name is "load" or "load_named" or "apply_preset" or "set_current_json";
 
     private static string Snake(string name) => string.Concat(name.Select((c, i) => char.IsUpper(c) ? (i > 0 ? "_" : "") + char.ToLowerInvariant(c) : c.ToString()));
 

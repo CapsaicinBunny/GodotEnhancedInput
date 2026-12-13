@@ -885,10 +885,12 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public bool ResetInputOnFocusLoss { get; set; }
   public bool ResolveJoypadReconnect(GodotEnhancedInput.InputDeviceInfo device, GodotEnhancedInput.InputUser user)
   public bool StopHapticsWhenInactive { get; set; }
+  public bool add_backend(string kind)
   public bool feed_event(Godot.InputEvent event)
   public bool is_joypad_reconnect_correctable(GodotEnhancedInput.InputDeviceInfo device)
   public bool is_joypad_reconnect_pending(GodotEnhancedInput.InputDeviceInfo device)
   public bool publish_frames(GodotEnhancedInput.InputLoop loop)
+  public bool remove_backend(string kind)
   public bool reset_all_input(Godot.Variant reason)
   public bool resolve_joypad_reconnect(GodotEnhancedInput.InputDeviceInfo device, GodotEnhancedInput.InputUser user)
   public bool transfer_device(GodotEnhancedInput.InputDeviceInfo device, GodotEnhancedInput.InputUser user)
@@ -906,6 +908,7 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public override void _Process(double delta)
   public override void _UnhandledInput(Godot.InputEvent event)
   public static GodotEnhancedInput.EnhancedInput Instance { get; }
+  public string[] get_backends()
   public void AddBackend(GodotEnhancedInput.InputBackend backend)
   public void PublishFrames(GodotEnhancedInput.InputLoop loop)
   public void RemoveBackend(GodotEnhancedInput.InputBackend backend)
@@ -2219,6 +2222,7 @@ delegate GodotEnhancedInput.InputUserControlSchemes.ControlSchemeChangedEventHan
 sealed class GodotEnhancedInput.InputUserHaptics : Godot.RefCounted
   public .ctor()
   public Godot.Collections.Array<GodotEnhancedInput.HapticHandle> get_playing()
+  public Godot.GodotObject get_output()
   public GodotEnhancedInput.ActionSubscription Bind(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.ActionEvents events, GodotEnhancedInput.HapticEffect effect, float strength = 1f)
   public GodotEnhancedInput.ActionSubscription bind(Godot.Variant action, Godot.Variant events, GodotEnhancedInput.HapticEffect effect, float strength)
   public GodotEnhancedInput.HapticHandle Play(GodotEnhancedInput.HapticEffect effect, float strength = 1f, bool loop = false)
@@ -2246,6 +2250,7 @@ sealed class GodotEnhancedInput.InputUserHaptics : Godot.RefCounted
   public bool set_force_feedback_strength_setting(string name)
   public bool set_light(Godot.Color color)
   public bool set_light_on(GodotEnhancedInput.InputDeviceInfo device, Godot.Color color)
+  public bool set_output(Godot.GodotObject output)
   public bool set_refresh_seconds(float seconds)
   public bool set_trigger_resistance(int side, Godot.Variant resistance)
   public bool set_trigger_resistance_on(GodotEnhancedInput.InputDeviceInfo device, int side, Godot.Variant resistance)
@@ -2388,9 +2393,11 @@ sealed class GodotEnhancedInput.InputUserProfiles : Godot.RefCounted
   public int load_named(string name)
   public int save(string path)
   public int save_as(string name)
+  public int set_current_json(string json)
   public string DefaultPath { get; }
   public string Folder { get; }
   public string Id { get; }
+  public string get_current_json()
   public string get_default_path()
   public string get_folder()
   public string get_id()
@@ -2399,11 +2406,11 @@ sealed class GodotEnhancedInput.InputUserProfiles : Godot.RefCounted
   public string[] list()
 sealed class GodotEnhancedInput.InputUserPrompts : Godot.RefCounted
   public .ctor()
-  public Godot.Collections.Array<Godot.Collections.Dictionary> list(Godot.Variant action, int kind)
-  public Godot.Collections.Array<Godot.Collections.Dictionary> list_for(Godot.Variant action, int kind, int style)
+  public Godot.Collections.Array<Godot.Collections.Dictionary> list(Godot.Variant action, Godot.Variant kind)
+  public Godot.Collections.Array<Godot.Collections.Dictionary> list_for(Godot.Variant action, Godot.Variant kind, Godot.Variant style)
   public Godot.Texture2D Icon(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.DeviceKind? kind = null)
   public Godot.Texture2D icon(Godot.Variant action)
-  public Godot.Texture2D icon_for(Godot.Variant action, int kind)
+  public Godot.Texture2D icon_for(Godot.Variant action, Godot.Variant kind)
   public Godot.Variant get_joypad_style_override()
   public GodotEnhancedInput.DeviceKind LastDeviceKind { get; }
   public GodotEnhancedInput.DeviceKind get_last_device_kind()
@@ -2435,9 +2442,9 @@ sealed class GodotEnhancedInput.InputUserPrompts : Godot.RefCounted
   public string BBCode(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.DeviceKind? kind = null, string separator = " / ", int height = 0)
   public string Text(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.DeviceKind? kind = null, string separator = " / ")
   public string bbcode(Godot.Variant action, int height)
-  public string bbcode_for(Godot.Variant action, int kind, string separator, int height)
+  public string bbcode_for(Godot.Variant action, Godot.Variant kind, string separator, int height)
   public string text(Godot.Variant action)
-  public string text_for(Godot.Variant action, int kind, string separator)
+  public string text_for(Godot.Variant action, Godot.Variant kind, string separator)
   public ulong Version { get; }
   public void Refresh()
 delegate GodotEnhancedInput.InputUserPrompts.ChangedEventHandler() -> void
@@ -2770,6 +2777,7 @@ class GodotEnhancedInput.PredicateCondition : GodotEnhancedInput.InputCondition
   public Godot.Callable Callable { get; set; }
   public System.Func<GodotEnhancedInput.ConditionContext, bool> Evaluator { get; set; }
   public bool MayReadActions { get; set; }
+  public bool set_callable(Godot.Variant callable)
   public override bool Evaluate(in GodotEnhancedInput.ConditionContext context)
   public override bool ReadsOtherActions { get; }
   public override string Describe()
@@ -2877,6 +2885,7 @@ enum GodotEnhancedInput.ReadStatus : int
   NotSupported = 5
 sealed class GodotEnhancedInput.RebindCapture : Godot.RefCounted
   public .ctor()
+  public Godot.Collections.Dictionary get_result()
   public GodotEnhancedInput.InputSource Source { get; }
   public GodotEnhancedInput.InputSource get_source()
   public GodotEnhancedInput.RebindCaptureStatus Status { get; }
@@ -3351,14 +3360,18 @@ class GodotEnhancedInput.TouchLayout : Godot.Resource
   public string ToJson()
 class GodotEnhancedInput.TouchLayoutRoot : Godot.Control
   public .ctor()
+  public Godot.Collections.Array<GodotEnhancedInput.TouchControl> controls()
   public GodotEnhancedInput.TouchLayout Capture()
   public GodotEnhancedInput.TouchLayout Layout { get; set; }
+  public GodotEnhancedInput.TouchLayout capture()
   public System.Collections.Generic.List<GodotEnhancedInput.TouchControl> Controls()
   public bool EditMode { get; set; }
   public bool HandleEditEvent(Godot.InputEvent event)
+  public bool handle_edit_event(Godot.InputEvent event)
   public override void _Input(Godot.InputEvent event)
   public override void _Ready()
   public void Apply()
+  public void apply()
 class GodotEnhancedInput.TouchZone : GodotEnhancedInput.TouchControl
   protected override System.Collections.Generic.IEnumerable<string> WrittenControls { get; }
   protected override bool OnPointerDown(int pointer, Godot.Vector2 localPosition)

@@ -265,7 +265,7 @@ public sealed class GdscriptUserParityTests
             var user = host.CreateUser(InputRoute.Manual());
             user.PushContext(Make.Context("game", Make.Bind(jump, Key.Space)));
             var result = Script().Call("feeds", user, Rig.KeyEvent(Key.Space, true)).AsGodotDictionary();
-            IsTrue(result, "direct");
+            IsFalse(result, "direct");   // C#'s answer: no rebinding capture took it (the event is still fed, below)
             IsFalse(result, "bad_stage");
             IsFalse(result, "negative_stage");
             IsFalse(result, "no_event");
@@ -362,7 +362,7 @@ public sealed class GdscriptUserParityTests
 
             var injection = Assert.IsType<InjectionHandle>(result["injection"].AsGodotObject());
             var value = result["injection_value"].AsGodotDictionary();
-            Assert.Equal(injection.Value.Kind.ToString(), value["kind"].AsString());
+            Assert.Equal((int)injection.Value.Kind, value["kind"].AsInt32());
             Assert.Equal(injection.Value.Raw, value["value"].AsVector4());
             Assert.Equal(injection.Value.IsPresent, value["present"].AsBool());
             Assert.Equal(new Vector4(1, 0, 0, 0), value["value"].AsVector4());

@@ -161,8 +161,10 @@ public partial class EnhancedInput : Node
     public void ResetAllInput() => ResetAllInput(InputEndReason.Cleared);
 
     /// <summary>Cuts off all held input of every user for a reason (release triggers do not fire).</summary>
+    /// <exception cref="System.ArgumentOutOfRangeException">Not an <see cref="InputEndReason"/>.</exception>
     public void ResetAllInput(InputEndReason reason)
     {
+        if (!System.Enum.IsDefined(reason)) throw new System.ArgumentOutOfRangeException(nameof(reason), reason, "Not an InputEndReason.");
         foreach (var runtime in UserRuntimes()) runtime.ClearRawInput(reason);
     }
 

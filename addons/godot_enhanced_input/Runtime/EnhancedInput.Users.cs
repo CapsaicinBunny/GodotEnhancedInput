@@ -392,15 +392,19 @@ public partial class EnhancedInput
         return null;
     }
 
-    /// <summary>The devices of a GDScript array; anything else in it is an <see cref="ArgumentException"/>.</summary>
+    /// <summary>
+    /// The devices of a GDScript array; anything else in it is an <see cref="ArgumentException"/>, a null element too
+    /// unless <paramref name="allowNull"/> (where the C# method takes a null device, as <see cref="InputRoute.WithoutDevices"/> does).
+    /// </summary>
     [IgnoreMember]
-    internal static InputDeviceInfo[] DevicesOf(Godot.Collections.Array array)
+    internal static InputDeviceInfo[] DevicesOf(Godot.Collections.Array array, bool allowNull = false)
     {
         if (array == null) throw new ArgumentException("Expected an array of InputDeviceInfo, got null.");
         var devices = new InputDeviceInfo[array.Count];
         for (int i = 0; i < devices.Length; i++)
         {
             var element = array[i];
+            if (allowNull && element.VariantType == Variant.Type.Nil) continue;
             devices[i] = (element.VariantType == Variant.Type.Object ? element.AsGodotObject() as InputDeviceInfo : null)
                          ?? throw new ArgumentException($"Element {i} is not an InputDeviceInfo.");
         }

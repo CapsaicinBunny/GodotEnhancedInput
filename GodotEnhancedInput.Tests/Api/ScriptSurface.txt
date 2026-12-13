@@ -61,11 +61,13 @@ EnhancedInput._Notification() public
 EnhancedInput._PhysicsProcess() public
 EnhancedInput._Process() public
 EnhancedInput._UnhandledInput() public
+EnhancedInput.add_backend() script
 EnhancedInput.create_user() script
 EnhancedInput.describe_state() script
 EnhancedInput.device_route() script
 EnhancedInput.feed_event() script
 EnhancedInput.find_action() script
+EnhancedInput.get_backends() script
 EnhancedInput.get_custom_device() script
 EnhancedInput.get_device() script
 EnhancedInput.get_device_users() script
@@ -80,6 +82,7 @@ EnhancedInput.is_joypad_reconnect_pending() script
 EnhancedInput.manual_route() script
 EnhancedInput.notify_joypad_connection() script
 EnhancedInput.publish_frames() script
+EnhancedInput.remove_backend() script
 EnhancedInput.reset_all_input() script
 EnhancedInput.resolve_joypad_reconnect() script
 EnhancedInput.set_device_control() script
@@ -649,6 +652,7 @@ InputUserDiagnostics.ReentrantTicksIgnored public read-only
 InputUserDiagnostics.TickCount public read-only
 InputUserDiagnostics.User public read-only
 InputUserDiagnostics.describe_state() script
+InputUserDiagnostics.get_hardware_monitor_text() script
 InputUserDiagnostics.get_input_time() script
 InputUserDiagnostics.get_last_delta() script
 InputUserDiagnostics.get_last_tick_steps() script
@@ -677,6 +681,7 @@ InputUserHaptics.VibrateHandheld() public
 InputUserHaptics.VibrationStrengthSetting public read-write
 InputUserHaptics.bind() script
 InputUserHaptics.get_force_feedback_strength_setting() script
+InputUserHaptics.get_output() script
 InputUserHaptics.get_playing() script
 InputUserHaptics.get_refresh_seconds() script
 InputUserHaptics.get_user() script
@@ -690,6 +695,7 @@ InputUserHaptics.set_force_feedback_on() script
 InputUserHaptics.set_force_feedback_strength_setting() script
 InputUserHaptics.set_light() script
 InputUserHaptics.set_light_on() script
+InputUserHaptics.set_output() script
 InputUserHaptics.set_refresh_seconds() script
 InputUserHaptics.set_trigger_resistance() script
 InputUserHaptics.set_trigger_resistance_on() script
@@ -763,6 +769,7 @@ InputUserProfiles.SaveAs() public
 InputUserProfiles.User public read-only
 InputUserProfiles.apply_preset() script
 InputUserProfiles.delete() script
+InputUserProfiles.get_current_json() script
 InputUserProfiles.get_default_path() script
 InputUserProfiles.get_folder() script
 InputUserProfiles.get_id() script
@@ -776,6 +783,7 @@ InputUserProfiles.load() script
 InputUserProfiles.load_named() script
 InputUserProfiles.save() script
 InputUserProfiles.save_as() script
+InputUserProfiles.set_current_json() script
 InputUserPrompts.Changed signal
 InputUserPrompts.CurrentDevice public read-only
 InputUserPrompts.IconSet public read-write
@@ -909,6 +917,14 @@ InputUserView.set_fov_override() script
 InputUserView.set_pointer_viewport() script
 InputUserView.set_screen_dpi_override() script
 InputUserView.set_viewport_size_override() script
+PredicateCondition.Callable public read-write
+PredicateCondition.Describe() public
+PredicateCondition.Evaluate() public
+PredicateCondition.Label public read-write
+PredicateCondition.MayReadActions public read-write
+PredicateCondition.ReadsOtherActions public read-only
+PredicateCondition.ToString() public
+PredicateCondition.set_callable() script
 RebindCapture.Cancel() public
 RebindCapture.Canceled signal
 RebindCapture.Completed signal
@@ -926,6 +942,7 @@ RebindCapture.get_elapsed() script
 RebindCapture.get_id() script
 RebindCapture.get_part() script
 RebindCapture.get_remaining() script
+RebindCapture.get_result() script
 RebindCapture.get_source() script
 RebindCapture.get_status() script
 RebindCapture.get_timeout_seconds() script
@@ -977,6 +994,17 @@ TouchControl.release_all() script
 TouchControl.set_editing() script
 TouchControl.set_safe_area_override() script
 TouchControl.set_user() script
+TouchLayoutRoot.Apply() public
+TouchLayoutRoot.Capture() public
+TouchLayoutRoot.EditMode public read-write
+TouchLayoutRoot.HandleEditEvent() public
+TouchLayoutRoot.Layout public read-write
+TouchLayoutRoot._Input() public
+TouchLayoutRoot._Ready() public
+TouchLayoutRoot.apply() script
+TouchLayoutRoot.capture() script
+TouchLayoutRoot.controls() script
+TouchLayoutRoot.handle_edit_event() script
 TouchZone.AcceptMouse public read-write
 TouchZone.ControlName public read-write
 TouchZone.Editing public read-write

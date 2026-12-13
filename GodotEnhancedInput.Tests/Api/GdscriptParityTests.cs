@@ -134,7 +134,8 @@ public sealed class GdscriptParityTests
         typeof(InputFrameSnapshot), typeof(InputTester), typeof(ContextHandle), typeof(InputScope), typeof(ActionSubscription), typeof(InjectionHandle), typeof(VirtualControlHandle), typeof(HapticHandle), typeof(RebindCapture),
         typeof(InputUserLayouts), typeof(InputUserPrompts), typeof(InputUserControlSchemes), typeof(InputUserSettings), typeof(InputUserView), typeof(InputUserSensors),
         typeof(InputUserRebinding), typeof(InputRebindSession), typeof(InputUserProfiles), typeof(InputUserOwnership), typeof(InputUserHaptics),
-        typeof(InputUserRecording), typeof(InputUserDiagnostics), typeof(InputUserNode), typeof(InputJoinAdapter), typeof(InputUIAdapter), typeof(EnhancedInputContextNode), typeof(TouchControl), typeof(InputDebugOverlay),
+        typeof(InputUserRecording), typeof(InputUserDiagnostics), typeof(InputUserNode), typeof(InputJoinAdapter), typeof(InputUIAdapter), typeof(EnhancedInputContextNode), typeof(TouchControl), typeof(TouchLayoutRoot), typeof(InputDebugOverlay),
+        typeof(PredicateCondition),
     };
 
     // Each object's snake_case methods are callable on a real instance: its class is a script Godot knows (a C# class
@@ -151,6 +152,7 @@ public sealed class GdscriptParityTests
         var overlay = new InputDebugOverlay();
         var uiAdapter = new InputUIAdapter();
         var tester = new InputTester();
+        var touchRoot = new TouchLayoutRoot();
         try
         {
             var user = host.CreateUser(InputRoute.Manual());
@@ -163,7 +165,7 @@ public sealed class GdscriptParityTests
                 user.PushContext(Make.Context("game")), user.CreateScope(), user.On(jump, ActionEvents.Triggered, _ => { }),
                 user.BeginInjection(jump, true), user.HoldVirtualControl("touch", 1f), user.Haptics.Play(HapticEffect.Constant(1f, 1f, 1f)), new RebindCapture(),
                 user.Layouts, user.Prompts, user.ControlSchemes, user.Settings, user.View, user.Sensors, user.Rebinding, user.Rebinding.BeginSession(), user.Profiles, user.Ownership, user.Haptics, user.Recording, user.Diagnostics,
-                node, joining, uiAdapter, contextNode, button, overlay,
+                node, joining, uiAdapter, contextNode, button, touchRoot, overlay, new PredicateCondition(),
             };
             var reader = Reader();
             for (int i = 0; i < UserApiTypes.Length; i++)
@@ -178,7 +180,7 @@ public sealed class GdscriptParityTests
             foreach (var feature in new[] { "layouts", "prompts", "control_schemes", "settings", "view", "sensors", "rebinding", "profiles", "ownership", "haptics", "recording", "diagnostics" })
                 Assert.IsAssignableFrom<IUserFeature>(user.Get(feature).AsGodotObject());
         }
-        finally { host.Free(); node.Free(); joining.Free(); contextNode.Free(); button.Free(); overlay.Free(); uiAdapter.Free(); tester.Close(); }
+        finally { host.Free(); node.Free(); joining.Free(); contextNode.Free(); button.Free(); touchRoot.Free(); overlay.Free(); uiAdapter.Free(); tester.Close(); }
     }
 
     [Fact]

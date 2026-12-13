@@ -59,7 +59,8 @@ public partial class TouchLayoutRoot : Control
     }
 
     [IgnoreMember]
-    private Vector2 AreaSize => Size.X > 0 && Size.Y > 0 ? Size : GetViewportRect().Size;
+    // Its own size, else the viewport's; nothing out of the tree (no viewport to fill), so nothing is placed or captured.
+    private Vector2 AreaSize => Size.X > 0 && Size.Y > 0 ? Size : IsInsideTree() ? GetViewportRect().Size : Vector2.Zero;
 
     /// <summary>Places the controls named in the layout, scales them and sets their opacity.</summary>
     public void Apply()
@@ -68,7 +69,7 @@ public partial class TouchLayoutRoot : Control
         var area = AreaSize;
         foreach (var control in Controls())
         {
-            if (Layout.Rects.TryGetValue(control.Name, out var rect))
+            if (area.X > 0 && area.Y > 0 && Layout.Rects.TryGetValue(control.Name, out var rect))
             {
                 var size = rect.Size * area * Layout.Scale;
                 var center = (rect.Position + rect.Size * 0.5f) * area;

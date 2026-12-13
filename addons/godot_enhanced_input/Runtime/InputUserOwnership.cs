@@ -124,16 +124,18 @@ public sealed partial class InputUserOwnership : RefCounted, IUserFeature
         => _a.ChangeAction("clear", action, Clear);
 
     /// <summary>
-    /// GDScript: the selection as a Dictionary: kind ("none", "binding", "injection"), context and binding_id. Named
+    /// GDScript: the selection as a Dictionary: kind (a <c>GEI.ExplicitOwnerKind</c>), context (null unless a binding)
+    /// and binding_id ("" unless a binding); an empty Dictionary, with an error, for an unknown action. Named
     /// <c>get_owner</c>, not <c>get</c>: a script method named <c>get</c> hides Godot's own <c>Object.get</c> from typed code.
     /// </summary>
     [UserRead]
     public Godot.Collections.Dictionary get_owner(Variant action)
     {
-        var owner = _a.Action(action, "get_owner") is { } a ? Get(a) : default;
+        if (_a.Action(action, "get_owner") is not { } a) return new Godot.Collections.Dictionary();
+        var owner = Get(a);
         return new Godot.Collections.Dictionary
         {
-            ["kind"] = owner.Kind.ToString().ToLowerInvariant(), ["context"] = owner.Binding.Context, ["binding_id"] = owner.Binding.BindingId ?? string.Empty,
+            ["kind"] = (int)owner.Kind, ["context"] = owner.Binding.Context, ["binding_id"] = owner.Binding.BindingId ?? string.Empty,
         };
     }
 }

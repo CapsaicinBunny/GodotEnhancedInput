@@ -124,7 +124,7 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     [UserChange]
     public int save(string path) => (int)_a.Answer("save", () => Save(PathOrDefault(path)), Error.Unavailable);
 
-    /// <summary>GDScript: loads a profile ("" for the default path); a <see cref="ProfileLoadStatus"/> (1 loaded). 0 on a closed user.</summary>
+    /// <summary>GDScript: loads a profile ("" for the default path); a <c>GEI.ProfileLoadStatus</c> (LOADED when loaded). NONE on a closed user.</summary>
     [UserChange]
     public int load(string path) => (int)_a.Answer("load", () => Load(PathOrDefault(path)), ProfileLoadStatus.None);
 
@@ -132,11 +132,11 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     [UserRead]
     public string[] list() => new List<string>(List()).ToArray();
 
-    /// <summary>GDScript: saves under a name; the error code.</summary>
+    /// <summary>GDScript: saves under a name; Godot's error code (ERR_INVALID_PARAMETER for a name no profile can have). ERR_UNAVAILABLE on a closed user.</summary>
     [UserChange]
     public int save_as(string name) => (int)_a.Answer("save_as", () => SaveAs(name), Error.Unavailable);
 
-    /// <summary>GDScript: loads a named profile; a <see cref="ProfileLoadStatus"/> (1 loaded). 0 on a closed user.</summary>
+    /// <summary>GDScript: loads a named profile; a <c>GEI.ProfileLoadStatus</c> (LOADED when loaded). NONE on a closed user.</summary>
     [UserChange]
     public int load_named(string name) => (int)_a.Answer("load_named", () => LoadNamed(name), ProfileLoadStatus.None);
 
@@ -148,10 +148,10 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     [UserRead]
     public string[] get_presets() => new List<string>(GetPresets()).ToArray();
 
-    /// <summary>GDScript: applies a preset by name or path; a <see cref="ProfileLoadStatus"/>.</summary>
+    /// <summary>GDScript: applies a preset by name or path; a <c>GEI.ProfileLoadStatus</c> (MISSING when there is none, INVALID_NAME for "" or only white space, as in C#). NONE on a closed user.</summary>
     [UserChange]
     public int apply_preset(string name_or_path, bool replace)
-        => NamedLoad("apply_preset", name_or_path, "preset name or path", () => ApplyPreset(name_or_path, replace));
+        => (int)_a.Answer("apply_preset", () => ApplyPreset(name_or_path, replace), ProfileLoadStatus.None);
 
     // A load from a name or path the script must give: None on a closed user, InvalidName (with an error) for a blank
     // one ("" or only white space), as in C#.

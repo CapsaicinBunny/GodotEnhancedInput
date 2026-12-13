@@ -489,7 +489,7 @@ public readonly struct InputProvenance
         Context = context;
         Source = source;
         Device = device;
-        DeviceId = device?.Id ?? string.Empty;
+        _deviceId = device?.Id;
         _bindingId = binding?.Id;
         PassThrough = passThrough;
     }
@@ -515,7 +515,9 @@ public readonly struct InputProvenance
     public InputDeviceInfo Device { get; }
 
     /// <summary>The device's stable identity (<see cref="InputDeviceInfo.Id"/>) when the provenance was taken; empty when unknown.</summary>
-    public string DeviceId { get; }
+    public string DeviceId => _deviceId ?? string.Empty;
+
+    private readonly string _deviceId;
 
     /// <summary>The event is one binding's own input (pass-through): its value is that binding's.</summary>
     public bool PassThrough { get; }

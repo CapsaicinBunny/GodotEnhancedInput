@@ -245,18 +245,25 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
         return null;
     }
 
-    internal static Godot.Collections.Dictionary SlotData(RebindSlot s) => s == null ? null : new Godot.Collections.Dictionary
+    internal static Godot.Collections.Dictionary SlotData(RebindSlot s)
     {
-        ["id"] = s.Id, ["display_name"] = s.DisplayName ?? string.Empty, ["category"] = s.Category ?? string.Empty, ["action"] = s.Action,
-        ["default_source"] = s.DefaultSource, ["current_source"] = s.CurrentSource, ["is_overridden"] = s.IsOverridden,
-    };
+        if (s == null) return null;
+        var bindings = new Godot.Collections.Array();
+        foreach (var (context, binding) in s.Bindings)
+            bindings.Add(new Godot.Collections.Dictionary { ["context"] = context, ["binding"] = binding });
+        return new Godot.Collections.Dictionary
+        {
+            ["id"] = s.Id, ["display_name"] = s.DisplayName ?? string.Empty, ["category"] = s.Category ?? string.Empty, ["action"] = s.Action,
+            ["default_source"] = s.DefaultSource, ["current_source"] = s.CurrentSource, ["is_overridden"] = s.IsOverridden, ["bindings"] = bindings,
+        };
+    }
 
     private static Godot.Collections.Dictionary ConflictData(RebindConflict c) => new()
     {
-        ["context"] = c.Context, ["binding"] = c.Binding, ["source"] = c.Source, ["rebind_id"] = c.RebindId ?? string.Empty,
+        ["context"] = c.Context, ["binding"] = c.Binding, ["action"] = c.Action, ["source"] = c.Source, ["rebind_id"] = c.RebindId ?? string.Empty,
     };
 
-    private static Godot.Collections.Dictionary ResultData(RebindResult r)
+    internal static Godot.Collections.Dictionary ResultData(RebindResult r)
     {
         if (r == null) return null;
         var conflicts = new Godot.Collections.Array();
@@ -281,7 +288,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
         return _a.Answer("begin_session", () => BeginSession(close_with), null);
     }
 
-    /// <summary>GDScript: the slots, as Dictionaries (id, display_name, category, action, default_source, current_source, is_overridden).</summary>
+    /// <summary>GDScript: the slots, as Dictionaries (id, display_name, category, action, default_source, current_source, is_overridden, and bindings: an Array of {context, binding}).</summary>
     [UserRead]
     public Godot.Collections.Array<Godot.Collections.Dictionary> get_slots()
     {
@@ -294,14 +301,15 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     [UserRead]
     public Godot.Collections.Dictionary get_slot(string id) => SlotData(GetSlot(id));
 
-    /// <summary>GDScript: the conflicts a source would have in a slot (<paramref name="scope"/>: 0 its contexts, 1 every known one).</summary>
+    /// <summary>GDScript: the conflicts a source would have in a slot, as Dictionaries (context, binding, action, source, rebind_id: "" for a fixed binding); <paramref name="scope"/> is a <c>GEI.ConflictScope</c>.</summary>
     [UserRead]
     public Godot.Collections.Array<Godot.Collections.Dictionary> find_conflicts(string id, Variant source, int scope)
     {
         _ = _a.Live;   // a disposed handle throws first, whatever the arguments
         var all = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        if (!Defined(0, scope, "find_conflicts")) return all;   // checked first, as in C#, whatever the source
         var s = Source(source, "find_conflicts", out bool ok);
-        if (!ok || s == null || !Defined(0, scope, "find_conflicts")) return all;
+        if (!ok || s == null) return all;
         foreach (var c in FindConflicts(id, s, (ConflictScope)scope)) all.Add(ConflictData(c));
         return all;
     }

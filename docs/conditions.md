@@ -51,7 +51,7 @@ The Graph tab uses the same builder for a step's **Only** and a macro's **Cancel
 | `ContextCondition` | A mapping context is active on the player, given as a resource or by id or name ("vehicle context active"). | `Context`, `ContextId` |
 | `SettingCondition` | A player setting is on (a flag) or compares with levels ("precision mode on"). | `Setting`, `Comparison`, `Level`, `UpperLevel` |
 | `RuleCondition` | A logic rule typed as an expression holds — see [rules](#rules). | `Rule` |
-| `PredicateCondition` | A C# function (`Evaluator`, `Func<ConditionContext, bool>`) or a GDScript `Callable` taking a `RuleScope` says so. Set in code. | `Evaluator`, `Callable`, `MayReadActions`, `Label` |
+| `PredicateCondition` | A C# function (`Evaluator`, `Func<ConditionContext, bool>`) or a GDScript callable taking a `RuleScope` (`set_callable(callable)`) says so. Set in code. | `Evaluator`, `Callable`, `MayReadActions`, `Label` |
 | `AllOfCondition` | Every condition in the list holds. An empty list never holds. | `Conditions` |
 | `AnyOfCondition` | At least one condition in the list holds. | `Conditions` |
 | `NotCondition` | Its condition does not hold. With nothing to invert, it never holds. | `Condition` |
@@ -114,8 +114,12 @@ var onlyWhenReady = PredicateCondition.Of(_ => IsOnFloor());
 ```gdscript
 const PredicateConditionScript = preload("res://addons/godot_enhanced_input/Conditions/PredicateCondition.cs")
 var only_when_ready := PredicateConditionScript.new()
-only_when_ready.Callable = func(_scope): return is_on_floor()
+only_when_ready.set_callable(func(_scope): return is_on_floor())
 ```
+
+From GDScript, set the callable with `set_callable(callable)` (any callable: a lambda or a method; `null` clears it).
+Assigning a lambda to the `Callable` property does nothing: a C# `Callable` cannot hold a GDScript lambda, so it is
+never called.
 
 ---
 

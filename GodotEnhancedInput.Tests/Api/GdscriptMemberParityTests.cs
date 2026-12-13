@@ -18,38 +18,55 @@ public sealed class GdscriptMemberParityTests
     {
         typeof(EnhancedInput), typeof(InputUser), typeof(InputFrame), typeof(InputFrameSnapshot), typeof(InputTester),
         typeof(ContextHandle), typeof(HapticHandle), typeof(InputScope), typeof(ActionSubscription), typeof(InjectionHandle), typeof(VirtualControlHandle),
-        typeof(InputRoute), typeof(InputDeviceInfo), typeof(InputRouteConflict),
-        typeof(InputUserLayouts), typeof(InputUserPrompts), typeof(InputUserControlSchemes), typeof(InputUserView), typeof(InputUserSensors),
-        typeof(InputUserRebinding), typeof(InputRebindSession), typeof(InputUserProfiles), typeof(InputUserOwnership),
+        typeof(InputRoute), typeof(InputDeviceInfo), typeof(InputRouteConflict), typeof(InputUserOptions),
+        typeof(InputUserLayouts), typeof(InputUserPrompts), typeof(InputUserControlSchemes), typeof(InputUserSettings), typeof(InputUserView), typeof(InputUserSensors),
+        typeof(InputUserRebinding), typeof(InputRebindSession), typeof(RebindCapture), typeof(InputUserProfiles), typeof(InputUserOwnership),
         typeof(InputUserHaptics), typeof(InputUserRecording), typeof(InputUserDiagnostics),
         typeof(InputUserNode), typeof(InputJoinAdapter), typeof(InputUIAdapter), typeof(EnhancedInputContextNode),
-        typeof(TouchControl), typeof(VirtualButton), typeof(VirtualJoystick), typeof(TouchZone), typeof(InputDebugOverlay),
+        typeof(TouchControl), typeof(VirtualButton), typeof(VirtualJoystick), typeof(TouchZone), typeof(TouchLayoutRoot), typeof(InputDebugOverlay),
     };
 
-    // A C# member whose GDScript form has another name than the rule gives.
-    private static readonly Dictionary<string, string[]> Renamed = new()
+    // The Gameplay-tier Godot classes a game can hold that are not in Types, each with why (every other one must be in
+    // Types). Resources are authored data: a script makes one with new() and sets its exported properties, and the
+    // runtime evaluates it; their C# methods are builders, factories and the pipeline's own evaluation.
+    private static readonly Dictionary<Type, string> NotInTypes = new()
     {
-        ["InputUserLayouts.Set"] = new[] { "set_layout" },          // a script method named set hides Object.set
-        ["InputUserLayouts.TrySet"] = new[] { "set_layout" },       // set_layout answers false where TrySet does
-        ["InputUserOwnership.Get"] = new[] { "get_owner" },         // a script method named get hides Object.get
-        ["InputUserPrompts.BBCode"] = new[] { "bbcode", "bbcode_for" },
-        ["InputDeviceInfo.IsConnected"] = new[] { "is_device_connected" },   // is_connected is Godot's signal query
-        ["InputUser.TrySetRoute"] = new[] { "try_set_route" },
-        ["InputUser.Id"] = new[] { "get_id" },                      // the id's string form
-        ["InputTester.Press"] = new[] { "press_key", "press_mouse", "press_button" },
-        ["InputTester.Release"] = new[] { "release_key", "release_mouse", "release_button" },
-        ["InputTester.Tap"] = new[] { "tap_key" },
-        ["InputScope.Keep"] = new[] { "keep" },
-        ["HapticHandle.IsLooping"] = new[] { "is_looping" },
-        ["EnhancedInput.GetUser"] = new[] { "get_user" },           // by the id's string form
-        ["EnhancedInput.FeedEvent"] = new[] { "feed_event" },
-        ["InputRoute.ForDevices"] = new[] { "device_route" },       // on the host: GDScript calls no C# statics
-        ["InputRoute.ForWindow"] = new[] { "window_route" },
-        ["InputRoute.Manual"] = new[] { "manual_route" },
-        ["InputRoute.PollsInputMap"] = new[] { "polls_input_map" },
-        ["TouchControl.Editing"] = new[] { "is_editing", "set_editing" },
-        ["InputUser.GetTriggerProgress"] = new[] { "get_trigger_progress" },   // the List overload fills a C# list
+        [typeof(RuleScope)] = "the scope a rule expression runs in: its snake_case functions are the rule language itself, and a game is never handed one",
     };
+
+    // A C# member whose GDScript form has another name than the rule gives: what tools/BindingGenerator recorded in
+    // docs/bindings/gdscript.json (each script method names the C# member it forwards to), plus the statics of
+    // InputRoute, whose forms live on the host (FormsOn).
+    private static Dictionary<string, string[]> Renamed => Manifest.Value.Renamed;
+
+    private static readonly Lazy<(Dictionary<string, string[]> Renamed, Dictionary<string, string> CSharpOnly)> Manifest = new(() =>
+    {
+        var path = Path.Combine(PublicApiTests.SnapshotDirectory, "..", "..", "docs", "bindings", "gdscript.json");
+        using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+        var renamed = new Dictionary<string, List<string>>();
+        var only = new Dictionary<string, string>();
+        foreach (var type in json.RootElement.GetProperty("types").EnumerateArray())
+        {
+            string name = type.GetProperty("name").GetString();
+            var csharp = typeof(EnhancedInput).Assembly.GetType("GodotEnhancedInput." + name);
+            foreach (var method in type.GetProperty("methods").EnumerateArray())
+                // A member of another type (the host's device_route forwards to InputRoute.ForDevices) is FormsOn's.
+                if (method.TryGetProperty("member", out var members))
+                    foreach (var member in members.GetString().Split(", "))   // "Set, TrySet": one method for both
+                    {
+                        if (csharp?.GetMember(member).Length is not > 0) continue;
+                        string key = $"{name}.{member}";
+                        if (!renamed.TryGetValue(key, out var forms)) renamed[key] = forms = new List<string>();
+                        forms.Add(method.GetProperty("name").GetString());
+                    }
+            foreach (var entry in type.GetProperty("csharpOnly").EnumerateArray())
+                only[$"{name}.{entry.GetProperty("member").GetString()}"] = entry.GetProperty("reason").GetString();
+        }
+        renamed["InputRoute.ForDevices"] = new() { "device_route" };
+        renamed["InputRoute.ForWindow"] = new() { "window_route" };
+        renamed["InputRoute.Manual"] = new() { "manual_route" };
+        return (renamed.ToDictionary(e => e.Key, e => e.Value.ToArray()), only);
+    });
 
     // Where the form of a member of the left type lives on the right one.
     private static readonly Dictionary<string, Type> FormsOn = new()
@@ -57,36 +74,16 @@ public sealed class GdscriptMemberParityTests
         ["InputRoute.ForDevices"] = typeof(EnhancedInput), ["InputRoute.ForWindow"] = typeof(EnhancedInput), ["InputRoute.Manual"] = typeof(EnhancedInput),
     };
 
-    // C# only, each with why: GDScript reaches the same through another form, or the type cannot cross into GDScript.
-    private static readonly Dictionary<string, string> CSharpOnly = new()
-    {
-        // Generic reads: GDScript has one getter per type (get_bool, get_vector…), has_value and get_read_status.
-        ["InputUser.Read"] = "generic", ["InputUser.TryRead"] = "generic", ["InputFrame.Read"] = "generic", ["InputFrame.TryRead"] = "generic",
-        ["InputUser.ActionEvent"] = "a C# event; GDScript has the Action* signals and on(…)",
-        ["InputUser.SequenceEventRaised"] = "a C# event; GDScript has the SequenceEvent signal",
-        ["InputScope.On"] = "takes a C# delegate overload too; covered by on(…)",
-        ["InputTester.Captures"] = "covered by get_captures()",
-        ["EnhancedInput.Instance"] = "static; GDScript uses the autoload by name",
-        ["EnhancedInput.AddBackend"] = "InputBackend is a plain C# class", ["EnhancedInput.RemoveBackend"] = "InputBackend is a plain C# class",
-        ["EnhancedInput.Backends"] = "InputBackend is a plain C# class",
-        ["EnhancedInput.SetDeviceSkeleton"] = "skeletons come from C#, as for inject",
-        ["EnhancedInput.SetDeviceCustom"] = "custom payloads come from C#, as for inject",
-        ["InputDeviceInfo.Backend"] = "InputBackend is a plain C# class",
-        ["InputDeviceInfo.Layout"] = "InputDeviceLayout is a plain C# class",
-        ["InputUserView.PointerRayProjector"] = "a C# delegate; GDScript sets the camera (set_camera) or the overrides",
-        ["InputUserProfiles.Current"] = "InputProfile is a plain C# object; GDScript saves, loads and applies profiles by path or name",
-        ["InputUserHaptics.Output"] = "IHapticsOutput is a C# interface (tests and tools capture output in C#)",
-        ["InputUserRecording.StartReplay"] = "InputRecording is a plain C# object; GDScript replays files (replay_file)",
-        ["InputUserDiagnostics.GetModifierMemory"] = "ModifierMemory is a plain C# object",
-        ["InputUserDiagnostics.HardwareMonitor"] = "InputChannelMonitor is a plain C# object; GDScript starts and stops it",
-        ["InputUserDiagnostics.Profiler"] = "InputProfiler is a plain C# object; GDScript saves its profile (stop_profiling(path))",
-        ["InputUserDiagnostics.ReadRaw"] = "SourceKey is a C# struct",
-        ["InputUserPrompts.DeviceSwitched"] = "a C# event; GDScript has the InputDeviceChanged signal",
-        ["InputUserRebinding.RebindCompleted"] = "a C# event; GDScript gets each result from its call",
-        ["InputUIAdapter.TargetUser"] = "what get_user() returns", ["EnhancedInputContextNode.TargetUser"] = "what get_user() returns",
-        ["TouchControl.TargetUser"] = "what get_user() returns",
-    };
+    /// <summary>
+    /// C# only, each with the GDScript route to the same capability: the member cannot cross into GDScript (a C#
+    /// event, a delegate, a C# struct, a type user code implements in C#). The list is ScriptBindings.cs's
+    /// [ScriptIgnore] entries, as the binding generator records them in docs/bindings/gdscript.json; docs/gdscript.md's
+    /// "C# only" section names every one (<see cref="TheDocs_NameEveryCSharpOnlyMember"/>).
+    /// </summary>
+    internal static Dictionary<string, string> CSharpOnly => Manifest.Value.CSharpOnly;
 
+    // The section of docs/gdscript.md that names the C# only members.
+    private const string CSharpOnlySection = "## C# only";
     private static string Snake(string pascal)
     {
         var b = new StringBuilder();
@@ -140,7 +137,8 @@ public sealed class GdscriptMemberParityTests
                 string key = Key(type, member);
                 if (CSharpOnly.ContainsKey(key)) continue;
                 var on = FormsOn.TryGetValue(key, out var other) ? other : type;
-                var methods = on.GetMethods(BindingFlags.Public | BindingFlags.Instance).Select(m => m.Name).ToHashSet();
+                var methods = on.GetMethods(BindingFlags.Public | BindingFlags.Instance).Select(m => m.Name)
+                    .Concat(on.GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(p => p.Name)).ToHashSet();   // user.process, user.layouts…
                 foreach (var form in FormsOf(type, member))
                     if (!methods.Contains(form)) missing.Add($"{key}: {form}");
             }
@@ -153,9 +151,41 @@ public sealed class GdscriptMemberParityTests
         foreach (var key in CSharpOnly.Keys.Concat(Renamed.Keys))
         {
             var parts = key.Split('.');
-            var type = Types.Single(t => t.Name == parts[0]);
-            Assert.True(type.GetMember(parts[1], BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static).Length > 0, $"{key} is gone: update the baseline");
+            var type = typeof(EnhancedInput).Assembly.GetTypes().Single(t => t.IsPublic && t.Name == parts[0]);
+            Assert.True(type.GetMember(parts[1], BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static).Length > 0, $"{key} is gone: regenerate the bindings");
         }
+    }
+
+    // Every Gameplay-tier class a game holds at run time is checked here, or is in NotInTypes with why.
+    [Fact]
+    public void Types_NameEveryGameplayClassAGameHolds()
+    {
+        var listed = Types.ToHashSet();
+        var missing = typeof(EnhancedInput).Assembly.GetTypes()
+            .Where(t => t.IsPublic && !t.IsAbstract && typeof(GodotObject).IsAssignableFrom(t) && !typeof(Resource).IsAssignableFrom(t))
+            .Where(t => ApiTiers.Of(t) == ApiTier.Gameplay && t.GetCustomAttributes<ScriptPathAttribute>(inherit: false).Any())
+            .Where(t => !listed.Contains(t) && !NotInTypes.ContainsKey(t))
+            .Select(t => t.Name).OrderBy(n => n, StringComparer.Ordinal).ToList();
+        Assert.Empty(missing);
+        Assert.Empty(NotInTypes.Keys.Where(listed.Contains).Select(t => t.Name));
+    }
+
+    // The exceptions are a documented list: docs/gdscript.md's "C# only" section names each C# only member (as
+    // `Type.Member` in its first column) and no other.
+    [Fact]
+    public void TheDocs_NameEveryCSharpOnlyMember()
+    {
+        var docs = File.ReadAllText(Path.Combine(PublicApiTests.SnapshotDirectory, "..", "..", "docs", "gdscript.md")).Replace("\r", "");
+        int start = docs.IndexOf("\n" + CSharpOnlySection + "\n", StringComparison.Ordinal);
+        Assert.True(start >= 0, $"docs/gdscript.md has no \"{CSharpOnlySection}\" section");
+        var section = docs[(start + CSharpOnlySection.Length + 2)..];
+        int next = section.IndexOf("\n#", StringComparison.Ordinal);
+        if (next >= 0) section = section[..next];
+        var named = System.Text.RegularExpressions.Regex.Matches(section, @"^\|\s*`([A-Z][A-Za-z]*\.[A-Z][A-Za-z]*)`", System.Text.RegularExpressions.RegexOptions.Multiline)
+            .Select(m => m.Groups[1].Value).ToList();
+        Assert.Empty(named.GroupBy(n => n).Where(g => g.Count() > 1).Select(g => g.Key));
+        Assert.Empty(CSharpOnly.Keys.Except(named).Order(StringComparer.Ordinal));   // C# only, but not on the page
+        Assert.Empty(named.Except(CSharpOnly.Keys).Order(StringComparer.Ordinal));   // on the page, but not C# only
     }
 
     // GDScript tells overloads apart only by their number of arguments: a snake_case name has one signature.

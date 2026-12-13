@@ -92,7 +92,7 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
     /// <summary>Whether the scene tree is paused for the user's runtime.</summary>
     public bool IsTreePaused => _a.Reading?.IsTreePaused ?? false;
 
-    /// <summary>GDScript: starts profiling. False, with an error, on a closed user.</summary>
+    /// <summary>GDScript: starts profiling, keeping the last <paramref name="capacity"/> ticks (at least one, as in C#). False, with an error, on a closed user.</summary>
     [UserChange]
     public bool start_profiling(int capacity) => _a.Change("start_profiling", () => StartProfiling(capacity));
 
@@ -119,9 +119,9 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
     [UserChange]
     public bool start_hardware_monitor() => _a.Change("start_hardware_monitor", () => StartHardwareMonitor());
 
-    /// <summary>GDScript: stops the hardware monitor.</summary>
+    /// <summary>GDScript: stops the hardware monitor. False when none was running (C#'s null), and, with an error, on a closed user.</summary>
     [UserChange]
-    public bool stop_hardware_monitor() => _a.Change("stop_hardware_monitor", () => StopHardwareMonitor());
+    public bool stop_hardware_monitor() => _a.Answer("stop_hardware_monitor", () => StopHardwareMonitor() != null, false);
 
     /// <summary>GDScript: how many ticks the user has run.</summary>
     [UserRead]

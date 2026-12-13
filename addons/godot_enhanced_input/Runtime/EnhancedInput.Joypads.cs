@@ -42,6 +42,7 @@ public partial class EnhancedInput
     [ApiTier(ApiTier.Extension)]
     public void NotifyJoypadConnection(int device, bool connected, string guid, string serial, string name)
     {
+        System.ArgumentOutOfRangeException.ThrowIfNegative(device);
         _connectedJoypadsValid = false;
         EnsureBuiltinDevices();
         if (!connected)

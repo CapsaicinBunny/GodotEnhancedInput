@@ -96,6 +96,18 @@
       "tier": "Gameplay",
       "methods": [
         {
+          "name": "add_backend",
+          "parameters": [
+            {
+              "name": "kind",
+              "type": "String"
+            }
+          ],
+          "returns": "bool",
+          "binding": "manual",
+          "member": "AddBackend"
+        },
+        {
           "name": "create_user",
           "parameters": [
             {
@@ -159,6 +171,13 @@
           "returns": "EnhancedInputAction",
           "binding": "hand-written",
           "member": "FindAction"
+        },
+        {
+          "name": "get_backends",
+          "parameters": [],
+          "returns": "PackedStringArray",
+          "binding": "manual",
+          "member": "Backends"
         },
         {
           "name": "get_custom_device",
@@ -332,6 +351,18 @@
           "member": "PublishFrames"
         },
         {
+          "name": "remove_backend",
+          "parameters": [
+            {
+              "name": "kind",
+              "type": "String"
+            }
+          ],
+          "returns": "bool",
+          "binding": "manual",
+          "member": "RemoveBackend"
+        },
+        {
           "name": "reset_all_input",
           "parameters": [
             {
@@ -459,20 +490,8 @@
       ],
       "csharpOnly": [
         {
-          "member": "AddBackend",
-          "reason": "InputBackend is a plain C# class"
-        },
-        {
-          "member": "Backends",
-          "reason": "InputBackend is a plain C# class"
-        },
-        {
           "member": "Instance",
           "reason": "static; scripts use the autoload by name"
-        },
-        {
-          "member": "RemoveBackend",
-          "reason": "InputBackend is a plain C# class"
         },
         {
           "member": "SetDeviceCustom",
@@ -3744,6 +3763,13 @@
           "member": "DescribeState"
         },
         {
+          "name": "get_hardware_monitor_text",
+          "parameters": [],
+          "returns": "String",
+          "binding": "manual",
+          "member": "HardwareMonitor"
+        },
+        {
           "name": "get_input_time",
           "parameters": [],
           "returns": "float",
@@ -3851,10 +3877,6 @@
           "reason": "ModifierMemory is a plain C# object"
         },
         {
-          "member": "HardwareMonitor",
-          "reason": "InputChannelMonitor is a plain C# object; scripts start and stop it"
-        },
-        {
           "member": "Profiler",
           "reason": "InputProfiler is a plain C# object; scripts save its profile (stop_profiling(path))"
         },
@@ -3899,6 +3921,13 @@
           "returns": "String",
           "binding": "generated",
           "member": "ForceFeedbackStrengthSetting"
+        },
+        {
+          "name": "get_output",
+          "parameters": [],
+          "returns": "GodotObject",
+          "binding": "manual",
+          "member": "Output"
         },
         {
           "name": "get_playing",
@@ -4085,6 +4114,18 @@
           "member": "SetLight"
         },
         {
+          "name": "set_output",
+          "parameters": [
+            {
+              "name": "output",
+              "type": "GodotObject"
+            }
+          ],
+          "returns": "bool",
+          "binding": "manual",
+          "member": "Output"
+        },
+        {
           "name": "set_refresh_seconds",
           "parameters": [
             {
@@ -4211,12 +4252,7 @@
           "member": "VibrateHandheld"
         }
       ],
-      "csharpOnly": [
-        {
-          "member": "Output",
-          "reason": "IHapticsOutput is a C# interface (tests and tools capture output in C#)"
-        }
-      ]
+      "csharpOnly": []
     },
     {
       "name": "InputUserLayouts",
@@ -4440,6 +4476,13 @@
           "member": "Delete"
         },
         {
+          "name": "get_current_json",
+          "parameters": [],
+          "returns": "String",
+          "binding": "manual",
+          "member": "Current"
+        },
+        {
           "name": "get_default_path",
           "parameters": [],
           "returns": "String",
@@ -4550,14 +4593,21 @@
           "returns": "int",
           "binding": "hand-written",
           "member": "SaveAs"
+        },
+        {
+          "name": "set_current_json",
+          "parameters": [
+            {
+              "name": "json",
+              "type": "String"
+            }
+          ],
+          "returns": "int",
+          "binding": "manual",
+          "member": "Current"
         }
       ],
-      "csharpOnly": [
-        {
-          "member": "Current",
-          "reason": "InputProfile is a plain C# object; scripts save, load and apply profiles by path or name"
-        }
-      ]
+      "csharpOnly": []
     },
     {
       "name": "InputUserPrompts",
@@ -4589,7 +4639,7 @@
             },
             {
               "name": "kind",
-              "type": "int"
+              "type": "Variant"
             },
             {
               "name": "separator",
@@ -4697,7 +4747,7 @@
             },
             {
               "name": "kind",
-              "type": "int"
+              "type": "Variant"
             }
           ],
           "returns": "Texture2D",
@@ -4713,7 +4763,7 @@
             },
             {
               "name": "kind",
-              "type": "int"
+              "type": "Variant"
             }
           ],
           "returns": "Array[Dictionary]",
@@ -4729,11 +4779,11 @@
             },
             {
               "name": "kind",
-              "type": "int"
+              "type": "Variant"
             },
             {
               "name": "style",
-              "type": "int"
+              "type": "Variant"
             }
           ],
           "returns": "Array[Dictionary]",
@@ -4816,7 +4866,7 @@
             },
             {
               "name": "kind",
-              "type": "int"
+              "type": "Variant"
             },
             {
               "name": "separator",
@@ -5525,6 +5575,35 @@
       ]
     },
     {
+      "name": "PredicateCondition",
+      "extends": "InputCondition",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "set_callable",
+          "parameters": [
+            {
+              "name": "callable",
+              "type": "Variant"
+            }
+          ],
+          "returns": "bool",
+          "binding": "manual",
+          "member": "Callable"
+        }
+      ],
+      "csharpOnly": [
+        {
+          "member": "Evaluator",
+          "reason": "a C# delegate; scripts give a Callable (set_callable)"
+        },
+        {
+          "member": "Of",
+          "reason": "takes a C# delegate; scripts make one with PredicateCondition.new() and set_callable"
+        }
+      ]
+    },
+    {
       "name": "RebindCapture",
       "extends": "RefCounted",
       "tier": "Gameplay",
@@ -5563,6 +5642,13 @@
           "returns": "float",
           "binding": "generated",
           "member": "Remaining"
+        },
+        {
+          "name": "get_result",
+          "parameters": [],
+          "returns": "Dictionary",
+          "binding": "manual",
+          "member": "Result"
         },
         {
           "name": "get_source",
@@ -5964,6 +6050,47 @@
           "reason": "a constant (-100); scripts compare pointer ids with it by value"
         }
       ]
+    },
+    {
+      "name": "TouchLayoutRoot",
+      "extends": "Control",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "apply",
+          "parameters": [],
+          "returns": "void",
+          "binding": "generated",
+          "member": "Apply"
+        },
+        {
+          "name": "capture",
+          "parameters": [],
+          "returns": "TouchLayout",
+          "binding": "generated",
+          "member": "Capture"
+        },
+        {
+          "name": "controls",
+          "parameters": [],
+          "returns": "Array[TouchControl]",
+          "binding": "generated",
+          "member": "Controls"
+        },
+        {
+          "name": "handle_edit_event",
+          "parameters": [
+            {
+              "name": "event",
+              "type": "InputEvent"
+            }
+          ],
+          "returns": "bool",
+          "binding": "hand-written",
+          "member": "HandleEditEvent"
+        }
+      ],
+      "csharpOnly": []
     },
     {
       "name": "TouchZone",

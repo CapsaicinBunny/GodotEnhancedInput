@@ -29,7 +29,7 @@ public sealed class InputUserScriptTests
             out["contexts"] = user.get_contexts().size()
             out["found"] = user.find_context("game") == game
             out["held"] = hold.is_active()
-            user.on("jump", ["started", "completed"], func(e): events.append(e["event"] + ":" + e["action"].Name))
+            user.on("jump", ["started", "completed"], func(e): events.append(str(e["event"]) + ":" + e["action"].Name))
             user.inject("move", Vector2(0, 1))
             out["throttle_hold"] = user.begin_injection("throttle", 0.5)
             return out
@@ -78,13 +78,13 @@ public sealed class InputUserScriptTests
             Assert.True(r["has_move"].AsBool());
             Assert.Equal(Vector2.Zero, r["wrong"].AsVector2());   // an error, and the neutral value
             Assert.False(r["unknown"].AsBool());
-            Assert.Equal(new[] { "Started:jump" }, r["events"].AsGodotArray().Select(v => v.AsString()));
+            Assert.Equal(new[] { $"{(int)ActionEvents.Started}:jump" }, r["events"].AsGodotArray().Select(v => v.AsString()));
             Assert.True(r["physics"].AsBool());
             Assert.Equal(1, r["epoch"].AsInt32());
 
             user.Feed(Rig.KeyEvent(Key.Space, false));
             host.Tick(Rig.Dt);
-            Assert.Equal(new[] { "Started:jump", "Completed:jump" }, runner.Call("read", user).AsGodotDictionary()["events"].AsGodotArray().Select(v => v.AsString()));
+            Assert.Equal(new[] { $"{(int)ActionEvents.Started}:jump", $"{(int)ActionEvents.Completed}:jump" }, runner.Call("read", user).AsGodotDictionary()["events"].AsGodotArray().Select(v => v.AsString()));
 
             user.Close();
             var closed = runner.Call("after_close", user, game).AsGodotDictionary();

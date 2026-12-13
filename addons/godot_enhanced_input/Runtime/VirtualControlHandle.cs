@@ -21,7 +21,7 @@ public sealed partial class VirtualControlHandle : RefCounted
     private readonly InputPlayer _runtime;
     private readonly UserState _owner;
     [IgnoreMember]
-    private readonly string _name;
+    private readonly string _name = string.Empty;
     [IgnoreMember]
     internal Vector4 HeldValue;
     [IgnoreMember]
@@ -90,7 +90,12 @@ public sealed partial class VirtualControlHandle : RefCounted
     /// Lets go (once), cut off: when nothing else holds the control, it ends canceled with <paramref name="reason"/>,
     /// so release-based triggers do not fire.
     /// </summary>
-    public void Cancel(InputEndReason reason = InputEndReason.Cleared) => Live.End(reason);
+    /// <exception cref="ArgumentOutOfRangeException">The reason is not a defined <see cref="InputEndReason"/>.</exception>
+    public void Cancel(InputEndReason reason = InputEndReason.Cleared)
+    {
+        if (!Enum.IsDefined(reason)) throw new ArgumentOutOfRangeException(nameof(reason), reason, "Not an InputEndReason.");
+        Live.End(reason);
+    }
 
     // Never throws.
     internal void End(InputEndReason? cut)

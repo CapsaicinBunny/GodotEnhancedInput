@@ -30,7 +30,7 @@ public sealed class GdscriptFeatureParityTests
             var out := {}
             out["text_kbm"] = p.text_for(action, 1, " | ")
             out["text_pad"] = p.text_for(action, 2, " + ")
-            out["text_last"] = p.text_for(action, -1, " / ")
+            out["text_last"] = p.text_for(action, null, " / ")
             out["text_short"] = p.text(action)
             out["icon_kbm"] = p.icon_for(action, 1)
             out["bbcode_pad"] = p.bbcode_for(action, 2, " + ", 16)
@@ -171,7 +171,7 @@ public sealed class GdscriptFeatureParityTests
                 "empty_id": o.select_binding(action, context, ""),
                 "not_explicit": o.select_injection(action),
                 "unknown_action": o.clear("no_such_action"),
-                "owner_unknown": o.get_owner("no_such_action")["kind"],
+                "owner_unknown": o.get_owner("no_such_action"),
             }
 
         func session(s, method: String):
@@ -216,7 +216,7 @@ public sealed class GdscriptFeatureParityTests
         func closed_reads(user, action, context, binding) -> Dictionary:
             return {
                 "layout_id": user.layouts.get_id(), "resolve_source": user.layouts.resolve(context, binding)["source"],
-                "text": user.prompts.text_for(action, 1, " / "), "list": user.prompts.list_for(action, 1, -1).size(),
+                "text": user.prompts.text_for(action, 1, " / "), "list": user.prompts.list_for(action, 1, null).size(),
                 "style_override": user.prompts.get_joypad_style_override(), "version": user.prompts.get_version(),
                 "active": user.control_schemes.get_active(), "setting": user.settings.get_value("s", 4.0),
                 "fov": user.view.get_fov_override(), "poll": user.sensors.get_poll(), "slots": user.rebinding.get_slots().size(),
@@ -455,7 +455,7 @@ public sealed class GdscriptFeatureParityTests
         Assert.False(o["empty_id"].AsBool());
         Assert.False(o["not_explicit"].AsBool());   // C# throws InvalidOperationException: reported, not thrown
         Assert.False(o["unknown_action"].AsBool());
-        Assert.Equal("none", o["owner_unknown"].AsString());
+        Assert.Empty(o["owner_unknown"].AsGodotDictionary());   // C# throws ArgumentNullException: reported, the neutral value
     }
 
     [Fact]
@@ -521,7 +521,7 @@ public sealed class GdscriptFeatureParityTests
         Assert.Equal(0, reads["slots"].AsInt32());
         Assert.False(reads["capturing"].AsBool());
         Assert.Equal(0, reads["profile_list"].AsInt32());
-        Assert.Equal("none", reads["owner"].AsString());
+        Assert.Equal((int)ExplicitOwnerKind.None, reads["owner"].AsInt32());
         Assert.Equal(0, reads["playing"].AsInt32());
         Assert.False(reads["recording"].AsBool());
         Assert.Equal(0, reads["ticks"].AsInt32());

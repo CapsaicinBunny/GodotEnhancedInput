@@ -93,35 +93,54 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     public InputUser User => _a.User;
 
     /// <summary>The action's prompts: the sources that drive it now, for one device kind (by default the last used one).</summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">An undefined <paramref name="kind"/> or <paramref name="style"/>.</exception>
     [UserRead]
     public IReadOnlyList<ActionPrompt> List(EnhancedInputAction action, DeviceKind? kind = null, JoypadStyle? style = null)
     {
         ArgumentNullException.ThrowIfNull(action);
+        CheckKind(kind);
+        if (style is { } s && !Enum.IsDefined(s)) throw new ArgumentOutOfRangeException(nameof(style), s, "Expected a JoypadStyle.");
         return _a.Reading?.GetPrompts(action, kind, style) ?? new List<ActionPrompt>();
     }
 
     /// <summary>The action's prompts as text ("Space / A").</summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">An undefined <paramref name="kind"/>.</exception>
     [UserRead]
     public string Text(EnhancedInputAction action, DeviceKind? kind = null, string separator = " / ")
     {
         ArgumentNullException.ThrowIfNull(action);
+        CheckKind(kind);
         return _a.Reading?.GetPromptText(action, kind, separator) ?? string.Empty;
     }
 
     /// <summary>The action's first prompt as an icon from <see cref="IconSet"/>, or null.</summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">An undefined <paramref name="kind"/>.</exception>
     [UserRead]
     public Texture2D Icon(EnhancedInputAction action, DeviceKind? kind = null)
     {
         ArgumentNullException.ThrowIfNull(action);
+        CheckKind(kind);
         return _a.Reading?.GetPromptIcon(action, kind);
     }
 
     /// <summary>The action's prompts as BBCode (icons, or bold text where there is none).</summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">An undefined <paramref name="kind"/>.</exception>
     [UserRead]
     public string BBCode(EnhancedInputAction action, DeviceKind? kind = null, string separator = " / ", int height = 0)
     {
         ArgumentNullException.ThrowIfNull(action);
+        CheckKind(kind);
         return _a.Reading?.GetPromptBBCode(action, kind, separator, height) ?? string.Empty;
+    }
+
+    // An DeviceKind cast from an int no kind has: refused, never read as "no device".
+    private static void CheckKind(DeviceKind? kind)
+    {
+        if (kind is { } k && !Enum.IsDefined(k)) throw new ArgumentOutOfRangeException(nameof(kind), k, "Expected an DeviceKind (null: the last used one).");
     }
 
     /// <summary>The icons prompts are drawn with.</summary>
@@ -144,10 +163,16 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     public JoypadStyle JoypadStyle => _a.Reading?.JoypadStyle ?? default;
 
     /// <summary>Forces a joypad style for the user's prompts (null: detected).</summary>
+    /// <exception cref="ArgumentOutOfRangeException">An undefined style (nothing changes).</exception>
     public JoypadStyle? JoypadStyleOverride
     {
         get => _a.Reading?.JoypadStyleOverride;
-        set => _a.Changing().JoypadStyleOverride = value;
+        set
+        {
+            var runtime = _a.Changing();
+            if (value is { } s && !Enum.IsDefined(s)) throw new ArgumentOutOfRangeException(nameof(value), s, "Expected a JoypadStyle (null: the detected one).");
+            runtime.JoypadStyleOverride = value;
+        }
     }
 
     /// <summary>Whether the user owns or reads a connected joypad other than <paramref name="except"/>.</summary>
@@ -170,27 +195,30 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     }
 
     // ------------------------------------------------------------------
-    //  GDScript: an action is the resource, its id or its name; a device kind is an int, −1 for the last used one; a
-    //  joypad style is an int, −1 for the detected one. The short forms (text, icon, bbcode, list) take C#'s defaults;
+    //  GDScript: an action is the resource, its id or its name; a device kind is a GEI.DeviceKind, null for the last
+    //  used one; a joypad style is a GEI.JoypadStyle, null for the detected one (as C#'s nulls). The short forms (text, icon, bbcode, list) take C#'s defaults;
     //  the _for forms take every argument C# does.
     // ------------------------------------------------------------------
 
-    // An DeviceKind as an int (−1: the last used device); false, with an error, for an undefined one.
-    private bool Kind(string method, int kind, out DeviceKind? result)
-    {
-        result = null;
-        if (kind < 0) return true;
-        if (!_a.Defined(method, kind, out DeviceKind defined)) return false;
-        result = defined;
-        return true;
-    }
+    // A DeviceKind (null: the last used device); false, with an error, for an undefined one or another type.
+    [IgnoreMember]
+    private bool Kind(string method, Variant kind, out DeviceKind? result) => Optional(method, kind, out result);
 
-    // A JoypadStyle as an int (−1: the detected one); false, with an error, for an undefined one.
-    private bool Style(string method, int style, out JoypadStyle? result)
+    // A JoypadStyle (null: the detected one); false, with an error, for an undefined one or another type.
+    [IgnoreMember]
+    private bool Style(string method, Variant style, out JoypadStyle? result) => Optional(method, style, out result);
+
+    [IgnoreMember]
+    private bool Optional<TEnum>(string method, Variant value, out TEnum? result) where TEnum : struct, Enum
     {
         result = null;
-        if (style < 0) return true;
-        if (!_a.Defined(method, style, out JoypadStyle defined)) return false;
+        if (value.VariantType == Variant.Type.Nil) return true;
+        if (value.VariantType != Variant.Type.Int)
+        {
+            _a.Error(method, $"expected a {typeof(TEnum).Name} or null, got {value.VariantType}.");
+            return false;
+        }
+        if (!_a.Defined(method, value.AsInt64(), out TEnum defined)) return false;
         result = defined;
         return true;
     }
@@ -199,18 +227,20 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     {
         ["text"] = p.Text, ["source_text"] = p.SourceText, ["chord_text"] = p.ChordText, ["icon_key"] = p.IconKey,
         ["device_kind"] = (int)p.DeviceKind, ["style"] = (int)p.Style, ["binding"] = p.Binding, ["context"] = p.Context,
+        ["action"] = p.Action, ["source"] = p.Source, ["controllers"] = (long)p.Controllers, ["layout_sets_glyph"] = p.LayoutSetsGlyph,
+        ["layout_glyph"] = p.LayoutGlyph,
     };
 
-    /// <summary>GDScript: the action's prompts for a device kind (−1: the last used), as Dictionaries (text, source_text, chord_text, icon_key, device_kind, style, binding, context).</summary>
+    /// <summary>GDScript: the action's prompts for a device kind (null: the last used), as Dictionaries with every field of <see cref="ActionPrompt"/>.</summary>
     [UserRead]
-    public Godot.Collections.Array<Godot.Collections.Dictionary> list(Variant action, int kind) => Listed("list", action, kind, -1);
+    public Godot.Collections.Array<Godot.Collections.Dictionary> list(Variant action, Variant kind) => Listed("list", action, kind, default);
 
-    /// <summary>GDScript: <see cref="list"/> with a joypad style to name pad buttons in (<paramref name="style"/> −1: the detected one), as <see cref="List"/>.</summary>
+    /// <summary>GDScript: <see cref="list"/> with a joypad style to name pad buttons in (<paramref name="style"/> null: the detected one), as <see cref="List"/>.</summary>
     [UserRead]
-    public Godot.Collections.Array<Godot.Collections.Dictionary> list_for(Variant action, int kind, int style) => Listed("list_for", action, kind, style);
+    public Godot.Collections.Array<Godot.Collections.Dictionary> list_for(Variant action, Variant kind, Variant style) => Listed("list_for", action, kind, style);
 
     [IgnoreMember]
-    private Godot.Collections.Array<Godot.Collections.Dictionary> Listed(string method, Variant action, int kind, int style)
+    private Godot.Collections.Array<Godot.Collections.Dictionary> Listed(string method, Variant action, Variant kind, Variant style)
     {
         var all = new Godot.Collections.Array<Godot.Collections.Dictionary>();
         if (_a.Action(action, method) is not { } a || !Kind(method, kind, out var k) || !Style(method, style, out var s)) return all;
@@ -222,27 +252,27 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     [UserRead]
     public string text(Variant action) => _a.Action(action, "text") is { } a ? Text(a) : string.Empty;
 
-    /// <summary>GDScript: the action's prompts as text for a device kind (−1: the last used), joined by <paramref name="separator"/>, as <see cref="Text"/>.</summary>
+    /// <summary>GDScript: the action's prompts as text for a device kind (null: the last used), joined by <paramref name="separator"/>, as <see cref="Text"/>.</summary>
     [UserRead]
-    public string text_for(Variant action, int kind, string separator)
+    public string text_for(Variant action, Variant kind, string separator)
         => _a.Action(action, "text_for") is { } a && Kind("text_for", kind, out var k) ? Text(a, k, separator ?? string.Empty) : string.Empty;
 
     /// <summary>GDScript: the action's first prompt as an icon, or null.</summary>
     [UserRead]
     public Texture2D icon(Variant action) => _a.Action(action, "icon") is { } a ? Icon(a) : null;
 
-    /// <summary>GDScript: the action's first prompt for a device kind (−1: the last used) as an icon, or null, as <see cref="Icon"/>.</summary>
+    /// <summary>GDScript: the action's first prompt for a device kind (null: the last used) as an icon, or null, as <see cref="Icon"/>.</summary>
     [UserRead]
-    public Texture2D icon_for(Variant action, int kind)
+    public Texture2D icon_for(Variant action, Variant kind)
         => _a.Action(action, "icon_for") is { } a && Kind("icon_for", kind, out var k) ? Icon(a, k) : null;
 
     /// <summary>GDScript: the action's prompts as BBCode, icons <paramref name="height"/> pixels high (0: the text's).</summary>
     [UserRead]
     public string bbcode(Variant action, int height) => _a.Action(action, "bbcode") is { } a ? BBCode(a, null, " / ", height) : string.Empty;
 
-    /// <summary>GDScript: the action's prompts as BBCode for a device kind (−1: the last used), joined by <paramref name="separator"/>, icons <paramref name="height"/> pixels high (0: the text's), as <see cref="BBCode"/>.</summary>
+    /// <summary>GDScript: the action's prompts as BBCode for a device kind (null: the last used), joined by <paramref name="separator"/>, icons <paramref name="height"/> pixels high (0: the text's), as <see cref="BBCode"/>.</summary>
     [UserRead]
-    public string bbcode_for(Variant action, int kind, string separator, int height)
+    public string bbcode_for(Variant action, Variant kind, string separator, int height)
         => _a.Action(action, "bbcode_for") is { } a && Kind("bbcode_for", kind, out var k) ? BBCode(a, k, separator ?? string.Empty, height) : string.Empty;
 
     /// <summary>GDScript: how many times <c>Changed</c> was raised (see <see cref="Version"/>).</summary>

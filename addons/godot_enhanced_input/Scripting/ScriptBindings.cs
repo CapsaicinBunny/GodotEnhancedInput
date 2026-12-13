@@ -15,7 +15,7 @@ using GodotEnhancedInput;
     typeof(InputUserHaptics), typeof(InputUserRecording), typeof(InputUserDiagnostics),
     typeof(InputUserNode), typeof(InputJoinAdapter), typeof(InputUIAdapter), typeof(EnhancedInputContextNode),
     typeof(TouchControl), typeof(VirtualButton), typeof(VirtualJoystick), typeof(TouchZone), typeof(InputDebugOverlay),
-    typeof(InputUserSettings), typeof(RebindCapture), typeof(RuleScope))]
+    typeof(InputUserSettings), typeof(RebindCapture), typeof(RuleScope), typeof(PredicateCondition), typeof(TouchLayoutRoot))]
 
 // Members whose script methods are written by hand, under other names than the rules give or doing more than forwarding.
 [assembly: ScriptManual(typeof(InputUserLayouts), nameof(InputUserLayouts.Set), "set_layout")]          // a script method named set hides Object.set
@@ -40,7 +40,7 @@ using GodotEnhancedInput;
 [assembly: ScriptManual(typeof(InputRoute), nameof(InputRoute.Filter), "get_filter", "with_filter")]   // the filter by name
 [assembly: ScriptManual(typeof(InputRouteConflict), nameof(InputRouteConflict.Filter), "get_filter")]
 [assembly: ScriptManual(typeof(InputTester), nameof(InputTester.Captures), "get_captures")]
-[assembly: ScriptManual(typeof(RebindCapture), nameof(RebindCapture.Result), "is_applied")]   // RebindResult is a C# struct: scripts read whether it applied
+[assembly: ScriptManual(typeof(RebindCapture), nameof(RebindCapture.Result), "is_applied", "get_result")]   // RebindResult is a C# struct: scripts read whether it applied
 
 // Typed reads: scripts have one getter per value type where C# has Read<T>, and has_value and get_read_status for TryRead.
 [assembly: ScriptManual(typeof(InputUser), nameof(InputUser.Read), "get_bool", "get_float", "get_int", "get_option_id", "get_vector2", "get_vector3",
@@ -86,23 +86,26 @@ using GodotEnhancedInput;
 [assembly: ScriptIgnore(typeof(InputUser), nameof(InputUser.ActionEvent), "a C# event; scripts have the Action* signals and on(…)")]
 [assembly: ScriptIgnore(typeof(InputUser), nameof(InputUser.SequenceEventRaised), "a C# event; scripts have the SequenceEvent signal")]
 [assembly: ScriptIgnore(typeof(EnhancedInput), nameof(EnhancedInput.Instance), "static; scripts use the autoload by name")]
-[assembly: ScriptIgnore(typeof(EnhancedInput), nameof(EnhancedInput.AddBackend), "InputBackend is a plain C# class")]
-[assembly: ScriptIgnore(typeof(EnhancedInput), nameof(EnhancedInput.RemoveBackend), "InputBackend is a plain C# class")]
-[assembly: ScriptIgnore(typeof(EnhancedInput), nameof(EnhancedInput.Backends), "InputBackend is a plain C# class")]
+[assembly: ScriptManual(typeof(EnhancedInput), nameof(EnhancedInput.AddBackend), "add_backend")]          // by kind ("xr", "midi"): a backend object is C#
+[assembly: ScriptManual(typeof(EnhancedInput), nameof(EnhancedInput.RemoveBackend), "remove_backend")]
+[assembly: ScriptManual(typeof(EnhancedInput), nameof(EnhancedInput.Backends), "get_backends")]         // their names
 [assembly: ScriptIgnore(typeof(EnhancedInput), nameof(EnhancedInput.SetDeviceSkeleton), "skeletons come from C#, as for inject")]
 [assembly: ScriptIgnore(typeof(EnhancedInput), nameof(EnhancedInput.SetDeviceCustom), "custom payloads come from C#, as for inject")]
 [assembly: ScriptIgnore(typeof(InputDeviceInfo), nameof(InputDeviceInfo.Backend), "InputBackend is a plain C# class")]
 [assembly: ScriptIgnore(typeof(InputDeviceInfo), nameof(InputDeviceInfo.Layout), "InputDeviceLayout is a plain C# class")]
 [assembly: ScriptIgnore(typeof(InputUserView), nameof(InputUserView.PointerRayProjector), "a C# delegate; scripts set the camera (set_camera) or the overrides")]
-[assembly: ScriptIgnore(typeof(InputUserProfiles), nameof(InputUserProfiles.Current), "InputProfile is a plain C# object; scripts save, load and apply profiles by path or name")]
-[assembly: ScriptIgnore(typeof(InputUserHaptics), nameof(InputUserHaptics.Output), "IHapticsOutput is a C# interface (tests and tools capture output in C#)")]
+[assembly: ScriptManual(typeof(PredicateCondition), nameof(PredicateCondition.Callable), "set_callable")]   // keeps a GDScript lambda, which a C# Callable cannot hold
+[assembly: ScriptManual(typeof(InputUserProfiles), nameof(InputUserProfiles.Current), "get_current_json", "set_current_json")]   // the profile as its JSON text
+[assembly: ScriptManual(typeof(InputUserHaptics), nameof(InputUserHaptics.Output), "get_output", "set_output")]   // an object with the output's methods
 [assembly: ScriptIgnore(typeof(InputUserDiagnostics), nameof(InputUserDiagnostics.GetModifierMemory), "ModifierMemory is a plain C# object")]
-[assembly: ScriptIgnore(typeof(InputUserDiagnostics), nameof(InputUserDiagnostics.HardwareMonitor), "InputChannelMonitor is a plain C# object; scripts start and stop it")]
+[assembly: ScriptManual(typeof(InputUserDiagnostics), nameof(InputUserDiagnostics.HardwareMonitor), "get_hardware_monitor_text")]   // what it measured, as text
 [assembly: ScriptIgnore(typeof(InputUserDiagnostics), nameof(InputUserDiagnostics.Profiler), "InputProfiler is a plain C# object; scripts save its profile (stop_profiling(path))")]
 [assembly: ScriptIgnore(typeof(InputUserDiagnostics), nameof(InputUserDiagnostics.ReadRaw), "SourceKey is a C# struct")]
 [assembly: ScriptIgnore(typeof(InputUserPrompts), nameof(InputUserPrompts.DeviceSwitched), "a C# event; scripts have the InputDeviceChanged signal")]
 [assembly: ScriptIgnore(typeof(InputUserRebinding), nameof(InputUserRebinding.RebindCompleted), "a C# event; scripts get each result from its call")]
 [assembly: ScriptIgnore(typeof(RuleScope), nameof(RuleScope.Allowed), "the actions a rule may read, set by its condition before the rule runs")]
+[assembly: ScriptIgnore(typeof(PredicateCondition), nameof(PredicateCondition.Evaluator), "a C# delegate; scripts give a Callable (set_callable)")]
+[assembly: ScriptIgnore(typeof(PredicateCondition), nameof(PredicateCondition.Of), "takes a C# delegate; scripts make one with PredicateCondition.new() and set_callable")]
 [assembly: ScriptIgnore(typeof(TouchControl), nameof(TouchControl.MousePointer), "a constant (-100); scripts compare pointer ids with it by value")]
 
 // The enums scripts pass as ints, by their names in gei.gd (class GEI): GEI.ConflictPolicy.SWAP rather than 2. Short names
@@ -122,6 +125,7 @@ using GodotEnhancedInput;
 [assembly: ScriptEnum(typeof(ControllerFamilies), "ControllerFamilies")]
 [assembly: ScriptEnum(typeof(DeviceKind), "DeviceKind")]
 [assembly: ScriptEnum(typeof(DeviceRole), "DeviceRole")]
+[assembly: ScriptEnum(typeof(ExplicitOwnerKind), "ExplicitOwnerKind")]
 [assembly: ScriptEnum(typeof(InputEndReason), "EndReason")]
 [assembly: ScriptEnum(typeof(InputEdges), "InputEdges")]
 [assembly: ScriptEnum(typeof(InputLoop), "InputLoop")]
@@ -129,6 +133,7 @@ using GodotEnhancedInput;
 [assembly: ScriptEnum(typeof(JoypadStyle), "JoypadStyle")]
 [assembly: ScriptEnum(typeof(KeyMatch), "KeyMatch")]
 [assembly: ScriptEnum(typeof(ProfileLoadStatus), "ProfileLoadStatus")]
+[assembly: ScriptEnum(typeof(RawKind), "RawKind")]
 [assembly: ScriptEnum(typeof(ReadStatus), "ReadStatus")]
 [assembly: ScriptEnum(typeof(RebindCaptureCancelReason), "RebindCaptureCancelReason")]
 [assembly: ScriptEnum(typeof(RebindCaptureStatus), "RebindCaptureStatus")]

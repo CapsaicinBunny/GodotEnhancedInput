@@ -343,11 +343,20 @@ public sealed partial class InputTester : RefCounted
         }
     }
 
-    /// <summary>GDScript: the tester's user (null once closed).</summary>
-    public InputUser get_user() => IsLive ? _user : null;
+    /// <summary>GDScript: the tester's user. Null, with an error, once closed (C# <see cref="User"/> throws).</summary>
+    public InputUser get_user() => Alive("get_user") ? _user : null;
 
-    /// <summary>GDScript: the tester's host (null once closed).</summary>
-    public EnhancedInput get_host() => IsLive ? _host : null;
+    /// <summary>GDScript: the tester's host. Null, with an error, once closed (C# <see cref="Host"/> throws).</summary>
+    public EnhancedInput get_host() => Alive("get_host") ? _host : null;
+
+    [IgnoreMember]
+
+    private bool Alive(string method)
+    {
+        if (IsLive) return true;
+        GD.PushError($"[GodotEnhancedInput] tester.{method}: the tester is closed.");
+        return false;
+    }
 
     /// <summary>GDScript: loads a configuration on the user (its startup contexts become active). False, with an error, once closed.</summary>
     public bool load_configuration(EnhancedInputConfig configuration) => Script("load_configuration", () => _user.LoadConfiguration(configuration));
