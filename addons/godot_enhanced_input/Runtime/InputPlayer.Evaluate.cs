@@ -96,6 +96,7 @@ internal partial class InputPlayer : IChannelMask
             var input = Vector4.Zero;
             var bindingPhase = TriggerPhase.Idle;
             bool triggerlessNonZero = false;
+            bool resumedHeld = false;   // a binding shown again with its input held (held all along: see PrimeResumed)
             bool anyEvaluated = false;
             bool allEvaluated = true, allNeutral = true;
             InputEndReason? cut = null;
@@ -161,7 +162,8 @@ internal partial class InputPlayer : IChannelMask
                         bindingTrace.RawValue = value;
                         trace.Bindings.Add(bindingTrace);
                     }
-                    if (memory.Suppressed) memory.Resume(held: value != Vector4.Zero);
+                    bool resumed = memory.Suppressed;   // its triggers are primed once its modifiers ran (PrimeResumed)
+                    memory.Suppressed = false;
                     bool bindingTracked = false;
                     for (int k = 0; k < compiled.Keys.Length && !bindingTracked; k++)
                         bindingTracked = Raw.IsTracked(compiled.Keys[k]);
@@ -177,9 +179,11 @@ internal partial class InputPlayer : IChannelMask
                     if (kind == ActionValueKind.Euler) value = ActionValue.Shape(kind, value);
                     raw = Accumulate(kind, raw, value, mode);
                     memory.Held = !ActionValue.IsZeroOf(kind, value);   // after its modifiers: a stick inside its deadzone gives nothing
+                    resumedHeld |= resumed && memory.Held;
                     allNeutral &= !memory.Held;
 
                     bool fires;
+                    if (resumed && compiled.HasTriggers) PrimeResumed(compiled.Triggers, memory.Triggers, kind, value);
                     if (compiled.HasTriggers && HasEnabledTriggers(compiled.Triggers))
                     {
                         var phases = bindingTrace == null ? null : TracePhases(compiled.Triggers.Length);
@@ -281,6 +285,12 @@ internal partial class InputPlayer : IChannelMask
                 // Whole numbers are rounded (and limited) after the action's modifiers, the way the action says.
                 if (kind == ActionValueKind.Integer) value = new Vector4(action.ToInteger(value.X), 0f, 0f, 0f);
                 TriggerPhase finalPhase;
+                if (state.TriggersHidden)
+                {
+                    // Only input that was hidden counts as held all along: a press injected now is a press.
+                    state.TriggersHidden = false;
+                    if (resumedHeld) PrimeResumed(actionTriggers, state.TriggerMemories, kind, value);
+                }
                 if (HasEnabledTriggers(actionTriggers))
                 {
                     var phases = trace == null ? null : TracePhases(actionTriggers.Count);
@@ -496,6 +506,8 @@ internal partial class InputPlayer : IChannelMask
             : list != null && list.Count > 0 ? InputEndReason.Blocked
             : state.HadBindings ? _planChangeReason
             : null);   // only injected input drove it: its end is a genuine release
+        // Bindings there but hidden (or the action off): the input may be held all along, as for a hidden binding.
+        state.TriggersHidden = disabled || silenced || (list != null && list.Count > 0);
         state.HadBindings = false;
         if (!state.ValueContentEquals(none)) state.LastChangeTime = StepClock;
         state.Advance(TriggerPhase.Idle, none, _delta, none, _tick, why);
@@ -556,6 +568,19 @@ internal partial class InputPlayer : IChannelMask
         }
         return false;
     }
+
+    /// <summary>
+    /// Triggers evaluated again after their binding (or every binding of their action) was hidden, their memories reset:
+    /// the input held now was held all along, so each starts as actuated where the value it sees now actuates it, by its
+    /// own threshold. A held key does not look freshly pressed (closing a menu with Esc does not also press "pause"), and
+    /// a value resting below a trigger's threshold is not taken for a release.
+    /// </summary>
+    private static void PrimeResumed(IList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, ActionValueKind kind, Vector4 value)
+        => TriggerSet.Prime(triggers, memories, value, ActionValue.MagnitudeOf(kind, value), null);
+
+    /// <summary>As <see cref="PrimeResumed(IList{InputTrigger}, IReadOnlyList{TriggerMemory}, ActionValueKind, Vector4)"/> for a structured sample, actuated by its flags.</summary>
+    private static void PrimeResumed(IList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, bool actuated)
+        => TriggerSet.Prime(triggers, memories, Vector4.Zero, 0f, actuated);
 
     private static bool HasTriggers(IList<InputTrigger> triggers)
     {

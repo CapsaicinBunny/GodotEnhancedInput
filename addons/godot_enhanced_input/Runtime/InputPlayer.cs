@@ -220,7 +220,10 @@ internal partial class InputPlayer : Node, ISourceReader
             foreach (var t in Triggers) t?.Reset();
         }
 
-        /// <summary>Set while the binding is hidden (blocked, consumed, paused); see <see cref="Resume"/>.</summary>
+        /// <summary>
+        /// Set while the binding is hidden (blocked, consumed, paused). When it is shown again, input held then was held
+        /// all along: its triggers start as actuated (InputPlayer.PrimeResumed), so a held key does not look freshly pressed.
+        /// </summary>
         public bool Suppressed;
 
         /// <summary>Whether the binding's input was non-zero when it was last read (numeric bindings).</summary>
@@ -234,19 +237,6 @@ internal partial class InputPlayer : Node, ISourceReader
 
         /// <summary>The binding's current structured value, as its triggers see it (created on first use).</summary>
         public SampleBox Box;
-
-        /// <summary>
-        /// The binding is evaluated again after being hidden. If its input is held now, it was held all
-        /// along: its triggers start as already actuated, so a held key does not look freshly pressed
-        /// (closing a menu with Esc does not also press "pause"), while held actions simply continue.
-        /// </summary>
-        public void Resume(bool held)
-        {
-            Suppressed = false;
-            if (!held) return;
-            foreach (var t in Triggers)
-                if (t != null) t.WasActuated = true;
-        }
     }
 
     private sealed class Injection
@@ -547,6 +537,7 @@ internal partial class InputPlayer : Node, ISourceReader
         entry.Priority = priority;
         entry.Options = options;
         entry.Sequence = ++_sequence;
+        if (_unboundBuffers.Count != 0) KeepBuffersBoundAgain(context);
         if (direct) entry.Direct = true;
         if (_profile?.Count > 0) MigrateFormerRebindIds(new[] { context });   // former rebind ids move when the profile meets the context
 
@@ -609,7 +600,7 @@ internal partial class InputPlayer : Node, ISourceReader
                 foreach (var binding in _bindingScratch)
                     if (binding?.Action is { } action) removed.Remove(action);
             }
-            foreach (var action in removed) ForgetBuffered(action);
+            foreach (var action in removed) ForgetBufferedWithContext(action, context);
         }
         _bindingScratch.Clear();
         _planDirty = true;
@@ -618,6 +609,32 @@ internal partial class InputPlayer : Node, ISourceReader
         RebuildNameIndex();
         EmitSignal(SignalName.ContextRemoved, context);
         return true;
+    }
+
+    // Buffered activations a context removal forgot, until the change takes effect (the plan compiles): a context added
+    // before then that binds the action again keeps it, as a switch (the old context out, the new one in, in one change)
+    // never leaves the action unbound. The removed context added back (a restart) does not: its actions are cut off.
+    private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, (EnhancedInputMappingContext From, ulong Consumed, ulong Count)> _unboundBuffers = new();
+
+    private void ForgetBufferedWithContext(EnhancedInputAction action, EnhancedInputMappingContext context)
+    {
+        if (action == null || action.KeepBufferedWhenCanceled || !TryPeekState(action, out var state)) return;
+        if (state.ConsumedActivation != state.TriggerCount) _unboundBuffers.TryAdd(action, (context, state.ConsumedActivation, state.TriggerCount));
+        state.ConsumedActivation = state.TriggerCount;
+    }
+
+    private void KeepBuffersBoundAgain(EnhancedInputMappingContext context)
+    {
+        var bindings = new List<ActionBinding>();
+        CollectContextBindings(context, bindings);
+        foreach (var binding in bindings)
+        {
+            if (binding?.Action is not { } action || !_unboundBuffers.TryGetValue(action, out var forgotten)) continue;
+            if (ReferenceEquals(forgotten.From, context)) continue;
+            _unboundBuffers.Remove(action);
+            if (TryPeekState(action, out var state) && state.TriggerCount == forgotten.Count && state.ConsumedActivation == forgotten.Count)
+                state.ConsumedActivation = forgotten.Consumed;
+        }
     }
 
     /// <summary>Removes every context.</summary>

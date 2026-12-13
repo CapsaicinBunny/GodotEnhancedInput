@@ -127,7 +127,12 @@ public partial class PulseTrigger : InputTrigger
             {
                 // The intervals that passed with it are dropped: the next pulse comes on the beat after this one.
                 double interval = Wait(context, memory);
-                if (interval > 0 && memory.Timer + TimeEpsilon >= interval) memory.Timer %= interval;
+                if (interval > 0 && memory.Timer + TimeEpsilon >= interval)
+                {
+                    memory.Timer %= interval;
+                    // A remainder a hair under the interval is on the beat (0.1 s is not exact in binary).
+                    if (memory.Timer + TimeEpsilon >= interval) memory.Timer = 0;
+                }
             }
             memory.Count++;
             return TriggerPhase.Triggered;

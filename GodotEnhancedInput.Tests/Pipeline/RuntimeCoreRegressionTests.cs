@@ -109,4 +109,160 @@ public class RuntimeCoreRegressionTests
         rig.Tick();
         rig.Player.WasCompleted(jump).Should().BeTrue();
     }
+
+    [Fact]
+    public void SwitchingToAContextThatBindsTheActionToo_KeepsItsBufferedPress()
+    {
+        var jump = Make.Action("Jump");
+        var walk = Make.Context("Walk", Make.Bind(jump, Key.Space, new PressedTrigger()));
+        var swim = Make.Context("Swim", Make.Bind(jump, Key.Space, new PressedTrigger()));
+        using var rig = new Rig().Add(walk);
+
+        // One change, Walk out and Swim in: Jump is bound at every step, so its press stays buffered.
+        rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
+        rig.Player.ForceSwitchContext(walk, swim);
+        rig.Tick();
+        rig.Player.TryConsumeBufferedTrigger(jump, 1.0).Should().BeTrue("Jump is bound in Swim, which came in with the same change");
+
+        // Restarting a context still cuts its actions off, as removing it does.
+        rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
+        rig.Player.ForceSwitchContext(swim, swim);
+        rig.Tick();
+        rig.Player.TryConsumeBufferedTrigger(jump, 1.0).Should().BeFalse("a restart cuts the context's actions off");
+
+        // A removal that takes effect before the other context comes in leaves the action unbound for a tick.
+        rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
+        rig.Player.ForceRemoveContext(swim);
+        rig.Tick();
+        rig.Player.AddContext(walk);
+        rig.Tick();
+        rig.Player.TryConsumeBufferedTrigger(jump, 1.0).Should().BeFalse("nothing bound Jump for a tick");
+    }
+
+    [Fact]
+    public void AUserSwitchingItsHold_ToAContextThatBindsTheActionToo_KeepsItsBufferedPress()
+    {
+        var jump = Make.Action("Jump");
+        var walk = Make.Context("Walk", Make.Bind(jump, Key.Space, new PressedTrigger()));
+        var swim = Make.Context("Swim", Make.Bind(jump, Key.Space, new PressedTrigger()));
+        using var rig = new UserRig();
+        var hold = rig.User.PushContext(walk);
+        rig.User.Feed(Rig.KeyEvent(Key.Space, true));
+        rig.Tick();
+        rig.User.Feed(Rig.KeyEvent(Key.Space, false));
+        rig.Tick();
+        rig.User.SwitchContext(hold, swim);
+        rig.Tick();
+        rig.User.TryConsumeBufferedTrigger(jump, 1.0).Should().BeTrue();
+    }
+
+    [Fact]
+    public void AnActionsOwnPressedTrigger_DoesNotFire_WhenItsKeyHeldAllAlongIsShownAgain()
+    {
+        // Closing a menu with Esc must not also press Pause, whose Pressed trigger is the action's own.
+        var pause = Make.Action("Pause");
+        pause.Triggers.Add(new PressedTrigger());
+        var close = Make.Action("Close");
+        var game = Make.Context("Game", Make.Bind(pause, Key.Escape));
+        var menu = Make.Context("Menu", Make.Bind(close, Key.Escape, new PressedTrigger()));
+        using var rig = new Rig().Add(game, 0).Add(menu, 10);
+        rig.Press(Key.Escape).Tick();
+        rig.Player.WasTriggered(close).Should().BeTrue();
+        rig.Player.ForceRemoveContext(menu);
+        bool fired = false;
+        for (int i = 0; i < 5; i++) fired |= rig.Tick().Player.WasTriggered(pause);
+        fired.Should().BeFalse("Esc was held all along");
+
+        // Let go and pressed again, it fires.
+        rig.Release(Key.Escape).Tick().Press(Key.Escape).Tick();
+        rig.Player.WasTriggered(pause).Should().BeTrue();
+    }
+
+    [Fact]
+    public void AnActionsOwnPressedTrigger_DoesNotFire_WhenTheActionIsEnabledAgainWhileHeld()
+    {
+        var jump = Make.Action("Jump");
+        jump.Triggers.Add(new PressedTrigger());
+        using var rig = new Rig().Add(Make.Context("Game", Make.Bind(jump, Key.Space)));
+        rig.Press(Key.Space).Tick();
+        rig.Player.WasTriggered(jump).Should().BeTrue();
+        rig.Player.SetActionEnabled(jump, false);
+        rig.Tick(3);
+        rig.Player.SetActionEnabled(jump, true);
+        bool fired = false;
+        for (int i = 0; i < 5; i++) fired |= rig.Tick().Player.WasTriggered(jump);
+        fired.Should().BeFalse("Space was held all along, as for a Pressed trigger on the binding");
+
+        // Input that was never hidden is no input held all along: a press injected as the action comes back is a press.
+        rig.Release(Key.Space).Tick();
+        rig.Player.SetActionEnabled(jump, false);
+        rig.Tick();
+        rig.Player.SetActionEnabled(jump, true);
+        rig.Player.InjectInput(jump, true);
+        rig.Tick().Player.WasTriggered(jump).Should().BeTrue();
+    }
+
+    [Fact]
+    public void AReleasedTrigger_ShownAgainWithItsInputBelowTheThreshold_SeesNoRelease()
+    {
+        var brake = Make.Action("Brake");
+        var menuAxis = Make.Action("MenuAxis", ActionValueKind.Axis1D);
+        var trigger = InputSource.ForJoyAxis(JoyAxis.TriggerLeft);
+        var game = Make.Context("Game", Make.Bind(brake, trigger, new ReleasedTrigger()));
+        var menu = Make.Context("Menu", Make.Bind(menuAxis, trigger));
+        using var rig = new Rig().Add(game, 0).Add(menu, 10);
+        rig.Player.FeedEvent(new InputEventJoypadMotion { Axis = JoyAxis.TriggerLeft, AxisValue = 0.2f, Device = 0 });
+        rig.Tick();
+        rig.Player.ForceRemoveContext(menu);
+        var seen = ActionEvents.None;
+        for (int i = 0; i < 5; i++) seen |= rig.Tick().Player.GetState(brake).Events;
+        seen.Should().Be(ActionEvents.None, "the trigger rests at 0.2, below the 0.5 threshold: nothing was pressed or let go");
+    }
+
+    [Fact]
+    public void APressedTriggerInAGroup_DoesNotFire_WhenItsKeyHeldAllAlongIsShownAgain()
+    {
+        var pause = Make.Action("Pause");
+        var close = Make.Action("Close");
+        var game = Make.Context("Game", Make.Bind(pause, Key.Escape, TriggerGroup.Of(TriggerGroupMode.Any, new PressedTrigger())));
+        var menu = Make.Context("Menu", Make.Bind(close, Key.Escape, new PressedTrigger()));
+        using var rig = new Rig().Add(game, 0).Add(menu, 10);
+        rig.Press(Key.Escape).Tick();
+        rig.Player.ForceRemoveContext(menu);
+        bool fired = false;
+        for (int i = 0; i < 5; i++) fired |= rig.Tick().Player.WasTriggered(pause);
+        fired.Should().BeFalse("Esc was held all along, as for a Pressed trigger outside a group");
+        rig.Release(Key.Escape).Tick().Press(Key.Escape).Tick();
+        rig.Player.WasTriggered(pause).Should().BeTrue();
+    }
+
+    // A binding hidden by a menu that reads the same input, its input held through it, then shown again.
+    private static bool FiresWhenShownAgain(InputTrigger trigger, ActionValueKind kind, InputSource source, params InputEventJoypadMotion[] held)
+    {
+        var act = Make.Action("Act", kind);
+        var menuAction = Make.Action("MenuAction", kind);
+        var game = Make.Context("Game", Make.Bind(act, source, trigger));
+        var menu = Make.Context("Menu", Make.Bind(menuAction, source));
+        using var rig = new Rig().Add(game, 0).Add(menu, 10);
+        foreach (var motion in held) rig.Player.FeedEvent(motion);
+        rig.Tick();
+        rig.Player.ForceRemoveContext(menu);
+        bool fired = false;
+        for (int i = 0; i < 3; i++) fired |= rig.Tick().Player.WasTriggered(act);
+        return fired;
+    }
+
+    [Fact]
+    public void ARisingThreshold_AndADirectionOnce_DoNotFire_ForInputHeldAllAlong()
+    {
+        var pulled = new InputEventJoypadMotion { Axis = JoyAxis.TriggerLeft, AxisValue = 0.9f, Device = 0 };
+        FiresWhenShownAgain(new ThresholdTrigger { Threshold = 0.5f }, ActionValueKind.Axis1D, InputSource.ForJoyAxis(JoyAxis.TriggerLeft), pulled)
+            .Should().BeFalse("the trigger was above the threshold all along: it never crossed it");
+        var up = new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = -1f, Device = 0 };
+        FiresWhenShownAgain(new DirectionTrigger { Direction = Vector2.Up, Once = true }, ActionValueKind.Axis2D, InputSource.ForJoyStick(JoyStickSide.Left), up)
+            .Should().BeFalse("the stick pointed up all along: it never entered the sector");
+        // Not held through it, they fire as before.
+        FiresWhenShownAgain(new ThresholdTrigger { Threshold = 0.5f, Direction = CrossingDirection.WhileAbove }, ActionValueKind.Axis1D,
+            InputSource.ForJoyAxis(JoyAxis.TriggerLeft), pulled).Should().BeTrue("While Above fires for as long as it is above");
+    }
 }
