@@ -27,6 +27,8 @@ load. Godot 4.8 (.NET edition) is still the minimum.
 - `ApiTiers.Of(MemberInfo)` and `ApiTiers.IsClassified(Type)`.
 
 ### Fixed
+- Text the add-on parses or uses as identity (source paths, source keys, glyph paths, InputMap import, generated code) compares and formats the same way under every system locale; display text keeps the current locale, now stated explicitly. CI now fails on new CA1305 and CA1310 warnings.
+- The reference docs: the control scheme page's screenshot link, the navigation after the renames, and the settings links on custom modifiers, triggers, conditions and sequence nodes (which pointed at a member that no longer exists).
 - The concepts page no longer says that pushing an active context again changes its priority: it shares the activation and keeps the priority (`SetContextPriority` changes it).
 
 ## [1.0.0-alpha.5] — Pre-beta API cleanup, audit fixes and new modifiers and triggers

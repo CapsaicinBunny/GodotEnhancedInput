@@ -1,6 +1,7 @@
 #if TOOLS
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Godot;
 
@@ -171,7 +172,7 @@ public partial class EnhancedInputDock
 
     private static int RowKind(TreeItem item) => item == null ? RowContext : item.GetMetadata(1).AsInt32();
 
-    private static string GroupKey(string path, EnhancedInputAction action) => $"{path}|{(action == null ? "none" : action.GetInstanceId().ToString())}";
+    private static string GroupKey(string path, EnhancedInputAction action) => $"{path}|{(action == null ? "none" : action.GetInstanceId().ToString(CultureInfo.CurrentCulture))}";
 
     private string CollapseKey(TreeItem item) => RowKind(item) switch
     {
@@ -507,7 +508,7 @@ public partial class EnhancedInputDock
         var cards = modifiers ? _modifierCards : _triggerCards;
         cards.QueueFreeChildren();
         int total = binding == null ? 0 : modifiers ? binding.Modifiers.Count : binding.Triggers.Count;
-        ((Label)(modifiers ? _modifierCount : _triggerCount).GetChild(0)).Text = total.ToString();
+        ((Label)(modifiers ? _modifierCount : _triggerCount).GetChild(0)).Text = total.ToString(CultureInfo.CurrentCulture);
         if (binding == null) return;
         if (total == 0)
         {
@@ -521,7 +522,7 @@ public partial class EnhancedInputDock
             var card = new PanelContainer { TooltipText = "Click to show it in the Graph." };
             card.AddThemeStyleboxOverride("panel", _ui.Box(_ui.Raised, _ui.Line, radius: 4, padX: 9, padY: 7));
             var row = _ui.Row(8);
-            row.AddChild(_ui.Tag((i + 1).ToString(), modifiers ? _ui.Modifier : _ui.Trigger));
+            row.AddChild(_ui.Tag((i + 1).ToString(CultureInfo.CurrentCulture), modifiers ? _ui.Modifier : _ui.Trigger));
             var text = _ui.Column(1);
             text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             var name = new Label { Text = item == null ? "(empty slot)" : BindingEditing.ShortName(item) };
@@ -613,7 +614,7 @@ public partial class EnhancedInputDock
 
     private static string Format(Variant value) => value.VariantType switch
     {
-        Variant.Type.Float => value.AsSingle().ToString("0.###", System.Globalization.CultureInfo.InvariantCulture),
+        Variant.Type.Float => value.AsSingle().ToString("0.###", System.Globalization.CultureInfo.CurrentCulture),
         Variant.Type.Object => value.AsGodotObject() switch
         {
             EnhancedInputAction a => a.Name,
@@ -675,7 +676,7 @@ public partial class EnhancedInputDock
         var blocks = new CheckBox { Text = "On", ButtonPressed = context.BlockLowerPriority };
         blocks.Toggled += on => Change(on ? "Block lower contexts" : "Stop blocking lower contexts", context, EnhancedInputMappingContext.PropertyName.BlockLowerPriority, on);
         Field("Blocks lower", "While it is active, contexts with lower priority get no input.", blocks);
-        var mappings = new Label { Text = context.Bindings.Count.ToString(), VerticalAlignment = VerticalAlignment.Center };
+        var mappings = new Label { Text = context.Bindings.Count.ToString(CultureInfo.CurrentCulture), VerticalAlignment = VerticalAlignment.Center };
         mappings.AddThemeColorOverride("font_color", _ui.Muted);
         Field("Mappings", "Its bindings: the rows under it in the tree.", mappings);
 

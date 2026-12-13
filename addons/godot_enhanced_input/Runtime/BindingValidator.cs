@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace GodotEnhancedInput;
@@ -247,7 +249,7 @@ public static class BindingValidator
                 _ => null,
             };
             if (fix != null)
-                add(IssueSeverity.Warning, IssueRules.DeltaTimeOnMixedInputs, string.Format(fix, Describe(delta), Describe(other)), $"modifier {m + 1}");
+                add(IssueSeverity.Warning, IssueRules.DeltaTimeOnMixedInputs, string.Format(CultureInfo.InvariantCulture, fix, Describe(delta), Describe(other)), $"modifier {m + 1}");
         }
     }
 

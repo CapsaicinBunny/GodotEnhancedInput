@@ -351,7 +351,7 @@ public partial class EnhancedInputDock
         var all = new HashSet<string>(flairs);
         foreach (var flair in flairs)
         {
-            bool isOutline = flair.EndsWith(InputGlyphs.OutlineSuffix);
+            bool isOutline = flair.EndsWith(InputGlyphs.OutlineSuffix, StringComparison.Ordinal);
             if (outline ? !isOutline && all.Contains(flair + InputGlyphs.OutlineSuffix) : isOutline) continue;
             var path = InputGlyphs.PathOf(flair);
             var icon = glyphs.Count > 0
@@ -422,7 +422,7 @@ public partial class EnhancedInputDock
         int shown = 0;
         foreach (var glyph in glyphs)
         {
-            bool isOutline = glyph.EndsWith(InputGlyphs.OutlineSuffix);
+            bool isOutline = glyph.EndsWith(InputGlyphs.OutlineSuffix, StringComparison.Ordinal);
             // One variant of each glyph: the outlined one when the pack is Outline (where there is one), else the filled one.
             if (outline ? !isOutline && all.Contains(glyph + InputGlyphs.OutlineSuffix) : isOutline) continue;
             var name = glyph.Substring(family.Length + 1);

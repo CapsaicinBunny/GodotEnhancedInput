@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using Godot;
@@ -295,14 +296,14 @@ public partial class Demo : Node2D
     private string DescribeActions()
     {
         var text = new StringBuilder();
-        text.AppendLine($"Players: {_avatars.Count}   (another joypad: press a button to join)");
+        text.AppendLine(CultureInfo.CurrentCulture, $"Players: {_avatars.Count}   (another joypad: press a button to join)");
         text.AppendLine("Player 1 contexts: " + string.Join(", ", _player.Contexts.Select(c => c.Name)));
         text.AppendLine();
         foreach (var action in _actions)
         {
             var state = _player.GetState(action);
-            text.Append($"{action.GetDisplayName(),-12} {state.Phase,-9} {state.Value,-16}");
-            if (state.Phase != TriggerPhase.Idle) text.Append($" {state.ElapsedSeconds:0.00}s");
+            text.Append(CultureInfo.CurrentCulture, $"{action.GetDisplayName(),-12} {state.Phase,-9} {state.Value,-16}");
+            if (state.Phase != TriggerPhase.Idle) text.Append(CultureInfo.CurrentCulture, $" {state.ElapsedSeconds:0.00}s");
             text.AppendLine();
         }
         return text.ToString();

@@ -568,7 +568,7 @@ public partial class EnhancedInputDock
         int cell = _ui.Px(30), shown = 0;
         foreach (var glyph in glyphs)
         {
-            bool isOutline = glyph.EndsWith(InputGlyphs.OutlineSuffix);
+            bool isOutline = glyph.EndsWith(InputGlyphs.OutlineSuffix, StringComparison.Ordinal);
             if (outline ? !isOutline && all.Contains(glyph + InputGlyphs.OutlineSuffix) : isOutline) continue;
             if (++shown > 40) break;
             var texture = InputGlyphs.RenderStrip(new[] { InputGlyphs.PathOf(glyph) }, cell, GlyphTone, GlyphTint);

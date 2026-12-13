@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -104,7 +105,7 @@ public static class InputSourcePath
         // skeleton(@xr:hand) is the backend control itself (the skeleton rides on it).
         if (text.StartsWith("skeleton(", StringComparison.OrdinalIgnoreCase))
         {
-            if (!text.EndsWith(")")) throw new FormatException($"missing ')' in '{text}'");
+            if (!text.EndsWith(")", StringComparison.Ordinal)) throw new FormatException($"missing ')' in '{text}'");
             var inner = ParseExpression(text.Substring(9, text.Length - 10).Trim());
             if (inner.Kind != SourceKind.DeviceControl) throw new FormatException($"'{text}' needs a backend control (skeleton(@xr:hand))");
             return inner;
@@ -116,7 +117,7 @@ public static class InputSourcePath
         foreach (var (name, mode, count) in AxisComposites)
         {
             if (!text.StartsWith(name + "(", StringComparison.OrdinalIgnoreCase)) continue;
-            if (!text.EndsWith(")")) throw new FormatException($"missing ')' in '{text}'");
+            if (!text.EndsWith(")", StringComparison.Ordinal)) throw new FormatException($"missing ')' in '{text}'");
             var inner = text.Substring(name.Length + 1, text.Length - name.Length - 2);
             var parts = SplitTopLevel(inner, ',').ConvertAll(ParseExpression);
             if (parts.Count != count) throw new FormatException($"'{text}' needs {count} parts");
@@ -126,7 +127,7 @@ public static class InputSourcePath
         foreach (var (name, mode) in SampleComposites)
         {
             if (!text.StartsWith(name + "(", StringComparison.OrdinalIgnoreCase)) continue;
-            if (!text.EndsWith(")")) throw new FormatException($"missing ')' in '{text}'");
+            if (!text.EndsWith(")", StringComparison.Ordinal)) throw new FormatException($"missing ')' in '{text}'");
             var inner = text.Substring(name.Length + 1, text.Length - name.Length - 2);
             var parts = SplitTopLevel(inner, ',').ConvertAll(ParseExpression);
             if (parts.Count == 0 || parts.Count > 4) throw new FormatException($"'{text}' needs 1 to 4 parts");
@@ -145,7 +146,7 @@ public static class InputSourcePath
         string control = text.Substring(colon + 1).Trim();
         if (control.Length == 0) throw new FormatException($"'{text}' has no control");
 
-        if (head.StartsWith("@"))
+        if (head.StartsWith("@", StringComparison.Ordinal))
         {
             var (type, index) = SplitIndex(head.Substring(1));
             return InputSource.ForDeviceControl(type, control, index);
@@ -190,7 +191,7 @@ public static class InputSourcePath
         var name = Normalize(control);
         foreach (var (prefix, side) in new[] { ("left", KeyLocation.Left), ("right", KeyLocation.Right) })
         {
-            if (!name.StartsWith(prefix) || name.Length == prefix.Length) continue;
+            if (!name.StartsWith(prefix, StringComparison.Ordinal) || name.Length == prefix.Length) continue;
             var rest = name.Substring(prefix.Length);
             if (rest == "control") rest = "ctrl";
             if (TryParseEnum<Key>(rest, out var sided) && InputSource.IsSidedKey(sided)) return InputSource.ForKey(sided, side, match);
@@ -205,7 +206,7 @@ public static class InputSourcePath
         if (slash > 0)
         {
             var pad = Normalize(control[..slash]);
-            if (!pad.StartsWith("touchpad")) throw new FormatException($"unknown pad control '{control}'");
+            if (!pad.StartsWith("touchpad", StringComparison.Ordinal)) throw new FormatException($"unknown pad control '{control}'");
             int touchpad = 0;
             if (pad.Length > 8 && !int.TryParse(pad.AsSpan(8), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out touchpad))
                 throw new FormatException($"unknown touchpad '{control[..slash]}' (touchpad, touchpad1…)");
@@ -213,14 +214,14 @@ public static class InputSourcePath
         }
         var name = Normalize(control);
         var range = JoyAxisRange.Full;
-        if (control.EndsWith("+")) { range = JoyAxisRange.Positive; name = Normalize(control[..^1]); }
-        else if (control.EndsWith("-")) { range = JoyAxisRange.Negative; name = Normalize(control[..^1]); }
+        if (control.EndsWith("+", StringComparison.Ordinal)) { range = JoyAxisRange.Positive; name = Normalize(control[..^1]); }
+        else if (control.EndsWith("-", StringComparison.Ordinal)) { range = JoyAxisRange.Negative; name = Normalize(control[..^1]); }
 
         if (name == "leftstick") return InputSource.ForJoyStick(JoyStickSide.Left, device);
         if (name == "rightstick") return InputSource.ForJoyStick(JoyStickSide.Right, device);
         if (TryParseEnum<MotionSensor>(name, out var sensor)) return InputSource.ForMotion(sensor, device);
-        if (name.StartsWith("button") && int.TryParse(name.Substring(6), out var button)) return InputSource.ForJoyButtonIndex(button, device);
-        if (name.StartsWith("axis") && int.TryParse(name.Substring(4), out var axisIndex)) return InputSource.ForJoyAxisIndex(axisIndex, device, range);
+        if (name.StartsWith("button", StringComparison.Ordinal) && int.TryParse(name.Substring(6), out var button)) return InputSource.ForJoyButtonIndex(button, device);
+        if (name.StartsWith("axis", StringComparison.Ordinal) && int.TryParse(name.Substring(4), out var axisIndex)) return InputSource.ForJoyAxisIndex(axisIndex, device, range);
         if (TryParseEnum<JoyAxis>(name, out var axis) || TryAxisAlias(name, out axis)) return InputSource.ForJoyAxis(axis, device, range);
         if (TryParseEnum<JoyButton>(name, out var joyButton) || TryButtonAlias(name, out joyButton)) return InputSource.ForJoyButton(joyButton, device);
         throw new FormatException($"unknown pad control '{control}'");
@@ -322,13 +323,13 @@ public static class InputSourcePath
             }
             case SourceKind.JoyStick: return $"{Pad()}:{(source.JoyStick == JoyStickSide.Right ? "right_stick" : "left_stick")}";
             case SourceKind.Motion: return source.MotionOfHandheld ? $"device:{Name(source.MotionSensor)}" : $"{Pad()}:{Name(source.MotionSensor)}";
-            case SourceKind.JoyTouchpad: return $"{Pad()}:touchpad{(source.TouchpadIndex > 0 ? source.TouchpadIndex.ToString() : string.Empty)}/{Name(source.TouchpadChannel)}";
-            case SourceKind.Touch: return $"touch{(source.TouchIndex >= 0 ? source.TouchIndex.ToString() : string.Empty)}:{Name(source.TouchChannel)}";
+            case SourceKind.JoyTouchpad: return $"{Pad()}:touchpad{(source.TouchpadIndex > 0 ? source.TouchpadIndex.ToString(CultureInfo.InvariantCulture) : string.Empty)}/{Name(source.TouchpadChannel)}";
+            case SourceKind.Touch: return $"touch{(source.TouchIndex >= 0 ? source.TouchIndex.ToString(CultureInfo.InvariantCulture) : string.Empty)}:{Name(source.TouchChannel)}";
             case SourceKind.Pen: return "pen:" + Name(source.PenChannel);
             case SourceKind.Gesture: return "gesture:" + Name(source.GestureChannel);
             case SourceKind.InputMapAction: return "inputmap:" + source.InputMapAction;
             case SourceKind.Virtual: return "virtual:" + source.VirtualName;
-            case SourceKind.DeviceControl: return $"@{source.DeviceType}{(source.Device >= 0 ? source.Device.ToString() : string.Empty)}:{source.ControlName}";
+            case SourceKind.DeviceControl: return $"@{source.DeviceType}{(source.Device >= 0 ? source.Device.ToString(CultureInfo.InvariantCulture) : string.Empty)}:{source.ControlName}";
             case SourceKind.Composite:
             {
                 var parts = new List<string>();

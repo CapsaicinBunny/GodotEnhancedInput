@@ -27,6 +27,9 @@ on:
     types: [ opened, reopened, ready_for_review ]
     paths:
       - 'docs/**'
+      # The API reference is generated from the add-on's C# (XML comments, and group-api.mjs fails on a public type
+      # with no category), so a code-only pull request can break the docs build too.
+      - 'addons/godot_enhanced_input/**/*.cs'
       - '.config/dotnet-tools.json'
       - '.github/workflows/docs.yml'
   workflow_dispatch:
@@ -74,12 +77,12 @@ jobs:
       - name: Build API assembly and XML documentation
         run: >-
           dotnet build GodotEnhancedInput.csproj --configuration Debug
-          --output docs/obj/api-input -p:GenerateDocumentationFile=true -p:NoWarn=1591
+          --output docs/obj/api-input -p:GenerateDocumentationFile=true -p:NoWarn=1591 "-p:WarningsAsErrors=CS1574%3BCS1734%3BCS1735"
       - name: Generate documentation
         run: |
           dotnet docfx metadata docs/docfx.json
           node docs/group-api.mjs
-          dotnet docfx build docs/docfx.json
+          dotnet docfx build docs/docfx.json --warningsAsErrors
           node docs/version-site.mjs preview
       - name: Verify the generated site
         run: |

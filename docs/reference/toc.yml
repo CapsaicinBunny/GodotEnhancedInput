@@ -276,10 +276,10 @@
     href: events/InputUser.RouteChangedEventHandler.md
   - name: InputUser.SequenceEvent
     href: events/InputUser.SequenceEventEventHandler.md
-  - name: InputUserLayouts.LayoutChanged
-    href: events/InputUserLayouts.LayoutChangedEventHandler.md
   - name: InputUserControlSchemes.ControlSchemeChanged
     href: events/InputUserControlSchemes.ControlSchemeChangedEventHandler.md
+  - name: InputUserLayouts.LayoutChanged
+    href: events/InputUserLayouts.LayoutChangedEventHandler.md
   - name: InputUserNode.ActionCanceled
     href: events/InputUserNode.ActionCanceledEventHandler.md
   - name: InputUserNode.ActionCompleted
@@ -488,18 +488,18 @@
   items:
   - name: InputBindingLayout
     href: customization/InputBindingLayout.md
-  - name: InputGlyphs
-    href: customization/InputGlyphs.md
   - name: InputControlScheme
     href: customization/InputControlScheme.md
+  - name: InputGlyphs
+    href: customization/InputGlyphs.md
   - name: InputProfile
     href: customization/InputProfile.md
   - name: InputRebindSession
     href: customization/InputRebindSession.md
-  - name: InputUserLayouts
-    href: customization/InputUserLayouts.md
   - name: InputUserControlSchemes
     href: customization/InputUserControlSchemes.md
+  - name: InputUserLayouts
+    href: customization/InputUserLayouts.md
   - name: InputUserProfiles
     href: customization/InputUserProfiles.md
   - name: InputUserPrompts

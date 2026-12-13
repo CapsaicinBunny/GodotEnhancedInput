@@ -1,5 +1,7 @@
 #if TOOLS
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Godot;
 
@@ -158,7 +160,7 @@ public partial class EnhancedInputDock
     private static OptionButton EnumOption<T>() where T : struct, System.Enum
     {
         var option = new OptionButton { FitToLongestItem = false };
-        foreach (var value in System.Enum.GetValues<T>()) option.AddItem(value.ToString(), System.Convert.ToInt32(value));
+        foreach (var value in System.Enum.GetValues<T>()) option.AddItem(value.ToString(), System.Convert.ToInt32(value, CultureInfo.CurrentCulture));
         return option;
     }
 
@@ -233,7 +235,7 @@ public partial class EnhancedInputDock
             if (kind == ActionValueKind.Enum)
             {
                 var grid = _ui.KeyValues();
-                _ui.AddKeyValue(grid, "Options", (action.Options?.Count ?? 0).ToString());
+                _ui.AddKeyValue(grid, "Options", (action.Options?.Count ?? 0).ToString(CultureInfo.CurrentCulture));
                 _ui.AddKeyValue(grid, "Selection", action.Selection.ToString());
                 _ui.AddKeyValue(grid, "Default", string.IsNullOrEmpty(action.DefaultOptionId) ? "the first option" : action.DefaultOptionId);
                 _actionKindSettings.AddChild(grid);

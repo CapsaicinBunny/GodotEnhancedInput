@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -172,7 +173,7 @@ internal sealed class FeatureAccess
     {
         _ = Live;
         foreach (var defined in Enum.GetValues<TEnum>())
-            if (Convert.ToInt64(defined) == value)
+            if (Convert.ToInt64(defined, CultureInfo.InvariantCulture) == value)
             {
                 result = defined;
                 return true;

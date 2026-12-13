@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Godot;
 
@@ -143,7 +145,7 @@ public static class InputGlyphs
     /// <summary>The glyph (<c>family/name</c>) of a glyph file in <see cref="Folder"/>, or null for any other file.</summary>
     public static string NameOf(string path)
     {
-        if (string.IsNullOrEmpty(path) || !path.StartsWith(Folder + "/") || !path.EndsWith(".svg")) return null;
+        if (string.IsNullOrEmpty(path) || !path.StartsWith(Folder + "/", StringComparison.Ordinal) || !path.EndsWith(".svg", StringComparison.Ordinal)) return null;
         return path.Substring(Folder.Length + 1, path.Length - Folder.Length - 1 - ".svg".Length);
     }
 
@@ -165,7 +167,7 @@ public static class InputGlyphs
         foreach (var file in DirAccess.GetFilesAt($"{Folder}/{family}"))
         {
             // In exported games only the imports are listed (name.svg.import).
-            var name = file.EndsWith(".svg") ? file : file.EndsWith(".svg.import") ? file.Substring(0, file.Length - ".import".Length) : null;
+            var name = file.EndsWith(".svg", StringComparison.Ordinal) ? file : file.EndsWith(".svg.import", StringComparison.Ordinal) ? file.Substring(0, file.Length - ".import".Length) : null;
             if (name != null && seen.Add(name)) glyphs.Add($"{family}/{name.Substring(0, name.Length - ".svg".Length)}");
         }
         glyphs.Sort(System.StringComparer.Ordinal);
@@ -355,17 +357,17 @@ public static class InputGlyphs
     public static List<string> GetFlairs()
     {
         var flairs = GetGlyphsIn(FlairFamily);
-        flairs.RemoveAll(name => !name.StartsWith(FlairFamily + "/flair_"));
+        flairs.RemoveAll(name => !name.StartsWith(FlairFamily + "/flair_", StringComparison.Ordinal));
         return flairs;
     }
 
     private static Image Load(string path, int height)
     {
         if (string.IsNullOrEmpty(path)) return null;
-        if (path.StartsWith(EmbeddedPrefix))
+        if (path.StartsWith(EmbeddedPrefix, StringComparison.Ordinal))
             return ulong.TryParse(path.Substring(EmbeddedPrefix.Length), out var id) ? Scaled(GodotObject.InstanceFromId(id) as Texture2D, height) : null;
         // An SVG straight from its file where it is there (crisp); exported games only have the imported texture.
-        if (path.EndsWith(".svg") && FileAccess.FileExists(path)) return Rasterize(path, height);
+        if (path.EndsWith(".svg", StringComparison.Ordinal) && FileAccess.FileExists(path)) return Rasterize(path, height);
         return Scaled(LoadGlyph(path), height);
     }
 
@@ -652,9 +654,9 @@ public static class InputGlyphs
             case "by_button" or "b_button" or "y_button": return Quest + "quest_button_b";
             case "menu_button" or "menu": return Quest + "quest_button_menu";
         }
-        if (control.StartsWith("hand/") || control.StartsWith("eyes/") || control == "body") return null;
+        if (control.StartsWith("hand/", StringComparison.Ordinal) || control.StartsWith("eyes/", StringComparison.Ordinal) || control == "body") return null;
         foreach (var part in PoseParts)
-            if (control.EndsWith(part)) return Quest + "controller_quest_right";
+            if (control.EndsWith(part, StringComparison.Ordinal)) return Quest + "controller_quest_right";
         return null;
     }
 

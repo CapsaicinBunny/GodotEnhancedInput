@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 using Godot.Collections;
@@ -37,7 +38,7 @@ public static class InputMapImporter
         foreach (var property in ProjectSettings.Singleton.GetPropertyList())
         {
             var path = property["name"].AsString();
-            if (!path.StartsWith("input/")) continue;
+            if (!path.StartsWith("input/", StringComparison.Ordinal)) continue;
             var name = path.Substring("input/".Length);
             if (!includeBuiltIn && IsBuiltIn(name)) continue;
             var setting = ProjectSettings.GetSetting(path);
@@ -72,8 +73,8 @@ public static class InputMapImporter
     /// </summary>
     public static bool IsBuiltIn(string name)
     {
-        if (name.StartsWith("spatial_editor/")) return true;
-        if (!name.StartsWith("ui_")) return false;
+        if (name.StartsWith("spatial_editor/", StringComparison.Ordinal)) return true;
+        if (!name.StartsWith("ui_", StringComparison.Ordinal)) return false;
         var path = "input/" + name;
         return !ProjectSettings.HasSetting(path) || ProjectSettings.Singleton.PropertyGetRevert(path).VariantType != Variant.Type.Nil;
     }
