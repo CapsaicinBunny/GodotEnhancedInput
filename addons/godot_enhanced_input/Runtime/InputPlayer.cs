@@ -425,6 +425,10 @@ internal partial class InputPlayer : Node, ISourceReader
     private readonly List<ContextEntry> _ordered = new();
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, ActionState> _states = new();
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<EnhancedInputAction, ActionState> _dormantStates = new();
+    // The dormant states in the order they retired, weakly (a state lives as long as its action, through the table):
+    // walking the table takes its lock for every entry, which made each publication after a context switch slow.
+    private readonly List<WeakReference<ActionState>> _dormantOrder = new();
+    private readonly Stack<WeakReference<ActionState>> _freeDormantRefs = new();
     private readonly List<EnhancedInputAction> _retiredActions = new();
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, ActionProgram> _programs = new();
     private readonly List<CompiledBinding> _plan = new();

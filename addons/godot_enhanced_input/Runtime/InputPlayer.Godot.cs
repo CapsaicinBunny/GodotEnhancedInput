@@ -43,7 +43,8 @@ internal partial class InputPlayer
             if (_tick > 0)
                 foreach (var pair in _states)
                     if (pair.Value.LastTick == _tick) data.Seed(pair.Key, pair.Value, _tick, this);
-            foreach (var pair in _dormantStates) data.Retire(pair.Key, FactsOf(pair.Value));   // once, when the view is made
+            for (int i = 0; i < _dormantOrder.Count; i++)   // once, when the view is made
+                if (_dormantOrder[i].TryGetTarget(out var dormant)) data.Retire(dormant, FactsOf(dormant));
             data.RecordMembers(this);   // what it starts with, until its first publication
             if (physics) _physicsData = data;
             else _processData = data;
@@ -72,8 +73,8 @@ internal partial class InputPlayer
     {
         if (_physicsData == null && _processData == null) return;
         var facts = FactsOf(state);
-        _physicsData?.Retire(action, facts);
-        _processData?.Retire(action, facts);
+        _physicsData?.Retire(state, facts);
+        _processData?.Retire(state, facts);
     }
 
     /// <summary>The live state of an action as facts (none when the action has no state).</summary>
@@ -148,6 +149,9 @@ internal partial class InputPlayer
     private readonly HashSet<EnhancedInputAction> _mirrored = new();
     private readonly List<(EnhancedInputAction Action, string Target, float Strength)> _contributions = new();
     private int _mirrorPlan = -1;
+    private readonly List<ActionBinding> _mirrorBindingScratch = new();
+    private readonly List<SourceKey> _mirrorKeyScratch = new();
+    private static readonly List<(EnhancedInputAction Action, string From, string To)> NoMirrorLinks = new();   // never kept: SetLinks only removes on empty
     private bool _bridgeActive;
 
     private readonly List<ActionState> _frameChanges = new();
@@ -230,10 +234,14 @@ internal partial class InputPlayer
     {
         _mirrorPlan = PlanCompileCount;
         _mirrored.Clear();
-        var links = new List<(EnhancedInputAction Action, string From, string To)>();
-        var keys = new List<SourceKey>();
+        // Runs after every plan compile (every context switch): scratch lists, and a links list only when one is kept.
+        List<(EnhancedInputAction Action, string From, string To)> links = null;
+        var keys = _mirrorKeyScratch;
+        var bindings = _mirrorBindingScratch;
         foreach (var entry in _entries)
-            foreach (var binding in GetBindings(entry.Context))
+        {
+            CollectContextBindings(entry.Context, bindings);
+            foreach (var binding in bindings)
             {
                 var action = binding?.Action;
                 if (action == null || string.IsNullOrEmpty(action.MirrorToInputMap)) continue;
@@ -243,8 +251,11 @@ internal partial class InputPlayer
                 keys.Clear();
                 source.CollectKeys(keys);
                 foreach (var key in keys)
-                    if (key.Kind == RawKind.InputMapAction && !string.IsNullOrEmpty(key.Name)) links.Add((action, key.Name, action.MirrorToInputMap));
+                    if (key.Kind == RawKind.InputMapAction && !string.IsNullOrEmpty(key.Name)) (links ??= new()).Add((action, key.Name, action.MirrorToInputMap));
             }
-        InputMapBridge.SetLinks(this, links);
+        }
+        bindings.Clear();
+        keys.Clear();
+        InputMapBridge.SetLinks(this, links ?? NoMirrorLinks);
     }
 }

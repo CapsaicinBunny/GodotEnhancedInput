@@ -719,7 +719,7 @@ internal partial class InputPlayer
         foreach (var action in _retiredActions)
             if (_states.Remove(action, out var state))
             {
-                _dormantStates.Add(action, state);
+                AddDormant(action, state);
                 StateSetVersion++;
                 RetireIntoFrames(action, state);
             }
