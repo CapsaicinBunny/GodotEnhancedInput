@@ -23,15 +23,28 @@ internal static class TextFiles
         if (!atomic) return Store(path, text);
 
         string temporary = path + ".tmp";
-        var stored = Store(temporary, text);
-        if (stored != Error.Ok) return stored;
-        string target = ProjectSettings.GlobalizePath(path);
         string source = ProjectSettings.GlobalizePath(temporary);
+        var stored = Store(temporary, text);
+        if (stored != Error.Ok)
+        {
+            // A full disk, say: the target is left exactly as it was, and no partial .tmp stays beside it.
+            DirAccess.RemoveAbsolute(source);
+            return stored;
+        }
+        string target = ProjectSettings.GlobalizePath(path);
         var moved = DirAccess.RenameAbsolute(source, target);
         if (moved != Error.Ok && FileAccess.FileExists(target))
         {
-            DirAccess.RemoveAbsolute(target);
-            moved = DirAccess.RenameAbsolute(source, target);
+            // A platform that does not rename over an existing file: the old file is moved aside, not deleted, and put
+            // back when the new one cannot take its place, so the target is never lost.
+            string aside = target + ".old";
+            DirAccess.RemoveAbsolute(aside);
+            if (DirAccess.RenameAbsolute(target, aside) == Error.Ok)
+            {
+                moved = DirAccess.RenameAbsolute(source, target);
+                if (moved == Error.Ok) DirAccess.RemoveAbsolute(aside);
+                else DirAccess.RenameAbsolute(aside, target);
+            }
         }
         if (moved != Error.Ok) DirAccess.RemoveAbsolute(source);   // no stray .tmp beside a target it could not replace
         return moved;
@@ -79,11 +92,20 @@ internal static class TextFiles
         return DirAccess.DirExistsAbsolute(absolute) ? Error.Ok : DirAccess.MakeDirRecursiveAbsolute(absolute);
     }
 
+    // Writes the text and checks that all of it reached the file: a write that fails part way (a full disk) is
+    // Error.FileCantWrite, never Ok. Godot buffers writes, so the file's length is checked after it is closed.
     private static Error Store(string path, string text)
     {
-        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
-        if (file == null) return FileAccess.GetOpenError();
-        file.StoreString(text);
-        return Error.Ok;
+        text ??= string.Empty;
+        using (var file = FileAccess.Open(path, FileAccess.ModeFlags.Write))
+        {
+            if (file == null) return FileAccess.GetOpenError();
+            if (!file.StoreString(text)) return Error.FileCantWrite;
+            file.Flush();
+            if (file.GetError() is not (Error.Ok or Error.FileEof)) return Error.FileCantWrite;
+        }
+        using var check = FileAccess.Open(path, FileAccess.ModeFlags.Read);
+        long expected = System.Text.Encoding.UTF8.GetByteCount(text);
+        return check != null && (long)check.GetLength() == expected ? Error.Ok : Error.FileCantWrite;
     }
 }
