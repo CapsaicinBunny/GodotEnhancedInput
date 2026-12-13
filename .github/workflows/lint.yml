@@ -61,7 +61,7 @@ jobs:
       # Scripting/gei.gd) are what the generator writes from the source. Fix with:
       # dotnet run --project tools/BindingGenerator -- --write
       - name: Script bindings are current
-        run: dotnet run --project tools/BindingGenerator -c Release -- --check
+        run: dotnet run --project tools/BindingGenerator -c Release -- --check --strict
 
       - name: Binding generator tests
         run: dotnet run --project tools/BindingGenerator.Tests -c Release

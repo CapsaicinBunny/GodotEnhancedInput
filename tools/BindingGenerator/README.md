@@ -85,10 +85,9 @@ report sorts what is still written by hand for a member the rules cover:
 
 These are deliberate overrides. Where a pattern repeats, an adapter can take it over, as it did for action arguments.
 
-`--strict` fails on any hand-written method the generator would write the same (redundant code), so CI can keep the
-migration from sliding back. It goes on in CI once the 10 internal snake_case methods that Godot still exposes are
-settled (C# access does not hide a method from Godot: `has_method` is true and the call works). Until then they are
-warnings (SB038), and the manifest lists them as `not-public`.
+`--strict` fails on any hand-written method the generator would write the same (redundant code), and on any
+non-public snake_case method (C# access does not hide a method from Godot: `has_method` is true and the call works).
+CI runs `--check --strict`.
 
 `GodotEnhancedInput.Tests/Api/ScriptBindingManifestTests.cs` compares the manifest with the running engine: the same
 methods, argument counts, argument and return types, and script properties for every type.
