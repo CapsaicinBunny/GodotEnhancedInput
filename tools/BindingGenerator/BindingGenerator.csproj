@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A development tool: reads the plugin's C# source with Roslyn and writes its script bindings. It is not part of the
+       plugin (GodotEnhancedInput.csproj leaves tools/ out) and a game never runs it. See README.md. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
+    <!-- Godot's C# API, only as metadata the analysis compiles the plugin against (never loaded or run). -->
+    <PackageReference Include="GodotSharp" Version="4.8.0" />
+    <PackageReference Include="GodotSharpEditor" Version="4.8.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="BindingGenerator.Tests" />
+  </ItemGroup>
+
+</Project>

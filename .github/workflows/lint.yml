@@ -42,7 +42,8 @@ jobs:
       - name: Format
         run: |
           if ! dotnet format whitespace --folder --verify-no-changes \
-              --exclude .godot bin obj GodotEnhancedInput.Tests/bin GodotEnhancedInput.Tests/obj; then
+              --exclude .godot bin obj GodotEnhancedInput.Tests/bin GodotEnhancedInput.Tests/obj \
+                tools/BindingGenerator/bin tools/BindingGenerator/obj tools/BindingGenerator.Tests/bin tools/BindingGenerator.Tests/obj; then
             echo "::error::Formatting differs from .editorconfig (lines above). Run: dotnet format whitespace GodotEnhancedInput.sln"
             exit 1
           fi
@@ -51,9 +52,19 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.nuget/packages
-          key: nuget-plugin-${{ runner.os }}-${{ hashFiles('packages.lock.json', 'GodotEnhancedInput.csproj') }}
+          key: nuget-plugin-${{ runner.os }}-${{ hashFiles('packages.lock.json', 'GodotEnhancedInput.csproj', 'tools/*/packages.lock.json') }}
           restore-keys: |
             nuget-plugin-${{ runner.os }}-
+
+      # The script bindings (tools/BindingGenerator/README.md): every member of a script-facing type is classified, every
+      # script method belongs to a C# member, and the generated files (Generated/*.g.cs, docs/bindings/gdscript.json,
+      # Scripting/gei.gd) are what the generator writes from the source. Fix with:
+      # dotnet run --project tools/BindingGenerator -- --write
+      - name: Script bindings are current
+        run: dotnet run --project tools/BindingGenerator -c Release -- --check
+
+      - name: Binding generator tests
+        run: dotnet run --project tools/BindingGenerator.Tests -c Release
 
       - name: Export builds (ExportDebug, ExportRelease)
         run: |
