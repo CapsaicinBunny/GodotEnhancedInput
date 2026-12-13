@@ -4,7 +4,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// Fires when a player performs an <see cref="InputSequence"/>: ongoing while partway, triggered on the step the
+/// Fires when a user performs an <see cref="InputSequence"/>: ongoing while partway, triggered on the step the
 /// sequence completes. Put it on a mapping with no input (a macro) or on any mapping. Its action is evaluated at every
 /// step, so presses within one frame are seen in order.
 /// </summary>

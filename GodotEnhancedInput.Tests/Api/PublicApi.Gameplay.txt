@@ -269,7 +269,6 @@ readonly struct GodotEnhancedInput.ActionValue : System.IEquatable<GodotEnhanced
   public bool Equals(GodotEnhancedInput.ActionValue other)
   public bool Has(GodotEnhancedInput.ActionValueFlags flags)
   public bool IsActuated { get; }
-  public bool IsNonZero { get; }
   public bool IsPresent { get; }
   public bool IsValid { get; }
   public bool TryAsEuler(out Godot.Vector3 angles)

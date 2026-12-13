@@ -9,7 +9,7 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-/// <summary>Which evaluation step of a tick a profiled action belongs to (see <see cref="InputPlayer.Tick"/>).</summary>
+/// <summary>Which evaluation step of a tick a profiled action belongs to (see <see cref="EnhancedInput.Tick"/>).</summary>
 public enum ProfiledStepKind
 {
     /// <summary>Time passing up to an input event, under the input as it was before it.</summary>
@@ -66,7 +66,7 @@ public sealed class ProfiledBinding
 {
     /// <summary>The binding's mapping context (resource name or file).</summary>
     public string Context { get; set; } = string.Empty;
-    /// <summary>The context's priority on the player.</summary>
+    /// <summary>The context's priority on the user.</summary>
     public int ContextPriority { get; set; }
     /// <summary>The binding's index in its context.</summary>
     public int Index { get; set; }
@@ -116,7 +116,7 @@ public sealed class ProfiledAction
     public ProfiledStepKind Step { get; set; }
     /// <summary>Seconds into the tick at which the step was evaluated (follows the tick's delta).</summary>
     public double TimeInTick { get; set; }
-    /// <summary>The player's clock at the step, in seconds (event arrival times placed within the frame).</summary>
+    /// <summary>The user's clock at the step, in seconds (event arrival times placed within the frame).</summary>
     public double Clock { get; set; }
     /// <summary>Whether the action consumes the channels it reads (see <see cref="EnhancedInputAction.ConsumeInput"/>).</summary>
     public bool ConsumesInput { get; set; }
@@ -175,7 +175,7 @@ public sealed class ProfiledAction
 /// <summary>An input event evaluated on its own within a profiled tick.</summary>
 public sealed class ProfiledEventStep
 {
-    /// <summary>When it reached the player, in microseconds on the player's clock (0 when unknown).</summary>
+    /// <summary>When it reached the user, in microseconds on the user's clock (0 when unknown).</summary>
     public ulong ArrivalUsec { get; set; }
     /// <summary>Where in the tick it was placed (0 = start, 1 = end).</summary>
     public double Fraction { get; set; }
@@ -192,15 +192,15 @@ public sealed class ProfiledFrame
     public string User { get; set; } = string.Empty;
     /// <summary>The name of the user profiled.</summary>
     public string UserName { get; set; } = string.Empty;
-    /// <summary>The player's tick number.</summary>
+    /// <summary>The user's tick number.</summary>
     public ulong Tick { get; set; }
     /// <summary>The tick's time step, in seconds.</summary>
     public double Delta { get; set; }
-    /// <summary>The player's input time at the start of the tick (sum of deltas so far).</summary>
+    /// <summary>The user's input time at the start of the tick (sum of deltas so far).</summary>
     public double InputTime { get; set; }
-    /// <summary>Start of the span the tick covers, in microseconds on the player's clock.</summary>
+    /// <summary>Start of the span the tick covers, in microseconds on the user's clock.</summary>
     public ulong StartUsec { get; set; }
-    /// <summary>End of the span the tick covers, in microseconds on the player's clock.</summary>
+    /// <summary>End of the span the tick covers, in microseconds on the user's clock.</summary>
     public ulong EndUsec { get; set; }
     /// <summary>How many evaluation steps the tick ran (one per input event, plus the frame).</summary>
     public int Steps { get; set; }
@@ -210,7 +210,7 @@ public sealed class ProfiledFrame
 
     /// <summary>
     /// The longest an input event of this tick waited before its actions were evaluated: from when it reached the
-    /// player to the end of the tick that processed it (microseconds; 0 without events). The time the game then
+    /// user to the end of the tick that processed it (microseconds; 0 without events). The time the game then
     /// takes to show the result is not included.
     /// </summary>
     public double InputToActionUsec()
@@ -248,7 +248,7 @@ public readonly struct ProfilerSample
         Tick = tick;
     }
 
-    /// <summary>Input time in seconds (the player's <see cref="InputPlayer.InputTime"/> at the step).</summary>
+    /// <summary>Input time in seconds (the user's <see cref="InputUserDiagnostics.InputTime"/> at the step).</summary>
     public double Time { get; }
     /// <summary>The value read from the sources, before modifiers.</summary>
     public Vector4 Input { get; }
@@ -263,7 +263,7 @@ public readonly struct ProfilerSample
 }
 
 /// <summary>
-/// How often input events from one device reached a player, measured from their arrival times. This is
+/// How often input events from one device reached a user, measured from their arrival times. This is
 /// the rate Godot delivered events at — not the device's hardware polling rate (Godot sends a joypad axis
 /// only when it changes, and coalesces events per frame unless agile event flushing is on), and not
 /// end-to-end latency (nothing in Godot's event stream tells when the hardware sampled the input).
@@ -321,13 +321,13 @@ public sealed class EventArrivalStats
 }
 
 /// <summary>
-/// An opt-in recorder of a player's whole input pipeline, tick by tick: the input events evaluated on
+/// An opt-in recorder of a user's whole input pipeline, tick by tick: the input events evaluated on
 /// their own (with their arrival times), and for each action every binding's raw source value, its value
 /// after each modifier, each trigger's phase, why a binding was left out (blocked, consumed, ignored,
 /// paused), the context and its priority, the action's own modifiers and triggers, its final value, phase
-/// and events. Attach with <see cref="InputPlayer.StartProfiling"/>; while no profiler is attached the
+/// and events. Attach with <see cref="InputUserDiagnostics.StartProfiling"/>; while no profiler is attached the
 /// pipeline does no tracing work and allocates nothing for it. Keeps the last <see cref="Capacity"/> ticks.
-/// <para>Times are what the player can know: when events <i>reached</i> it on its clock, and the tick
+/// <para>Times are what the user can know: when events <i>reached</i> it on its clock, and the tick
 /// deltas. Hardware polling rates and end-to-end latency are not visible to Godot's event delivery; see
 /// <see cref="EventArrivalStats"/>.</para>
 /// </summary>
@@ -416,7 +416,7 @@ public sealed class InputProfiler
 
     /// <summary>
     /// An action's evaluations over the recorded ticks, in time order: one sample per step it was
-    /// evaluated in, timed on the player's input time.
+    /// evaluated in, timed on the user's input time.
     /// </summary>
     public List<ProfilerSample> GetTimeline(string action)
     {

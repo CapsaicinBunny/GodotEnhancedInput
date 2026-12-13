@@ -4,7 +4,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// A user's own settings (api-proposal.md §2.3, module "Settings"): numbers such as a look sensitivity, flags such as
+/// A user's own settings: numbers such as a look sensitivity, flags such as
 /// "invert_y", and accessibility choices such as hold-to-toggle. They are kept in the user's profile, so they are saved
 /// and loaded with it; the active control scheme can give a default for a number or flag the profile does not set
 /// (<see cref="InputControlScheme.SettingDefaults"/>). A handle under the lifecycle contract of the user's feature objects:

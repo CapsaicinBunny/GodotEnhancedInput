@@ -2,7 +2,7 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-/// <summary>True while a mapping context is active on the player: "the vehicle context is active".</summary>
+/// <summary>True while a mapping context is active on the user: "the vehicle context is active".</summary>
 [Tool]
 [BuiltInStage]
 public partial class ContextCondition : InputCondition

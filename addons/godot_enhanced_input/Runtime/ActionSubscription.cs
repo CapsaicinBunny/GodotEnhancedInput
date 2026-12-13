@@ -4,7 +4,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// A callback for some events of one action (api-proposal.md §2.3), made by <see cref="InputUser.On"/> and the like.
+/// A callback for some events of one action, made by <see cref="InputUser.On"/> and the like.
 /// <see cref="Release"/> ends it, once; releasing it again does nothing. Disposing it in C# releases it too, so
 /// <c>using</c> works. Dropping every reference to it does not end it: the callback stays until it is released, its
 /// scope ends or its user closes. It keeps no state the user needs.
@@ -131,7 +131,7 @@ public sealed partial class ActionSubscription : RefCounted
     /// <summary>GDScript: the events it is called for (<see cref="Events"/>, the <see cref="ActionEvents"/> flags as an int).</summary>
     public int get_events() => (int)Events;
 
-    /// <summary>GDScript: the user it belongs to (null for a player's).</summary>
+    /// <summary>GDScript: the user it belongs to (null for a user's).</summary>
     public InputUser get_user() => User;
 
     public override string ToString()

@@ -294,7 +294,7 @@ public static class InputGlyphs
     /// controller family (<see cref="ActionPrompt.Style"/>). The binding's own <see cref="ActionBinding.PromptGlyph"/>
     /// shows while it is not rebound (it pictures the original input); its <see cref="ActionBinding.PromptTint"/> and
     /// <see cref="ActionBinding.PromptFlair"/> belong to the mapping and stay. An XR mapping is drawn for the controllers
-    /// the player's layout limits it to (<see cref="ActionPrompt.Controllers"/>). Null when there are no glyphs.
+    /// the user's layout limits it to (<see cref="ActionPrompt.Controllers"/>). Null when there are no glyphs.
     /// </summary>
     public static ImageTexture RenderStrip(ActionPrompt prompt, int height, GlyphTone tone, Color tint, bool outline = false)
     {

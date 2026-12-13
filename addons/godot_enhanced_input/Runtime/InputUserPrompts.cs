@@ -5,7 +5,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// A user's prompts (api-proposal.md §2.3, module "Prompts"): what to show for an action on the device the user is
+/// A user's prompts: what to show for an action on the device the user is
 /// using, read through the one effective-binding resolver (§2.7). A handle under the lifecycle contract of the user's
 /// feature objects: on a closed user, reads answer empty and changes throw <see cref="ObjectDisposedException"/>; a
 /// disposed handle throws on every member.

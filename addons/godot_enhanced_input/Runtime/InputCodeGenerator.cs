@@ -16,7 +16,7 @@ namespace GodotEnhancedInput;
 /// using var driving = input.Vehicle.Push(user);
 /// </code>
 /// Every member that reads or holds takes the user explicitly: nothing in generated code defaults to a user
-/// (api-proposal.md §6).
+///.
 /// The class has one property per action and one nested class per mapping context (with that context's
 /// actions). Members are resolved by stable id when the class is created, so renaming a display name does
 /// not break code; renaming an id keeps working through its former ids. Regenerate after adding, removing

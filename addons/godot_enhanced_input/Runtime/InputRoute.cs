@@ -4,7 +4,7 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-/// <summary>Which devices a filter route selects (api-proposal.md §2.2 rule 4). A filter is a live rule, not a claim.</summary>
+/// <summary>Which devices a filter route selects. A filter is a live rule, not a claim.</summary>
 public enum DeviceFilter
 {
     /// <summary>Every joypad that no route claims explicitly.</summary>
@@ -18,7 +18,7 @@ public enum DeviceFilter
 }
 
 /// <summary>
-/// How events reach an <see cref="InputUser"/> (api-proposal.md §2.2). Immutable: every With… returns a new route.
+/// How events reach an <see cref="InputUser"/>. Immutable: every With… returns a new route.
 /// A route claims a window (its keyboard, mouse, touch, pen and InputEventAction events), joypads and backend
 /// devices named explicitly, and devices selected by a filter. It is exclusive unless it is <see cref="Shared"/>.
 /// A <see cref="Manual"/> route receives nothing from Godot. A window route can narrow its pointer events to a

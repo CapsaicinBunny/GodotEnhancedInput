@@ -3,7 +3,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// One action's state for one player, updated every tick: value, phase, the events of the last tick,
+/// One action's state for one user, updated every tick: value, phase, the events of the last tick,
 /// and timings.
 /// </summary>
 internal sealed class ActionState
@@ -132,7 +132,7 @@ internal sealed class ActionState
     /// <summary>Seconds spent triggered since the action started. Same lifetime as <see cref="ElapsedSeconds"/>.</summary>
     public double TriggeredSeconds { get => _facts.TriggeredSeconds; private set => _facts.TriggeredSeconds = value; }
 
-    /// <summary>The player tick on which this state was last evaluated.</summary>
+    /// <summary>The user tick on which this state was last evaluated.</summary>
     public ulong LastTick
     {
         get => SettledClock == null ? _lastTick : System.Math.Max(_lastTick, SettledClock.Tick);
@@ -186,7 +186,7 @@ internal sealed class ActionState
 
     /// <summary>
     /// The context <see cref="SourceBinding"/> was read in. A binding resource may sit in several contexts, and a layout
-    /// overrides it in each on its own, so pass this with the binding to the player's <c>GetEffective…</c> lookups.
+    /// overrides it in each on its own, so pass this with the binding to the user's <c>GetEffective…</c> lookups.
     /// </summary>
     public EnhancedInputMappingContext SourceContext { get; internal set; }
 
@@ -198,17 +198,17 @@ internal sealed class ActionState
     /// </summary>
     public bool IsTracked { get => _facts.IsTracked; internal set => _facts.IsTracked = value; }
 
-    /// <summary>When the action's value last changed, in seconds on the player's clock.</summary>
+    /// <summary>When the action's value last changed, in seconds on the user's clock.</summary>
     public double LastChangeTime { get => _facts.LastChangeTime; internal set => _facts.LastChangeTime = value; }
 
     /// <summary>
     /// How many times the action has become triggered (entered <see cref="TriggerPhase.Triggered"/> from
-    /// another phase). Each is one activation; <see cref="InputPlayer.TryConsumeBufferedTrigger"/> uses each once.
+    /// another phase). Each is one activation; <see cref="InputUser.TryConsumeBufferedTrigger"/> uses each once.
     /// </summary>
     public ulong TriggerCount { get => _facts.ActivationCount; internal set => _facts.ActivationCount = value; }
 
     /// <summary>
-    /// When the action last became triggered, in the player's input time (<see cref="InputPlayer.InputTime"/>);
+    /// When the action last became triggered, in the user's input time (<see cref="InputUserDiagnostics.InputTime"/>);
     /// negative infinity if it never was.
     /// </summary>
     public double LastTriggeredTime { get => _facts.LastTriggeredTime; internal set => _facts.LastTriggeredTime = value; }
@@ -218,14 +218,14 @@ internal sealed class ActionState
     internal ActionBinding Owner;
 
     /// <summary>
-    /// The binding set with <see cref="InputPlayer.SetBindingOwner"/>: the owner of an action whose ownership is
+    /// The binding set with <see cref="InputUserOwnership.SelectBinding"/>: the owner of an action whose ownership is
     /// <see cref="BindingOwnership.Explicit"/> (null: none). Kept until changed, across contexts and resets.
     /// </summary>
     public ActionBinding ExplicitOwner { get; internal set; }
 
     /// <summary>
     /// The owner set for an <see cref="BindingOwnership.Explicit"/> action is its injected input
-    /// (<see cref="InputPlayer.SetInjectedInputOwner"/>) rather than a binding.
+    /// (<see cref="InputUserOwnership.SelectInjection"/>) rather than a binding.
     /// </summary>
     public bool ExplicitOwnerIsInjection { get => _facts.ExplicitOwnerIsInjection; internal set => _facts.ExplicitOwnerIsInjection = value; }
 
@@ -390,7 +390,7 @@ internal sealed class ActionState
     /// <summary>This evaluation only carried an earlier state to the frame's end: it raises no new events.</summary>
     internal void HoldOver() => StepEvents = ActionEvents.None;
 
-    /// <summary>Back to idle without raising anything (used when a player is reset).</summary>
+    /// <summary>Back to idle without raising anything (used when a user is reset).</summary>
     internal void Reset()
     {
         InvalidatePublishedFacts();
@@ -449,7 +449,7 @@ public readonly struct InputSample
     /// <summary>True when the value is a real reading: tracked, or non-zero input.</summary>
     public bool IsValid { get; }
 
-    /// <summary>When the value last changed, in seconds on the player's clock.</summary>
+    /// <summary>When the value last changed, in seconds on the user's clock.</summary>
     public double Timestamp { get; }
 
     /// <inheritdoc/>
@@ -457,7 +457,7 @@ public readonly struct InputSample
 }
 
 /// <summary>
-/// Where an action's input came from (api-proposal.md §2.9): the binding with its context, the exact channel, the device,
+/// Where an action's input came from: the binding with its context, the exact channel, the device,
 /// and whether the event is one binding's own input (pass-through). Empty for input injected from code.
 /// </summary>
 public readonly struct InputProvenance
@@ -539,7 +539,7 @@ public readonly struct ActionEventArgs
     /// <summary>The device the input came from (a pad, the keyboard and mouse, touch, a backend device), when known.</summary>
     public InputDeviceInfo Device { get; }
 
-    /// <summary>When it happened, in seconds on the player's clock (within the frame, by arrival time).</summary>
+    /// <summary>When it happened, in seconds on the user's clock (within the frame, by arrival time).</summary>
     public double Timestamp { get; }
 
     /// <summary>For <see cref="ActionEvents.Completed"/> and <see cref="ActionEvents.Canceled"/>: why the action ended.</summary>

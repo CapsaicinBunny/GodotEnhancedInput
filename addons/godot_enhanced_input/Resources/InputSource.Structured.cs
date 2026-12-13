@@ -4,7 +4,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// Per binding, per player memory of a structured reading: the device or finger it follows, whether that
+/// Per binding, per user memory of a structured reading: the device or finger it follows, whether that
 /// finger was down at the previous reading, and the part keys it resolved. Sources hold no state; this does.
 /// </summary>
 internal sealed class StructuredReadMemory
@@ -389,7 +389,7 @@ public partial class InputSource
         return ActionValue.FromRay(new Vector3(origin.Value.X, origin.Value.Y, origin.Value.Z), direction, info, coherent, hasOrigin: origin.Present);
     }
 
-    /// <summary>The pointer's ray through the view camera, as the player wrote it this tick (mouse: code 0, touch: code 1).</summary>
+    /// <summary>The pointer's ray through the view camera, as the user wrote it this tick (mouse: code 0, touch: code 1).</summary>
     private ActionValue ReadPointerRay(ISourceReader reader)
     {
         long code = Kind == SourceKind.Touch ? 1 : 0;

@@ -5,7 +5,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// The one conversion behind <c>Read&lt;T&gt;</c> and <c>TryRead&lt;T&gt;</c> (api-proposal.md §2.4), for the user, its
+/// The one conversion behind <c>Read&lt;T&gt;</c> and <c>TryRead&lt;T&gt;</c>, for the user, its
 /// frames and the GDScript getters alike. Strict: an action reads as <c>T</c> only when its kind holds
 /// that meaning. No allocation for the value types it reads.
 /// </summary>

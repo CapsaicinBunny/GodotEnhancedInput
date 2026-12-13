@@ -54,7 +54,7 @@ public static class InputPrompts
     //  Names
     // ------------------------------------------------------------------
 
-    /// <summary>A short name for a source, as a player would read it.</summary>
+    /// <summary>A short name for a source, as a user would read it.</summary>
     public static string GetName(InputSource source, JoypadStyle style = JoypadStyle.Generic)
     {
         if (source == null) return string.Empty;
@@ -357,7 +357,7 @@ public static class InputPrompts
 /// <summary>One prompt for an action: a source that currently drives it, with its text and icon key.</summary>
 public readonly struct ActionPrompt
 {
-    /// <summary>Creates a prompt (the player builds these; see <see cref="InputPlayer.GetPrompts(EnhancedInputAction, DeviceKind?, JoypadStyle?)"/>).</summary>
+    /// <summary>Creates a prompt (the user builds these; see <see cref="InputUserPrompts.List(EnhancedInputAction, DeviceKind?, JoypadStyle?)"/>).</summary>
     internal ActionPrompt(EnhancedInputAction action, ActionBinding binding, EnhancedInputMappingContext context, InputSource source, JoypadStyle style, string chordText = null, string sourceText = null)
     {
         Action = action;
@@ -402,20 +402,20 @@ public readonly struct ActionPrompt
     public string IconKey { get; }
 
     /// <summary>
-    /// The controllers the binding is limited to, as the player's layout has them in <see cref="Context"/>
-    /// (<see cref="InputPlayer.GetEffectiveControllers"/>); an XR mapping's glyphs are drawn for them. A prompt built by
+    /// The controllers the binding is limited to, as the user's layout has them in <see cref="Context"/>
+    /// (<see cref="InputUserLayouts.Resolve"/>); an XR mapping's glyphs are drawn for them. A prompt built by
     /// hand starts with the binding's own <see cref="ActionBinding.Controllers"/>.
     /// </summary>
     public ControllerFamilies Controllers { get; internal init; }
 
     /// <summary>
-    /// Whether the player's binding layout sets the glyph of this binding (<see cref="BindingOverrideFields.Glyph"/>):
+    /// Whether the user's binding layout sets the glyph of this binding (<see cref="BindingOverrideFields.Glyph"/>):
     /// then <see cref="LayoutGlyph"/> is shown (null: the automatic glyph of the source) instead of the binding's own.
-    /// False once the player rebinds it.
+    /// False once the user rebinds it.
     /// </summary>
     public bool LayoutSetsGlyph { get; internal init; }
 
-    /// <summary>The glyph the player's layout gives the binding (see <see cref="LayoutSetsGlyph"/>), or null.</summary>
+    /// <summary>The glyph the user's layout gives the binding (see <see cref="LayoutSetsGlyph"/>), or null.</summary>
     public Texture2D LayoutGlyph { get; internal init; }
 
     /// <inheritdoc/>

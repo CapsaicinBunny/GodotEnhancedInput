@@ -4,7 +4,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// Each press flips the action on or off: triggered while on (toggle crouch, toggle aim). Starts off,
-/// and starts off again when the binding is suppressed (a menu opens) or the player is reset.
+/// and starts off again when the binding is suppressed (a menu opens) or the user is reset.
 /// </summary>
 [Tool]
 [BuiltInStage]

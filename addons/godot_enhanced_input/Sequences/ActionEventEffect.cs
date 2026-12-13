@@ -65,8 +65,8 @@ internal static class EventEffects
 /// <summary>
 /// An event of an action, shared by all its bindings: it runs at a moment of the action (started, triggered, completed,
 /// canceled), of one of its macros (a step done, performed to the end, broken), or when a macro step raises it by name.
-/// It raises a named event the game listens to (<see cref="InputPlayer.SequenceEventRaised"/>, with why and where), fires
-/// another action, plays a haptic effect, or sets a variable (a player setting).
+/// It raises a named event the game listens to (<see cref="InputUser.SequenceEventRaised"/>, with why and where), fires
+/// another action, plays a haptic effect, or sets a variable (a user setting).
 /// </summary>
 [Tool]
 [Icon("res://addons/godot_enhanced_input/Icons/InputTrigger.svg")]
@@ -96,7 +96,7 @@ public partial class ActionEventEffect : Resource, IEventEffect
     [Help("How strongly to play the effect (0…1).")]
     [Export(PropertyHint.Range, "0,1,0.01")] public float Strength { get; set; } = 1f;
 
-    /// <summary>The variable to set (a player setting).</summary>
+    /// <summary>The variable to set (a user setting).</summary>
     [Help("The variable to set: a player setting, which Setting conditions and rules read.")]
     [Export] public string Variable { get; set; } = string.Empty;
 

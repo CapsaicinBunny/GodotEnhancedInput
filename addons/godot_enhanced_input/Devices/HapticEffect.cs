@@ -17,8 +17,8 @@ public enum HapticBlend
 /// <summary>
 /// A vibration pattern: motor strengths, a length, an attack and release, an optional intensity
 /// <see cref="Envelope"/>, repeats, a frequency for XR controllers, trigger motors for outputs that
-/// drive them, and a buzz on phones. Play it with <see cref="InputPlayer.PlayHaptic"/>; several
-/// effects playing at once mix (the strongest wins per motor), scaled by the player's vibration
+/// drive them, and a buzz on phones. Play it with <see cref="InputUserHaptics.Play(HapticEffect, float, bool)"/>; several
+/// effects playing at once mix (the strongest wins per motor), scaled by the user's vibration
 /// strength setting. Ready-made patterns: <see cref="Tap"/>, <see cref="Click"/>, <see cref="Bump"/>,
 /// <see cref="Thud"/>, <see cref="Heartbeat"/>, <see cref="Explosion"/>, <see cref="Engine"/>,
 /// <see cref="Constant"/>.
@@ -59,7 +59,7 @@ public partial class HapticEffect : Resource
     /// <inheritdoc cref="TriggerLeft"/>
     [Export(PropertyHint.Range, "0,1,0.01")] public float TriggerRight { get; set; }
 
-    /// <summary>Also buzz the phone or tablet itself (when the player uses the touchscreen).</summary>
+    /// <summary>Also buzz the phone or tablet itself (when the user uses the touchscreen).</summary>
     [Export] public bool Handheld { get; set; } = true;
 
     /// <summary>Repeat forever until stopped (ignores <see cref="Repeats"/>).</summary>

@@ -4,7 +4,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// A user's motion sensors (api-proposal.md §2.3, module "Sensors"): polling, and the orientation fused from its pads'
+/// A user's motion sensors: polling, and the orientation fused from its pads'
 /// gyroscopes and accelerometers. A handle under the lifecycle contract of the user's feature objects: on a closed
 /// user, reads answer neutral and changes throw <see cref="ObjectDisposedException"/>; a disposed handle throws on
 /// every member.

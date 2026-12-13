@@ -9,7 +9,7 @@ namespace GodotEnhancedInput;
 /// A debug overlay: shows <see cref="InputUserDiagnostics.DescribeState"/> for one user (<see cref="User"/> set in code,
 /// else the <see cref="InputUserNode"/> at <see cref="UserNode"/>) or, with neither set, for every user of its host,
 /// refreshed every frame, with the most recent action events underneath. Toggle it with <see cref="ToggleKey"/> (F3 by
-/// default); the key is not consumed. Drop it into any scene. An adapter (api-proposal.md §6) built on the public user
+/// default); the key is not consumed. Drop it into any scene. An adapter built on the public user
 /// API only.
 /// </summary>
 [GlobalClass]

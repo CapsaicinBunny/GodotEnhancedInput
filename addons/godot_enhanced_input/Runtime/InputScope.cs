@@ -5,7 +5,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// Subscriptions, context holds and injection or virtual-control handles of one owner, released together (api-proposal.md §2.3), made by
+/// Subscriptions, context holds and injection or virtual-control handles of one owner, released together, made by
 /// <see cref="InputUser.CreateScope"/>. With an owner node, it is released when the node leaves the tree, so a
 /// character or a screen never leaves callbacks or contexts behind. <see cref="Release"/> releases it, once; disposing
 /// it in C# releases it too. Closing its user releases it.
@@ -346,7 +346,7 @@ public sealed partial class InputScope : RefCounted
     /// <summary>GDScript: whether the scope is still active.</summary>
     public bool is_active() => IsActive;
 
-    /// <summary>GDScript: the user (null for a player's scope).</summary>
+    /// <summary>GDScript: the user (null for a user's scope).</summary>
     public InputUser get_user() => User;
 
     public override string ToString() => $"scope of {(_user != null ? _user.Id.ToString() : "a player")}{(!IsInstanceValid(this) ? " (disposed handle)" : _active ? "" : " (released)")}";

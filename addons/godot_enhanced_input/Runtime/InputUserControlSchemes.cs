@@ -5,7 +5,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// A user's control schemes (api-proposal.md §2.3, module "Control schemes"): the active scheme (keyboard and mouse,
+/// A user's control schemes: the active scheme (keyboard and mouse,
 /// gamepad, touch… and the binding groups it allows), switching on device use, and the devices a scheme requires. The
 /// user's own settings and flags, which a scheme can give defaults for, are <see cref="InputUser.Settings"/>. A handle under the lifecycle
 /// contract of the user's feature objects: on a closed user, reads answer idle and changes throw

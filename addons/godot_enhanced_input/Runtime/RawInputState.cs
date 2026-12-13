@@ -12,8 +12,8 @@ internal interface IChannelMask
 }
 
 /// <summary>
-/// The raw input one player has received. Events only write here; all evaluation happens when the
-/// player ticks.
+/// The raw input one user has received. Events only write here; all evaluation happens when the
+/// user ticks.
 ///
 /// Every on/off change of a channel (press, release, an axis leaving or returning to zero, and a cut-off
 /// with its reason) is queued with a sequence number, the input event it came from and the time it
@@ -344,7 +344,7 @@ internal sealed partial class RawInputState
 
     /// <summary>
     /// Releases keys and buttons this state holds that Godot's <c>Input</c> reports as not held (their
-    /// release never reached the player). Never presses anything. Returns how many were released.
+    /// release never reached the user). Never presses anything. Returns how many were released.
     /// </summary>
     public int ReleaseStuck()
     {
@@ -564,7 +564,7 @@ internal sealed partial class RawInputState
 
     private ulong _analogRun = 1;
 
-    /// <summary>Called by the player after each tick: clears per-frame data (mouse motion, scrolling, drags, gestures).</summary>
+    /// <summary>Called by the user after each tick: clears per-frame data (mouse motion, scrolling, drags, gestures).</summary>
     public void EndTick()
     {
         // A tick can leave queued edges behind. Reclaim a canceled control after its last edge is observed.
@@ -640,7 +640,7 @@ internal sealed partial class RawInputState
             device, deviceType + "/", reason, retire: true);
     }
 
-    /// <summary>Cuts off every touch channel (fingers move to another player, or the touchscreen is taken away).</summary>
+    /// <summary>Cuts off every touch channel (fingers move to another user, or the touchscreen is taken away).</summary>
     public void ClearTouch(InputEndReason reason = InputEndReason.DeviceReassigned)
     {
         if (Frozen) return;
@@ -689,7 +689,7 @@ internal sealed partial class RawInputState
         }
     }
 
-    /// <summary>Cuts off every game action channel (InputEventAction input of a window that is no longer the player's).</summary>
+    /// <summary>Cuts off every game action channel (InputEventAction input of a window that is no longer the user's).</summary>
     public void ClearInputMapActions(InputEndReason reason = InputEndReason.DeviceReassigned)
     {
         if (Frozen) return;
@@ -708,7 +708,7 @@ internal sealed partial class RawInputState
         if (pointer >= 0) _touchDrag.Remove(pointer);
     }
 
-    /// <summary>Cuts off every keyboard, mouse-button and pen channel (keyboard and mouse move to another player).</summary>
+    /// <summary>Cuts off every keyboard, mouse-button and pen channel (keyboard and mouse move to another user).</summary>
     public void ClearKeyboardMouse(InputEndReason reason = InputEndReason.DeviceReassigned)
     {
         if (Frozen) return;

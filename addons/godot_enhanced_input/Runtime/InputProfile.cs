@@ -7,9 +7,9 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// One player's rebinding choices: for each rebind id, the source that replaces the binding's own.
+/// One user's rebinding choices: for each rebind id, the source that replaces the binding's own.
 /// A null source means "cleared" (the binding reads nothing). Ids that no current binding uses are
-/// kept, so a profile survives contexts that are not loaded yet. It also keeps the player's settings and
+/// kept, so a profile survives contexts that are not loaded yet. It also keeps the user's settings and
 /// the binding layout they chose (<see cref="Layout"/>).
 /// </summary>
 public sealed class InputProfile
@@ -43,8 +43,8 @@ public sealed class InputProfile
     }
 
     /// <summary>
-    /// The binding layout the player chose, by id ("" : the base bindings), or null when the profile does not say
-    /// (the player keeps the layout it has). <see cref="InputPlayer.SetLayout(string)"/> records it here, and a player
+    /// The binding layout the user chose, by id ("" : the base bindings), or null when the profile does not say
+    /// (the user keeps the layout it has). <see cref="InputUserLayouts.Set(string)"/> records it here, and a user
     /// given this profile switches to it once its configuration has that layout.
     /// </summary>
     public string Layout

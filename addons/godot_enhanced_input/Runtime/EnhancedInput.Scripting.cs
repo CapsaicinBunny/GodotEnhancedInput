@@ -3,9 +3,9 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// The host's GDScript forms (api-proposal.md §5): what a host does, in snake_case. Reading actions is a user's
+/// The host's GDScript forms: what a host does, in snake_case. Reading actions is a user's
 /// (<c>EnhancedInput.create_user(route, null)</c>, then the user's own snake_case members): no method here reads a
-/// default user or takes a player index. The user and route forms are in <c>EnhancedInput.Users.cs</c>.
+/// default user or takes a user index. The user and route forms are in <c>EnhancedInput.Users.cs</c>.
 /// </summary>
 public partial class EnhancedInput
 {

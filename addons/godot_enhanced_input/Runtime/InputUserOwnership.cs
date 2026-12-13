@@ -5,7 +5,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// A user's explicit owners (api-proposal.md §2.6): which binding owns a structured action whose ownership is
+/// A user's explicit owners: which binding owns a structured action whose ownership is
 /// <see cref="BindingOwnership.Explicit"/> (which hand holds the tool, which pen draws). Production behavior, not a
 /// diagnostic. A binding is named by its address (a context plus the binding's id), never by the resource. The
 /// selection stays when its binding goes away: the action then has no value, its activation ending with the reason

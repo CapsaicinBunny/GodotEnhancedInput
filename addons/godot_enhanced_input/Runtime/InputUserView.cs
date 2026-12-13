@@ -4,7 +4,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// The user's view of the world (api-proposal.md §2.3, the view half of module "Godot output"): the camera and screen
+/// The user's view of the world: the camera and screen
 /// that view-relative modifiers, pointer spaces and rays read. A handle under the lifecycle contract of the user's
 /// feature objects: on a closed user, reads answer neutral and changes throw <see cref="ObjectDisposedException"/>; a
 /// disposed handle throws on every member.

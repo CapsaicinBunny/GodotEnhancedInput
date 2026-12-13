@@ -134,7 +134,7 @@ public sealed class OutputTester
         Write($"stop pad {device}");
     }
 
-    /// <summary>Plays an effect straight to the output (no player): call <see cref="Update"/> every frame.</summary>
+    /// <summary>Plays an effect straight to the output (no user): call <see cref="Update"/> every frame.</summary>
     public void PlayDirect(HapticEffect effect, int device)
     {
         _effect = effect;

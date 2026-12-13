@@ -154,7 +154,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     /// True when the value means input: for numeric kinds any component non-zero (a quaternion other than the
     /// identity); for structured kinds <see cref="IsActuated"/>.
     /// </summary>
-    public bool IsNonZero => ValueFields.IsStructured(Kind) ? (Flags & ActionValueFlags.Actuated) != 0 : !IsZeroOf(Kind, Raw);
+    internal bool IsNonZero => ValueFields.IsStructured(Kind) ? (Flags & ActionValueFlags.Actuated) != 0 : !IsZeroOf(Kind, Raw);
 
     /// <summary>
     /// The length of the primary field (digital: its strength; quaternion: its angle, see <see cref="MagnitudeOf"/>).
@@ -191,13 +191,13 @@ public readonly struct ActionValue : IEquatable<ActionValue>
         }
     }
 
-    /// <summary>A reading exists (structured kinds, see <see cref="ActionValueFlags.Present"/>); numeric kinds: <see cref="IsNonZero"/>.</summary>
+    /// <summary>A reading exists (structured kinds, see <see cref="ActionValueFlags.Present"/>); numeric kinds: whether the value is not zero.</summary>
     public bool IsPresent => ValueFields.IsStructured(Kind) ? (Flags & ActionValueFlags.Present) != 0 : !IsZeroOf(Kind, Raw);
 
-    /// <summary>Present, and its fields are real readings (structured kinds, see <see cref="ActionValueFlags.Valid"/>); numeric kinds: <see cref="IsNonZero"/>.</summary>
+    /// <summary>Present, and its fields are real readings (structured kinds, see <see cref="ActionValueFlags.Valid"/>); numeric kinds: whether the value is not zero.</summary>
     public bool IsValid => ValueFields.IsStructured(Kind) ? (Flags & ActionValueFlags.Valid) != 0 : !IsZeroOf(Kind, Raw);
 
-    /// <summary>The kind's own actuation, which triggers use (structured kinds, see <see cref="ActionValueFlags.Actuated"/>); numeric kinds: <see cref="IsNonZero"/>.</summary>
+    /// <summary>The kind's own actuation, which triggers use: for structured kinds <see cref="ActionValueFlags.Actuated"/>; for numeric kinds any component non-zero (a quaternion other than the identity).</summary>
     public bool IsActuated => IsNonZero;
 
     /// <summary>True when the value has any of these flags.</summary>
