@@ -49,11 +49,10 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     internal MappingBindingList BindingList = new();
 
     /// <summary>
-    /// The bindings in this context. Users compile active contexts once and reuse the result; adding
-    /// or removing bindings is noticed, and so are changes made with a binding's shortcuts
-    /// (<see cref="ActionBinding.With"/>, <see cref="ActionBinding.Hold"/>, <see cref="ActionBinding.InGroups"/>…). After
-    /// setting a binding's properties or editing its lists directly while the context is active, call
-    /// <see cref="NotifyBindingsChanged"/>.
+    /// The bindings in this context. Users compile active contexts once and reuse the result until something changes:
+    /// adding or removing bindings, and any edit to a binding, its source, its modifier and trigger lists (replaced or
+    /// edited in place) or a built-in stage on them, take effect at the next tick. After editing a condition, a macro's
+    /// steps or a trigger group's list in place, call <see cref="NotifyBindingsChanged"/>.
     /// </summary>
     [Export]
     public Array<ActionBinding> Bindings

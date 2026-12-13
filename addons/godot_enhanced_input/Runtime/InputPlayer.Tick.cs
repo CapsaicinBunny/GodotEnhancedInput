@@ -305,9 +305,9 @@ internal partial class InputPlayer
     }
 
     /// <summary>
-    /// Forces the active bindings to be compiled again on the next tick. Needed only after changing a
-    /// binding, source, modifier list or trigger list in place while its context is active (adding or
-    /// removing bindings, contexts, rebinding and mode changes are noticed on their own).
+    /// Forces the active bindings to be compiled again on the next tick. Needed only after editing a condition, a
+    /// macro's steps or a trigger group's list in place; edits to actions, bindings, sources and built-in stages are
+    /// noticed on their own, like adding or removing bindings and contexts, rebinding and control scheme changes.
     /// </summary>
     public void RefreshBindings()
     {

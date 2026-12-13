@@ -86,8 +86,8 @@ of the next tick (of this one, when called from a callback), and no binding is r
   `DeviceProfiles` (button names) edited.
 - A `TriggerGroup`'s `Triggers` list edited in place (`group.Triggers.Add(...)`; replacing the list is seen).
 
-An `InputSource` edited in place changes what the binding reads, too: call `user.RefreshBindings()`, which also
-raises `Changed`.
+An `InputSource` edited in place (a key moved, say) is seen on its own and raises `Changed` at the next tick, like any
+other [live edit](ownership.md).
 
 The narrower signals stay: `InputDeviceChanged` for the device itself, `Rebinding.BindingsChanged` to save a
 profile, `Layouts.LayoutChanged` and `ControlSchemes.ControlSchemeChanged` for the settings they show.

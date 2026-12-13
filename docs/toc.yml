@@ -39,6 +39,8 @@
           href: conditions.md
         - name: Sequences
           href: sequences.md
+        - name: Ownership and live edits
+          href: ownership.md
     - name: Player input
       href: manual.md#player-input
       items:

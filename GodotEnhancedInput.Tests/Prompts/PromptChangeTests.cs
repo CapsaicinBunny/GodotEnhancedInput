@@ -125,6 +125,9 @@ public sealed class PromptChangeTests
             ("using the keyboard again", () => s.User.Feed(Rig.KeyEvent(Key.Q, true))),
             ("an edit to an active context", () => s.Game.Add(s.Jump, InputSource.ForKey(Key.H))),
             ("RefreshBindings", () => s.User.RefreshBindings()),
+            // Live edits (docs/ownership.md): seen without RefreshBindings.
+            ("a source's key moved in place", () => s.KeyJump.Source.Key = Key.G),
+            ("a binding's source replaced", () => s.KeyJump.Source = InputSource.ForKey(Key.T)),
         };
         foreach (var (what, change) in cases)
         {

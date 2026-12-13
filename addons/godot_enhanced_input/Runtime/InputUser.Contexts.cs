@@ -254,6 +254,9 @@ public sealed partial class InputUser
         return scope;
     }
 
-    /// <summary>After editing a binding of an active context in place: the user compiles its bindings again.</summary>
+    /// <summary>
+    /// The user compiles its bindings again. Needed only after editing a condition, a macro's steps or a trigger group's
+    /// list in place: other edits to resources in use are seen on their own.
+    /// </summary>
     public void RefreshBindings() => Changing().RefreshBindings();
 }
