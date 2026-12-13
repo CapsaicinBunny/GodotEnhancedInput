@@ -298,6 +298,12 @@ public enum ValueNature
     Delta,
     /// <summary>Pointer and touch positions, tracked poses.</summary>
     Absolute,
+    /// <summary>
+    /// Speeds measured per second: a gyroscope's angular velocity (radians per second). Like <see cref="State"/> it
+    /// holds its value between samples, but it already says how fast something moves: integrate it over time to get
+    /// how far, never scale it by the frame time twice.
+    /// </summary>
+    Rate,
 }
 
 /// <summary>What a <see cref="SourceKind.Touch"/> source reads.</summary>

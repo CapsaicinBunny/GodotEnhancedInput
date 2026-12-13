@@ -364,6 +364,7 @@ public partial class InputSource : Resource
         SourceKind.MouseMotion or SourceKind.MouseScreenMotion or SourceKind.MouseWheel or SourceKind.Gesture => ValueNature.Delta,
         SourceKind.Composite => depth < MaxCompositeDepth && Parts.Count > 0 && Parts[^1] != null ? Parts[^1].NatureAt(depth + 1) : ValueNature.State,
         SourceKind.MousePosition => ValueNature.Absolute,
+        SourceKind.Motion when MotionSensor == MotionSensor.Gyroscope => ValueNature.Rate,
         SourceKind.JoyTouchpad => TouchpadChannel is TouchpadChannel.Position or TouchpadChannel.SecondPosition ? ValueNature.Absolute : ValueNature.State,
         SourceKind.Touch => TouchChannel switch
         {

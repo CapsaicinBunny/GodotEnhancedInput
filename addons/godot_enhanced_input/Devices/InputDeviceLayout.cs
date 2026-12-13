@@ -139,13 +139,13 @@ public sealed class InputDeviceLayout
             controls.Add(new("pad:touchpad/position", "touchpad_position", "Touchpad Finger", ActionValueKind.Axis2D, ValueNature.Absolute, 0f, 1f));
             controls.Add(new("pad:touchpad/second_position", "touchpad_second_position", "Touchpad Second Finger", ActionValueKind.Axis2D, ValueNature.Absolute, 0f, 1f));
             controls.Add(new("pad:touchpad/pressure", "touchpad_pressure", "Touchpad Pressure", ActionValueKind.Axis1D, ValueNature.State, 0f, 1f));
-            controls.Add(new("pad:touchpad/fingers", "touchpad_fingers", "Touchpad Fingers", ActionValueKind.Axis1D, ValueNature.State, 0f, 2f));
+            controls.Add(new("pad:touchpad/fingers", "touchpad_fingers", "Touchpad Fingers", ActionValueKind.Axis1D, ValueNature.State, 0f, 2f, unit: "fingers"));
         }
         if ((features & ControllerFeatures.ShareButton) != 0)
             controls.Add(Button("pad:misc1", "misc1", InputPrompts.JoyButtonName(JoyButton.Misc1, style)));
         if ((features & ControllerFeatures.MotionSensors) != 0)
         {
-            controls.Add(new("pad:gyroscope", "gyroscope", "Gyroscope", ActionValueKind.Axis3D, ValueNature.State, -35f, 35f, isRebindable: false, isNoisy: true, unit: "rad/s"));
+            controls.Add(new("pad:gyroscope", "gyroscope", "Gyroscope", ActionValueKind.Axis3D, ValueNature.Rate, -35f, 35f, isRebindable: false, isNoisy: true, unit: "rad/s"));
             controls.Add(new("pad:accelerometer", "accelerometer", "Accelerometer", ActionValueKind.Axis3D, ValueNature.State, -80f, 80f, isRebindable: false, isNoisy: true, unit: "m/s²"));
         }
         return new InputDeviceLayout("Gamepad", controls);
@@ -168,7 +168,7 @@ public sealed class InputDeviceLayout
             new("mouse:motion", "mouse_motion", "Mouse Movement", ActionValueKind.Axis2D, ValueNature.Delta, float.MinValue, float.MaxValue, isRebindable: false, unit: "px"),
             new("mouse:screen_motion", "mouse_screen_motion", "Mouse Movement (Screen)", ActionValueKind.Axis2D, ValueNature.Delta, float.MinValue, float.MaxValue, isRebindable: false, unit: "px"),
             new("mouse:position", "mouse_position", "Mouse Position", ActionValueKind.Axis2D, ValueNature.Absolute, 0f, float.MaxValue, isRebindable: false, unit: "px"),
-            new("mouse:wheel", "mouse_wheel", "Mouse Wheel", ActionValueKind.Axis2D, ValueNature.Delta, float.MinValue, float.MaxValue),
+            new("mouse:wheel", "mouse_wheel", "Mouse Wheel", ActionValueKind.Axis2D, ValueNature.Delta, float.MinValue, float.MaxValue, unit: "notches"),
         };
         foreach (Key key in Enum.GetValues(typeof(Key)))
         {

@@ -45,6 +45,8 @@
           href: timing.md
         - name: Workload limits
           href: limits.md
+        - name: Units and value natures
+          href: units.md
     - name: Player input
       href: manual.md#player-input
       items:

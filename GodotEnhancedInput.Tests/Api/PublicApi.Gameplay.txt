@@ -3462,6 +3462,7 @@ enum GodotEnhancedInput.ValueNature : int
   State = 0
   Delta = 1
   Absolute = 2
+  Rate = 3
 enum GodotEnhancedInput.VelocityMeasure : int
   Position = 0
   Motion = 1
