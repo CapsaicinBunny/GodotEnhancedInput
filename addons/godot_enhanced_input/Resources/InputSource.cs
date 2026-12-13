@@ -655,11 +655,14 @@ public partial class InputSource : Resource
     public bool IsAxisComposite => _kind == SourceKind.Composite && CompositeMode is CompositeMode.Axis1D or CompositeMode.Axis2D or CompositeMode.Axis3D or CompositeMode.Axis4D;
 
     /// <summary>A key that only counts while modifier keys are held: <c>WithModifiers(Key.S, Key.Ctrl)</c>.</summary>
-    public static InputSource WithModifiers(Key key, params Key[] modifiers)
+    public static InputSource WithModifiers(Key key, params Key[] modifiers) => WithModifiers(ForKey(key), modifiers, KeyMatch.Physical);
+
+    // A source that only counts while modifier keys (matched as match) are held: the keys, then the source, as parts.
+    internal static InputSource WithModifiers(InputSource main, IReadOnlyList<Key> modifiers, KeyMatch match)
     {
-        var parts = new InputSource[modifiers.Length + 1];
-        for (int i = 0; i < modifiers.Length; i++) parts[i] = ForKey(modifiers[i]);
-        parts[^1] = ForKey(key);
+        var parts = new InputSource[modifiers.Count + 1];
+        for (int i = 0; i < modifiers.Count; i++) parts[i] = ForKey(modifiers[i], match);
+        parts[^1] = main;
         return Composite(CompositeMode.WithModifiers, parts);
     }
 

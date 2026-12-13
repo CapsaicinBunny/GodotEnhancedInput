@@ -156,9 +156,6 @@ public static class InputMapImporter
         if (e.MetaPressed && !modifiers.Contains(Key.Meta)) modifiers.Add(Key.Meta);
         if (modifiers.Count == 0) return main;
         note ??= "modifiers are matched as held keys; other modifiers held too do not stop it";
-        var parts = new InputSource[modifiers.Count + 1];
-        for (int i = 0; i < modifiers.Count; i++) parts[i] = InputSource.ForKey(modifiers[i], match);
-        parts[^1] = main;
-        return InputSource.Composite(CompositeMode.WithModifiers, parts);
+        return InputSource.WithModifiers(main, modifiers, match);
     }
 }

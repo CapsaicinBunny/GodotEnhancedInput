@@ -872,10 +872,7 @@ internal partial class InputPlayer
             if (chord == null) return false;
             // An excluded key is not captured with modifiers held either.
             if (IsExcluded(chord, options)) return true;
-            var parts = new InputSource[_captureModifiers.Count + 1];
-            for (int i = 0; i < _captureModifiers.Count; i++) parts[i] = InputSource.ForKey(_captureModifiers[i], options.KeyMatch);
-            parts[^1] = chord;
-            var combined = InputSource.Composite(CompositeMode.WithModifiers, parts);
+            var combined = InputSource.WithModifiers(chord, _captureModifiers, options.KeyMatch);
             if (options.Filter != null && !options.Filter(combined)) return true;
             return Finish(combined);
         }
