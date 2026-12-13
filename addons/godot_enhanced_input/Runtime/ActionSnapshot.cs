@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace GodotEnhancedInput;
 
@@ -26,7 +27,7 @@ public readonly struct ActionEventRecord
     /// <summary>Where the input came from.</summary>
     public InputProvenance Provenance { get; }
 
-    public override string ToString() => EndReason is { } reason ? $"{Event} ({reason}) @ {Time:0.####}s" : $"{Event} @ {Time:0.####}s";
+    public override string ToString() => EndReason is { } reason ? string.Create(CultureInfo.InvariantCulture, $"{Event} ({reason}) @ {Time:0.####}s") : string.Create(CultureInfo.InvariantCulture, $"{Event} @ {Time:0.####}s");
 }
 
 /// <summary>

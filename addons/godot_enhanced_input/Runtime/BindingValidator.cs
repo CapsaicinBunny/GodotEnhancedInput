@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Globalization;
 
 namespace GodotEnhancedInput;
 
@@ -221,7 +222,7 @@ public static class BindingValidator
             if (action.Events != null)
                 for (int e = 0; e < action.Events.Count; e++)
                     if (action.Events[e] is { Kind: SequenceEventKind.SetVariable } set && !float.IsFinite(set.Value))
-                        Add(IssueSeverity.Error, IssueRules.SettingOutOfRange, $"{action.Name}: event {e + 1} sets {set.Variable} to {set.Value}, which a setting cannot hold: it is never set.", $"event {e + 1}");
+                        Add(IssueSeverity.Error, IssueRules.SettingOutOfRange, string.Create(CultureInfo.InvariantCulture, $"{action.Name}: event {e + 1} sets {set.Variable} to {set.Value}, which a setting cannot hold: it is never set."), string.Create(CultureInfo.InvariantCulture, $"event {e + 1}"));
             if (EventLoopsOf(action, a => a.Events) is { Count: > 0 } loops)
                 Add(IssueSeverity.Error, IssueRules.ActionEventLoop, $"{action.Name}: its events fire it again ({loops[0].Path}) when it starts, triggers, completes or is canceled: it would fire on every frame without end (players skip the event that closes the loop).");
             if (inputs.TryGetValue(action, out var mixed) && mixed.Delta != null && mixed.Other != null)
@@ -400,7 +401,7 @@ public static class BindingValidator
                     CheckCondition(condition.Condition, at, "A Condition trigger", self, bound, add);
                     break;
                 case HoldTrigger { FireOnRelease: true } hold when hold.MaxSeconds > 0f && hold.MaxSeconds < hold.HoldSeconds:
-                    add(IssueSeverity.Warning, IssueRules.ReleaseWindowTooShort, $"A Hold trigger fires on release after {hold.HoldSeconds:0.###} s but only up to {hold.MaxSeconds:0.###} s (it never fires).", at);
+                    add(IssueSeverity.Warning, IssueRules.ReleaseWindowTooShort, string.Create(CultureInfo.InvariantCulture, $"A Hold trigger fires on release after {hold.HoldSeconds:0.###} s but only up to {hold.MaxSeconds:0.###} s (it never fires)."), at);
                     break;
                 case TapTrigger { Taps: <= 1, TapSeconds: <= 0f }:
                     add(IssueSeverity.Info, IssueRules.TapOfAnyLength, "A single Tap of any length fires on every release (a Released trigger says so more plainly).", at);
@@ -480,7 +481,7 @@ public static class BindingValidator
             if (!reached.Contains(node.Id) && node is not StartNode)
                 add(IssueSeverity.Warning, IssueRules.SequenceUnreachableNode, "Nothing leads to this node: it is never reached.", where);
             if (node.HasWindow && node.MaxSeconds > 0f && node.MinSeconds > node.MaxSeconds)
-                add(IssueSeverity.Warning, IssueRules.SequenceWindowSwapped, $"Its window opens at {node.MinSeconds:0.##} s but closes at {node.MaxSeconds:0.##} s: it never counts.", where);
+                add(IssueSeverity.Warning, IssueRules.SequenceWindowSwapped, string.Create(CultureInfo.InvariantCulture, $"Its window opens at {node.MinSeconds:0.##} s but closes at {node.MaxSeconds:0.##} s: it never counts."), where);
             switch (node)
             {
                 case PressNode press when press.Source == StepSource.Input ? press.Input == null || press.Input.Kind == SourceKind.None : press.Action == null:
@@ -506,7 +507,7 @@ public static class BindingValidator
                     add(IssueSeverity.Error, IssueRules.SequenceEmptyEvent, "This marker has no event name, action or effect.", where);
                     break;
                 case EventNode { Kind: SequenceEventKind.SetVariable } marker when !float.IsFinite(marker.Value):
-                    add(IssueSeverity.Error, IssueRules.SettingOutOfRange, $"This marker sets {marker.Variable} to {marker.Value}, which a setting cannot hold: it is never set.", where);
+                    add(IssueSeverity.Error, IssueRules.SettingOutOfRange, string.Create(CultureInfo.InvariantCulture, $"This marker sets {marker.Variable} to {marker.Value}, which a setting cannot hold: it is never set."), where);
                     break;
                 case ConditionNode wait:
                     CheckCondition(wait.Condition, where, "A condition step", self, bound, add);
@@ -853,11 +854,11 @@ public static class BindingValidator
         string problem = stage switch
         {
             DeadzoneModifier deadzone when !(deadzone.Upper > deadzone.Lower)
-                => $"A Deadzone modifier's Upper ({deadzone.Upper:0.###}) is not above its Lower ({deadzone.Lower:0.###}): any value past Lower is at full strength.",
+                => string.Create(CultureInfo.InvariantCulture, $"A Deadzone modifier's Upper ({deadzone.Upper:0.###}) is not above its Lower ({deadzone.Lower:0.###}): any value past Lower is at full strength."),
             SmoothingModifier { Mode: SmoothingMode.Average or SmoothingMode.Median, Samples: < 1 } smoothing
                 => $"A Smoothing modifier keeps {smoothing.Samples} samples: it keeps one, and smooths nothing.",
             QuantizeModifier { Mode: QuantizeMode.Steps } quantize when !(quantize.Step > 0f)
-                => $"A Quantize modifier's Step ({quantize.Step:0.###}) is not above zero: values pass unchanged.",
+                => string.Create(CultureInfo.InvariantCulture, $"A Quantize modifier's Step ({quantize.Step:0.###}) is not above zero: values pass unchanged."),
             QuantizeModifier { Mode: QuantizeMode.Directions, Directions: < 2 } quantize
                 => $"A Quantize modifier snaps to {quantize.Directions} directions (two at least): directions pass unchanged.",
             RemapModifier remap when EmptyRange(remap.InputMin, remap.InputMax, axes)
@@ -865,7 +866,7 @@ public static class BindingValidator
             TapTrigger { Taps: < 1 } tap
                 => $"A Tap trigger asks for {tap.Taps} taps: it is a single tap.",
             PulseTrigger pulse when !(pulse.IntervalSeconds > 0f)
-                => $"A Pulse trigger's IntervalSeconds ({pulse.IntervalSeconds:0.###}) is not above zero: it pulses at every evaluation.",
+                => string.Create(CultureInfo.InvariantCulture, $"A Pulse trigger's IntervalSeconds ({pulse.IntervalSeconds:0.###}) is not above zero: it pulses at every evaluation."),
             _ => null,
         };
         if (problem != null) add(IssueSeverity.Warning, IssueRules.SettingOutOfRange, problem, at);

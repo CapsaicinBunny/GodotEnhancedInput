@@ -1,4 +1,5 @@
 using Godot;
+using System.Globalization;
 
 namespace GodotEnhancedInput;
 
@@ -230,8 +231,8 @@ public partial class MotionNode : InputStepNode
             MotionKind.QuarterCircle => $"{what} {turn} quarter to {DirectionName(Direction)}",
             MotionKind.HalfCircle => $"{what} {turn} half to {DirectionName(Direction)}",
             MotionKind.Flick => $"{what} flick",
-            MotionKind.Charge => $"{what} charge {DirectionName(Direction)} {ChargeSeconds:0.##} s",
-            _ => $"{what} {turn} {Degrees:0}°",
+            MotionKind.Charge => string.Create(CultureInfo.InvariantCulture, $"{what} charge {DirectionName(Direction)} {ChargeSeconds:0.##} s"),
+            _ => string.Create(CultureInfo.InvariantCulture, $"{what} {turn} {Degrees:0}°"),
         };
     }
 
