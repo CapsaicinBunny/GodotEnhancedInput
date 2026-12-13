@@ -472,12 +472,7 @@ public sealed class InputRecording
             }
             valueKind = (int)k;
         }
-        object payload = null;
-        if (node["payload"] != null)
-        {
-            payload = CustomPayloads.Read(node["payload"], out bool known);
-            if (!known) return null;   // an unknown payload type or layout: skipped (with a warning)
-        }
+        if (!TryReadPayload(node, out object payload)) return null;
         return new RecordedInput
         {
             Kind = kind, Name = name, Value = value, ValueKind = valueKind,
@@ -486,6 +481,16 @@ public sealed class InputRecording
             Sequence = JsonIO.UInt(node["seq"]) ?? 0, SourceId = JsonIO.Int(node["src"]) ?? 0,
             Payload = payload,
         };
+    }
+
+    // The entry's record (null when it has none). False for a payload type or skeleton layout this version cannot read:
+    // the entry is skipped (CustomPayloads.Read warns).
+    private static bool TryReadPayload(JsonObject node, out object payload)
+    {
+        payload = null;
+        if (node["payload"] is not { } written) return true;
+        payload = CustomPayloads.Read(written, out bool known);
+        return known;
     }
 
     private static InputEndReason ReasonOf(JsonObject node)
@@ -511,29 +516,17 @@ public sealed class InputRecording
                 };
             case "enum_initial": return new RecordedInput { Kind = RecordedInputKind.EnumInitial, Name = name, ValueKind = JsonIO.Int(node["option"]) ?? -1 };
             case "skeleton":
-            {
-                object skeleton = null;
-                if (node["payload"] != null)
-                {
-                    skeleton = CustomPayloads.Read(node["payload"], out bool known);
-                    if (!known) return null;   // an unknown layout: skipped (with a warning)
-                }
-                return new RecordedInput { Kind = RecordedInputKind.Skeleton, Name = name, Device = JsonIO.Int(node["dev"]) ?? -1, Sequence = JsonIO.UInt(node["seq"]) ?? 0, Payload = skeleton };
-            }
+                return TryReadPayload(node, out object skeleton)
+                    ? new RecordedInput { Kind = RecordedInputKind.Skeleton, Name = name, Device = JsonIO.Int(node["dev"]) ?? -1, Sequence = JsonIO.UInt(node["seq"]) ?? 0, Payload = skeleton }
+                    : null;
             case "custom":
-            {
-                object payload = null;
-                if (node["payload"] != null)
-                {
-                    payload = CustomPayloads.Read(node["payload"], out bool known);
-                    if (!known) return null;   // an unregistered payload type: skipped (with a warning)
-                }
-                return new RecordedInput
-                {
-                    Kind = RecordedInputKind.Custom, Name = name, Device = JsonIO.Int(node["dev"]) ?? -1, Value = value, Lane1 = ToV3(node["l1"]),
-                    Lane2 = ToV3(node["l2"]), Lane3 = ToV3(node["l3"]), Flags = JsonIO.Int(node["flags"]) ?? 0, Sequence = JsonIO.UInt(node["seq"]) ?? 0, Payload = payload,
-                };
-            }
+                return TryReadPayload(node, out object payload)
+                    ? new RecordedInput
+                    {
+                        Kind = RecordedInputKind.Custom, Name = name, Device = JsonIO.Int(node["dev"]) ?? -1, Value = value, Lane1 = ToV3(node["l1"]),
+                        Lane2 = ToV3(node["l2"]), Lane3 = ToV3(node["l3"]), Flags = JsonIO.Int(node["flags"]) ?? 0, Sequence = JsonIO.UInt(node["seq"]) ?? 0, Payload = payload,
+                    }
+                    : null;
             case "inject_stop": return new RecordedInput { Kind = RecordedInputKind.InjectStop, Name = name };
             case "inject_cut": return new RecordedInput { Kind = RecordedInputKind.InjectCut, Name = name, Reason = ReasonOf(node) };
             case "device_control": return new RecordedInput { Kind = RecordedInputKind.DeviceControl, Name = name, Device = JsonIO.Int(node["dev"]) ?? -1, Value = value, Tracked = (bool?)node["tracked"] ?? false };
