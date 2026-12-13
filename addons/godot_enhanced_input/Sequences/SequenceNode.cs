@@ -223,7 +223,7 @@ public abstract partial class SequenceNode : Resource
 
     /// <summary>The name of an input for summaries.</summary>
     [IgnoreMember]
-    protected static string NameOf(InputSource source) => source == null || source.Kind == SourceKind.None ? "(no input)" : InputSourcePath.Format(source);
+    protected static string NameOf(InputSource source) => InputSource.IsNothing(source) ? "(no input)" : InputSourcePath.Format(source);
 
     /// <summary>The name of an action for summaries.</summary>
     [IgnoreMember]

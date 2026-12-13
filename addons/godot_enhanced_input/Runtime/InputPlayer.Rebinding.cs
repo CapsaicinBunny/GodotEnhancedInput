@@ -336,7 +336,7 @@ internal partial class InputPlayer
     public List<RebindConflict> FindConflicts(string id, InputSource source, ConflictScope scope = ConflictScope.SameContext)
     {
         var conflicts = new List<RebindConflict>();
-        if (source == null || source.Kind == SourceKind.None) return conflicts;
+        if (InputSource.IsNothing(source)) return conflicts;
 
         var known = GetKnownContexts();
         var contexts = known;
@@ -521,7 +521,7 @@ internal partial class InputPlayer
     private void SetSlotSource(RebindSlot slot, InputSource source)
     {
         bool isDefault = source == null
-            ? slot.DefaultSource == null || slot.DefaultSource.Kind == SourceKind.None
+            ? InputSource.IsNothing(slot.DefaultSource)
             : slot.DefaultSource != null && InputSourceJson.SameInput(source, slot.DefaultSource);
         if (isDefault) ResetRebind(slot.Id);
         else Profile.SetOverride(slot.Id, source);

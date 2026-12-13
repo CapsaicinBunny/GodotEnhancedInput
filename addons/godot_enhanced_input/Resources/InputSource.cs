@@ -518,6 +518,10 @@ public partial class InputSource : Resource
     /// <summary>No input (for bindings driven only by triggers, like macros).</summary>
     public static InputSource Nothing() => new() { Kind = SourceKind.None };
 
+    /// <summary>Whether a source reads nothing: none at all, or <see cref="Nothing"/> (<see cref="SourceKind.None"/>).</summary>
+    [IgnoreMember]
+    internal static bool IsNothing(InputSource source) => source == null || source._kind == SourceKind.None;
+
     /// <summary>What kind of quantity this source produces.</summary>
     public ValueNature Nature => NatureAt(0);
 

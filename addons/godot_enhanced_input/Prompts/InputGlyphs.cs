@@ -520,7 +520,7 @@ public static class InputGlyphs
         int first = names.Count;
         foreach (var part in source.Parts)
         {
-            if (source.IsAxisComposite && (part == null || part.Kind == SourceKind.None)) continue;   // a part not set yet
+            if (source.IsAxisComposite && InputSource.IsNothing(part)) continue;   // a part not set yet
             if (!Collect(part, style, names)) return false;
         }
         return names.Count > first;

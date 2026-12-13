@@ -106,7 +106,7 @@ public static class BindingValidator
             foreach (var binding in context.Bindings)
             {
                 var source = binding?.Source;
-                if (binding?.Action == null || source == null || source.Kind == SourceKind.None) continue;
+                if (binding?.Action == null || InputSource.IsNothing(source)) continue;
                 inputs.TryGetValue(binding.Action, out var seen);
                 if (source.Nature == ValueNature.Delta) seen.Delta ??= source;
                 else seen.Other ??= source;
@@ -150,7 +150,7 @@ public static class BindingValidator
                 Add(IssueSeverity.Error, IssueRules.SourceTooDeep, $"The input nests composites {depth} deep: players read {InputSource.MaxCompositeDepth}, so its deepest parts are never read (and it cannot be saved in a profile).");
             else if (InputSource.WhyInvalid(binding.Source) is { } invalid)
                 Add(IssueSeverity.Error, IssueRules.InvalidSource, $"The input is not one: {invalid}.");
-            if ((binding.Source == null || binding.Source.Kind == SourceKind.None) && !FiresWithoutInput(binding.Triggers))
+            if (InputSource.IsNothing(binding.Source) && !FiresWithoutInput(binding.Triggers))
                 Add(binding.IsRebindable ? IssueSeverity.Info : IssueSeverity.Warning, IssueRules.NoInput,
                     binding.IsRebindable ? "No default input (left for the player to choose)." : "The binding has no input.");
 
@@ -158,7 +158,7 @@ public static class BindingValidator
             if (binding.Source?.Nature == ValueNature.Absolute) CheckDeltaTimeOnPosition(binding.Source, binding.Modifiers, Add);
             if (binding.Action != null) CheckStructuredBinding(binding, Add);
 
-            if (binding.Action != null && binding.Source != null && binding.Source.Kind != SourceKind.None)
+            if (binding.Action != null && !InputSource.IsNothing(binding.Source))
             {
                 int needed = Dimensions(binding.Action.ValueKind);
                 if (binding.Source.Axes is int given && given < needed && !HasSwizzle(binding.Modifiers))
@@ -166,7 +166,7 @@ public static class BindingValidator
             }
 
             // A limit to some controllers only acts on pad input.
-            if (binding.Controllers != ControllerFamilies.None && binding.Source != null && binding.Source.Kind != SourceKind.None && !ReadsPad(binding.Source))
+            if (binding.Controllers != ControllerFamilies.None && !InputSource.IsNothing(binding.Source) && !ReadsPad(binding.Source))
                 Add(IssueSeverity.Info, IssueRules.ControllersWithoutPad, $"{Describe(binding.Source)} reads no pad or XR controller: limiting it to {ControllerBrands.Describe(binding.Controllers)} changes nothing.");
 
             if (binding.IsRebindable)
@@ -293,7 +293,7 @@ public static class BindingValidator
         var kind = action.ValueKind;
         CheckFields(kind, binding.Modifiers, binding.Triggers, add);
         var source = binding.Source;
-        if (source == null || source.Kind == SourceKind.None) return;
+        if (InputSource.IsNothing(source)) return;
 
         bool button = source.Kind is SourceKind.Key or SourceKind.MouseButton or SourceKind.JoyButton or SourceKind.KeyAxis1D or SourceKind.KeyAxis2D;
         switch (kind)
@@ -515,11 +515,11 @@ public static class BindingValidator
                 add(IssueSeverity.Warning, IssueRules.SequenceWindowSwapped, string.Create(CultureInfo.InvariantCulture, $"Its window opens at {node.MinSeconds:0.##} s but closes at {node.MaxSeconds:0.##} s: it never counts."), where);
             switch (node)
             {
-                case PressNode press when press.Source == StepSource.Input ? press.Input == null || press.Input.Kind == SourceKind.None : press.Action == null:
-                case MotionNode motion when motion.Source == StepSource.Input ? motion.Input == null || motion.Input.Kind == SourceKind.None : motion.Action == null:
+                case PressNode press when press.Source == StepSource.Input ? InputSource.IsNothing(press.Input) : press.Action == null:
+                case MotionNode motion when motion.Source == StepSource.Input ? InputSource.IsNothing(motion.Input) : motion.Action == null:
                     add(IssueSeverity.Error, IssueRules.SequenceMissingInput, "This step has no input or action to wait for.", where);
                     break;
-                case TriggerNode step when !step.HasTrigger() || (step.Source == StepSource.Input ? step.Input == null || step.Input.Kind == SourceKind.None : step.Action == null):
+                case TriggerNode step when !step.HasTrigger() || (step.Source == StepSource.Input ? InputSource.IsNothing(step.Input) : step.Action == null):
                     add(IssueSeverity.Error, IssueRules.SequenceMissingInput, "This trigger step has no enabled trigger, or nothing to watch.", where);
                     break;
                 case ChordNode chord when chord.Parts == 0:
@@ -661,7 +661,7 @@ public static class BindingValidator
             {
                 var inputs = new HashSet<string>();
                 foreach (var input in chord.Inputs ?? new Godot.Collections.Array<InputSource>())
-                    if (input != null && input.Kind != SourceKind.None && !inputs.Add(InputSourcePath.Format(input)))
+                    if (!InputSource.IsNothing(input) && !inputs.Add(InputSourcePath.Format(input)))
                         add(IssueSeverity.Warning, IssueRules.SequenceChordDuplicate, $"The chord presses {InputSourcePath.Format(input)} twice: it is one press.", Where(node));
                 var actions = new HashSet<EnhancedInputAction>();
                 foreach (var action in chord.Actions ?? new Godot.Collections.Array<EnhancedInputAction>())

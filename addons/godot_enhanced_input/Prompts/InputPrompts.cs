@@ -115,7 +115,7 @@ public static class InputPrompts
                 try
                 {
                     foreach (var part in source.Parts)
-                        if (part != null && part.Kind != SourceKind.None) names.Add(GetName(part, style));   // a part not set yet says nothing
+                        if (!InputSource.IsNothing(part)) names.Add(GetName(part, style));   // a part not set yet says nothing
                 }
                 finally { InputSource.LeaveParts(); }
                 return source.CompositeMode switch

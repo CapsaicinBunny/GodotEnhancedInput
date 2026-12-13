@@ -869,7 +869,7 @@ public partial class InputBindingLayout : Resource
                 var resolved = ResolveLive(layout, context, binding);
                 if (!resolved.Enabled || binding.Action == null) continue;
                 bool own = resolved.AddedBy == layout || (resolved.Overridden & BindingOverrideFields.Source) != 0;
-                bool readsNothing = resolved.Source == null || resolved.Source.Kind == SourceKind.None;
+                bool readsNothing = InputSource.IsNothing(resolved.Source);
                 if (own && readsNothing && !BindingValidator.FiresWithoutInput(resolved.TriggerList))
                     issues.Add(new LayoutIssue(layout, false, $"In '{layout.Name}', a binding of '{binding.Action.Name}' in '{context.Name}' reads no input.", context.Id, binding.Id));
                 if (!resolved.IsRebindable) continue;
