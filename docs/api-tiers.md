@@ -11,7 +11,7 @@ what changing it means.
 | **Tooling** | Editor integration, validation, code generation, import, diagnostics and profiling | May change in a minor version |
 | **Unsupported** | The demo and anything public only for Godot | No promise |
 
-`ApiTiers.Of(type)` answers for any public type, and `ApiTiers.Of(member)` for a member. Every tier is a list the
+`ApiTiers.Of(type)` answers for any public type; a member is in its type's tier unless it says otherwise (below). Every tier is a list the
 assembly states: Gameplay in `Runtime/ApiTier.Gameplay.cs`, Extension and Tooling in `Runtime/ApiTier.cs`; scripts
 under `addons/godot_enhanced_input/Editor/` are Tooling and the demo is Unsupported. A public type that no list names is
 **Unsupported**, so a type made public by accident carries no promise until someone decides its tier (a test fails

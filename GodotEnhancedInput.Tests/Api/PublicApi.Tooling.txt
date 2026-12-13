@@ -17,9 +17,7 @@ sealed class GodotEnhancedInput.ApiTierAttribute : System.Attribute
   public GodotEnhancedInput.ApiTier Tier { get; }
   public System.Collections.Generic.IReadOnlyList<System.Type> Types { get; }
 static class GodotEnhancedInput.ApiTiers
-  public static GodotEnhancedInput.ApiTier Of(System.Reflection.MemberInfo member)
   public static GodotEnhancedInput.ApiTier Of(System.Type type)
-  public static bool IsClassified(System.Type type)
 class GodotEnhancedInput.AssetIdProperty : Godot.EditorProperty
   public .ctor()
   public .ctor(string className)

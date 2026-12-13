@@ -38,7 +38,6 @@ load. Godot 4.8 (.NET edition) is still the minimum.
 ### Added
 - GDScript `InputScope.play_haptic_on(device, effect, strength, loop)`, the form of C# `InputScope.PlayHaptic(device, effect, strength, loop)` (its final generated name is decided with the binding generator).
 - `GEI`, a GDScript class of named values for every enum the GDScript API takes or returns (`GEI.ConflictPolicy.SWAP`, `GEI.TriggerPhase.TRIGGERED`), written from the C# enums by a test so it cannot drift ([docs](docs/gdscript.md)).
-- `ApiTiers.Of(MemberInfo)` and `ApiTiers.IsClassified(Type)`.
 
 ### Fixed
 - Public doc comments no longer link to the internal player type or cite the design proposal's section numbers, and say "user" for the user API's concept: 28 links now point at the user API that does the job (`InputUserSettings.GetValue`, `InputUserView.BasisOverride`, `InputUserLayouts.Set`…).

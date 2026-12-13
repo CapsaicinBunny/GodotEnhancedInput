@@ -121,7 +121,7 @@ public static class ApiTiers
 
     /// <summary>True when a type's tier comes from a list or from where its script lives, not from the unclassified default.</summary>
     /// <exception cref="ArgumentNullException">No type.</exception>
-    public static bool IsClassified(Type type)
+    internal static bool IsClassified(Type type)
     {
         ArgumentNullException.ThrowIfNull(type);
         while (type.DeclaringType != null) type = type.DeclaringType;
@@ -143,7 +143,7 @@ public static class ApiTiers
     /// accessors follow it), else its type's (<see cref="Of(Type)"/>).
     /// </summary>
     /// <exception cref="ArgumentNullException">No member.</exception>
-    public static ApiTier Of(MemberInfo member)
+    internal static ApiTier Of(MemberInfo member)
     {
         ArgumentNullException.ThrowIfNull(member);
         if (member is Type type) return Of(type);
