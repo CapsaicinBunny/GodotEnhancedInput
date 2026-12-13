@@ -44,8 +44,8 @@ internal static class DiagnosticCatalog
             diagnostics.Add(new Diagnostic(Severity.Error, "DG002", $"GEI{g.Key} is used by {string.Join(" and ", g.Select(x => x.Name))}: a number names one problem."));
         foreach (var g in codes.Where(x => x.Rule.Length > 0).GroupBy(x => x.Rule).Where(g => g.Count() > 1))
             diagnostics.Add(new Diagnostic(Severity.Error, "DG002", $"Rule id \"{g.Key}\" is used by {string.Join(" and ", g.Select(x => x.Name))}."));
-        foreach (var x in codes.Where(x => x.Number != 0 && (x.Number < 1000 || x.Number > 2999)))
-            diagnostics.Add(new Diagnostic(Severity.Error, "DG003", $"InputDiagnosticCode.{x.Name} = {x.Number} is outside 1000-2999 (1000s: validation, 2000s: running)."));
+        foreach (var x in codes.Where(x => x.Number != 0 && (x.Number < 1000 || x.Number > 9999)))
+            diagnostics.Add(new Diagnostic(Severity.Error, "DG003", $"InputDiagnosticCode.{x.Name} = {x.Number} is outside 1000-9999 (1000s: validation, 2000s: running, then one range per area)."));
 
         // Stability: every code the checked-in table lists is still there, with the same rule.
         var json = Path.Combine(source.Root, JsonPath);

@@ -7,7 +7,8 @@ namespace GodotEnhancedInput;
 /// debugger, tests and other integrations. A code's number never changes and is never reused (tools/BindingGenerator's
 /// check fails on a code that disappears or changes its rule). Its text is "GEI" and the number:
 /// <see cref="SharedRebindId"/> is GEI1006. 1000s: the configuration's validation (each a check of the validator, its
-/// rule id on <c>BindingIssue.Rule</c>); 2000s: problems found while running (a script call with an unknown action).
+/// rule id on <c>BindingIssue.Rule</c>); 2000s: problems found while running (a script call with an unknown action);
+/// a new area takes the next free thousand.
 /// </summary>
 /// <remarks>
 /// Each code's rule id and title come from its [DiagnosticInfo] in this file; the generator writes them into a static
