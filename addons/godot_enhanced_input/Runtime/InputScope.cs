@@ -295,7 +295,7 @@ public sealed partial class InputScope : RefCounted
         if (!IsInstanceValid(this)) callable.Dispose();   // released before the disposed handle throws
         if (Live._user != null) return _user.View();
         callable.Dispose();
-        GD.PushError($"[GodotEnhancedInput] {method}: a player's scope takes no script callables; use a user's.");
+        InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidState, method, "a player's scope takes no script callables; use a user's.");
         return null;
     }
 
@@ -319,7 +319,7 @@ public sealed partial class InputScope : RefCounted
     {
         if (ForUser("play_haptic", default) is not { } user) return null;
         if (effect != null) return KeepHaptic(user.Haptics.play(effect, strength, loop));
-        GD.PushError("[GodotEnhancedInput] play_haptic: no effect.");
+        InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, "play_haptic", "no effect.");
         return null;
     }
 
@@ -328,7 +328,7 @@ public sealed partial class InputScope : RefCounted
     {
         if (ForUser("play_haptic_on", default) is not { } user) return null;
         if (effect != null) return KeepHaptic(user.Haptics.play_on(device, effect, strength, loop));
-        GD.PushError("[GodotEnhancedInput] play_haptic_on: no effect.");
+        InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, "play_haptic_on", "no effect.");
         return null;
     }
 
@@ -342,7 +342,7 @@ public sealed partial class InputScope : RefCounted
         _ = Live;   // a disposed handle throws, as every member does
         if (item is not (ContextHandle or HapticHandle or ActionSubscription or InjectionHandle or VirtualControlHandle or InputScope) || ReferenceEquals(item, this))
         {
-            GD.PushError($"[GodotEnhancedInput] keep: expected a ContextHandle, HapticHandle, ActionSubscription, InjectionHandle, VirtualControlHandle or another InputScope; got {(item == null ? "null" : item.GetClass())}.");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, "keep", $"expected a ContextHandle, HapticHandle, ActionSubscription, InjectionHandle, VirtualControlHandle or another InputScope; got {(item == null ? "null" : item.GetClass())}.");
             return null;
         }
         return Keep(item);
@@ -352,7 +352,7 @@ public sealed partial class InputScope : RefCounted
     public void release()
     {
         try { Release(); }
-        catch (AggregateException e) { GD.PushError($"[GodotEnhancedInput] scope.release: {e.Message}"); }
+        catch (AggregateException e) { InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidState, "scope.release", e.Message); }
     }
 
     public override string ToString() => $"scope of {(_user != null ? _user.Id.ToString() : "a player")}{(!IsInstanceValid(this) ? " (disposed handle)" : _active ? "" : " (released)")}";

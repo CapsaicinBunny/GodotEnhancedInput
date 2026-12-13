@@ -294,7 +294,7 @@ public sealed partial class InputRebindSession : RefCounted
     private bool NotRestoring(string method)
     {
         if (!_restoring) return true;
-        GD.PushError($"[GodotEnhancedInput] rebinding session.{method}: the session is putting rebinds back; call it after the profile's Changed handlers return.");
+        InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidState, $"rebinding session.{method}", "the session is putting rebinds back; call it after the profile's Changed handlers return.");
         return false;
     }
 }

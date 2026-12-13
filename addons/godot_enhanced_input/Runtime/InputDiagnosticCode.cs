@@ -315,6 +315,10 @@ public enum InputDiagnosticCode
     /// <summary>A call is not allowed in the object's current state (a change during a tick, a second capture): nothing changed.</summary>
     [DiagnosticInfo("invalid-state", "Not allowed now")]
     InvalidState = 2005,
+
+    /// <summary>A file the call named could not be read or written (missing, unreadable, not of its kind): nothing changed.</summary>
+    [DiagnosticInfo("file", "File could not be read or written")]
+    FileError = 2006,
 }
 
 /// <summary>A diagnostic code's rule id and title, for the generated table. Internal: only the plugin defines codes.</summary>

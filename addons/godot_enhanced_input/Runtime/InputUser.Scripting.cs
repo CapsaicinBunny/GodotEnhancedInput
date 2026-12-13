@@ -19,7 +19,7 @@ public sealed partial class InputUser : IScriptActionReader
         var conflicts = TryRoute(route, "set_route");
         if (conflicts == null) return false;
         if (conflicts.Count == 0) return true;
-        GD.PushError($"[GodotEnhancedInput] set_route on {this}: {string.Join("; ", conflicts)}");
+        InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, $"set_route on {this}", $"{string.Join("; ", conflicts)}", this);
         return false;
     }
 
@@ -45,7 +45,7 @@ public sealed partial class InputUser : IScriptActionReader
         }
         catch (System.ArgumentException e)
         {
-            GD.PushError($"[GodotEnhancedInput] {method} on {this}: {e.Message}");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, $"{method} on {this}", e.Message, this);
             return null;
         }
     }
@@ -69,12 +69,12 @@ public sealed partial class InputUser : IScriptActionReader
         if (!Open(method)) return false;
         if (@event == null)
         {
-            GD.PushError($"[GodotEnhancedInput] {method} on {this}: no event.");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, $"{method} on {this}", "no event.", this);
             return false;
         }
         if (!Enum.IsDefined((IntakeStage)stage))
         {
-            GD.PushError($"[GodotEnhancedInput] {method} on {this}: no intake stage {stage} (0 direct, 1 early, 2 unhandled).");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, $"{method} on {this}", $"no intake stage {stage} (0 direct, 1 early, 2 unhandled).", this);
             return false;
         }
         Feed(@event, (IntakeStage)stage);
@@ -97,7 +97,7 @@ public sealed partial class InputUser : IScriptActionReader
     {
         if (Live?.Runtime is { IsBusy: true })
         {
-            GD.PushError("[GodotEnhancedInput] capture_tick: a tick is captured between ticks, not from a callback during one.");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidState, "capture_tick", "a tick is captured between ticks, not from a callback during one.", this);
             return null;
         }
         return CaptureTick();
@@ -223,14 +223,14 @@ public sealed partial class InputUser : IScriptActionReader
     public EnhancedInputAction find_action(string id_or_name)
     {
         try { return FindAction(id_or_name); }
-        catch (ArgumentException e) { GD.PushError($"[GodotEnhancedInput] find_action: {e.Message}"); return null; }
+        catch (ArgumentException e) { InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, "find_action", e.Message, this); return null; }
     }
 
     /// <summary>GDScript: a context by id or name (null, with an error, for a name that matches several).</summary>
     public EnhancedInputMappingContext find_context(string id_or_name)
     {
         try { return FindContext(id_or_name); }
-        catch (ArgumentException e) { GD.PushError($"[GodotEnhancedInput] find_context: {e.Message}"); return null; }
+        catch (ArgumentException e) { InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, "find_context", e.Message, this); return null; }
     }
 
     // A context given as the resource, its id or its name; throws ArgumentException (reported by the callers) otherwise.
@@ -329,7 +329,7 @@ public sealed partial class InputUser : IScriptActionReader
     public Variant get_context_priority(Variant context)
     {
         try { return GetContextPriority(Context(context)) is { } priority ? Variant.From(priority) : default(Variant); }
-        catch (ArgumentException e) { GD.PushError($"[GodotEnhancedInput] get_context_priority: {e.Message}"); return default; }
+        catch (ArgumentException e) { InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, "get_context_priority", e.Message, this); return default; }
     }
 
     /// <summary>GDScript: a scope of subscriptions and holds released together, and when <paramref name="owner"/> (or null) leaves the tree.</summary>
@@ -363,7 +363,7 @@ public sealed partial class InputUser : IScriptActionReader
             if (a == null) return null;
             if (ScriptReads.Events(events) is not { } flags || flags == ActionEvents.None)
             {
-                GD.PushError($"[GodotEnhancedInput] on: events must be a name (started, ongoing, triggered, completed, canceled), an array of names, or flags; got {events}.");
+                InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, "on", $"events must be a name (started, ongoing, triggered, completed, canceled), an array of names, or flags; got {events}.", this);
                 return null;
             }
             return Subscribe(a, flags, callable, withArgs: true, "on");
@@ -398,7 +398,7 @@ public sealed partial class InputUser : IScriptActionReader
         if (action == null || !Open(method)) return null;
         if (callable.VariantType != Variant.Type.Callable)
         {
-            GD.PushError($"[GodotEnhancedInput] {method}: expected a Callable.");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, method, "expected a Callable.", this);
             return null;
         }
         return Live.Runtime.BindScript(action, events, callable, withArgs);
@@ -429,7 +429,7 @@ public sealed partial class InputUser : IScriptActionReader
         // The same reading as begin_injection's: plain numbers for a structured action are an error, not ignored.
         if (!ScriptSamples.TryValue(a, value, out var v, out var why))
         {
-            GD.PushError($"[GodotEnhancedInput] {method}: {why}.");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, method, $"{why}.", this);
             return false;
         }
         Inject(a, v);
@@ -447,7 +447,7 @@ public sealed partial class InputUser : IScriptActionReader
         if (a == null || !Open("begin_injection")) return null;
         if (!ScriptSamples.TryValue(a, value, out var v, out var why))
         {
-            GD.PushError($"[GodotEnhancedInput] begin_injection: {why}.");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, "begin_injection", $"{why}.", this);
             return null;
         }
         return BeginInjection(a, v);
@@ -469,7 +469,7 @@ public sealed partial class InputUser : IScriptActionReader
         if (!Open("add_to_virtual_control")) return false;
         if (!ScriptReads.Numbers(delta, out var whole, out var numbers) || whole != null)
         {
-            GD.PushError($"[GodotEnhancedInput] add_to_virtual_control: expected a number, a Vector2, Vector3 or Vector4; got {delta.VariantType}.");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, "add_to_virtual_control", $"expected a number, a Vector2, Vector3 or Vector4; got {delta.VariantType}.", this);
             return false;
         }
         if (!ScriptReads.FiniteNumbers(numbers, "add_to_virtual_control")) return false;

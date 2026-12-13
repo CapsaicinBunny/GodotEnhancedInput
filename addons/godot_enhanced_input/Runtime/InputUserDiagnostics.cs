@@ -108,7 +108,7 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
         try { json = profiler.ToJson(); }
         catch (System.ArgumentException e)   // a NaN or infinity it kept: System.Text.Json refuses them
         {
-            _a.Error("stop_profiling", $"the trace could not be written: {e.Message}");
+            _a.Error(InputDiagnosticCode.FileError, "stop_profiling", $"the trace could not be written: {e.Message}");
             return (int)Error.InvalidData;
         }
         // Written beside the target, then renamed over it: a crash mid-write never leaves a half-written profile.

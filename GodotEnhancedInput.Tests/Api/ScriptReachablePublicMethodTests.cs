@@ -29,7 +29,7 @@ public sealed class ScriptReachablePublicMethodTests
         var found = new List<(Type, MethodInfo)>();
         foreach (var t in typeof(EnhancedInput).Assembly.GetTypes()
                      .Where(t => t.IsPublic && !t.IsAbstract && typeof(GodotObject).IsAssignableFrom(t) && !surface.Contains(t.Name))
-                     .Where(t => t.GetCustomAttributes<ScriptPathAttribute>(false).Any(s => !s.Path.Contains("/Editor/") && !s.Path.Contains("_demo/")))
+                     .Where(t => t.GetCustomAttributes<ScriptPathAttribute>(false).Any(s => !s.Path.Contains("/Editor/") && !s.Path.Contains("_demo/") && !s.Path.StartsWith("res://samples/")))
                      .OrderBy(t => t.FullName, StringComparer.Ordinal))
         {
             var bound = t.GetNestedType("MethodName", BindingFlags.Public | BindingFlags.NonPublic)?

@@ -277,7 +277,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
         }
         else if (style.VariantType != Variant.Type.Nil)
         {
-            _a.Error("set_joypad_style_override", $"expected null or a JoypadStyle as an int, got {style.VariantType}.");
+            _a.Error(InputDiagnosticCode.InvalidArgument, "set_joypad_style_override", $"expected null or a JoypadStyle as an int, got {style.VariantType}.");
             return false;
         }
         return _a.Change("set_joypad_style_override", () => JoypadStyleOverride = value);

@@ -333,7 +333,7 @@ public partial class EnhancedInput
         try { return CreateUser(route, options); }
         catch (Exception e) when (UserChanges.IsCallerError(e))
         {
-            GD.PushError($"[GodotEnhancedInput] create_user: {e.Message}");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, "create_user", e.Message);
             return null;
         }
     }
@@ -348,7 +348,7 @@ public partial class EnhancedInput
         }
         catch (Exception e) when (UserChanges.IsCallerError(e))
         {
-            GD.PushError($"[GodotEnhancedInput] transfer_device: {e.Message}");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, "transfer_device", e.Message);
             return false;
         }
     }
@@ -360,7 +360,7 @@ public partial class EnhancedInput
     public InputRoute window_route(Window window)
     {
         if (window != null) return InputRoute.ForWindow(window);
-        GD.PushError("[GodotEnhancedInput] window_route: no window.");
+        InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, "window_route", "no window.");
         return null;
     }
 
@@ -385,10 +385,10 @@ public partial class EnhancedInput
         }
         catch (ArgumentException e)
         {
-            GD.PushError($"[GodotEnhancedInput] device_route: {e.Message}");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, "device_route", e.Message);
             return null;
         }
-        GD.PushError($"[GodotEnhancedInput] device_route: expected an array of InputDeviceInfo or a filter name (any_joypad, unclaimed_joypads, any_xr, any_backend_device), got {devices_or_filter}.");
+        InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, "device_route", $"expected an array of InputDeviceInfo or a filter name (any_joypad, unclaimed_joypads, any_xr, any_backend_device), got {devices_or_filter}.");
         return null;
     }
 

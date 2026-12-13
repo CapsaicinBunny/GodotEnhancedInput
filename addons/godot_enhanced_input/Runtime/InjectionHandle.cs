@@ -152,7 +152,7 @@ public sealed partial class InjectionHandle : RefCounted
         if (!Live.Injects) return false;
         if (!ScriptSamples.TryValue(_action, value, out var v, out var why))
         {
-            GD.PushError($"[GodotEnhancedInput] update: {why}.");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, "update", $"{why}.");
             return false;
         }
         return Update(v);

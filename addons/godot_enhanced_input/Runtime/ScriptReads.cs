@@ -34,7 +34,7 @@ internal static class ScriptReads
     {
         if (action == null) return neutral;
         if (ValueReads.TryConvert(action, facts, out T value, out var error) || error == null) return value;
-        GD.PushError($"[GodotEnhancedInput] {method}: {error.Message}");
+        InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, method, error.Message);
         return neutral;
     }
 
@@ -66,7 +66,7 @@ internal static class ScriptReads
         if (action == null) return build(ActionValue.Zero(kind));
         if (action.ValueKind != kind)
         {
-            GD.PushError($"[GodotEnhancedInput] {method}: {action} is a {action.ValueKind} action, not {kind}.");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, method, $"{action} is a {action.ValueKind} action, not {kind}.");
             return build(ActionValue.Zero(kind));
         }
         return build(facts.Exists ? facts.Value : ActionValue.Zero(kind));
@@ -98,7 +98,7 @@ internal static class ScriptReads
     {
         if (!Numbers(value, out rotation, out numbers))
         {
-            GD.PushError($"[GodotEnhancedInput] {method}: expected a number, a Vector2, Vector3, Vector4 or a Quaternion; got {value.VariantType}.");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, method, $"expected a number, a Vector2, Vector3, Vector4 or a Quaternion; got {value.VariantType}.");
             return false;
         }
         return FiniteNumbers(rotation is { } r ? Lanes.Of(r) : numbers, method);
@@ -108,7 +108,7 @@ internal static class ScriptReads
     public static bool FiniteNumbers(Vector4 numbers, string method)
     {
         if (FiniteInput.IsFinite(numbers)) return true;
-        GD.PushError($"[GodotEnhancedInput] {method}: {numbers} {FiniteInput.Problem}.");
+        InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, method, $"{numbers} {FiniteInput.Problem}.");
         return false;
     }
 
@@ -123,7 +123,7 @@ internal static class ScriptReads
         if (value.VariantType is Variant.Type.String or Variant.Type.StringName)
             foreach (var defined in Enum.GetValues<InputEndReason>())
                 if (string.Equals(defined.ToString(), value.AsString(), StringComparison.OrdinalIgnoreCase)) return defined;
-        GD.PushError($"[GodotEnhancedInput] {method}: no end reason \"{value}\".");
+        InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, method, $"no end reason \"{value}\".");
         return null;
     }
 

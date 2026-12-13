@@ -47,6 +47,24 @@ internal static class DiagnosticCatalog
         foreach (var x in codes.Where(x => x.Number != 0 && (x.Number < 1000 || x.Number > 9999)))
             diagnostics.Add(new Diagnostic(Severity.Error, "DG003", $"InputDiagnosticCode.{x.Name} = {x.Number} is outside 1000-9999 (1000s: validation, 2000s: running, then one range per area)."));
 
+        // Numbering: the areas are 1000s, 2000s, 3000s… with no thousand skipped, and an area's codes run x001, x002… with no
+        // gap, so a new code goes at the end of its range and a typo (GEI7777, or GEI2050 after GEI2005) cannot pass.
+        var numbered = codes.Where(x => x.Number is >= 1000 and <= 9999).DistinctBy(x => x.Number).ToList();   // a duplicate is DG002
+        var areas = numbered.GroupBy(x => x.Number / 1000).OrderBy(g => g.Key).ToList();
+        for (int i = 0; i < areas.Count; i++)
+        {
+            long area = areas[i].Key;
+            if (area != i + 1)
+                diagnostics.Add(new Diagnostic(Severity.Error, "DG006", $"GEI{area}xxx skips the {i + 1}000s: a new area takes the next free thousand ({string.Join(", ", areas[i].Select(x => x.Name))})."));
+            long expected = area * 1000 + 1;
+            foreach (var x in areas[i].OrderBy(x => x.Number))
+            {
+                if (x.Number != expected)
+                    diagnostics.Add(new Diagnostic(Severity.Error, "DG006", $"InputDiagnosticCode.{x.Name} = {x.Number}: the next code of its area is {expected} (codes run without gaps; add a code at the end of its range)."));
+                expected = x.Number + 1;
+            }
+        }
+
         // Stability: every code the checked-in table lists is still there, with the same rule.
         var json = Path.Combine(source.Root, JsonPath);
         if (source.Root.Length > 0 && File.Exists(json))

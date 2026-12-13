@@ -235,10 +235,10 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
             case Variant.Type.Object when source.AsGodotObject() is InputSource resource: return resource;
             case Variant.Type.String or Variant.Type.StringName:
                 try { return InputSourcePath.Parse(source.AsString()); }
-                catch (FormatException e) { _a.Error(method, e.Message); }
+                catch (FormatException e) { _a.Error(InputDiagnosticCode.InvalidArgument, method, e.Message); }
                 break;
             default:
-                _a.Error(method, "expected an InputSource, a path or null.");
+                _a.Error(InputDiagnosticCode.InvalidArgument, method, "expected an InputSource, a path or null.");
                 break;
         }
         ok = false;
@@ -275,7 +275,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
         if (!_a.Open("begin_session")) return null;
         if (Session != null || InputRebindSession.OpenOn(_a.Live.Runtime.Profile) != null)
         {
-            _a.Error("begin_session", "a session is already open on this user or its profile; commit or cancel it first.");
+            _a.Error(InputDiagnosticCode.InvalidState, "begin_session", "a session is already open on this user or its profile; commit or cancel it first.");
             return null;
         }
         return _a.Answer("begin_session", () => BeginSession(close_with), null);
@@ -375,7 +375,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
             var answer = call.Execute(inputs);
             if (call.HasExecuteFailed() || answer.VariantType != Variant.Type.Bool)
             {
-                _a.Error("begin_capture", $"the filter must return a bool ({call.GetErrorText()}); the press is ignored.");
+                _a.Error(InputDiagnosticCode.InvalidArgument, "begin_capture", $"the filter must return a bool ({call.GetErrorText()}); the press is ignored.");
                 return false;
             }
             return answer.AsBool();
@@ -438,7 +438,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
             {
                 if (array[i].VariantType != Variant.Type.Int)
                 {
-                    _a.Error(method, $"\"{key}\" must be an array of {typeof(T).Name} ints, not one holding a {array[i].VariantType}.");
+                    _a.Error(InputDiagnosticCode.InvalidArgument, method, $"\"{key}\" must be an array of {typeof(T).Name} ints, not one holding a {array[i].VariantType}.");
                     return false;
                 }
                 codes[i] = (T)Enum.ToObject(typeof(T), array[i].AsInt64());

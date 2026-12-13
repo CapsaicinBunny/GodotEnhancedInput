@@ -88,7 +88,7 @@ public sealed partial class InputUserRecording : RefCounted, IUserFeature
         var recording = InputRecording.Load(path);
         if (recording == null)
         {
-            _a.Error("replay_file", $"no recording could be read from \"{path}\".");
+            _a.Error(InputDiagnosticCode.FileError, "replay_file", $"no recording could be read from \"{path}\".");
             return false;
         }
         return _a.Change("replay_file", () => StartReplay(recording));

@@ -74,9 +74,6 @@ internal sealed class FeatureAccess
         return state.Runtime;
     }
 
-    /// <summary>GDScript: reports a refused call as "[GodotEnhancedInput] settings.set_flag: reason".</summary>
-    public void Error(string method, string reason) => GD.PushError($"[GodotEnhancedInput] {_script}.{method}: {reason}");
-
     /// <summary>GDScript: reports a refused call with its stable code (<see cref="InputDiagnosticCodes.Reported"/>).</summary>
     public void Error(InputDiagnosticCode code, string method, string reason, string subject = null)
         => InputDiagnosticCodes.Error(code, $"{_script}.{method}", reason, action: subject);
@@ -104,7 +101,7 @@ internal sealed class FeatureAccess
         }
         catch (Exception e) when (UserChanges.IsCallerError(e))
         {
-            Error(method, e.Message);
+            Error(InputDiagnosticCodes.CodeOf(e), method, e.Message);
             return false;
         }
     }
@@ -150,7 +147,7 @@ internal sealed class FeatureAccess
     {
         _ = Live;
         if (!string.IsNullOrEmpty(name)) return true;
-        Error(method, $"no {what}.");
+        Error(InputDiagnosticCode.InvalidArgument, method, $"no {what}.");
         return false;
     }
 
@@ -159,7 +156,7 @@ internal sealed class FeatureAccess
     {
         _ = Live;
         if (!string.IsNullOrWhiteSpace(name)) return true;
-        Error(method, $"no {what}.");
+        Error(InputDiagnosticCode.InvalidArgument, method, $"no {what}.");
         return false;
     }
 
@@ -168,7 +165,7 @@ internal sealed class FeatureAccess
     {
         _ = Live;
         if (value != null) return true;
-        Error(method, $"no {what}.");
+        Error(InputDiagnosticCode.InvalidArgument, method, $"no {what}.");
         return false;
     }
 
@@ -183,7 +180,7 @@ internal sealed class FeatureAccess
                 return true;
             }
         result = default;
-        Error(method, $"no {typeof(TEnum).Name} {value} ({string.Join(", ", Enum.GetNames<TEnum>())}, by their number).");
+        Error(InputDiagnosticCode.InvalidArgument, method, $"no {typeof(TEnum).Name} {value} ({string.Join(", ", Enum.GetNames<TEnum>())}, by their number).");
         return false;
     }
 
@@ -199,14 +196,14 @@ internal sealed class FeatureAccess
         if (options.VariantType == Variant.Type.Nil) return true;
         if (options.VariantType != Variant.Type.Dictionary)
         {
-            Error(method, $"expected null or a Dictionary, got {options.VariantType}.");
+            Error(InputDiagnosticCode.InvalidArgument, method, $"expected null or a Dictionary, got {options.VariantType}.");
             return false;
         }
         var data = options.AsGodotDictionary();
         foreach (var key in data.Keys)
             if (key.VariantType is not (Variant.Type.String or Variant.Type.StringName) || Array.IndexOf(keys, key.AsString()) < 0)
             {
-                Error(method, $"unknown key \"{key}\" (expected {string.Join(", ", keys)}).");
+                Error(InputDiagnosticCode.InvalidArgument, method, $"unknown key \"{key}\" (expected {string.Join(", ", keys)}).");
                 return false;
             }
         fields = new ScriptSamples.Fields(data);
@@ -217,7 +214,7 @@ internal sealed class FeatureAccess
     public bool Done(string method, ScriptSamples.Fields fields)
     {
         if (fields == null || fields.Done(out var why)) return true;
-        Error(method, why + ".");
+        Error(InputDiagnosticCode.InvalidArgument, method, why + ".");
         return false;
     }
 

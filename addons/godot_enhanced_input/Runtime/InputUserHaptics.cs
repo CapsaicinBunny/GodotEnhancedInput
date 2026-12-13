@@ -260,7 +260,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
         if (!Effect(effect, "bind") || !_a.Open("bind") || _a.Action(action, "bind") is not { } a) return null;
         if (ScriptReads.Events(events) is not { } flags || flags == ActionEvents.None)
         {
-            _a.Error("bind", "events must be a name, an array of names, or flags.");
+            _a.Error(InputDiagnosticCode.InvalidArgument, "bind", "events must be a name, an array of names, or flags.");
             return null;
         }
         return _a.Answer("bind", () => Bind(a, flags, effect, strength), null);
@@ -376,7 +376,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     {
         if (!_a.Open(method)) return false;
         if (device != null) return true;
-        _a.Error(method, "no device (null); the command without _on reaches every device of the user's.");
+        _a.Error(InputDiagnosticCode.InvalidArgument, method, "no device (null); the command without _on reaches every device of the user's.");
         return false;
     }
 

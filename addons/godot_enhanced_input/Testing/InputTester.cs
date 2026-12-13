@@ -328,7 +328,7 @@ public sealed partial class InputTester : RefCounted
     {
         if (!IsLive)
         {
-            GD.PushError($"[GodotEnhancedInput] tester.{method}: the tester is closed.");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.Closed, $"tester.{method}", "the tester is closed.");
             return false;
         }
         try
@@ -338,7 +338,7 @@ public sealed partial class InputTester : RefCounted
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException)
         {
-            GD.PushError($"[GodotEnhancedInput] tester.{method}: {e.Message}");
+            InputDiagnosticCodes.Error(InputDiagnosticCodes.CodeOf(e), $"tester.{method}", e.Message);
             return false;
         }
     }
@@ -362,7 +362,7 @@ public sealed partial class InputTester : RefCounted
         }
         catch (ArgumentOutOfRangeException e)
         {
-            GD.PushError($"[GodotEnhancedInput] tester.set_step_seconds: {e.Message}");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, "tester.set_step_seconds", e.Message);
             return false;
         }
     }
@@ -419,7 +419,7 @@ public sealed partial class InputTester : RefCounted
     {
         if (!ScriptReads.Numbers(value, out var rotation, out var numbers) || rotation != null)
         {
-            GD.PushError($"[GodotEnhancedInput] tester.set_control: expected a number, a bool or a vector; got {value.VariantType}.");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, "tester.set_control", $"expected a number, a bool or a vector; got {value.VariantType}.");
             return false;
         }
         return Script("set_control", () => SetControl(device, control, numbers));

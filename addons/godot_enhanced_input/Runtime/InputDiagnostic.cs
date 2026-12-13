@@ -16,7 +16,7 @@ public sealed class InputDiagnostic
         Code = code;
         Severity = severity;
         Method = method ?? string.Empty;
-        Message = message ?? string.Empty;
+        Message = (message ?? string.Empty).ReplaceLineEndings(" ");   // one line: the log line ends with the code
         User = user;
         Action = action ?? string.Empty;
     }
@@ -54,6 +54,14 @@ public static partial class InputDiagnosticCodes
     /// is static, so a subscription outlives scenes.
     /// </summary>
     public static event Action<InputDiagnostic> Reported;
+
+    /// <summary>The code of a refused call's exception: closed for a disposed object, invalid argument for an argument, invalid state otherwise.</summary>
+    internal static InputDiagnosticCode CodeOf(Exception e) => e switch
+    {
+        ObjectDisposedException => InputDiagnosticCode.Closed,
+        ArgumentException => InputDiagnosticCode.InvalidArgument,
+        _ => InputDiagnosticCode.InvalidState,
+    };
 
     /// <summary>Logs an error with its code and raises <see cref="Reported"/>.</summary>
     internal static void Error(InputDiagnosticCode code, string method, string message, InputUser user = null, string action = null)

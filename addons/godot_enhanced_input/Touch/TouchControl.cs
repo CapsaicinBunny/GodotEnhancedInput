@@ -359,7 +359,7 @@ public abstract partial class TouchControl : Control
             case Variant.Type.Rect2: SafeAreaOverride = area.AsRect2(); return true;
             case Variant.Type.Rect2I: SafeAreaOverride = (Rect2)area.AsRect2I(); return true;
         }
-        GD.PushError($"[GodotEnhancedInput] set_safe_area_override: expected a Rect2 or null, got {area.VariantType}.");
+        InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, "set_safe_area_override", $"expected a Rect2 or null, got {area.VariantType}.");
         return false;
     }
 

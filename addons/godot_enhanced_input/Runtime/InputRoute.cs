@@ -245,7 +245,7 @@ public sealed partial class InputRoute : RefCounted
     {
         if (ParseFilter(filter) is not { } parsed)
         {
-            GD.PushError($"[GodotEnhancedInput] with_filter: expected any_joypad, unclaimed_joypads, any_xr or any_backend_device, got \"{filter}\".");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, "with_filter", $"expected any_joypad, unclaimed_joypads, any_xr or any_backend_device, got \"{filter}\".");
             return null;
         }
         return Scripted(() => WithDevices(parsed), "with_filter");
@@ -297,7 +297,7 @@ public sealed partial class InputRoute : RefCounted
         try { return make(); }
         catch (ArgumentException e)
         {
-            GD.PushError($"[GodotEnhancedInput] {name}: {e.Message}");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, name, e.Message);
             return null;
         }
     }

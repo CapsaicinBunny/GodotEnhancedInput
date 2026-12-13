@@ -746,6 +746,7 @@ enum GodotEnhancedInput.InputDiagnosticCode : int
   Closed = 2003
   InvalidArgument = 2004
   InvalidState = 2005
+  FileError = 2006
 static class GodotEnhancedInput.InputDiagnosticCodes
   public static GodotEnhancedInput.InputDiagnosticCode OfRule(string rule)
   public static System.Collections.Generic.IEnumerable<GodotEnhancedInput.InputDiagnosticCode> Validation { get; }

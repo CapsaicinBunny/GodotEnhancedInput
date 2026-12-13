@@ -530,6 +530,14 @@
       "rule": "invalid-state",
       "title": "Not allowed now",
       "summary": "A call is not allowed in the object's current state (a change during a tick, a second capture): nothing changed"
+    },
+    {
+      "code": "GEI2006",
+      "number": 2006,
+      "name": "FileError",
+      "rule": "file",
+      "title": "File could not be read or written",
+      "summary": "A file the call named could not be read or written (missing, unreadable, not of its kind): nothing changed"
     }
   ]
 }

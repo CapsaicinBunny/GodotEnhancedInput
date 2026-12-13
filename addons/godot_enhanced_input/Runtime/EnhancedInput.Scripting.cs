@@ -14,7 +14,7 @@ public partial class EnhancedInput
     {
         if (action.VariantType == Variant.Type.Object) return action.AsGodotObject() as EnhancedInputAction;
         var found = FindAction(action.AsString(), out bool ambiguous);
-        if (ambiguous) GD.PushError($"[GodotEnhancedInput] find_action: \"{action}\" names more than one action: use its id.");
+        if (ambiguous) InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, "find_action", $"\"{action}\" names more than one action: use its id.");
         return found;
     }
 
@@ -46,7 +46,7 @@ public partial class EnhancedInput
     {
         if (loop is not (InputLoop.Process or InputLoop.Physics))
         {
-            GD.PushError($"[GodotEnhancedInput] publish_frames: {(int)loop} is not an InputLoop (0 physics, 1 process).");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, "publish_frames", $"{(int)loop} is not an InputLoop (0 physics, 1 process).");
             return false;
         }
         PublishFrames(loop);
@@ -76,7 +76,7 @@ public partial class EnhancedInput
     {
         if (device < 0)
         {
-            GD.PushError($"[GodotEnhancedInput] notify_joypad_connection: {device} is not a joypad index.");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, "notify_joypad_connection", $"{device} is not a joypad index.");
             return false;
         }
         NotifyJoypadConnection(device, connected, NullIfEmpty(guid), NullIfEmpty(serial), NullIfEmpty(name));
@@ -94,7 +94,7 @@ public partial class EnhancedInput
         if (!DeviceArguments("set_device_control", device_type, index, control)) return false;
         if (!ScriptReads.Numbers(value, out var rotation, out var numbers))
         {
-            GD.PushError($"[GodotEnhancedInput] set_device_control: expected a bool, a number, a Vector2, Vector3, Vector4 or a Quaternion; got {value.VariantType}.");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, "set_device_control", $"expected a bool, a number, a Vector2, Vector3, Vector4 or a Quaternion; got {value.VariantType}.");
             return false;
         }
         SetDeviceControl(device_type, index, control, rotation is { } r ? ActionValue.FromQuaternion(r) : numbers);
@@ -113,7 +113,7 @@ public partial class EnhancedInput
         if (!DeviceArguments("set_device_pose", device_type, index, pose_name)) return false;
         if (!ScriptSamples.TryFrom(ActionValueKind.Pose3D, pose ?? new Godot.Collections.Dictionary(), out var value, out var error))
         {
-            GD.PushError($"[GodotEnhancedInput] set_device_pose: {error}.");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, "set_device_pose", $"{error}.");
             return false;
         }
         value.TryAsPose(out var sample);   // a Pose3D always gives its fields; untracked ones clear the pose
@@ -130,7 +130,7 @@ public partial class EnhancedInput
             : string.IsNullOrEmpty(control) ? "no control name"
             : null;
         if (problem == null) return true;
-        GD.PushError($"[GodotEnhancedInput] {method}: {problem}.");
+        InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, method, $"{problem}.");
         return false;
     }
 

@@ -136,10 +136,10 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
                 return true;
             case Variant.Type.String or Variant.Type.StringName:
                 if (TrySet(layout.AsString())) return true;
-                _a.Error("set_layout", $"the configuration has no layout \"{layout.AsString()}\".");
+                _a.Error(InputDiagnosticCode.InvalidArgument, "set_layout", $"the configuration has no layout \"{layout.AsString()}\".");
                 return false;
             default:
-                _a.Error("set_layout", $"expected an InputBindingLayout, its id or its name, or null; got {(layout.VariantType == Variant.Type.Object ? layout.AsGodotObject()?.GetClass() ?? "a freed object" : layout.VariantType.ToString())}.");
+                _a.Error(InputDiagnosticCode.InvalidArgument, "set_layout", $"expected an InputBindingLayout, its id or its name, or null; got {(layout.VariantType == Variant.Type.Object ? layout.AsGodotObject()?.GetClass() ?? "a freed object" : layout.VariantType.ToString())}.");
                 return false;
         }
     }

@@ -114,7 +114,7 @@ public sealed partial class InputUserView : RefCounted, IUserFeature
         else if (value.VariantType == type || (type == Variant.Type.Float && value.VariantType == Variant.Type.Int)) set();
         else
         {
-            _a.Error(method, $"expected null or a {type}, got {value.VariantType}.");
+            _a.Error(InputDiagnosticCode.InvalidArgument, method, $"expected null or a {type}, got {value.VariantType}.");
             return false;
         }
         return true;

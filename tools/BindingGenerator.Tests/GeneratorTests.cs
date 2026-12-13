@@ -192,7 +192,7 @@ public sealed class GeneratorTests
             {
                 [DiagnosticInfo("", "Unknown problem")] None = 0,
                 /// <summary>Two bindings share a rebind id.</summary>
-                [DiagnosticInfo("shared-rebind-id", "Shared rebind id")] SharedRebindId = 1006,
+                [DiagnosticInfo("shared-rebind-id", "Shared rebind id")] SharedRebindId = 1001,
                 [DiagnosticInfo("unknown-action", "Unknown action")] UnknownAction = 2001,
             }
             """);
@@ -202,7 +202,7 @@ public sealed class GeneratorTests
         Assert.DoesNotContain("const string UnknownAction", table);   // only the validator's rules are rule constants
         Assert.Contains("(InputDiagnosticCode.UnknownAction, \"unknown-action\", \"Unknown action\"),", table);
         var json = r.Files["docs/metadata/diagnostics.json"];
-        Assert.Contains("\"code\": \"GEI1006\"", json);
+        Assert.Contains("\"code\": \"GEI1001\"", json);
         Assert.Contains("\"summary\": \"Two bindings share a rebind id\"", json);
 
         Assert.Equal("DG002", Codes(Run(Header + Codes0 + """
@@ -210,6 +210,8 @@ public sealed class GeneratorTests
             """)));
         Assert.Equal("DG001", Codes(Run(Header + Codes0 + "public enum InputDiagnosticCode { A = 1001 }")));
         Assert.Equal("DG003", Codes(Run(Header + Codes0 + "public enum InputDiagnosticCode { [DiagnosticInfo(\"a\", \"A\")] A = 5 }")));
+        Assert.Contains("DG006", Codes(Run(Header + Codes0 + "public enum InputDiagnosticCode { [DiagnosticInfo(\"a\", \"A\")] A = 1001, [DiagnosticInfo(\"b\", \"B\")] B = 7777 }")));
+        Assert.Contains("DG006", Codes(Run(Header + Codes0 + "public enum InputDiagnosticCode { [DiagnosticInfo(\"a\", \"A\")] A = 1001, [DiagnosticInfo(\"b\", \"B\")] B = 1003 }")));
     }
 
     [Fact]

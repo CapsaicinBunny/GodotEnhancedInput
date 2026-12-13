@@ -225,5 +225,6 @@ public static partial class InputDiagnosticCodes
         (InputDiagnosticCode.Closed, "closed", "Used after closing"),
         (InputDiagnosticCode.InvalidArgument, "invalid-argument", "Invalid argument"),
         (InputDiagnosticCode.InvalidState, "invalid-state", "Not allowed now"),
+        (InputDiagnosticCode.FileError, "file", "File could not be read or written"),
     };
 }
