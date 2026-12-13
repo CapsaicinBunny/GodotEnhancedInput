@@ -233,4 +233,46 @@ public class ModifierTriggerReviewTests
         smoothing._ValidateProperty(property);
         (((PropertyUsageFlags)property["usage"].AsInt32() & PropertyUsageFlags.Editor) != 0).Should().Be(shown);
     }
+
+    // ------------------------------------------------------------------
+    //  One NaN no longer stays in a trigger's memory
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public void Dwell_ABrokenPosition_IsNoPosition_NotASpotThatEverythingIsNear()
+    {
+        var dwell = new DwellTrigger { Radius = 0.1f, DwellSeconds = 0.5f };
+        var memory = new TriggerMemory();
+        TriggerPhase At(float x) => dwell.Evaluate(new TriggerContext(new Vector3(x, 0.5f, 0f), ActionValueKind.Axis2D, 0.1, memory));
+        At(float.NaN).Should().Be(Idle, "a broken reading is no position");
+        // Sweeping across the screen, never staying anywhere: no dwell.
+        var phases = Enumerable.Range(0, 10).Select(i => At(0.05f + 0.1f * i)).ToArray();
+        phases.Should().NotContain(Triggered);
+    }
+
+    [Fact]
+    public void Distance_ABrokenMotion_IsNoMotion()
+    {
+        var distance = new DistanceTrigger { Distance = 20f };
+        var memory = new TriggerMemory();
+        TriggerPhase Move(float x) => distance.Evaluate(new TriggerContext(new Vector3(x, 0f, 0f), ActionValueKind.Axis2D, 0.01, memory));
+        Move(float.NaN).Should().Be(Idle);
+        Move(float.PositiveInfinity).Should().Be(Idle);
+        Move(5f).Should().Be(Ongoing, "5 px of the 20: the broken samples added nothing");
+        Move(15f).Should().Be(Triggered);
+    }
+
+    [Fact]
+    public void Distance_OfAPosition_ABrokenSampleBreaksNoLaterStep()
+    {
+        var distance = new DistanceTrigger { Distance = 20f, Field = ValueField.Position };
+        var memory = new TriggerMemory();
+        TriggerPhase At(float x) => distance.Evaluate(new TriggerContext(
+            ActionValue.FromTouch(new TouchContact { Position = new Vector2(x, 0f), Phase = ContactPhase.Moved }), new Vector4(x, 0f, 0f, 0f), 0.01, memory));
+        At(0f).Should().Be(Idle);
+        At(float.NaN).Should().Be(Idle);
+        At(5f).Should().Be(Idle, "the broken sample is no position to measure from");
+        At(10f).Should().Be(Ongoing);
+        At(30f).Should().Be(Triggered);
+    }
 }
