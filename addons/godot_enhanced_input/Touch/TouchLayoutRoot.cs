@@ -104,6 +104,8 @@ public partial class TouchLayoutRoot : Control
     public bool HandleEditEvent(InputEvent @event)
     {
         if (!_editMode) return false;
+        // A click emulated from a touch comes just before the touch itself: the finger drags, as for the controls.
+        if (@event is InputEventMouse { Device: (int)InputEvent.DeviceIdEmulation }) return false;
         switch (@event)
         {
             case InputEventScreenTouch { Pressed: true } touch: return BeginDrag(touch.Index, touch.Position);
@@ -122,7 +124,8 @@ public partial class TouchLayoutRoot : Control
         var controls = Controls();
         for (int i = controls.Count - 1; i >= 0; i--)
         {
-            if (!controls[i].GetGlobalRect().HasPoint(position)) continue;
+            // A hidden control (TouchscreenOnly on a desktop, hidden by the game) is not there to pick up.
+            if (!controls[i].IsVisibleInTree() || !controls[i].GetGlobalRect().HasPoint(position)) continue;
             _dragging = controls[i];
             _dragPointer = pointer;
             return true;

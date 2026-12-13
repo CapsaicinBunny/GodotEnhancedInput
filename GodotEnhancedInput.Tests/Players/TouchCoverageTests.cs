@@ -345,6 +345,17 @@ public class TouchCoverageTests(EngineFixture fixture)
     [InlineData("42")]
     public void Layout_FromTextThatIsNoLayout_IsNull(string text) => TouchLayout.FromJson(text).Should().BeNull();
 
+    [Theory]
+    [InlineData("{\"scale\": 1, \"scale\": 2}")]
+    [InlineData("{\"rects\": {\"a\": [0, 0, 1, 1], \"a\": [0, 0, 1, 1]}}")]
+    public void Layout_FromTextThatRepeatsAKey_IsNull_NotThrown(string text)
+    {
+        TouchLayout layout = null;
+        var act = () => layout = TouchLayout.FromJson(text);
+        act.Should().NotThrow("a hand-edited layout file is damaged, not a crash");
+        layout.Should().BeNull();
+    }
+
     [Fact]
     public void Layout_ReadsWhatItCan_AndKeepsDefaultsForTheRest()
     {
@@ -432,6 +443,49 @@ public class TouchCoverageTests(EngineFixture fixture)
 
             root.EditMode = false;
             under.Editing.Should().BeFalse();
+        }
+        finally { Free(root); }
+    }
+
+    [Fact]
+    public void Layout_EditMode_IgnoresTheMouseEmulatedFromTouch_AsTheControlsDo()
+    {
+        var root = new TouchLayoutRoot { Size = new Vector2(1000, 500) };
+        var button = new VirtualButton { Name = "Button", KeepInSafeArea = false, Position = new Vector2(100, 100), Size = new Vector2(100, 100) };
+        root.AddChild(button);
+        fixture.Tree.Root.AddChild(root);
+        try
+        {
+            root.EditMode = true;
+            // Godot sends the emulated click before the touch it comes from.
+            var emulated = new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = new Vector2(150, 150), Device = (int)InputEvent.DeviceIdEmulation };
+            root.HandleEditEvent(emulated).Should().BeFalse("a click emulated from a touch is not a mouse: the touch drags");
+            root.HandleEditEvent(Touch(0, 150, 150)).Should().BeTrue("the finger drags the control, and its events are used");
+            root.HandleEditEvent(new InputEventMouseMotion { Relative = new Vector2(30, 0), Device = (int)InputEvent.DeviceIdEmulation }).Should().BeFalse();
+            root.HandleEditEvent(Drag(0, 0, 0, 10, 20)).Should().BeTrue();
+            root.HandleEditEvent(Touch(0, 0, 0, pressed: false)).Should().BeTrue();
+            button.Position.Should().Be(new Vector2(110, 120));
+        }
+        finally { Free(root); }
+    }
+
+    [Fact]
+    public void Layout_EditMode_DoesNotDragAHiddenControl()
+    {
+        var root = new TouchLayoutRoot { Size = new Vector2(1000, 500) };
+        var shown = new VirtualButton { Name = "Shown", KeepInSafeArea = false, Position = new Vector2(100, 100), Size = new Vector2(100, 100) };
+        var hidden = new VirtualButton { Name = "Hidden", KeepInSafeArea = false, Position = new Vector2(100, 100), Size = new Vector2(100, 100), Visible = false };
+        root.AddChild(shown);
+        root.AddChild(hidden);   // drawn on top, were it shown
+        fixture.Tree.Root.AddChild(root);
+        try
+        {
+            root.EditMode = true;
+            root.HandleEditEvent(Touch(0, 150, 150)).Should().BeTrue();
+            root.HandleEditEvent(Drag(0, 0, 0, 10, 0)).Should().BeTrue();
+            root.HandleEditEvent(Touch(0, 0, 0, pressed: false)).Should().BeTrue();
+            hidden.Position.Should().Be(new Vector2(100, 100), "a control the player cannot see is not picked up");
+            shown.Position.Should().Be(new Vector2(110, 100));
         }
         finally { Free(root); }
     }
