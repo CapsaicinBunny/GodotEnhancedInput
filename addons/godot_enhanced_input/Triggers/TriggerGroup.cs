@@ -186,13 +186,13 @@ public partial class TriggerGroup : InputTrigger
     }
 
     // The triggers in the group primed as held all along (TriggerSet.Prime), their memories made as an evaluation makes them.
-    internal void Prime(TriggerMemory memory, float magnitude, bool? sampleActuated)
+    internal void Prime(TriggerMemory memory, Vector4 value, float magnitude, bool? sampleActuated)
     {
         if (!Enter()) return;
         try
         {
             var triggers = Triggers;
-            TriggerSet.Prime(triggers, GroupMemory.Of(memory).For(triggers, triggers?.Count ?? 0), magnitude, sampleActuated);
+            TriggerSet.Prime(triggers, GroupMemory.Of(memory).For(triggers, triggers?.Count ?? 0), value, magnitude, sampleActuated);
         }
         finally { Leave(); }
     }

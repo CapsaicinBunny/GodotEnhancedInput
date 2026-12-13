@@ -339,6 +339,13 @@ public abstract partial class InputTrigger : Resource
         return phase;
     }
 
+    /// <summary>
+    /// After <see cref="TriggerMemory.WasActuated"/> is primed for input held all along while the binding was hidden (its
+    /// memory reset): a trigger that keeps an edge of its own in its memory sets it as if the value had been there all
+    /// along, so it reports no fresh edge. <paramref name="value"/> and <paramref name="magnitude"/> are what it sees now.
+    /// </summary>
+    internal virtual void PrimeHeld(TriggerMemory memory, Vector4 value, float magnitude) { }
+
     /// <summary>The trigger's logic for one tick.</summary>
     /// <param name="context">Value, timing, player and memory.</param>
     /// <param name="actuated">Whether the value is actuated this tick.</param>

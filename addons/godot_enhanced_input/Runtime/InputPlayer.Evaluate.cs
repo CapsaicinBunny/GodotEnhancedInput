@@ -183,7 +183,7 @@ internal partial class InputPlayer : IChannelMask
                     allNeutral &= !memory.Held;
 
                     bool fires;
-                    if (resumed && compiled.HasTriggers) PrimeResumed(compiled.Triggers, memory.Triggers, ActionValue.MagnitudeOf(kind, value));
+                    if (resumed && compiled.HasTriggers) PrimeResumed(compiled.Triggers, memory.Triggers, kind, value);
                     if (compiled.HasTriggers && HasEnabledTriggers(compiled.Triggers))
                     {
                         var phases = bindingTrace == null ? null : TracePhases(compiled.Triggers.Length);
@@ -289,7 +289,7 @@ internal partial class InputPlayer : IChannelMask
                 {
                     // Only input that was hidden counts as held all along: a press injected now is a press.
                     state.TriggersHidden = false;
-                    if (resumedHeld) PrimeResumed(actionTriggers, state.TriggerMemories, ActionValue.MagnitudeOf(kind, value));
+                    if (resumedHeld) PrimeResumed(actionTriggers, state.TriggerMemories, kind, value);
                 }
                 if (HasEnabledTriggers(actionTriggers))
                 {
@@ -575,12 +575,12 @@ internal partial class InputPlayer : IChannelMask
     /// own threshold. A held key does not look freshly pressed (closing a menu with Esc does not also press "pause"), and
     /// a value resting below a trigger's threshold is not taken for a release.
     /// </summary>
-    private static void PrimeResumed(IList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, float magnitude)
-        => TriggerSet.Prime(triggers, memories, magnitude, null);
+    private static void PrimeResumed(IList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, ActionValueKind kind, Vector4 value)
+        => TriggerSet.Prime(triggers, memories, value, ActionValue.MagnitudeOf(kind, value), null);
 
-    /// <summary>As <see cref="PrimeResumed(IList{InputTrigger}, IReadOnlyList{TriggerMemory}, float)"/> for a structured sample, actuated by its flags.</summary>
+    /// <summary>As <see cref="PrimeResumed(IList{InputTrigger}, IReadOnlyList{TriggerMemory}, ActionValueKind, Vector4)"/> for a structured sample, actuated by its flags.</summary>
     private static void PrimeResumed(IList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, bool actuated)
-        => TriggerSet.Prime(triggers, memories, 0f, actuated);
+        => TriggerSet.Prime(triggers, memories, Vector4.Zero, 0f, actuated);
 
     private static bool HasTriggers(IList<InputTrigger> triggers)
     {
