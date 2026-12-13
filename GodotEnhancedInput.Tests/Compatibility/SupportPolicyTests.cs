@@ -68,4 +68,66 @@ public partial class SupportPolicyTests
 
     [GeneratedRegex("platforms='\\[(?<os>[^\\]]*)\\]'")]
     private static partial Regex PlatformList();
+
+    /// <summary>
+    /// Every Godot version the policy lists as tested is one CI really runs: the minimum is what the build and the test
+    /// engine use (checked above); any other must appear in a workflow, so adding 4.9 to the list without testing on it
+    /// fails here.
+    /// </summary>
+    [Fact]
+    public void Every_listed_Godot_version_is_one_CI_runs()
+    {
+        var policy = Policy();
+        var workflows = string.Join("\n", System.IO.Directory.GetFiles(System.IO.Path.Combine(Root, ".github"), "*.yml", System.IO.SearchOption.AllDirectories)
+            .Select(System.IO.File.ReadAllText));
+        var missing = policy["godot-tested"].Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Where(v => v != policy["godot-minimum"] && !workflows.Contains($"{v}-stable", StringComparison.Ordinal))
+            .ToList();
+        Assert.True(missing.Count == 0, $"docs/support-policy.md says Godot {string.Join(", ", missing)} is tested, but no workflow under .github runs it");
+    }
+
+    /// <summary>
+    /// From 1.0.0-rc.1 on, every release in the changelog has its compatibility fixtures committed
+    /// (Compatibility/Fixtures/&lt;version&gt;, from the release workflow's compat-fixtures artifact). The version being
+    /// released (plugin.cfg's) may not have them yet; the next release cannot be prepared until they are in.
+    /// </summary>
+    [Fact]
+    public void Every_release_from_rc1_on_has_its_fixtures_committed()
+    {
+        string preparing = PluginVersion().Match(Read("addons", "godot_enhanced_input", "plugin.cfg")).Groups["v"].Value;
+        var missing = ChangelogVersion().Matches(Read("CHANGELOG.md")).Select(m => m.Groups["v"].Value)
+            .Where(v => KeptCompatible(v) && v != preparing)
+            .Where(v => !System.IO.Directory.Exists(System.IO.Path.Combine(ReleasedCompatibilityTests.FixturesFolder, v)))
+            .ToList();
+        Assert.True(missing.Count == 0,
+            "Released without committed compatibility fixtures: " + string.Join(", ", missing)
+            + " (commit the release workflow's compat-fixtures-<version> artifact, or run tools/compat/capture-fixtures.sh v<version>)");
+    }
+
+    // A release whose files are kept loadable: 1.0.0-rc.1 and later (rc and final releases; alphas and betas are not).
+    internal static bool KeptCompatible(string version)
+    {
+        var m = SemVer().Match(version);
+        if (!m.Success || int.Parse(m.Groups["major"].Value, System.Globalization.CultureInfo.InvariantCulture) < 1) return false;
+        string pre = m.Groups["pre"].Value;
+        return pre.Length == 0 || pre.StartsWith("rc.", StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("1.0.0-alpha.6", false)]
+    [InlineData("1.0.0-beta.2", false)]
+    [InlineData("0.9.0", false)]
+    [InlineData("1.0.0-rc.1", true)]
+    [InlineData("1.0.0", true)]
+    [InlineData("1.2.3", true)]
+    public void Fixtures_are_required_from_rc1_on(string version, bool required) => Assert.Equal(required, KeptCompatible(version));
+
+    [GeneratedRegex("^version=\"(?<v>[^\"]+)\"", RegexOptions.Multiline)]
+    private static partial Regex PluginVersion();
+
+    [GeneratedRegex("^## \\[(?<v>\\d+\\.\\d+\\.\\d+[^\\]]*)\\]", RegexOptions.Multiline)]
+    private static partial Regex ChangelogVersion();
+
+    [GeneratedRegex("^(?<major>\\d+)\\.\\d+\\.\\d+(-(?<pre>[0-9A-Za-z.]+))?$")]
+    private static partial Regex SemVer();
 }

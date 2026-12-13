@@ -7,7 +7,7 @@
 # (GodotEnhancedInput.Tests/Compatibility/SavedSchema.cs and FixtureCapture.cs) from this checkout into it, builds that
 # version's test project, runs FixtureCapture.Capture there, and writes the result to
 # GodotEnhancedInput.Tests/Compatibility/Fixtures/<name> (the ref without a leading "v" by default). Commit the folder:
-# every test run then loads each file in it with the current code (ReleasedFixtureTests, ReleasedSchemaTests).
+# every test run then loads each file in it with the current code (ReleasedCompatibilityTests, SavedJsonFormatTests).
 #
 # The release workflow runs this for the tag it publishes; run it by hand to add an older version.
 set -euo pipefail

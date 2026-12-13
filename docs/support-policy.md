@@ -48,7 +48,12 @@ How it is enforced: `tools/compat/capture-fixtures.sh <tag>` runs a released ver
 every type and format (`GodotEnhancedInput.Tests/Compatibility/Fixtures/<version>`), and every test run loads all of
 them with the current code and compares every value. A generated snapshot of everything a file can hold
 (`Compatibility/SavedSchema.txt`) shows each change in review; a change that would stop an old file from loading
-fails the tests until it is migrated and listed in `Compatibility/SavedSchemaChanges.cs`.
+fails the tests until it is migrated and listed in `Compatibility/SavedSchemaChanges.cs`. The snapshot holds each
+property's default too: Godot leaves a property that has its default out of a file, so changing a default changes
+every file saved with it, and fails until listed in `SavedSchemaChanges.ChangedDefaults`. JSON files store enum members
+by name, so the fixtures hold an override of every source kind; and a file of an older JSON format must keep every
+value it held through the migrations (`SavedSchemaChanges.MigratedJsonKeys` lists the keys a migration may change).
+A save that cannot be written completely (a full disk) is an error and leaves the file that was there as it was.
 
 When a change fails those tests:
 
@@ -58,7 +63,8 @@ When a change fails those tests:
    `Runtime/SavedJson.cs`, and add a file of the old number to `Compatibility/FormatFixtures`.
 3. Then rewrite the snapshot with `GEI_WRITE_API=1` and review its diff.
 
-At each release, capture that release's fixtures (`tools/compat/capture-fixtures.sh v<version>`) and commit them.
+At each release, capture that release's fixtures (`tools/compat/capture-fixtures.sh v<version>`) and commit them; from
+rc.1 on, the next release cannot be prepared until they are in (`SupportPolicyTests`).
 
 Files saved by pre-releases (alphas and betas) are not kept compatible: a pre-release may change any saved format
 without a migration, and the plugin does not read files of an earlier pre-release format. The public API is frozen
