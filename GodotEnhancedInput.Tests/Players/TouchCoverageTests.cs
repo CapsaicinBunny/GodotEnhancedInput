@@ -345,6 +345,17 @@ public class TouchCoverageTests(EngineFixture fixture)
     [InlineData("42")]
     public void Layout_FromTextThatIsNoLayout_IsNull(string text) => TouchLayout.FromJson(text).Should().BeNull();
 
+    [Theory]
+    [InlineData("{\"scale\": 1, \"scale\": 2}")]
+    [InlineData("{\"rects\": {\"a\": [0, 0, 1, 1], \"a\": [0, 0, 1, 1]}}")]
+    public void Layout_FromTextThatRepeatsAKey_IsNull_NotThrown(string text)
+    {
+        TouchLayout layout = null;
+        var act = () => layout = TouchLayout.FromJson(text);
+        act.Should().NotThrow("a hand-edited layout file is damaged, not a crash");
+        layout.Should().BeNull();
+    }
+
     [Fact]
     public void Layout_ReadsWhatItCan_AndKeepsDefaultsForTheRest()
     {
