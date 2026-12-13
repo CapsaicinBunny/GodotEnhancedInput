@@ -13,9 +13,19 @@ internal static class ScriptSamples
 {
     /// <summary>
     /// A whole value for <paramref name="action"/> from what GDScript gives: a Dictionary (a structured sample), or a bool,
-    /// number, vector or Quaternion (numbers; for a structured kind other than an option, an error).
+    /// number, vector or Quaternion (numbers; for a structured kind other than an option, an error). A number that is NaN
+    /// or an infinity is an error too.
     /// </summary>
     public static bool TryValue(EnhancedInputAction action, Variant value, out ActionValue result, out string error)
+    {
+        if (!TryValueOf(action, value, out result, out error)) return false;
+        if (FiniteInput.IsFinite(result)) return true;
+        error = $"the value {FiniteInput.Problem}";   // as C# refuses it (ArgumentException)
+        result = default;
+        return false;
+    }
+
+    private static bool TryValueOf(EnhancedInputAction action, Variant value, out ActionValue result, out string error)
     {
         result = default;
         error = null;

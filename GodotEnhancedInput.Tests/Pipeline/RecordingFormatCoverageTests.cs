@@ -383,11 +383,15 @@ public class RecordingFormatCoverageTests
     [Fact]
     public void ARecordingOfANaN_IsNotSaved_AndSaveSaysSo_InsteadOfThrowing()
     {
+        // Values given from code must be finite (an injection or virtual control of NaN throws, nothing is recorded); a
+        // device event can still carry a NaN, and a recording or trace that keeps it is refused by Save.
         string path = $"user://gei_tests/recording_{System.Guid.NewGuid():N}.json";
         var steer = Make.Action("steer", ActionValueKind.Axis1D);
-        using var rig = new UserRig().Add(Make.Context("C", Make.Bind(steer, InputSource.ForVirtual("stick"))));
+        using var rig = new UserRig().Add(Make.Context("C", Make.Bind(steer, InputSource.ForJoyAxis(JoyAxis.LeftX))));
+        InputEventJoypadMotion Broken(float value) => new() { Axis = JoyAxis.LeftX, AxisValue = value };
         rig.User.Recording.Start();
-        rig.User.SetVirtualControl("stick", float.NaN);
+        rig.User.Invoking(u => u.SetVirtualControl("stick", float.NaN)).Should().Throw<System.ArgumentException>();
+        rig.User.Feed(Broken(float.NaN));
         rig.Tick();
         var recording = rig.User.Recording.Stop();
         recording.Invoking(r => r.Save(path)).Should().NotThrow();
@@ -395,17 +399,18 @@ public class RecordingFormatCoverageTests
         Godot.FileAccess.FileExists(path).Should().BeFalse();
 
         rig.User.Recording.Start();
-        rig.User.SetVirtualControl("stick", float.PositiveInfinity);
+        rig.User.Feed(Broken(float.PositiveInfinity));
         rig.Tick();
         rig.User.Recording.Call("stop", path).AsInt32().Should().Be((int)Error.InvalidData, "GDScript's stop gives the error code");
         Godot.FileAccess.FileExists(path).Should().BeFalse();
 
         rig.User.Diagnostics.StartProfiling(4);
-        rig.User.Inject(steer, float.NaN);
+        rig.User.Invoking(u => u.Inject(steer, float.NaN)).Should().Throw<System.ArgumentException>();
+        rig.User.Feed(Broken(float.NaN));
         rig.Tick();
         var answer = rig.User.Diagnostics.Call("stop_profiling", path);
         answer.VariantType.Should().Be(Variant.Type.Int, "nothing throws into GDScript");
-        answer.AsInt32().Should().Be((int)Error.InvalidData, "the trace kept the injected NaN");
+        answer.AsInt32().Should().Be((int)Error.Ok, "the device's NaN reached the action as no input: the trace holds no NaN");
         if (Godot.FileAccess.FileExists(path)) DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(path));
     }
 

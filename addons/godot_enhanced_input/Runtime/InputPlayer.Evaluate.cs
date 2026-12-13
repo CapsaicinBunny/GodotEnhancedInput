@@ -154,7 +154,9 @@ internal partial class InputPlayer : IChannelMask
                     // The binding reads through its context's mask (consumption, ignore-until-release, its
                     // controllers) — its source, and the raw inputs its triggers read (macro steps) as well.
                     BeginBindingRead(compiled);
-                    var value = source?.Read(this) ?? Vector4.Zero;
+                    // A device reading that is not a finite number (NaN, an infinity) is no input: the plug-in cannot
+                    // refuse a device's sample, so it never reaches modifiers, triggers or the action's value.
+                    var value = ModifierMath.Finite(source?.Read(this) ?? Vector4.Zero);
                     ProfiledBinding bindingTrace = null;
                     if (trace != null)
                     {
@@ -245,8 +247,8 @@ internal partial class InputPlayer : IChannelMask
             // still held through another binding goes on without a cut.
             if (hiddenCut.HasValue && ActionValue.IsZeroOf(kind, firing)) cut ??= hiddenCut;
             // The same for a binding that giving it input left with the control scheme.
-            if (_schemeCuts.Count > 0 && _schemeCuts.Remove(action, out var schemeCut) && ActionValue.IsZeroOf(kind, firing)
-                && state.Phase != TriggerPhase.Idle) cut ??= schemeCut;
+            if (_planCuts.Count > 0 && _planCuts.Remove(action, out var planCut) && ActionValue.IsZeroOf(kind, firing)
+                && state.Phase != TriggerPhase.Idle) cut ??= planCut;
 
             // The action's own modifiers and triggers as the layout has them (memories start afresh when it swaps them).
             var actionModifiers = ActionModifiers(action);
@@ -503,6 +505,7 @@ internal partial class InputPlayer : IChannelMask
     /// </summary>
     private void FinishWithoutInput(EnhancedInputAction action, ActionState state, List<CompiledBinding> list, bool disabled, bool silenced, InputEndReason? cut, in ActionValue none)
     {
+        state.Rearmed = false;
         state.ResetMemories();
         state.InputValue = none;
         InputEndReason? why = cut ?? (disabled ? InputEndReason.Blocked : silenced ? InputEndReason.Paused
@@ -549,12 +552,25 @@ internal partial class InputPlayer : IChannelMask
         if (latched) state.HoldOver();
         else if (cut.HasValue && state.Phase == TriggerPhase.Idle && !action.KeepBufferedWhenCanceled)
             state.ConsumedActivation = state.TriggerCount;
-        else if (state.Phase == TriggerPhase.Triggered && state.PreviousPhase != TriggerPhase.Triggered)
+        else if (state.Phase == TriggerPhase.Triggered && (state.PreviousPhase != TriggerPhase.Triggered || state.Rearmed))
         {
+            // Entered Triggered, or a new press taken while it stays triggered (a BufferTrigger's window restarted):
+            // a new activation, which input buffering can use once.
             state.TriggerCount++;
             state.LastTriggeredTime = StepInputTime;
             state.TriggeredTick = _tick;
         }
+        state.Rearmed = false;
+    }
+
+    /// <summary>
+    /// A trigger of <paramref name="action"/> took a new press while the action may stay triggered (a
+    /// <see cref="BufferTrigger"/> restarting its window): if it is triggered after this evaluation, that is a new
+    /// activation (<see cref="ActionState.TriggerCount"/>), not the old one going on.
+    /// </summary>
+    internal void Rearm(EnhancedInputAction action)
+    {
+        if (action != null && TryPeekState(action, out var state)) state.Rearmed = true;
     }
 
     /// <summary>Whether one of these channels changed in the event being evaluated.</summary>

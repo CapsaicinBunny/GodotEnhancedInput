@@ -237,7 +237,7 @@ public sealed class ExtensionContractCoverageTests
     // ------------------------------------------------------------------
 
     [Fact]
-    public void Branch_KeepsEachChainsMemory_AcrossSwitches()
+    public void Branch_StartsAChainChosenAgain_FromAFreshMemory()
     {
         var look = Make.Action("look", ActionValueKind.Axis1D);
         var branch = new BranchModifier { Condition = BranchCondition.Setting, Setting = "alt" };
@@ -256,7 +256,10 @@ public sealed class ExtensionContractCoverageTests
 
         rig.Player.Profile.SetFlag("alt", false);
         rig.Tick();
-        rig.Player.ReadFloat(look).Should().BeGreaterThan(elseFirst, "Else goes on from its own count: the chain not chosen was not reset");
+        float elseAgain = rig.Player.ReadFloat(look);
+        elseAgain.Should().BeLessThanOrEqualTo(elseFirst, "Else chosen again starts from a fresh memory: its count from long ago is gone");
+        rig.Tick();
+        rig.Player.ReadFloat(look).Should().BeGreaterThan(elseAgain, "and counts on while it stays chosen");
     }
 
     [Fact]

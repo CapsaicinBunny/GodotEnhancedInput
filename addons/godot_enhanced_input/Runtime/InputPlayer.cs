@@ -217,7 +217,7 @@ internal partial class InputPlayer : Node, ISourceReader
         public void Reset()
         {
             foreach (var m in Modifiers) m?.Reset();
-            foreach (var t in Triggers) t?.Reset();
+            foreach (var t in Triggers) t?.ResetKeepingSpent();   // an idle one-shot stays spent (TriggerMemory.Spent)
         }
 
         /// <summary>
@@ -440,10 +440,13 @@ internal partial class InputPlayer : Node, ISourceReader
     // Why a binding that is still bound but compiled differently (its memory replaced) is cut off: the layout switch
     // that caused the compile, else a binding change (a rebind, an edit). Set when the plan compiles.
     private InputEndReason _replacedReason = InputEndReason.BindingChanged;
-    // Actions a binding giving them input left with the control scheme (its groups are off now): cut off as
-    // ControlSchemeChanged when they are next evaluated, unless another binding still gives them input. Never a
-    // release: the input was not let go. Recorded when the plan compiles, forgotten at the end of the tick.
-    private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, InputEndReason> _schemeCuts = new();
+    // Actions a binding giving them input left the plan through (its groups are off with the control scheme, the layout
+    // disables it now, its context was removed): cut off with that reason (ControlSchemeChanged, LayoutChanged,
+    // BindingChanged, ContextRemoved) when they are next evaluated, unless another binding still gives them input. Never
+    // a release: the input was not let go. Recorded when the plan compiles, forgotten at the end of the tick.
+    private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, InputEndReason> _planCuts = new();
+    // Actions a removed context's binding was giving input: moved into _planCuts when the plan next compiles.
+    private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, InputEndReason> _removedCuts = new();
     private bool _layoutSwitched;
     private ulong _step;
     private readonly System.Collections.Generic.Dictionary<string, EnhancedInputAction> _actionsByName = new(StringComparer.Ordinal);
@@ -589,6 +592,12 @@ internal partial class InputPlayer : Node, ISourceReader
         if (entry == null) return false;
         entry.Removed = true;
         _entries.Remove(entry);
+        // A binding of it giving its action input is cut off with it (ContextRemoved), also when the action is still
+        // bound in another active context and goes on being evaluated there: the input was not let go, so it is no
+        // release. Applied once the change takes effect (the plan compiles).
+        foreach (var memory in entry.Memories)
+            if (memory is { Suppressed: false, Binding.Action: { } held } && GivesInput(memory, held))
+                _removedCuts.TryAdd(held, InputEndReason.ContextRemoved);
         // The context's actions are cut off with it, and their buffered activations with them: those still bound in another
         // active context are not cut (they go on there), so their buffered activations stay.
         CollectContextBindings(context, _bindingScratch);
@@ -820,7 +829,7 @@ internal partial class InputPlayer : Node, ISourceReader
     /// </summary>
     public void SetVirtualControl(string name, Vector4 value)
     {
-        if (LiveInputBlocked) return;
+        if (LiveInputBlocked || Refused(value, nameof(value))) return;
         name ??= string.Empty;
         if (_virtualHolds.Count != 0 && _virtualHolds.TryGetValue(name, out var hold))
         {
@@ -856,6 +865,7 @@ internal partial class InputPlayer : Node, ISourceReader
     /// </summary>
     internal VirtualControlHandle HoldVirtualControl(string name, Vector4 value)
     {
+        FiniteInput.Check(value, nameof(value));
         name ??= string.Empty;
         var handle = new VirtualControlHandle(this, name, value);
         if (LiveInputBlocked)
@@ -874,6 +884,7 @@ internal partial class InputPlayer : Node, ISourceReader
     internal bool UpdateVirtualHold(VirtualControlHandle handle, Vector4 value)
     {
         if (handle.Ended || LiveInputBlocked || !_virtualHolds.TryGetValue(handle.ControlKey, out var hold)) return false;
+        FiniteInput.Check(value, nameof(value));
         handle.HeldValue = value;
         WriteVirtual(handle.ControlKey, hold.Combined());
         return true;
@@ -951,7 +962,7 @@ internal partial class InputPlayer : Node, ISourceReader
     /// <summary>Adds to a named virtual control for the next tick only, on top of its held value (drags, flicks).</summary>
     public void AddToVirtualControl(string name, Vector4 delta)
     {
-        if (LiveInputBlocked) return;
+        if (LiveInputBlocked || Refused(delta, nameof(delta))) return;
         if (IsRecording) Record(new RecordedInput { Kind = RecordedInputKind.VirtualDelta, Name = name ?? string.Empty, Value = delta });
         Raw.AddVirtualDelta(name, delta);
     }

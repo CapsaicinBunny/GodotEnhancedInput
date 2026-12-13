@@ -5,7 +5,7 @@
 A modifier changes a value. Put modifiers on an `ActionBinding` to change one source's value
 before that binding's triggers, or on an `EnhancedInputAction` to change the combined value before the
 action's triggers. They run in list order; a disabled modifier (`Enabled` off) passes values
-through. Modifiers that remember earlier ticks keep that memory per binding and per player, so
+through, and its memory is cleared while it is off, so it starts afresh when switched back on. Modifiers that remember earlier ticks keep that memory per binding and per player, so
 one modifier resource can be shared.
 
 | Modifier | What it does | Settings |
@@ -39,7 +39,7 @@ one modifier resource can be shared.
 | Modifier | What it does | Settings |
 |---|---|---|
 | `CombineModifier` | Combines the value with another action's: **Multiply** by its strength (an analog sprint, aiming slowing the look), **Add** it (an offset), **Blend** towards it by `Weight`, the **Strongest** per component, **Gate** (only while it is triggered) or **Block** (zero while it is triggered). | `Action`, `Operation`, `Weight` |
-| `BranchModifier` | Runs one of two modifier chains, `Then` or `Else`, as a condition holds: another action triggered, an Enum action on an option, a player setting on, a control scheme active, or any [`InputCondition`](conditions.md) (`Condition` **Condition**, `When`: "Aim held and a gamepad in use"). **OptionCases** runs one chain per option of an Enum action (`Cases`: each an option id and its modifiers; `Else` when none is for it) — a switch over a fire mode, a gear, a stance. Or **Blend**s `Then` and `Else` by a weight from `WeightFrom`: another action's strength, a fixed `Weight`, or a player setting (0…1, a slider). An empty chain passes the value through. | `Condition`, `Action`, `Option`, `Setting`, `ControlScheme`, `When`, `Mix`, `WeightFrom`, `Weight`, `Then`, `Cases`, `Else` |
+| `BranchModifier` | Runs one of two modifier chains, `Then` or `Else`, as a condition holds: another action triggered, an Enum action on an option, a player setting on, a control scheme active, or any [`InputCondition`](conditions.md) (`Condition` **Condition**, `When`: "Aim held and a gamepad in use"). **OptionCases** runs one chain per option of an Enum action (`Cases`: each an option id and its modifiers; `Else` when none is for it) — a switch over a fire mode, a gear, a stance. Or **Blend**s `Then` and `Else` by a weight from `WeightFrom`: another action's strength, a fixed `Weight`, or a player setting (0…1, a slider). An empty chain passes the value through. A chain chosen again after another one ran starts from a fresh memory (a smoothing in it follows the value from where it is now). | `Condition`, `Action`, `Option`, `Setting`, `ControlScheme`, `When`, `Mix`, `WeightFrom`, `Weight`, `Then`, `Cases`, `Else` |
 | `LatchModifier` | Keeps a value: **LastNonZero** (a facing direction that stays after the stick is let go, optionally forgotten after `ForgetAfter`), **Peak** (the strongest recent value, held `HoldSeconds`, then falling at `DecayRate`), **Sample** (while `Action` is triggered, the value it began with). | `Mode`, `ForgetAfter`, `HoldSeconds`, `DecayRate`, `Action` |
 
 A modifier that reads another action (`ReadsOtherActions`) makes its action be evaluated at the steps of a tick
@@ -185,9 +185,11 @@ contract: the samples and previous values the built-in modifiers keep are intern
 once (every step of a tick); `context.IsFrameSample` is true on the tick's last.
 
 The memory starts over by itself (everything forgotten, the custom state dropped) when the binding's input is cut off
-rather than released (a device lost), while the binding is hidden (a blocking context, a pause, a disabled mapping)
-and, for an action's own modifiers, when the action is cut off with no input left or all its bindings are hidden. A
-binding whose source or modifier list changes gets a new memory. An ordinary release does not reset it. A state that is
+rather than released (a device lost), while the binding is hidden (a blocking context, a pause, a disabled action, a
+binding the layout disables or the control scheme leaves out), while the modifier itself is disabled (`Enabled` off),
+for a chain of a `BranchModifier` when it is chosen again after another chain ran, and, for an action's own modifiers,
+when the action is cut off with no input left or all its bindings are hidden. A context removed and added again, and a
+binding whose source or modifier list changes, get a new memory. An ordinary release does not reset it. A state that is
 dropped or replaced is not disposed, so keep nothing in it that needs releasing.
 
 Diagnostics hand out copies of a memory (`InputUser.Diagnostics.GetModifierMemory`); the plug-in never runs a modifier
