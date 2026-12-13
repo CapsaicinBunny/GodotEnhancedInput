@@ -34,13 +34,15 @@ public partial class SupportPolicyTests
     [Fact]
     public void The_stated_Godot_version_is_the_one_built_and_tested_against()
     {
-        string godot = Policy()["godot"];
+        // Built against the minimum, so one build loads on it and every later Godot; tested on each listed version.
+        string godot = Policy()["godot-minimum"];
+        Assert.Contains(godot, Policy()["godot-tested"].Split(',', StringSplitOptions.TrimEntries));
         Assert.Matches($"Sdk=\"Godot.NET.Sdk/{Regex.Escape(godot)}\\.0\"", Read("GodotEnhancedInput.csproj"));
         Assert.Contains($"\"Godot.NET.Sdk\": \"{godot}.0\"", Read("GodotEnhancedInput.Tests", "global.json"));
         Assert.Contains($"<GodotSdkVersion Condition=\"'$(GodotSdkVersion)' == ''\">{godot}.0</GodotSdkVersion>", Read("GodotEnhancedInput.Tests", "Directory.Build.props"));
         Assert.Matches($"2dog.engine\" Version=\"{Regex.Escape(godot)}\\.0\\.", Read("GodotEnhancedInput.Tests", "GodotEnhancedInput.Tests.csproj"));
         Assert.Matches($"default: {Regex.Escape(godot)}-stable", Read(".github", "actions", "setup-godot", "action.yml"));
-        Assert.Contains($"Requires **Godot {godot} (.NET edition)**", Read("README.md"));
+        Assert.Contains($"Requires **Godot {godot} or later (.NET edition)**", Read("README.md"));
     }
 
     [Fact]

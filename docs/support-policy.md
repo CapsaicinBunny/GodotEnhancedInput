@@ -8,16 +8,18 @@ and the README, so it cannot drift from what the build really uses.
 
 <!-- support-policy: checked by GodotEnhancedInput.Tests/Compatibility/SupportPolicyTests.cs -->
 ```text
-godot = 4.8
+godot-minimum = 4.8
+godot-tested = 4.8
 dotnet = net10.0
 dotnet-sdk = 10.0.405
 platforms = linux, windows, macos
 ```
 
-- **Godot**: the add-on is built against GodotSharp of the Godot version above (the .NET edition only) and is
-  tested on it. A later patch release of that version (4.8.1, ...) is supported. A later minor version (4.9) is
-  supported once a release of the add-on lists it here; until then it may work but is not tested. An earlier version
-  cannot load the add-on: its assembly references a newer GodotSharp.
+- **Godot**: the minimum is Godot 4.8 (.NET edition only) for every 1.x release. The add-on is built against
+  GodotSharp of the minimum version, which is what lets one build load on that version and every later one. When a
+  newer Godot (4.9, ...) comes out, later releases test on it too (`godot-tested` lists them) and may use what it adds
+  only behind a check, so 4.8 keeps working. An earlier version than the minimum cannot load the add-on. Raising the
+  minimum is a major release.
 - **.NET**: the target framework is the one that Godot version's GodotSharp requires. The SDK version is the one CI
   pins (`.github/actions/setup-dotnet`); a later SDK of the same major version builds the add-on too.
 - **Platforms**: every test runs on the platforms listed, in CI (macOS on every push to a ready pull request).
@@ -25,8 +27,6 @@ platforms = linux, windows, macos
   as a Linux release game and runs the C# and GDScript smoke tests in the exported game, loading the resources the
   last captured release saved (`.github/consumer-smoke/run.sh`). Mobile and web exports are not tested in CI; see
   [platforms and hardware](platforms-and-hardware.md).
-- **Changing the supported Godot version** is a minor release of the add-on at least, listed in the changelog. Before
-  1.0 it may happen in any alpha or beta.
 
 ## Files saved by earlier releases
 

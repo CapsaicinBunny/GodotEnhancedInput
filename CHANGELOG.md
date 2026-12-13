@@ -40,7 +40,7 @@ load. Godot 4.8 (.NET edition) is still the minimum.
 - GDScript `InputScope.play_haptic_on(device, effect, strength, loop)`, matching C# `PlayHapticOn`.
 - `GEI`, a GDScript class of named values for every enum the GDScript API takes or returns (`GEI.ConflictPolicy.SWAP`, `GEI.TriggerPhase.TRIGGERED`), written from the C# enums by a test so it cannot drift ([docs](docs/gdscript.md)).
 - `ApiTiers.Of(MemberInfo)` and `ApiTiers.IsClassified(Type)`.
-- A [support and compatibility policy](docs/support-policy.md): the Godot and .NET versions built against and tested (checked by a test against the project and CI files), and what later releases promise about files saved by earlier ones.
+- A [support and compatibility policy](docs/support-policy.md): Godot 4.8 is the minimum for every 1.x release (the add-on is built against it, newer Godot versions are tested as they come), the .NET version (checked by a test against the project and CI files), and what later releases promise about files saved by earlier ones.
 - Saved-file compatibility is checked on every test run: files that alpha 4 and alpha 5 really saved (every resource and node type, every JSON format) load with every value, by path and by uid. Each release's files are captured by its own code (`tools/compat/capture-fixtures.sh`, run by the release workflow).
 - Older JSON files are migrated when read, one format number at a time. A profile, recording or touch layout of a newer format is refused, and saving over it keeps it first as `<file>.format<N>.bak` (a damaged file as `<file>.unreadable.bak`).
 - A recording remembers its user's setup (active contexts, priorities, profile); replaying into a different setup warns that it may not play back the same.
