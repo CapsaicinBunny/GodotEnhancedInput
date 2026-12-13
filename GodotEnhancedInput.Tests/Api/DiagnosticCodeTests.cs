@@ -27,6 +27,20 @@ public sealed class DiagnosticCodeTests
         Assert.Equal("", InputDiagnosticCodes.Text(InputDiagnosticCode.None));
     }
 
+    // The numbering InputDiagnosticCode documents: 1000s validation, 2000s run time, a new area takes the next free
+    // thousand, a code is added at the end of its range. So the areas are 1, 2, 3… with no gap, and each area's codes
+    // are x001, x002… with no gap: GEI7777 or GEI2050 after GEI2005 is a typo, not a new area. The generator's check
+    // only guards duplicates and removals (found by the API and metadata foundations audit).
+    [Fact]
+    public void CodesAreNumberedInTheirAreas_WithoutGaps()
+    {
+        var codes = Enum.GetValues<InputDiagnosticCode>().Where(c => c != InputDiagnosticCode.None).Select(c => (int)c).Order().ToList();
+        var areas = codes.GroupBy(c => c / 1000).OrderBy(g => g.Key).ToList();
+        Assert.Equal(Enumerable.Range(1, areas.Count), areas.Select(a => a.Key));
+        foreach (var area in areas)
+            Assert.Equal(Enumerable.Range(area.Key * 1000 + 1, area.Count()), area);
+    }
+
     [Fact]
     public void AValidatorIssue_CarriesItsCode()
     {
