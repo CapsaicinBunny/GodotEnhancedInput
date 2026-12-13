@@ -126,7 +126,7 @@ public class LiveEditTests
         rig.Tick(2);
         rig.Player.FeedEvent(KeyEv(Key.A, false));
         rig.Player.FeedEvent(PadButton(JoyButton.A, false));
-        rig.Tick(60);
+        rig.Tick(400);   // past every window a stage remembers (a shake's, a tap's), so no history tells the runs apart
     }
 
     private static string Run(Rig rig, Setup s)
@@ -229,6 +229,15 @@ public class LiveEditTests
                 break;
             case Variant.Type.PackedStringArray:
                 yield return new(name, "append an item", (_, o) => o.Set(name, o.Get(name).AsStringArray().Append("edited").ToArray()));
+                break;
+            case Variant.Type.Vector2:
+                yield return new(name, "+0.37", (_, o) => o.Set(name, o.Get(name).AsVector2() + new Vector2(0.37f, 0.37f)));
+                break;
+            case Variant.Type.Vector3:
+                yield return new(name, "+0.37", (_, o) => o.Set(name, o.Get(name).AsVector3() + new Vector3(0.37f, 0.37f, 0.37f)));
+                break;
+            case Variant.Type.Vector4:
+                yield return new(name, "+0.37", (_, o) => o.Set(name, o.Get(name).AsVector4() + new Vector4(0.37f, 0.37f, 0.37f, 0.37f)));
                 break;
             case Variant.Type.Color:
                 yield return new(name, "invert", (_, o) => o.Set(name, o.Get(name).AsColor().Inverted()));
@@ -415,7 +424,7 @@ public class LiveEditTests
                 }
 
                 bool effect = baseline != fresh;
-                if (live != fresh)
+                if (!SameAfterEdit(live, fresh))
                 {
                     failures.Add($"{what}: the live edit reads differently from a fresh build (first difference at step {FirstDifference(live, fresh)})");
                     report.AppendLine($"STALE  {what}");
@@ -434,6 +443,80 @@ public class LiveEditTests
         foreach (var listed in Inert.Keys)
             if (!seen.Contains(listed) && !report.ToString().Contains(listed + " ", System.StringComparison.Ordinal))
                 failures.Add($"{listed} is listed in Inert but is not a stored property any more: remove it");
+        failures.Should().BeEmpty(report.ToString());
+    }
+
+    /// <summary>
+    /// The same contract for every saved property of every built-in modifier and trigger: each stage type is put on a
+    /// binding (modifiers on the steer axis and the move keys, triggers on jump), each property edited live and fresh, and
+    /// both must read alike. Many stage properties need input this script does not make (a chord's other action, a
+    /// combo's steps), so here only staleness fails; a property with no effect is reported, not required.
+    /// </summary>
+    [Fact]
+    public void EveryStageProperty_EditedLive_ReadsLikeAFreshBuild()
+    {
+        var report = new StringBuilder();
+        var failures = new List<string>();
+        int checkedEdits = 0, types = 0;
+        var stageTypes = typeof(InputModifier).Assembly.GetTypes()
+            .Where(t => !t.IsAbstract && t.IsPublic && t.Namespace == "GodotEnhancedInput" && (typeof(InputModifier).IsAssignableFrom(t) || typeof(InputTrigger).IsAssignableFrom(t))
+                        && t.GetConstructor(System.Type.EmptyTypes) != null)
+            .OrderBy(t => t.Name);
+        foreach (var type in stageTypes)
+        {
+            types++;
+            bool modifier = typeof(InputModifier).IsAssignableFrom(type);
+            Setup BuildWith(out GodotObject stage)
+            {
+                var s = Build();
+                var made = (Resource)System.Activator.CreateInstance(type);
+                if (modifier)
+                {
+                    s.SteerBinding.Modifiers.Add((InputModifier)made);
+                    s.MoveBinding.Modifiers.Add((InputModifier)made);
+                }
+                else s.JumpBinding.Triggers.Add((InputTrigger)made);
+                stage = made;
+                return s;
+            }
+            BuildWith(out var sample);
+            foreach (var edit in EditsOf(sample).ToList())
+            {
+                string what = $"{type.Name}.{edit.Property} ({edit.How})";
+                if (edit.Apply == null) { report.AppendLine($"SKIP   {what}"); continue; }
+                string baseline, fresh, live;
+                {
+                    var s = BuildWith(out _);
+                    using var rig = new Rig().Add(s.Context, 1).Add(s.Low, 0);
+                    Warmup(rig);
+                    baseline = Run(rig, s);
+                }
+                {
+                    var s = BuildWith(out var stage);
+                    edit.Apply(s, stage);
+                    using var rig = new Rig().Add(s.Context, 1).Add(s.Low, 0);
+                    Warmup(rig);
+                    fresh = Run(rig, s);
+                }
+                {
+                    var s = BuildWith(out var stage);
+                    using var rig = new Rig().Add(s.Context, 1).Add(s.Low, 0);
+                    Warmup(rig);
+                    edit.Apply(s, stage);
+                    live = Run(rig, s);
+                }
+                checkedEdits++;
+                if (!SameAfterEdit(live, fresh))
+                {
+                    failures.Add($"{what}: the live edit reads differently from a fresh build (first difference at step {FirstDifference(live, fresh)})");
+                    report.AppendLine($"STALE  {what}");
+                }
+                else report.AppendLine(baseline == fresh ? $"INERT  {what}" : $"OK     {what}");
+            }
+        }
+        System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "gei-live-stage-edits.txt"), report + "\n---- failures\n" + string.Join("\n", failures));
+        types.Should().BeGreaterThan(20, "the built-in stages are found");
+        checkedEdits.Should().BeGreaterThan(50);
         failures.Should().BeEmpty(report.ToString());
     }
 
@@ -472,12 +555,33 @@ public class LiveEditTests
         rig.Player.GetState(s.Jump).Phase.Should().Be(TriggerPhase.Triggered);
     }
 
+    /// <summary>
+    /// The live run must read like the fresh one from the first tick after the edit. On that tick only the phase and
+    /// value must match: the edit may raise its own transition there (an action its new settings no longer actuate
+    /// completes; one whose value space changed starts again), which a resource built that way never had.
+    /// </summary>
+    private static bool SameAfterEdit(string live, string fresh)
+    {
+        int a = live.IndexOf('\n'), b = fresh.IndexOf('\n');
+        if (a < 0 || b < 0) return live == fresh;
+        return live[(a + 1)..] == fresh[(b + 1)..] && StripEvents(live[..a]) == StripEvents(fresh[..b]);
+    }
+
+    private static string StripEvents(string line)
+        => System.Text.RegularExpressions.Regex.Replace(line, @"/\d+(\([^)]*\))\[[^\]]*\]", "$1");
+
     private static string FirstDifference(string a, string b)
     {
+        var steps = new List<int>();
+        {
+            var p = a.Split('\n'); var q = b.Split('\n');
+            for (int i = 0; i < System.Math.Min(p.Length, q.Length); i++) if (p[i] != q[i]) steps.Add(i);
+        }
+        string all = " [differs at " + string.Join(",", steps.Take(12)) + (steps.Count > 12 ? $"... {steps.Count} steps" : "") + "]";
         var x = a.Split('\n');
         var y = b.Split('\n');
         for (int i = 0; i < System.Math.Min(x.Length, y.Length); i++)
-            if (x[i] != y[i]) return $"{i}\n  live:  {x[i]}\n  fresh: {y[i]}";
+            if (x[i] != y[i]) return $"{i}{all}\n  live:  {x[i]}\n  fresh: {y[i]}";
         return "length";
     }
 }
