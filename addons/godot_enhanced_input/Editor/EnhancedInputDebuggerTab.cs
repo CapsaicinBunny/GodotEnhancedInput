@@ -1,4 +1,5 @@
 #if TOOLS
+using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
@@ -137,7 +138,9 @@ public partial class EnhancedInputDebuggerTab : VBoxContainer
             }
             _status.Text = status;
         }
-        catch (JsonException e)
+        // A value of the wrong type (InvalidOperationException, FormatException) or an object that repeats a key
+        // (ArgumentException, thrown when it is first read) is a message this version cannot read, not a crash.
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or ArgumentException)
         {
             _status.Text = "Could not read a profiler message: " + e.Message;
         }
