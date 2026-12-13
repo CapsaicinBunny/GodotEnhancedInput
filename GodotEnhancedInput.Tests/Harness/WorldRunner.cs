@@ -329,11 +329,11 @@ public static class WorldRunner
             Log = s.EventLog.Select(r => string.Create(CultureInfo.InvariantCulture, $"{r.Event}{(r.EndReason is { } why ? "/" + why : "")}@{r.Time * 1000:0.###}")).ToList(),
         };
 
-        private void Mutation(int user, string what)
+        private void Mutation(int user, string what, TraceOpKind kind)
         {
             if (user < 0 || user >= _users.Count || !_users[user].IsOpen)
             {
-                Append(new WorldRecord { Kind = WorldRecordKind.Mutation, User = user, What = what });
+                Append(new WorldRecord { Kind = WorldRecordKind.Mutation, User = user, What = what, OpKind = kind });
                 return;
             }
             var u = _users[user];
@@ -342,6 +342,7 @@ public static class WorldRunner
                 Kind = WorldRecordKind.Mutation,
                 User = user,
                 What = what,
+                OpKind = kind,
                 Contexts = u.Contexts.Select(c => $"{c.Name}@{u.GetContextPriority(c)}").ToList(),
             });
         }
@@ -366,10 +367,34 @@ public static class WorldRunner
             else _host.FeedEvent(e);
         }
 
+        // The source path a button-like input op drives, for the input record (null: motion, sticks, axes).
+        private string SourceOf(TraceOp op) => op.Kind switch
+        {
+            TraceOpKind.Key => InputSourcePath.Format(InputSource.ForKey(Enum.Parse<Key>(op.Name))),
+            TraceOpKind.MouseButton => InputSourcePath.Format(InputSource.ForMouseButton((MouseButton)op.Code)),
+            TraceOpKind.JoyButton => InputSourcePath.Format(InputSource.ForJoyButton((JoyButton)op.Code)),
+            TraceOpKind.BackendControl => "@" + _spec.Device(op.Text).Type + ":" + op.Name,
+            TraceOpKind.Virtual => "virtual:" + op.Name,
+            _ => null,
+        };
+
+        private void RecordInput(TraceOp op)
+        {
+            if (!_recording) return;
+            float value = op.Kind switch
+            {
+                TraceOpKind.Key or TraceOpKind.MouseButton or TraceOpKind.JoyButton => op.Pressed ? 1f : 0f,
+                _ => op.X,
+            };
+            Append(new WorldRecord { Kind = WorldRecordKind.Input, User = WorldChecks.OwnerOf(_spec, op), What = op.ToString(), Source = SourceOf(op), InputValue = value, Device = WorldChecks.DeviceOf(_spec, op), OpKind = op.Kind });
+        }
+
         private void Apply(TraceOp op)
         {
             if (op.Kind != TraceOpKind.OnEvent) _now = Math.Max(_now, op.At);
             var user = op.User >= 0 && op.User < _users.Count ? _users[op.User] : null;
+            if (op.Kind is TraceOpKind.Key or TraceOpKind.MouseButton or TraceOpKind.MouseMotion or TraceOpKind.JoyButton or TraceOpKind.JoyAxis or TraceOpKind.BackendControl or TraceOpKind.Virtual)
+                RecordInput(op);
             switch (op.Kind)
             {
                 case TraceOpKind.Tick:
@@ -399,7 +424,7 @@ public static class WorldRunner
                     return;
             }
 
-            Mutation(op.User, "before " + op);
+            Mutation(op.User, "before " + op, op.Kind);
             string result = null;
             switch (op.Kind)
             {
@@ -450,7 +475,7 @@ public static class WorldRunner
                 default:
                     throw new NotSupportedException($"world traces do not support {op.Kind}");
             }
-            Mutation(op.User, "after " + op.Kind + (result != null ? ": " + result : ""));
+            Mutation(op.User, "after " + op.Kind + (result != null ? ": " + result : ""), op.Kind);
         }
 
         public void Dispose()

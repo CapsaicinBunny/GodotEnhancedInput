@@ -164,6 +164,8 @@ public static class WorldInvariants
     public const string ContextOrder = "INV-CTX-1";
     /// <summary>INV-CTX-8: while a blocking context is active, no binding of a lower context fires.</summary>
     public const string Blocking = "INV-CTX-8";
+    /// <summary>INV-ORD-6 (input part) and INV-ORD-11: every press and release of an action's input is counted once.</summary>
+    public const string Presses = "INV-ORD-6/presses";
     /// <summary>INV-IND-6: unused actions stay inert and change nothing.</summary>
     public const string Inert = "INV-IND-6";
     /// <summary>INV-REC-4: closing users and freeing the host leaves nothing held, open or running.</summary>
@@ -187,6 +189,7 @@ public static class WorldInvariants
     {
         new StepTransitions(), new EventLifecycle(), new EventConservation(), new PublicationIntegrity(), new ValueIntegrity(),
         new IdentitySafety(), new TemporalOrder(), new FillersStayInert(), new RecoveryAfterTeardown(), new ContextRanking(),
+        new InputConservation(),
     };
 
     /// <summary>The standard set plus scenario-specific ones (an oracle).</summary>
@@ -588,6 +591,130 @@ public static class WorldInvariants
                         c.Fail(Named(Blocking, "a blocking context hides every lower context"), r, $"{a.Action} (user {r.User}): its binding in {context} (priority {priority}) fires below the blocking {blocker} (priority {blockAbove})",
                             "no binding below an active blocking context fires", entry, $"{r.User}/{a.Action}/{context}/blocked", a.Action);
                 }
+            }
+        }
+    }
+
+    /// <summary>
+    /// INV-ORD-6 (no press lost or duplicated) and INV-ORD-11 (PressCount counts every press), against an independent
+    /// model built from the input records alone: for each user and action whose bindings (in the user's startup
+    /// contexts) all read button-like sources (keys, mouse buttons, pad buttons, backend controls, virtual controls),
+    /// with no modifiers or conditions, the action's input is down while any of those sources is non-zero on a device
+    /// the user receives; the publications' PressCount and ReleaseCount add up to the model's down and up transitions,
+    /// and IsInputDown is the model's state. Not judged (the model would need the runtime's rules): worlds with
+    /// blocking contexts or consuming actions, and a user from the first operation that cuts or rewires input
+    /// (context changes, disconnects, transfers, ClearInput, enabling, closing, injections), or the first tick with
+    /// more changes than the step budget (128, deferred to later ticks by design).
+    /// </summary>
+    private sealed class InputConservation : IWorldInvariant
+    {
+        private static HashSet<string> _buttons;
+        private Dictionary<int, Dictionary<string, HashSet<string>>> _sources;   // user -> action -> sources
+        private readonly Dictionary<(int User, string Source, string Device), bool> _held = new();
+        private readonly Dictionary<(int User, string Action), (bool Down, int Presses, int Releases)> _model = new();
+        private readonly Dictionary<(int User, string Action), (int Presses, int Releases)> _published = new();
+        private readonly HashSet<int> _off = new();
+        private readonly Dictionary<int, int> _changes = new();
+        private bool _skipWorld;
+
+        public string Id => Presses;
+        public string Title => "every press and release is counted once";
+
+        private static HashSet<string> Buttons()
+        {
+            if (_buttons != null) return _buttons;
+            var set = new HashSet<string>();
+            foreach (var k in Enum.GetValues<Godot.Key>()) try { set.Add(InputSourcePath.Format(InputSource.ForKey(k))); } catch (ArgumentException) { }
+            foreach (var m in Enum.GetValues<Godot.MouseButton>()) try { set.Add(InputSourcePath.Format(InputSource.ForMouseButton(m))); } catch (ArgumentException) { }
+            foreach (var b in Enum.GetValues<Godot.JoyButton>()) try { set.Add(InputSourcePath.Format(InputSource.ForJoyButton(b))); } catch (ArgumentException) { }
+            return _buttons = set;
+        }
+
+        private static bool ButtonLike(string source) => source.StartsWith('@') || source.StartsWith("virtual:", StringComparison.Ordinal) || Buttons().Contains(source);
+
+        private void Prepare(WorldSpec spec)
+        {
+            _sources = new();
+            _skipWorld = spec.Contexts.Any(c => c.Block) || spec.Actions.Any(a => a.Consume);
+            if (_skipWorld) return;
+            for (int u = 0; u < spec.Users.Count; u++)
+            {
+                var startup = spec.Users[u].Startup.Select(c => c.Context).ToHashSet();
+                var map = new Dictionary<string, HashSet<string>>();
+                foreach (var action in spec.Actions.Where(a => !a.Filler && (a.Modifiers == null || a.Modifiers.Count == 0)))
+                {
+                    var bindings = spec.Contexts.Where(c => startup.Contains(c.Name)).SelectMany(c => c.Bindings).Where(b => b.Action == action.Name).ToList();
+                    if (bindings.Count == 0) continue;
+                    if (bindings.Any(b => !ButtonLike(b.Source) || b.Modifiers?.Count > 0 || b.Conditions?.Count > 0)) continue;
+                    map[action.Name] = bindings.Select(b => b.Source).ToHashSet();
+                }
+                _sources[u] = map;
+            }
+        }
+
+        // The users an input reaches: every window user for the keyboard and mouse, else its device's owner.
+        private static IEnumerable<int> Recipients(WorldRecord r, WorldSpec spec)
+        {
+            if (r.OpKind is TraceOpKind.Key or TraceOpKind.MouseButton)
+            {
+                for (int u = 0; u < spec.Users.Count; u++) if (spec.Users[u].Window) yield return u;
+            }
+            else if (r.User >= 0) yield return r.User;
+        }
+
+        private static readonly HashSet<TraceOpKind> Cuts = new()
+        {
+            TraceOpKind.AddContext, TraceOpKind.RemoveContext, TraceOpKind.SetContextPriority, TraceOpKind.ClearInput, TraceOpKind.Disconnect,
+            TraceOpKind.Connect, TraceOpKind.TransferDevice, TraceOpKind.SetActionEnabled, TraceOpKind.CloseUser, TraceOpKind.Inject,
+            TraceOpKind.CancelVirtual, TraceOpKind.OnEvent,
+        };
+
+        public void OnRecord(WorldRecord r, WorldCheckContext c)
+        {
+            if (_sources == null) Prepare(c.Spec);
+            if (_skipWorld) return;
+            switch (r.Kind)
+            {
+                case WorldRecordKind.Mutation when r.OpKind is { } kind && Cuts.Contains(kind):
+                    if (kind is TraceOpKind.Disconnect or TraceOpKind.Connect or TraceOpKind.TransferDevice)
+                        for (int u = 0; u < c.Spec.Users.Count; u++) _off.Add(u);
+                    else _off.Add(r.User);
+                    break;
+                case WorldRecordKind.Input when r.Source != null:
+                    foreach (int u in Recipients(r, c.Spec))
+                    {
+                        if (_off.Contains(u) || !_sources.TryGetValue(u, out var map)) continue;
+                        _changes[u] = _changes.GetValueOrDefault(u) + 1;
+                        _held[(u, r.Source, r.Device)] = r.InputValue != 0f;
+                        foreach (var (action, sources) in map)
+                        {
+                            if (!sources.Contains(r.Source)) continue;
+                            bool down = _held.Any(h => h.Key.User == u && h.Value && sources.Contains(h.Key.Source));
+                            var m = _model.GetValueOrDefault((u, action));
+                            if (down && !m.Down) m = (true, m.Presses + 1, m.Releases);
+                            else if (!down && m.Down) m = (false, m.Presses, m.Releases + 1);
+                            _model[(u, action)] = m;
+                        }
+                    }
+                    break;
+                case WorldRecordKind.Publication:
+                    if (_changes.GetValueOrDefault(r.User) > InputPlayer.MaxStepsPerTick) _off.Add(r.User);
+                    _changes[r.User] = 0;
+                    if (_off.Contains(r.User) || !_sources.TryGetValue(r.User, out var actions)) break;
+                    foreach (var s in r.Snapshots)
+                    {
+                        if (!actions.ContainsKey(s.Action)) continue;
+                        var key = (r.User, s.Action);
+                        var p = _published.GetValueOrDefault(key);
+                        p = (p.Presses + s.Presses, p.Releases + s.Releases);
+                        _published[key] = p;
+                        var m = _model.GetValueOrDefault(key);
+                        if (p.Presses != m.Presses || p.Releases != m.Releases || s.Down != m.Down)
+                            c.Fail(this, r, $"{s.Action} (user {r.User}): published {p.Presses} presses, {p.Releases} releases{(s.Down ? ", down" : "")} so far",
+                                $"{m.Presses} presses, {m.Releases} releases{(m.Down ? ", down" : ", up")} (its sources {string.Join(", ", actions[s.Action])})",
+                                $"{p.Presses} presses, {p.Releases} releases, {(s.Down ? "down" : "up")}", $"{r.User}/{s.Action}/presses", s.Action);
+                    }
+                    break;
             }
         }
     }

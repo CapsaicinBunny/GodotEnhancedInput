@@ -7,6 +7,8 @@ namespace GodotEnhancedInput.Tests.Harness;
 /// <summary>What a world record is: an event, an evaluation step, a publication, a mutation boundary, a haptic output.</summary>
 public enum WorldRecordKind
 {
+    /// <summary>A device input or virtual control as it is delivered (its source path and value).</summary>
+    Input,
     Event,
     Step,
     Publication,
@@ -117,7 +119,16 @@ public sealed class WorldRecord
     /// <summary>Whether the physics view published the same tick's snapshot as the process view.</summary>
     public bool PhysicsAgrees { get; set; } = true;
 
-    // Mutation and haptic
+    // Input
+    /// <summary>The source path a button-like input drives (null for motion and sticks), and its value.</summary>
+    public string Source { get; set; }
+    public float InputValue { get; set; }
+    /// <summary>The device it came from (null: a virtual control).</summary>
+    public string Device { get; set; }
+    /// <summary>For input and mutation records: the operation's kind.</summary>
+    public TraceOpKind? OpKind { get; set; }
+
+    // Mutation, haptic and input
     public string What { get; set; }
     public List<string> Contexts { get; set; }
 
