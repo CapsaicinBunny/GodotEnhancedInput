@@ -9,11 +9,13 @@ namespace GodotEnhancedInput;
 /// </summary>
 public partial class EnhancedInput
 {
-    /// <summary>GDScript: an action of the host's configuration (the resource, its id or its name), or null.</summary>
+    /// <summary>GDScript: an action of the host's configuration (the resource, its id or its name), or null (with an error for a name that matches several).</summary>
     public EnhancedInputAction find_action(Variant action)
     {
         if (action.VariantType == Variant.Type.Object) return action.AsGodotObject() as EnhancedInputAction;
-        return FindAction(action.AsString());
+        var found = FindAction(action.AsString(), out bool ambiguous);
+        if (ambiguous) GD.PushError($"[GodotEnhancedInput] find_action: \"{action}\" names more than one action: use its id.");
+        return found;
     }
 
     /// <summary>GDScript: offers an event to the users the routes give it to (<see cref="FeedEvent(InputEvent, IntakeStage)"/>).</summary>
