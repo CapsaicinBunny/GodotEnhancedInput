@@ -1,0 +1,30 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/BranchCase.cs" id="1"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/InputModifier.cs" id="2"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/NegateModifier.cs" id="3"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/BranchModifier.cs" id="4"]
+
+[sub_resource type="Resource" id="Resource_g7t1p"]
+script = ExtResource("3")
+W = true
+Z = true
+Y = true
+X = true
+Field = 1
+Enabled = true
+
+[resource]
+script = ExtResource("4")
+Else = Array[ExtResource("2")]([])
+Cases = Array[ExtResource("1")]([])
+Then = Array[ExtResource("2")]([SubResource("Resource_g7t1p")])
+Weight = 0.5
+WeightFrom = 0
+Mix = 0
+InputMode = "keyboard_mouse"
+Setting = ""
+Option = ""
+Condition = 3
+Field = 1
+Enabled = true
