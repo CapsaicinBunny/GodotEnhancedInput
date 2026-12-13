@@ -217,7 +217,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     public float AsFloat() => Kind switch
     {
         ActionValueKind.Digital or ActionValueKind.Axis1D => Raw.X,
-        ActionValueKind.Integer => AsInt(),
+        ActionValueKind.Integer => WholeX(),
         _ => throw NotA("a number", "AsFloat"),
     };
 
@@ -418,17 +418,28 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     //  Structured readings
     // ------------------------------------------------------------------
 
-    /// <summary>A whole number: X rounded to the nearest, halves away from zero (an Integer action has already rounded it its own way).</summary>
-    public int AsInt()
+    /// <summary>
+    /// The value as a whole number, for the kinds that hold one (as <c>Read&lt;int&gt;</c> reads them): an
+    /// <see cref="ActionValueKind.Integer"/> value, or an <see cref="ActionValueKind.Enum"/> value's option index (0 is a
+    /// real option; see <see cref="IsPresent"/>). Other kinds throw <see cref="InvalidOperationException"/>: an axis or a
+    /// digital strength is not a count (use <see cref="AsFloat"/>, or <see cref="Raw"/> for the unchecked components).
+    /// X is rounded to the nearest, halves away from zero (an Integer action has already rounded it its own way); an
+    /// integer is exact within ±<see cref="EnhancedInputAction.IntegerLimit"/> (2^24, the range <see cref="FromInt"/> keeps),
+    /// a stored number beyond the int range saturates and NaN reads as 0.
+    /// </summary>
+    public int AsInt() => Kind is ActionValueKind.Integer or ActionValueKind.Enum ? WholeX() : throw NotA("a whole number", "AsInt");
+
+    /// <summary>An enum action's option index (0 is a real option; see <see cref="IsPresent"/>).</summary>
+    internal int AsOptionIndex() => WholeX();
+
+    // X as a whole number, unchecked.
+    private int WholeX()
     {
         // Compared in double: as a float, int.MaxValue rounds up to 2^31, which would overflow to int.MinValue.
         double x = Math.Round((double)Raw.X, MidpointRounding.AwayFromZero);
         if (double.IsNaN(x)) return 0;
         return (int)Math.Clamp(x, int.MinValue, int.MaxValue);
     }
-
-    /// <summary>An enum action's option index (0 is a real option; see <see cref="IsPresent"/>).</summary>
-    internal int AsOptionIndex() => AsInt();
 
     /// <summary>
     /// The value as a 3D pose: a 3D pose as it is, a 2D pose lifted onto the XY plane (its heading a rotation around Z),

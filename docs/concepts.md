@@ -22,6 +22,9 @@ numbers).
   kinds that hold a rotation (`Quaternion`, `Euler`, `Pose3D`) and throw for the others — a 3D vector is not
   Euler angles; `TryAsQuaternion` and `TryAsEuler` check instead
   ([reading a value as what it holds](structured-values.md#reading-a-value-as-what-it-holds)).
+- The number readers follow the kind too. `AsFloat()` reads `Digital` (its strength), `Axis1D` and `Integer`
+  values. `AsInt()` reads an `Integer` value or an `Enum` value's option index, rounded half away from zero, and
+  throws for the other kinds, as `Read<int>` refuses them. Integers are exact within ±16,777,216 (2^24).
 - **Rotations.** A `Quaternion` value holds (x, y, z, w), reads normalized, and the identity (no
   rotation) counts as no input; its `Magnitude` is the angle as a fraction of half a turn, so
   thresholds and deadzones work on it. An `Euler` value holds angles in radians (Godot's YXZ order).

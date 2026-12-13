@@ -205,9 +205,9 @@ public class StructuredReviewTests
         xr.Skeletons.Should().BeFalse("whole skeletons cost a snapshot a frame: opt-in");
         ((int)xr.TrackerTypes & (int)XRServer.TrackerType.Body).Should().Be(0, "bodies are not tracked unless asked for");
 
-        new ActionValue(ActionValueKind.Axis1D, new Vector4(3e9f, 0, 0, 0)).AsInt().Should().Be(int.MaxValue);
-        new ActionValue(ActionValueKind.Axis1D, new Vector4(-3e9f, 0, 0, 0)).AsInt().Should().Be(int.MinValue);
-        new ActionValue(ActionValueKind.Axis1D, new Vector4(2.5f, 0, 0, 0)).AsInt().Should().Be(3);
+        new ActionValue(ActionValueKind.Integer, new Vector4(3e9f, 0, 0, 0)).AsInt().Should().Be(int.MaxValue);
+        new ActionValue(ActionValueKind.Integer, new Vector4(-3e9f, 0, 0, 0)).AsInt().Should().Be(int.MinValue);
+        new ActionValue(ActionValueKind.Integer, new Vector4(2.5f, 0, 0, 0)).AsInt().Should().Be(3);
 
         var builder = new InputSkeleton.Builder(SkeletonLayout.XRHand);
         builder.Invoking(b => b.SetJoint("no_such_joint", Vector3.Zero, Quaternion.Identity, TrackingFlags.Position))

@@ -259,7 +259,8 @@ When a selector is pressed while another is held, the one pressed last wins, and
 An `Integer` action rounds after its modifiers by `IntegerRounding` — `Round` (halves away from zero),
 `Floor`, `Ceiling` or `Truncate` — and clamps to `IntegerMinimum`…`IntegerMaximum` when `ClampInteger` is on.
 Values are exact up to ±16,777,216 (2^24) and saturate beyond. Bindings combine by accumulation as usual
-(`Sum` adds counts).
+(`Sum` adds counts). Read one with `user.Read<int>(action)`, or a value's `AsInt()`, which reads only `Integer`
+values and `Enum` option indices (other kinds throw).
 
 ## Modifiers and triggers
 
