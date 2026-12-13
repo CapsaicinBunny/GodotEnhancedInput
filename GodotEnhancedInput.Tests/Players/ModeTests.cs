@@ -115,19 +115,31 @@ public class ModeTests
         rig.Player.GetSetting("look_sensitivity", 1).Should().Be(3);
     }
 
-    [Fact]
-    public void HoldToToggle_TurnsHoldsIntoPresses()
+    // Also kills (mutation E20): the toggled-on value always 1 instead of the value it was pressed with.
+    [Theory]
+    [InlineData(ActionValueKind.Digital, 1f)]
+    [InlineData(ActionValueKind.Axis1D, 0.6f)]
+    public void HoldToToggle_TurnsHoldsIntoPresses_KeepingThePressedValue(ActionValueKind kind, float pressed)
     {
-        var aim = Make.Action("aim");
-        using var rig = new Rig().Add(Make.Context("C", Make.Bind(aim, Key.Q)));
+        var aim = Make.Action("aim", kind);
+        using var rig = new Rig().Add(Make.Context("C", Make.Bind(aim, InputSource.ForVirtual("v"))));
         rig.Player.SetHoldToToggle(aim, true);
+        void Tap()
+        {
+            rig.Player.SetVirtualControl("v", pressed);
+            rig.Tick();
+            rig.Player.SetVirtualControl("v", 0f);
+            rig.Tick();
+        }
 
-        rig.Press(Key.Q).Tick().Release(Key.Q).Tick();
+        Tap();
         rig.Player.IsTriggered(aim).Should().BeTrue("toggled on, held without holding");
         rig.Tick(5);
         rig.Player.IsTriggered(aim).Should().BeTrue();
-        rig.Press(Key.Q).Tick().Release(Key.Q).Tick();
+        rig.Player.GetValue(aim).AsFloat().Should().Be(pressed, "the value it was pressed with, kept while toggled on");
+        Tap();
         rig.Player.IsTriggered(aim).Should().BeFalse("toggled off");
+        rig.Player.GetValue(aim).AsFloat().Should().Be(0f);
     }
 
     [Fact]
