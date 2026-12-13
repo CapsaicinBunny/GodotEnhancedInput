@@ -290,7 +290,7 @@ public sealed class ExtensionContractCoverageTests
         var aim = Make.Action("aim", ActionValueKind.Axis1D);
         var crouched = new BranchModifier { Condition = BranchCondition.ActionOption, Action = stance, Option = "crouch" };
         crouched.Then.Add(new ScaleModifier { Scale = new Vector3(0.5f, 0.5f, 0.5f) });
-        var onPad = new BranchModifier { Condition = BranchCondition.InputMode, InputMode = "pad" };
+        var onPad = new BranchModifier { Condition = BranchCondition.ControlScheme, ControlScheme = "pad" };
         onPad.Then.Add(new NegateModifier());
         using var rig = new Rig().Add(Make.Context("C",
             Make.Bind(stance, Key.Key1).Selects("stand"),
@@ -306,10 +306,10 @@ public sealed class ExtensionContractCoverageTests
         crouched.ReadsOtherActions.Should().BeTrue();
         onPad.ReadsOtherActions.Should().BeFalse("a mode is not an action");
 
-        rig.Player.ActiveMode = new InputMode { Id = "pad" };
+        rig.Player.ActiveMode = new InputControlScheme { Id = "pad" };
         rig.Tick();
         rig.Player.ReadFloat(aim).Should().Be(-1f, "the pad mode is active: Then");
-        rig.Player.ActiveMode = new InputMode { Id = "keys" };
+        rig.Player.ActiveMode = new InputControlScheme { Id = "keys" };
         rig.Tick();
         rig.Player.ReadFloat(aim).Should().Be(1f);
     }

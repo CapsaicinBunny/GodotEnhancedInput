@@ -8,6 +8,7 @@ const KEYBOARD_MOUSE := 1  # InputDeviceKind.KeyboardMouse
 
 var user: InputUser
 var session: InputRebindSession
+var pending: RebindCapture  # this menu's capture, while one runs
 var buttons := {}          # slot id -> Button
 var status: Label
 
@@ -42,7 +43,8 @@ func _ready() -> void:
 
 
 func capture(id: String) -> void:
-	user.rebinding.start_capture(id, {"joypad": false, "conflict_policy": SWAP}, -1)
+	# The handle is this menu's own capture: canceling it never ends one another screen began.
+	pending = user.rebinding.begin_capture(id, {"joypad": false, "conflict_policy": SWAP}, -1)
 	refresh()
 
 

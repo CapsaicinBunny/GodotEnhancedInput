@@ -135,24 +135,24 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
     }
 
     /// <summary>
-    /// An immutable copy of this loop's latest publication (<see cref="InputFrameCapture.IsPublication"/>): the
+    /// An immutable copy of this loop's latest publication (<see cref="InputFrameSnapshot.IsPublication"/>): the
     /// <see cref="GetState"/> of every action the user held a state for at the publication (before the first one: when
     /// the frame was made), as this frame reads it, with the publication's tick, input time and <see cref="Epoch"/>.
     /// An action the publication did not hold is left out, and this frame reads it as having no state. The frame itself is a live view that the next publication changes; the capture does not
-    /// change. <see cref="InputUser.CaptureFrame"/> captures the latest tick instead, which a loop may not have
+    /// change. <see cref="InputUser.CaptureTick"/> captures the latest tick instead, which a loop may not have
     /// published yet. Opt-in and allocating; a closed user's capture is empty.
     /// </summary>
-    public InputFrameCapture Capture()
+    public InputFrameSnapshot Capture()
     {
         var data = Live;
-        if (!Reads) return new InputFrameCapture(_owner, 0, 0, 0, null, true, data.Loop, data.Epoch);
+        if (!Reads) return new InputFrameSnapshot(_owner, 0, 0, 0, null, true, data.Loop, data.Epoch);
         // The actions the publication held, not the runtime's now: a tick since (a context pushed or removed, an
         // action retired) changes neither the list nor a value until this loop publishes again.
         var actions = new List<ActionSnapshot>(data.MemberCount);
         for (int i = 0; i < data.MemberCount; i++)
             if (data.MemberAt(i) is { } action) actions.Add(GetState(action));
         double time = double.IsNegativeInfinity(data.InputTime) ? 0 : data.InputTime;
-        return new InputFrameCapture(_owner, data.Tick, time, data.Delta, actions, true, data.Loop, data.Epoch);
+        return new InputFrameSnapshot(_owner, data.Tick, time, data.Delta, actions, true, data.Loop, data.Epoch);
     }
 
     // ------------------------------------------------------------------
@@ -238,7 +238,7 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
     public Godot.Collections.Dictionary get_state(Variant action) => ScriptActionReads.State(this, action);
 
     /// <summary>GDScript: an immutable copy of this loop's latest publication (<see cref="Capture"/>).</summary>
-    public InputFrameCapture capture() => Capture();
+    public InputFrameSnapshot capture() => Capture();
 
     /// <summary>GDScript: <c>Read&lt;bool&gt;</c> at the publication.</summary>
     public bool get_bool(Variant action) => ScriptActionReads.Get<bool>(this, action);

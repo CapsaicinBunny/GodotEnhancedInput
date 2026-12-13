@@ -1,31 +1,31 @@
-# Modes, settings and accessibility
+# Control schemes, settings and accessibility
 
-## Input modes
+## Control schemes
 
-An `InputMode` is a way of playing — "keyboard and mouse", "gamepad", "touch", "wheel" — with the
+An `InputControlScheme` is a way of playing — "keyboard and mouse", "gamepad", "touch", "wheel" — with the
 bindings that belong to it. Give bindings **groups** (`ActionBinding.Groups`, or
-`binding.InGroups("pad")`) and give each mode the groups it uses; a binding without groups works in
-every mode.
+`binding.InGroups("pad")`) and give each scheme the groups it uses; a binding without groups works in
+every scheme.
 
-Create Keyboard and Gamepad `InputMode` resources. Set the appropriate device kinds, the `kbm` and `pad` groups, and the devices that trigger auto-switching. Add both to the config's **Modes** list. C# can build the same resources with `InputMode.Create`.
+Create Keyboard and Gamepad `InputControlScheme` resources. Set the appropriate device kinds, the `kbm` and `pad` groups, and the devices that trigger auto-switching. Add both to the config's **Control Schemes** list. C# can build the same resources with `InputControlScheme.Create`.
 
-| `InputMode` field | Meaning |
+| `InputControlScheme` field | Meaning |
 |---|---|
-| `Groups` | binding groups evaluated in this mode |
-| `RequiredDevices`, `OptionalDevices` | device kinds the mode needs / can also use (using an optional kind keeps the mode instead of switching away) |
+| `Groups` | binding groups evaluated in this scheme |
+| `RequiredDevices`, `OptionalDevices` | device kinds the scheme needs / can also use (using an optional kind keeps the scheme instead of switching away) |
 | `RequiredRoles` | roles that must each be a separate device, e.g. `Wheel` and `Pedals`, or `FlightStick` and `Throttle` |
 | `RequiredFeatures` | capabilities some usable device must have, e.g. `MotionSensors` for gyro aiming |
 
-`user.Modes.RequiredDevicesAvailable(mode)` checks all three against the devices the player can use
-right now — connected, and its own or unowned (`user.Modes.GetUsableDevices()`); a mode whose
+`user.ControlSchemes.RequiredDevicesAvailable(scheme)` checks all three against the devices the player can use
+right now — connected, and its own or unowned (`user.ControlSchemes.GetUsableDevices()`); a scheme whose
 requirements are not met is never chosen automatically.
-| `SwitchOn` | using one of these device kinds switches to this mode |
-| `SettingDefaults` | setting values for this mode when the profile has none (e.g. a higher `sensitivity` for sticks) |
+| `SwitchOn` | using one of these device kinds switches to this scheme |
+| `SettingDefaults` | setting values for this scheme when the profile has none (e.g. a higher `sensitivity` for sticks) |
 
-With `user.Modes.AutoSwitch` (on by default) the player switches to the first mode whose `SwitchOn` lists
-the device kind just used; `ModeChanged` reports it and prompts follow. `user.Modes.Lock(mode)` keeps a mode
-the player chose in a menu; `user.Modes.Unlock()` lets devices switch again, starting from the device used
-last. With no `user.Modes.Active`, every binding is evaluated.
+With `user.ControlSchemes.AutoSwitch` (on by default) the player switches to the first scheme whose `SwitchOn` lists
+the device kind just used; `ControlSchemeChanged` reports it and prompts follow. `user.ControlSchemes.Lock(scheme)` keeps a scheme
+the player chose in a menu; `user.ControlSchemes.Unlock()` lets devices switch again, starting from the device used
+last. With no `user.ControlSchemes.Active`, every binding is evaluated.
 
 ## Player settings
 
@@ -37,17 +37,17 @@ Both examples update the same two settings and read sensitivity with a fallback 
 # [C#](#tab/csharp)
 
 ```csharp
-user.Modes.SetSetting("mouse_sensitivity", 1.4);
-user.Modes.SetFlag("invert_look_y", true);
-double sensitivity = user.Modes.GetSetting("mouse_sensitivity", 1.0);
+user.Settings.SetValue("mouse_sensitivity", 1.4);
+user.Settings.SetFlag("invert_look_y", true);
+double sensitivity = user.Settings.GetValue("mouse_sensitivity", 1.0);
 ```
 
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-user.modes.set_setting("mouse_sensitivity", 1.4)
-user.modes.set_flag("invert_look_y", true)
-var sensitivity := user.modes.get_setting("mouse_sensitivity", 1.0)
+user.settings.set_value("mouse_sensitivity", 1.4)
+user.settings.set_flag("invert_look_y", true)
+var sensitivity := user.settings.get_value("mouse_sensitivity", 1.0)
 ```
 
 ---
@@ -65,7 +65,7 @@ Built-in pieces that read settings:
 
 ## Accessibility
 
-- **Hold to toggle**: `user.Modes.SetHoldToToggle(aim, true)` turns any held action into press-on,
+- **Hold to toggle**: `user.Settings.SetHoldToToggle(aim, true)` turns any held action into press-on,
   press-off — whatever its bindings and triggers. Stored as `toggle:<action name>`.
 - **Timing**: the time scales above make taps more forgiving and holds shorter without touching
   the triggers.
@@ -75,6 +75,6 @@ Built-in pieces that read settings:
 
 Ready-made presets to apply to a profile:
 
-Apply the relevant accessibility preset to the profile. `RelaxedTiming` doubles tap windows, halves hold durations and slows repeats. `NoVibration` turns off vibration, and `HoldToToggle` selects the actions that switch to toggle behavior. These C# factories produce profile data. A settings UI can also call `user.modes.set_hold_to_toggle(action, true)` to select a single action.
+Apply the relevant accessibility preset to the profile. `RelaxedTiming` doubles tap windows, halves hold durations and slows repeats. `NoVibration` turns off vibration, and `HoldToToggle` selects the actions that switch to toggle behavior. These C# factories produce profile data. A settings UI can also call `user.settings.set_hold_to_toggle(action, true)` to select a single action.
 
 `Apply(preset, replace: true)` replaces the profile's settings instead of merging them.

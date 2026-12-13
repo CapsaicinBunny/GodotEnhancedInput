@@ -55,7 +55,7 @@ public sealed class InputUserConfigurationFeatureTests
             Assert.True(rebinding.StartCapture("jump"));
             Assert.True(rebinding.IsCapturing);
             Assert.Equal("jump", rebinding.CaptureId);
-            rebinding.CancelCapture();
+            rebinding.ForceCancelCapture();
             Assert.False(rebinding.IsCapturing);
             Assert.Equal(new[] { "jump" }, canceled);
 

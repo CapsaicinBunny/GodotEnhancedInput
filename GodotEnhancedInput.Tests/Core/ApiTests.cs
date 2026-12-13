@@ -122,17 +122,17 @@ public class ApiTests(EngineFixture fixture)
         var vehicle = EnhancedInputMappingContext.Create("vehicle").Bind(steer, "keys:d/a");
         vehicle.DefaultPriority = 50;
         vehicle.Id = "ctx.vehicle";
-        var keyboard = InputMode.Create("keyboard", DeviceKinds.KeyboardMouse, new[] { "kbm" });
-        var pad = InputMode.Create("gamepad", DeviceKinds.Joypad, new[] { "pad" });
+        var keyboard = InputControlScheme.Create("keyboard", DeviceKinds.KeyboardMouse, new[] { "kbm" });
+        var pad = InputControlScheme.Create("gamepad", DeviceKinds.Joypad, new[] { "pad" });
         var config = new EnhancedInputConfig { Name = "game" };
         config.Actions.Add(move);
         config.Actions.Add(steer);
         config.Contexts.Add(onFoot);
         config.Contexts.Add(vehicle);
         config.StartupContexts.Add(onFoot);
-        config.Modes.Add(keyboard);
-        config.Modes.Add(pad);
-        config.DefaultMode = pad;
+        config.ControlSchemes.Add(keyboard);
+        config.ControlSchemes.Add(pad);
+        config.DefaultControlScheme = pad;
         config.DefaultSettings["look_sensitivity"] = 2.5;
 
         using var rig = new Rig();

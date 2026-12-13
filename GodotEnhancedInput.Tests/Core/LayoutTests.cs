@@ -428,7 +428,7 @@ public class LayoutTests
         player.GetRebindSlot("jump_junior").Should().NotBeNull("the layout rebinds it by its own slot");
         player.GetRebindSlot("jump").Should().BeNull("so the base's rebinds stay apart");
         player.Rebind("jump_junior", InputSource.ForKey(Key.L)).Applied.Should().BeTrue();
-        player.LockMode(new InputMode { Groups = new[] { "keyboard" } });
+        player.LockMode(new InputControlScheme { Groups = new[] { "keyboard" } });
         player.IsBindingActive(jumpKey).Should().BeFalse("in the layout it belongs to the pad mode only");
 
         player.ResetLayout();

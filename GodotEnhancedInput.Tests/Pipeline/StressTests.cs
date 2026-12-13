@@ -45,7 +45,7 @@ public class StressTests
         rig.Tick();
         rig.Player.PlanCompileCount.Should().Be(before + 1);
 
-        var mode = InputMode.Create("pad", DeviceKinds.Joypad, new[] { "pad" });
+        var mode = InputControlScheme.Create("pad", DeviceKinds.Joypad, new[] { "pad" });
         rig.Player.ActiveMode = mode;
         rig.Tick();
         rig.Player.PlanCompileCount.Should().Be(before + 2, "mode change");

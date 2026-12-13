@@ -157,8 +157,8 @@ from Bluetooth to a cable — which changes its GUID, and for some Xbox pads its
 the same pad. Identical pads without serials get ids ending in `#2`, `#3`…
 
 Claims are kept by identity: a route claims a device record, connected or missing, and `user.GetOwnedDevices()`
-(the same as `user.Modes.GetOwnedDevices()`) lists what reaches a user; `user.GetUsableDevices()` adds devices shared
-with it. Which devices a user has is the route's business; `user.Modes` decides which input mode those devices put the
+(the same as `user.ControlSchemes.GetOwnedDevices()`) lists what reaches a user; `user.GetUsableDevices()` adds devices shared
+with it. Which devices a user has is the route's business; `user.ControlSchemes` decides which input mode those devices put the
 user in, and `user.Ownership` is about something else: which binding owns a structured action. A claim follows the pad, not the index: a pad that comes back returns to the user whose
 route claims it, under whatever index it gets (`PreviousIndex` shows where it was), and the user raises
 `DeviceRegained`. A pad of another model that receives a freed index never inherits the claim, and the missing pad
@@ -210,7 +210,7 @@ Each pad gets a `Family` from its name and USB vendor and product ids (`Controll
 show L1/R1, L4/L5/R4/R5 for the back buttons), `device.HardwareFeatures` (what the hardware has:
 `Rumble`, `TriggerRumble`, `AdaptiveTriggers`, `Light`, `MotionSensors`, `Touchpad`, `BackButtons`,
 `Trackpads`, `Microphone`, `ShareButton`, `HDHaptics`) and `device.Features` (what Godot can use on this
-platform now) follow from it. Modes can require features and roles (`InputMode.RequiredFeatures`,
+platform now) follow from it. Control schemes can require features and roles (`InputControlScheme.RequiredFeatures`,
 `RequiredRoles` — e.g. a wheel **and** pedals as separate devices).
 
 ### Mappings for one kind of controller
@@ -361,7 +361,7 @@ if user.read(aim)["valid"]:
 ### Haptics and lights
 
 Use the same user's haptics object. Every command has two forms: without a device it reaches all of the user's
-devices; with the `InputDeviceInfo` the routing API gives you, only that device (it follows a pad that comes back under
+devices; with the `InputDeviceInfo` the routing API gives you, passed first, only that device (it follows a pad that comes back under
 another index, and skips a disconnected one, one the user may not use, or another host's). In GDScript the device form
 is the method's `_on` variant, and a `null` device there is an error, so a failed lookup never reaches every device.
 The handheld pulse uses the platform's default amplitude.
@@ -370,7 +370,7 @@ The handheld pulse uses the platform's default amplitude.
 
 ```csharp
 user.Haptics.Rumble(0.3f, 0.8f, 0.25f);           // every device of the user's
-user.Haptics.Rumble(0.3f, 0.8f, 0.25f, device);   // one InputDeviceInfo of the user's
+user.Haptics.Rumble(device, 0.3f, 0.8f, 0.25f);   // one InputDeviceInfo of the user's
 var engine = user.Haptics.Play(engineEffect, loop: true);
 engine.Strength = revs;                           // adjust or stop this instance alone
 engine.Stop();
@@ -396,7 +396,7 @@ A `HapticEffect` resource describes a pattern: `Weak` and `Strong` motor strengt
 whether it also buzzes the handheld device. Presets: `Tap`, `Click`, `Bump`, `Thud`, `Heartbeat`,
 `Explosion`, `Engine`, `Constant`. Effects play per device and end on their own; several on one device
 mix per motor by their `Blend` — `Max` (default: the strongest wins), `Add`, or `Override`
-(silences lower `Priority` effects while it plays). `Play(effect, device)` targets one device;
+(silences lower `Priority` effects while it plays). `Play(device, effect)` targets one device;
 effects only ever reach devices the user owns or may use. Each play returns a `HapticHandle`, one playing instance in
 C# and GDScript alike: two systems playing the same effect stop or adjust their own (`StopEffect(effect)` stops every
 instance). `scope.PlayHaptic(effect, loop: true)` stops the effect when the scope ends, so a looping effect never
@@ -419,7 +419,7 @@ Durations are finite: `Rumble(weak, strong, seconds)` with a NaN or infinite `se
 and null). An effect plays until stopped only through `Loop` (or a `Duration` of 0).
 
 Everything scales by the player's `vibration_strength` setting, running effects included (0 turns
-haptics off; see [modes and accessibility](modes-and-accessibility.md)). Backends receive rumble for
+haptics off; see [control schemes and accessibility](modes-and-accessibility.md)). Backends receive rumble for
 their devices. Swap `user.Haptics.Output` for a test double or another output.
 
 Haptics follow ownership: an effect aimed at a device stops when the device goes to another player,
@@ -443,3 +443,20 @@ For wheels: `user.Haptics.SetForceFeedback(new ForceFeedback { Spring = 0.5f, Da
 each physics step (or `ForceFeedback.Centering()`, `ForceFeedback.None` to release). It reaches the
 player's backend devices (`InputBackend.SetForceFeedback`) and pads whose `user.Haptics.Output` implements
 `IForceFeedbackOutput`, scaled by the `force_feedback_strength` setting.
+
+### What a command's result means
+
+Every output command answers the same question: did the command go to at least one output that reports the
+capability? It never says that the hardware applied it, because no platform confirms that.
+
+| Command | `true` (or a handle) when | `false` (or null) when |
+|---|---|---|
+| `Play`, `Rumble` | always a handle without a device (the effect reaches devices as the user gets them); with one, a handle when it is a connected pad or backend device of the user's | the device form only: the device cannot be reached |
+| `SetLight` | at least one pad that reports a light got the color | none of the user's pads reports a light, or there is no output |
+| `SetTriggerResistance` | at least one pad with adaptive triggers got it, through an `IAdaptiveTriggerOutput` | no such pad, or the output does not implement it |
+| `SetForceFeedback` | at least one backend device or `IForceFeedbackOutput` pad got it | no device of the user's takes force feedback |
+| `VibrateHandheld` | the user has the touchscreen and the vibration strength is above 0 | it has no touchscreen, vibration is off, or there is no output |
+
+The device form is false as well for a device that is disconnected, owned by another user or another host's. In
+GDScript the results are the same bools; a `null` device on an `_on` form is an error.
+

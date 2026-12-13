@@ -59,9 +59,22 @@ public sealed class PublicApiTests
     public void EveryPublicType_IsInOneTier_AndEditorAndDemoAreNotSupported()
     {
         var assembly = typeof(EnhancedInput).Assembly;
-        var all = Describe(assembly);
-        var split = string.Concat(Enum.GetValues<ApiTier>().Select(t => Describe(assembly, t)));
-        Assert.Equal(Blocks(all).Keys.Order(StringComparer.Ordinal), Blocks(split).Keys.Order(StringComparer.Ordinal));
+        var all = Blocks(Describe(assembly));
+        // A type's members spread over the tiers' listings (a member can be in another tier than its type) and add up
+        // to the whole type: every member in exactly one listing, the type itself in its own tier's.
+        var split = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var owned = new List<string>();
+        foreach (var t in Enum.GetValues<ApiTier>())
+            foreach (var (header, lines) in Blocks(Describe(assembly, t)))
+            {
+                string type = header.EndsWith(MembersOnly, StringComparison.Ordinal) ? header[..^MembersOnly.Length] : header;
+                if (type == header) owned.Add(type);
+                if (!split.TryGetValue(type, out var into)) split[type] = into = new List<string>();
+                into.AddRange(lines);
+            }
+        Assert.Equal(all.Keys.Order(StringComparer.Ordinal), owned.Order(StringComparer.Ordinal));
+        foreach (var (type, lines) in all)
+            Assert.Equal(lines.Order(StringComparer.Ordinal), split[type].Order(StringComparer.Ordinal));
         foreach (var type in assembly.GetTypes().Where(IsVisible))
         {
             var tier = ApiTiers.Of(type);
@@ -76,6 +89,18 @@ public sealed class PublicApiTests
         Assert.Equal(ApiTier.Extension, ApiTiers.Of(typeof(InputTrigger)));
         Assert.Equal(ApiTier.Tooling, ApiTiers.Of(typeof(BindingValidator)));
         Assert.Equal(ApiTier.Unsupported, ApiTiers.Of(typeof(GodotEnhancedInput.Demo.DemoInput)));
+        Assert.Equal(ApiTier.Tooling, ApiTiers.Of(typeof(InputSequence).GetMethod(nameof(InputSequence.LayOut))));
+        Assert.Equal(ApiTier.Gameplay, ApiTiers.Of(typeof(InputSequence).GetProperty(nameof(InputSequence.Nodes))));
+    }
+
+    // A public type nobody classified is not a promise by accident: it is Unsupported, and this fails until a list in
+    // Runtime/ApiTier.cs or Runtime/ApiTier.Gameplay.cs names it (or its script lives in the editor or the demo).
+    [Fact]
+    public void EveryPublicType_IsClassifiedExplicitly()
+    {
+        var unclassified = typeof(EnhancedInput).Assembly.GetTypes().Where(IsVisible).Where(t => !t.IsNested && !ApiTiers.IsClassified(t))
+            .Select(t => t.FullName).Order(StringComparer.Ordinal).ToList();
+        Assert.True(unclassified.Count == 0, "Public types in no API tier (name each in Runtime/ApiTier.cs or ApiTier.Gameplay.cs): " + string.Join(", ", unclassified));
     }
 
     // Each type's member lines compared with the same type's: a line removed from one type is a change even when
@@ -146,26 +171,34 @@ public sealed class PublicApiTests
 
     public static string Describe(Assembly assembly) => Describe(assembly, null);
 
-    /// <summary>The listing of one tier's types (all of them for null).</summary>
+    /// <summary>The suffix of a type's header in a tier's listing that holds some of its members but not the type.</summary>
+    public const string MembersOnly = "  // members only";
+
+    /// <summary>
+    /// The listing of one tier's types and members (all of them for null). A member marked for another tier than its
+    /// type's is listed in that tier, under its type's header with <see cref="MembersOnly"/>.
+    /// </summary>
     public static string Describe(Assembly assembly, ApiTier? tier)
     {
         var text = new StringBuilder();
-        foreach (var type in assembly.GetTypes().Where(IsVisible).Where(t => tier == null || ApiTiers.Of(t) == tier)
-                     .OrderBy(t => t.FullName, StringComparer.Ordinal))
+        foreach (var type in assembly.GetTypes().Where(IsVisible).OrderBy(t => t.FullName, StringComparer.Ordinal))
         {
-            text.Append(TypeHeader(type)).Append('\n');
+            bool own = tier == null || ApiTiers.Of(type) == tier;
             var lines = new List<string>();
             if (type.IsEnum)
             {
-                foreach (var name in Enum.GetNames(type))
-                    lines.Add($"  {name} = {Literal(Convert.ChangeType(Enum.Parse(type, name), Enum.GetUnderlyingType(type)))}");
+                if (own)
+                    foreach (var name in Enum.GetNames(type))
+                        lines.Add($"  {name} = {Literal(Convert.ChangeType(Enum.Parse(type, name), Enum.GetUnderlyingType(type)))}");
             }
             else
             {
                 foreach (var member in type.GetMembers(Declared))
-                    if (Line(type, member) is { } line) lines.Add("  " + line);
+                    if ((tier == null || ApiTiers.Of(member) == tier) && Line(type, member) is { } line) lines.Add("  " + line);
                 lines.Sort(StringComparer.Ordinal);
             }
+            if (!own && lines.Count == 0) continue;
+            text.Append(TypeHeader(type)).Append(own ? "" : MembersOnly).Append('\n');
             foreach (var line in lines) text.Append(line).Append('\n');
         }
         return text.ToString();

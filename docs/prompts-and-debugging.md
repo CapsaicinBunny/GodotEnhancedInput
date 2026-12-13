@@ -90,7 +90,7 @@ An `InputSource` edited in place changes what the binding reads, too: call `user
 raises `Changed`.
 
 The narrower signals stay: `InputDeviceChanged` for the device itself, `Rebinding.BindingsChanged` to save a
-profile, `Layouts.LayoutChanged` and `Modes.ModeChanged` for the settings they show.
+profile, `Layouts.LayoutChanged` and `ControlSchemes.ControlSchemeChanged` for the settings they show.
 
 ### Last used device
 

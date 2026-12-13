@@ -124,17 +124,17 @@ public sealed class ApiStabilizationTests
             var owner = host.CreateUser(InputRoute.ForDevices(glove));
             var other = host.CreateUser(InputRoute.Manual());
 
-            Assert.Null(other.Haptics.Play(HapticEffect.Constant(1f, 1f, 1f), glove));
-            Assert.Null(other.Haptics.Rumble(1f, 1f, 1f, glove));
+            Assert.Null(other.Haptics.Play(glove, HapticEffect.Constant(1f, 1f, 1f)));
+            Assert.Null(other.Haptics.Rumble(glove, 1f, 1f, 1f));
             Assert.False(other.Haptics.StopRumble(glove));
             host.Tick(Rig.Dt);
             Assert.Empty(backend.Calls);
 
-            Assert.NotNull(owner.Haptics.Rumble(1f, 1f, 1f, glove));
+            Assert.NotNull(owner.Haptics.Rumble(glove, 1f, 1f, 1f));
             host.Tick(Rig.Dt);
             Assert.Contains(backend.Calls, c => c.StartsWith("rumble"));
             Assert.True(owner.Haptics.StopRumble(glove));
-            Assert.False(owner.Haptics.SetLight(Colors.Red, glove), "a backend device takes no pad light");
+            Assert.False(owner.Haptics.SetLight(glove, Colors.Red), "a backend device takes no pad light");
         }
         finally { host.Free(); }
     }

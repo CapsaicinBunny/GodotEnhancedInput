@@ -309,7 +309,7 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
             var scope = user.CreateScope(owner);
             var looping = scope.PlayHaptic(HapticEffect.Constant(0.5f, 0.5f, 1f), 0.7f, loop: true);
             var shortOne = scope.PlayHaptic(HapticEffect.Constant(0.5f, 0.5f, 0.1f));
-            var onPad = scope.PlayHaptic(HapticEffect.Constant(0.5f, 0.5f, 1f), host.GetJoypadDevice(0), loop: true);
+            var onPad = scope.PlayHaptic(host.GetJoypadDevice(0), HapticEffect.Constant(0.5f, 0.5f, 1f), loop: true);
             looping.Loop.Should().BeTrue();
             looping.Strength.Should().Be(0.7f);
             onPad.Device.Should().BeSameAs(host.GetJoypadDevice(0));
@@ -345,12 +345,12 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
         {
             host.NotifyJoypadConnection(1, true, "guid-1", "serial-1", "DualSense Wireless Controller");
             var scope = user.CreateScope();
-            scope.PlayHaptic(HapticEffect.Click(), host.GetJoypadDevice(1)).Should().BeNull("not the user's pad");
+            scope.PlayHaptic(host.GetJoypadDevice(1), HapticEffect.Click()).Should().BeNull("not the user's pad");
             scope.Release();
 
             using var rig = new Rig();
             var playerScope = rig.Player.CreateScope();
-            Assert.Throws<InvalidOperationException>(() => playerScope.PlayHaptic(HapticEffect.Click(), host.GetJoypadDevice(0)));
+            Assert.Throws<InvalidOperationException>(() => playerScope.PlayHaptic(host.GetJoypadDevice(0), HapticEffect.Click()));
         }
         finally { host.Free(); }
     }
@@ -432,7 +432,7 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
 
             var process = user.Process.Capture();
             var physics = user.Physics.Capture();
-            var latest = user.CaptureFrame();
+            var latest = user.CaptureTick();
             (process.Loop, process.Epoch, process.Tick, process.InputTime).Should().Be((InputLoop.Process, 1UL, 1UL, 0.25));
             process.GetState(jump).IsInputDown.Should().BeTrue("the process loop was published after the press");
             (physics.Loop, physics.Epoch, physics.Tick, physics.InputTime).Should().Be((InputLoop.Physics, 1UL, 2UL, 0.5));
@@ -582,7 +582,9 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
         ApiTiers.Of(typeof(GodotEnhancedInput.Demo.Demo)).Should().Be(ApiTier.Unsupported);
         ApiTiers.Of(typeof(ReentryGuard<BranchModifier>)).Should().Be(ApiTiers.Of(typeof(ReentryGuard<>)), "a constructed generic is its definition's");
         ApiTiers.Of(typeof(HoldTrigger)).Should().Be(ApiTier.Gameplay, "a built-in stage is not the extension contract");
-        ApiTiers.Of(typeof(CodeTrigger)).Should().Be(ApiTier.Gameplay, "a type outside the lists and the editor or demo");
-        ApiTiers.Of(typeof(string)).Should().Be(ApiTier.Gameplay);
+        ApiTiers.Of(typeof(CodeTrigger)).Should().Be(ApiTier.Unsupported, "a type in no list carries no promise until it is classified");
+        ApiTiers.IsClassified(typeof(CodeTrigger)).Should().BeFalse();
+        ApiTiers.IsClassified(typeof(HoldTrigger)).Should().BeTrue();
+        ApiTiers.Of(typeof(string)).Should().Be(ApiTier.Unsupported);
     }
 }

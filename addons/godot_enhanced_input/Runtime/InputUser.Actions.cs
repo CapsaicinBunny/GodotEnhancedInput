@@ -136,20 +136,20 @@ public sealed partial class InputUser
 
     /// <summary>
     /// An immutable copy of the whole frame, as of the latest completed tick: the tick, the input time and every
-    /// action's state (see <see cref="InputFrameCapture"/>). Opt-in and allocating, for rollback checks, desync reports
+    /// action's state (see <see cref="InputFrameSnapshot"/>). Opt-in and allocating, for rollback checks, desync reports
     /// and tests; a closed user's capture is empty.
     /// </summary>
     /// <exception cref="InvalidOperationException">Called from a callback during one of the user's ticks, when the
     /// frame is only partly evaluated.</exception>
-    public InputFrameCapture CaptureFrame()
+    public InputFrameSnapshot CaptureTick()
     {
         var state = Live;
         var runtime = state?.Runtime;
         if (runtime != null && runtime.IsBusy)
             throw new InvalidOperationException("A frame is captured between ticks: this tick is still being evaluated. Capture it after the tick returns.");
         return runtime == null
-            ? new InputFrameCapture(state, 0, 0, 0, null)
-            : new InputFrameCapture(state, runtime.TickCount, runtime.InputTime, runtime.LastDelta, runtime.AllSnapshots());
+            ? new InputFrameSnapshot(state, 0, 0, 0, null)
+            : new InputFrameSnapshot(state, runtime.TickCount, runtime.InputTime, runtime.LastDelta, runtime.AllSnapshots());
     }
 
     /// <summary>The process loop's view: what happened between two rendered frames (api-proposal.md §2.5).</summary>
@@ -252,7 +252,7 @@ public sealed partial class InputUser
     /// Ends every subscription to one action, whoever made it. A forceful operation: to end only your own callbacks, release
     /// their <see cref="ActionSubscription"/> or the <see cref="InputScope"/> that keeps them.
     /// </summary>
-    public void UnbindAll(EnhancedInputAction action)
+    public void ForceUnbindAll(EnhancedInputAction action)
     {
         ArgumentNullException.ThrowIfNull(action);
         Changing().UnbindAll(action);
@@ -302,40 +302,41 @@ public sealed partial class InputUser
     /// <inheritdoc cref="Inject(EnhancedInputAction, ActionValue)"/>
     public void Inject(EnhancedInputAction action, Quaternion value) => Injecting(action).InjectInput(action, value);
 
+    // The shared continuous slot: one per action, which StopInjecting ends for everyone. Internal since alpha 6: replays and
+    // tests use it; games own their continuous input through BeginInjection handles.
     /// <summary>Feeds a value to an action on every tick until <see cref="StopInjecting"/>.</summary>
-    public void StartInjecting(EnhancedInputAction action, ActionValue value) => Injecting(action).StartInjecting(action, value);
+    internal void StartInjecting(EnhancedInputAction action, ActionValue value) => Injecting(action).StartInjecting(action, value);
 
     /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
-    public void StartInjecting(EnhancedInputAction action, bool value) => Injecting(action).StartInjecting(action, Lanes.Of(value));
+    internal void StartInjecting(EnhancedInputAction action, bool value) => Injecting(action).StartInjecting(action, Lanes.Of(value));
 
     /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
-    public void StartInjecting(EnhancedInputAction action, float value) => Injecting(action).StartInjecting(action, Lanes.Of(value));
+    internal void StartInjecting(EnhancedInputAction action, float value) => Injecting(action).StartInjecting(action, Lanes.Of(value));
 
     /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
-    public void StartInjecting(EnhancedInputAction action, Vector2 value) => Injecting(action).StartInjecting(action, Lanes.Of(value));
+    internal void StartInjecting(EnhancedInputAction action, Vector2 value) => Injecting(action).StartInjecting(action, Lanes.Of(value));
 
     /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
-    public void StartInjecting(EnhancedInputAction action, Vector3 value) => Injecting(action).StartInjecting(action, value);
+    internal void StartInjecting(EnhancedInputAction action, Vector3 value) => Injecting(action).StartInjecting(action, value);
 
     /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
-    public void StartInjecting(EnhancedInputAction action, Vector4 value) => Injecting(action).StartInjecting(action, value);
+    internal void StartInjecting(EnhancedInputAction action, Vector4 value) => Injecting(action).StartInjecting(action, value);
 
     /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
-    public void StartInjecting(EnhancedInputAction action, Quaternion value) => Injecting(action).StartInjecting(action, value);
+    internal void StartInjecting(EnhancedInputAction action, Quaternion value) => Injecting(action).StartInjecting(action, value);
 
     /// <summary>
     /// Stops the continuous injection <see cref="StartInjecting(EnhancedInputAction, ActionValue)"/> started. Handles
     /// (<see cref="BeginInjection(EnhancedInputAction, ActionValue)"/>) go on injecting. A press that started this tick is
     /// still seen once.
     /// </summary>
-    public void StopInjecting(EnhancedInputAction action) => Injecting(action).StopInjecting(action);
+    internal void StopInjecting(EnhancedInputAction action) => Injecting(action).StopInjecting(action);
 
     /// <summary>
     /// Starts a continuous injection that the returned handle owns: the action gets <paramref name="value"/> on every
     /// tick until the handle is released or canceled, and <see cref="InjectionHandle.Update(ActionValue)"/> changes it.
-    /// Unlike <see cref="StartInjecting(EnhancedInputAction, ActionValue)"/>, which one call to <see cref="StopInjecting"/>
-    /// ends for everyone, each handle is its own contributor: several systems can feed one action without ending each
-    /// other's input. While a replay plays, the handle comes back inactive (live input is ignored).
+    /// Each handle is its own contributor: several systems can feed one action, and one ending leaves the others' input
+    /// alone. While a replay plays, the handle comes back inactive (live input is ignored).
     /// </summary>
     public InjectionHandle BeginInjection(EnhancedInputAction action, ActionValue value) => Injecting(action).BeginInjection(action, value);
 

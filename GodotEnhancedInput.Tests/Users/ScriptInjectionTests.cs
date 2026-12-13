@@ -63,7 +63,8 @@ public sealed class ScriptInjectionTests
         var (host, user) = Host(hand, touch);
         try
         {
-            Assert.True(user.Call("start_injecting", hand, new Godot.Collections.Dictionary { ["position"] = new Vector3(0, 1, 0), ["timestamp"] = 2.5 }).AsBool());
+            var held = user.Call("begin_injection", hand, new Godot.Collections.Dictionary { ["position"] = new Vector3(0, 1, 0), ["timestamp"] = 2.5 }).As<InjectionHandle>();
+            Assert.True(held.IsActive);
             Assert.True(user.Call("inject", touch, new Godot.Collections.Dictionary { ["position"] = new Vector2(5, 5), ["phase"] = "Began" }).AsBool());
             host.Tick(Rig.Dt);
             var pose = user.Read<InputPose>(hand);
@@ -73,7 +74,7 @@ public sealed class ScriptInjectionTests
             Assert.Equal(2.5, user.Read(hand).Sample.TimestampSeconds, 6);
             Assert.True(user.Read<TouchContact>(touch).IsDown);
 
-            Assert.True(user.Call("start_injecting", hand, new Godot.Collections.Dictionary { ["present"] = false }).AsBool());
+            Assert.True(held.Call("update", new Godot.Collections.Dictionary { ["present"] = false }).AsBool());
             host.Tick(Rig.Dt);
             Assert.False(user.Read(hand).IsPresent);
         }

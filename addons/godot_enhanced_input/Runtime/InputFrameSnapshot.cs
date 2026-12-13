@@ -6,7 +6,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// An immutable copy of every action state a user holds: its tick, input time and delta, and an
-/// <see cref="ActionSnapshot"/> per action. <see cref="InputUser.CaptureFrame"/> captures the latest completed tick, with
+/// <see cref="ActionSnapshot"/> per action. <see cref="InputUser.CaptureTick"/> captures the latest completed tick, with
 /// that tick's counts and event log; <see cref="InputFrame.Capture"/> captures one loop's latest publication, with the
 /// counts and events since the publication before it, exactly as that frame reads (<see cref="IsPublication"/>).
 /// Opt-in, and it allocates: for rollback checks, desync reports, debugging and tests. The ordinary reads
@@ -17,23 +17,23 @@ namespace GodotEnhancedInput;
 /// compares or replays input (<see cref="InputRecording"/>) to reach the same actions again.
 /// </remarks>
 [GlobalClass]
-public sealed partial class InputFrameCapture : RefCounted
+public sealed partial class InputFrameSnapshot : RefCounted
 {
     private readonly UserState _owner;
     private readonly List<ActionSnapshot> _actions;
     private readonly System.Collections.ObjectModel.ReadOnlyCollection<ActionSnapshot> _actionsView;
 
     /// <summary>For Godot only: an empty capture.</summary>
-    public InputFrameCapture()
+    public InputFrameSnapshot()
     {
         _actions = new List<ActionSnapshot>();
         _actionsView = _actions.AsReadOnly();
     }
 
-    internal InputFrameCapture(UserState owner, ulong tick, double inputTime, double delta, List<ActionSnapshot> actions)
+    internal InputFrameSnapshot(UserState owner, ulong tick, double inputTime, double delta, List<ActionSnapshot> actions)
         : this(owner, tick, inputTime, delta, actions, false, InputLoop.Process, 0) { }
 
-    internal InputFrameCapture(UserState owner, ulong tick, double inputTime, double delta, List<ActionSnapshot> actions,
+    internal InputFrameSnapshot(UserState owner, ulong tick, double inputTime, double delta, List<ActionSnapshot> actions,
         bool publication, InputLoop loop, ulong epoch)
     {
         _owner = owner;
@@ -52,7 +52,7 @@ public sealed partial class InputFrameCapture : RefCounted
 
     /// <summary>
     /// True when this is a loop's publication (<see cref="InputFrame.Capture"/>): what <see cref="Loop"/>'s frame read,
-    /// events since the publication before it. False when it is the latest tick (<see cref="InputUser.CaptureFrame"/>).
+    /// events since the publication before it. False when it is the latest tick (<see cref="InputUser.CaptureTick"/>).
     /// </summary>
     public bool IsPublication { get; }
 
@@ -97,8 +97,8 @@ public sealed partial class InputFrameCapture : RefCounted
 
     /// <inheritdoc/>
     public override string ToString() => IsPublication
-        ? $"InputFrameCapture({Loop} publication {Epoch}, tick {Tick}, {_actions.Count} actions)"
-        : $"InputFrameCapture(tick {Tick}, {_actions.Count} actions)";
+        ? $"InputFrameSnapshot({Loop} publication {Epoch}, tick {Tick}, {_actions.Count} actions)"
+        : $"InputFrameSnapshot(tick {Tick}, {_actions.Count} actions)";
 
     // ------------------------------------------------------------------
     //  GDScript

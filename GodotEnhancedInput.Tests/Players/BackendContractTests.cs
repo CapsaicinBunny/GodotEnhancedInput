@@ -45,6 +45,12 @@ public sealed class BackendContractTests
 
         public void Write(float value, ulong timestampUsec = 0) => SetControl("pedal", 0, "press", value, timestampUsec);
         public void Later(Action write) => Post(write);
+        public bool TryLater(Action write) => Post(write);
+        public bool Latest(object key, Action write) => PostLatest(key, write);
+        public BackendAttachment Current => Attachment;
+        public long Refused => RefusedPosts;
+        public int Limit = 65_536;
+        protected override int MaxPendingPosts => Limit;
         public int Waiting => PendingPosts;
         public void Declare(ControllerFeatures features) => SetDeviceFeatures("pedal", 0, features);
         public void Unplug() => RemoveDevice("pedal", 0);
@@ -279,6 +285,58 @@ public sealed class BackendContractTests
         s.Backend.Later(() => ran.Add(2));
         s.Host.Tick(Rig.Dt);
         ran.Should().Equal(1, 2);
+    }
+
+    [Fact]
+    public void AnAttachment_ThatEnded_RefusesPosts_EvenAfterTheBackendIsAddedAgain()
+    {
+        using var s = new Setup();
+        var first = s.Backend.Current;
+        first.Should().NotBeNull();
+        first.IsActive.Should().BeTrue();
+        s.Host.RemoveBackend(s.Backend);
+        first.IsActive.Should().BeFalse();
+        first.Token.IsCancellationRequested.Should().BeTrue("a thread watching its token stops");
+        s.Backend.Current.Should().BeNull();
+        s.Backend.TryLater(() => { }).Should().BeFalse("not attached");
+
+        s.Host.AddBackend(s.Backend);
+        int ran = 0;
+        first.Post(() => ran += 100).Should().BeFalse("an old thread's post never reaches the new attachment");
+        s.Backend.Current.Post(() => ran++).Should().BeTrue();
+        s.Host.Tick(Rig.Dt);
+        ran.Should().Be(1);
+    }
+
+    [Fact]
+    public void PostLatest_ReplacesAWaitingReading_InItsPlace_AndButtonsKeepEveryPost()
+    {
+        using var s = new Setup();
+        var order = new List<string>();
+        s.Backend.Latest("stick", () => order.Add("stick 1")).Should().BeTrue();
+        s.Backend.Later(() => order.Add("button down"));
+        s.Backend.Latest("stick", () => order.Add("stick 2")).Should().BeTrue();
+        s.Backend.Later(() => order.Add("button up"));
+        s.Backend.Waiting.Should().Be(3, "the second stick reading replaced the first");
+        s.Host.Tick(Rig.Dt);
+        order.Should().Equal("stick 2", "button down", "button up");
+        s.Backend.Latest("stick", () => order.Add("stick 3")).Should().BeTrue("a new poll starts a new wait");
+        s.Host.Tick(Rig.Dt);
+        order.Should().EndWith("stick 3");
+    }
+
+    [Fact]
+    public void ABacklogPastTheLimit_IsRefused_AndCounted()
+    {
+        using var s = new Setup();
+        s.Backend.Limit = 3;
+        int ran = 0;
+        for (int i = 0; i < 5; i++) s.Backend.TryLater(() => ran++).Should().Be(i < 3);
+        s.Backend.Refused.Should().Be(2);
+        s.Backend.Latest("stick", () => ran++).Should().BeFalse("a new key needs room too");
+        s.Host.Tick(Rig.Dt);
+        ran.Should().Be(3);
+        s.Backend.TryLater(() => ran++).Should().BeTrue("room again after the poll");
     }
 
     [Fact]

@@ -12,8 +12,8 @@ public enum BranchCondition
     ActionOption,
     /// <summary>Whether the player's setting <see cref="BranchModifier.Setting"/> is on (not zero).</summary>
     Setting,
-    /// <summary>Whether the player's active input mode is <see cref="BranchModifier.InputMode"/> (its id).</summary>
-    InputMode,
+    /// <summary>Whether the player's active control scheme is <see cref="BranchModifier.ControlScheme"/> (its id).</summary>
+    ControlScheme,
     /// <summary>
     /// Which option <see cref="BranchModifier.Action"/> (an Enum action) has: the <see cref="BranchModifier.Cases"/> entry for
     /// it runs, <see cref="BranchModifier.Else"/> when none is for it — a switch over a fire mode, a vehicle gear, a stance.
@@ -81,8 +81,8 @@ public partial class BranchModifier : InputModifier
     /// </summary>
     [Export] public string Setting { get; set; } = string.Empty;
 
-    /// <summary>The input mode id that must be active (InputMode): "gamepad", "keyboard_mouse"…</summary>
-    [Export] public string InputMode { get; set; } = string.Empty;
+    /// <summary>The control scheme id that must be active (ControlScheme): "gamepad", "keyboard_mouse"…</summary>
+    [Export] public string ControlScheme { get; set; } = string.Empty;
 
     /// <summary>The condition that must hold (Condition): any <see cref="InputCondition"/>, combined freely.</summary>
     [Help("With Condition set to Condition: the condition that runs Then (else Else).")]
@@ -175,6 +175,7 @@ public partial class BranchModifier : InputModifier
     /// identity, so a modifier reused by two chains is not a cycle. Such a branch passes its value through when it meets
     /// itself, and the validator reports it (<c>modifier-cycle</c>).
     /// </summary>
+    [ApiTier(ApiTier.Tooling)]
     public static System.Collections.Generic.List<InputModifier> FindCycle(InputModifier modifier) => ResourceGraph.FindCycle(modifier, Inner);
 
     /// <summary>Whether putting <paramref name="child"/> into one of <paramref name="parent"/>'s chains would make a cycle.</summary>
@@ -214,7 +215,7 @@ public partial class BranchModifier : InputModifier
             BranchCondition.ActionTriggered => Action != null && player.IsTriggered(Action),
             BranchCondition.ActionOption => Action != null && player.ReadOptionId(Action) == Option,
             BranchCondition.Setting => !string.IsNullOrEmpty(Setting) && player.GetSetting(Setting, 0) != 0,
-            BranchCondition.InputMode => player.ActiveMode is { } mode && mode.Id == InputMode,
+            BranchCondition.ControlScheme => player.ActiveMode is { } mode && mode.Id == ControlScheme,
             BranchCondition.Condition => When != null && When.Evaluate(new ConditionContext(player)),
             _ => CaseIndex(player) >= 0,
         };
@@ -302,6 +303,18 @@ public partial class BranchModifier : InputModifier
         return value;
     }
 
+    // A modifier saved before 1.0.0-alpha.6 names the scheme "InputMode": it loads into ControlScheme.
+    /// <inheritdoc/>
+    public override bool _Set(StringName property, Variant value)
+    {
+        if (property == "InputMode" && value.VariantType == Variant.Type.String)
+        {
+            ControlScheme = value.AsString();
+            return true;
+        }
+        return base._Set(property, value);
+    }
+
     /// <inheritdoc/>
     public override void _ValidateProperty(Godot.Collections.Dictionary property)
     {
@@ -313,7 +326,7 @@ public partial class BranchModifier : InputModifier
             nameof(Action) => UsesAction,
             nameof(Option) => !blend && _condition == BranchCondition.ActionOption,
             nameof(Setting) => blend ? _weightFrom == BranchWeight.Setting : _condition == BranchCondition.Setting,
-            nameof(InputMode) => !blend && _condition == BranchCondition.InputMode,
+            nameof(ControlScheme) => !blend && _condition == BranchCondition.ControlScheme,
             nameof(When) => !blend && _condition == BranchCondition.Condition,
             nameof(WeightFrom) => blend,
             nameof(Weight) => blend && _weightFrom == BranchWeight.Fixed,

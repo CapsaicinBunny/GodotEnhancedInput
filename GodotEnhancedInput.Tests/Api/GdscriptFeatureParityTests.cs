@@ -94,44 +94,45 @@ public sealed class GdscriptFeatureParityTests
             return out
 
         func modes(user) -> Dictionary:
-            var m = user.modes
+            var m = user.control_schemes
+            var s = user.settings
             var out := {}
             out["required_null"] = m.required_devices_available(null)
-            out["remove_none"] = m.remove_setting("sensitivity")
-            out["set"] = m.set_setting("sensitivity", 2.5)
-            out["read"] = m.get_setting("sensitivity", 0.0)
-            out["remove_it"] = m.remove_setting("sensitivity")
-            out["set_empty"] = m.set_setting("", 1.0)
-            out["flag_empty"] = m.set_flag("", true)
-            out["remove_empty"] = m.remove_setting("")
-            out["toggle_unknown"] = m.set_hold_to_toggle("no_such_action", true)
+            out["remove_none"] = s.remove("sensitivity")
+            out["set"] = s.set_value("sensitivity", 2.5)
+            out["read"] = s.get_value("sensitivity", 0.0)
+            out["remove_it"] = s.remove("sensitivity")
+            out["set_empty"] = s.set_value("", 1.0)
+            out["flag_empty"] = s.set_flag("", true)
+            out["remove_empty"] = s.remove("")
+            out["toggle_unknown"] = s.set_hold_to_toggle("no_such_action", true)
             return out
 
         func capture_with_lambda(user, id) -> bool:
             var seen := []
-            var started: bool = user.rebinding.start_capture(id, {"wait_for_release": false, "filter": func(source) -> bool:
+            var started: bool = user.rebinding.begin_capture(id, {"wait_for_release": false, "filter": func(source) -> bool:
                 seen.append(source)
                 filtered = seen.size()
-                return source.Key != KEY_L}, -1)
+                return source.Key != KEY_L}, -1) != null
             return started
 
         func capture(user, id) -> Dictionary:
             var r = user.rebinding
             var out := {}
-            out["unknown_key"] = r.start_capture(id, {"keybaord": false}, -1)
-            out["wrong_type"] = r.start_capture(id, {"keyboard": "yes"}, -1)
-            out["bad_key_match"] = r.start_capture(id, {"key_match": 9}, -1)
-            out["bad_policy"] = r.start_capture(id, {"conflict_policy": 9}, -1)
-            out["bad_codes"] = r.start_capture(id, {"cancel_keys": ["Q"]}, -1)
-            out["not_a_dictionary"] = r.start_capture(id, 5, -1)
+            out["unknown_key"] = r.begin_capture(id, {"keybaord": false}, -1) != null
+            out["wrong_type"] = r.begin_capture(id, {"keyboard": "yes"}, -1) != null
+            out["bad_key_match"] = r.begin_capture(id, {"key_match": 9}, -1) != null
+            out["bad_policy"] = r.begin_capture(id, {"conflict_policy": 9}, -1) != null
+            out["bad_codes"] = r.begin_capture(id, {"cancel_keys": ["Q"]}, -1) != null
+            out["not_a_dictionary"] = r.begin_capture(id, 5, -1) != null
             out["capturing_after_bad"] = r.is_capturing()
-            out["unknown_slot"] = r.start_capture("no_such_slot", null, -1)
-            out["started"] = r.start_capture(id, {
+            out["unknown_slot"] = r.begin_capture("no_such_slot", null, -1) != null
+            out["started"] = r.begin_capture(id, {
                 "keyboard": true, "mouse": false, "joypad": false, "any_joypad": true, "wait_for_release": false,
                 "allow_chords": false, "axis_threshold": 0.4, "timeout_seconds": 0, "key_match": 0, "conflict_policy": 0,
                 "conflict_scope": 0, "cancel_keys": [KEY_Q], "cancel_joy_buttons": [JOY_BUTTON_B], "excluded_keys": [KEY_TAB],
                 "excluded_joy_buttons": [], "filter": refuse,
-            }, -1)
+            }, -1) != null
             out["capturing"] = r.is_capturing()
             out["capture_id"] = r.get_capture_id()
             return out
@@ -180,16 +181,16 @@ public sealed class GdscriptFeatureParityTests
                 user.layouts.set_layout("alt"), user.layouts.use_base(),
                 user.prompts.refresh(), user.prompts.set_icon_set(null), user.prompts.set_joypad_style_override(1),
                 user.prompts.set_mouse_motion_threshold(3.0), user.prompts.set_joy_axis_threshold(0.3),
-                user.modes.set_active(null), user.modes.set_auto_switch(false), user.modes.lock(null), user.modes.unlock(),
-                user.modes.set_setting("s", 1.0), user.modes.set_flag("f", true), user.modes.remove_setting("s"),
-                user.modes.set_hold_to_toggle(action, true),
+                user.control_schemes.set_active(null), user.control_schemes.set_auto_switch(false), user.control_schemes.lock(null), user.control_schemes.unlock(),
+                user.settings.set_value("s", 1.0), user.settings.set_flag("f", true), user.settings.remove("s"),
+                user.settings.set_hold_to_toggle(action, true),
                 user.view.set_camera(null), user.view.set_basis_override(null), user.view.set_fov_override(70.0),
                 user.view.set_screen_dpi_override(null), user.view.set_pointer_viewport(null),
                 user.view.set_viewport_size_override(Vector2(4, 3)), user.view.set_canvas_transform_override(null),
                 user.sensors.set_poll(true), user.sensors.set_orientation_gravity_rate(1.0), user.sensors.reset_orientation(-1),
                 user.rebinding.begin_session(null), user.rebinding.rebind("x", null, 0, 0), user.rebinding.rebind_part("x", 0, null, 0, 0),
                 user.rebinding.clear("x"), user.rebinding.reset("x"), user.rebinding.reset_all(), user.rebinding.register_context(context),
-                user.rebinding.unregister_context(context), user.rebinding.start_capture("x", null, -1), user.rebinding.cancel_capture(),
+                user.rebinding.unregister_context(context), user.rebinding.begin_capture("x", null, -1), user.rebinding.force_cancel_capture(),
                 user.ownership.select_binding(action, context, "b"), user.ownership.select_injection(action), user.ownership.clear(action),
                 user.haptics.play(effect, 1.0, false), user.haptics.play_on(null, effect, 1.0, false),
                 user.haptics.bind(action, "triggered", effect, 1.0), user.haptics.stop(null), user.haptics.stop_effect(effect), user.haptics.stop_all(),
@@ -216,7 +217,7 @@ public sealed class GdscriptFeatureParityTests
                 "layout_id": user.layouts.get_id(), "resolve_source": user.layouts.resolve_binding(binding, context)["source"],
                 "text": user.prompts.text_for(action, 1, " / "), "list": user.prompts.list_for(action, 1, -1).size(),
                 "style_override": user.prompts.get_joypad_style_override(), "version": user.prompts.get_version(),
-                "active": user.modes.get_active(), "setting": user.modes.get_setting("s", 4.0),
+                "active": user.control_schemes.get_active(), "setting": user.settings.get_value("s", 4.0),
                 "fov": user.view.get_fov_override(), "poll": user.sensors.get_poll(), "slots": user.rebinding.get_slots().size(),
                 "capturing": user.rebinding.is_capturing(), "profile_list": user.profiles.list().size(),
                 "owner": user.ownership.get_owner(action)["kind"], "playing": user.haptics.get_playing().size(),
@@ -349,7 +350,7 @@ public sealed class GdscriptFeatureParityTests
     }
 
     [Fact]
-    public void Modes_ValidateNamesAndModes_AndRemoveSettingAnswersWhetherItHadOne()
+    public void ControlSchemesAndSettings_ValidateNames_AndRemoveAnswersWhetherItHadOne()
     {
         using var rig = new UserRig();
         var r = Run(Script(), "modes", rig.User);
@@ -416,10 +417,18 @@ public sealed class GdscriptFeatureParityTests
     public void Haptics_ValidateResistanceAndForceDictionaries()
     {
         using var rig = new UserRig();
-        var r = Run(Script(), "haptics", rig.User);
-        Assert.True(r["resistance_ok"].AsBool());
-        Assert.True(r["resistance_off"].AsBool());
-        Assert.True(r["force_ok"].AsBool());
+        var log = new EngineErrorLog();
+        OS.AddLogger(log);
+        Godot.Collections.Dictionary r;
+        try { r = Run(Script(), "haptics", rig.User); }
+        finally { OS.RemoveLogger(log); }
+        // A valid command is accepted without an error; it returns false here only because no pad of the user's has
+        // adaptive triggers or force feedback (the result says whether it went to a device, docs/haptics.md).
+        Assert.False(r["resistance_ok"].AsBool());
+        Assert.False(r["resistance_off"].AsBool());
+        Assert.False(r["force_ok"].AsBool());
+        Assert.Equal(5, log.Entries.Count(e => e.Message.Contains("set_trigger_resistance", StringComparison.Ordinal)));
+        Assert.Equal(3, log.Entries.Count(e => e.Message.Contains("set_force_feedback", StringComparison.Ordinal)));
         foreach (var refused in new[] { "resistance_key", "resistance_type", "resistance_mode", "resistance_side", "resistance_value",
                                         "force_key", "force_type", "force_null_device", "play_null" })
             Assert.False(r[refused].AsBool(), refused);
@@ -484,7 +493,7 @@ public sealed class GdscriptFeatureParityTests
         var user = rig.Host.CreateUser(InputRoute.Manual());
         user.PushContext(context);
         rig.Host.Tick(Rig.Dt);
-        var features = new GodotObject[] { user.Layouts, user.Prompts, user.Modes, user.View, user.Sensors, user.Rebinding,
+        var features = new GodotObject[] { user.Layouts, user.Prompts, user.ControlSchemes, user.View, user.Sensors, user.Rebinding,
                                            user.Profiles, user.Ownership, user.Haptics, user.Recording, user.Diagnostics };
         user.Close();
         var runner = Script();
@@ -517,7 +526,7 @@ public sealed class GdscriptFeatureParityTests
 
         // The same forms called from C# do not throw either: the validation is FeatureAccess's, not Godot's interop.
         Assert.False(user.Prompts.set_joypad_style_override(1));
-        Assert.False(user.Modes.set_setting("s", 1));
+        Assert.False(user.Settings.set_value("s", 1));
         Assert.False(user.Ownership.select_injection(jump));
         Assert.Null(user.Rebinding.begin_session(null));
         Assert.False(user.Haptics.set_force_feedback(new Godot.Collections.Dictionary { ["spring"] = 1 }));

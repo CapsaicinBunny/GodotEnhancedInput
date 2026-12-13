@@ -191,7 +191,7 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
     internal static string FriendlyName(Type type)
     {
         if (type == typeof(ActionBinding)) return "Mapping";
-        if (type == typeof(InputMode)) return "Control Scheme";
+        if (type == typeof(InputControlScheme)) return "Control Scheme";
         if (type == typeof(InputSource)) return "Input Source";
         if (type == typeof(InputModifier)) return "Modifier";
         if (type == typeof(InputTrigger)) return "Trigger";

@@ -21,7 +21,7 @@ public sealed class FrameCaptureMembershipTests
         => !((System.Collections.IDictionary)LiveStates.GetValue(user.State.Runtime)!).Contains(action);
 
     // Everything a capture says about its actions, in order.
-    private static string Describe(InputFrameCapture capture)
+    private static string Describe(InputFrameSnapshot capture)
         => string.Join("\n", capture.Actions.Select(s =>
             $"{s.Action.Name} {s.Phase} down={s.IsInputDown} value={s.Value} presses={s.PressCount} " +
             $"releases={s.ReleaseCount} activations={s.ActivationCount} events={s.Events} log={s.EventLog.Count}"));
@@ -29,7 +29,7 @@ public sealed class FrameCaptureMembershipTests
     // The frame's own answer to "is there a state" (GDScript's read status: NoState when there is none).
     private static bool HasState(InputFrame frame, EnhancedInputAction action) => frame.get_read_status(action) != (int)ReadStatus.NoState;
 
-    private static string[] Names(InputFrameCapture capture) => capture.Actions.Select(s => s.Action.Name).ToArray();
+    private static string[] Names(InputFrameSnapshot capture) => capture.Actions.Select(s => s.Action.Name).ToArray();
 
     [Fact]
     public void BeforeTheFirstPublication_AUsersCaptureIsEmpty_HoweverTheRuntimeMoved()
@@ -44,7 +44,7 @@ public sealed class FrameCaptureMembershipTests
         physics.Epoch.Should().Be(0UL);
         physics.Capture().Actions.Should().BeEmpty("the frame was made with the user, before it held any state");
         HasState(physics, jump).Should().BeFalse("the frame reads it as the capture lists it: no state");
-        rig.User.CaptureFrame().GetState(jump).Should().NotBeNull("the latest tick does hold it");
+        rig.User.CaptureTick().GetState(jump).Should().NotBeNull("the latest tick does hold it");
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public sealed class FrameCaptureMembershipTests
         rig.Add(Make.Context("more", Make.Bind(dash, Key.D)));
         rig.User.Feed(Rig.KeyEvent(Key.D, true));
         rig.Tick(2);
-        rig.User.CaptureFrame().GetState(dash).Should().NotBeNull("the runtime holds it now");
+        rig.User.CaptureTick().GetState(dash).Should().NotBeNull("the runtime holds it now");
 
         var again = physics.Capture();
         again.Epoch.Should().Be(before.Epoch);
@@ -126,7 +126,7 @@ public sealed class FrameCaptureMembershipTests
         game.Release();
         rig.Tick(4);   // jump is cut off, then retired: the runtime now lists it after fire
         IsRetired(rig.User, jump).Should().BeTrue();
-        rig.User.CaptureFrame().Actions.Select(s => s.Action.Name).Should().Equal("m_remove_fire", "m_remove_jump");
+        rig.User.CaptureTick().Actions.Select(s => s.Action.Name).Should().Equal("m_remove_fire", "m_remove_jump");
 
         var again = physics.Capture();
         Describe(again).Should().Be(Describe(before), "physics did not publish since the context was removed");
@@ -264,7 +264,7 @@ public sealed class FrameCaptureMembershipTests
         Assert.Same(renamed, rig.User.FindAction("jump"));
         Assert.Same(renamed, capture.Call("get_state", "jump").AsGodotDictionary()["action"].AsGodotObject());
         Assert.Same(named, capture.Call("get_state", "m_lookup_named").AsGodotDictionary()["action"].AsGodotObject());
-        Assert.Same(renamed, rig.User.CaptureFrame().Call("get_state", "jump").AsGodotDictionary()["action"].AsGodotObject());
+        Assert.Same(renamed, rig.User.CaptureTick().Call("get_state", "jump").AsGodotDictionary()["action"].AsGodotObject());
     }
 
     [Fact]
@@ -306,7 +306,7 @@ public sealed class FrameCaptureMembershipTests
         {
             user = rig.User.Call("get_state", "fire");
             captured = capture.Call("get_state", "fire");
-            latest = rig.User.CaptureFrame().Call("get_state", "fire");
+            latest = rig.User.CaptureTick().Call("get_state", "fire");
         }
         finally { OS.RemoveLogger(log); }
 

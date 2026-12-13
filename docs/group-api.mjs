@@ -57,7 +57,7 @@ const categories = [
   ['nodes', /Node$|Adapter$|^(Virtual|TouchLayout|TouchControl|TouchZone)/],
   ['runtime', /^(EnhancedInput$|InputUser|InputRoute|UserRef|InputJoin|InputScope|InputFrame|InputLoop|TickMode|IntakeStage|GuiPolicy|ContextHandle|ContextOptions|DeviceFilter)/],
   ['values', /Value|Sample|Snapshot|Tracking|Skeleton|Pose|InputRay|Payload|ActionState|TouchContact/],
-  ['customization', /Rebind|CaptureOptions|Profile|Preset|Prompt|Glyph|InputMode|Layout|Accessibility|Conflict/],
+  ['customization', /Rebind|CaptureOptions|Profile|Preset|Prompt|Glyph|InputControlScheme|Layout|Accessibility|Conflict/],
   ['devices', /Device|Backend|Joy|Midi|XR|Haptic|Sensor|Source|Composite|ForceFeedback/],
   ['tools', /Diagnostic|Calibration|Visualizer|Record|Profiler|Profiled|Monitor|Overlay|InputCapture|OutputTester|HistoryPlot|CurveView|HelpBar|BindingIssue|BindingValidator/],
   ['actions', /Action|Binding|Mapping|Config|InputMap|InputResource|InputCodeGenerator/],

@@ -3,6 +3,32 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [1.0.0-alpha.6] — Alpha 5 API review
+
+One more alpha of breaking API changes before beta, from a review of the alpha 5 API: one way to do each thing,
+conversions that follow an action's kind, explicit API tiers down to members, results that say what happened, and
+backend threads that cannot outlive their attachment. Saved configurations, scenes and recordings from alpha 5 still
+load. Godot 4.8 (.NET edition) is still the minimum.
+
+### Changed
+- **Breaking:** one injection path. `InputUser.BeginInjection(action, value)` returns an `InjectionHandle` that holds the value until it is released; `StartInjecting` and `StopInjecting` are internal, and GDScript `start_injecting`/`stop_injecting` are gone (use `begin_injection` and the handle's `update` and `release`). `inject(action, value)` injects for one tick.
+- **Breaking:** `ActionValue` has no implicit conversions (to `bool`, `float`, `Vector2`, `Vector3`, `Vector4`, `Quaternion`). `AsFloat`, `AsVector2`, `AsVector3` and `AsVector4` follow the value's kind and throw `InvalidOperationException` for a kind that does not fit (a rotation read as a float, a 3D value read as a `Vector2`); `Raw` is the unchecked four components. `ActionValue.FromInt` clamps to ±2^24, the range an Integer action keeps exactly.
+- **Breaking:** every API tier is an explicit list (`Runtime/ApiTier.Gameplay.cs` for Gameplay), and a public type no list names is Unsupported, with a test that fails until it is classified. Members can sit in a lower tier than their type (`[ApiTier]` on a member); each tier's baseline lists them. Editor helpers on gameplay types (`InputSource.WouldCycle`, `FindPartCycle`, `CompositeDepth`, `ActionBinding.NewId`, `BranchModifier.FindCycle`, the mapping context's layout helpers) are Tooling; the stage helpers on `ActionValue` are Extension. `InputSequence.Step`, `InputUserPrompts.HasOtherJoypad` (and GDScript `has_other_joypad`) and the debugger capture settings on `EnhancedInput` are internal. `ConditionGraph` is Tooling.
+- **Breaking:** haptics commands take the device first in C#: `Play(device, effect, …)`, `Rumble(device, weak, strong, seconds)`, `SetLight(device, color)`, `SetTriggerResistance(device, side, resistance)`, `SetForceFeedback(device, force)`. `SetLight`, `SetTriggerResistance`, `SetForceFeedback` and `VibrateHandheld` return whether the command went to at least one device that reports the capability (they returned nothing, or true when the output merely existed), in GDScript too ([docs](docs/sources-and-devices.md#what-a-commands-result-means)). `InputScope.PlayHaptic` and `OutputTester.Play` follow the same order.
+- **Breaking:** rebinding has one capture path. `InputUserRebinding.BeginCapture` returns the `RebindCapture` handle; `StartCapture` is internal and GDScript `start_capture` is gone. `CancelCapture` is `ForceCancelCapture` (GDScript `force_cancel_capture`): it ends whichever capture runs, where a handle's `Cancel` ends only its own. `InputUser.UnbindAll` is `ForceUnbindAll` (GDScript `force_unbind_all`).
+- **Breaking:** `Rebind`, `RebindPart` and capture options default to the `Reject` conflict policy (it was `Allow`, which left two slots on one source without asking). Pass `Allow` to keep the old behaviour.
+- **Breaking:** input modes are control schemes: `InputMode` is `InputControlScheme`, `InputUserModes` is `InputUserControlSchemes` (`user.ControlSchemes`, GDScript `user.control_schemes`), its `ModeChanged` signal is `ControlSchemeChanged`, `InputEndReason.ModeChanged` is `ControlSchemeChanged`, the configuration's `Modes` and `DefaultMode` are `ControlSchemes` and `DefaultControlScheme`, and `BranchModifier`'s `InputMode` branch is `ControlScheme`. Resources, scenes and recordings saved with the old names still load.
+- **Breaking:** a user's settings have their own object, `user.Settings` (`InputUserSettings`, GDScript `user.settings`): `GetValue`, `GetFlag`, `SetValue`, `SetFlag`, `Remove`, `SetHoldToToggle`, `IsHoldToToggle`. They were `GetSetting`, `SetSetting`, `RemoveSetting` and the flag and toggle methods on the modes object.
+- **Breaking:** `InputFrameCapture` is `InputFrameSnapshot`, and `InputUser.CaptureFrame()` is `CaptureTick()` (GDScript `capture_tick`), which says what it copies: the latest completed tick. `InputFrame` keeps its name.
+- **Breaking:** backends hand readings over through their attachment. `InputBackend.Attachment` is the `BackendAttachment` for the current host (null while detached); a thread posts through the attachment it was given, and once the backend is removed that attachment refuses posts (`Post` returns false), so a late reading never reaches a later attachment. `Post` returns whether it was queued; `PostLatest(key, action)` keeps only the newest waiting reading per key; at most `MaxPendingPosts` (65,536 by default) wait, and refused posts are counted in `RefusedPosts`.
+
+### Added
+- `GEI`, a GDScript class of named values for every enum the GDScript API takes or returns (`GEI.ConflictPolicy.SWAP`, `GEI.TriggerPhase.TRIGGERED`), written from the C# enums by a test so it cannot drift ([docs](docs/gdscript.md)).
+- `ApiTiers.Of(MemberInfo)` and `ApiTiers.IsClassified(Type)`.
+
+### Fixed
+- The concepts page no longer says that pushing an active context again changes its priority: it shares the activation and keeps the priority (`SetContextPriority` changes it).
+
 ## [1.0.0-alpha.5] — Pre-beta API cleanup, audit fixes and new modifiers and triggers
 
 Breaking changes made before the API freeze, from the pre-beta API review (Phase 7): context operations that end every

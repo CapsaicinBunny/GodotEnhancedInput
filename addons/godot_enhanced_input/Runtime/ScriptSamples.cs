@@ -4,7 +4,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// Structured samples from GDScript dictionaries, for <c>inject</c> and <c>start_injecting</c>: the same keys the
+/// Structured samples from GDScript dictionaries, for <c>inject</c> and <c>begin_injection</c>: the same keys the
 /// getters return (<c>get_pose</c>, <c>get_pose2d</c>, <c>get_ray</c>, <c>get_touch</c>, <c>get_pen</c>), so a value read
 /// can be injected back as it is. Missing keys take the field's neutral value; <c>"present": false</c> gives the absent
 /// value; <c>"timestamp"</c> (seconds) sets the sample's time. Skeletons and custom payloads come from C# only.

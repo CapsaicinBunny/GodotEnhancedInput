@@ -6,7 +6,7 @@ namespace GodotEnhancedInput;
 /// <summary>
 /// A game's whole input setup in one resource (optional — everything also works with loose resources or
 /// in code): its actions, binding contexts and the ones active from the start, control schemes
-/// (<see cref="InputMode"/>s), default settings, haptic effects, touch layouts and prompt icons.
+/// (<see cref="InputControlScheme"/>s), default settings, haptic effects, touch layouts and prompt icons.
 /// <code>
 /// player.LoadConfiguration(gameInput);     // or EnhancedInput.Configuration for every player
 /// player.ActivateContext("vehicle");
@@ -40,13 +40,30 @@ public partial class EnhancedInputConfig : EnhancedInputResource
     /// <summary>Contexts active as soon as the configuration is loaded, each at its <see cref="EnhancedInputMappingContext.DefaultPriority"/>.</summary>
     [Export] public Array<EnhancedInputMappingContext> StartupContexts { get; set; } = new();
 
-    /// <summary>Control schemes: keyboard and mouse, gamepad, touch, wheel… (see <see cref="InputMode"/>).</summary>
-    [Export] public Array<InputMode> Modes { get; set; } = new();
+    /// <summary>Control schemes: keyboard and mouse, gamepad, touch, wheel… (see <see cref="InputControlScheme"/>).</summary>
+    [Export] public Array<InputControlScheme> ControlSchemes { get; set; } = new();
 
-    /// <summary>The scheme to start in (none: the first one, or none at all when there are no modes).</summary>
-    [Export] public InputMode DefaultMode { get; set; }
+    /// <summary>The scheme to start in (none: the first one, or none at all when there are no schemes).</summary>
+    [Export] public InputControlScheme DefaultControlScheme { get; set; }
 
-    /// <summary>Setting values used when neither the player's profile nor the active mode sets them.</summary>
+    // A configuration saved before 1.0.0-alpha.6 names these "Modes" and "DefaultMode": it loads into the new names.
+    /// <inheritdoc/>
+    public override bool _Set(StringName property, Variant value)
+    {
+        if (property == "Modes" && value.VariantType == Variant.Type.Array)
+        {
+            ControlSchemes = new Array<InputControlScheme>(value.AsGodotArray<InputControlScheme>());
+            return true;
+        }
+        if (property == "DefaultMode")
+        {
+            DefaultControlScheme = value.As<InputControlScheme>();
+            return true;
+        }
+        return base._Set(property, value);
+    }
+
+    /// <summary>Setting values used when neither the player's profile nor the active control scheme sets them.</summary>
     [Export] public Dictionary<string, double> DefaultSettings { get; set; } = new();
 
     /// <summary>Haptic effects the game plays, found by name with <see cref="FindHapticEffect"/>.</summary>
@@ -99,9 +116,9 @@ public partial class EnhancedInputConfig : EnhancedInputResource
     }
 
     /// <summary>A control scheme by id or name, or null.</summary>
-    public InputMode FindMode(string idOrName)
+    public InputControlScheme FindControlScheme(string idOrName)
     {
-        foreach (var mode in Modes) if (mode != null && (mode.Id == idOrName || mode.Name == idOrName)) return mode;
+        foreach (var mode in ControlSchemes) if (mode != null && (mode.Id == idOrName || mode.Name == idOrName)) return mode;
         return null;
     }
 

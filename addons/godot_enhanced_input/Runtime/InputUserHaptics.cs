@@ -55,7 +55,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// is not the user's to use, belongs to another host, or is neither a pad nor a backend device.
     /// </summary>
     [UserChange]
-    public HapticHandle Play(HapticEffect effect, InputDeviceInfo device, float strength = 1f, bool loop = false)
+    public HapticHandle Play(InputDeviceInfo device, HapticEffect effect, float strength = 1f, bool loop = false)
     {
         var runtime = OnDevice(device, out var pad);
         ArgumentNullException.ThrowIfNull(effect);
@@ -101,7 +101,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// device is disconnected, is not the user's to use, belongs to another host, or is neither a pad nor a backend device.
     /// </summary>
     [UserChange]
-    public HapticHandle Rumble(float weak, float strong, float seconds, InputDeviceInfo device)
+    public HapticHandle Rumble(InputDeviceInfo device, float weak, float strong, float seconds)
     {
         var runtime = OnDevice(device, out var pad);
         float length = HapticEffect.RumbleSeconds(seconds, nameof(seconds));   // refused whatever the device
@@ -124,38 +124,59 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
         return true;
     }
 
-    /// <summary>Sets the light of every pad of the user's that has one.</summary>
-    [UserChange]
-    public void SetLight(Color color) => _a.Changing().SetJoypadLight(color, SourceKey.AnyDevice);
+    // The output commands below share one contract (docs/sources-and-devices.md, "What a command's result means"): the device, when
+    // there is one, comes first; the result says whether the command went to at least one output that reports the
+    // capability (a pad with a light, adaptive triggers, a wheel), never that the hardware confirmed it.
 
-    /// <summary>Sets the light of one of the user's pads. False when it is not a connected pad of the user's.</summary>
+    /// <summary>
+    /// Sets the light of every pad of the user's that has one. True when it went to at least one pad; false when none of
+    /// the user's pads reports a light (or there is no output).
+    /// </summary>
     [UserChange]
-    public bool SetLight(Color color, InputDeviceInfo device) => OnPad(device, (runtime, pad) => runtime.SetJoypadLight(color, pad));
+    public bool SetLight(Color color) => _a.Changing().SetJoypadLight(color, SourceKey.AnyDevice) > 0;
 
-    /// <summary>Sets the adaptive resistance of a trigger on every pad of the user's that has one.</summary>
+    /// <summary>
+    /// Sets the light of one of the user's pads. False when it is not a connected pad of the user's, or reports no light.
+    /// </summary>
     [UserChange]
-    public void SetTriggerResistance(TriggerSide side, TriggerResistance resistance)
-        => _a.Changing().SetTriggerResistance(side, resistance, SourceKey.AnyDevice);
+    public bool SetLight(InputDeviceInfo device, Color color) => OnPad(device, (runtime, pad) => runtime.SetJoypadLight(color, pad) > 0);
 
-    /// <summary>Sets the adaptive resistance of a trigger on one of the user's pads. False when it is not a connected pad of the user's.</summary>
+    /// <summary>
+    /// Sets the adaptive resistance of a trigger on every pad of the user's that has adaptive triggers. True when it went
+    /// to at least one; false when none has them or the output cannot drive them (<see cref="IAdaptiveTriggerOutput"/>).
+    /// </summary>
     [UserChange]
-    public bool SetTriggerResistance(TriggerSide side, TriggerResistance resistance, InputDeviceInfo device)
-        => OnPad(device, (runtime, pad) => runtime.SetTriggerResistance(side, resistance, pad));
+    public bool SetTriggerResistance(TriggerSide side, TriggerResistance resistance)
+        => _a.Changing().SetTriggerResistance(side, resistance, SourceKey.AnyDevice) > 0;
 
-    /// <summary>Vibrates the handheld device the game runs on (a phone), if the user has the touchscreen.</summary>
+    /// <summary>
+    /// Sets the adaptive resistance of a trigger on one of the user's pads. False when it is not a connected pad of the
+    /// user's, has no adaptive triggers, or the output cannot drive them.
+    /// </summary>
     [UserChange]
-    public void VibrateHandheld(int milliseconds = 200, float amplitude = -1f) => _a.Changing().VibrateHandheld(milliseconds, amplitude);
+    public bool SetTriggerResistance(InputDeviceInfo device, TriggerSide side, TriggerResistance resistance)
+        => OnPad(device, (runtime, pad) => runtime.SetTriggerResistance(side, resistance, pad) > 0);
 
-    /// <summary>Sets the force feedback of every wheel of the user's, scaled by the user's force feedback strength.</summary>
+    /// <summary>
+    /// Vibrates the handheld device the game runs on (a phone), if the user has the touchscreen. False when the user has
+    /// no touchscreen, the vibration strength setting is 0, or there is no output.
+    /// </summary>
     [UserChange]
-    public void SetForceFeedback(ForceFeedback force) => _a.Changing().SetForceFeedback(force, SourceKey.AnyDevice);
+    public bool VibrateHandheld(int milliseconds = 200, float amplitude = -1f) => _a.Changing().VibrateHandheld(milliseconds, amplitude);
+
+    /// <summary>
+    /// Sets the force feedback of every wheel of the user's, scaled by the user's force feedback strength. True when it
+    /// went to at least one wheel (a joypad through an <see cref="IForceFeedbackOutput"/>, or a backend device).
+    /// </summary>
+    [UserChange]
+    public bool SetForceFeedback(ForceFeedback force) => _a.Changing().SetForceFeedback(force, SourceKey.AnyDevice) > 0;
 
     /// <summary>
     /// Sets the force feedback of one of the user's wheels, which Godot sees as joypads. False when it is not a connected
-    /// joypad of the user's.
+    /// joypad of the user's, or the output cannot drive force feedback.
     /// </summary>
     [UserChange]
-    public bool SetForceFeedback(ForceFeedback force, InputDeviceInfo device) => OnPad(device, (runtime, pad) => runtime.SetForceFeedback(force, pad));
+    public bool SetForceFeedback(InputDeviceInfo device, ForceFeedback force) => OnPad(device, (runtime, pad) => runtime.SetForceFeedback(force, pad) > 0);
 
     // The runtime a command for one device goes through, with the device's pad index when it is a pad the user may use
     // (null otherwise). A closed user rejects the change before its arguments are looked at.
@@ -168,12 +189,10 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     }
 
     // A command only a pad takes: sent when the device is one the user may use, else false.
-    private bool OnPad(InputDeviceInfo device, Action<InputPlayer, int> send)
+    private bool OnPad(InputDeviceInfo device, Func<InputPlayer, int, bool> send)
     {
         var runtime = OnDevice(device, out var pad);
-        if (pad is not { } index) return false;
-        send(runtime, index);
-        return true;
+        return pad is { } index && send(runtime, index);
     }
 
     // The device's current pad index, when it is a connected pad of the user's host that the user may use.
@@ -238,7 +257,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// <summary>GDScript: plays an effect on one device of the user's; null when the device is skipped.</summary>
     [UserChange]
     public HapticHandle play_on(InputDeviceInfo device, HapticEffect effect, float strength, bool loop)
-        => Effect(effect, "play_on") ? OnDevice("play_on", device, () => Play(effect, device, strength, loop), null) : null;
+        => Effect(effect, "play_on") ? OnDevice("play_on", device, () => Play(device, effect, strength, loop), null) : null;
 
     /// <summary>GDScript: plays an effect on an action's events (a name, an array of names, or flags) until the subscription is released.</summary>
     [UserChange]
@@ -279,7 +298,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// <summary>GDScript: rumbles one device of the user's; null when the device is skipped.</summary>
     [UserChange]
     public HapticHandle rumble_on(InputDeviceInfo device, float weak, float strong, float seconds)
-        => OnDevice("rumble_on", device, () => Rumble(weak, strong, seconds, device), null);
+        => OnDevice("rumble_on", device, () => Rumble(device, weak, strong, seconds), null);
 
     /// <summary>GDScript: stops rumbling every device of the user's.</summary>
     [UserChange]
@@ -289,13 +308,13 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     [UserChange]
     public bool stop_rumble_on(InputDeviceInfo device) => OnDevice("stop_rumble_on", device, () => StopRumble(device), false);
 
-    /// <summary>GDScript: sets the light of every pad of the user's.</summary>
+    /// <summary>GDScript: sets the light of every pad of the user's; false when none has a light (as <see cref="SetLight(Color)"/>).</summary>
     [UserChange]
-    public bool set_light(Color color) => _a.Change("set_light", () => SetLight(color));
+    public bool set_light(Color color) => _a.Answer("set_light", () => SetLight(color), false);
 
-    /// <summary>GDScript: sets one pad's light; false when it is not a connected pad of the user's.</summary>
+    /// <summary>GDScript: sets one pad's light; false when it is not a connected pad of the user's or has no light.</summary>
     [UserChange]
-    public bool set_light_on(InputDeviceInfo device, Color color) => OnDevice("set_light_on", device, () => SetLight(color, device), false);
+    public bool set_light_on(InputDeviceInfo device, Color color) => OnDevice("set_light_on", device, () => SetLight(device, color), false);
 
     /// <summary>
     /// GDScript: sets a trigger's resistance on every pad of the user's (<paramref name="side"/>: 0 left, 1 right) from a
@@ -305,13 +324,13 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     [UserChange]
     public bool set_trigger_resistance(int side, Variant resistance)
         => _a.Open("set_trigger_resistance") && Resistance(side, resistance, "set_trigger_resistance", out var s, out var r)
-           && _a.Change("set_trigger_resistance", () => SetTriggerResistance(s, r));
+           && _a.Answer("set_trigger_resistance", () => SetTriggerResistance(s, r), false);
 
     /// <summary>GDScript: sets a trigger's resistance on one pad (as <see cref="set_trigger_resistance"/>); false when it is not a connected pad of the user's.</summary>
     [UserChange]
     public bool set_trigger_resistance_on(InputDeviceInfo device, int side, Variant resistance)
         => DeviceArg(device, "set_trigger_resistance_on") && Resistance(side, resistance, "set_trigger_resistance_on", out var s, out var r)
-           && _a.Answer("set_trigger_resistance_on", () => SetTriggerResistance(s, r, device), false);
+           && _a.Answer("set_trigger_resistance_on", () => SetTriggerResistance(device, s, r), false);
 
     private bool Resistance(int side, Variant resistance, string method, out TriggerSide trigger, out TriggerResistance r)
     {
@@ -332,18 +351,18 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
 
     /// <summary>GDScript: vibrates the handheld device (amplitude −1: the default).</summary>
     [UserChange]
-    public bool vibrate_handheld(int milliseconds, float amplitude) => _a.Change("vibrate_handheld", () => VibrateHandheld(milliseconds, amplitude));
+    public bool vibrate_handheld(int milliseconds, float amplitude) => _a.Answer("vibrate_handheld", () => VibrateHandheld(milliseconds, amplitude), false);
 
     /// <summary>GDScript: sets the force feedback of every wheel of the user's from a Dictionary with constant, spring, damper, friction, center and jolt (numbers; null: none). False, with an error, for another key or a value of the wrong type.</summary>
     [UserChange]
     public bool set_force_feedback(Variant force)
-        => _a.Open("set_force_feedback") && Force(force, "set_force_feedback", out var f) && _a.Change("set_force_feedback", () => SetForceFeedback(f));
+        => _a.Open("set_force_feedback") && Force(force, "set_force_feedback", out var f) && _a.Answer("set_force_feedback", () => SetForceFeedback(f), false);
 
     /// <summary>GDScript: sets one wheel's force feedback (as <see cref="set_force_feedback"/>); false when it is not a connected joypad of the user's.</summary>
     [UserChange]
     public bool set_force_feedback_on(InputDeviceInfo device, Variant force)
         => DeviceArg(device, "set_force_feedback_on") && Force(force, "set_force_feedback_on", out var f)
-           && _a.Answer("set_force_feedback_on", () => SetForceFeedback(f, device), false);
+           && _a.Answer("set_force_feedback_on", () => SetForceFeedback(device, f), false);
 
     private bool Force(Variant force, string method, out ForceFeedback f)
     {

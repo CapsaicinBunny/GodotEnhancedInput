@@ -1,6 +1,6 @@
 # InputUserRebinding.RebindCaptureCanceled
 
-Raised when a capture was canceled (a cancel key, a timeout, `InputUserRebinding.CancelCapture`).
+Raised when a capture was canceled (a cancel key, a timeout, `RebindCapture.Cancel` or `InputUserRebinding.ForceCancelCapture`).
 
 Publisher: [InputUserRebinding](../customization/InputUserRebinding.md).
 

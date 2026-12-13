@@ -4,7 +4,7 @@ Choose the host and input consumer, then read the frame or capture the state you
 
 - [ContextHandle](ContextHandle.md)
 - [InputFrame](InputFrame.md)
-- [InputFrameCapture](InputFrameCapture.md)
+- [InputFrameSnapshot](InputFrameSnapshot.md)
 - [InputRoute](InputRoute.md)
 - [InputScope](InputScope.md)
 - [InputTester](InputTester.md)

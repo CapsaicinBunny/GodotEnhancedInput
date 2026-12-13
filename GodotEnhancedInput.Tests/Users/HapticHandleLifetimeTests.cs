@@ -157,7 +157,7 @@ public sealed class HapticHandleLifetimeTests
         try
         {
             var pad = host.GetJoypadDevice(0);
-            var aimed = user.Haptics.Play(Long(), pad, loop: true);
+            var aimed = user.Haptics.Play(pad, Long(), loop: true);
             var everywhere = user.Haptics.Play(Long(), loop: true);
             host.Tick(Rig.Dt);
             output.Log.Should().Contain("start 0");
@@ -169,7 +169,7 @@ public sealed class HapticHandleLifetimeTests
             host.NotifyJoypadConnection(index, true, "guid-0", "serial-0", Pad);
             pad.IsDeviceConnected.Should().BeTrue();
             pad.Index.Should().Be(index);
-            user.Haptics.Rumble(0f, 0f, 1f, pad).Should().NotBeNull("the pad is the user's again");
+            user.Haptics.Rumble(pad, 0f, 0f, 1f).Should().NotBeNull("the pad is the user's again");
             output.Log.Clear();
             for (int i = 0; i < 4; i++) host.Tick(0.25);
             output.Log.Should().NotContain($"start {index}", "neither effect resumes on the pad that came back");
@@ -205,7 +205,7 @@ public sealed class HapticHandleLifetimeTests
             host.AddBackend(gloves);
             var glove = Assert.Single(host.Devices, d => d.Backend == gloves);
             var user = host.CreateUser(InputRoute.ForDevices(glove));
-            var aimed = user.Haptics.Play(Long(), glove, loop: true);
+            var aimed = user.Haptics.Play(glove, Long(), loop: true);
             var everywhere = user.Haptics.Play(Long(), loop: true);
             host.Tick(Rig.Dt);
             gloves.Calls.Should().Contain("rumble");
@@ -215,7 +215,7 @@ public sealed class HapticHandleLifetimeTests
             everywhere.IsPlaying.Should().BeTrue();
             gloves.Connect();
             var back = Assert.Single(host.Devices, d => d.Backend == gloves && d.IsDeviceConnected);
-            var probe = user.Haptics.Rumble(0.1f, 0.1f, 1f, back);
+            var probe = user.Haptics.Rumble(back, 0.1f, 0.1f, 1f);
             probe.Should().NotBeNull("the glove is the user's again");
             probe.Stop();
             gloves.Calls.Clear();
@@ -240,7 +240,7 @@ public sealed class HapticHandleLifetimeTests
         {
             var pad = host.GetJoypadDevice(0);
             Assert.Throws<ArgumentOutOfRangeException>(() => user.Haptics.Rumble(0.5f, 0.5f, seconds)).ParamName.Should().Be("seconds");
-            Assert.Throws<ArgumentOutOfRangeException>(() => user.Haptics.Rumble(0.5f, 0.5f, seconds, pad));
+            Assert.Throws<ArgumentOutOfRangeException>(() => user.Haptics.Rumble(pad, 0.5f, 0.5f, seconds));
             host.Tick(Rig.Dt);
             user.Haptics.Playing.Should().BeEmpty();
             output.Log.Should().BeEmpty();
@@ -271,7 +271,7 @@ public sealed class HapticHandleLifetimeTests
             typeof(HapticEffect).GetProperty(property)!.SetValue(effect, value);
             var jump = Make.Action("jump");
             Assert.Throws<ArgumentOutOfRangeException>(() => user.Haptics.Play(effect)).ParamName.Should().Be("effect");
-            Assert.Throws<ArgumentOutOfRangeException>(() => user.Haptics.Play(effect, pad));
+            Assert.Throws<ArgumentOutOfRangeException>(() => user.Haptics.Play(pad, effect));
             Assert.Throws<ArgumentOutOfRangeException>(() => user.Haptics.Play(effect, loop: true));
             Assert.Throws<ArgumentOutOfRangeException>(() => user.Haptics.Bind(jump, ActionEvents.Triggered, effect));
             var scope = user.CreateScope();

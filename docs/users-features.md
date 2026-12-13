@@ -8,7 +8,7 @@ belongs to the user whose bindings, settings and devices it operates on.
 1. Mark the relevant bindings rebindable and give each setting a stable rebind ID.
 2. List `user.Rebinding.GetSlots()` and show the current binding or
    `user.Prompts.Text(action)` alongside the action name.
-3. Call `user.Rebinding.StartCapture(slotId)` and show the waiting state. Handle
+3. Call `user.Rebinding.BeginCapture(slotId)`, keep the `RebindCapture` it returns and show the waiting state. Handle
    capture completion, cancellation and conflicts so the user can retry. For a
    direct assignment, call `Rebind` with your chosen conflict policy and scope.
 4. Save the user's profile after confirming changes. Set a stable `ProfileId` when
@@ -52,7 +52,7 @@ several contexts. See [binding layouts](layouts.md) for the resource model.
 | Task | User API |
 |---|---|
 | Choose a binding layout | `user.Layouts.Set(idOrName)`, `user.Layouts.UseBase()` |
-| Set a user preference or accessibility option | `user.Modes.SetSetting(name, value)`, `user.Modes.SetHoldToToggle(action, enabled)` |
+| Set a user preference or accessibility option | `user.Settings.SetValue(name, value)`, `user.Settings.SetHoldToToggle(action, enabled)` |
 | Show device-aware text and glyphs | `user.Prompts.Text(action)`, `user.Prompts.Icon(action)` |
 | Save, load and export profiles | `user.Profiles.Save()`, `user.Profiles.Load()`, `user.Profiles.Export(path)` |
 | Inspect live action state | `user.GetAllStates()`, `user.Diagnostics.DescribeState()` |

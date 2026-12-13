@@ -315,17 +315,17 @@ public class AuditRegressionTests
     public void GDScript_SetSetting_RefusesANonFiniteValue_AndNamesTheMethod()
     {
         using var rig = new UserRig();
-        rig.User.Modes.SetSetting("sensitivity", 2.0);
+        rig.User.Settings.SetValue("sensitivity", 2.0);
         var log = new EngineErrorLog();
         OS.AddLogger(log);
         try
         {
-            rig.User.Modes.set_setting("sensitivity", double.NaN).Should().BeFalse();
-            rig.User.Modes.set_setting("sensitivity", double.PositiveInfinity).Should().BeFalse();
+            rig.User.Settings.set_value("sensitivity", double.NaN).Should().BeFalse();
+            rig.User.Settings.set_value("sensitivity", double.PositiveInfinity).Should().BeFalse();
         }
         finally { OS.RemoveLogger(log); }
-        rig.User.Modes.GetSetting("sensitivity").Should().Be(2.0);
-        log.Entries.Should().HaveCount(2).And.OnlyContain(e => e.Message.Contains("[GodotEnhancedInput] modes.set_setting:"));
+        rig.User.Settings.GetValue("sensitivity").Should().Be(2.0);
+        log.Entries.Should().HaveCount(2).And.OnlyContain(e => e.Message.Contains("[GodotEnhancedInput] settings.set_value:"));
     }
 
     // ------------------------------------------------------------------
@@ -549,7 +549,7 @@ public class AuditRegressionTests
             host.AddBackend(backend);
             var glove = host.Devices.Single(d => d.Backend == backend);
             var user = host.CreateUser(InputRoute.ForDevices(glove));
-            user.Haptics.Rumble(5f, float.NaN, 1f, glove).Should().NotBeNull();
+            user.Haptics.Rumble(glove, 5f, float.NaN, 1f).Should().NotBeNull();
             host.Tick(Rig.Dt);
             backend.Weak.Should().Be(1f);
             backend.Strong.Should().Be(0f);

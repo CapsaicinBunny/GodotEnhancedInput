@@ -115,6 +115,7 @@ public partial class InputSource
     /// result carries its fields, flags (presence, validity, actuation, tracking, coherence), contact phase and
     /// sample information; <paramref name="memory"/> keeps the device or finger followed between readings.
     /// </summary>
+    [ApiTier(ApiTier.Extension)]
     public ActionValue ReadSample(ISourceReader reader, ActionValueKind kind, StructuredReadMemory memory)
     {
         memory ??= new StructuredReadMemory();

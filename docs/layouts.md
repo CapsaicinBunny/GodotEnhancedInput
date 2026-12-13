@@ -30,7 +30,7 @@ modifiers, triggers and everything else.
 | Triggers | its triggers, macros included (a macro is copied whole on its first edit in the layout) |
 | On / off | a disabled binding is not used in the layout; it stays in the base and in other layouts |
 | Glyph | the glyph its prompts show |
-| Modes | the input modes it belongs to (its groups) |
+| Control schemes | the control schemes it belongs to (its groups) |
 | Controllers | the controllers it works on |
 | Rebind ID | the slot players rebind it by: give the layout a slot of its own to keep its players' rebinds apart from the base's |
 

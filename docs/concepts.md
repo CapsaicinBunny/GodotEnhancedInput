@@ -47,7 +47,7 @@ settings, recordings and tools refer to ids, so renaming or moving a resource br
 `FormerIds` keeps old ids working. `user.FindAction(idOrName)` and `FindContext(idOrName)` look them up.
 
 An **`EnhancedInputConfig`** groups a game's input in one resource: actions, contexts, the contexts
-active from the start, control schemes (`InputMode`s) with the default one, default settings, haptic
+active from the start, control schemes (`InputControlScheme`s) with the default one, default settings, haptic
 effects, touch layouts, prompt icons and profile presets. `user.LoadConfiguration(config)` (or the
 host's `Configuration`, when it creates a user) sets up a user. Use `PushContext("vehicle")` by ID or name, or pass the context resource directly. `SwitchContext(handle, to)` replaces the hold a handle has. Omitting a priority uses the context default. A configuration is optional.
 
@@ -94,8 +94,10 @@ menu_handle.release()
 
 ---
 
-- Higher priority is evaluated first; equal priorities go to the most recently added. Adding an
-  active context again updates its priority and options.
+- Higher priority is evaluated first; equal priorities go to the most recently added. Pushing an
+  active context again shares it and keeps its priority and options (the handle's `Conflict` says
+  what it asked for differently); `user.SetContextPriority` changes the priority on purpose (see
+  [scopes and lifetimes](#scopes-and-lifetimes)).
 - **Consumption.** When an action has *Consume input* on (the default), the sources its bindings
   read are hidden from every *lower-priority* context while this context is active — pressed or
   not. Bindings in the same context all see the source. Consumption is per channel: a context that
@@ -247,8 +249,8 @@ above for every action.
 
 ## Injected input
 
-`Inject(action, value)` feeds a value for the next tick; `StartInjecting` / `StopInjecting`
-feed it every tick. Injected values skip binding modifiers and triggers but go through the action's
+`Inject(action, value)` feeds a value for the next tick; `BeginInjection(action, value)` feeds it every
+tick until the handle it returns is released. Injected values skip binding modifiers and triggers but go through the action's
 own. They work whether or not the action is in an active context — useful for AI, replays, tutorials
 and tests. Injected while a tick runs — from an event callback, a fire-action event — the value is for the
 tick after, whichever step of the frame raised it. When injected input that was an action's only input ends,

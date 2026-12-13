@@ -160,7 +160,7 @@ public sealed class OutputTester
     {
         if (user == null || !GodotObject.IsInstanceValid(user) || !user.IsOpen || effect == null || device == null) return null;
         Write($"play through {user.Name} on {device.Name}");
-        return user.Haptics.Play(effect, device);
+        return user.Haptics.Play(device, effect);
     }
 
     /// <summary>Advances a direct effect and the light cycle.</summary>

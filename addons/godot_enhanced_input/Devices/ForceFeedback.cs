@@ -59,9 +59,11 @@ internal partial class InputPlayer
     /// implements <see cref="IForceFeedbackOutput"/>). Call it whenever the forces change (e.g. every
     /// physics step while driving); pass <see cref="ForceFeedback.None"/> to release the wheel.
     /// </summary>
-    public void SetForceFeedback(ForceFeedback force, int device = SourceKey.AnyDevice)
+    /// <returns>How many devices the command went to.</returns>
+    public int SetForceFeedback(ForceFeedback force, int device = SourceKey.AnyDevice)
     {
-        if (_releasingHaptics) return;
+        if (_releasingHaptics) return 0;
+        int sent = 0;
         RetryHapticStops();
         var scaled = force.Scaled(ForceScale);
         _appliedForceScale = ForceScale;
@@ -73,10 +75,11 @@ internal partial class InputPlayer
                 if (!DrivesJoypad(d)) continue;   // a shared pad's outputs are its output owner's
                 _padForces[d] = force;   // the driver can apply force before reporting failure
                 ff.SetForceFeedback(d, scaled);
+                sent++;
                 if (!ReferenceEquals(ff, HapticsOutput)) break;
             }
         }
-        if (device >= 0 || GetParent() is not EnhancedInput system) return;
+        if (device >= 0 || GetParent() is not EnhancedInput system) return sent;
         foreach (var id in OwnedCustomDevices)
         {
             if (!DrivesCustom(id)) continue;
@@ -84,7 +87,9 @@ internal partial class InputPlayer
             if (info?.Backend == null || !info.IsDeviceConnected || HasPendingHapticStop(id)) continue;
             _deviceForces[id] = force;
             info.Backend.SetForceFeedback(info, scaled);
+            sent++;
         }
+        return sent;
     }
 
     /// <summary>The player's force-feedback strength setting, 0…2.</summary>

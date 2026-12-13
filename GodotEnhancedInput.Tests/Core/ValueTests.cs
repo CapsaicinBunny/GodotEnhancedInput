@@ -49,13 +49,23 @@ public class ValueTests
     }
 
     [Fact]
-    public void Conversions_ReadTheRightComponents()
+    public void Conversions_FollowTheKind_AndRawIsUnchecked()
     {
         var value = new ActionValue(ActionValueKind.Axis3D, new Vector3(1f, 2f, 3f));
-        value.AsFloat().Should().Be(1f);
-        value.AsVector2().Should().Be(new Vector2(1f, 2f));
         value.AsVector3().Should().Be(new Vector3(1f, 2f, 3f));
-        ((Vector2)value).Should().Be(new Vector2(1f, 2f));
+        value.AsVector4().Should().Be(new Vector4(1f, 2f, 3f, 0f));
+        // A 3D axis is not a number or a 2D vector: those readers throw, as Read<T> does for the action.
+        Assert.Throws<InvalidOperationException>(() => value.AsFloat());
+        Assert.Throws<InvalidOperationException>(() => value.AsVector2());
+        value.Raw.X.Should().Be(1f);
+        var axis = new ActionValue(ActionValueKind.Axis1D, new Vector3(0.25f, 0f, 0f));
+        axis.AsFloat().Should().Be(0.25f);
+        axis.AsVector2().Should().Be(new Vector2(0.25f, 0f));
+        ActionValue.From(ActionValueKind.Digital, new Vector4(0.5f, 0, 0, 0)).AsFloat().Should().Be(0.5f);   // its strength
+        ActionValue.FromInt(7).AsFloat().Should().Be(7f);
+        Assert.Throws<InvalidOperationException>(() => ActionValue.FromPose(new InputPose { Position = Vector3.One, Rotation = Quaternion.Identity }).AsVector3());
+        Assert.Throws<InvalidOperationException>(() => new ActionValue(Quaternion.Identity).AsVector4());
+        new ActionValue(ActionValueKind.Euler, new Vector3(0.1f, 0.2f, 0.3f)).AsVector3().Should().Be(new Vector3(0.1f, 0.2f, 0.3f));
         value.Magnitude.Should().BeApproximately(Mathf.Sqrt(14f), 1e-5f);
     }
 

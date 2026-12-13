@@ -377,7 +377,7 @@ public class OwnershipAndConversionTests
             player.InjectInput(grip, Glove(0.9f));
             system.Tick(Rig.Dt);
             player.GetState(grip).SourceBinding.Should().BeNull("the injected input owns it");
-            player.GetValue(grip).AsVector4().X.Should().BeApproximately(0.9f, 1e-6f);
+            player.GetValue(grip).Raw.X.Should().BeApproximately(0.9f, 1e-6f);
 
             // Strongest: the injection is compared like a binding.
             grip.Ownership = BindingOwnership.Strongest;
@@ -398,7 +398,7 @@ public class OwnershipAndConversionTests
             player.GetState(grip).ExplicitOwnerIsInjection.Should().BeTrue();
             player.InjectInput(grip, Glove(0.3f));
             system.Tick(Rig.Dt);
-            player.GetValue(grip).AsVector4().X.Should().BeApproximately(0.3f, 1e-6f, "the glove is actuated too, but the injection is the owner");
+            player.GetValue(grip).Raw.X.Should().BeApproximately(0.3f, 1e-6f, "the glove is actuated too, but the injection is the owner");
             player.SetBindingOwner(grip, left);
             player.GetState(grip).ExplicitOwnerIsInjection.Should().BeFalse();
         });

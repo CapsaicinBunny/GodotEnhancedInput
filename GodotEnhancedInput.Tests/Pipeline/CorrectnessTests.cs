@@ -239,7 +239,7 @@ public class CorrectnessTests(EngineFixture fixture)
             system.DeviceProfiles.Add(new DeviceProfile { NameContains = new[] { "Wheel" }, Role = DeviceRole.Wheel });
             system.DeviceProfiles.Add(new DeviceProfile { NameContains = new[] { "Pedals" }, Role = DeviceRole.Pedals });
             var player = Hosted.Backends(system);
-            var racing = InputMode.Create("racing", DeviceKinds.None, new[] { "racing" });
+            var racing = InputControlScheme.Create("racing", DeviceKinds.None, new[] { "racing" });
             racing.RequiredRoles = DeviceRoles.Wheel | DeviceRoles.Pedals;
             player.RequiredDevicesAvailable(racing).Should().BeFalse();
 
@@ -250,7 +250,7 @@ public class CorrectnessTests(EngineFixture fixture)
             system.RemoveBackend(backend);
             player.RequiredDevicesAvailable(racing).Should().BeFalse("disconnected devices do not count");
 
-            var pad = InputMode.Create("pad", DeviceKinds.Joypad, new[] { "pad" });
+            var pad = InputControlScheme.Create("pad", DeviceKinds.Joypad, new[] { "pad" });
             player.RequiredDevicesAvailable(pad).Should().BeFalse("the user's route reaches no pad");
         }
         finally { system.Free(); }

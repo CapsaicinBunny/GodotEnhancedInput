@@ -348,7 +348,7 @@ public enum InputDeviceKind
     Custom,
 }
 
-/// <summary>A set of device families (for <see cref="InputMode"/>).</summary>
+/// <summary>A set of device families (for <see cref="InputControlScheme"/>).</summary>
 [Flags]
 public enum DeviceKinds
 {
@@ -569,7 +569,7 @@ public enum InputEndReason
     /// <summary>The binding was rebound or its modifiers or triggers changed.</summary>
     BindingChanged,
     /// <summary>The player's input mode changed and the binding's group is no longer active.</summary>
-    ModeChanged,
+    ControlSchemeChanged,
     /// <summary>Blocked by a higher context, consumed, or ignored until released.</summary>
     Blocked,
     /// <summary>The scene tree was paused and the action does not run while paused.</summary>

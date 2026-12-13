@@ -22,10 +22,10 @@ internal partial class InputPlayer
                 if (context != null) RegisterRebindContext(context);
             foreach (var context in configuration.StartupContexts)
                 if (context != null) RegisterRebindContext(context);
-            if (configuration.Modes.Count > 0)
+            if (configuration.ControlSchemes.Count > 0)
             {
-                Modes = new Godot.Collections.Array<InputMode>(configuration.Modes);
-                ActiveMode = configuration.DefaultMode ?? configuration.Modes[0];
+                ControlSchemes = new Godot.Collections.Array<InputControlScheme>(configuration.ControlSchemes);
+                ActiveMode = configuration.DefaultControlScheme ?? configuration.ControlSchemes[0];
             }
             if (activateStartupContexts)
                 foreach (var context in configuration.StartupContexts)

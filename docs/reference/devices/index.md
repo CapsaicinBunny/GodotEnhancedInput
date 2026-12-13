@@ -2,6 +2,7 @@
 
 Bind hardware through input sources and inspect its data and output capabilities.
 
+- [BackendAttachment](BackendAttachment.md)
 - [DeviceProfile](DeviceProfile.md)
 - [EyeTrackerBackend](EyeTrackerBackend.md)
 - [HapticEffect](HapticEffect.md)

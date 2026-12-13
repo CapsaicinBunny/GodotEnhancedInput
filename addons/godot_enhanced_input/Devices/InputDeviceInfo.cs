@@ -33,7 +33,7 @@ public enum DeviceRole
     EyeTracker,
 }
 
-/// <summary>Several <see cref="DeviceRole"/>s at once (for <see cref="InputMode.RequiredRoles"/>).</summary>
+/// <summary>Several <see cref="DeviceRole"/>s at once (for <see cref="InputControlScheme.RequiredRoles"/>).</summary>
 [System.Flags]
 public enum DeviceRoles
 {

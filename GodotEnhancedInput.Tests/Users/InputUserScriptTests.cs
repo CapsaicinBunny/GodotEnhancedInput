@@ -31,7 +31,7 @@ public sealed class InputUserScriptTests
             out["held"] = hold.is_active()
             user.on("jump", ["started", "completed"], func(e): events.append(e["event"] + ":" + e["action"].Name))
             user.inject("move", Vector2(0, 1))
-            user.start_injecting("throttle", 0.5)
+            out["throttle_hold"] = user.begin_injection("throttle", 0.5)
             return out
         func read(user) -> Dictionary:
             var state: Dictionary = user.get_state("jump")
@@ -203,7 +203,7 @@ public sealed class InputUserScriptTests
             user.layouts.LayoutChanged.connect(func(id) -> void: changes.append(id))
             var out := {"before": user.layouts.get_id(), "set": user.layouts.set_layout("alt"), "after": user.layouts.get_id(),
                 "missing": user.layouts.set_layout("nothing"), "prompt": user.prompts.text("jump"),
-                "available": user.layouts.get_available().size(), "modes": user.modes.get_available().size()}
+                "available": user.layouts.get_available().size(), "modes": user.control_schemes.get_available().size()}
             out["object_set"] = user.layouts.get("Id")
             var typed: InputUserLayouts = user.layouts
             out["typed_set"] = typed.set_layout("")      # a statically typed call
@@ -284,13 +284,13 @@ public sealed class InputUserScriptTests
         extends RefCounted
         func run(user, path: String) -> Dictionary:
             var out := {}
-            user.modes.set_setting("sensitivity", 2.5)
-            out["setting"] = user.modes.get_setting("sensitivity", 1.0)
+            user.settings.set_value("sensitivity", 2.5)
+            out["setting"] = user.settings.get_value("sensitivity", 1.0)
             out["export"] = user.profiles.export(path)
-            out["removed"] = user.modes.remove_setting("sensitivity")
-            out["after_remove"] = user.modes.get_setting("sensitivity", 1.0)
+            out["removed"] = user.settings.remove("sensitivity")
+            out["after_remove"] = user.settings.get_value("sensitivity", 1.0)
             out["load"] = user.profiles.load(path)
-            out["loaded"] = user.modes.get_setting("sensitivity", 1.0)
+            out["loaded"] = user.settings.get_value("sensitivity", 1.0)
             var typed: InputUserProfiles = user.profiles
             out["typed_save"] = typed.save(path)
             out["typed_load"] = typed.load(path)

@@ -1,3 +1,5 @@
+class GodotEnhancedInput.ActionBinding : Godot.Resource  // members only
+  public static string NewId()
 class GodotEnhancedInput.ActionGraphEdit : Godot.GraphEdit
   public .ctor()
   public bool VerticalWires { get; set; }
@@ -15,7 +17,9 @@ sealed class GodotEnhancedInput.ApiTierAttribute : System.Attribute
   public GodotEnhancedInput.ApiTier Tier { get; }
   public System.Collections.Generic.IReadOnlyList<System.Type> Types { get; }
 static class GodotEnhancedInput.ApiTiers
+  public static GodotEnhancedInput.ApiTier Of(System.Reflection.MemberInfo member)
   public static GodotEnhancedInput.ApiTier Of(System.Type type)
+  public static bool IsClassified(System.Type type)
 class GodotEnhancedInput.AssetIdProperty : Godot.EditorProperty
   public .ctor()
   public .ctor(string className)
@@ -112,6 +116,8 @@ static class GodotEnhancedInput.BindingValidator
   public static System.Collections.Generic.List<GodotEnhancedInput.BindingIssue> Validate(System.Collections.Generic.IEnumerable<GodotEnhancedInput.EnhancedInputMappingContext> contexts)
   public static bool FiresWithoutInput(System.Collections.Generic.IEnumerable<GodotEnhancedInput.InputTrigger> triggers)
   public static int Dimensions(GodotEnhancedInput.InputSource source)
+class GodotEnhancedInput.BranchModifier : GodotEnhancedInput.InputModifier  // members only
+  public static System.Collections.Generic.List<GodotEnhancedInput.InputModifier> FindCycle(GodotEnhancedInput.InputModifier modifier)
 sealed class GodotEnhancedInput.CalibrationResult
   public .ctor(GodotEnhancedInput.CalibrationTarget target, int device, int[] axes, Godot.Vector4 rest, Godot.Vector4 noise, Godot.Vector4 min, Godot.Vector4 max, float coverage, long restSamples)
   public Godot.Vector3 CalibrationOf(int component)
@@ -299,6 +305,11 @@ readonly struct GodotEnhancedInput.CapturedSample
   public Godot.Vector3 Value { get; }
   public GodotEnhancedInput.CaptureChannel Channel { get; }
   public ulong Usec { get; }
+static class GodotEnhancedInput.ConditionGraph
+  public static System.Collections.Generic.List<GodotEnhancedInput.InputCondition> FindCycle(GodotEnhancedInput.InputCondition root)
+  public static bool Contains(GodotEnhancedInput.InputCondition root, GodotEnhancedInput.InputCondition target)
+  public static bool WouldCycle(GodotEnhancedInput.InputCondition parent, GodotEnhancedInput.InputCondition child)
+  public static string Describe(System.Collections.Generic.List<GodotEnhancedInput.InputCondition> cycle)
 class GodotEnhancedInput.ConditionProperty : Godot.EditorProperty
   public .ctor()
   public override void _UpdateProperty()
@@ -717,6 +728,17 @@ class GodotEnhancedInput.InputScopeView : Godot.VBoxContainer
   public void SetPlotted(string id, bool plotted)
 delegate GodotEnhancedInput.InputScopeView.SaveRequestedEventHandler() -> void
 delegate GodotEnhancedInput.InputScopeView.ViewChangedEventHandler() -> void
+class GodotEnhancedInput.InputSequence : Godot.Resource  // members only
+  public System.Collections.Generic.List<GodotEnhancedInput.InputSequence> FindNestedCycle()
+  public System.Collections.Generic.List<GodotEnhancedInput.ModifierNode> ModifiersOf(int id)
+  public System.Collections.Generic.List<int> NextIds(int id)
+  public int NextId()
+  public void LayOut(System.Func<GodotEnhancedInput.SequenceNode, Godot.Vector2> sizeOf = null, float gapX = 80f, float gapY = 40f)
+class GodotEnhancedInput.InputSource : Godot.Resource  // members only
+  public System.Collections.Generic.List<GodotEnhancedInput.InputSource> FindPartCycle()
+  public const int MaxCompositeDepth = 8
+  public int? CompositeDepth { get; }
+  public static bool WouldCycle(GodotEnhancedInput.InputSource parent, GodotEnhancedInput.InputSource child)
 sealed class GodotEnhancedInput.InputUserDiagnostics : Godot.RefCounted
   public .ctor()
   public Godot.Vector4 ReadRaw(GodotEnhancedInput.SourceKey key)

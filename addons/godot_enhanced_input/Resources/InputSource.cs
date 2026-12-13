@@ -181,6 +181,7 @@ public partial class InputSource : Resource
     private Godot.Collections.Array<InputSource> _parts;
 
     /// <summary>Whether putting <paramref name="child"/> among <paramref name="parent"/>'s parts would make it hold itself.</summary>
+    [ApiTier(ApiTier.Tooling)]
     public static bool WouldCycle(InputSource parent, InputSource child) => ResourceGraph.WouldCycle(parent, child, PartsOf);
 
     // The parts a source holds directly: a composite's, in order; other sources hold none.
@@ -191,12 +192,14 @@ public partial class InputSource : Resource
     /// are left out, so a source nesting deeper (<see cref="CompositeDepth"/>) is invalid: the validator reports it and
     /// saving refuses it.
     /// </summary>
+    [ApiTier(ApiTier.Tooling)]
     public const int MaxCompositeDepth = 8;
 
     /// <summary>
     /// How many composites deep this source goes (0: not a composite; 1: a composite of plain inputs), or null when it
     /// holds itself (<see cref="FindPartCycle"/>). Above <see cref="MaxCompositeDepth"/> its deepest parts are never read.
     /// </summary>
+    [ApiTier(ApiTier.Tooling)]
     public int? CompositeDepth => FindPartCycle() != null ? null : DepthOf(this);
 
     private static int DepthOf(InputSource source)
@@ -239,6 +242,7 @@ public partial class InputSource : Resource
     /// composites is not a cycle. Such a source is invalid: players read nothing from it, and the validator reports it
     /// (<c>source-cycle</c>).
     /// </summary>
+    [ApiTier(ApiTier.Tooling)]
     public List<InputSource> FindPartCycle() => ResourceGraph.FindCycle(this, PartsOf);
 
     /// <summary>The device type of a <see cref="SourceKind.DeviceControl"/> source, as its backend registers it (e.g. "wheel", "xr").</summary>
@@ -453,6 +457,7 @@ public partial class InputSource : Resource
     private static Vector4 V4(float x, float y, float z) => new(x, y, z, 0f);
 
     /// <summary>Reads the source's value (up to four components) through a reader.</summary>
+    [ApiTier(ApiTier.Extension)]
     public Vector4 Read(ISourceReader reader)
     {
         switch (_kind)
@@ -536,6 +541,7 @@ public partial class InputSource : Resource
     }
 
     /// <summary>Adds every raw channel this source reads to <paramref name="keys"/>.</summary>
+    [ApiTier(ApiTier.Extension)]
     public void CollectKeys(List<SourceKey> keys) => CollectKeys(keys, 0);
 
     private void CollectKeys(List<SourceKey> keys, int depth)

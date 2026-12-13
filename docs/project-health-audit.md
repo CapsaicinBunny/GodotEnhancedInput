@@ -22,7 +22,7 @@ re-implemented per file**, mostly in the diagnostics screens.
 | The hysteresis trigger's `ReleaseThreshold` hides the newer `InputTrigger.ReleaseThreshold` (CS0108) | `Triggers/` (the type was removed later) | Two properties with one name: code holding the trigger as `InputTrigger` reads the base one, the Inspector and saves the subclass one. Rename the old one's storage or map it onto the base property. |
 | `EnhancedInputConfig.PromptIcons` is exported but never read | `Resources/EnhancedInputConfig.cs:59` | Setting icons on a config has no effect; players use `PromptIconSet` only when given one in code. Wire it into `LoadConfiguration`, or remove it. |
 | `EnhancedInputConfig.ProfilePresets` is exported but never read | `Resources/EnhancedInputConfig.cs:77` | Presets listed on a config are not offered anywhere (`ImportPreset` takes a path). Wire it (e.g. `player.GetPresets()`), or remove it. |
-| `InputMode.OptionalDevices` is documented but never used | `Resources/InputMode.cs:42`, `docs/modes-and-accessibility.md` | Mode switching ignores it, so the doc promises behaviour that does not exist. |
+| `InputControlScheme.OptionalDevices` is documented but never used | `Resources/InputControlScheme.cs:42`, `docs/modes-and-accessibility.md` | Mode switching ignores it, so the doc promises behaviour that does not exist. |
 | Two `DeviceKindOf` disagree | `Prompts/InputPrompts.cs:21`, `Runtime/BindingEditing.cs:158` | An InputMap-action source (and any kind not listed) is *Other* for prompts but *Keyboard & mouse* for the dock's icons and filters. Keep one. |
 
 ## 2. Dead code (safe to delete)
@@ -32,7 +32,7 @@ Nothing references these (code, tests or docs):
 - Editor: `EnhancedInputDock.ErrorColor`, `WarningColor`, `IconFor`, `Badge` (`Editor/EnhancedInputDock.cs:184-205`) — leftovers from before `DockUi`.
 - Runtime: `InputPlayer._readSilenced` (`Runtime/InputPlayer.cs:358`), `InputSource.InputMapActionName` (`Resources/InputSource.cs:245`).
 - Public members with no caller and no test: `InputPlayer.GetOrientation`, `InputPlayer.LastDelta`, `InputProfile.SettingNames`,
-  `TouchLayout.LoadJson`, `EnhancedInputConfig.FindMode`, `FindTouchLayout`, `CalibrationWizard.CorrectedHistoryView`,
+  `TouchLayout.LoadJson`, `EnhancedInputConfig.FindControlScheme`, `FindTouchLayout`, `CalibrationWizard.CorrectedHistoryView`,
   `InputScopeView.AddToolbarItem`, `EnhancedInputAction.OnCanceled`. Some are deliberate public API (keep and add a
   test) — decide per item; the config `Find…` helpers pair with the unused settings above.
 

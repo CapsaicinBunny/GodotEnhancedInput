@@ -16,7 +16,7 @@ namespace GodotEnhancedInput;
 /// <item>GDScript forms never let an exception reach the script: an argument is checked with the helpers below
 /// (<see cref="Action"/>, <see cref="Context"/>, <see cref="Binding"/>, <see cref="Named"/>, <see cref="Present"/>,
 /// <see cref="Defined{TEnum}"/>, <see cref="Options"/>), and a refusal is reported by <see cref="Error"/> under the
-/// feature's script name ("modes.set_flag: …") and answered with the neutral value.</item>
+/// feature's script name ("settings.set_flag: …") and answered with the neutral value.</item>
 /// </list>
 /// Internal composition, not a base class, so none of it is public API.
 /// </summary>
@@ -35,13 +35,20 @@ internal sealed class FeatureAccess
         _script = ScriptNameOf(name);
     }
 
-    // The name GDScript reaches the feature by: InputUserModes is user.modes.
+    // The name GDScript reaches the feature by: InputUserControlSchemes is user.control_schemes.
     private static string ScriptNameOf(string name)
-        => name.StartsWith(nameof(InputUser), StringComparison.Ordinal) && name.Length > nameof(InputUser).Length
-            ? char.ToLowerInvariant(name[nameof(InputUser).Length]) + name[(nameof(InputUser).Length + 1)..]
-            : name;
+    {
+        if (!name.StartsWith(nameof(InputUser), StringComparison.Ordinal) || name.Length <= nameof(InputUser).Length) return name;
+        var script = new System.Text.StringBuilder();
+        foreach (char c in name.AsSpan(nameof(InputUser).Length))
+        {
+            if (char.IsUpper(c) && script.Length > 0) script.Append('_');
+            script.Append(char.ToLowerInvariant(c));
+        }
+        return script.ToString();   // InputUserControlSchemes is user.control_schemes
+    }
 
-    /// <summary>The name GDScript reaches the feature by ("modes"), which its errors start with.</summary>
+    /// <summary>The name GDScript reaches the feature by ("settings"), which its errors start with.</summary>
     public string ScriptName => _script;
 
     /// <summary>The user's state, without the handle check (the host's own bookkeeping).</summary>
@@ -66,7 +73,7 @@ internal sealed class FeatureAccess
         return state.Runtime;
     }
 
-    /// <summary>GDScript: reports a refused call as "[GodotEnhancedInput] modes.set_flag: reason".</summary>
+    /// <summary>GDScript: reports a refused call as "[GodotEnhancedInput] settings.set_flag: reason".</summary>
     public void Error(string method, string reason) => GD.PushError($"[GodotEnhancedInput] {_script}.{method}: {reason}");
 
     /// <summary>GDScript: whether a change may go ahead; an error when the user is not open.</summary>

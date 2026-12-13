@@ -93,11 +93,11 @@ public sealed class PromptChangeTests
         using var s = new Setup();
         var layout = new InputBindingLayout { Id = "lefty" };
         layout.SetSource(s.Game, s.KeyJump, InputSource.ForKey(Key.L));
-        var kbm = InputMode.Create("kbm", DeviceKinds.KeyboardMouse, new[] { "kbm" }, DeviceKinds.KeyboardMouse);
-        var pad = InputMode.Create("pad", DeviceKinds.Joypad, new[] { "pad" }, DeviceKinds.Joypad);
-        var config = new EnhancedInputConfig { DefaultMode = kbm, PromptIcons = new PromptIconSet() };
-        config.Modes.Add(kbm);
-        config.Modes.Add(pad);
+        var kbm = InputControlScheme.Create("kbm", DeviceKinds.KeyboardMouse, new[] { "kbm" }, DeviceKinds.KeyboardMouse);
+        var pad = InputControlScheme.Create("pad", DeviceKinds.Joypad, new[] { "pad" }, DeviceKinds.Joypad);
+        var config = new EnhancedInputConfig { DefaultControlScheme = kbm, PromptIcons = new PromptIconSet() };
+        config.ControlSchemes.Add(kbm);
+        config.ControlSchemes.Add(pad);
         config.Layouts.Add(layout);
         ContextHandle menu = null;
 
@@ -117,7 +117,7 @@ public sealed class PromptChangeTests
             ("loading a configuration", () => s.User.LoadConfiguration(config, activateStartupContexts: false)),
             ("a layout", () => s.User.Layouts.Set(layout)),
             ("the base layout", () => s.User.Layouts.UseBase()),
-            ("a mode", () => s.User.Modes.Lock(pad)),
+            ("a mode", () => s.User.ControlSchemes.Lock(pad)),
             ("a joypad style override", () => s.User.Prompts.JoypadStyleOverride = JoypadStyle.Nintendo),
             ("clearing it", () => s.User.Prompts.JoypadStyleOverride = null),
             ("an icon set", () => s.User.Prompts.IconSet = new PromptIconSet()),

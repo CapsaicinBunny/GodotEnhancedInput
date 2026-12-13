@@ -352,7 +352,7 @@ public class ConditionCoverageTests
     public void Scheme_MatchesTheModesIdOrName_AndNothingWithoutOne()
     {
         using var rig = new Rig();
-        var mode = InputMode.Create("Gamepad", DeviceKinds.Joypad, new[] { "pad" });
+        var mode = InputControlScheme.Create("Gamepad", DeviceKinds.Joypad, new[] { "pad" });
         mode.Id = "gamepad";
         rig.Player.ActiveMode = mode;
 

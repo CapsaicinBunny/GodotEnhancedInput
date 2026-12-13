@@ -576,7 +576,7 @@ public partial class EnhancedInputDock
 
         // Input modes.
         var groups = resolved.Groups ?? System.Array.Empty<string>();
-        grid.AddChild(Key("Modes", BindingOverrideFields.Groups));
+        grid.AddChild(Key("ControlSchemes", BindingOverrideFields.Groups));
         grid.AddChild(Edit(string.Join(", ", groups), "every mode", $"The input modes {name} belongs to in {layout.Name}, comma separated (empty: every mode).", text =>
         {
             var parsed = BindingEditing.ParseGroups(text);

@@ -121,7 +121,7 @@ public sealed class OverrideHandOutTests
         ShouldBeUntouched(s.Profile, "fire_key", before, "ResolveEffectiveBinding hands out a copy");
 
         // A rebind that meets the override: its conflicts, and the result's sources, are copies too.
-        var result = s.User.Rebinding.Rebind("jump_key", CtrlJ());
+        var result = s.User.Rebinding.Rebind("jump_key", CtrlJ(), RebindConflictPolicy.Allow);
         result.Applied.Should().BeTrue();
         var met = result.Conflicts.Should().ContainSingle().Which;
         met.RebindId.Should().Be("fire_key");

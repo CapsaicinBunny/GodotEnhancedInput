@@ -146,11 +146,11 @@ public sealed partial class InputScope : RefCounted
         => Live.KeepHaptic(_user != null ? _user.View().Haptics.Play(effect, strength, loop) : _runtime.PlayHaptic(effect, strength, SourceKey.AnyDevice, loop));
 
     /// <summary>Plays a haptic effect on one device of the user's until it finishes or the scope ends (null when the device is skipped).</summary>
-    public HapticHandle PlayHaptic(HapticEffect effect, InputDeviceInfo device, float strength = 1f, bool loop = false)
+    public HapticHandle PlayHaptic(InputDeviceInfo device, HapticEffect effect, float strength = 1f, bool loop = false)
     {
         _ = Live;
         if (_user == null) throw new InvalidOperationException("A player's scope plays on its devices: pass no device.");
-        return KeepHaptic(_user.View().Haptics.Play(effect, device, strength, loop));
+        return KeepHaptic(_user.View().Haptics.Play(device, effect, strength, loop));
     }
 
     // Keeps a haptic handle, first dropping the ones that finished: a scope that plays a one-shot per footstep or shot

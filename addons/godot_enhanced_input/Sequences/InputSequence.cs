@@ -147,6 +147,7 @@ public partial class InputSequence : Resource
     }
 
     /// <summary>The modifier nodes wired into a node's value, in the order they run (the furthest first).</summary>
+    [ApiTier(ApiTier.Tooling)]
     public List<ModifierNode> ModifiersOf(int id)
     {
         var chain = new List<ModifierNode>();
@@ -165,6 +166,7 @@ public partial class InputSequence : Resource
     }
 
     /// <summary>An id no node has.</summary>
+    [ApiTier(ApiTier.Tooling)]
     public int NextId()
     {
         int max = 0;
@@ -193,6 +195,7 @@ public partial class InputSequence : Resource
     }
 
     /// <summary>The ids of the nodes that follow a node.</summary>
+    [ApiTier(ApiTier.Tooling)]
     public List<int> NextIds(int id)
     {
         var ids = new List<int>();
@@ -207,6 +210,7 @@ public partial class InputSequence : Resource
     /// nodes, each chain in a row ending under the step it feeds, chains that would touch in rows of their own.
     /// <paramref name="sizeOf"/> gives each node's size (an editor passes the drawn sizes; null: an estimate).
     /// </summary>
+    [ApiTier(ApiTier.Tooling)]
     public void LayOut(Func<SequenceNode, Vector2> sizeOf = null, float gapX = 80f, float gapY = 40f)
     {
         Vector2 Size(SequenceNode node)
@@ -386,6 +390,7 @@ public partial class InputSequence : Resource
     /// (<c>sequence-nested-cycle</c>). A sequence that loops back to an earlier step in its own graph is not this: that
     /// waits for new input.
     /// </summary>
+    [ApiTier(ApiTier.Tooling)]
     public List<InputSequence> FindNestedCycle() => ResourceGraph.FindCycle(this, Nested);
 
     // The sequences a sequence holds directly: those of the Sequence triggers on its Trigger steps, in order.
@@ -411,7 +416,7 @@ public partial class InputSequence : Resource
     /// markers, which are queued on the player), and reaching the end completes it. Returns Triggered on the step it
     /// completes, Ongoing while partway, Idle before the first input.
     /// </summary>
-    public TriggerPhase Step(SequenceRun run, in SequenceContext context)
+    internal TriggerPhase Step(SequenceRun run, in SequenceContext context)
     {
         EnsureIndexed();
         var phase = StepCore(run, context);

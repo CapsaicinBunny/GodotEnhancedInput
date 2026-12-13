@@ -278,8 +278,8 @@
     href: events/InputUser.SequenceEventEventHandler.md
   - name: InputUserLayouts.LayoutChanged
     href: events/InputUserLayouts.LayoutChangedEventHandler.md
-  - name: InputUserModes.ModeChanged
-    href: events/InputUserModes.ModeChangedEventHandler.md
+  - name: InputUserControlSchemes.ControlSchemeChanged
+    href: events/InputUserControlSchemes.ControlSchemeChangedEventHandler.md
   - name: InputUserNode.ActionCanceled
     href: events/InputUserNode.ActionCanceledEventHandler.md
   - name: InputUserNode.ActionCompleted
@@ -427,8 +427,8 @@
     href: runtime/ContextHandle.md
   - name: InputFrame
     href: runtime/InputFrame.md
-  - name: InputFrameCapture
-    href: runtime/InputFrameCapture.md
+  - name: InputFrameSnapshot
+    href: runtime/InputFrameSnapshot.md
   - name: InputRoute
     href: runtime/InputRoute.md
   - name: InputScope
@@ -442,6 +442,8 @@
 - name: Devices and sources
   href: devices/index.md
   items:
+  - name: BackendAttachment
+    href: devices/BackendAttachment.md
   - name: DeviceProfile
     href: devices/DeviceProfile.md
   - name: EyeTrackerBackend
@@ -488,22 +490,24 @@
     href: customization/InputBindingLayout.md
   - name: InputGlyphs
     href: customization/InputGlyphs.md
-  - name: InputMode
-    href: customization/InputMode.md
+  - name: InputControlScheme
+    href: customization/InputControlScheme.md
   - name: InputProfile
     href: customization/InputProfile.md
   - name: InputRebindSession
     href: customization/InputRebindSession.md
   - name: InputUserLayouts
     href: customization/InputUserLayouts.md
-  - name: InputUserModes
-    href: customization/InputUserModes.md
+  - name: InputUserControlSchemes
+    href: customization/InputUserControlSchemes.md
   - name: InputUserProfiles
     href: customization/InputUserProfiles.md
   - name: InputUserPrompts
     href: customization/InputUserPrompts.md
   - name: InputUserRebinding
     href: customization/InputUserRebinding.md
+  - name: InputUserSettings
+    href: customization/InputUserSettings.md
   - name: PromptIconSet
     href: customization/PromptIconSet.md
 - name: Diagnostics and tools

@@ -152,7 +152,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
 
     /// <summary>Whether the user owns or reads a connected joypad other than <paramref name="except"/>.</summary>
     [UserRead]
-    public bool HasOtherJoypad(int except) => _a.Reading?.HasOtherJoypad(except) ?? false;
+    internal bool HasOtherJoypad(int except) => _a.Reading?.HasOtherJoypad(except) ?? false;
 
     /// <summary>Mouse motion below this many pixels does not count as using the mouse.</summary>
     public float MouseMotionThreshold
@@ -304,10 +304,6 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
         }
         return _a.Change("set_joypad_style_override", () => JoypadStyleOverride = value);
     }
-
-    /// <summary>GDScript: whether another connected joypad than <paramref name="except"/> is the user's.</summary>
-    [UserRead]
-    public bool has_other_joypad(int except) => HasOtherJoypad(except);
 
     /// <summary>GDScript: the mouse motion threshold, in pixels.</summary>
     [UserRead]

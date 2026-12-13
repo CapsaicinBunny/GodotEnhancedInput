@@ -746,16 +746,21 @@ internal partial class InputPlayer
     /// Colours the light of this player's joypads (or one of them) — only connected pads the player may
     /// use that report a light (unknown pads are tried).
     /// </summary>
-    public void SetJoypadLight(Color color, int device = SourceKey.AnyDevice)
+    /// <returns>How many pads the command went to.</returns>
+    public int SetJoypadLight(Color color, int device = SourceKey.AnyDevice)
     {
+        if (HapticsOutput is not { } output) return 0;
         var system = GetParent() as EnhancedInput;
+        int sent = 0;
         foreach (var d in OutputPads(device))
         {
             if (!DrivesJoypad(d, system)) continue;
             var info = system?.GetJoypadDevice(d);
             if (info != null && (!info.IsDeviceConnected || !(info.HasLight || (info.HardwareFeatures & ControllerFeatures.Light) != 0))) continue;
-            HapticsOutput?.SetJoypadLight(d, color);
+            output.SetJoypadLight(d, color);
+            sent++;
         }
+        return sent;
     }
 
     // ------------------------------------------------------------------
@@ -771,9 +776,11 @@ internal partial class InputPlayer
     /// through a <see cref="HapticsOutput"/> that implements <see cref="IAdaptiveTriggerOutput"/> (Godot has
     /// no API for it). Scaled by the vibration strength setting; <see cref="TriggerResistance.Off"/> releases it.
     /// </summary>
-    public void SetTriggerResistance(TriggerSide side, TriggerResistance resistance, int device = SourceKey.AnyDevice)
+    /// <returns>How many pads the command went to.</returns>
+    public int SetTriggerResistance(TriggerSide side, TriggerResistance resistance, int device = SourceKey.AnyDevice)
     {
-        if (_releasingHaptics || HapticsOutput is not IAdaptiveTriggerOutput output) return;
+        if (_releasingHaptics || HapticsOutput is not IAdaptiveTriggerOutput output) return 0;
+        int sent = 0;
         RetryHapticStops();
         var system = GetParent() as EnhancedInput;
         var scaled = resistance.Scaled(VibrationScale);
@@ -789,17 +796,20 @@ internal partial class InputPlayer
             _requestedResistance.TryGetValue(d, out var requested);
             _requestedResistance[d] = side == TriggerSide.Left ? (resistance, requested.Right) : (requested.Left, resistance);
             output.SetTriggerResistance(d, side, scaled);
+            sent++;
         }
+        return sent;
     }
 
-    /// <summary>Vibrates the handheld device itself (phones), if this player uses the touchscreen.</summary>
-    public void VibrateHandheld(int milliseconds = 200, float amplitude = -1f)
+    /// <summary>Vibrates the handheld device itself (phones), if this player uses the touchscreen. True when the command went out.</summary>
+    public bool VibrateHandheld(int milliseconds = 200, float amplitude = -1f)
     {
-        if (!AcceptTouch) return;
+        if (!AcceptTouch || HapticsOutput is not { } output) return false;
         float scale = VibrationScale;
-        if (scale <= 0f) return;
+        if (scale <= 0f) return false;
         // −1 is the platform's default strength; scale only when a strength is given or the setting lowers it.
         float a = amplitude < 0f ? (scale < 1f ? scale : -1f) : Mathf.Clamp(amplitude * scale, 0f, 1f);
-        HapticsOutput?.VibrateHandheld(milliseconds, a);
+        output.VibrateHandheld(milliseconds, a);
+        return true;
     }
 }

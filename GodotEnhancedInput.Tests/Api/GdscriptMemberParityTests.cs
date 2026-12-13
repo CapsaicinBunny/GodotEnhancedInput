@@ -16,10 +16,10 @@ public sealed class GdscriptMemberParityTests
 {
     internal static readonly Type[] Types =
     {
-        typeof(EnhancedInput), typeof(InputUser), typeof(InputFrame), typeof(InputFrameCapture), typeof(InputTester),
+        typeof(EnhancedInput), typeof(InputUser), typeof(InputFrame), typeof(InputFrameSnapshot), typeof(InputTester),
         typeof(ContextHandle), typeof(HapticHandle), typeof(InputScope), typeof(ActionSubscription), typeof(InjectionHandle), typeof(VirtualControlHandle),
         typeof(InputRoute), typeof(InputDeviceInfo), typeof(InputRouteConflict),
-        typeof(InputUserLayouts), typeof(InputUserPrompts), typeof(InputUserModes), typeof(InputUserView), typeof(InputUserSensors),
+        typeof(InputUserLayouts), typeof(InputUserPrompts), typeof(InputUserControlSchemes), typeof(InputUserView), typeof(InputUserSensors),
         typeof(InputUserRebinding), typeof(InputRebindSession), typeof(InputUserProfiles), typeof(InputUserOwnership),
         typeof(InputUserHaptics), typeof(InputUserRecording), typeof(InputUserDiagnostics),
         typeof(InputUserNode), typeof(InputJoinAdapter), typeof(InputUIAdapter), typeof(EnhancedInputContextNode),

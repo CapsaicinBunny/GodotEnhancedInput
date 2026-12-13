@@ -12,7 +12,7 @@ Runs one of several modifier chains as a condition holds — `BranchModifier.The
 - **Action**. The action asked about (ActionTriggered, ActionOption, OptionCases), or whose strength blends the chains.
 - **Option**. The option id the Enum action must have (ActionOption).
 - **Setting**. The player setting that must be on (Setting condition: a yes/no setting such as "invert_look"), or that gives the blend weight (Blend from Setting: 0…1).
-- **InputMode**. The input mode id that must be active (InputMode): "gamepad", "keyboard_mouse"…
+- **InputControlScheme**. The input mode id that must be active (InputControlScheme): "gamepad", "keyboard_mouse"…
 - **When**. The condition that must hold (Condition): any `InputCondition`, combined freely.
 - **Mix**. Choose a chain, or blend Then and Else.
 - **WeightFrom**. Where the blend weight comes from (Blend).

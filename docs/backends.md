@@ -33,38 +33,49 @@ backend, just before `Poll`, in the order posted. A failing action is reported a
 from a posted action waits for the next poll.
 
 Posting is open only while the backend is attached: from `AddBackend` (`Attached` included) until `RemoveBackend`.
-What is posted outside that, and what is still waiting when the backend is removed, is dropped, so a reading taken
-during one attachment never runs during the next, even if the backend is added again at once.
-
-Stop your threads in `Detached`, and wait for them (join them) before it returns. Posting cannot tell an old
-attachment's thread from a new one: a thread still running after `Detached` returns could post into the next
-attachment if the backend is added again.
+Each attachment is an object of its own, `Attachment` (a `BackendAttachment`). When the backend is removed, that
+attachment ends before `Detached` is called: its `Token` is canceled, and every post through it is refused, even if
+the backend is added again at once. What is still waiting is dropped. A thread the backend starts takes the attachment
+along, posts through it and stops when its token is canceled, so it can never write into a later attachment:
 
 ```csharp
 public override void Attached()
 {
-    _running = true;
-    _reader = new Thread(ReadLoop) { IsBackground = true };
+    var attachment = Attachment;   // this attachment's, not the next one's
+    _reader = new Thread(() => ReadLoop(attachment)) { IsBackground = true };
     _reader.Start();
 }
 
-public override void Detached()
+private void ReadLoop(BackendAttachment attachment)
 {
-    _running = false;   // ReadLoop checks it (a volatile field) and returns
-    _reader.Join();     // no post from this attachment after this
+    while (!attachment.Token.IsCancellationRequested)
+    {
+        var report = _driver.Read();
+        attachment.PostLatest("steering", () => SetControl("wheel", 0, "steering", report.Steering, report.TimestampUsec));
+        if (report.ButtonChanged) attachment.Post(() => SetControl("wheel", 0, "horn", report.Horn ? 1f : 0f, report.TimestampUsec));
+    }
 }
+
+public override void Detached() => _reader.Join();   // the token is already canceled
 ```
 
-While attached, nothing posted is dropped, however much waits. A thread that posts faster than the host polls (a
-1 kHz device in a 60 Hz game) builds a backlog: `PendingPosts` says how many actions wait, and a poll that finds more
-than 4,096 warns once. Post every change of a button, so no press is lost, and only the latest value of a continuous
-control, or let the readings pile up in your own buffer and post one action that writes them all.
+`Post` and `PostLatest` on the backend post through the current attachment, and return false when it is not attached.
 
-```csharp
-// On the driver's thread.
-void OnDriverReport(float steering, ulong timestampUsec)
-    => Post(() => SetControl("wheel", 0, "steering", steering, timestampUsec));
-```
+### How much can wait
+
+A thread that posts faster than the host polls (a 1 kHz device in a 60 Hz game) builds a backlog. Choose per kind of
+reading:
+
+| Reading | Post with | What waits |
+| --- | --- | --- |
+| Button edges, connection changes, anything a trigger counts | `Post` | every action, in order |
+| An absolute value (a stick, a pose, a gaze point) | `PostLatest(key, action)` | only the latest per key, in the place of the first one still waiting |
+| Relative motion | your own accumulator, posted with `PostLatest` | one action that writes the sum |
+
+`PendingPosts` says how many actions wait, and a poll that finds more than 4,096 warns once. The backlog is bounded:
+once `MaxPendingPosts` actions (65,536 by default; override it) wait, a further post is refused. It returns false,
+`RefusedPosts` counts it, and the host warns once per attachment. Nothing already waiting is dropped, so a refused post
+is the only input a backlog can lose, and the backend can see it.
 
 A backend that only reads in `Poll` needs no `Post`.
 
@@ -129,7 +140,7 @@ what the controls are in `DescribeDevice` (below): each `InputControlDescriptor`
 - **Controls**: override `DescribeDevice(device)` to return an `InputDeviceLayout`. It is the device's
   `InputDeviceInfo.Layout`, which tools and rebinding menus list; `InputControlDescriptor.CreateSource()`
   makes a binding's source from one.
-- **Rebinding capture** (`user.Rebinding.StartCapture`) listens to keyboard, mouse and joypad events. It does not
+- **Rebinding capture** (`user.Rebinding.BeginCapture`) listens to keyboard, mouse and joypad events. It does not
   capture backend controls yet: a menu offers the controls of the device's layout instead.
 - **Profiles**: a `DeviceProfile` matched by name or guid sets the device's role and display name. Its axis
   calibration and inversion apply to joypad axes; calibrate a backend control in the backend, or with a

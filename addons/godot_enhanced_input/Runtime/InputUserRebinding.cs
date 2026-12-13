@@ -43,7 +43,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     /// </summary>
     [Signal] public delegate void RebindCapturedEventHandler(string rebindId, InputSource source);
 
-    /// <summary>Raised when a capture was canceled (a cancel key, a timeout, <see cref="CancelCapture"/>).</summary>
+    /// <summary>Raised when a capture was canceled (a cancel key, a timeout, <see cref="ForceCancelCapture"/>).</summary>
     [Signal] public delegate void RebindCaptureCanceledEventHandler(string rebindId);
 
     /// <summary>Raised after every rebind, applied or not, with its result. Kept with the user; let go when it closes.</summary>
@@ -102,11 +102,11 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     }
 
     /// <summary>
-    /// Gives a slot a source (null clears it), handling conflicts by <paramref name="policy"/>. An undefined
+    /// Gives a slot a source (null clears it), handling conflicts by <paramref name="policy"/> (by default <see cref="RebindConflictPolicy.Reject"/>: a source another slot uses is not bound, and the result names the conflicts; pass <see cref="RebindConflictPolicy.Allow"/> for controls a game shares on purpose). An undefined
     /// <paramref name="policy"/> or <paramref name="scope"/> throws <see cref="ArgumentOutOfRangeException"/>.
     /// </summary>
     [UserChange]
-    public RebindResult Rebind(string id, InputSource source, RebindConflictPolicy policy = RebindConflictPolicy.Allow, ConflictScope scope = ConflictScope.SameContext)
+    public RebindResult Rebind(string id, InputSource source, RebindConflictPolicy policy = RebindConflictPolicy.Reject, ConflictScope scope = ConflictScope.SameContext)
     {
         var runtime = _a.Changing();
         Defined(policy, nameof(policy));
@@ -116,7 +116,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
 
     /// <summary>Gives one part of a composite slot a source (an undefined policy or scope throws, as for <see cref="Rebind"/>).</summary>
     [UserChange]
-    public RebindResult RebindPart(string id, int part, InputSource source, RebindConflictPolicy policy = RebindConflictPolicy.Allow, ConflictScope scope = ConflictScope.SameContext)
+    public RebindResult RebindPart(string id, int part, InputSource source, RebindConflictPolicy policy = RebindConflictPolicy.Reject, ConflictScope scope = ConflictScope.SameContext)
     {
         var runtime = _a.Changing();
         Defined(policy, nameof(policy));
@@ -197,13 +197,18 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
         return runtime.BeginCapture(id, options, part);
     }
 
-    /// <summary>Like <see cref="BeginCapture"/>, without the handle: false when the slot or part is unknown.</summary>
+    // Like BeginCapture, without the handle: false when the slot or part is unknown. Internal since alpha 6 (tests and the
+    // demo): a caller that owns no handle cannot tell its capture from a newer one.
     [UserChange]
-    public bool StartCapture(string id, CaptureOptions options = null, int part = -1) => BeginCapture(id, options, part) != null;
+    internal bool StartCapture(string id, CaptureOptions options = null, int part = -1) => BeginCapture(id, options, part) != null;
 
-    /// <summary>Stops a running capture (raises <see cref="RebindCaptureCanceled"/>).</summary>
+    /// <summary>
+    /// Stops whichever capture is running, whoever began it (raises <see cref="RebindCaptureCanceled"/>). An administrative
+    /// operation, for closing every settings screen at once: a screen cancels its own capture with
+    /// <see cref="RebindCapture.Cancel"/> on the handle <see cref="BeginCapture"/> gave it, which never ends a newer one.
+    /// </summary>
     [UserChange]
-    public void CancelCapture() => _a.Changing().CancelCapture();
+    public void ForceCancelCapture() => _a.Changing().CancelCapture();
 
     /// <summary>Whether a capture is running.</summary>
     public bool IsCapturing => _a.Reading?.IsCapturing ?? false;
@@ -363,23 +368,15 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
         => _a.Binding(binding, context, "get_effective_source", out var c) ? GetEffectiveSource(binding, c) : null;
 
     /// <summary>
-    /// GDScript: captures the next press for a slot (<paramref name="part"/> −1: the whole slot). Options: null (the
+    /// GDScript: <see cref="BeginCapture"/>: captures the next press for a slot (<paramref name="part"/> −1: the whole slot) and returns the capture's handle. Options: null (the
     /// defaults), or a Dictionary with any of <see cref="CaptureOptions"/>' settings: keyboard, mouse, joypad, any_joypad,
     /// wait_for_release, allow_chords (bools); axis_threshold, timeout_seconds (numbers); key_match (a
     /// <see cref="KeyMatch"/>), conflict_policy (a <see cref="RebindConflictPolicy"/>), conflict_scope (a
     /// <see cref="ConflictScope"/>), as ints; cancel_keys, excluded_keys (arrays of <see cref="Key"/> ints),
     /// cancel_joy_buttons, excluded_joy_buttons (arrays of <see cref="JoyButton"/> ints); filter (a Callable taking the
-    /// captured InputSource and returning whether to use it). False when the slot or part is unknown, and, with an error,
+    /// captured InputSource and returning whether to use it). Null when the slot or part is unknown, and, with an error,
     /// on a closed user, for another key or a value of the wrong type.
     /// </summary>
-    [UserChange]
-    public bool start_capture(string id, Variant options, int part)
-    {
-        if (!_a.Open("start_capture") || !CaptureOptionsFrom(options, out var o)) return false;
-        return _a.Answer("start_capture", () => StartCapture(id, o, part), false);
-    }
-
-    /// <summary>GDScript: <see cref="BeginCapture"/>, with the options of <see cref="start_capture"/>: the capture's handle, or null.</summary>
     [UserChange]
     public RebindCapture begin_capture(string id, Variant options, int part)
     {
@@ -399,7 +396,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
             var answer = call.Execute(inputs);
             if (call.HasExecuteFailed() || answer.VariantType != Variant.Type.Bool)
             {
-                _a.Error("start_capture", $"the filter must return a bool ({call.GetErrorText()}); the press is ignored.");
+                _a.Error("begin_capture", $"the filter must return a bool ({call.GetErrorText()}); the press is ignored.");
                 return false;
             }
             return answer.AsBool();
@@ -413,7 +410,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     };
 
     // CaptureOptions from GDScript: null for the defaults; every field checked, the first wrong one reported.
-    private bool CaptureOptionsFrom(Variant options, out CaptureOptions result, string method = "start_capture")
+    private bool CaptureOptionsFrom(Variant options, out CaptureOptions result, string method = "begin_capture")
     {
         result = null;
         if (!_a.Options(method, options, CaptureKeys, out var d)) return false;
@@ -471,9 +468,9 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
         }
     }
 
-    /// <summary>GDScript: stops a running capture.</summary>
+    /// <summary>GDScript: stops whichever capture is running, whoever began it (<see cref="ForceCancelCapture"/>).</summary>
     [UserChange]
-    public bool cancel_capture() => _a.Change("cancel_capture", CancelCapture);
+    public bool force_cancel_capture() => _a.Change("force_cancel_capture", ForceCancelCapture);
 
     /// <summary>GDScript: whether a capture is running.</summary>
     [UserRead]

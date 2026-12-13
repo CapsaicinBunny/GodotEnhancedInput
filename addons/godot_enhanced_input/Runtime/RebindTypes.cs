@@ -100,7 +100,7 @@ public sealed class RebindResult
         => Applied ? $"{Id} -> {Source?.Describe() ?? "None"} ({Conflicts.Count} conflicts)" : $"{Id} not rebound: {FailureReason}";
 }
 
-/// <summary>Settings for <see cref="InputPlayer.StartCapture"/>.</summary>
+/// <summary>Settings for <see cref="InputUserRebinding.BeginCapture"/>.</summary>
 public sealed class CaptureOptions
 {
     /// <summary>Accept keyboard keys.</summary>
@@ -145,8 +145,8 @@ public sealed class CaptureOptions
     /// <summary>Give up after this many seconds without a usable press (0: wait forever). Counted in player ticks.</summary>
     public double TimeoutSeconds { get; set; }
 
-    /// <summary>What to do with conflicting bindings.</summary>
-    public RebindConflictPolicy ConflictPolicy { get; set; } = RebindConflictPolicy.Allow;
+    /// <summary>What to do with conflicting bindings (default <see cref="RebindConflictPolicy.Reject"/>: a conflicting press is not bound, and the result names the conflicts).</summary>
+    public RebindConflictPolicy ConflictPolicy { get; set; } = RebindConflictPolicy.Reject;
 
     /// <summary>Where to look for conflicts.</summary>
     public ConflictScope ConflictScope { get; set; } = ConflictScope.SameContext;

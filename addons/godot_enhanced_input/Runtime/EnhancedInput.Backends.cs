@@ -52,6 +52,7 @@ public partial class EnhancedInput
         {
             foreach (var key in _runtimeIndex.Keys.Where(key => key.Backend == backend).ToArray())
                 _runtimeIndex.Remove(key);
+            backend.EndAttachment();   // threads see their token canceled, and their posts are refused, before Detached
             try { backend.Detached(); }
             finally
             {

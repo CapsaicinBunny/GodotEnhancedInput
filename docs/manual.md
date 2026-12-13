@@ -19,7 +19,7 @@
 
 - [Rebinding](rebinding.md)
 - [Layouts](layouts.md)
-- [Modes and accessibility](modes-and-accessibility.md)
+- [Control schemes and accessibility](modes-and-accessibility.md)
 - [Players and touch](players-and-touch.md)
 - [Prompts and debugging](prompts-and-debugging.md)
 

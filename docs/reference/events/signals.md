@@ -57,9 +57,9 @@ Choose the signal on the object that owns the input, feature or tool. The signal
 
 - [LayoutChanged](InputUserLayouts.LayoutChangedEventHandler.md)
 
-## InputUserModes
+## InputUserControlSchemes
 
-- [ModeChanged](InputUserModes.ModeChangedEventHandler.md)
+- [ControlSchemeChanged](InputUserControlSchemes.ControlSchemeChangedEventHandler.md)
 
 ## InputUserNode
 

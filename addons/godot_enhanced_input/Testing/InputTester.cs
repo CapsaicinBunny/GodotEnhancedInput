@@ -18,7 +18,7 @@ namespace GodotEnhancedInput;
 /// frame with one physics step: the user's <see cref="InputUser.Process"/> and <see cref="InputUser.Physics"/> views
 /// are published after it. The tester's host is not the main host, so nothing it does reaches Godot's InputMap, and
 /// testers are independent of each other and of the game's own host. <see cref="CaptureEveryTick"/>
-/// keeps an <see cref="InputFrameCapture"/> of each tick for assertions over time. Dispose the tester (or call
+/// keeps an <see cref="InputFrameSnapshot"/> of each tick for assertions over time. Dispose the tester (or call
 /// <c>close()</c> from GDScript) to free its host. For a user of a host the game already has, drive it with
 /// <see cref="InputUser.Feed"/>, <see cref="InputUser.Inject(EnhancedInputAction, ActionValue)"/> and a recording.
 /// </remarks>
@@ -26,8 +26,8 @@ namespace GodotEnhancedInput;
 public sealed partial class InputTester : RefCounted
 {
     private readonly VirtualHardware _hardware = new();
-    private readonly List<InputFrameCapture> _captures = new();
-    private readonly System.Collections.ObjectModel.ReadOnlyCollection<InputFrameCapture> _capturesView;
+    private readonly List<InputFrameSnapshot> _captures = new();
+    private readonly System.Collections.ObjectModel.ReadOnlyCollection<InputFrameSnapshot> _capturesView;
     private EnhancedInput _host;
     private InputUser _user;
     private bool _ticking, _closeAfterTick;
@@ -76,11 +76,11 @@ public sealed partial class InputTester : RefCounted
 
     private double _step = 1.0 / 60.0;
 
-    /// <summary>When true, each <see cref="Tick"/> keeps an <see cref="InputFrameCapture"/> in <see cref="Captures"/>.</summary>
+    /// <summary>When true, each <see cref="Tick"/> keeps an <see cref="InputFrameSnapshot"/> in <see cref="Captures"/>.</summary>
     public bool CaptureEveryTick { get; set; }
 
     /// <summary>The captures kept since the last <see cref="ClearCaptures"/> (see <see cref="CaptureEveryTick"/>).</summary>
-    public IReadOnlyList<InputFrameCapture> Captures => _capturesView;
+    public IReadOnlyList<InputFrameSnapshot> Captures => _capturesView;
 
     /// <summary>Forgets the captures kept so far.</summary>
     public void ClearCaptures() => _captures.Clear();
@@ -118,7 +118,7 @@ public sealed partial class InputTester : RefCounted
                 if (_closeAfterTick || !IsInstanceValid(host)) break;
                 host.PublishFrames(InputLoop.Physics);
                 host.PublishFrames(InputLoop.Process);
-                if (CaptureEveryTick) _captures.Add(_user.CaptureFrame());
+                if (CaptureEveryTick) _captures.Add(_user.CaptureTick());
             }
         }
         finally
@@ -408,7 +408,7 @@ public sealed partial class InputTester : RefCounted
     public void set_capture_every_tick(bool capture) => CaptureEveryTick = capture;
 
     /// <summary>GDScript: the captures kept.</summary>
-    public Godot.Collections.Array<InputFrameCapture> get_captures() => new(_captures);
+    public Godot.Collections.Array<InputFrameSnapshot> get_captures() => new(_captures);
 
     /// <summary>GDScript: forgets the captures kept.</summary>
     public void clear_captures() => ClearCaptures();

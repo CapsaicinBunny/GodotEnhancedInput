@@ -152,15 +152,15 @@ public sealed partial class InputUser : IScriptActionReader
     /// <summary>GDScript: a copy of the action's state with the latest tick's counts and event log, as a Dictionary.</summary>
     public Godot.Collections.Dictionary get_state(Variant action) => ScriptActionReads.State(this, action);
 
-    /// <summary>GDScript: an immutable copy of the whole frame (<see cref="CaptureFrame"/>). Null, with an error, from a callback during a tick.</summary>
-    public InputFrameCapture capture_frame()
+    /// <summary>GDScript: an immutable copy of the whole frame (<see cref="CaptureTick"/>). Null, with an error, from a callback during a tick.</summary>
+    public InputFrameSnapshot capture_tick()
     {
         if (Live?.Runtime is { IsBusy: true })
         {
-            GD.PushError("[GodotEnhancedInput] capture_frame: a frame is captured between ticks, not from a callback during one.");
+            GD.PushError("[GodotEnhancedInput] capture_tick: a tick is captured between ticks, not from a callback during one.");
             return null;
         }
-        return CaptureFrame();
+        return CaptureTick();
     }
 
     /// <summary>GDScript: <see cref="get_state"/> for every action the user holds a state for.</summary>
@@ -464,7 +464,7 @@ public sealed partial class InputUser : IScriptActionReader
     }
 
     /// <summary>GDScript: ends every subscription to one action, whoever made it (forceful: release your own subscription or scope to end only yours).</summary>
-    public bool unbind_all(Variant action) => A(action, "unbind_all") is { } a && Change("unbind_all", () => UnbindAll(a));
+    public bool force_unbind_all(Variant action) => A(action, "force_unbind_all") is { } a && Change("force_unbind_all", () => ForceUnbindAll(a));
 
     /// <summary>GDScript: whether the action signals are emitted.</summary>
     public bool get_emit_action_signals() => EmitActionSignals;
@@ -480,12 +480,9 @@ public sealed partial class InputUser : IScriptActionReader
     /// GDScript: feeds a value to an action for one tick: a bool, number, Vector2/3/4 or Quaternion, or for a pose, 2D
     /// pose, ray, touch contact or pen sample a Dictionary with the keys its getter returns (get_pose…).
     /// </summary>
-    public bool inject(Variant action, Variant value) => Inject(action, value, "inject", continuous: false);
+    public bool inject(Variant action, Variant value) => Inject(action, value, "inject");
 
-    /// <summary>GDScript: feeds a value to an action on every tick until <see cref="stop_injecting"/>.</summary>
-    public bool start_injecting(Variant action, Variant value) => Inject(action, value, "start_injecting", continuous: true);
-
-    private bool Inject(Variant action, Variant value, string method, bool continuous)
+    private bool Inject(Variant action, Variant value, string method)
     {
         var a = A(action, method);
         if (a == null || !Open(method)) return false;
@@ -496,8 +493,7 @@ public sealed partial class InputUser : IScriptActionReader
                 GD.PushError($"[GodotEnhancedInput] {method}: {why}.");
                 return false;
             }
-            if (continuous) StartInjecting(a, sample);
-            else Inject(a, sample);
+            Inject(a, sample);
             return true;
         }
         if (!ScriptReads.Numbers(value, out var whole, out var numbers))
@@ -505,18 +501,10 @@ public sealed partial class InputUser : IScriptActionReader
             GD.PushError($"[GodotEnhancedInput] {method}: expected a bool, a number, a Vector2, Vector3, Vector4, a Quaternion or a Dictionary (a structured sample); got {value.VariantType}.");
             return false;
         }
-        if (whole is { } w)
-        {
-            if (continuous) StartInjecting(a, w);
-            else Inject(a, w);
-        }
-        else if (continuous) StartInjecting(a, numbers);
+        if (whole is { } w) Inject(a, w);
         else Inject(a, numbers);
         return true;
     }
-
-    /// <summary>GDScript: stops the continuous injection start_injecting started (handles go on).</summary>
-    public bool stop_injecting(Variant action) => A(action, "stop_injecting") is { } a && Change("stop_injecting", () => StopInjecting(a));
 
     /// <summary>
     /// GDScript: starts a continuous injection owned by the returned handle (<see cref="BeginInjection(EnhancedInputAction, ActionValue)"/>),

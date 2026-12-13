@@ -245,8 +245,8 @@ public sealed class UserRebindingCoverageTests
     {
         using var s = new Setup();
         // Jump and fire both read K; then move's up key takes K too and clears both.
-        s.Rebinding.Rebind("jump_key", InputSource.ForKey(Key.K));
-        s.Rebinding.Rebind("fire_key", InputSource.ForKey(Key.K));
+        s.Rebinding.Rebind("jump_key", InputSource.ForKey(Key.K), RebindConflictPolicy.Allow);
+        s.Rebinding.Rebind("fire_key", InputSource.ForKey(Key.K), RebindConflictPolicy.Allow);
         s.Changes = 0;
         var result = s.Rebinding.RebindPart("move_keys", 0, InputSource.ForKey(Key.K), RebindConflictPolicy.ClearOthers);
         result.Applied.Should().BeTrue();
@@ -383,8 +383,8 @@ public sealed class UserRebindingCoverageTests
         s.Rebinding.CaptureId.Should().Be("fire_key", "a capture that cannot start leaves the running one alone");
         canceled.Should().Equal("jump_key");
 
-        s.Rebinding.CancelCapture();
-        s.Rebinding.CancelCapture();   // nothing running: no second signal
+        s.Rebinding.ForceCancelCapture();
+        s.Rebinding.ForceCancelCapture();   // nothing running: no second signal
         canceled.Should().Equal("jump_key", "fire_key");
     }
 
@@ -408,7 +408,7 @@ public sealed class UserRebindingCoverageTests
         using var s = new Setup();
         var canceled = new List<string>();
         s.Rebinding.RebindCaptureCanceled += canceled.Add;
-        var options = new CaptureOptions { CancelKeys = new[] { Key.Backspace }, CancelJoyButtons = new[] { JoyButton.B } };
+        var options = new CaptureOptions { CancelKeys = new[] { Key.Backspace }, CancelJoyButtons = new[] { JoyButton.B }, ConflictPolicy = RebindConflictPolicy.Allow };
 
         s.Rebinding.StartCapture("jump_key", options);
         s.Feed(new InputEventJoypadButton { ButtonIndex = JoyButton.B, Pressed = true }).Should().BeTrue();
@@ -423,7 +423,7 @@ public sealed class UserRebindingCoverageTests
         s.Current("jump_key").Key.Should().Be(Key.Escape);
         s.Rebinding.LastCaptureTimedOut.Should().BeFalse();
 
-        s.Rebinding.StartCapture("fire_key", new CaptureOptions { CancelKeys = null, CancelJoyButtons = null });
+        s.Rebinding.StartCapture("fire_key", new CaptureOptions { CancelKeys = null, CancelJoyButtons = null, ConflictPolicy = RebindConflictPolicy.Allow });
         s.Feed(Rig.KeyEvent(Key.Escape, true)).Should().BeTrue("no cancel keys at all: Escape binds");
         s.Current("fire_key").Key.Should().Be(Key.Escape);
         s.Results.Should().OnlyContain(r => r.Applied);
@@ -497,7 +497,7 @@ public sealed class UserRebindingCoverageTests
     public void Capture_Chords_CollectSeveralModifiers_InTheOrderPressed()
     {
         using var s = new Setup();
-        s.Rebinding.StartCapture("jump_key", new CaptureOptions { AllowChords = true });
+        s.Rebinding.StartCapture("jump_key", new CaptureOptions { AllowChords = true, ConflictPolicy = RebindConflictPolicy.Allow });
         s.Feed(Rig.KeyEvent(Key.Shift, true)).Should().BeTrue();
         s.Feed(Rig.KeyEvent(Key.Ctrl, true)).Should().BeTrue();
         s.Feed(Rig.KeyEvent(Key.Shift, true, echo: true)).Should().BeFalse("an echo of a modifier is nothing");
@@ -505,7 +505,7 @@ public sealed class UserRebindingCoverageTests
         s.Feed(Rig.KeyEvent(Key.S, true)).Should().BeTrue();
         InputSourcePath.Format(s.Current("jump_key")).Should().Be("key:shift + key:ctrl + key:s");
 
-        s.Rebinding.StartCapture("fire_key", new CaptureOptions { AllowChords = true, WaitForRelease = false });
+        s.Rebinding.StartCapture("fire_key", new CaptureOptions { AllowChords = true, WaitForRelease = false, ConflictPolicy = RebindConflictPolicy.Allow });
         s.Feed(Rig.KeyEvent(Key.Alt, false)).Should().BeFalse("a modifier released that was not pressed in the capture binds nothing");
         s.Rebinding.IsCapturing.Should().BeTrue();
         s.Feed(Rig.KeyEvent(Key.Alt, true));
@@ -548,7 +548,7 @@ public sealed class UserRebindingCoverageTests
 
         s.Rebinding.StartCapture("jump_key").Should().BeTrue();
         s.Rebinding.LastCaptureTimedOut.Should().BeFalse("a new capture starts afresh");
-        s.Rebinding.CancelCapture();
+        s.Rebinding.ForceCancelCapture();
         s.Rebinding.LastCaptureTimedOut.Should().BeFalse("a cancel is no timeout");
     }
 
@@ -748,10 +748,10 @@ public sealed class UserRebindingCoverageTests
         r.get_capture_id().Should().BeEmpty();
         r.get_capture_part().Should().Be(-1);
         r.is_capturing().Should().BeFalse();
-        r.start_capture("nope", default, -1).Should().BeFalse();
+        r.begin_capture("nope", default, -1).Should().BeNull();
 
         var options = new Godot.Collections.Dictionary { ["keyboard"] = false, ["mouse"] = false, ["any_joypad"] = false, ["axis_threshold"] = 0.9 };
-        r.start_capture("jump_key", options, -1).Should().BeTrue();
+        r.begin_capture("jump_key", options, -1).Should().NotBeNull();
         r.get_capture_id().Should().Be("jump_key");
         s.Feed(Rig.KeyEvent(Key.K, true)).Should().BeFalse("the keyboard is off");
         s.Feed(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true }).Should().BeFalse("the mouse is off");
@@ -760,9 +760,9 @@ public sealed class UserRebindingCoverageTests
         var bound = s.Current("jump_key");
         (bound.JoyAxis, bound.AxisRange, bound.Device).Should().Be((JoyAxis.LeftX, JoyAxisRange.Negative, 1));
 
-        r.start_capture("move_keys", default, 2).Should().BeTrue();
+        r.begin_capture("move_keys", default, 2).Should().NotBeNull();
         r.get_capture_part().Should().Be(2);
-        r.cancel_capture().Should().BeTrue();
+        r.force_cancel_capture().Should().BeTrue();
         r.is_capturing().Should().BeFalse();
         r.get_last_capture_timed_out().Should().BeFalse();
     }
@@ -779,8 +779,8 @@ public sealed class UserRebindingCoverageTests
         r.reset("jump_key").Should().BeFalse();
         r.reset_all().Should().BeFalse();
         r.register_context(s.Game).Should().BeFalse();
-        r.start_capture("jump_key", default, -1).Should().BeFalse();
-        r.cancel_capture().Should().BeFalse();
+        r.begin_capture("jump_key", default, -1).Should().BeNull();
+        r.force_cancel_capture().Should().BeFalse();
         r.begin_session(null).Should().BeNull();
         r.get_slots().Should().BeEmpty();
         r.get_slot("jump_key").Should().BeNull();

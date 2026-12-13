@@ -50,7 +50,7 @@ contexts (by priority) and the registered ones.
 
 ## 3. Rebind
 
-Both examples rebind in the same context scope and swap the first conflicting slot. GDScript passes the enum values for Swap (2) and Same Context (0).
+Both examples rebind in the same context scope and swap the first conflicting slot. GDScript passes the same choices as named values of the `GEI` class (`addons/godot_enhanced_input/Scripting/gei.gd`), which lists every enum the GDScript API takes or returns.
 
 # [C#](#tab/csharp)
 
@@ -65,9 +65,7 @@ user.Rebinding.ResetAll();
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-const SWAP = 2
-const SAME_CONTEXT = 0
-var result := user.rebinding.rebind("jump_key", "key:j", SWAP, SAME_CONTEXT)
+var result := user.rebinding.rebind("jump_key", "key:j", GEI.ConflictPolicy.SWAP, GEI.ConflictScope.SAME_CONTEXT)
 user.rebinding.clear("jump_pad")
 user.rebinding.reset("jump_key")
 user.rebinding.reset_all()
@@ -93,8 +91,8 @@ halves of one joypad axis do not conflict.
 
 | `RebindConflictPolicy` | Effect |
 |---|---|
-| `Allow` (default) | rebind; conflicts are reported in `RebindResult.Conflicts` |
-| `Reject` | do nothing if there is any conflict |
+| `Reject` (default) | do nothing if there is any conflict; the conflicts are reported in `RebindResult.Conflicts` |
+| `Allow` | rebind; conflicts are reported in `RebindResult.Conflicts` and both slots keep the source |
 | `Swap` | rebind; the first conflicting rebindable slot gets this slot's old source |
 | `ClearOthers` | rebind; conflicting rebindable slots are cleared |
 
@@ -128,8 +126,9 @@ The handle says how the capture stands (`Status`: waiting, captured, canceled, t
 capture began on the same user), what it captured (`Source`, a copy) and what the rebind did (`Result`: applied or
 refused by the conflict policy, and the conflicts). `Elapsed` and `Remaining` drive a countdown. `Cancel()` ends it
 and is false once it has ended, so it never cancels another screen's capture. One capture runs per user at a time.
-`StartCapture` (a bool) and the user's `RebindCaptured` and `RebindCaptureCanceled` signals still report every
-capture, for code that watches all of them.
+The user's `RebindCaptured` and `RebindCaptureCanceled` signals still report every capture, for code that watches
+all of them. `ForceCancelCapture()` ends whichever capture runs, for code that owns the whole user (a pause menu
+closing every screen).
 
 The next press the player receives becomes the slot's source: a key (physical position by default),
 a mouse button or wheel notch, a joypad button, or a joypad axis pushed past `AxisThreshold` (bound as
@@ -279,23 +278,21 @@ only those pads' input: another make's press is ignored, and keys and mouse are 
 A slot whose source is made of parts — four movement keys, a two-key axis, "Ctrl + S" — can be
 rebound one part at a time, keeping the others:
 
-Set the Up part to I without changing the other parts, then capture a new source for the Left part. GDScript passes Allow (0) and Same Context (0).
+Set the Up part to I without changing the other parts, then capture a new source for the Left part. GDScript passes the named values in `GEI`.
 
 # [C#](#tab/csharp)
 
 ```csharp
 user.Rebinding.RebindPart("move", 0, InputSource.ForKey(Key.I),
     RebindConflictPolicy.Allow, ConflictScope.SameContext);
-user.Rebinding.StartCapture("move", part: 2);
+var capture = user.Rebinding.BeginCapture("move", part: 2);
 ```
 
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-const ALLOW = 0
-const SAME_CONTEXT = 0
-user.rebinding.rebind_part("move", 0, "key:i", ALLOW, SAME_CONTEXT)
-user.rebinding.start_capture("move", null, 2)
+user.rebinding.rebind_part("move", 0, "key:i", GEI.ConflictPolicy.ALLOW, GEI.ConflictScope.SAME_CONTEXT)
+var capture := user.rebinding.begin_capture("move", null, 2)
 ```
 
 ---

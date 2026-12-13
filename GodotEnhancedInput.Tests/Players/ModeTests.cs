@@ -7,8 +7,8 @@ namespace GodotEnhancedInput.Tests.Players;
 [Collection("Godot")]
 public class ModeTests
 {
-    private static readonly InputMode KeyboardMode = InputMode.Create("Keyboard & mouse", DeviceKinds.KeyboardMouse, new[] { "kbm" }, DeviceKinds.KeyboardMouse);
-    private static readonly InputMode PadMode = InputMode.Create("Gamepad", DeviceKinds.Joypad, new[] { "pad" }, DeviceKinds.Joypad);
+    private static readonly InputControlScheme KeyboardMode = InputControlScheme.Create("Keyboard & mouse", DeviceKinds.KeyboardMouse, new[] { "kbm" }, DeviceKinds.KeyboardMouse);
+    private static readonly InputControlScheme PadMode = InputControlScheme.Create("Gamepad", DeviceKinds.Joypad, new[] { "pad" }, DeviceKinds.Joypad);
 
     private static (Rig rig, EnhancedInputAction jump) Setup()
     {
@@ -18,8 +18,8 @@ public class ModeTests
         context.Add(jump, InputSource.ForJoyButton(JoyButton.A)).InGroups("pad");
         context.Add(jump, InputSource.ForVirtual("touch_jump"));   // no groups: always on
         var rig = new Rig().Add(context);
-        rig.Player.Modes.Add(KeyboardMode);
-        rig.Player.Modes.Add(PadMode);
+        rig.Player.ControlSchemes.Add(KeyboardMode);
+        rig.Player.ControlSchemes.Add(PadMode);
         return (rig, jump);
     }
 
@@ -59,8 +59,8 @@ public class ModeTests
         var (rig, jump) = Setup();
         using (rig)
         {
-            InputMode changed = null;
-            rig.Player.ModeChanged += m => changed = m;
+            InputControlScheme changed = null;
+            rig.Player.ControlSchemeChanged += m => changed = m;
             rig.Player.JoypadDevices.Add(0);
 
             rig.Player.FeedEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true, Device = 0 });
@@ -106,7 +106,7 @@ public class ModeTests
     public void Settings_ProfileThenModeDefaultThenFallback()
     {
         using var rig = new Rig();
-        var mode = InputMode.Create("Pad", DeviceKinds.None, null);
+        var mode = InputControlScheme.Create("Pad", DeviceKinds.None, null);
         mode.SettingDefaults["look_sensitivity"] = 2.5;
         rig.Player.GetSetting("look_sensitivity", 1).Should().Be(1);
         rig.Player.ActiveMode = mode;

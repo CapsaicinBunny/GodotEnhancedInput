@@ -96,7 +96,7 @@ public sealed partial class InputUser
 
     // The user's lookup rules (api-proposal.md §2.3), over any set of candidates: an exact id anywhere first, then a
     // former id, then a name, which is ambiguous (ArgumentException) when it names two different ones. Also used by
-    // InputFrameCapture over its own actions.
+    // InputFrameSnapshot over its own actions.
     internal static T Lookup<T>(List<T> candidates, string idOrName, Func<T, string> id, Func<T, string[]> former,
                                Func<T, string> name, string what) where T : class
     {

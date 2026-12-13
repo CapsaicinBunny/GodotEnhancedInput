@@ -13,7 +13,7 @@ namespace GodotEnhancedInput;
 public partial class EnhancedInput
 {
     /// <summary>The debugger message prefix shared with the editor plugin.</summary>
-    public const string DebuggerCapture = "enhanced_input";
+    internal const string DebuggerCapture = "enhanced_input";
 
     private bool _debuggerRegistered, _streamingProfile;
     private int _streamCapacity = 600;
@@ -33,7 +33,7 @@ public partial class EnhancedInput
     private int _streamDropped;
 
     /// <summary>Most ticks sent in one message; older queued ticks are dropped when the editor falls behind.</summary>
-    public const int MaxFramesPerMessage = 120;
+    internal const int MaxFramesPerMessage = 120;
 
     private void RegisterDebuggerCapture()
     {

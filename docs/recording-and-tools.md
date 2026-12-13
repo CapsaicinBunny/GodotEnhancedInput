@@ -108,7 +108,7 @@ tester.close()
 
 ### Frame captures
 
-`user.CaptureFrame()` (GDScript `user.capture_frame()`) returns an `InputFrameCapture`: an immutable copy of the whole
+`user.CaptureTick()` (GDScript `user.capture_tick()`) returns an `InputFrameSnapshot`: an immutable copy of the whole
 frame as of the latest completed tick, with its `Tick`, `InputTime`, `Delta` and an `ActionSnapshot` per action (`GetState(action)`,
 `Actions`, `ToText()`). Later ticks never change it, and its lists are read-only. It is taken between ticks: from a
 callback during a tick, when the frame is only partly evaluated, it throws (GDScript: null and an error). With `tester.CaptureEveryTick`, the tester keeps one per tick in
@@ -119,7 +119,7 @@ it. `user.Physics.Capture()` (GDScript `user.physics.capture()`) copies that pub
 the frame reads, with the events and counts since the publication before it, its `Loop` and `Epoch`, and
 `IsPublication` true. The two differ when ticks ran since the loop last published (several ticks in a rendered frame,
 or manual ticking): sample the physics capture for network input or a deterministic check of what physics code saw,
-and `CaptureFrame()` for the runtime's latest state. The actions it lists are the publication's too: those the user
+and `CaptureTick()` for the runtime's latest state. The actions it lists are the publication's too: those the user
 held a state for when the loop published (before its first publication: none for a user), in that order. A context
 pushed or removed, or an action retired, since then changes neither the list nor a value until the loop publishes
 again, and the frame reads an action its publication did not hold as having no state. The physics and process

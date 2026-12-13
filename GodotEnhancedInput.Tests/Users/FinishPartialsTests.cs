@@ -346,15 +346,15 @@ public sealed class FinishPartialsTests
             var user = host.CreateUser(InputRoute.ForDevices(pad));
             user.GetOwnedDevices().Should().Contain(pad).And.NotContain(host.GetJoypadDevice(0));
             user.GetUsableDevices().Should().Contain(pad);
-            user.GetOwnedDevices().Should().BeEquivalentTo(user.Modes.GetOwnedDevices());
-            user.GetUsableDevices().Should().BeEquivalentTo(user.Modes.GetUsableDevices());
+            user.GetOwnedDevices().Should().BeEquivalentTo(user.ControlSchemes.GetOwnedDevices());
+            user.GetUsableDevices().Should().BeEquivalentTo(user.ControlSchemes.GetUsableDevices());
             user.Call("get_owned_devices").AsGodotArray().Count.Should().Be(user.GetOwnedDevices().Count);
             user.Call("get_usable_devices").AsGodotArray().Count.Should().Be(user.GetUsableDevices().Count);
 
             host.NotifyJoypadConnection(1, false);
             user.GetOwnedDevices().Should().Contain(pad, "a claimed pad stays the user's while unplugged");
             user.GetUsableDevices().Should().NotContain(pad, "but cannot be used");
-            user.GetUsableDevices().Should().BeEquivalentTo(user.Modes.GetUsableDevices());
+            user.GetUsableDevices().Should().BeEquivalentTo(user.ControlSchemes.GetUsableDevices());
 
             user.Close();
             user.GetOwnedDevices().Should().BeEmpty();

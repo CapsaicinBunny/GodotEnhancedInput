@@ -63,6 +63,7 @@ public partial class ActionBinding : Resource
     public bool HasOwnId => !string.IsNullOrEmpty(_id);
 
     /// <summary>A new unique binding id ("b_3f9c2a71").</summary>
+    [ApiTier(ApiTier.Tooling)]
     public static string NewId() => "b_" + System.Guid.NewGuid().ToString("N")[..8];
 
     /// <summary>
@@ -91,7 +92,7 @@ public partial class ActionBinding : Resource
 
     /// <summary>
     /// Binding groups this binding belongs to ("keyboard_mouse", "gamepad", "touch", "left_handed"…).
-    /// When the player has an active <see cref="InputMode"/>, a binding with groups is evaluated only if
+    /// When the player has an active <see cref="InputControlScheme"/>, a binding with groups is evaluated only if
     /// the mode turns one of them on. Empty: always evaluated.
     /// </summary>
     [Export] public string[] Groups { get; set; } = System.Array.Empty<string>();

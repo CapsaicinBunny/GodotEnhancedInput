@@ -178,9 +178,9 @@ public class ValueCoverageTests
     public void PresenceValidityAndActuation_OfANumber_AreAllWhetherItIsNonZero()
     {
         var some = new ActionValue(ActionValueKind.Axis1D, new Vector3(-0.1f, 0f, 0f));
-        (some.IsPresent, some.IsValid, some.IsActuated, (bool)some).Should().Be((true, true, true, true));
+        (some.IsPresent, some.IsValid, some.IsActuated, some.AsBool()).Should().Be((true, true, true, true));
         var none = ActionValue.Zero(ActionValueKind.Axis1D);
-        (none.IsPresent, none.IsValid, none.IsActuated, (bool)none).Should().Be((false, false, false, false));
+        (none.IsPresent, none.IsValid, none.IsActuated, none.AsBool()).Should().Be((false, false, false, false));
         var option = ActionValue.FromOption(1, actuated: false, latched: true);
         (option.IsPresent, option.IsValid, option.IsActuated, option.Has(ActionValueFlags.Latched)).Should().Be((true, true, false, true));
     }

@@ -85,7 +85,7 @@ is always delivered; `WhileActuated` for rays, so a pointer that stops aiming yi
 is not recorded: set it again before a replay. Enum actions pick by their selection instead (for options:
 the selector pressed last wins).
 
-**Injected input** (`Inject`, `StartInjecting`) is one more candidate under the same policy, after the
+**Injected input** (`Inject`, `BeginInjection`) is one more candidate under the same policy, after the
 bound ones in priority order: it does not replace a present owner under `WhilePresent` (so it never cuts a
 contact's final sample short), takes over an idle one under `WhileActuated`, is compared by strength under
 `Strongest` and by when it became actuated under `Latest`, and reaches an `Explicit` action only when it is the
@@ -286,7 +286,7 @@ velocity.
 
 ## Recording, injection and tools
 
-`Inject(action, ActionValue)` and `StartInjecting` take whole structured values. Plain numbers
+`Inject(action, ActionValue)` and `BeginInjection` take whole structured values. Plain numbers
 (`Inject(action, 2f)`, an `InputEventAction`) select an enum option by index; other structured kinds cannot
 be made from numbers, so those are ignored with a warning, as is a value of another kind (only its numbers are
 kept). Recordings (format 3)

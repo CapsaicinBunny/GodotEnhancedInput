@@ -11,9 +11,16 @@ what changing it means.
 | **Tooling** | Editor integration, validation, code generation, import, diagnostics and profiling | May change in a minor version |
 | **Unsupported** | The demo and anything public only for Godot | No promise |
 
-`ApiTiers.Of(type)` answers for any public type. A type is Gameplay unless the assembly lists it as Extension or
-Tooling (`Runtime/ApiTier.cs`) or its script lives under `addons/godot_enhanced_input/Editor/` (Tooling) or in the demo
-(Unsupported). A nested type is in its outer type's tier.
+`ApiTiers.Of(type)` answers for any public type, and `ApiTiers.Of(member)` for a member. Every tier is a list the
+assembly states: Gameplay in `Runtime/ApiTier.Gameplay.cs`, Extension and Tooling in `Runtime/ApiTier.cs`; scripts
+under `addons/godot_enhanced_input/Editor/` are Tooling and the demo is Unsupported. A public type that no list names is
+**Unsupported**, so a type made public by accident carries no promise until someone decides its tier (a test fails
+until they do). A nested type is in its outer type's tier.
+
+A member can sit in a lower tier than its type: `[ApiTier(ApiTier.Tooling)]` on a method of a Gameplay type (the
+editor's cycle checks on `InputSource`, for example) or `[ApiTier(ApiTier.Extension)]` on the helpers custom stages
+use (`ActionValue.Shape`, `ActionValue.ToQuaternion`). Each tier's baseline lists those members under their type,
+marked "members only".
 
 ## Extension memory
 
@@ -39,6 +46,7 @@ The public API reports a failure the same way for the same kind of failure:
 | A file operation (save, export, delete) | Godot's `Error` | the `Error` code (`ERR_UNAVAILABLE` on a closed user) |
 | Reading a profile or preset | `ProfileLoadStatus` | the status as an integer (`0`, none, on a closed user) |
 | A device the request cannot reach | `bool` (accepted or not) or a null handle | the same |
+| An output command (light, trigger resistance, force feedback, handheld vibration) | `bool`: sent to at least one device that reports the capability ([what it means](sources-and-devices.md#what-a-commands-result-means)) | the same |
 
 For example: `user.SetRoute(route)` throws on a conflict and `user.TrySetRoute(route, out conflicts)` returns them;
 `user.Layouts.Set("southpaw")` throws for a layout the configuration does not have and `TrySet` returns false;

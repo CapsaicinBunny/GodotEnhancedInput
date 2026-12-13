@@ -11,7 +11,7 @@ namespace GodotEnhancedInput;
 /// unless the mode is locked.
 /// </summary>
 [Tool]
-public partial class InputMode : Resource
+public partial class InputControlScheme : Resource
 {
     /// <summary>Name for menus and logs.</summary>
     [Export] public string Name { get; set; } = string.Empty;
@@ -74,9 +74,9 @@ public partial class InputMode : Resource
     }
 
     /// <summary>Creates a mode in code.</summary>
-    public static InputMode Create(string name, DeviceKinds required, string[] groups, DeviceKinds switchOn = DeviceKinds.None)
+    public static InputControlScheme Create(string name, DeviceKinds required, string[] groups, DeviceKinds switchOn = DeviceKinds.None)
         => new() { Name = name, RequiredDevices = required, Groups = groups ?? System.Array.Empty<string>(), SwitchOn = switchOn };
 
     /// <inheritdoc/>
-    public override string ToString() => string.IsNullOrEmpty(Name) ? "InputMode" : Name;
+    public override string ToString() => string.IsNullOrEmpty(Name) ? "InputControlScheme" : Name;
 }

@@ -13,8 +13,11 @@ public sealed partial class InputUser
     /// <summary>The user's prompts (module "Prompts").</summary>
     public InputUserPrompts Prompts => Live?.Feature(static s => new InputUserPrompts(s));
 
-    /// <summary>The user's input modes and settings (module "Modes").</summary>
-    public InputUserModes Modes => Live?.Feature(static s => new InputUserModes(s));
+    /// <summary>The user's control schemes: keyboard and mouse, gamepad, touch… and switching between them (module "Control schemes").</summary>
+    public InputUserControlSchemes ControlSchemes => Live?.Feature(static s => new InputUserControlSchemes(s));
+
+    /// <summary>The user's own settings, flags and hold-to-toggle choices, kept in its profile (module "Settings").</summary>
+    public InputUserSettings Settings => Live?.Feature(static s => new InputUserSettings(s));
 
     /// <summary>The user's camera and screen (the view half of module "Godot output").</summary>
     public InputUserView View => Live?.Feature(static s => new InputUserView(s));
@@ -45,7 +48,7 @@ public sealed partial class InputUser
     {
         InputUserLayouts.Forward(runtime, state);
         InputUserPrompts.Forward(runtime, state);
-        InputUserModes.Forward(runtime, state);
+        InputUserControlSchemes.Forward(runtime, state);
         InputUserRebinding.Forward(runtime, state);
         InputUserRecording.Forward(runtime, state);
     }
@@ -56,8 +59,11 @@ public sealed partial class InputUser
     /// <summary>GDScript: the prompts (<see cref="Prompts"/>).</summary>
     public InputUserPrompts prompts => Prompts;
 
-    /// <summary>GDScript: the modes (<see cref="Modes"/>).</summary>
-    public InputUserModes modes => Modes;
+    /// <summary>GDScript: the control schemes (<see cref="ControlSchemes"/>).</summary>
+    public InputUserControlSchemes control_schemes => ControlSchemes;
+
+    /// <summary>GDScript: the settings (<see cref="Settings"/>).</summary>
+    public InputUserSettings settings => Settings;
 
     /// <summary>GDScript: the view (<see cref="View"/>).</summary>
     public InputUserView view => View;

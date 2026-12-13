@@ -83,7 +83,7 @@ public sealed class RebindSessionTests
         s.Rebinding.Rebind("jump_key", InputSource.ForKey(Key.J));
         s.Rebinding.Rebind("fire_key", InputSource.ForKey(Key.J), RebindConflictPolicy.Swap);   // fire takes J, jump gets F
         s.KeyOf("jump_key").Should().Be(Key.F);
-        s.User.Modes.SetSetting("sensitivity", 2.0);   // a setting is not a rebind: no step
+        s.User.Settings.SetValue("sensitivity", 2.0);   // a setting is not a rebind: no step
         session.UndoCount.Should().Be(2);
 
         session.Undo().Should().BeTrue();

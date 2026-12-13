@@ -7,18 +7,18 @@ namespace GodotEnhancedInput;
 internal partial class InputPlayer
 {
     /// <summary>Raised when the active mode changes.</summary>
-    [Signal] public delegate void ModeChangedEventHandler(InputMode mode);
+    [Signal] public delegate void ControlSchemeChangedEventHandler(InputControlScheme mode);
 
     /// <summary>The modes this player can be in (first one is the starting mode when none is set).</summary>
-    [Export] public Array<InputMode> Modes { get; set; } = new();
+    [Export] public Array<InputControlScheme> ControlSchemes { get; set; } = new();
 
-    private InputMode _activeMode;
+    private InputControlScheme _activeMode;
 
     /// <summary>
     /// The active mode, or null (then every binding is evaluated regardless of its groups). Setting it
     /// directly does not lock it; see <see cref="LockMode"/>.
     /// </summary>
-    public InputMode ActiveMode
+    public InputControlScheme ActiveMode
     {
         get => _activeMode;
         set
@@ -27,19 +27,19 @@ internal partial class InputPlayer
             _activeMode = value;
             _planDirty = true;
             InvalidatePrompts();
-            _planChangeReason = InputEndReason.ModeChanged;
-            EmitSignal(SignalName.ModeChanged, value);
+            _planChangeReason = InputEndReason.ControlSchemeChanged;
+            EmitSignal(SignalName.ControlSchemeChanged, value);
         }
     }
 
-    /// <summary>When on (default), using a device switches to the first unlocked mode that lists it in <see cref="InputMode.SwitchOn"/>.</summary>
+    /// <summary>When on (default), using a device switches to the first unlocked mode that lists it in <see cref="InputControlScheme.SwitchOn"/>.</summary>
     [Export] public bool AutoSwitchModes { get; set; } = true;
 
     /// <summary>Whether the mode is locked (the player chose it; devices do not switch it).</summary>
     public bool IsModeLocked { get; private set; }
 
     /// <summary>Activates a mode and keeps it until <see cref="UnlockMode"/>.</summary>
-    public void LockMode(InputMode mode)
+    public void LockMode(InputControlScheme mode)
     {
         ActiveMode = mode;
         IsModeLocked = true;
@@ -57,10 +57,10 @@ internal partial class InputPlayer
 
     private void SwitchModeFor(InputDeviceKind kind)
     {
-        if (!AutoSwitchModes || IsModeLocked || Modes.Count == 0) return;
+        if (!AutoSwitchModes || IsModeLocked || ControlSchemes.Count == 0) return;
         // A device kind the active mode can also use (its OptionalDevices: a pen beside the mouse) keeps the mode.
         if (_activeMode != null && _activeMode.OptionalDevices.Has(kind)) return;
-        foreach (var mode in Modes)
+        foreach (var mode in ControlSchemes)
         {
             if (mode == null || !mode.SwitchOn.Has(kind)) continue;
             if (!RequiredDevicesAvailable(mode)) continue;
@@ -119,7 +119,7 @@ internal partial class InputPlayer
     /// its own or unowned): the device kinds, each required role as a separate device, and the required
     /// capabilities.
     /// </summary>
-    public bool RequiredDevicesAvailable(InputMode mode)
+    public bool RequiredDevicesAvailable(InputControlScheme mode)
     {
         if (mode == null) return false;
         if (GetParent() is EnhancedInput)

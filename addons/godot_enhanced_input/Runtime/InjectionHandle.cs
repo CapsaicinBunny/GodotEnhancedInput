@@ -8,8 +8,7 @@ namespace GodotEnhancedInput;
 /// The action gets the handle's value on every tick until <see cref="Release"/> (its input is let go) or
 /// <see cref="Cancel"/> (cut off). Each handle is its own contributor: several systems can feed one action, and one
 /// ending leaves the others' input alone. Together they give the strongest numeric value, or the newest actuated
-/// structured sample; <see cref="InputUser.StartInjecting(EnhancedInputAction, ActionValue)"/> counts as one more,
-/// the oldest, and <see cref="InputUser.StopInjecting"/> stops only that one.
+/// structured sample.
 /// <para>
 /// Disposing it in C# releases it, so <c>using</c> works; an <see cref="InputScope"/> can keep it. Dropping it does not
 /// release it. <see cref="InputUser.ClearInput"/> and closing the user end every handle.
