@@ -562,29 +562,4 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
         s.Profiles.Delete("slot").Should().Be(Error.FileNotFound, "gone already");
         s.Profiles.LoadNamed("slot").Should().Be(ProfileLoadStatus.Missing);
     }
-
-    // ------------------------------------------------------------------
-    //  API tiers
-    // ------------------------------------------------------------------
-
-    [Fact]
-    public void ApiTiers_GoByTheOutermostType_AndTheGenericDefinition()
-    {
-        Assert.Throws<ArgumentNullException>(() => ApiTiers.Of(null));
-        ApiTiers.Of(typeof(InputUserLayouts.LayoutChangedEventHandler)).Should().Be(ApiTier.Gameplay, "a nested type is in its outer type's tier");
-        ApiTiers.Of(typeof(InputModifier)).Should().Be(ApiTier.Extension);
-        ApiTiers.Of(typeof(TriggerMemory)).Should().Be(ApiTier.Extension);
-        ApiTiers.Of(typeof(SourceKey)).Should().Be(ApiTier.Extension, "a listed struct");
-        ApiTiers.Of(typeof(ApiTiers)).Should().Be(ApiTier.Tooling, "the classification itself is tooling");
-        ApiTiers.Of(typeof(EnhancedInputPlugin)).Should().Be(ApiTier.Tooling, "the editor plugin's script");
-        ApiTiers.Of(typeof(EnhancedInputDock)).Should().Be(ApiTier.Tooling, "a script under the editor folder");
-        ApiTiers.Of(typeof(GodotEnhancedInput.Demo.DemoInput.GameplayContext)).Should().Be(ApiTier.Unsupported, "nested in the demo");
-        ApiTiers.Of(typeof(GodotEnhancedInput.Demo.Demo)).Should().Be(ApiTier.Unsupported);
-        ApiTiers.Of(typeof(ReentryGuard<BranchModifier>)).Should().Be(ApiTiers.Of(typeof(ReentryGuard<>)), "a constructed generic is its definition's");
-        ApiTiers.Of(typeof(HoldTrigger)).Should().Be(ApiTier.Gameplay, "a built-in stage is not the extension contract");
-        ApiTiers.Of(typeof(CodeTrigger)).Should().Be(ApiTier.Unsupported, "a type in no list carries no promise until it is classified");
-        ApiTiers.IsClassified(typeof(CodeTrigger)).Should().BeFalse();
-        ApiTiers.IsClassified(typeof(HoldTrigger)).Should().BeTrue();
-        ApiTiers.Of(typeof(string)).Should().Be(ApiTier.Unsupported);
-    }
 }

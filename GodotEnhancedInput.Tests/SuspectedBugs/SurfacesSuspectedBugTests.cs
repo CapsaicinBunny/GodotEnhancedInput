@@ -289,4 +289,18 @@ public sealed class SurfacesSuspectedBugTests
         }
         finally { window.Free(); }
     }
+
+    // ApiTiers.Of(MemberInfo), Runtime/ApiTier.cs: "its own ApiTierAttribute when it has one (a property's or event's
+    // accessors follow it), else its type's". Expected: the getter of a property marked [ApiTier(ApiTier.Tooling)]
+    // (InputSource.CompositeDepth) is Tooling, like the property. Actual: Of reads the attribute off the accessor method
+    // itself, which carries none (the attribute is on the property), and answers the type's tier, Gameplay. A tool that
+    // classifies what it reflects on by MethodInfo (a call site, a stack frame, an API diff by method) gets the wrong
+    // tier. The checked-in listings are not affected: they classify properties, not accessors.
+    [Fact(Explicit = true)]
+    public void ApiTiersOf_APropertysAccessor_FollowsThePropertysMarking()
+    {
+        var property = typeof(InputSource).GetProperty(nameof(InputSource.CompositeDepth));
+        ApiTiers.Of(property).Should().Be(ApiTier.Tooling, "precondition: the property is marked");
+        ApiTiers.Of(property.GetMethod).Should().Be(ApiTier.Tooling);
+    }
 }
