@@ -255,10 +255,6 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
         };
     }
 
-    /// <summary>GDScript: the user.</summary>
-    [UserRead]
-    public InputUser get_user() => User;
-
     /// <summary>GDScript: begins a rebinding session (<paramref name="close_with"/>: a node whose leaving the tree cancels it, or null). Null, with an error, while one is open (the user's, or another user's on a profile they share).</summary>
     [UserChange]
     public InputRebindSession begin_session(Node close_with)
@@ -271,10 +267,6 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
         }
         return _a.Answer("begin_session", () => BeginSession(close_with), null);
     }
-
-    /// <summary>GDScript: the open rebinding session, or null.</summary>
-    [UserRead]
-    public InputRebindSession get_session() => Session;
 
     /// <summary>GDScript: the slots, as Dictionaries (id, display_name, category, action, default_source, current_source, is_overridden).</summary>
     [UserRead]
@@ -445,10 +437,6 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     /// <summary>GDScript: stops whichever capture is running, whoever began it (<see cref="ForceCancelCapture"/>).</summary>
     [UserChange]
     public bool force_cancel_capture() => _a.Change("force_cancel_capture", ForceCancelCapture);
-
-    /// <summary>GDScript: the capture running now, or null.</summary>
-    [UserRead]
-    public RebindCapture get_current_capture() => CurrentCapture;
 
     // The capture state read piece by piece, for the tests (CurrentCapture is the public form).
     internal bool IsCapturing => _a.Reading?.IsCapturing ?? false;

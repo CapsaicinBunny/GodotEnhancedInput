@@ -63,26 +63,6 @@ public sealed partial class InputUserRecording : RefCounted, IUserFeature
     [UserChange]
     public void StopReplay() => _a.Changing().StopReplay();
 
-    // ------------------------------------------------------------------
-    //  GDScript: recordings travel as files (an InputRecording is a C# object)
-    // ------------------------------------------------------------------
-
-    /// <summary>GDScript: the user.</summary>
-    [UserRead]
-    public InputUser get_user() => User;
-
-    /// <summary>GDScript: whether the user is being recorded.</summary>
-    [UserRead]
-    public bool is_recording() => IsRecording;
-
-    /// <summary>GDScript: whether a replay runs.</summary>
-    [UserRead]
-    public bool is_replaying() => IsReplaying;
-
-    /// <summary>GDScript: how many recorded ticks the replay has played.</summary>
-    [UserRead]
-    public int get_replay_position() => ReplayPosition;
-
     /// <summary>GDScript: starts recording (<paramref name="notes"/> may be empty). False, with an error, on a closed user.</summary>
     [UserChange]
     public bool start(string notes) => _a.Change("start", () => Start(string.IsNullOrEmpty(notes) ? null : notes));

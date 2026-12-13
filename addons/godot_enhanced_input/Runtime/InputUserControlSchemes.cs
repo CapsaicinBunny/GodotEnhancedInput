@@ -92,37 +92,13 @@ public sealed partial class InputUserControlSchemes : RefCounted, IUserFeature
         return _a.Reading?.RequiredDevicesAvailable(scheme) ?? false;
     }
 
-    // ------------------------------------------------------------------
-    //  GDScript
-    // ------------------------------------------------------------------
-
-    /// <summary>GDScript: the user.</summary>
-    [UserRead]
-    public InputUser get_user() => User;
-
-    /// <summary>GDScript: the control schemes the user can be in.</summary>
-    [UserRead]
-    public Godot.Collections.Array<InputControlScheme> get_available() => new(Available);
-
-    /// <summary>GDScript: the active control scheme, or null.</summary>
-    [UserRead]
-    public InputControlScheme get_active() => Active;
-
     /// <summary>GDScript: activates a control scheme (null: none). False, with an error, on a closed user.</summary>
     [UserChange]
     public bool set_active(InputControlScheme scheme) => _a.Change("set_active", () => Active = scheme);
 
-    /// <summary>GDScript: whether the control scheme follows the device used.</summary>
-    [UserRead]
-    public bool get_auto_switch() => AutoSwitch;
-
     /// <summary>GDScript: lets the control scheme follow the device used, or not.</summary>
     [UserChange]
     public bool set_auto_switch(bool on) => _a.Change("set_auto_switch", () => AutoSwitch = on);
-
-    /// <summary>GDScript: whether the control scheme is locked.</summary>
-    [UserRead]
-    public bool is_locked() => IsLocked;
 
     /// <summary>GDScript: activates a control scheme (null: none) and keeps it.</summary>
     [UserChange]

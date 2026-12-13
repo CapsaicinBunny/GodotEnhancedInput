@@ -12,4 +12,16 @@ partial class InputUserSensors
     /// <inheritdoc cref="GetOrientation"/>
     [UserRead]
     public Quaternion get_orientation(int device) => GetOrientation(device);
+
+    /// <inheritdoc cref="OrientationGravityRate"/>
+    [UserRead]
+    public float get_orientation_gravity_rate() => OrientationGravityRate;
+
+    /// <inheritdoc cref="Poll"/>
+    [UserRead]
+    public bool get_poll() => Poll;
+
+    /// <inheritdoc cref="User"/>
+    [UserRead]
+    public InputUser get_user() => User;
 }

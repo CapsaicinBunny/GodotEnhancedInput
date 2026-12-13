@@ -106,14 +106,6 @@ public sealed partial class InputUserOwnership : RefCounted, IUserFeature
         return false;
     }
 
-    // ------------------------------------------------------------------
-    //  GDScript: an action is the resource, its id or its name; a binding is a context (resource, id or name) and an id
-    // ------------------------------------------------------------------
-
-    /// <summary>GDScript: the user.</summary>
-    [UserRead]
-    public InputUser get_user() => User;
-
     /// <summary>GDScript: makes the binding <paramref name="binding_id"/> of a context the owner. False, with an error, when it cannot.</summary>
     [UserChange]
     public bool select_binding(Variant action, Variant context, string binding_id)

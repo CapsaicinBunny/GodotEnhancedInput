@@ -76,14 +76,6 @@ public sealed partial class InputUserSettings : RefCounted, IUserFeature
         return _a.Reading?.IsHoldToToggle(action) ?? false;
     }
 
-    // ------------------------------------------------------------------
-    //  GDScript
-    // ------------------------------------------------------------------
-
-    /// <summary>GDScript: the user.</summary>
-    [UserRead]
-    public InputUser get_user() => User;
-
     /// <summary>GDScript: a setting, else <paramref name="fallback"/>.</summary>
     [UserRead]
     public double get_value(string name, double fallback) => GetValue(name, fallback);

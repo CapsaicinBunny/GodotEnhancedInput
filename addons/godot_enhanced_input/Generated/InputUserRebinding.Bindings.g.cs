@@ -9,7 +9,19 @@ namespace GodotEnhancedInput;
 
 partial class InputUserRebinding
 {
+    /// <inheritdoc cref="CurrentCapture"/>
+    [UserRead]
+    public RebindCapture get_current_capture() => CurrentCapture;
+
     /// <inheritdoc cref="GetKnownContexts"/>
     [UserRead]
     public Godot.Collections.Array<EnhancedInputMappingContext> get_known_contexts() => new Godot.Collections.Array<EnhancedInputMappingContext>(GetKnownContexts());
+
+    /// <inheritdoc cref="Session"/>
+    [UserRead]
+    public InputRebindSession get_session() => Session;
+
+    /// <inheritdoc cref="User"/>
+    [UserRead]
+    public InputUser get_user() => User;
 }

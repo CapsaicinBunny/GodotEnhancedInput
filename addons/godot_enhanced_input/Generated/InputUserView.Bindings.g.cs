@@ -9,6 +9,18 @@ namespace GodotEnhancedInput;
 
 partial class InputUserView
 {
+    /// <inheritdoc cref="Camera"/>
+    [UserRead]
+    public Camera3D get_camera() => Camera;
+
+    /// <inheritdoc cref="PointerViewport"/>
+    [UserRead]
+    public Viewport get_pointer_viewport() => PointerViewport;
+
+    /// <inheritdoc cref="User"/>
+    [UserRead]
+    public InputUser get_user() => User;
+
     /// <inheritdoc cref="ResolveBasis"/>
     [UserRead]
     public Basis resolve_basis() => ResolveBasis();

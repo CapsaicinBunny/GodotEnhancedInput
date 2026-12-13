@@ -13,6 +13,15 @@
         "requested": "[4.8.0, )",
         "resolved": "4.8.0",
         "contentHash": "Y4pvBoDyN2xMEXx0vh5XBNd3Blo+TBFcfOAoNSmkNdarCjBOeX8Gl1OSkDgBVkmUmneQW81zbZQg5pEr1B8AoA=="
+      },
+      "GodotSharpEditor": {
+        "type": "Direct",
+        "requested": "[4.8.0, )",
+        "resolved": "4.8.0",
+        "contentHash": "yDUpaG/uifE/knLPlYpRcTKNLTyK92QfWpZ7mkATAjNQIuBCCr6ppswfCm9I/UVLeMdZkMVqHUeapFxxjWVJ5Q==",
+        "dependencies": {
+          "GodotSharp": "4.8.0"
+        }
       }
     }
   }

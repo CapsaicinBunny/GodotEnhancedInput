@@ -120,14 +120,6 @@ public sealed partial class InputUserView : RefCounted, IUserFeature
         return true;
     }
 
-    /// <summary>GDScript: the user.</summary>
-    [UserRead]
-    public InputUser get_user() => User;
-
-    /// <summary>GDScript: the camera set for the user, or null.</summary>
-    [UserRead]
-    public Camera3D get_camera() => Camera;
-
     /// <summary>GDScript: sets the camera (null: the viewport's).</summary>
     [UserChange]
     public bool set_camera(Camera3D camera) => _a.Change("set_camera", () => Camera = camera);
@@ -155,10 +147,6 @@ public sealed partial class InputUserView : RefCounted, IUserFeature
     /// <summary>GDScript: sets the screen DPI override (null: none).</summary>
     [UserChange]
     public bool set_screen_dpi_override(Variant dpi) => Override("set_screen_dpi_override", dpi, Variant.Type.Float, () => ScreenDpiOverride = null, () => ScreenDpiOverride = (float)dpi.AsDouble());
-
-    /// <summary>GDScript: the viewport pointer positions are read in, or null.</summary>
-    [UserRead]
-    public Viewport get_pointer_viewport() => PointerViewport;
 
     /// <summary>GDScript: sets the viewport pointer positions are read in.</summary>
     [UserChange]

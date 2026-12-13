@@ -52,25 +52,9 @@ public sealed partial class InputUserSensors : RefCounted, IUserFeature
     [UserRead]
     internal bool MayUseJoypad(int device) => _a.Reading is { } runtime && runtime.MayUseJoypad(device, _a.State.Host);
 
-    // ------------------------------------------------------------------
-    //  GDScript
-    // ------------------------------------------------------------------
-
-    /// <summary>GDScript: the user.</summary>
-    [UserRead]
-    public InputUser get_user() => User;
-
-    /// <summary>GDScript: whether the sensors are polled.</summary>
-    [UserRead]
-    public bool get_poll() => Poll;
-
     /// <summary>GDScript: polls the sensors or not. False, with an error, on a closed user.</summary>
     [UserChange]
     public bool set_poll(bool poll) => _a.Change("set_poll", () => Poll = poll);
-
-    /// <summary>GDScript: the orientation's pull to gravity, per second.</summary>
-    [UserRead]
-    public float get_orientation_gravity_rate() => OrientationGravityRate;
 
     /// <summary>GDScript: sets the orientation's pull to gravity. False, with an error, on a closed user.</summary>
     [UserChange]

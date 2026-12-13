@@ -83,6 +83,27 @@ public sealed class GeneratorTests
     }
 
     [Fact]
+    public void OnAUserFeature_APropertysGetterReads_AndItsSetterChanges()
+    {
+        var r = Run(Header + """
+            [assembly: ScriptApi(typeof(Feature))]
+            internal interface IUserFeature { }
+            internal sealed class UserReadAttribute : System.Attribute { }
+            internal sealed class UserChangeAttribute : System.Attribute { }
+            public partial class Feature : RefCounted, IUserFeature
+            {
+                public string Name { get; set; }
+                [UserChange] public void Reset() { }
+            }
+            """);
+        Assert.Equal("", Codes(r));
+        var file = r.Files["addons/x/Generated/Feature.Bindings.g.cs"];
+        Assert.Contains("[UserRead]\n    public string get_name() => Name;", file.Replace("\r\n", "\n"));
+        Assert.Contains("[UserChange]\n    public void set_name(string name) => Name = name;", file.Replace("\r\n", "\n"));
+        Assert.Contains("[UserChange]\n    public void reset() => Reset();", file.Replace("\r\n", "\n"));
+    }
+
+    [Fact]
     public void AHandWrittenForwarder_IsRecognized_AndOneDoingMore_IsCustom()
     {
         var r = Run(Header + """

@@ -238,14 +238,6 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// <summary>The backend devices the user's effects can reach (its route's).</summary>
     internal IReadOnlyCollection<string> OwnedCustomDevices => _a.Reading is { } runtime ? new List<string>(runtime.OwnedCustomDevices) : new List<string>();
 
-    // ------------------------------------------------------------------
-    //  GDScript: a command reaches every device of the user's; its _on form, one InputDeviceInfo (null is an error)
-    // ------------------------------------------------------------------
-
-    /// <summary>GDScript: the user.</summary>
-    [UserRead]
-    public InputUser get_user() => User;
-
     /// <summary>
     /// GDScript: plays an effect on every device of the user's. Returns the playing instance (a <see cref="HapticHandle"/>
     /// to stop or adjust), or null, with an error, on a closed user or without an effect.
@@ -285,10 +277,6 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// <summary>GDScript: stops every effect.</summary>
     [UserChange]
     public bool stop_all() => _a.Change("stop_all", StopAll);
-
-    /// <summary>GDScript: the playing effects, as <see cref="HapticHandle"/>s.</summary>
-    [UserRead]
-    public Godot.Collections.Array<HapticHandle> get_playing() => new(Playing);
 
     /// <summary>GDScript: rumbles every device of the user's for <paramref name="seconds"/>; the playing instance, or null.</summary>
     [UserChange]
@@ -392,25 +380,13 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     private T OnDevice<T>(string method, InputDeviceInfo device, Func<T> work, T refused)
         => DeviceArg(device, method) ? _a.Answer(method, work, refused) : refused;
 
-    /// <summary>GDScript: the vibration strength setting's name.</summary>
-    [UserRead]
-    public string get_vibration_strength_setting() => VibrationStrengthSetting;
-
     /// <summary>GDScript: sets the vibration strength setting's name.</summary>
     [UserChange]
     public bool set_vibration_strength_setting(string name) => _a.Change("set_vibration_strength_setting", () => VibrationStrengthSetting = name);
 
-    /// <summary>GDScript: the force feedback strength setting's name.</summary>
-    [UserRead]
-    public string get_force_feedback_strength_setting() => ForceFeedbackStrengthSetting;
-
     /// <summary>GDScript: sets the force feedback strength setting's name.</summary>
     [UserChange]
     public bool set_force_feedback_strength_setting(string name) => _a.Change("set_force_feedback_strength_setting", () => ForceFeedbackStrengthSetting = name);
-
-    /// <summary>GDScript: the refresh period of slow effects, in seconds.</summary>
-    [UserRead]
-    public float get_refresh_seconds() => RefreshSeconds;
 
     /// <summary>GDScript: sets the refresh period of slow effects.</summary>
     [UserChange]

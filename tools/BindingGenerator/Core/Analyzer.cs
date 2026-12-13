@@ -345,7 +345,17 @@ internal sealed class Analyzer
 
     // The method the generator writes for one form of a member, or null (with an error) when it cannot write one.
     private ScriptMethod? Generate(INamedTypeSymbol type, MemberEntry entry, ISymbol[] group, string form, bool report)
-        => GenerateForm(type, entry, group, form, report) is { } m ? m with { Attributes = AttributesOf(group[0], copiedOnly: true) } : null;
+    {
+        if (GenerateForm(type, entry, group, form, report) is not { } m) return null;
+        var attributes = AttributesOf(group[0], copiedOnly: true).ToList();
+        // A property cannot carry the method-only feature marks: on a user feature, its getter reads and its setter changes.
+        if (group[0] is IPropertySymbol && IsUserFeature(type))
+            attributes.Insert(0, m.Parameters.Count == 0 ? "UserRead" : "UserChange");
+        return m with { Attributes = attributes };
+    }
+
+    private static bool IsUserFeature(INamedTypeSymbol type)
+        => type.AllInterfaces.Any(i => i.ToDisplayString() == "GodotEnhancedInput.IUserFeature");
 
     private ScriptMethod? GenerateForm(INamedTypeSymbol type, MemberEntry entry, ISymbol[] group, string form, bool report)
     {
