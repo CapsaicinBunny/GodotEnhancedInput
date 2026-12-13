@@ -139,6 +139,14 @@ internal static class DiagnosticsUi
         VerticalAlignment = VerticalAlignment.Center,
     }, role);
 
+    /// <summary>Adds <paramref name="button"/> to <paramref name="parent"/>; <paramref name="pressed"/> runs when it is pressed.</summary>
+    public static TButton AddButton<TButton>(Node parent, TButton button, Action pressed) where TButton : BaseButton
+    {
+        button.Pressed += pressed;
+        parent.AddChild(button);
+        return button;
+    }
+
     /// <summary>Titles a table's columns, one per title, each aligned by <paramref name="align"/> (left when null).</summary>
     public static void SetTitles(Tree tree, string[] titles, Func<int, HorizontalAlignment> align = null)
     {

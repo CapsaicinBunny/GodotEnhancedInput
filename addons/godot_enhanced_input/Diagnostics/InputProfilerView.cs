@@ -120,12 +120,8 @@ public partial class InputProfilerView : VBoxContainer
         bar.AddChild(_actionPicker);
         _follow = new CheckBox { Text = "Follow", ButtonPressed = true, TooltipText = "Keep the cursor on the newest tick" };
         bar.AddChild(_follow);
-        var copy = new Button { Text = "Copy", TooltipText = "Copy the recorded ticks of this action as text" };
-        copy.Pressed += () => { if (_profiler != null) DisplayServer.ClipboardSet(_profiler.ToText(_action)); };
-        bar.AddChild(copy);
-        var clear = new Button { Text = "Clear", TooltipText = "Forget the recorded ticks" };
-        clear.Pressed += () => { _profiler?.Clear(); _dirty = true; };
-        bar.AddChild(clear);
+        DiagnosticsUi.AddButton(bar, new Button { Text = "Copy", TooltipText = "Copy the recorded ticks of this action as text" }, () => { if (_profiler != null) DisplayServer.ClipboardSet(_profiler.ToText(_action)); });
+        DiagnosticsUi.AddButton(bar, new Button { Text = "Clear", TooltipText = "Forget the recorded ticks" }, () => { _profiler?.Clear(); _dirty = true; });
         AddChild(bar);
 
         var head = new HBoxContainer();

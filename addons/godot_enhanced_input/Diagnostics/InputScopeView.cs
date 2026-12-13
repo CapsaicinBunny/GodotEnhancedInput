@@ -324,9 +324,7 @@ public partial class InputScopeView : VBoxContainer
         presets.GetPopup().AddItem("Close every graph", 100);
         presets.GetPopup().IdPressed += id => ApplyPreset(id == 100 ? -2 : (int)id);
         tools.AddChild(presets);
-        var trigger = As(new Button { Name = "Trigger", Text = "Trigger…", TooltipText = "Freeze the graphs when the selected channel crosses a threshold" }, "tool");
-        trigger.Pressed += ShowTriggerPopup;
-        tools.AddChild(trigger);
+        AddButton(tools, As(new Button { Name = "Trigger", Text = "Trigger…", TooltipText = "Freeze the graphs when the selected channel crosses a threshold" }, "tool"), ShowTriggerPopup);
         var capture = As(new MenuButton { Name = "Capture", Text = "Capture", TooltipText = "What to capture" }, "tool");
         var options = capture.GetPopup();
         options.HideOnCheckableItemSelection = false;
@@ -344,9 +342,7 @@ public partial class InputScopeView : VBoxContainer
         var freeze = As(new Button { Name = "Freeze", Text = "Freeze", ToggleMode = true, TooltipText = "Freeze the graphs to inspect them (capturing goes on; drag a graph to look back)" }, "tool");
         freeze.Toggled += on => SetFrozen(on);
         tools.AddChild(freeze);
-        var clear = As(new Button { Name = "Clear", Text = "Clear", TooltipText = "Forget every channel and sample" }, "tool");
-        clear.Pressed += ClearAll;
-        tools.AddChild(clear);
+        AddButton(tools, As(new Button { Name = "Clear", Text = "Clear", TooltipText = "Forget every channel and sample" }, "tool"), ClearAll);
         var export = As(new MenuButton { Name = "Export", Text = "Export", TooltipText = "Save or copy what was captured" }, "tool");
         export.GetPopup().AddItem("Save log… (CSV or JSON)", 0);
         export.GetPopup().AddItem("Copy summary", 1);
@@ -422,9 +418,7 @@ public partial class InputScopeView : VBoxContainer
         for (int i = 0; i < Presets.Count; i++)
         {
             int index = i;
-            var button = new Button { Text = Presets[i].Name };
-            button.Pressed += () => ApplyPreset(index);
-            presetRow.AddChild(button);
+            AddButton(presetRow, new Button { Text = Presets[i].Name }, () => ApplyPreset(index));
         }
         hintBox.AddChild(presetRow);
         hint.AddChild(hintBox);
@@ -1077,12 +1071,8 @@ public partial class InputScopeView : VBoxContainer
         box.AddChild(row);
         box.AddChild(new Label { Text = "… freeze the graphs with that moment in the middle.", Modulate = new Color(1, 1, 1, 0.7f) });
         var buttons = new HBoxContainer();
-        var arm = new Button { Text = "Arm", Disabled = channel == null };
-        arm.Pressed += () => { ArmTrigger(channel, direction.Selected == 0, (float)threshold.Value); popup.Hide(); };
-        buttons.AddChild(arm);
-        var off = new Button { Text = "Disarm", Disabled = !s.TriggerArmed };
-        off.Pressed += () => { ArmTrigger(null, true, 0f); popup.Hide(); };
-        buttons.AddChild(off);
+        AddButton(buttons, new Button { Text = "Arm", Disabled = channel == null }, () => { ArmTrigger(channel, direction.Selected == 0, (float)threshold.Value); popup.Hide(); });
+        AddButton(buttons, new Button { Text = "Disarm", Disabled = !s.TriggerArmed }, () => { ArmTrigger(null, true, 0f); popup.Hide(); });
         box.AddChild(buttons);
         popup.AddChild(box);
         popup.PopupHide += popup.QueueFree;
