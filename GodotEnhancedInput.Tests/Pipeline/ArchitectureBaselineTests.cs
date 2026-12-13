@@ -60,7 +60,13 @@ public class ArchitectureBaselineTests
                     var contexts = PerformanceTests.NumericContexts(out _);
                     for (int c = 0; c < contexts.Length; c++) player.AddContext(contexts[c], c);
                 }
-                for (int t = 0; t < 30; t++) system.Tick(Rig.Dt);
+                // Nothing publishes these frames, so each action's pending event log fills to its bound once (a few
+                // hundred ticks of motion); warm up past that so the runs measure the steady tick, not that one-time fill.
+                for (int t = 0; t < 600; t++)
+                {
+                    foreach (var player in runtimes) player.FeedEvent(PerformanceTests.Motion[t & 1]);
+                    system.Tick(Rig.Dt);
+                }
 
                 const int ticks = 400;
                 var times = new double[7];
