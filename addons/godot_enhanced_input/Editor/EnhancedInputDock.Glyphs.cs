@@ -335,8 +335,7 @@ public partial class EnhancedInputDock
         var binding = SelectedBinding();
         var style = GlyphStyleFor(binding) ?? JoypadStyle.Generic;
         bool outline = GlyphOutline;
-        var tone = binding != null && binding.HasPromptTint ? GlyphTone.Tinted : GlyphTone;
-        var tint = binding != null && binding.HasPromptTint ? new Color(binding.PromptTint, 1f) : GlyphTint;
+        var (tone, tint) = GlyphLookOf(binding);
         var glyphs = binding == null ? new List<string>() : InputGlyphs.GetGlyphPaths(binding, style, outline);
         var state = $"{binding?.GetInstanceId()}|{string.Join(",", glyphs)}|{outline}|{tone}|{tint.ToHtml()}|{InputGlyphs.FlairPathOf(binding)}";
         if (state == _flairGridState) return;
@@ -351,35 +350,19 @@ public partial class EnhancedInputDock
         var all = new HashSet<string>(flairs);
         foreach (var flair in flairs)
         {
-            bool isOutline = flair.EndsWith(InputGlyphs.OutlineSuffix, StringComparison.Ordinal);
-            if (outline ? !isOutline && all.Contains(flair + InputGlyphs.OutlineSuffix) : isOutline) continue;
+            if (!IsShownVariant(flair, outline, all)) continue;
             var path = InputGlyphs.PathOf(flair);
             var icon = glyphs.Count > 0
                 ? InputGlyphs.RenderStrip(glyphs, cell, tone, tint, flair: path)
                 : InputGlyphs.RenderStrip(new[] { path }, cell, tone == GlyphTone.Dark ? GlyphTone.Dark : GlyphTone.Light, tint);
-            var button = new Button
-            {
-                Icon = icon,
-                TooltipText = flair.Substring(InputGlyphs.FlairFamily.Length + 1),
-                ToggleMode = true,
-                ButtonPressed = path == current,
-                CustomMinimumSize = new Vector2(cell + 8, cell + 8),
-            };
-            button.Pressed += () => SetFlair(path);
-            _flairGrid.AddChild(button);
+            _flairGrid.AddChild(GlyphGridButton(icon, flair.Substring(InputGlyphs.FlairFamily.Length + 1), path == current, cell, () => SetFlair(path)));
         }
     }
 
     private void SetFlair(string path)
     {
         var binding = SelectedBinding();
-        if (binding == null) return;
-        Texture2D texture = null;
-        if (!string.IsNullOrEmpty(path))
-        {
-            texture = InputGlyphs.LoadGlyph(path);
-            if (texture == null) { SetStatus($"Could not load {path}: it is not imported yet or not an image."); return; }
-        }
+        if (binding == null || !TryLoadGlyph(path, out var texture)) return;
         if (binding.PromptFlair == texture) return;
         Change(texture == null ? "Clear mapping flair" : "Set mapping flair", binding, ActionBinding.PropertyName.PromptFlair, texture);
     }
@@ -408,8 +391,7 @@ public partial class EnhancedInputDock
         var current = ScopedGlyph(binding)?.ResourcePath;
         bool outline = GlyphOutline;
         // The grid shows glyphs as this mapping would: in its own tint when it has one.
-        var tone = binding != null && binding.HasPromptTint ? GlyphTone.Tinted : GlyphTone;
-        var tint = binding != null && binding.HasPromptTint ? new Color(binding.PromptTint, 1f) : GlyphTint;
+        var (tone, tint) = GlyphLookOf(binding);
         var state = $"{binding?.GetInstanceId()}|{family}|{filter}|{current}|{outline}|{tone}|{tint.ToHtml()}";
         if (state == _glyphGridState) return;
         _glyphGridState = state;
@@ -422,38 +404,64 @@ public partial class EnhancedInputDock
         int shown = 0;
         foreach (var glyph in glyphs)
         {
-            bool isOutline = glyph.EndsWith(InputGlyphs.OutlineSuffix, StringComparison.Ordinal);
-            // One variant of each glyph: the outlined one when the pack is Outline (where there is one), else the filled one.
-            if (outline ? !isOutline && all.Contains(glyph + InputGlyphs.OutlineSuffix) : isOutline) continue;
+            if (!IsShownVariant(glyph, outline, all)) continue;
             var name = glyph.Substring(family.Length + 1);
             if (filter.Length > 0 && !name.Contains(filter)) continue;
             if (++shown > MaxGridGlyphs) break;
             var path = InputGlyphs.PathOf(glyph);
-            var button = new Button
-            {
-                Icon = InputGlyphs.RenderStrip(new[] { path }, cell, tone, tint),
-                TooltipText = name,
-                ToggleMode = true,
-                ButtonPressed = path == current,
-                CustomMinimumSize = new Vector2(cell + 8, cell + 8),
-            };
-            button.Pressed += () => SetGlyphOverride(path);
-            _glyphGrid.AddChild(button);
+            _glyphGrid.AddChild(GlyphGridButton(InputGlyphs.RenderStrip(new[] { path }, cell, tone, tint), name, path == current, cell, () => SetGlyphOverride(path)));
         }
         if (shown == 0) _glyphGrid.AddChild(_ui.MutedLabel("No glyphs match."));
+    }
+
+    /// <summary>How a mapping's glyphs are drawn: in its own tint when it has one, else in the dock's tone and tint.</summary>
+    private (GlyphTone Tone, Color Tint) GlyphLookOf(ActionBinding binding)
+        => binding != null && binding.HasPromptTint ? (GlyphTone.Tinted, new Color(binding.PromptTint, 1f)) : (GlyphTone, GlyphTint);
+
+    /// <summary>
+    /// Whether a grid shows this variant of a glyph or flair (<paramref name="all"/> holds every name): one variant of
+    /// each, the outlined one when the pack is Outline (where there is one), else the filled one.
+    /// </summary>
+    private static bool IsShownVariant(string glyph, bool outline, HashSet<string> all)
+    {
+        bool isOutline = glyph.EndsWith(InputGlyphs.OutlineSuffix, StringComparison.Ordinal);
+        return outline ? isOutline || !all.Contains(glyph + InputGlyphs.OutlineSuffix) : !isOutline;
+    }
+
+    /// <summary>A toggle in the glyph or flair grid: down when it is the one in use.</summary>
+    private static Button GlyphGridButton(Texture2D icon, string tooltip, bool current, int cell, Action pressed)
+    {
+        var button = new Button
+        {
+            Icon = icon,
+            TooltipText = tooltip,
+            ToggleMode = true,
+            ButtonPressed = current,
+            CustomMinimumSize = new Vector2(cell + 8, cell + 8),
+        };
+        button.Pressed += pressed;
+        return button;
+    }
+
+    /// <summary>
+    /// Loads a picked glyph or flair (none for an empty path). False, with the reason in the status line, when it does
+    /// not load.
+    /// </summary>
+    private bool TryLoadGlyph(string path, out Texture2D texture)
+    {
+        texture = null;
+        if (string.IsNullOrEmpty(path)) return true;
+        texture = InputGlyphs.LoadGlyph(path);
+        if (texture != null) return true;
+        SetStatus($"Could not load {path}: it is not imported yet or not an image.");
+        return false;
     }
 
     /// <summary>Sets (or with null clears) the mapping's glyph in the chosen scope, undoably.</summary>
     private void SetGlyphOverride(string path)
     {
         var binding = SelectedBinding();
-        if (binding == null) return;
-        Texture2D texture = null;
-        if (!string.IsNullOrEmpty(path))
-        {
-            texture = InputGlyphs.LoadGlyph(path);
-            if (texture == null) { SetStatus($"Could not load {path}: it is not imported yet or not an image."); return; }
-        }
+        if (binding == null || !TryLoadGlyph(path, out var texture)) return;
         if (ScopedGlyph(binding) == texture) return;
         if (!GlyphScopeIsFamily)
         {
