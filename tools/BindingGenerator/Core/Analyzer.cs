@@ -119,9 +119,12 @@ internal sealed class Analyzer
                             Reproduction = generated == null ? Reproduction.Custom : Compare(hand, generated, symbols),
                         };
                         methods[on].Add(described);
-                        if (_options.Strict)
-                            Error("SB011", $"{on.Name}.{form} is written by hand for {entry.Type}.{entry.Member}, which the generator binds: delete it, " +
-                                           "or mark the member [ScriptManual] if it does more than forward.", described.Location);
+                        // Strict: a hand-written form the generator would write the same is redundant code to keep in step.
+                        // One that does more (validation, another failure contract, Variant arguments) is a deliberate override.
+                        if (_options.Strict && !described.IsProperty
+                            && described.Reproduction is Reproduction.Exact or Reproduction.ParameterNames or Reproduction.EnumAsInt or Reproduction.Attributes)
+                            Error("SB011", $"{on.Name}.{form} is written by hand for {entry.Type}.{entry.Member}, and the generator writes it the same: " +
+                                           "delete it (dotnet run --project tools/BindingGenerator -- --migrate), then run --write.", described.Location);
                     }
                 }
             }

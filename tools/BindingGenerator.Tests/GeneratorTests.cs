@@ -166,7 +166,8 @@ public sealed class GeneratorTests
         Assert.Equal(Reproduction.Custom, Method(r, "Thing", "close").Reproduction);
         Assert.Equal(Reproduction.ParameterNames, Method(r, "Thing", "count").Reproduction);
         Assert.False(r.Files.ContainsKey("addons/x/Generated/Thing.Bindings.g.cs"));   // nothing left to generate
-        Assert.Equal("SB011 SB011 SB011", Codes(Run(Header + """
+        // Strict fails on the redundant ones (exact, other parameter names), not on close, which does more.
+        Assert.Equal("SB011 SB011", Codes(Run(Header + """
             [assembly: ScriptApi(typeof(Thing))]
             public partial class Thing : RefCounted
             {

@@ -41,13 +41,27 @@ member or on the assembly (`typeof(Type), nameof(Type.Member), ...`); the assemb
 story in one file.
 
 It also checks what Godot will actually bind, for any language: one method per name (no overloads), no statics,
-generics, `ref`/`out`, or default values, and only Variant-compatible types (Godot skips any other method without a
-word). The GDScript target adds its own rules: no reserved word as a name, and no name a Godot base class already uses
-(`is_connected`, `get_name` on a node).
+generics or `ref`/`out`, and only Variant-compatible types (Godot skips any other method without a word). A C# default
+value is not carried over: the script form takes every argument. The GDScript target adds its own rules: no reserved
+word as a name, and no name a Godot base class already uses (`is_connected`, `get_name` on a node).
 
-Generated methods only forward: `public bool is_open() => IsOpen;`. Validation and conversion stay in the shared C#
-helpers (`ScriptReads`, `ScriptActionReads`). A list of Godot objects is returned as a typed `Array[T]`, a list of
-strings as a `PackedStringArray`; `[UserRead]`, `[UserChange]` and `[ApiTier]` on the member are copied onto its form.
+Generated methods only forward: `public bool is_open() => IsOpen;`. Validation and conversion stay in shared C# helpers.
+A list of Godot objects is returned as a typed `Array[T]`, a list of strings as a `PackedStringArray`; `[UserRead]`,
+`[UserChange]` and `[ApiTier]` on the member are copied onto its form, and on a user feature a property's getter is a
+read and its setter a change.
+
+### Adapters
+
+Two assembly attributes teach the generator a conversion once, for every type:
+
+- `[ScriptParameter(typeof(EnhancedInputAction), "ScriptAction")]`: a parameter of that type is a `Variant` in scripts
+  (the resource, its id or its name). The binding calls the type's `ScriptAction(Variant, string method)` (its own, or an
+  interface's), which reports an unknown value and answers null; then the binding returns its neutral value (false, 0,
+  null) without calling the member: `was_pressed(action) => ScriptAction(action, "was_pressed") is { } a ? WasPressed(a) : default`.
+- `[ScriptReturn(typeof(ActionSnapshot), "ScriptValues.SnapshotData")]`: a return of that type is converted.
+
+So a new action read on `InputUser` or `InputFrame` gets its GDScript form with no hand-written code. The manifest marks
+an adapted argument with `accepts`.
 
 ## Languages
 
@@ -60,20 +74,21 @@ the analysis.
 
 ## Where the migration stands
 
-This first step generates the exact existing contract and changes no script method. All of today's script methods are
-still written by hand; the report sorts them:
+`--migrate` deleted every hand-written method the generator writes the same, and `--write` generated them: 232 of the
+542 script methods are generated, and each step left the manifest unchanged except for the binding origin (and, for the
+forwarders that declared `int` for an enum or used another parameter name, the enum's name and the parameter's). The
+report sorts what is still written by hand for a member the rules cover:
 
-- **exact**: a forwarder the generator writes the same (signature, attributes, body). `--migrate` deletes these, then
-  `--write` generates them. Trying it on a copy of the branch: 147 deleted and generated, the whole test suite passes,
-  and the manifest is unchanged except that those methods say `generated`.
-- **names / enum as int / attributes**: a forwarder with other parameter names, an `int` where the member has an enum, or
-  attributes the generator would not copy. Each needs a look before it is generated.
-- **custom / signature**: a method that does more than forward, or takes other arguments (a `Variant` action). These
-  become `[ScriptManual]`, or adapters once a pattern repeats.
+- **custom**: a method that does more than forward (validation, the script failure contract, a dictionary result).
+- **signature**: a method whose script arguments differ from the member's (an extra argument, a `Variant` for a value).
+- **exact script properties**: the feature accessors (`user.layouts`); the generator writes methods, not properties.
 
-`--strict` turns any hand-written method for a generated member into an error; it goes on in CI once the migration is
-done. Until then the 10 internal snake_case methods that Godot still exposes (C# access does not hide a method from
-Godot: `has_method` is true and the call works) are warnings (SB038), and the manifest lists them as `not-public`.
+These are deliberate overrides. Where a pattern repeats, an adapter can take it over, as it did for action arguments.
+
+`--strict` fails on any hand-written method the generator would write the same (redundant code), so CI can keep the
+migration from sliding back. It goes on in CI once the 10 internal snake_case methods that Godot still exposes are
+settled (C# access does not hide a method from Godot: `has_method` is true and the call works). Until then they are
+warnings (SB038), and the manifest lists them as `not-public`.
 
 `GodotEnhancedInput.Tests/Api/ScriptBindingManifestTests.cs` compares the manifest with the running engine: the same
 methods, argument counts, argument and return types, and script properties for every type.
