@@ -230,7 +230,7 @@ public enum MotionSensor
     /// <summary>
     /// Orientation as a quaternion, fused by the player from the gyroscope and the accelerometer (pads) or
     /// gravity sensor (handheld): the gyroscope turns it, gravity keeps its tilt from drifting. Heading
-    /// (yaw) has no reference and drifts slowly; <see cref="InputPlayer.ResetOrientation"/> recentres it.
+    /// (yaw) has no reference and drifts slowly; <see cref="InputUserSensors.ResetOrientation"/> recentres it.
     /// </summary>
     Orientation,
 }
@@ -476,7 +476,7 @@ public enum TickMode
     Process,
     /// <summary>In <c>_PhysicsProcess</c>.</summary>
     Physics,
-    /// <summary>Only when code calls <see cref="EnhancedInput.Tick"/> or <see cref="InputPlayer.Tick"/>.</summary>
+    /// <summary>Only when code calls <see cref="EnhancedInput.Tick"/> or <see cref="EnhancedInput.Tick"/>.</summary>
     Manual,
 }
 
@@ -574,7 +574,7 @@ public enum InputEndReason
     Blocked,
     /// <summary>The scene tree was paused and the action does not run while paused.</summary>
     Paused,
-    /// <summary>Raw input was cleared by code (<see cref="InputPlayer.ClearRawInput"/>).</summary>
+    /// <summary>Raw input was cleared by code (<see cref="InputUser.ClearInput"/>).</summary>
     Cleared,
     /// <summary>A replay started or stopped.</summary>
     Replay,
@@ -584,7 +584,7 @@ public enum InputEndReason
     SystemCanceled,
     /// <summary>A newer input took over (a touch contact with <see cref="ContactSelection.Latest"/> moving to a newer finger).</summary>
     TakenOver,
-    /// <summary>The player switched binding layouts and the binding changed in the new one (<see cref="InputPlayer.SetLayout(string)"/>).</summary>
+    /// <summary>The player switched binding layouts and the binding changed in the new one (<see cref="InputUserLayouts.Set(string)"/>).</summary>
     LayoutChanged,
 }
 
@@ -718,8 +718,8 @@ public enum BindingOwnership
     /// </summary>
     Latest,
     /// <summary>
-    /// The binding set with <see cref="InputPlayer.SetBindingOwner"/>, whatever its value, or the injected input
-    /// (<see cref="InputPlayer.SetInjectedInputOwner"/>). With none set, or a binding that is not in an active
+    /// The binding set with <see cref="InputUserOwnership.SelectBinding"/>, whatever its value, or the injected input
+    /// (<see cref="InputUserOwnership.SelectInjection"/>). With none set, or a binding that is not in an active
     /// context, nothing gives the action a value — injected input neither.
     /// </summary>
     Explicit,

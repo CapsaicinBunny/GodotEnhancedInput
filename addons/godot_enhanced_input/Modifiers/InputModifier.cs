@@ -12,7 +12,7 @@ namespace GodotEnhancedInput;
 /// <see cref="GetCustom{T}"/> (or <see cref="TryGetCustom{T}"/>). The scratch storage the built-in modifiers use is
 /// internal: it can change between versions without breaking a custom modifier.
 /// <para>
-/// The memory is reset (<see cref="Reset"/>: everything forgotten, <see cref="Custom"/> dropped) when its binding's
+/// The memory is reset (<see cref="Reset"/>: everything forgotten, its custom state dropped) when its binding's
 /// input is cut off rather than released (a device lost, for one), while the binding is hidden (a blocking context, a
 /// pause, a disabled mapping) and, for an action's own modifiers, when the action is cut off with no input left or all
 /// its bindings are hidden. A binding whose source or stages change gets a new memory. A modifier never needs to clear
@@ -51,7 +51,7 @@ public sealed class ModifierMemory
     /// <see cref="Reset"/>, which drops it). Keep a modifier's own state in one class and read it with this.
     /// </summary>
     /// <remarks>
-    /// A <see cref="Custom"/> of another type is replaced: one modifier owns its memory. A dropped or replaced state is
+    /// Custom state of another type is replaced: one modifier owns its memory. A dropped or replaced state is
     /// not disposed; hold nothing in it that needs releasing.
     /// </remarks>
     public T GetCustom<T>() where T : class, new() => CustomSlot.Get<T>(ref Custom);
@@ -60,7 +60,7 @@ public sealed class ModifierMemory
     public bool TryGetCustom<T>(out T state) where T : class => CustomSlot.TryGet(Custom, out state);
 
     /// <summary>
-    /// A copy: its arrays are copied too. <see cref="Custom"/> is cloned when it implements <see cref="ICloneable"/>,
+    /// A copy: its arrays are copied too. Its custom state is cloned when it implements <see cref="ICloneable"/>,
     /// otherwise the copy holds the same object, and a change through either one shows in both.
     /// </summary>
     /// <remarks>

@@ -61,5 +61,5 @@ several contexts. See [binding layouts](layouts.md) for the resource model.
 
 GDScript exposes the same feature objects as snake_case properties and methods.
 For example, `user.prompts.text(jump)` returns prompt text and
-`user.profiles.save("")` saves to the default path. The demo's F3 overlay is still
-part of the migration. Use the user diagnostics methods in new tools.
+`user.profiles.save("")` saves to the default path. The demo's F3 overlay is an
+`InputDebugOverlay` showing every user of its host ([overlay](prompts-and-debugging.md#overlay)).

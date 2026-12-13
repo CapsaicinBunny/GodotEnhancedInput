@@ -4,7 +4,7 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-/// <summary>An event ran: a macro's event step, or an action's event (<see cref="InputPlayer.SequenceEventRaised"/>).</summary>
+/// <summary>An event ran: a macro's event step, or an action's event (<see cref="InputUser.SequenceEventRaised"/>).</summary>
 public readonly struct SequenceEventArgs
 {
     internal SequenceEventArgs(InputPlayer player, EnhancedInputAction action, EventNode node, IEventEffect effect = null,

@@ -213,7 +213,7 @@ public static class RecordingInspector
 /// <summary>
 /// Replays an <see cref="InputRecording"/> into a user under control — play, pause, a tick at a time, seek,
 /// speed — for inspecting a captured session; profile the user (<see cref="InputUserDiagnostics.StartProfiling"/>)
-/// to see the pipeline of every replayed tick. The user should hold the same contexts (and mode, profile and
+/// to see the pipeline of every replayed tick. The user should hold the same contexts (and control scheme, profile and
 /// settings) as when the recording was made, and take nothing else (a manual route): each step ticks it alone. Its
 /// host must not tick it meanwhile (a host in <see cref="TickMode.Manual"/> that the game does not tick, like the editor
 /// dock's): a step finds out if it did, and stops the playback with an error instead of drifting off the recording. Seeking backwards replays from the start (replays are

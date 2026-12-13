@@ -27,7 +27,7 @@ public enum RecordedInputKind
     Sensor,
     /// <summary>A channel was cut off (device lost, focus lost…) with a reason.</summary>
     Cancel,
-    /// <summary>All raw input was cut off with a reason (<see cref="InputPlayer.ClearRawInput"/>).</summary>
+    /// <summary>All raw input was cut off with a reason (<see cref="InputUser.ClearInput"/>).</summary>
     ClearAll,
     /// <summary>A polled channel was read (a joypad touchpad): its kind, code, device and value.</summary>
     Channel,

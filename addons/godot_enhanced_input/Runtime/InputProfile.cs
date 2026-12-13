@@ -44,7 +44,7 @@ public sealed class InputProfile
 
     /// <summary>
     /// The binding layout the player chose, by id ("" : the base bindings), or null when the profile does not say
-    /// (the player keeps the layout it has). <see cref="InputPlayer.SetLayout(string)"/> records it here, and a player
+    /// (the player keeps the layout it has). <see cref="InputUserLayouts.Set(string)"/> records it here, and a player
     /// given this profile switches to it once its configuration has that layout.
     /// </summary>
     public string Layout

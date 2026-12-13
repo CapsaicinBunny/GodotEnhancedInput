@@ -40,7 +40,7 @@ public partial class InputControlScheme : Resource
 
     /// <summary>
     /// Device kinds the scheme can also use (a pen beside the mouse, motion sensors): using one of them while this scheme is
-    /// active keeps it, instead of switching to a mode that <see cref="SwitchOn"/> lists that kind.
+    /// active keeps it, instead of switching to a scheme that <see cref="SwitchOn"/> lists that kind.
     /// </summary>
     [Export] public DeviceKinds OptionalDevices { get; set; }
 

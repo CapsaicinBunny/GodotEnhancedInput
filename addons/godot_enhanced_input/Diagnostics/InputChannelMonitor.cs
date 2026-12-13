@@ -153,7 +153,7 @@ public sealed class ControlStatistics
 
 /// <summary>
 /// Hardware diagnostics: watches every value a player's devices write (attach with
-/// <see cref="InputPlayer.StartHardwareMonitor"/>, or feed it yourself with <see cref="Observe"/>) and keeps
+/// <see cref="InputUserDiagnostics.StartHardwareMonitor"/>, or feed it yourself with <see cref="Observe"/>) and keeps
 /// per-control statistics — range reached, resting offset (drift), noise and jitter at rest, and the
 /// measured rate new values arrived at — plus a list of <see cref="Findings"/> (a drifting stick, a noisy
 /// axis, a pedal that never reached its end).

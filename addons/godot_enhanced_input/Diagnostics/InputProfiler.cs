@@ -9,7 +9,7 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-/// <summary>Which evaluation step of a tick a profiled action belongs to (see <see cref="InputPlayer.Tick"/>).</summary>
+/// <summary>Which evaluation step of a tick a profiled action belongs to (see <see cref="EnhancedInput.Tick"/>).</summary>
 public enum ProfiledStepKind
 {
     /// <summary>Time passing up to an input event, under the input as it was before it.</summary>
@@ -33,7 +33,7 @@ public enum BindingTraceStatus
     IgnoredUntilReleased,
     /// <summary>The tree is paused and the action does not run while paused.</summary>
     Paused,
-    /// <summary>The action is disabled (by the active mode, or explicitly).</summary>
+    /// <summary>The action is disabled (by the active control scheme, or explicitly).</summary>
     Disabled,
 }
 
@@ -248,7 +248,7 @@ public readonly struct ProfilerSample
         Tick = tick;
     }
 
-    /// <summary>Input time in seconds (the player's <see cref="InputPlayer.InputTime"/> at the step).</summary>
+    /// <summary>Input time in seconds (the player's <see cref="InputUserDiagnostics.InputTime"/> at the step).</summary>
     public double Time { get; }
     /// <summary>The value read from the sources, before modifiers.</summary>
     public Vector4 Input { get; }
@@ -325,7 +325,7 @@ public sealed class EventArrivalStats
 /// their own (with their arrival times), and for each action every binding's raw source value, its value
 /// after each modifier, each trigger's phase, why a binding was left out (blocked, consumed, ignored,
 /// paused), the context and its priority, the action's own modifiers and triggers, its final value, phase
-/// and events. Attach with <see cref="InputPlayer.StartProfiling"/>; while no profiler is attached the
+/// and events. Attach with <see cref="InputUserDiagnostics.StartProfiling"/>; while no profiler is attached the
 /// pipeline does no tracing work and allocates nothing for it. Keeps the last <see cref="Capacity"/> ticks.
 /// <para>Times are what the player can know: when events <i>reached</i> it on its clock, and the tick
 /// deltas. Hardware polling rates and end-to-end latency are not visible to Godot's event delivery; see

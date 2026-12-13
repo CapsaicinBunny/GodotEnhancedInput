@@ -158,7 +158,7 @@ the same pad. Identical pads without serials get ids ending in `#2`, `#3`…
 
 Claims are kept by identity: a route claims a device record, connected or missing, and `user.GetOwnedDevices()`
 (the same as `user.ControlSchemes.GetOwnedDevices()`) lists what reaches a user; `user.GetUsableDevices()` adds devices shared
-with it. Which devices a user has is the route's business; `user.ControlSchemes` decides which input mode those devices put the
+with it. Which devices a user has is the route's business; `user.ControlSchemes` decides which control scheme those devices put the
 user in, and `user.Ownership` is about something else: which binding owns a structured action. A claim follows the pad, not the index: a pad that comes back returns to the user whose
 route claims it, under whatever index it gets (`PreviousIndex` shows where it was), and the user raises
 `DeviceRegained`. A pad of another model that receives a freed index never inherits the claim, and the missing pad

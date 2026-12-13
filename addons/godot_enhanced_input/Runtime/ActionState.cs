@@ -203,12 +203,12 @@ internal sealed class ActionState
 
     /// <summary>
     /// How many times the action has become triggered (entered <see cref="TriggerPhase.Triggered"/> from
-    /// another phase). Each is one activation; <see cref="InputPlayer.TryConsumeBufferedTrigger"/> uses each once.
+    /// another phase). Each is one activation; <see cref="InputUser.TryConsumeBufferedTrigger"/> uses each once.
     /// </summary>
     public ulong TriggerCount { get => _facts.ActivationCount; internal set => _facts.ActivationCount = value; }
 
     /// <summary>
-    /// When the action last became triggered, in the player's input time (<see cref="InputPlayer.InputTime"/>);
+    /// When the action last became triggered, in the player's input time (<see cref="InputUserDiagnostics.InputTime"/>);
     /// negative infinity if it never was.
     /// </summary>
     public double LastTriggeredTime { get => _facts.LastTriggeredTime; internal set => _facts.LastTriggeredTime = value; }
@@ -218,14 +218,14 @@ internal sealed class ActionState
     internal ActionBinding Owner;
 
     /// <summary>
-    /// The binding set with <see cref="InputPlayer.SetBindingOwner"/>: the owner of an action whose ownership is
+    /// The binding set with <see cref="InputUserOwnership.SelectBinding"/>: the owner of an action whose ownership is
     /// <see cref="BindingOwnership.Explicit"/> (null: none). Kept until changed, across contexts and resets.
     /// </summary>
     public ActionBinding ExplicitOwner { get; internal set; }
 
     /// <summary>
     /// The owner set for an <see cref="BindingOwnership.Explicit"/> action is its injected input
-    /// (<see cref="InputPlayer.SetInjectedInputOwner"/>) rather than a binding.
+    /// (<see cref="InputUserOwnership.SelectInjection"/>) rather than a binding.
     /// </summary>
     public bool ExplicitOwnerIsInjection { get => _facts.ExplicitOwnerIsInjection; internal set => _facts.ExplicitOwnerIsInjection = value; }
 
@@ -308,8 +308,8 @@ internal sealed class ActionState
     }
 
     /// <summary>
-    /// Why the action's input was taken away in the latest evaluation step (a context removed, a device lost, a mode
-    /// change…), or null when it was not. A value that drops to nothing with a cut is not a release.
+    /// Why the action's input was taken away in the latest evaluation step (a context removed, a device lost, a control
+    /// scheme change…), or null when it was not. A value that drops to nothing with a cut is not a release.
     /// </summary>
     public InputEndReason? InputCut { get; private set; }
 

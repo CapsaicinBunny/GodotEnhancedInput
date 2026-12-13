@@ -84,7 +84,7 @@ public sealed partial class InputUser : RefCounted
 
     /// <summary>
     /// The devices the user owns now (its route claims them): the same list as <see cref="InputUserControlSchemes.GetOwnedDevices"/>,
-    /// here because which devices a user has is about the user, not its input modes. Empty for a closed user.
+    /// here because which devices a user has is about the user, not its control schemes. Empty for a closed user.
     /// </summary>
     public IReadOnlyList<InputDeviceInfo> GetOwnedDevices() => ControlSchemes?.GetOwnedDevices() ?? Array.Empty<InputDeviceInfo>();
 

@@ -40,7 +40,7 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     /// <summary>Ids this context had before.</summary>
     [Export] public string[] FormerIds { get; set; } = System.Array.Empty<string>();
 
-    /// <summary>The priority it gets when activated without one (<see cref="InputPlayer.ActivateContext"/>, startup contexts).</summary>
+    /// <summary>The priority it gets when activated without one (<see cref="InputUser.PushContext(EnhancedInputMappingContext, int?, ContextOptions?)"/>, startup contexts).</summary>
     [Export] public int DefaultPriority { get; set; }
 
     /// <summary>Whether a text is this context's id, name or a former id.</summary>

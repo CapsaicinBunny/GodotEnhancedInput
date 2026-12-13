@@ -44,9 +44,9 @@ action-level **modifiers** and **triggers**, which apply to the combined value.
 
 ## Ids and configurations
 
-Actions, contexts, bindings, modes and configurations have a stable **`Id`** (empty: the name). Saved
+Actions, contexts, bindings, control schemes and configurations have a stable **`Id`** (empty: the name). Saved
 settings, recordings and tools refer to ids, so renaming or moving a resource breaks nothing;
-`FormerIds` keeps old ids working. `user.FindAction(idOrName)` and `FindContext(idOrName)` look them up.
+`FormerIds` on actions and contexts keeps old ids working. `user.FindAction(idOrName)` and `FindContext(idOrName)` look them up.
 
 An **`EnhancedInputConfig`** groups a game's input in one resource: actions, contexts, the contexts
 active from the start, control schemes (`InputControlScheme`s) with the default one, default settings, haptic

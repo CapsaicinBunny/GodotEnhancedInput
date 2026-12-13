@@ -30,7 +30,7 @@ public readonly struct ResolvedBinding
     /// <summary>The glyph its prompts show (null: automatic).</summary>
     public Texture2D PromptGlyph { get; init; }
 
-    /// <summary>The input modes it belongs to (empty: every mode).</summary>
+    /// <summary>The binding groups it belongs to (empty: every control scheme).</summary>
     public string[] Groups { get; init; }
 
     /// <summary>The controllers it works on (none: every controller).</summary>
@@ -101,9 +101,9 @@ public sealed class LayoutIssue
 /// <summary>
 /// An alternate binding layout ("Southpaw", "Bumper jumper", an accessibility layout): sparse overrides of the
 /// configuration's bindings, and bindings of its own, that a player switches to with
-/// <see cref="InputPlayer.SetLayout(string)"/>. Actions and contexts are shared by every layout; a layout changes
+/// <see cref="InputUserLayouts.Set(string)"/>. Actions and contexts are shared by every layout; a layout changes
 /// bindings — what they read, their modifiers and triggers (sequences included), whether they are used, their
-/// glyph, input modes, controllers and rebind slot — and the actions' own settings (their modifiers, triggers,
+/// glyph, binding groups, controllers and rebind slot — and the actions' own settings (their modifiers, triggers,
 /// events and how their bindings add up, <see cref="Actions"/>), never what an action is or what gameplay code
 /// reads. It does so one property at a time, so whatever it does not override follows its <see cref="Parent"/> (or
 /// the bindings and actions themselves): edit the base, and every layout that inherits the change gets it. The base bindings are
@@ -122,7 +122,7 @@ public partial class InputBindingLayout : Resource
     /// <summary>The longest chain of parents followed (a cycle stops there).</summary>
     public const int MaxDepth = 32;
 
-    /// <summary>Stable identifier ("southpaw"): what <see cref="InputPlayer.SetLayout(string)"/> and saved settings use.</summary>
+    /// <summary>Stable identifier ("southpaw"): what <see cref="InputUserLayouts.Set(string)"/> and saved settings use.</summary>
     [Export] public string Id { get; set; } = string.Empty;
 
     /// <summary>The name shown in menus (falls back to <see cref="Id"/>).</summary>
@@ -548,7 +548,7 @@ public partial class InputBindingLayout : Resource
         if (EditOverride(context, binding, BindingOverrideFields.Glyph) is { } o) o.PromptGlyph = glyph;
     }
 
-    /// <summary>Overrides the input modes a binding belongs to in this layout (empty: every mode).</summary>
+    /// <summary>Overrides the binding groups a binding belongs to in this layout (empty: every control scheme).</summary>
     public void SetGroups(EnhancedInputMappingContext context, ActionBinding binding, string[] groups)
     {
         if (EditOverride(context, binding, BindingOverrideFields.Groups) is { } o) o.Groups = groups ?? System.Array.Empty<string>();

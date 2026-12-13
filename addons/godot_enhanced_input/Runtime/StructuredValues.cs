@@ -31,8 +31,8 @@ public enum TrackingState
 }
 
 /// <summary>
-/// When and where a structured sample was taken: the arrival time on the player's clock (microseconds, as
-/// <see cref="InputPlayer.Clock"/>), the sequence number of the committed sample (0: not committed as a whole),
+/// When and where a structured sample was taken: the arrival time on the player's clock (microseconds, Godot's
+/// <c>Time.GetTicksUsec</c> by default), the sequence number of the committed sample (0: not committed as a whole),
 /// and the device index or finger it came from.
 /// </summary>
 public readonly struct InputSampleInfo : IEquatable<InputSampleInfo>
