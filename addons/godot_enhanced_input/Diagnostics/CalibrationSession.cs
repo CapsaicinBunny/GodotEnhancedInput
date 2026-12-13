@@ -420,10 +420,7 @@ public sealed class CalibrationSession
             // Pads often stop short of 0 and 1 (that is what this measures): near the edge counts, not at it.
             var offset = new Vector2(v.X - 0.5f, v.Y - 0.5f) * 2f;
             if (offset.Length() >= TouchpadEdgeRadius)
-            {
-                float angle = Mathf.PosMod(offset.Angle(), Mathf.Tau);
-                _sectors[Math.Min(Sectors - 1, (int)(angle / Mathf.Tau * Sectors))] = true;
-            }
+                _sectors[StickAnalyzer.SectorOf(offset, Sectors)] = true;
             if (AutoFinish && Coverage >= 1f) Complete();
             return;
         }
@@ -433,10 +430,7 @@ public sealed class CalibrationSession
         {
             var offset = new Vector2(v.X - _restMean.X, v.Y - _restMean.Y);
             if (offset.Length() >= EdgeRadius)
-            {
-                float angle = Mathf.PosMod(offset.Angle(), Mathf.Tau);
-                _sectors[Math.Min(Sectors - 1, (int)(angle / Mathf.Tau * Sectors))] = true;
-            }
+                _sectors[StickAnalyzer.SectorOf(offset, Sectors)] = true;
         }
         if (Target == CalibrationTarget.Accelerometer)
         {
