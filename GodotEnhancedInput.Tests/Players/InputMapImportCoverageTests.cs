@@ -57,10 +57,10 @@ public class InputMapImportCoverageTests
     [Fact]
     public void PadEvents_KeepTheirDevice_AndTheDirectionPushed()
     {
-        Path(new InputEventJoypadButton { ButtonIndex = JoyButton.Back, Device = 2 }).Should().Be("pad2:back");
+        Path(new InputEventJoypadButton { ButtonIndex = JoyButton.Back, Device = 2 }).Should().Be("pad[2]:back");
         Path(new InputEventJoypadButton { ButtonIndex = JoyButton.Back, Device = -1 }).Should().Be("pad:back", "every device is any pad");
         Path(new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = 0.4f, Device = -1 }).Should().Be("pad:left_y+");
-        Path(new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = -0.01f, Device = 0 }).Should().Be("pad0:left_y-");
+        Path(new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = -0.01f, Device = 0 }).Should().Be("pad[0]:left_y-");
         Path(new InputEventMouseButton { ButtonIndex = MouseButton.Middle, CtrlPressed = true }).Should().Be("key:ctrl + mouse:middle");
     }
 

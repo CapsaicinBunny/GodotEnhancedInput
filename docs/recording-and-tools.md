@@ -456,7 +456,7 @@ from the editor theme, so the dock follows dark and light themes and the accent 
   a stick holds its four directions and two axes, the d-pad its buttons and the wheel its notches (the arrow
   opens them, a click chooses the control itself) — with a search (names from every controller family work:
   *cross*, *lt*, *zr*, *steering*, *hat*; a word matches the start of a word, so *stick* finds no joystick) and
-  **Listen** at the top; a path typed into the search that the list lacks (`pad2:a`, `key:ctrl + key:s`) is
+  **Listen** at the top; a path typed into the search that the list lacks (`pad[2]:a`, `key:ctrl + key:s`) is
   offered as is. **Listen** (press a key or button or move a stick; Esc cancels;
   double-clicking a mapping does the same), **Compound** and **Clear** sit beside the label. Clear asks first
   (in a dialog that names the input and says the mapping stays, with no input, and that Ctrl+Z undoes it), and
@@ -569,6 +569,9 @@ errors, warnings or notes:
 - actions without a name, or two different actions with the same name;
 - a one-axis input bound to a 2D or 3D action without a swizzle;
 - a composite input nesting composites deeper than players read (`source-too-deep`; it cannot be saved either);
+- an input that is not one (`invalid-source`): a sentinel joypad button or axis (`Invalid`, `SdlMax`, `Max`), a side
+  on a key that has none, an index below −1, a composite whose part count does not fit its mode — it has no
+  [source path](sources-and-devices.md#source-paths);
 - resources that hold themselves: a composite input among its own parts (`source-cycle`; it reads nothing), a
   Branch modifier in its own chains (`modifier-cycle`; met inside itself it passes its value through), a macro
   inside itself (`sequence-nested-cycle`), a condition inside itself (`condition-cycle`), a trigger group inside

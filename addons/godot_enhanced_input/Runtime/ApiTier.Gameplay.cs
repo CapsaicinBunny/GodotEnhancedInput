@@ -71,7 +71,7 @@
     typeof(GodotEnhancedInput.PressMoment), typeof(GodotEnhancedInput.PressNode), typeof(GodotEnhancedInput.PressedTrigger),
     typeof(GodotEnhancedInput.ProfileLoadStatus), typeof(GodotEnhancedInput.PromptIconSet), typeof(GodotEnhancedInput.PulseTrigger),
     typeof(GodotEnhancedInput.QuantizeMode), typeof(GodotEnhancedInput.QuantizeModifier), typeof(GodotEnhancedInput.ReadStatus),
-    typeof(GodotEnhancedInput.RebindCapture), typeof(GodotEnhancedInput.RebindCaptureStatus), typeof(GodotEnhancedInput.RebindConflict),
+    typeof(GodotEnhancedInput.RebindCapture), typeof(GodotEnhancedInput.RebindCaptureCancelReason), typeof(GodotEnhancedInput.RebindCaptureStatus), typeof(GodotEnhancedInput.RebindConflict),
     typeof(GodotEnhancedInput.RebindConflictPolicy), typeof(GodotEnhancedInput.RebindResult), typeof(GodotEnhancedInput.RebindSlot),
     typeof(GodotEnhancedInput.ReconnectPolicy),
     typeof(GodotEnhancedInput.RecordedPress), typeof(GodotEnhancedInput.RelativeTo),

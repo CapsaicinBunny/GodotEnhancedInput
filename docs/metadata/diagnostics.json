@@ -476,6 +476,14 @@
       "summary": "A problem in a config's binding layouts (EnhancedInputConfig)): its Subject is the layout's id"
     },
     {
+      "code": "GEI1068",
+      "number": 1068,
+      "name": "InvalidSource",
+      "rule": "invalid-source",
+      "title": "Input is not an input",
+      "summary": "An input's path is not a valid source (it does not parse or does not round-trip), so it reads nothing"
+    },
+    {
       "code": "GEI2001",
       "number": 2001,
       "name": "UnknownAction",

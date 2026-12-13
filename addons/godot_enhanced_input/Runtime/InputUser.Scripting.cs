@@ -472,6 +472,7 @@ public sealed partial class InputUser : IScriptActionReader
             GD.PushError($"[GodotEnhancedInput] add_to_virtual_control: expected a number, a Vector2, Vector3 or Vector4; got {delta.VariantType}.");
             return false;
         }
+        if (!ScriptReads.FiniteNumbers(numbers, "add_to_virtual_control")) return false;
         AddToVirtualControl(name, numbers);
         return true;
     }

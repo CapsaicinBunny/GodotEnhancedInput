@@ -147,7 +147,7 @@ public class SkeletonAndCustomTests
             var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C",
                 Make.Bind(any, InputSourcePath.Parse("skeleton(@glove:hand)")),
-                Make.Bind(right, InputSourcePath.Parse("@glove1:hand"))));
+                Make.Bind(right, InputSourcePath.Parse("@glove[1]:hand"))));
             system.AddBackend(backend);
             var left = Hand(new Vector3(-0.3f, 1, 0));
             var rightHand = Hand(new Vector3(0.3f, 1, 0));
@@ -401,7 +401,7 @@ public class SkeletonAndCustomTests
     [Fact]
     public void SkeletonPath_IsTheBackendControl()
     {
-        var source = InputSourcePath.Parse("skeleton(@xr1:hand)");
+        var source = InputSourcePath.Parse("skeleton(@xr[1]:hand)");
         source.Kind.Should().Be(SourceKind.DeviceControl);
         source.DeviceType.Should().Be("xr");
         source.ControlName.Should().Be("hand");

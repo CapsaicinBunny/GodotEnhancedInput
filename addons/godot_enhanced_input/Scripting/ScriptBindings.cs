@@ -130,6 +130,7 @@ using GodotEnhancedInput;
 [assembly: ScriptEnum(typeof(KeyMatch), "KeyMatch")]
 [assembly: ScriptEnum(typeof(ProfileLoadStatus), "ProfileLoadStatus")]
 [assembly: ScriptEnum(typeof(ReadStatus), "ReadStatus")]
+[assembly: ScriptEnum(typeof(RebindCaptureCancelReason), "RebindCaptureCancelReason")]
 [assembly: ScriptEnum(typeof(RebindCaptureStatus), "RebindCaptureStatus")]
 [assembly: ScriptEnum(typeof(InputRouteConflictReason), "RouteConflictReason")]
 [assembly: ScriptEnum(typeof(TickMode), "TickMode")]

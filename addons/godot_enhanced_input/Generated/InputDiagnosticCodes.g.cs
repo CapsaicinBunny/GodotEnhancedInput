@@ -140,6 +140,8 @@ internal static partial class IssueRules
     public const string SettingOutOfRange = "setting-out-of-range";
     /// <summary>A problem in a config's binding layouts (EnhancedInputConfig)): its Subject is the layout's id (GEI1067).</summary>
     public const string Layout = "layout";
+    /// <summary>An input's path is not a valid source (it does not parse or does not round-trip), so it reads nothing (GEI1068).</summary>
+    public const string InvalidSource = "invalid-source";
 }
 
 public static partial class InputDiagnosticCodes
@@ -214,6 +216,7 @@ public static partial class InputDiagnosticCodes
         (InputDiagnosticCode.ActionReadCycle, "action-read-cycle", "Actions read each other"),
         (InputDiagnosticCode.SettingOutOfRange, "setting-out-of-range", "Setting out of range"),
         (InputDiagnosticCode.Layout, "layout", "Binding layout"),
+        (InputDiagnosticCode.InvalidSource, "invalid-source", "Input is not an input"),
         (InputDiagnosticCode.UnknownAction, "unknown-action", "Unknown action"),
         (InputDiagnosticCode.UnknownContext, "unknown-context", "Unknown mapping context"),
         (InputDiagnosticCode.Closed, "closed", "Used after closing"),

@@ -43,7 +43,7 @@ debug overlay (`InputDebugOverlay`) open. Tick a box only after seeing the behav
 
 ### Structured values
 
-- [ ] **XR controllers** (`pose(@xr:aim)`, `ray(@xr:aim)`): with two controllers each pose action follows one controller; position and rotation never mix between hands; losing tracking cancels; poses match `XRController3D` nodes.
+- [ ] **XR controllers** (`pose(@xr:aim/*)`, `ray(@xr:aim/*)`): with two controllers each pose action follows one controller; position and rotation never mix between hands; losing tracking cancels; poses match `XRController3D` nodes.
 - [ ] **Touch contacts** (`touch:contact`): a drag keeps its finger while others come and go; pressure on screens that report it (0 elsewhere); a system gesture cancels; `touch:count` follows the fingers.
 - [ ] **Pens** (`pen:sample`): pressure, tilt and the eraser end on a tablet or stylus; a mouse dragged with its button held is not a pen.
 - [ ] **Pointer rays** (`ray(mouse:position)`): rays line up with what the camera shows, also after the window is resized.

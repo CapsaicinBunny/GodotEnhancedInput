@@ -128,7 +128,7 @@ internal partial class InputPlayer
         finally
         {
             _ticking = false;
-            _schemeCuts.Clear();
+            _planCuts.Clear();
         }
         if (_profileFrame != null)
         {
@@ -361,6 +361,8 @@ internal partial class InputPlayer
         _unboundBuffers.Clear();   // the context changes take effect: what they left unbound stays forgotten
         InvalidatePrompts();   // also edits to active contexts and layouts, which are seen only here
         _replacedReason = _layoutSwitched ? InputEndReason.LayoutChanged : InputEndReason.BindingChanged;
+        foreach (var (action, reason) in _removedCuts) _planCuts.TryAdd(action, reason);
+        _removedCuts.Clear();
         _layoutSwitched = false;
         _layoutSignature = _layout?.Signature ?? 0;
         _actionSettings.Clear();
@@ -576,12 +578,12 @@ internal partial class InputPlayer
             slot = null;
             return;
         }
-        var resolved = InputBindingLayout.Resolve(_layout, entry.Context, binding);
+        var resolved = InputBindingLayout.ResolveLive(_layout, entry.Context, binding);
         binding.BelongsTo(resolved.AddedBy);   // also covers layout resources loaded from disk
-        if (!resolved.Enabled || (_activeMode != null && !_activeMode.Allows(resolved.Groups)))
+        if (!resolved.Enabled || (_activeMode != null && !_activeMode.Allows(resolved.GroupList)))
         {
             slot = null;
-            if (resolved.Enabled) LeaveWithScheme(entry, binding, index, action);
+            LeavePlan(entry, binding, index, action, resolved.Enabled ? InputEndReason.ControlSchemeChanged : _replacedReason);
             return;
         }
 
@@ -602,8 +604,8 @@ internal partial class InputPlayer
         compiled.Source = source;
         if (!CollectionsMarshal.AsSpan(_keyScratch).SequenceEqual(compiled.Keys)) compiled.Keys = _keyScratch.ToArray();
         compiled.Controllers = resolved.Controllers;
-        compiled.Modifiers = Snapshot(resolved.Modifiers, compiled.Modifiers);
-        compiled.Triggers = Snapshot(resolved.Triggers, compiled.Triggers);
+        compiled.Modifiers = Snapshot(resolved.ModifierList, compiled.Modifiers);
+        compiled.Triggers = Snapshot(resolved.TriggerList, compiled.Triggers);
         compiled.HasTriggers = HasTriggers(compiled.Triggers);
         compiled.PairedTapDistance = 0;
         compiled.MaskVersion = 0;
@@ -631,18 +633,29 @@ internal partial class InputPlayer
         _plan.Add(compiled);
     }
 
-    // A binding the active control scheme leaves out: if it was giving its action input, the action is cut off as
-    // ControlSchemeChanged (not released: the key is still down), and its memory is kept as hidden, so input still held
-    // when the scheme comes back was held all along (InputPlayer.PrimeResumed), not a new press.
-    private void LeaveWithScheme(ContextEntry entry, ActionBinding binding, int index, EnhancedInputAction action)
+    // A binding the active control scheme leaves out, or the layout disables: if it was giving its action input, the
+    // action is cut off with the reason (ControlSchemeChanged; LayoutChanged or BindingChanged) — not released: the key is
+    // still down — and its memory is kept as hidden, so input still held when the binding comes back was held all along
+    // (InputPlayer.PrimeResumed), not a new press, and its modifiers start afresh.
+    private void LeavePlan(ContextEntry entry, ActionBinding binding, int index, EnhancedInputAction action, InputEndReason reason)
     {
         var memory = entry.Memories[index];
         if (memory == null || memory.Suppressed || !ReferenceEquals(memory.Binding, binding)) return;
-        if (memory.Held && _states.TryGetValue(action, out var state) && state.Phase != TriggerPhase.Idle)
-            _schemeCuts.TryAdd(action, InputEndReason.ControlSchemeChanged);
+        if (GivesInput(memory, action)) _planCuts.TryAdd(action, reason);
         memory.Held = false;
         memory.Reset();
+        memory.Structured?.Reset();
+        memory.ActuatedSince = 0;
         memory.Suppressed = true;
+    }
+
+    // Whether a binding (its memory) gives its active action input: a numeric binding read non-zero, a structured one
+    // owning the action's sample.
+    private bool GivesInput(BindingMemory memory, EnhancedInputAction action)
+    {
+        if (action == null || !_states.TryGetValue(action, out var state) || state.Phase == TriggerPhase.Idle) return false;
+        if (!ValueFields.IsStructured(action.ValueKind)) return memory.Held;
+        return memory.Binding != null && (ReferenceEquals(state.Owner, memory.Binding) || ReferenceEquals(state.ExplicitOwner, memory.Binding));
     }
 
     private static T[] Snapshot<[MustBeVariant] T>(Godot.Collections.Array<T> array, T[] previous) where T : GodotObject

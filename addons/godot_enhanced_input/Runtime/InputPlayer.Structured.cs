@@ -148,6 +148,10 @@ internal partial class InputPlayer
             }
         }
         EndBindingRead();
+        // The owner's binding left the plan while it owned the action (the control scheme leaves it out, the layout
+        // disables it, its context was removed): taken away like a hidden owner, never a release.
+        if (_planCuts.Count > 0 && _planCuts.Remove(action, out var planCut) && !owner.Exists && state.Phase != TriggerPhase.Idle)
+            hiddenOwnerCut ??= planCut;
 
         // Injected input: one more candidate under the same policy, after the bound ones in priority order. Its cut-off
         // (StopInjecting with a reason) ends the activation only when it is the owner.
@@ -441,7 +445,12 @@ internal partial class InputPlayer
         for (int i = 0; i < modifiers.Count; i++)
         {
             var modifier = modifiers[i];
-            if (modifier == null || !modifier.Enabled) continue;
+            if (modifier == null) continue;
+            if (!modifier.Enabled)
+            {
+                memories[i]?.Reset();   // starts afresh when enabled again (InputModifier.Enabled)
+                continue;
+            }
             if (modifier is FieldMaskModifier mask)
             {
                 // Works on the whole value: drops fields and their tracking flags.

@@ -19,6 +19,7 @@ public sealed class GdscriptFeatureParityTests
         extends RefCounted
 
         var filtered := 0
+        var cancel_log := []
 
         func refuse(_source) -> bool:
             filtered += 1
@@ -127,12 +128,15 @@ public sealed class GdscriptFeatureParityTests
             out["not_a_dictionary"] = r.begin_capture(id, 5, -1) != null
             out["capturing_after_bad"] = r.get_current_capture() != null
             out["unknown_slot"] = r.begin_capture("no_such_slot", null, -1) != null
-            out["started"] = r.begin_capture(id, {
+            r.RebindCaptureCanceled.connect(func(rebind_id, reason): cancel_log.append("user %s %d" % [rebind_id, reason]))
+            var handle = r.begin_capture(id, {
                 "keyboard": true, "mouse": false, "joypad": false, "any_joypad": true, "wait_for_release": false,
                 "allow_chords": false, "axis_threshold": 0.4, "timeout_seconds": 0, "key_match": 0, "conflict_policy": 0,
                 "conflict_scope": 0, "cancel_keys": [KEY_Q], "cancel_joy_buttons": [JOY_BUTTON_B], "excluded_keys": [KEY_TAB],
                 "excluded_joy_buttons": [], "filter": refuse,
-            }, -1) != null
+            }, -1)
+            out["started"] = handle != null
+            handle.Canceled.connect(func(reason): cancel_log.append("handle %d %d" % [reason, handle.get_status()]))
             out["capturing"] = r.get_current_capture() != null
             out["capture_id"] = r.get_current_capture().get_id()
             return out
@@ -341,7 +345,7 @@ public sealed class GdscriptFeatureParityTests
         var closed = user.Layouts.Resolve(context, binding);
         Assert.Same(binding, closed.Binding);
         Assert.Same(binding.Source, closed.Source);
-        Assert.Same(jump.Modifiers, user.Layouts.ResolveAction(jump).Modifiers);
+        Assert.Equal(jump.Modifiers, user.Layouts.ResolveAction(jump).Modifiers);   // the action's own (a read-only copy)
         var reads = Run(runner, "closed_reads", user, jump, context, binding);
         Assert.Same(binding.Source, reads["resolve_source"].AsGodotObject());
     }
@@ -373,7 +377,7 @@ public sealed class GdscriptFeatureParityTests
         rig.Add(context).Tick();
         var rebinding = rig.User.Rebinding;
         var canceled = new List<string>();
-        rebinding.RebindCaptureCanceled += id => canceled.Add(id);
+        rebinding.RebindCaptureCanceled += (id, _) => canceled.Add(id);
         var runner = Script();
 
         var r = Run(runner, "capture", rig.User, "jump_key");
@@ -395,6 +399,9 @@ public sealed class GdscriptFeatureParityTests
         Assert.False(rebinding.IsCapturing);
         Assert.Equal(new[] { "jump_key" }, canceled);
         Assert.Equal(Key.Space, rebinding.GetSlot("jump_key").CurrentSource.Key);
+        // Both signals carry the reason to GDScript (CancelInput), and the handle's status is final in its handler.
+        Assert.Equal(new[] { $"user jump_key {(int)RebindCaptureCancelReason.CancelInput}", $"handle {(int)RebindCaptureCancelReason.CancelInput} {(int)RebindCaptureStatus.Canceled}" },
+            runner.Get("cancel_log").AsGodotArray().Select(v => v.AsString()).ToArray());
 
         // A script lambda is a filter too: it refuses L and takes M.
         runner.Set("filtered", 0);

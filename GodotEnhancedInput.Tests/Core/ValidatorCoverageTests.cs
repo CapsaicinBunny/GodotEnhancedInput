@@ -217,6 +217,20 @@ public class ValidatorCoverageTests
     }
 
     [Fact]
+    public void Chords_DriveTwoActions_AsRebindConflictsDo()
+    {
+        var crouch = Make.Action("crouch");
+        var save = Make.Action("save");
+        var ctrlS = InputSource.WithModifiers(Key.S, Key.Ctrl);
+        Of(IssueRules.InputDrivesTwoActions, Make.Context("C", Make.Bind(crouch, Key.Ctrl), Make.Bind(save, ctrlS)))
+            .Should().BeEmpty("Ctrl is only the chord's modifier: pressing Ctrl does not save");
+        Of(IssueRules.InputDrivesTwoActions, Make.Context("C", Make.Bind(crouch, InputSource.WithModifiers(Key.S, Key.Shift)), Make.Bind(save, ctrlS)))
+            .Should().BeEmpty("modifiers that differ");
+        Of(IssueRules.InputDrivesTwoActions, Make.Context("C", Make.Bind(crouch, Key.S), Make.Bind(save, ctrlS)))
+            .Should().ContainSingle("Ctrl + S fires S too");
+    }
+
+    [Fact]
     public void ACompositeSharingOneKeyWithAPlainBinding_DrivesTwoActions()
     {
         var move = Make.Action("move", ActionValueKind.Axis2D);

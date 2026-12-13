@@ -167,11 +167,11 @@ public sealed partial class InputRebindSession : RefCounted
     }
 
     // A capture still waiting would change the profile after the session ended: canceled first (it raises
-    // RebindCaptureCanceled as usual).
+    // RebindCaptureCanceled as usual, as SessionEnded).
     [IgnoreMember]
     private void CancelPendingCapture()
     {
-        if (IsInstanceValid(_runtime) && _runtime.IsCapturing) _runtime.CancelCapture();
+        if (IsInstanceValid(_runtime) && _runtime.IsCapturing) _runtime.CancelCapture(RebindCaptureCancelReason.SessionEnded);
     }
 
     [IgnoreMember]

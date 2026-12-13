@@ -139,6 +139,7 @@ internal sealed partial class RawInputState
                 var key = SourceKey.ForJoyAxis(joyMotion.Axis, joyMotion.Device);
                 float previous = GetCurrent(key).X;
                 float value = joyMotion.AxisValue;
+                if (!float.IsFinite(value)) value = 0f;   // a broken reading is no input (and Sign would throw on NaN)
                 if (previous != 0f && value != 0f && Mathf.Sign(value) != Mathf.Sign(previous))
                 {
                     // A reversal is a release of the old direction and a press of the new one. The release

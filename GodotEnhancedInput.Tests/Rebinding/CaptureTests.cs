@@ -85,11 +85,13 @@ public class CaptureTests
         using (rig)
         {
             string canceled = null;
-            rig.Player.RebindCaptureCanceled += id => canceled = id;
+            RebindCaptureCancelReason? reason = null;
+            rig.Player.RebindCaptureCanceled += (id, why) => (canceled, reason) = (id, why);
             rig.Player.StartCapture("jump_key");
 
             rig.Player.FeedEvent(Rig.KeyEvent(Key.Escape, true)).Should().BeTrue();
             canceled.Should().Be("jump_key");
+            reason.Should().Be(RebindCaptureCancelReason.CancelInput);
             rig.Player.GetRebindSlot("jump_key").CurrentSource.Key.Should().Be(Key.Space);
         }
     }

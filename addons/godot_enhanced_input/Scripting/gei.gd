@@ -276,6 +276,15 @@ enum ReadStatus {
 	NOT_SUPPORTED = 5,
 }
 
+enum RebindCaptureCancelReason {
+	CANCEL_INPUT = 0,
+	CANCELED_BY_CODE = 1,
+	TIMED_OUT = 2,
+	REPLACED = 3,
+	SESSION_ENDED = 4,
+	USER_CLOSED = 5,
+}
+
 enum RebindCaptureStatus {
 	WAITING = 0,
 	CAPTURED = 1,

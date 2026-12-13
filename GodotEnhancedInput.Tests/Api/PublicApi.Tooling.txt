@@ -739,6 +739,7 @@ enum GodotEnhancedInput.InputDiagnosticCode : int
   ActionReadCycle = 1065
   SettingOutOfRange = 1066
   Layout = 1067
+  InvalidSource = 1068
   UnknownAction = 2001
   UnknownContext = 2002
   Closed = 2003

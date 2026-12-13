@@ -90,11 +90,25 @@ internal static class ScriptReads
         }
     }
 
-    /// <summary>A virtual control's value (<see cref="Numbers"/>); false, with an error, for anything else.</summary>
+    /// <summary>
+    /// A virtual control's value (<see cref="Numbers"/>); false, with an error, for anything else and for a number that is
+    /// NaN or an infinity (as C# refuses it).
+    /// </summary>
     public static bool ControlNumbers(Variant value, string method, out Quaternion? rotation, out Vector4 numbers)
     {
-        if (Numbers(value, out rotation, out numbers)) return true;
-        GD.PushError($"[GodotEnhancedInput] {method}: expected a number, a Vector2, Vector3, Vector4 or a Quaternion; got {value.VariantType}.");
+        if (!Numbers(value, out rotation, out numbers))
+        {
+            GD.PushError($"[GodotEnhancedInput] {method}: expected a number, a Vector2, Vector3, Vector4 or a Quaternion; got {value.VariantType}.");
+            return false;
+        }
+        return FiniteNumbers(rotation is { } r ? Lanes.Of(r) : numbers, method);
+    }
+
+    /// <summary>True for finite numbers; false, with an error, for NaN or an infinity.</summary>
+    public static bool FiniteNumbers(Vector4 numbers, string method)
+    {
+        if (FiniteInput.IsFinite(numbers)) return true;
+        GD.PushError($"[GodotEnhancedInput] {method}: {numbers} {FiniteInput.Problem}.");
         return false;
     }
 

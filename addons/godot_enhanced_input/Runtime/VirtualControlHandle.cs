@@ -66,6 +66,7 @@ public sealed partial class VirtualControlHandle : RefCounted
     private bool Holds => !Ended && (_owner == null || _owner.IsOpen) && IsInstanceValid(_runtime);
 
     /// <summary>Changes the value this handle gives. False (and nothing changes) when the handle is not active.</summary>
+    /// <exception cref="ArgumentException">A number of the value is NaN or an infinity (checked once the handle is active): nothing changes.</exception>
     public bool SetValue(Vector4 value) => Live.Holds && _runtime.UpdateVirtualHold(this, value);
 
     /// <inheritdoc cref="SetValue(Vector4)"/>

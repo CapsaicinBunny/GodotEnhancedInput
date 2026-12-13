@@ -288,6 +288,10 @@ public enum InputDiagnosticCode
     [DiagnosticInfo("layout", "Binding layout")]
     Layout = 1067,
 
+    /// <summary>An input's path is not a valid source (it does not parse or does not round-trip), so it reads nothing.</summary>
+    [DiagnosticInfo("invalid-source", "Input is not an input")]
+    InvalidSource = 1068,
+
     /// <summary>A script named an action that is not in the user's configuration (by resource, id or name).</summary>
     [DiagnosticInfo("unknown-action", "Unknown action")]
     UnknownAction = 2001,

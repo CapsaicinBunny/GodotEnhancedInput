@@ -254,7 +254,7 @@ public sealed class CompoundLayout
             // A pose or ray lists its fields up to the last one set (a ray of one pointer position is the pointer's ray).
             int count = stored.Length;
             while (count > 1 && stored[count - 1].Kind == SourceKind.None) count--;
-            // pose(@xr:aim) alone reads as every field of the backend pose: a single backend control keeps a second field.
+            // pose(@xr:aim/*) alone reads as every field of the backend pose: a single backend control keeps a second field.
             if (count == 1 && stored[0].Kind == SourceKind.DeviceControl) count = 2;
             result = InputSource.Composite(Mode, stored[..count]);
         }

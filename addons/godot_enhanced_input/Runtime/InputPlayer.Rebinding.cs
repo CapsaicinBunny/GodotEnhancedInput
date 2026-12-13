@@ -15,8 +15,8 @@ internal partial class InputPlayer
     /// </summary>
     [Signal] public delegate void RebindCapturedEventHandler(string rebindId, InputSource source);
 
-    /// <summary>Raised when a capture was canceled.</summary>
-    [Signal] public delegate void RebindCaptureCanceledEventHandler(string rebindId);
+    /// <summary>Raised when a capture ended without a press, with the reason (the capture's handle already reads how it ended).</summary>
+    [Signal] public delegate void RebindCaptureCanceledEventHandler(string rebindId, RebindCaptureCancelReason reason);
 
     /// <summary>Raised after every rebind (by code or by capture) with its full result.</summary>
     public event Action<RebindResult> RebindCompleted;
@@ -327,8 +327,11 @@ internal partial class InputPlayer
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// Bindings, other than those of slot <paramref name="id"/>, whose current source reads any input
-    /// <paramref name="source"/> reads. Rebindable bindings are reported once per id.
+    /// Bindings, other than those of slot <paramref name="id"/>, whose current source conflicts with
+    /// <paramref name="source"/>: the same input, or one press that fires both. A chord's main input is its last part:
+    /// S and Ctrl + S conflict (pressing Ctrl + S fires S too), and so do Ctrl + S and Ctrl + Shift + S; Ctrl alone and
+    /// Ctrl + S do not (Ctrl is only the chord's modifier), nor do Ctrl + S and Shift + S. Rebindable bindings are
+    /// reported once per id.
     /// </summary>
     public List<RebindConflict> FindConflicts(string id, InputSource source, ConflictScope scope = ConflictScope.SameContext)
     {
@@ -351,7 +354,7 @@ internal partial class InputPlayer
             bool rebindable = !string.IsNullOrEmpty(rebindId);
             if (rebindable && (rebindId == id || reportedIds.Contains(rebindId))) continue;
             var current = GetEffectiveSource(binding, context, out bool fromProfile);
-            if (current == null || !current.Overlaps(source)) continue;
+            if (!InputSource.Conflicts(current, source)) continue;
             if (rebindable) reportedIds.Add(rebindId);
             // A conflict leaves the runtime (FindConflicts, RebindResult.Conflicts): a profile's override as a copy.
             conflicts.Add(new RebindConflict(context, binding, HandOut(current, fromProfile), rebindId));
@@ -427,7 +430,7 @@ internal partial class InputPlayer
 
     // What a swap leaves the other slot: the input given back in place of the part of its source that the new input
     // takes (a four-key composite keeps its other keys), or in place of its whole source when that has no parts, no
-    // part overlaps, or what is given back has parts of its own.
+    // part conflicts with it, or what is given back has parts of its own.
     [IgnoreMember]
     private static InputSource SwappedInto(InputSource target, InputSource taken, InputSource givenBack)
     {
@@ -436,7 +439,7 @@ internal partial class InputPlayer
             return givenBack;
         var parts = target.GetParts();
         for (int i = 0; i < parts.Count; i++)
-            if (parts[i] != null && parts[i].Overlaps(taken)) return target.WithPart(i, givenBack);
+            if (InputSource.Conflicts(parts[i], taken)) return target.WithPart(i, givenBack);
         return givenBack;
     }
 
@@ -448,20 +451,21 @@ internal partial class InputPlayer
     }
 
     // The capture whose rebind is running: reported as captured once the rebind is made (or refused), before it
-    // completes, so a RebindCaptured handler reads the slot as it is now and an open session already has the step.
-    private (string Id, InputSource Source)? _capturedPending;
+    // completes, so a RebindCaptured handler reads the slot as it is now, the handle its result, and an open session
+    // already has the step.
+    private (string Id, InputSource Source, RebindCapture Handle)? _capturedPending;
 
     private void RaiseRebindCompleted(RebindResult result)
     {
-        RaiseCapturedPending();
+        RaiseCapturedPending(result);
         RebindCompleted?.Invoke(result);
     }
 
-    [IgnoreMember]
-    private void RaiseCapturedPending()
+    private void RaiseCapturedPending(RebindResult result)
     {
         if (_capturedPending is not { } captured) return;
         _capturedPending = null;
+        captured.Handle?.SetResult(result);
         EmitSignal(SignalName.RebindCaptured, captured.Id, captured.Source);
     }
 
@@ -685,7 +689,7 @@ internal partial class InputPlayer
         if (slot == null) return null;
         // A slot with no source has no parts (a lifted comparison with null would let any part through).
         if (part < -1 || part >= 0 && part >= ((slot.CurrentSource ?? slot.DefaultSource)?.GetParts().Count ?? 0)) return null;
-        if (_captureId != null) CancelCapture(RebindCaptureStatus.Replaced);
+        if (_captureId != null) CancelCapture(RebindCaptureCancelReason.Replaced);
         _captureId = id;
         _capturePart = part;
         _captureOptions = options ?? new CaptureOptions();
@@ -718,19 +722,22 @@ internal partial class InputPlayer
         return set;
     }
 
-    /// <summary>Ends a capture without changing anything.</summary>
-    public void CancelCapture() => CancelCapture(RebindCaptureStatus.Canceled);
-
-    [IgnoreMember]
-    private void CancelCapture(RebindCaptureStatus reason)
+    /// <summary>
+    /// Ends a capture without changing anything. Everything a listener reads is final before the signals: the capture
+    /// is over (<see cref="IsCapturing"/> false), its handle's status says how it ended; then
+    /// <see cref="RebindCaptureCanceled"/>, then the handle's <see cref="RebindCapture.Canceled"/>, both with the reason.
+    /// </summary>
+    public void CancelCapture(RebindCaptureCancelReason reason = RebindCaptureCancelReason.CanceledByCode)
     {
         if (_captureId == null) return;
         var id = _captureId;
         var handle = _captureHandle;
         double elapsed = _captureElapsed;
+        LastCaptureTimedOut = reason == RebindCaptureCancelReason.TimedOut;
         EndCapture();
-        EmitSignal(SignalName.RebindCaptureCanceled, id);
-        handle?.End(reason, elapsed);
+        bool ended = handle?.End(reason, elapsed) ?? false;
+        EmitSignal(SignalName.RebindCaptureCanceled, id, (int)reason);
+        if (ended) handle.RaiseCanceled(reason);
     }
 
     [IgnoreMember]
@@ -752,9 +759,7 @@ internal partial class InputPlayer
         if (_captureId == null || _captureOptions == null || !(_captureOptions.TimeoutSeconds > 0)) return;
         _captureElapsed += delta;
         if (_captureElapsed < _captureOptions.TimeoutSeconds) return;
-        // Set before canceling, so RebindCaptureCanceled handlers can tell a timeout from a cancel.
-        LastCaptureTimedOut = true;
-        CancelCapture(RebindCaptureStatus.TimedOut);
+        CancelCapture(RebindCaptureCancelReason.TimedOut);
     }
 
     [IgnoreMember]
@@ -814,43 +819,57 @@ internal partial class InputPlayer
             || @event is InputEventJoypadButton { Pressed: true } button
             && Array.IndexOf(options.CancelJoyButtons ?? Array.Empty<JoyButton>(), button.ButtonIndex) >= 0)
         {
-            CancelCapture();
+            CancelCapture(RebindCaptureCancelReason.CancelInput);
             return true;
         }
 
-        // Chords: modifier keys wait for the key they go with; released alone, they bind themselves.
-        if (options.AllowChords && @event is InputEventKey { Echo: false } chordKey)
+        // Chords. Modifier keys (Ctrl, Shift, Alt, Meta) wait for the input they go with. The first key or mouse button
+        // pressed with modifiers held binds the chord: the modifiers held then, in the order pressed, and the press.
+        // The first modifier released before any such press binds every modifier held then, the released one included:
+        // one alone binds itself, several bind a modifiers-only chord in the order pressed (Ctrl, Shift held, either
+        // released: "Ctrl + Shift"). Excluded modifiers are left out of it; a chord the filter refuses lets the released
+        // modifier go and the capture goes on.
+        if (options.AllowChords && @event is InputEventKey { Echo: false } chordKey
+            && (chordKey.PhysicalKeycode != Key.None ? chordKey.PhysicalKeycode : chordKey.Keycode) is var code && IsModifierKey(code))
         {
-            var code = chordKey.PhysicalKeycode != Key.None ? chordKey.PhysicalKeycode : chordKey.Keycode;
-            if (IsModifierKey(code))
+            if (chordKey.Pressed)
             {
-                if (chordKey.Pressed)
-                {
-                    if (!_captureModifiers.Contains(code)) _captureModifiers.Add(code);
-                    return true;
-                }
-                if (_captureModifiers.Contains(code))
-                {
-                    // Released alone: the modifier binds itself, unless it is excluded or filtered out.
-                    var alone = InputSource.ForKey(code, options.KeyMatch);
-                    if (!Accepted(alone, options)) { _captureModifiers.Remove(code); return true; }
-                    return Finish(alone);
-                }
-                return false;
+                if (!_captureModifiers.Contains(code)) _captureModifiers.Add(code);
+                return true;
             }
-            if (chordKey.Pressed && _captureModifiers.Count > 0)
+            if (!_captureModifiers.Contains(code)) return false;
+            var stillHeld = new List<InputSource>();
+            foreach (var modifier in _captureModifiers)
             {
-                var chord = InputSource.FromEvent(@event, options.KeyMatch);
-                if (chord == null) return false;
-                // An excluded key is not captured with modifiers held either.
-                if (IsExcluded(chord, options)) return true;
-                var parts = new InputSource[_captureModifiers.Count + 1];
-                for (int i = 0; i < _captureModifiers.Count; i++) parts[i] = InputSource.ForKey(_captureModifiers[i], options.KeyMatch);
-                parts[^1] = chord;
-                var combined = InputSource.Composite(CompositeMode.WithModifiers, parts);
-                if (options.Filter != null && !options.Filter(combined)) return true;
-                return Finish(combined);
+                var alone = InputSource.ForKey(modifier, options.KeyMatch);
+                if (!IsExcluded(alone, options)) stillHeld.Add(alone);
             }
+            var modifiers = stillHeld.Count switch
+            {
+                0 => null,
+                1 => stillHeld[0],
+                _ => InputSource.Composite(CompositeMode.WithModifiers, stillHeld.ToArray()),
+            };
+            if (modifiers == null || options.Filter != null && !options.Filter(modifiers))
+            {
+                _captureModifiers.Remove(code);
+                return true;
+            }
+            return Finish(modifiers);
+        }
+        if (options.AllowChords && _captureModifiers.Count > 0
+            && @event is InputEventKey { Pressed: true, Echo: false } or InputEventMouseButton { Pressed: true })
+        {
+            var chord = InputSource.FromEvent(@event, options.KeyMatch);
+            if (chord == null) return false;
+            // An excluded key is not captured with modifiers held either.
+            if (IsExcluded(chord, options)) return true;
+            var parts = new InputSource[_captureModifiers.Count + 1];
+            for (int i = 0; i < _captureModifiers.Count; i++) parts[i] = InputSource.ForKey(_captureModifiers[i], options.KeyMatch);
+            parts[^1] = chord;
+            var combined = InputSource.Composite(CompositeMode.WithModifiers, parts);
+            if (options.Filter != null && !options.Filter(combined)) return true;
+            return Finish(combined);
         }
 
         var source = InputSource.FromEvent(@event, options.KeyMatch, options.AxisThreshold, options.AnyJoypad);
@@ -878,16 +897,16 @@ internal partial class InputPlayer
         var handle = _captureHandle;
         handle?.Capture(source, _captureElapsed);
         EndCapture();
-        _capturedPending = (id, source);   // raised by the rebind, between its change and RebindCompleted
-        RebindResult result;
+        _capturedPending = (id, source, handle);   // raised by the rebind, between its change and RebindCompleted
+        RebindResult result = null;
         try
         {
             result = part >= 0
                 ? RebindPart(id, part, source, options.ConflictPolicy, options.ConflictScope)
                 : Rebind(id, source, options.ConflictPolicy, options.ConflictScope);
         }
-        finally { RaiseCapturedPending(); }
-        handle?.Complete(result);
+        finally { RaiseCapturedPending(result); }
+        handle?.RaiseCompleted();
         return true;
     }
 }
