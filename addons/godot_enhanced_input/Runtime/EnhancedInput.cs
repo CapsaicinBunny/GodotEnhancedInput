@@ -286,6 +286,10 @@ public partial class EnhancedInput : Node
     }
 
     /// <summary>Ticks every user (call it in <see cref="TickMode.Manual"/>; the host ticks itself otherwise).</summary>
+    /// <remarks>
+    /// A user whose tick throws (a custom trigger or modifier that fails) does not keep the other users from ticking:
+    /// the exception is thrown after every user has ticked, several together in an <see cref="System.AggregateException"/>.
+    /// </remarks>
     public void Tick(double delta)
     {
         PollBackends(delta);
