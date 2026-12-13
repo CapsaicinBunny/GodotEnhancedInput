@@ -397,6 +397,9 @@ public abstract partial class InputModifier : Resource
 /// <summary>Number helpers shared by the built-in modifiers.</summary>
 internal static class ModifierMath
 {
+    /// <summary>A setting as a modifier uses it: <paramref name="fallback"/> when it is NaN or an infinity (set from code).</summary>
+    internal static float FiniteOr(float setting, float fallback) => float.IsFinite(setting) ? setting : fallback;
+
     /// <summary>
     /// The value with every component that is not a finite number (NaN, an infinity) made zero: a modifier that keeps
     /// memory takes a broken sample as no input, so one bad reading cannot stay in its memory for good.

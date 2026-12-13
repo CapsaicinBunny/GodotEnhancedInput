@@ -36,5 +36,5 @@ public partial class AntiDeadzoneModifier : InputModifier
     }
 
     [IgnoreMember]
-    private float Lift(float v) => v == 0f ? 0f : Mathf.Sign(v) * (Minimum + (1f - Minimum) * Mathf.Min(Mathf.Abs(v), 1f));
+    private float Lift(float v) => v == 0f ? 0f : Mathf.Sign(v) * (ModifierMath.FiniteOr(Minimum, 0f) + (1f - ModifierMath.FiniteOr(Minimum, 0f)) * Mathf.Min(Mathf.Abs(v), 1f));
 }

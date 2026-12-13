@@ -89,7 +89,7 @@ public partial class ScaleModifier : InputModifier
     {
         float factor = FactorFor(context);
         if (context.Kind == ActionValueKind.Quaternion) return ActionValue.ScaleRotation(value, Scale.X * factor);
-        return new Vector4(value.X * Scale.X, value.Y * Scale.Y, value.Z * Scale.Z, value.W * ScaleW) * factor;
+        return new Vector4(value.X * Scale.X, value.Y * Scale.Y, value.Z * Scale.Z, value.W * ModifierMath.FiniteOr(ScaleW, 1f)) * factor;
     }
 
     /// <inheritdoc/>

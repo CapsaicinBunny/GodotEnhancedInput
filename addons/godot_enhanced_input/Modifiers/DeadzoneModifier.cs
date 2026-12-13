@@ -135,15 +135,16 @@ public partial class DeadzoneModifier : InputModifier
     }
 
     private float LowerOf(in ModifierContext context)
-        => !string.IsNullOrEmpty(LowerSetting) && context.Player != null ? (float)context.Player.GetSetting(LowerSetting, Lower) : Lower;
+        => ModifierMath.FiniteOr(!string.IsNullOrEmpty(LowerSetting) && context.Player != null ? (float)context.Player.GetSetting(LowerSetting, Lower) : Lower, 0f);
 
     [IgnoreMember]
     private float Remap(float v, float lower)
     {
         float magnitude = Mathf.Abs(v);
         if (magnitude == 0f || magnitude < lower) return 0f;
-        if (Shape == DeadzoneShape.Radial && !RescaleRadial) return Mathf.Sign(v) * Mathf.Clamp(magnitude, 0f, Mathf.Max(0f, Upper));
-        float range = Upper - lower;
+        float upper = ModifierMath.FiniteOr(Upper, 1f);
+        if (Shape == DeadzoneShape.Radial && !RescaleRadial) return Mathf.Sign(v) * Mathf.Clamp(magnitude, 0f, Mathf.Max(0f, upper));
+        float range = upper - lower;
         float scaled = range <= 0f ? 1f : Mathf.Clamp((magnitude - lower) / range, 0f, 1f);
         return Mathf.Sign(v) * scaled;
     }

@@ -107,14 +107,15 @@ public partial class SmoothingModifier : InputModifier
 
         float dt = (float)(sampled ? context.FrameDelta : context.Delta);
         var smoothed = Smooth(value, memory, dt);
-        if (Predict > 0f && _mode != SmoothingMode.HighPass)
+        float predict = ModifierMath.FiniteOr(Predict, 0f);
+        if (predict > 0f && _mode != SmoothingMode.HighPass)
         {
             // Smooth the output velocity before using it to predict the next value.
             var state = StateOf(memory);
             if (state.HasOutput && dt > 0f) state.Velocity = state.Velocity.Lerp((smoothed - state.LastOutput) / dt, Alpha(2f, dt));
             state.LastOutput = smoothed;
             state.HasOutput = true;
-            smoothed += state.Velocity * Predict;
+            smoothed += state.Velocity * predict;
         }
 
         if (sampled) memory.Previous4 = new Vector4(smoothed.X, smoothed.Y, smoothed.Z, 0f);

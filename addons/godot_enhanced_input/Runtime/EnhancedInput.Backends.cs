@@ -54,6 +54,7 @@ public partial class EnhancedInput
                 _runtimeIndex.Remove(key);
             backend.EndAttachment();   // threads see their token canceled, and their posts are refused, before Detached
             try { backend.Detached(); }
+            catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Backend, backend, nameof(InputBackend.Detached), e); }   // removed all the same
             finally
             {
                 backend.Host = null;

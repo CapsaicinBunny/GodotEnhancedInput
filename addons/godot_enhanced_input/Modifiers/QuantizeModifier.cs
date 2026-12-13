@@ -74,7 +74,7 @@ public partial class QuantizeModifier : InputModifier
         switch (_mode)
         {
             case QuantizeMode.Steps:
-                return Step <= 0f ? v : new Vector3(Mathf.Snapped(v.X, Step), Mathf.Snapped(v.Y, Step), Mathf.Snapped(v.Z, Step));
+                return !(Step > 0f) || !float.IsFinite(Step) ? v : new Vector3(Mathf.Snapped(v.X, Step), Mathf.Snapped(v.Y, Step), Mathf.Snapped(v.Z, Step));
             case QuantizeMode.DominantAxis:
                 return Dominant(v, context.Memory);
         }

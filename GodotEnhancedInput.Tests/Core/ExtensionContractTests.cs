@@ -39,6 +39,47 @@ public partial class HostileNode : SequenceNode
     public override string Describe() => "hostile";
 }
 
+// The same points with every member a third party can override throwing: what the plugin reads besides the main
+// call (a trigger's Role, what a stage says it reads, the fields a modifier supports...) must be isolated too.
+// ExtensionContractTests.EveryAllThrowingStage_OverridesEveryOverridableMember keeps them complete.
+public partial class AllThrowingModifier : InputModifier
+{
+    public override ValueField SupportedFieldsFor(ActionValueKind kind) => throw new HostileExtensionException(nameof(SupportedFieldsFor));
+    public override bool WorksOnRotations => throw new HostileExtensionException(nameof(WorksOnRotations));
+    public override bool TreatsAsRotation(ValueField field) => throw new HostileExtensionException(nameof(TreatsAsRotation));
+    public override bool ReadsOtherActions => throw new HostileExtensionException(nameof(ReadsOtherActions));
+    protected override ValueField StructuredFields => throw new HostileExtensionException(nameof(StructuredFields));
+    public override Vector4 Apply(Vector4 value, in ModifierContext context) => throw new HostileExtensionException(nameof(Apply));
+}
+
+public partial class AllThrowingTrigger : InputTrigger
+{
+    public override bool SupportsFieldTargeting => throw new HostileExtensionException(nameof(SupportsFieldTargeting));
+    public override TriggerRole Role => throw new HostileExtensionException(nameof(Role));
+    public override bool ReadsOtherActions => throw new HostileExtensionException(nameof(ReadsOtherActions));
+    protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated) => throw new HostileExtensionException(nameof(Update));
+    public override bool TryGetProgress(in TriggerContext context, out TriggerProgress progress) => throw new HostileExtensionException(nameof(TryGetProgress));
+}
+
+public partial class AllThrowingCondition : InputCondition
+{
+    public override bool Evaluate(in ConditionContext context) => throw new HostileExtensionException(nameof(Evaluate));
+    public override bool ReadsOtherActions => throw new HostileExtensionException(nameof(ReadsOtherActions));
+    public override void CollectActions(List<EnhancedInputAction> into) => throw new HostileExtensionException(nameof(CollectActions));
+    public override void CollectConditions(List<InputCondition> into) => throw new HostileExtensionException(nameof(CollectConditions));
+    public override string Describe() => throw new HostileExtensionException(nameof(Describe));
+}
+
+public partial class AllThrowingNode : SequenceNode
+{
+    public override bool HasWindow => throw new HostileExtensionException(nameof(HasWindow));
+    public override bool ReadsOtherActions => throw new HostileExtensionException(nameof(ReadsOtherActions));
+    public override void CollectActions(List<EnhancedInputAction> into) => throw new HostileExtensionException(nameof(CollectActions));
+    public override void Enter(in SequenceContext context, NodeRun run) => throw new HostileExtensionException(nameof(Enter));
+    public override NodeResult Update(in SequenceContext context, NodeRun run) => throw new HostileExtensionException(nameof(Update));
+    public override string Describe() => throw new HostileExtensionException(nameof(Describe));
+}
+
 /// <summary>
 /// The third-party extension contract (docs/extensions.md, "Faults"), checked for every extension point the plugin has:
 /// a hostile implementation (every member throws) is put in its slot on one user, and the test proves that ticking never
@@ -52,11 +93,19 @@ public sealed class ExtensionContractTests
     // Every implementable public extension point, with the scenario that puts a hostile one in its slot.
     private static readonly Dictionary<System.Type, System.Action> Scenarios = new()
     {
-        [typeof(InputModifier)] = () => StageScenario(ExtensionSlot.Modifier, a => Make.Bind(a, Key.Space, new HostileModifier())),
+        [typeof(InputModifier)] = () =>
+        {
+            StageScenario(ExtensionSlot.Modifier, a => Make.Bind(a, Key.Space, new HostileModifier()));
+            StageScenario(ExtensionSlot.Modifier, a => Make.Bind(a, Key.Space, new AllThrowingModifier()));
+            StageScenario(ExtensionSlot.Modifier, a => { a.Modifiers.Add(new AllThrowingModifier()); return Make.Bind(a, Key.Space); });
+        },
         [typeof(InputTrigger)] = () =>
         {
             foreach (var role in new[] { TriggerRole.Explicit, TriggerRole.Implicit, TriggerRole.Blocker })
                 StageScenario(ExtensionSlot.Trigger, a => Make.Bind(a, Key.Space, new HostileTrigger { RoleOf = role }));
+            StageScenario(ExtensionSlot.Trigger, a => Make.Bind(a, Key.Space, new AllThrowingTrigger()));
+            StageScenario(ExtensionSlot.Trigger, a => { a.Triggers.Add(new AllThrowingTrigger()); return Make.Bind(a, Key.Space); });
+            StageScenario(ExtensionSlot.Trigger, a => Make.Bind(a, Key.Space, new TriggerGroup { Triggers = { new AllThrowingTrigger() } }));
         },
         [typeof(InputCondition)] = () =>
         {
@@ -64,12 +113,17 @@ public sealed class ExtensionContractTests
                 StageScenario(ExtensionSlot.Condition, a => Make.Bind(a, Key.Space, new ConditionTrigger { Condition = new HostileCondition(), Mode = mode }));
             StageScenario(ExtensionSlot.Condition, a => Make.Bind(a, Key.Space,
                 new ConditionTrigger { Condition = new NotCondition { Condition = new HostileCondition() }, Mode = ConditionTriggerMode.Fire }));
+            StageScenario(ExtensionSlot.Condition, a => Make.Bind(a, Key.Space, new ConditionTrigger { Condition = new AllThrowingCondition() }));
+            StageScenario(ExtensionSlot.Condition, a => Make.Bind(a, Key.Space,
+                new ConditionTrigger { Condition = new AllOfCondition { Conditions = { new AllThrowingCondition() } } }));
         },
         [typeof(SequenceNode)] = () =>
         {
             foreach (bool onEnter in new[] { false, true })
                 StageScenario(ExtensionSlot.SequenceNode, a => Make.Bind(a, Key.Space,
                     new SequenceTrigger { Sequence = InputSequence.Chain(new HostileNode { ThrowOnEnter = onEnter }, Make.Step(Make.Action("ext_step"))) }));
+            StageScenario(ExtensionSlot.SequenceNode, a => Make.Bind(a, Key.Space,
+                new SequenceTrigger { Sequence = InputSequence.Chain(new AllThrowingNode(), Make.Step(Make.Action("ext_step"))) }));
         },
         [typeof(InputBackend)] = BackendScenario,
         [typeof(IEyeTracker)] = EyeTrackerScenario,
@@ -100,6 +154,75 @@ public sealed class ExtensionContractTests
         Assert.True(points.SetEquals(covered),
             "Every public abstract class or interface a third party can implement needs a hostile scenario in ExtensionContractTests (or a reason in NotExtensionPoints).\n" +
             $"Missing: {string.Join(", ", points.Except(covered).Select(t => t.Name))}\nStale: {string.Join(", ", covered.Except(points).Select(t => t.Name))}");
+    }
+
+    // Each extension class and the hostile one that must override everything a third party can override in it.
+    private static readonly (System.Type Base, System.Type Hostile)[] AllThrowing =
+    {
+        (typeof(InputModifier), typeof(AllThrowingModifier)),
+        (typeof(InputTrigger), typeof(AllThrowingTrigger)),
+        (typeof(InputCondition), typeof(AllThrowingCondition)),
+        (typeof(SequenceNode), typeof(AllThrowingNode)),
+        (typeof(InputBackend), typeof(HostileBackend)),
+    };
+
+    // Overridable members a hostile class leaves alone, and why throwing from them is not isolated.
+    private static readonly Dictionary<string, string> NotIsolated = new()
+    {
+        ["InputBackend.Name"] = "the backend's identity, read when it registers devices and in log text; it must not throw (docs/extensions.md, \"Rules\")",
+        ["InputBackend.Namespace"] = "the backend's identity, read when it registers devices from its own code; it must not throw",
+        ["InputBackend.MaxPendingPosts"] = "a constant read under the post lock, from the backend's own threads",
+        ["InputBackend.Attached"] = "AddBackend removes the backend again and rethrows to the game, which asked for it (docs/extensions.md, \"Faults\")",
+    };
+
+    [Fact]
+    public void EveryAllThrowingStage_OverridesEveryOverridableMember()
+    {
+        const BindingFlags all = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        var missing = new List<string>();
+        foreach (var (baseType, hostile) in AllThrowing)
+        {
+            var overridable = baseType.GetMethods(all)
+                .Where(m => (m.IsVirtual || m.IsAbstract) && !m.IsFinal && (m.IsPublic || m.IsFamily || m.IsFamilyOrAssembly))
+                .Where(m => m.GetBaseDefinition().DeclaringType?.Assembly == baseType.Assembly)
+                .Where(m => !m.Name.StartsWith('_'))   // Godot's own callbacks (_ValidateProperty...)
+                .Select(m => m.GetBaseDefinition());
+            foreach (var member in overridable)
+            {
+                string name = $"{baseType.Name}.{(member.IsSpecialName ? member.Name[4..] : member.Name)}";
+                if (NotIsolated.ContainsKey(name)) continue;
+                bool overridden = hostile.GetMethods(all).Any(m => m.DeclaringType == hostile && m.GetBaseDefinition() == member);
+                if (!overridden) missing.Add($"{hostile.Name} does not override {name}");
+            }
+        }
+        Assert.True(missing.Count == 0, "Every member a third party can override needs to throw in its all-throwing extension, so the scenarios prove it is isolated (or a reason in NotIsolated):\n" + string.Join("\n", missing.Distinct()));
+    }
+
+    // Slots no scenario can reach with third-party code, and why.
+    private static readonly Dictionary<ExtensionSlot, string> SlotsWithoutAScenario = new()
+    {
+        [ExtensionSlot.EventEffect] = "an effect runs the plugin's own code (a fired action, a setting, a haptic); the game code it can reach is a Callback, proved in CallbackIsolationTests",
+    };
+
+    [Fact]
+    public void EverySlot_IsReachedByAScenario()
+    {
+        var seen = new HashSet<ExtensionSlot>();
+        System.Action<ExtensionFault> record = f => seen.Add(f.Slot);
+        ExtensionFaults.Raised += record;
+        try
+        {
+            foreach (var scenario in Scenarios.Values) scenario();
+            new CallbackIsolationTests().AThrowingHandler_IsSkippedAndReported_AndTheNextHandlerStillRuns("InputUser.ActionEvent");
+        }
+        finally
+        {
+            ExtensionFaults.Raised -= record;
+            ExtensionFaults.Clear();
+        }
+        var expected = System.Enum.GetValues<ExtensionSlot>().Except(SlotsWithoutAScenario.Keys).ToHashSet();
+        Assert.True(expected.IsSubsetOf(seen),
+            $"Every ExtensionSlot needs a scenario that makes a third party's code fault in it (or a reason in SlotsWithoutAScenario). Never reached: {string.Join(", ", expected.Except(seen))}");
     }
 
     // A type outside code can derive from or implement: no internal abstract member, and a constructor it can reach.
@@ -181,7 +304,7 @@ public sealed class ExtensionContractTests
         Assert.Contains(ExtensionFaults.Recent, f => f.Slot == slot && f.Exception is HostileExtensionException);
     }
 
-    private sealed class HostileBackend : InputBackend
+    internal sealed class HostileBackend : InputBackend
     {
         public bool Attaching { get; set; }
         public override string Name => "hostile";
@@ -193,6 +316,9 @@ public sealed class ExtensionContractTests
         public override void Poll(double delta) => throw new HostileExtensionException(nameof(Poll));
         public override bool HandleEvent(InputEvent @event) => throw new HostileExtensionException(nameof(HandleEvent));
         public override InputDeviceLayout DescribeDevice(InputDeviceInfo device) => throw new HostileExtensionException(nameof(DescribeDevice));
+        public override void Detached() => throw new HostileExtensionException(nameof(Detached));
+        public override void ReportCurrentState() => throw new HostileExtensionException(nameof(ReportCurrentState));
+        public override void Rumble(InputDeviceInfo device, float weak, float strong, float seconds, float frequency) => throw new HostileExtensionException(nameof(Rumble));
         public override void Rumble(InputDeviceInfo device, float weak, float strong, float seconds) => throw new HostileExtensionException(nameof(Rumble));
         public override void SetForceFeedback(InputDeviceInfo device, ForceFeedback force) => throw new HostileExtensionException(nameof(SetForceFeedback));
     }
@@ -222,7 +348,9 @@ public sealed class ExtensionContractTests
             AssertReported(ExtensionSlot.Backend, before);
             foreach (var member in new[] { nameof(InputBackend.Poll), nameof(InputBackend.HandleEvent), nameof(InputBackend.DescribeDevice), "posted action" })
                 Assert.Contains(ExtensionFaults.Recent, f => f.Slot == ExtensionSlot.Backend && f.Member == member);
-            host.RemoveBackend(backend);
+            host.RemoveBackend(backend);   // Detached throws: the backend is removed all the same
+            Assert.DoesNotContain(backend, host.Backends);
+            Assert.Contains(ExtensionFaults.Recent, f => f.Slot == ExtensionSlot.Backend && f.Member == nameof(InputBackend.Detached));
         }
         finally { host.Free(); }
     }
