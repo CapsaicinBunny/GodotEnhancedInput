@@ -46,7 +46,7 @@ public sealed class OlderTestsSuspectedBugTests
     // Expected: "True (0.5)", "... only up to 0.5 s ...", "0.017s". Actual: "True (0,5)", "0,5 s", "0,017s".
     // Production: Runtime/ActionValue.cs:729 (ToString), Runtime/BindingValidator.cs:403 (and the other messages that
     // interpolate numbers), Runtime/ActionState.cs:424 (ActionState.ToString, used by InputPlayer.DescribeState).
-    [Fact(Explicit = true)]
+    [Fact]
     public void DebugAndValidatorText_IsTheSameWhateverTheCurrentCulture()
     {
         var before = System.Globalization.CultureInfo.CurrentCulture;

@@ -197,7 +197,7 @@ public sealed class BackendQueueAuditTests
         };
         s.Host.Tick(Rig.Dt);
         first.Calls.Should().Equal("attached", "poll", "detached");
-        first.System.Should().BeNull();
+        first.Host.Should().BeNull();
         second.Polls.Should().Be(1);
         s.Value.Should().Be(0f, "its device disconnected in that poll, so the press it wrote first ended with it");
         s.Seen.Should().Equal("Started", "Canceled DeviceDisconnected");
@@ -291,7 +291,7 @@ public sealed class BackendQueueAuditTests
             var theirs = new Probe();
             other.AddBackend(theirs);
             s.Host.RemoveBackend(theirs);
-            theirs.System.Should().BeSameAs(other, "another host's backend stays attached there");
+            theirs.Host.Should().BeSameAs(other, "another host's backend stays attached there");
             theirs.Current.IsActive.Should().BeTrue();
             theirs.Device.IsDeviceConnected.Should().BeTrue();
             theirs.Calls.Should().Equal("attached");

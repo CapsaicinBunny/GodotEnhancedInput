@@ -27,7 +27,7 @@ public sealed class StagesSuspectedBugTests
     /// <c>Host.Tick</c> at the failing user and every user after it in the list is not ticked that frame (in a game,
     /// every frame the stage keeps throwing: the second player's input freezes).
     /// </summary>
-    [Fact(Explicit = true)]
+    [Fact]
     public void AThrowingStage_OfOneUser_StillLetsTheOtherUsersTick()
     {
         var host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
@@ -57,7 +57,7 @@ public sealed class StagesSuspectedBugTests
     /// that threw had counted itself, TickCount went up, but its delta never reached InputTime; nothing documents
     /// what a failing stage leaves behind.)
     /// </summary>
-    [Fact(Explicit = true)]
+    [Fact]
     public void AfterAThrowingModifier_TheNextTick_StartsTheActionOnce()
     {
         var fire = Make.Action("sb_throw_modifier_events");
@@ -77,7 +77,7 @@ public sealed class StagesSuspectedBugTests
     }
 
     /// <summary>The same as <see cref="AfterAThrowingModifier_TheNextTick_StartsTheActionOnce"/>, for a custom trigger.</summary>
-    [Fact(Explicit = true)]
+    [Fact]
     public void AfterAThrowingTrigger_TheNextTick_StartsTheActionOnce()
     {
         var fire = Make.Action("sb_throw_trigger_events");
@@ -107,7 +107,7 @@ public sealed class StagesSuspectedBugTests
     /// writes <c>keys:a/d</c> for every match (Resources/InputSourcePath.cs:301-302; the grammar has no form for a
     /// logical or label key axis), so a <c>ForKeyAxis1D(D, A, KeyMatch.Logical)</c> comes back Physical.
     /// </summary>
-    [Fact(Explicit = true)]
+    [Fact]
     public void AKeyAxis_ByKeyCodeOrLabel_RoundTripsItsMatch()
     {
         foreach (var match in new[] { KeyMatch.Logical, KeyMatch.Label })
@@ -124,7 +124,7 @@ public sealed class StagesSuspectedBugTests
     /// '233'", Resources/InputSourcePath.cs:282); a key captured for rebinding by key code or label on such a keyboard
     /// has no path (the editor's path field and tools that print paths show text that cannot be typed back).
     /// </summary>
-    [Fact(Explicit = true)]
+    [Fact]
     public void AKeyWithoutAnEnumName_RoundTrips()
     {
         var captured = InputSource.FromEvent(new InputEventKey { Keycode = (Key)0xE9, KeyLabel = (Key)0xE9, PhysicalKeycode = Key.Key2, Pressed = true }, KeyMatch.Logical);
@@ -133,7 +133,7 @@ public sealed class StagesSuspectedBugTests
             foreach (var match in new[] { KeyMatch.Logical, KeyMatch.Label })
             {
                 string path = InputSourcePath.Format(InputSource.ForKey(key, match));
-                var back = InputSourcePath.TryParse(path);
+                var back = InputSourcePath.ParseOrNull(path);
                 back.Should().NotBeNull($"'{path}' was written by Format");
                 (back.Key, back.KeyMatch).Should().Be((key, match));
             }
@@ -146,7 +146,7 @@ public sealed class StagesSuspectedBugTests
     /// (SplitIndex, Resources/InputSourcePath.cs:256): type "ps", device 5. Nothing documents that a type may not end
     /// in a digit, and nothing refuses one.
     /// </summary>
-    [Fact(Explicit = true)]
+    [Fact]
     public void ADeviceTypeEndingInADigit_RoundTrips()
     {
         var back = RoundTrip(InputSource.ForDeviceControl("ps5", "trigger"));
@@ -161,7 +161,7 @@ public sealed class StagesSuspectedBugTests
     /// factory's source writes a path that names another device type. (Either side could change: lower-casing in the
     /// factory and the backend registry would also make this pass, as long as both bindings read the device.)
     /// </summary>
-    [Fact(Explicit = true)]
+    [Fact]
     public void APathsDeviceType_NamesTheSameControlAsTheFactory()
     {
         var byPath = Make.Action("sb_case_path", ActionValueKind.Axis1D);
@@ -182,7 +182,7 @@ public sealed class StagesSuspectedBugTests
     /// D alone fires the binding. The grammar has no grouping for plain expressions, and Format does not refuse or
     /// flatten the tree.
     /// </summary>
-    [Fact(Explicit = true)]
+    [Fact]
     public void AStrongestOf_InsideHeldModifiers_RoundTrips()
     {
         var source = InputSource.Composite(CompositeMode.WithModifiers, InputSource.ForKey(Key.Ctrl),
@@ -199,12 +199,12 @@ public sealed class StagesSuspectedBugTests
     /// touchpad indices use NumberStyles.None and refuse it), ForJoyButtonIndex(-1) means "no raw index", and the path
     /// silently names the default control: <c>pad:button-1</c> is the A button, <c>pad:axis-1</c> the left X axis.
     /// </summary>
-    [Theory(Explicit = true)]
+    [Theory]
     [InlineData("pad:button-1")]
     [InlineData("pad:axis-1")]
     [InlineData("pad2:button-5")]
     public void ANegativeButtonOrAxisNumber_IsRefused(string path)
-        => InputSourcePath.TryParse(path).Should().BeNull();
+        => InputSourcePath.ParseOrNull(path).Should().BeNull();
 
     /// <summary>
     /// Expected: a backend control path without a device type ("@:x", "@1:x") is refused, like "key:" without a
@@ -215,7 +215,7 @@ public sealed class StagesSuspectedBugTests
     [InlineData("@:x")]
     [InlineData("@1:x")]
     public void ABackendControl_WithoutADeviceType_IsRefused(string path)
-        => InputSourcePath.TryParse(path).Should().BeNull();
+        => InputSourcePath.ParseOrNull(path).Should().BeNull();
 
     /// <summary>
     /// Expected: a name in a path (device type, control, virtual control, InputMap action) holding a parenthesis is
@@ -225,15 +225,15 @@ public sealed class StagesSuspectedBugTests
     /// by the seeded fuzz in InputSourcePathGrammarTests). A name with a balanced or trailing parenthesis ("virtual:a)",
     /// "@x):aim") is accepted too but does round-trip.
     /// </summary>
-    [Theory(Explicit = true)]
+    [Theory]
     [InlineData("pose(@xr:ai()")]
     [InlineData("pose(@xaxis1d(r:aim)")]
     public void ANameWithAParenthesis_IsRefusedOrRoundTrips(string path)
     {
-        var source = InputSourcePath.TryParse(path);
+        var source = InputSourcePath.ParseOrNull(path);
         if (source == null) return;   // refused: the fix this test accepts
         string canonical = InputSourcePath.Format(source);
-        var again = InputSourcePath.TryParse(canonical);
+        var again = InputSourcePath.ParseOrNull(canonical);
         again.Should().NotBeNull($"'{path}' was accepted, so its canonical form '{canonical}' must parse");
         InputSourcePath.Format(again).Should().Be(canonical);
     }
@@ -244,16 +244,16 @@ public sealed class StagesSuspectedBugTests
     /// (Resources/InputSourcePath.cs:329-330), so <c>virtual:a | b</c> does not parse ("'b' is not a source path"), and
     /// <c>virtual: pad </c> parses back as "pad" (the control is trimmed, Resources/InputSourcePath.cs:145).
     /// </summary>
-    [Theory(Explicit = true)]
+    [Theory]
     [InlineData("a | b")]
     [InlineData("a + b")]
     [InlineData(" pad ")]
     public void ANameWithOperatorsOrOuterSpaces_RoundTrips(string name)
     {
-        var byVirtual = InputSourcePath.TryParse(InputSourcePath.Format(InputSource.ForVirtual(name)));
+        var byVirtual = InputSourcePath.ParseOrNull(InputSourcePath.Format(InputSource.ForVirtual(name)));
         byVirtual.Should().NotBeNull();
         (byVirtual.Kind, byVirtual.VirtualName).Should().Be((SourceKind.Virtual, name));
-        var byInputMap = InputSourcePath.TryParse(InputSourcePath.Format(InputSource.ForInputMapAction(name)));
+        var byInputMap = InputSourcePath.ParseOrNull(InputSourcePath.Format(InputSource.ForInputMapAction(name)));
         byInputMap.Should().NotBeNull();
         (byInputMap.Kind, byInputMap.InputMapAction).Should().Be((SourceKind.InputMapAction, name));
     }

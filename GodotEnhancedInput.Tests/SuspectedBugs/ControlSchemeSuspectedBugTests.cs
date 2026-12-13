@@ -21,7 +21,7 @@ public sealed class ControlSchemeSuspectedBugTests
     // addons/godot_enhanced_input/Runtime/InputPlayer.Evaluate.cs:487-494 (the reason is only set when no binding is
     // left to evaluate) and InputPlayer.Modes.cs:30. The same shape applies to the other plan-change reasons
     // (LayoutChanged, BindingChanged, ContextRemoved); not checked here.
-    [Fact(Explicit = true)]
+    [Fact]
     public void ASchemeSwitch_IsNotARelease_WhenTheActionKeepsABindingInTheNewScheme()
     {
         var (host, user, jump, _, pad) = UserFeatureCoverageTests.SchemeCut(padBindingToo: true);

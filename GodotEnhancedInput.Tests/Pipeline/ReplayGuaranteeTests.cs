@@ -409,10 +409,10 @@ public sealed class ReplayGuaranteeTests
         new(Rig.Dt),
     };
 
-    // A cut-off whose reason is the control scheme (ClearInput by game code is recorded with its reason), and a file
-    // written before 1.0.0-alpha.6 that names it "ModeChanged", replay to the same ticks.
+    // A cut-off whose reason is the control scheme (ClearInput by game code is recorded with its reason) replays to the
+    // same ticks, with its reason read back.
     [Fact]
-    public void ARecordedSchemeCut_UnderItsOldName_ReplaysAsControlSchemeChanged()
+    public void ARecordedSchemeCut_ReplaysAsControlSchemeChanged()
     {
         var game = new Game();
         var steps = new List<Step>
@@ -432,25 +432,13 @@ public sealed class ReplayGuaranteeTests
         json.Should().Contain("\"why\":\"ControlSchemeChanged\"");
         live[2].Should().Contain("Canceled(ControlSchemeChanged)");
 
-        var old = InputRecording.FromJson(json.Replace("\"why\":\"ControlSchemeChanged\"", "\"why\":\"ModeChanged\"", StringComparison.Ordinal));
-        old.Should().NotBeNull();
-        old.Ticks.SelectMany(t => t.Inputs).Where(i => i.Kind is RecordedInputKind.Cancel or RecordedInputKind.ClearAll or RecordedInputKind.InjectCut)
+        var back = InputRecording.FromJson(json);
+        back.Should().NotBeNull();
+        back.Ticks.SelectMany(t => t.Inputs).Where(i => i.Kind is RecordedInputKind.Cancel or RecordedInputKind.ClearAll or RecordedInputKind.InjectCut)
             .Should().NotBeEmpty().And.OnlyContain(i => i.Reason == InputEndReason.ControlSchemeChanged);
         (host, user) = Fresh(game);
-        try { ShouldMatch(Replay(user, game, steps.Select(s => s with { Input = null }).ToList(), old, Rig.Dt), live, "the old reason name"); }
+        try { ShouldMatch(Replay(user, game, steps.Select(s => s with { Input = null }).ToList(), back, Rig.Dt), live, "the saved cut"); }
         finally { host.Free(); }
-    }
-
-    [Theory]
-    [InlineData("cancel", "{\"t\":\"cancel\",\"kind\":\"PhysicalKey\",\"code\":69,\"dev\":-1,\"name\":null,\"why\":\"ModeChanged\"}")]
-    [InlineData("inject_cut", "{\"t\":\"inject_cut\",\"name\":\"a\",\"why\":\"ModeChanged\"}")]
-    [InlineData("clear", "{\"t\":\"clear\",\"why\":\"ModeChanged\"}")]
-    public void EveryEntryWithAReason_ReadsTheOldName(string type, string entry)
-    {
-        string json = $$"""{"format":{{InputRecording.FormatVersion}},"ticks":[{"dt":0.016,"in":[{{entry}}]}]}""";
-        var recording = InputRecording.FromJson(json);
-        recording.Should().NotBeNull(type);
-        recording.Ticks[0].Inputs.Should().ContainSingle().Which.Reason.Should().Be(InputEndReason.ControlSchemeChanged);
     }
 
     // ------------------------------------------------------------------

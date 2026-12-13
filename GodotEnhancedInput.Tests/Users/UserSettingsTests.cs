@@ -17,7 +17,7 @@ public sealed class UserSettingsTests
     public void ReadsAndChanges_OfValuesAndFlags()
     {
         // The order of the defaults (profile, scheme, configuration, fallback) is UserFeatureCoverageTests'
-        // Settings_GoProfileThenSchemeThenConfigurationThenFallback and Alpha5FixtureTests' profile tests.
+        // Settings_GoProfileThenSchemeThenConfigurationThenFallback.
         using var rig = new UserRig();
         var s = rig.User.Settings;
         Assert.Same(s, rig.User.Settings);   // one object per user

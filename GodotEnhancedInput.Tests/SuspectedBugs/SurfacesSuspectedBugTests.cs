@@ -59,7 +59,7 @@ public sealed class SurfacesSuspectedBugTests
         backend.AttachmentActiveInDetached.Should().BeFalse();
         backend.AtAttach.IsActive.Should().BeFalse();
         backend.Later(() => { }).Should().BeFalse("nothing is attached any more");
-        backend.System.Should().BeNull();
+        backend.Host.Should().BeNull();
     }
 
     // docs/backends.md, Lifecycle: freeing the host does what RemoveBackend does, which "disconnects each of its
@@ -166,7 +166,7 @@ public sealed class SurfacesSuspectedBugTests
     // (code that acts on Completed acts although the key is still held). Only an action left with no binding at all
     // ends with ControlSchemeChanged (ReplayGuaranteeTests pins that case). A ReleasedTrigger on the key's binding does
     // not fire (its binding is out of the plan). Auto-switching does this whenever a player touches the other device.
-    [Fact(Explicit = true)]
+    [Fact]
     public void ASchemeSwitch_UnderAHeldKey_IsNotARelease()
     {
         var host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
@@ -296,7 +296,7 @@ public sealed class SurfacesSuspectedBugTests
     // itself, which carries none (the attribute is on the property), and answers the type's tier, Gameplay. A tool that
     // classifies what it reflects on by MethodInfo (a call site, a stack frame, an API diff by method) gets the wrong
     // tier. The checked-in listings are not affected: they classify properties, not accessors.
-    [Fact(Explicit = true)]
+    [Fact]
     public void ApiTiersOf_APropertysAccessor_FollowsThePropertysMarking()
     {
         var property = typeof(InputSource).GetProperty(nameof(InputSource.CompositeDepth));

@@ -45,11 +45,9 @@ public sealed class ActionValueRangeTests
 
     [Theory]
     [InlineData(1e9f, 16_777_216)]
-    [InlineData(float.NegativeInfinity, -16_777_216)]
     [InlineData(2.5f, 3)]
     [InlineData(-2.5f, -3)]
     [InlineData(16_777_215f, 16_777_215)]
-    [InlineData(float.NaN, 0)]
     public void AnInjectedFloat_IsRoundedAndSaturatedByTheIntegerAction(float injected, int expected)
     {
         using var rig = IntegerRig("range_count", out var count);

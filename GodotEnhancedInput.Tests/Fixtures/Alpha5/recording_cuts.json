@@ -1,1 +1,0 @@
-{"format":3,"notes":"alpha5 cuts","ticks":[{"dt":0.016666666666666666,"in":[{"t":"inject_cut","name":"act_jump","why":"ModeChanged"},{"t":"cancel","kind":"PhysicalKey","code":32,"dev":-1,"name":"","why":"ModeChanged"},{"t":"clear","why":"ModeChanged"},{"t":"clear","why":"LayoutChanged"}]}]}

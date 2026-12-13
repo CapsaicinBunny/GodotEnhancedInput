@@ -18,7 +18,7 @@ public sealed class GdscriptSuspectedBugTests
     // them with bare numbers. Production: addons/godot_enhanced_input/Scripting/gei.gd, written from
     // GdscriptConstantsTests.Enums (the list in the tests that decides which enums it holds). Only direct signatures are
     // checked here; enums carried as ints in dictionaries (a route conflict's "reason") are not found by this test.
-    [Fact(Explicit = true)]
+    [Fact]
     public void EveryEnumInAGdscriptSignature_HasItsNamedValues()
     {
         var asm = typeof(InputUser).Assembly;

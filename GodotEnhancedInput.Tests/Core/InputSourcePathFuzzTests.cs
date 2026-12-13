@@ -153,10 +153,10 @@ public sealed class InputSourcePathFuzzTests
     private static readonly string[] Seeds =
     {
         "key:space", "keycode:a", "keylabel:z", "key:left_shift", "keys:a/d", "keys:w/s/a/d", "wasd", "arrows", "mouse:left",
-        "mouse:wheel_up", "mouse:motion", "mouse:position", "mouse:wheel", "mouse:screen_motion", "pad:a", "pad2:b",
-        "pad:button12", "pad:left_x", "pad:left_y-", "pad:axis7+", "pad:left_stick", "pad1:right_stick", "pad:l3", "pad:rt",
-        "pad:gyroscope", "device:accelerometer", "pad:touchpad/position", "pad3:touchpad1/fingers", "touch:pressed",
-        "touch1:drag", "touch:contact", "touch:count", "pen:pressure", "pen:sample", "gesture:pinch", "inputmap:jump",
+        "mouse:wheel_up", "mouse:motion", "mouse:position", "mouse:wheel", "mouse:screen_motion", "pad:a", "pad[2]:b",
+        "pad:button12", "pad:left_x", "pad:left_y-", "pad:axis7+", "pad:left_stick", "pad[1]:right_stick", "pad:l3", "pad:rt",
+        "pad:gyroscope", "device:accelerometer", "pad:touchpad/position", "pad[3]:touchpad1/fingers", "touch:pressed",
+        "touch[1]:drag", "touch:contact", "touch:count", "pen:pressure", "pen:sample", "gesture:pinch", "inputmap:jump",
         "virtual:touch_move", "@wheel:steering", "@xr1:trigger", "@xr:hand", "skeleton(@xr1:hand)", "pose(@xr:aim)",
         "pose(@xr:grip/position, @xr:grip/orientation)", "pose2d(virtual:p, virtual:h)", "ray(@xr:aim)", "ray(mouse:position)",
         "ray(virtual:origin, virtual:dir)", "key:ctrl + key:s", "mouse:left | pad:rt", "key:a | key:ctrl + key:b",
@@ -199,7 +199,7 @@ public sealed class InputSourcePathFuzzTests
             catch (FormatException)
             {
                 refused++;
-                InputSourcePath.TryParse(text).Should().BeNull();
+                InputSourcePath.ParseOrNull(text).Should().BeNull();
                 continue;
             }
             catch (Exception e)
@@ -297,8 +297,8 @@ public sealed class InputSourcePathFuzzTests
             var axis = Make.Bind(Make.Action("grammar_gd_axis", ActionValueKind.Axis1D), InputSourcePath.Parse("axis1d(key:a, key:d)"));
             axis.RebindId = "grammar_axis";
             user.PushContext(Make.Context("grammar_gd", binding, Make.Bind(other, Key.Q), axis));
-            foreach (var path in new[] { "key:f", "KEYCODE : Left_Ctrl", "key:ctrl + key:s", "pad2:axis7-", "pad:l3 | mouse:left", "@wheel1:steering",
-                                         "axis1d(pad:lt, pad:rt)", "pad:a+", "key2:a" })
+            foreach (var path in new[] { "key:f", "KEYCODE : Left_Ctrl", "key:ctrl + key:s", "pad[2]:axis7-", "pad:l3 | mouse:left", "@wheel[1]:steering",
+                                         "axis1d(pad:lt, pad:rt)" })
             {
                 log.Clear();
                 var answer = runner.Call("rebind", user, "grammar_jump", path).AsGodotDictionary();
@@ -310,7 +310,7 @@ public sealed class InputSourcePathFuzzTests
             }
 
             var before = Format(user.Rebinding.GetSlot("grammar_jump").CurrentSource);
-            foreach (var bad in new[] { "key:nope", "", "   ", "pad99999999999:a", "axis1d(key:a)", "key:a+key:b", "skeleton(key:a)" })
+            foreach (var bad in new[] { "key:nope", "", "   ", "pad[99999999999]:a", "axis1d(key:a)", "skeleton(key:a)" })
             {
                 log.Clear();
                 Variant answer = default;
@@ -335,12 +335,12 @@ public sealed class InputSourcePathFuzzTests
 
             // One part of a composite slot, by path.
             log.Clear();
-            runner.Call("rebind_part", user, "grammar_axis", 1, "pad2:rt").AsGodotDictionary().Should().NotBeNull();
+            runner.Call("rebind_part", user, "grammar_axis", 1, "pad[2]:rt").AsGodotDictionary().Should().NotBeNull();
             log.Entries.Should().BeEmpty();
-            Format(user.Rebinding.GetSlot("grammar_axis").CurrentSource).Should().Be("axis1d(key:a, pad2:trigger_right)");
-            runner.Call("rebind_part", user, "grammar_axis", 0, "pad2:nope").VariantType.Should().Be(Variant.Type.Nil, "a bad path rebinds no part");
-            log.Entries.Should().Contain(e => e.Message.Contains(".rebind_part: unknown pad control 'nope'"));
-            Format(user.Rebinding.GetSlot("grammar_axis").CurrentSource).Should().Be("axis1d(key:a, pad2:trigger_right)");
+            Format(user.Rebinding.GetSlot("grammar_axis").CurrentSource).Should().Be("axis1d(key:a, pad[2]:trigger_right)");
+            runner.Call("rebind_part", user, "grammar_axis", 0, "pad[2]:nope").VariantType.Should().Be(Variant.Type.Nil, "a bad path rebinds no part");
+            log.Entries.Should().Contain(e => e.Message.Contains(".rebind_part: ") && e.Message.Contains("unknown pad control"));
+            Format(user.Rebinding.GetSlot("grammar_axis").CurrentSource).Should().Be("axis1d(key:a, pad[2]:trigger_right)");
         }
         finally
         {

@@ -417,11 +417,10 @@ public sealed class CustomStageSafetyTests
     }
 
     [Fact]
-    public void DisablingACustomModifier_MidHold_PassesTheValueThrough_AndReEnablingResumesItsMemory()
+    public void DisablingACustomModifier_MidHold_PassesTheValueThrough_AndReEnablingStartsFresh()
     {
-        // Pinned as it is (undocumented asymmetry): a disabled trigger's memory is cleared (the test above), a disabled
-        // modifier's is kept. ModifierMemory's remarks list when it is reset, and a disabled modifier is not among them,
-        // so a stateful modifier switched back on resumes from the state it had when it was switched off.
+        // InputModifier.Enabled: "A disabled modifier passes values through unchanged. Its memory is cleared while it is
+        // disabled", like a disabled trigger's (the test above).
         var aim = Make.Action("css_disable_modifier", ActionValueKind.Axis1D);
         var modifier = new TallyModifier();
         using var rig = new UserRig().Add(Make.Context("css_disable_modifier", Make.Bind(aim, InputSource.ForVirtual("css_disable_modifier"), modifier)));
@@ -434,98 +433,7 @@ public sealed class CustomStageSafetyTests
         rig.User.Read<float>(aim).Should().BeApproximately(1f, 1e-6f, "a disabled modifier passes the value through");
         modifier.Enabled = true;
         rig.Tick();
-        rig.User.Read<float>(aim).Should().BeApproximately(before + 1f, 1e-6f, "its memory was kept while it was disabled");
-    }
-
-    // ------------------------------------------------------------------
-    //  A stage that throws (undocumented: the exception escapes the tick to its caller)
-    // ------------------------------------------------------------------
-
-    [Fact]
-    public void AThrowingCustomTrigger_EscapesTheTick_AndTheNextTickEvaluatesAgain()
-    {
-        var fire = Make.Action("css_throw_trigger");
-        var bystander = Make.Action("css_throw_bystander");
-        var trigger = new ThrowingTrigger();
-        using var rig = new UserRig().Add(Make.Context("css_throw_trigger", Make.Bind(bystander, Key.B), Make.Bind(fire, Key.F, trigger)));
-        rig.Tick();
-        rig.User.Feed(Rig.KeyEvent(Key.B, true));
-        rig.User.Feed(Rig.KeyEvent(Key.F, true));
-        trigger.Armed = true;
-        var tick = () => rig.Tick();
-        tick.Should().Throw<InvalidOperationException>().WithMessage("custom trigger failed", "the plug-in does not swallow a stage's exception");
-        rig.User.IsTriggered(fire).Should().BeFalse();
-
-        trigger.Armed = false;
-        rig.Tick();
-        rig.User.IsTriggered(fire).Should().BeTrue("the next tick evaluates the action again with the key still down");
-        rig.User.IsTriggered(bystander).Should().BeTrue();
-        rig.User.Feed(Rig.KeyEvent(Key.F, false));
-        rig.Tick();
-        rig.User.WasCompleted(fire).Should().BeTrue("the action ends normally after the failed tick");
-    }
-
-    [Fact]
-    public void AThrowingCustomModifier_EscapesTheTick_AndTheNextTickEvaluatesAgain()
-    {
-        var aim = Make.Action("css_throw_modifier", ActionValueKind.Axis1D);
-        var modifier = new ThrowingModifier();
-        using var rig = new UserRig().Add(Make.Context("css_throw_modifier", Make.Bind(aim, InputSource.ForVirtual("css_throw_modifier"), modifier)));
-        rig.Tick();
-        rig.User.SetVirtualControl("css_throw_modifier", 0.75f);
-        modifier.Armed = true;
-        var tick = () => rig.Tick();
-        tick.Should().Throw<InvalidOperationException>().WithMessage("custom modifier failed");
-        modifier.Armed = false;
-        rig.Tick();
-        rig.User.Read<float>(aim).Should().BeApproximately(0.75f, 1e-6f);
-    }
-
-    [Fact]
-    public void AThrowingPredicate_EscapesTheTick_AndTheNextTickEvaluatesAgain()
-    {
-        var fire = Make.Action("css_throw_predicate");
-        bool armed = true;
-        var predicate = PredicateCondition.Of(_ => armed ? throw new InvalidOperationException("predicate failed") : true);
-        using var rig = new UserRig().Add(Make.Context("css_throw_predicate", Make.Bind(fire, Key.F, new ConditionTrigger { Condition = predicate })));
-        rig.User.Feed(Rig.KeyEvent(Key.F, true));
-        var tick = () => rig.Tick();
-        tick.Should().Throw<InvalidOperationException>().WithMessage("predicate failed");
-        armed = false;
-        rig.Tick();
-        rig.User.IsTriggered(fire).Should().BeTrue();
-    }
-
-    [Fact]
-    public void AThrowingStage_AbortsTheHostsTick_ForUsersTickedAfterIt()
-    {
-        // Pins what happens (undocumented): the host's loop is not guarded, so the exception leaves Host.Tick and a user
-        // after the failing one is not ticked in that frame. The better contract is in
-        // StagesSuspectedBugTests.AThrowingStage_OfOneUser_StillLetsTheOtherUsersTick.
-        var host = Host();
-        try
-        {
-            var fire = Make.Action("css_throw_users");
-            var trigger = new ThrowingTrigger();
-            var context = Make.Context("css_throw_users", Make.Bind(fire, Key.F, trigger));
-            var failing = host.CreateUser(InputRoute.Manual());
-            var other = host.CreateUser(InputRoute.Manual());
-            failing.PushContext(context);
-            other.PushContext(Make.Context("css_throw_users_other", Make.Bind(fire, Key.F)));
-            host.Tick(Rig.Dt);
-            ulong ticksBefore = other.Diagnostics.TickCount;
-            failing.Feed(Rig.KeyEvent(Key.F, true));
-            other.Feed(Rig.KeyEvent(Key.F, true));
-            trigger.Armed = true;
-            var tick = () => host.Tick(Rig.Dt);
-            tick.Should().Throw<InvalidOperationException>();
-            other.Diagnostics.TickCount.Should().Be(ticksBefore, "the user after the failing one was not ticked");
-            other.IsTriggered(fire).Should().BeFalse();
-            trigger.Armed = false;
-            host.Tick(Rig.Dt);
-            other.IsTriggered(fire).Should().BeTrue("it catches up on the next tick");
-        }
-        finally { host.Free(); }
+        rig.User.Read<float>(aim).Should().BeApproximately(1f, 1e-6f, "its memory was cleared while it was disabled: the tally starts again");
     }
 
     // ------------------------------------------------------------------

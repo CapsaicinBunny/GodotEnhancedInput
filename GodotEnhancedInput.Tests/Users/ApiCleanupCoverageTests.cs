@@ -40,8 +40,8 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
             user.PushContext(plain, 1);
             var asked = user.PushContext(plain, 1, ignoring);
             asked.Conflict.Should().Be(ContextConflict.Options, "the priority matches: only the options were not applied");
-            asked.get_conflict().Should().Be((int)ContextConflict.Options);
-            user.PushContext(plain, 2, ignoring).get_conflict().Should().Be((int)(ContextConflict.Priority | ContextConflict.Options));
+            asked.get_conflict().Should().Be(ContextConflict.Options);
+            user.PushContext(plain, 2, ignoring).get_conflict().Should().Be(ContextConflict.Priority | ContextConflict.Options);
             user.GetContextPriority(plain).Should().Be(1);
         }
         finally { host.Free(); }
@@ -310,7 +310,7 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
             var looping = scope.PlayHaptic(HapticEffect.Constant(0.5f, 0.5f, 1f), 0.7f, loop: true);
             var shortOne = scope.PlayHaptic(HapticEffect.Constant(0.5f, 0.5f, 0.1f));
             var onPad = scope.PlayHaptic(host.GetJoypadDevice(0), HapticEffect.Constant(0.5f, 0.5f, 1f), loop: true);
-            looping.Loop.Should().BeTrue();
+            looping.IsLooping.Should().BeTrue();
             looping.Strength.Should().Be(0.7f);
             onPad.Device.Should().BeSameAs(host.GetJoypadDevice(0));
             host.Tick(0.25);
@@ -409,7 +409,7 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
     // ------------------------------------------------------------------
 
     [Fact]
-    public void Capture_IsEachLoopsOwnPublication_WhileCaptureFrameIsTheLatestTick()
+    public void Capture_IsEachLoopsOwnPublication_WhileCaptureTickIsTheLatestTick()
     {
         var host = Host();
         try
@@ -531,8 +531,8 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
 
         s.Profiles.ApplyPreset("garbage").Should().Be(ProfileLoadStatus.NotAProfile, "a preset found by name, that is no profile");
         s.Profiles.ApplyPreset("future").Should().Be(ProfileLoadStatus.UnsupportedFormat);
-        s.Profiles.ImportPreset(future).Should().Be(ProfileLoadStatus.UnsupportedFormat);
-        s.Profiles.ImportPreset(garbage).Should().Be(ProfileLoadStatus.NotAProfile);
+        s.Profiles.ApplyPreset(future).Should().Be(ProfileLoadStatus.UnsupportedFormat);
+        s.Profiles.ApplyPreset(garbage).Should().Be(ProfileLoadStatus.NotAProfile);
         s.Profiles.ApplyPreset("absent").Should().Be(ProfileLoadStatus.Missing, "neither a preset's name nor a file");
         s.Profiles.Current.HasSetting("zoom").Should().BeFalse();
 
@@ -540,7 +540,7 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
         s.Profiles.Current.GetSetting("zoom").Should().Be(2);
         s.Profiles.LastLoadStatus.Should().Be(ProfileLoadStatus.None, "presets are not loads of the user's profile");
         s.Profiles.apply_preset("future", false).Should().Be((int)ProfileLoadStatus.UnsupportedFormat);
-        s.Profiles.import_preset(garbage, true).Should().Be((int)ProfileLoadStatus.NotAProfile);
+        s.Profiles.apply_preset(garbage, true).Should().Be((int)ProfileLoadStatus.NotAProfile);
         s.Profiles.Current.GetSetting("zoom").Should().Be(2, "a replace that does not load keeps the profile");
     }
 
