@@ -110,6 +110,11 @@ public sealed class HostileInputTests
         => Feed(loader, () => l.Read(text), l.Check, text, problems);
 
     // Reads once: a throw, a read over the time bound, or a result that breaks the format's invariants is a problem.
+    // The bound grows with the text: the corpus holds valid files of 80 MB and more, which take about 9 s to read in a
+    // loaded container, so a flat 10 s failed on load alone. 10 s plus 0.25 s per MiB (about 30 s at 80 MB) still
+    // catches a hang or a read that grows with the square of the text (18 MB in 3 s would make 80 MB about a minute).
+    private static double TimeBoundSeconds(string text) => 10 + 0.25 * (text?.Length ?? 0) / (1024.0 * 1024.0);
+
     private static void Feed(string loader, System.Func<object> read, System.Action<object> check, string text, List<string> problems)
     {
         var clock = Stopwatch.StartNew();
@@ -120,7 +125,7 @@ public sealed class HostileInputTests
             problems.Add($"{loader} threw {e.GetType().Name} ({e.Message}) for: {Excerpt(text)}");
             return;
         }
-        if (clock.Elapsed.TotalSeconds > 10) problems.Add($"{loader} took {clock.Elapsed.TotalSeconds:0.0}s for: {Excerpt(text)}");
+        if (clock.Elapsed.TotalSeconds > TimeBoundSeconds(text)) problems.Add($"{loader} took {clock.Elapsed.TotalSeconds:0.0}s (bound {TimeBoundSeconds(text):0.0}s) for: {Excerpt(text)}");
         if (result == null) return;
         try { check(result); }
         catch (System.Exception e) { problems.Add($"{loader} returned a broken value ({e.Message.Split('\n')[0]}) for: {Excerpt(text)}"); }
