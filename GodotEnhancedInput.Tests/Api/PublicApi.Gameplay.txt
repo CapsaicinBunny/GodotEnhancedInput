@@ -2969,17 +2969,15 @@ class GodotEnhancedInput.RemapModifier : GodotEnhancedInput.InputModifier
   public bool Clamp { get; set; }
   public override GodotEnhancedInput.ValueField SupportedFieldsFor(GodotEnhancedInput.ActionValueKind kind)
 readonly struct GodotEnhancedInput.ResolvedAction
-  public Godot.Collections.Array<GodotEnhancedInput.ActionEventEffect> Events { get; init; }
-  public Godot.Collections.Array<GodotEnhancedInput.InputModifier> Modifiers { get; init; }
-  public Godot.Collections.Array<GodotEnhancedInput.InputTrigger> Triggers { get; init; }
   public GodotEnhancedInput.ActionOverrideFields Inherited { get; init; }
   public GodotEnhancedInput.ActionOverrideFields Overridden { get; init; }
   public GodotEnhancedInput.EnhancedInputAction Action { get; init; }
   public GodotEnhancedInput.ValueAccumulation Accumulation { get; init; }
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.ActionEventEffect> Events { get; }
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputModifier> Modifiers { get; }
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputTrigger> Triggers { get; }
   public bool IsChanged { get; }
 readonly struct GodotEnhancedInput.ResolvedBinding
-  public Godot.Collections.Array<GodotEnhancedInput.InputModifier> Modifiers { get; init; }
-  public Godot.Collections.Array<GodotEnhancedInput.InputTrigger> Triggers { get; init; }
   public Godot.Texture2D PromptGlyph { get; init; }
   public GodotEnhancedInput.ActionBinding Binding { get; init; }
   public GodotEnhancedInput.BindingOverrideFields Inherited { get; init; }
@@ -2988,12 +2986,14 @@ readonly struct GodotEnhancedInput.ResolvedBinding
   public GodotEnhancedInput.InputBindingLayout AddedBy { get; init; }
   public GodotEnhancedInput.InputSource LayoutSource { get; }
   public GodotEnhancedInput.InputSource Source { get; init; }
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputModifier> Modifiers { get; }
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputTrigger> Triggers { get; }
+  public System.Collections.Generic.IReadOnlyList<string> Groups { get; }
   public bool Enabled { get; init; }
   public bool IsChanged { get; }
   public bool IsRebindable { get; }
   public bool IsRebound { get; init; }
   public string RebindId { get; init; }
-  public string[] Groups { get; init; }
 enum GodotEnhancedInput.RotationConversion : int
   EulerToQuaternion = 0
   QuaternionToEuler = 1
