@@ -30,4 +30,39 @@ public class RuntimeCoreRegressionTests
         rig.Release(Key.J).Tick();
         seen.Should().OnlyContain(s => s.Binding != null);
     }
+
+    [Fact]
+    public void RemovingAContext_KeepsTheBufferedPressOfAnActionStillBoundInAnotherActiveContext()
+    {
+        var jump = Make.Action("Jump");
+        var swim = Make.Context("Swim", Make.Bind(jump, Key.J, new PressedTrigger()));
+        var walk = Make.Context("Walk", Make.Bind(jump, Key.Space, new PressedTrigger()));
+        using var rig = new Rig().Add(swim, 10).Add(walk, 0);
+
+        // Removing Swim does not cut Jump off: it is still bound in Walk, so the press stays buffered.
+        rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
+        rig.Player.ForceRemoveContext(swim);
+        rig.Tick();
+        rig.Player.TryConsumeBufferedTrigger(jump, 1.0).Should().BeTrue("Jump is still bound in Walk");
+
+        // Removing the last context binding it cuts it off, as before.
+        rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
+        rig.Player.ForceRemoveContext(walk);
+        rig.Tick();
+        rig.Player.TryConsumeBufferedTrigger(jump, 1.0).Should().BeFalse("nothing binds Jump any more");
+    }
+
+    [Fact]
+    public void RemovingAnotherContext_WhileTheActionIsTriggeredFromALowerOne_KeepsItBuffered()
+    {
+        var jump = Make.Action("Jump");
+        var swim = Make.Context("Swim", Make.Bind(jump, Key.J));
+        var walk = Make.Context("Walk", Make.Bind(jump, Key.Space));
+        using var rig = new Rig().Add(swim, 10).Add(walk, 0);
+        rig.Press(Key.Space).Tick();
+        rig.Player.ForceRemoveContext(swim);
+        rig.Tick();
+        rig.Player.IsTriggered(jump).Should().BeTrue();
+        rig.Player.HasBufferedTrigger(jump, 0).Should().BeTrue("triggered now, from Walk, and never consumed");
+    }
 }
