@@ -65,4 +65,48 @@ public class RuntimeCoreRegressionTests
         rig.Player.IsTriggered(jump).Should().BeTrue();
         rig.Player.HasBufferedTrigger(jump, 0).Should().BeTrue("triggered now, from Walk, and never consumed");
     }
+
+    [Fact]
+    public void AOneShotStaysTriggeredToTheFrameEnd_WhenAnotherKeyOfTheFrameEvaluatesItAgain()
+    {
+        // A dash (Pressed + Cooldown: the cooldown has the action evaluated at every input event) pressed in the same frame
+        // as a movement key: polling IsTriggered at the end of the frame must still see it.
+        var dash = Make.Action("Dash");
+        var move = Make.Action("Move");
+        using var rig = new Rig().Add(Make.Context("C",
+            Make.Bind(dash, Key.Space, new PressedTrigger(), new CooldownTrigger { CooldownSeconds = 1f }),
+            Make.Bind(move, Key.W)));
+        var seen = new List<(ActionEvents Event, ulong Tick)>();
+        rig.Player.Bind(dash, All, e => seen.Add((e.Event, rig.Player.TickCount)));
+
+        rig.Press(Key.Space).Press(Key.W).Tick();
+        rig.Player.IsTriggered(dash).Should().BeTrue("a one-shot that fired at an event stays triggered until the frame ends");
+        rig.Player.GetEvents(dash).Should().Be(Started | Triggered);
+        rig.Tick();
+        rig.Player.IsTriggered(dash).Should().BeFalse();
+        seen.Should().Equal((Started, 1UL), (Triggered, 1UL), (Completed, 2UL));
+
+        // Its own input let go within the frame still ends it there (a tap is seen whole in one frame).
+        rig.Release(Key.Space).Release(Key.W).Tick(60);
+        seen.Clear();
+        rig.Press(Key.Space).Release(Key.Space).Press(Key.W).Tick();
+        seen.Select(e => e.Event).Should().Equal(Started, Triggered, Completed);
+    }
+
+    [Fact]
+    public void AOneShotChordStaysTriggeredToTheFrameEnd_WhenItsModifierActionIsEvaluatedAgainInTheFrame()
+    {
+        var shift = Make.Action("Shift");
+        var jump = Make.Action("Jump");
+        shift.ConsumeInput = false;
+        var chord = new ConditionTrigger { Condition = new ActionHeldCondition { Action = shift } };
+        using var rig = new Rig().Add(Make.Context("C",
+            Make.Bind(shift, Key.Shift), Make.Bind(shift, Key.Ctrl),
+            Make.Bind(jump, Key.Space, new PressedTrigger(), chord)));
+        rig.Press(Key.Shift).Tick();
+        rig.Press(Key.Space).Press(Key.Ctrl).Tick();   // Ctrl is Shift's other binding: Jump is evaluated again
+        rig.Player.IsTriggered(jump).Should().BeTrue();
+        rig.Tick();
+        rig.Player.WasCompleted(jump).Should().BeTrue();
+    }
 }

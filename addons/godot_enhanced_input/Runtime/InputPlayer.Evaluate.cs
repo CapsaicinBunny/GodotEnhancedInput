@@ -309,7 +309,7 @@ internal partial class InputPlayer : IChannelMask
                     finalPhase = state.ToggleOn ? TriggerPhase.Triggered : TriggerPhase.Idle;
                     value = state.ToggleOn ? state.ToggleValue : Vector4.Zero;
                 }
-                bool latched = LatchToFrameEnd(state, ref finalPhase, cut, evaluatedThisFrame);
+                bool latched = LatchToFrameEnd(state, list, ref finalPhase, cut, evaluatedThisFrame);
                 if (latched) value = state.ValueRaw;
                 state.SetInputRaw(Trim(kind, input));
                 if (state.ValueRaw != value) state.LastChangeTime = StepClock;
@@ -506,14 +506,26 @@ internal partial class InputPlayer : IChannelMask
 
     /// <summary>
     /// A one-shot that fired at an input event this frame (pressed, released, tap, macro…) stays triggered until the
-    /// frame ends, as frame-based code expects; it ends on the next frame. True when the phase is carried over (the
-    /// caller keeps the value it fired with).
+    /// frame ends, as frame-based code expects; it ends on the next frame. That holds at the frame's final step, and at a
+    /// later input event of the frame that does not change the action's own input (an unrelated key that evaluates it
+    /// again, an action it reads): only its own input, let go within the frame, ends it there. True when the phase is
+    /// carried over (the caller keeps the value it fired with).
     /// </summary>
-    private bool LatchToFrameEnd(ActionState state, ref TriggerPhase phase, InputEndReason? cut, bool evaluatedThisFrame)
+    private bool LatchToFrameEnd(ActionState state, List<CompiledBinding> list, ref TriggerPhase phase, InputEndReason? cut, bool evaluatedThisFrame)
     {
-        if (!_finalStep || !evaluatedThisFrame || state.Phase != TriggerPhase.Triggered || phase == TriggerPhase.Triggered || cut.HasValue) return false;
+        if (!evaluatedThisFrame || state.Phase != TriggerPhase.Triggered || phase == TriggerPhase.Triggered || cut.HasValue) return false;
+        if (!_finalStep && (state.TriggeredTick != _tick || TouchesOwnInput(list))) return false;
         phase = TriggerPhase.Triggered;
         return true;
+    }
+
+    // Whether the event being evaluated changed a channel one of the action's bindings reads.
+    private bool TouchesOwnInput(List<CompiledBinding> list)
+    {
+        if (list == null) return false;
+        for (int i = 0; i < list.Count; i++)
+            if (TouchesStep(list[i].Keys)) return true;
+        return false;
     }
 
     /// <summary>After the transition: a carried-over phase raises nothing new; a cut-off forgets a buffered press; a new activation is counted.</summary>
@@ -526,6 +538,7 @@ internal partial class InputPlayer : IChannelMask
         {
             state.TriggerCount++;
             state.LastTriggeredTime = StepInputTime;
+            state.TriggeredTick = _tick;
         }
     }
 
