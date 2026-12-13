@@ -66,5 +66,7 @@ Elsewhere they rebuild the same plan.
   see an array change). A binding built from a saved resource and never read through `Modifiers` or `Triggers` costs
   nothing.
 
+`ThePage_ClaimsLiveEditsOnlyForWhatTheseTestsEdit` checks this page against the code: every resource and property the table names exists, a row may say edits are seen without a refresh only for types these tests edit, every type they edit has such a row, and every test the page names exists.
+
 To cover a new resource type, add it to the test's `Subjects`. To cover a new kind of property value, add a case to
 `EditsFor`.
