@@ -67,7 +67,7 @@ public sealed partial class RebindCapture : RefCounted
 
     /// <summary>
     /// Raised once when the capture ended without a press, with the reason. <see cref="Status"/> already reads how it
-    /// ended, and the user's <see cref="InputUserRebinding.RebindCaptureCanceled"/> was raised just before.
+    /// ended, and the user's <see cref="InputUserRebinding.RebindCaptureCanceled"/> was raised just before (unless its user closed).
     /// </summary>
     [Signal] public delegate void CanceledEventHandler(RebindCaptureCancelReason reason);
 
