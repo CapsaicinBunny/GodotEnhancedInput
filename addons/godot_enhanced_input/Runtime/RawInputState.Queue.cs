@@ -328,6 +328,20 @@ internal sealed partial class RawInputState
         _boundary = long.MinValue;
     }
 
+    /// <summary>
+    /// Reads the channels as they are settled, without any change still queued (as at the start of a step), until
+    /// <see cref="RestoreView"/> with the value returned. Leaves the step's own before/after view alone.
+    /// </summary>
+    public long ObserveSettled()
+    {
+        long boundary = _boundary;
+        _boundary = long.MinValue;
+        return boundary;
+    }
+
+    /// <summary>Back to the view <see cref="ObserveSettled"/> left.</summary>
+    public void RestoreView(long boundary) => _boundary = boundary;
+
     /// <summary>Within an event step: read the channels with its changes applied.</summary>
     public void ObserveStep() => _boundary = _savedBoundary;
 

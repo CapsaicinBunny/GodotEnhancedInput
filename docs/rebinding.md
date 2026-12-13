@@ -95,9 +95,10 @@ sources conflict when they are the same input, or when one press fires both. A c
 | W/S/A/D | Ctrl + S | yes | a composite conflicts where one of its parts does |
 
 Plain sources conflict when they read one of the same input channels; opposite halves of one joypad axis do not.
-Across contexts, an action that consumes its input (`ConsumeInput`) in a higher-priority context hides every
-input its bindings read from the contexts below while it is active, a chord's modifiers included: Ctrl + S there
-hides Ctrl and S here. `AllContexts` reports what the table says, not what consumption hides.
+Across contexts, an action that consumes its input (`ConsumeInput`) in a higher-priority context takes the input a
+binding of it is using, only while it uses it ([consumption](concepts.md)): Ctrl + S there takes Ctrl and S from the
+contexts below while both are held, and leaves S alone and Ctrl alone to them. `AllContexts` reports what the table
+says.
 
 | `ConflictScope` | Looks in |
 |---|---|

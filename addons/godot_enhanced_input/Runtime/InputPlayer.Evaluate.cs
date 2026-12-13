@@ -137,7 +137,26 @@ internal partial class InputPlayer : IChannelMask
                         cut ??= reason;
                     }
 
-                    if (silenced || entry.Rank > _blockRank || IsFullySuppressed(compiled))
+                    // Hidden: blocked, paused, or its input in use taken by a context above (or ignored until released),
+                    // all of it or what it needs (a chord whose key is taken reads nothing through its mask).
+                    bool hidden = silenced || entry.Rank > _blockRank;
+                    var value = Vector4.Zero;
+                    bool read = false;
+                    if (!hidden && ChannelUse(compiled) is var use && (use & HiddenInUse) != 0)
+                    {
+                        if ((use & VisibleInUse) == 0) hidden = true;
+                        else
+                        {
+                            BeginBindingRead(compiled);
+                            value = ModifierMath.Finite(source?.Read(this) ?? Vector4.Zero);
+                            read = true;
+                            hidden = value == Vector4.Zero;
+                        }
+                        // What it had was let go, and the rest of its input in use never was its own: a release, evaluated
+                        // as one until the action is at rest (then it is hidden, with nothing to cut).
+                        if (hidden && (use & HiddenTaken) == 0 && !memory.Suppressed && (memory.Held || state.Phase != TriggerPhase.Idle)) hidden = false;
+                    }
+                    if (hidden)
                     {
                         allEvaluated = false;
                         // Hidden while it gave the action input: taken away, never a release — also when another of the
@@ -159,7 +178,7 @@ internal partial class InputPlayer : IChannelMask
                     BeginBindingRead(compiled);
                     // A device reading that is not a finite number (NaN, an infinity) is no input: the plug-in cannot
                     // refuse a device's sample, so it never reaches modifiers, triggers or the action's value.
-                    var value = ModifierMath.Finite(source?.Read(this) ?? Vector4.Zero);
+                    if (!read) value = ModifierMath.Finite(source?.Read(this) ?? Vector4.Zero);
                     ProfiledBinding bindingTrace = null;
                     if (trace != null)
                     {
@@ -351,7 +370,7 @@ internal partial class InputPlayer : IChannelMask
                 SleepFinalProgram(program, state);
             }
             else if (_finalStep && _canSleep && program != null && !anyEvaluated && cut == null &&
-                _limitedConsumption.Count == 0 && state.InputCut == InputEndReason.Blocked &&
+                state.InputCut == InputEndReason.Blocked &&
                 state.PreviousPhase == TriggerPhase.Idle && state.Events == ActionEvents.None &&
                 state.InputEdges == InputEdges.None && !action.KeepBufferedWhenCanceled)
             {
@@ -414,9 +433,9 @@ internal partial class InputPlayer : IChannelMask
         {
             var key = binding.Keys[0];
             return SourceKey.ForKey(source.Key, source.KeyMatch, source.KeySide) == key &&
-                Raw.IsIdleDigitalChannel(key) && (entry.Rank == 0 || ConsumingRank(entry, key.WithoutSide()) < 0);
+                Raw.IsIdleDigitalChannel(key);   // a key at rest is nobody's: no claim hides it
         }
-        if (IsFullySuppressed(binding)) return false;
+        if ((ChannelUse(binding) & HiddenInUse) != 0) return false;
         foreach (var key in binding.Keys)
             if (Raw.IsTracked(key)) return false;
 
@@ -651,41 +670,67 @@ internal partial class InputPlayer : IChannelMask
         return false;
     }
 
-    /// <summary>Whether every channel a source reads is consumed above this context or ignored in it.</summary>
-    private bool IsFullySuppressed(CompiledBinding binding)
+    // What ChannelUse finds among a binding's channels that have input now: hidden by a claim that took it while it was
+    // held, seen by the binding, or hidden by a claim that began with its press (or ignored since before the context
+    // opened): never this context's input.
+    private const int HiddenTaken = 1, VisibleInUse = 2, HiddenFresh = 4, HiddenInUse = HiddenTaken | HiddenFresh;
+
+    /// <summary>
+    /// Which of a binding's channels that have input now (<see cref="RawInUse"/>; on any device, each device that gives
+    /// it input) are hidden from its context — claimed above it or ignored in it until released — and which it sees
+    /// (<see cref="HiddenTaken"/>, <see cref="HiddenFresh"/>, <see cref="VisibleInUse"/>). A binding left with hidden input
+    /// only (or that reads nothing through its mask) is suppressed. Channels at rest hide nothing: input nobody above is
+    /// using reaches it.
+    /// </summary>
+    private int ChannelUse(CompiledBinding binding)
     {
         var entry = binding.Entry;
         if (HasNoChannelMask(entry) || binding.Source == null || binding.Source.Kind == SourceKind.None || binding.Keys.Length == 0)
-            return false;
-
-        // Controller-specific masks depend on live device families. All other masks depend on
-        // the compiled context order, the ignored-until-release set, and the raw key aliases.
-        if (_limitedConsumption.Count != 0) return AllChannelsHidden(binding);
-        int physicalKeys = Raw.PhysicalKeyVersion;
-        if (binding.MaskVersion != _maskVersion || binding.MaskPhysicalKeyVersion != physicalKeys)
+            return 0;
+        int use = 0;
+        var keys = binding.Keys;
+        for (int i = 0; i < keys.Length && use != (HiddenInUse | VisibleInUse); i++)
         {
-            binding.FullySuppressed = AllChannelsHidden(binding);
-            binding.MaskVersion = _maskVersion;
-            binding.MaskPhysicalKeyVersion = physicalKeys;
+            var key = keys[i];
+            if (key.Device != SourceKey.AnyDevice || !key.IsPerDevice)
+            {
+                use |= ExactUse(entry, key);
+                continue;
+            }
+            var devices = Raw.DeviceList(key.Kind);
+            for (int n = 0; n < devices.Count; n++)
+            {
+                var exact = key with { Device = devices[n] };
+                // A device the mapping's controllers leave out is not its input at all.
+                if (binding.Controllers != ControllerFamilies.None && IsControllerKey(exact) && !ControllerBrands.Allows(binding.Controllers, ControllerFamilyOf(exact))) continue;
+                use |= ExactUse(entry, exact);
+            }
         }
-        return binding.FullySuppressed;
+        return use;
+    }
+
+    private int ExactUse(ContextEntry entry, in SourceKey exact)
+    {
+        if (!RawInUse(exact)) return 0;
+        var channel = Raw.PhysicalOf(exact);
+        if (entry.Rank != 0 && _consumedBy.TryGetValue(channel, out var claim) && claim.Rank < entry.Rank) return claim.Taken ? HiddenTaken : HiddenFresh;
+        if (entry.Ignored.Count > 0 && (entry.Ignored.Contains(channel) || entry.Ignored.Contains(channel with { Device = SourceKey.AnyDevice }))) return HiddenFresh;
+        return VisibleInUse;
+    }
+
+    /// <summary>Whether a channel has input now, unmasked: non-zero or tracked; a finger's channels while it is down.</summary>
+    private bool RawInUse(in SourceKey exact)
+    {
+        if (exact.IsTouch && exact.Device >= 0) return Raw.Read(SourceKey.ForTouch(TouchChannel.Pressed, exact.Device)) != Vector4.Zero;
+        return ReadRaw(exact, null) != Vector4.Zero || Raw.IsTracked(exact);
     }
 
     private bool HasNoChannelMask(ContextEntry entry)
-        => entry.Ignored.Count == 0 && (entry.Rank == 0 || (_consumedBy.Count == 0 && _limitedConsumption.Count == 0));
-
-    private bool AllChannelsHidden(CompiledBinding binding)
-    {
-        foreach (var key in binding.Keys)
-            if (!ChannelHidden(binding.Entry, Raw.PhysicalOf(key))) return false;
-        return true;
-    }
+        => entry.Ignored.Count == 0 && (entry.Rank == 0 || _consumedBy.Count == 0);
 
     /// <summary>
-    /// Whether a channel is hidden from a context: consumed by a higher-priority context or ignored
-    /// until released. A consumption on "any device" hides the channel on every device; a consumption
-    /// on one device (or finger) hides only that one — so for an any-device channel only an any-device
-    /// consumption hides it entirely.
+    /// Whether a channel is hidden from a context: claimed by a higher-priority context or ignored until released. Claims
+    /// are exact (one device or finger each), so for an any-device channel only an any-device ignore hides it entirely.
     /// </summary>
     private bool ChannelHidden(ContextEntry entry, in SourceKey key)
     {
@@ -695,23 +740,24 @@ internal partial class InputPlayer : IChannelMask
     }
 
     /// <summary>
-    /// The rank of a higher-priority context that consumes a channel from this one, or −1. A consumption by a
-    /// mapping limited to some controllers (<see cref="ActionBinding.Controllers"/>) counts only on an exact pad or
-    /// XR controller of those kinds: it never hides the channel from "any device" as a whole, so the other
-    /// controllers still reach lower contexts.
+    /// The rank of a higher-priority context that claims a channel from this one now, or −1. A binding limited to some
+    /// controllers (<see cref="ActionBinding.Controllers"/>) reads only those, so it claims only their channels.
     /// </summary>
     private int ConsumingRank(ContextEntry entry, in SourceKey key)
     {
         if (entry.Rank == 0) return -1;
-        if (_consumedBy.TryGetValue(key, out var rank) && rank < entry.Rank) return rank;
-        if (key.Device == SourceKey.AnyDevice) return -1;
-        var wildcard = key with { Device = SourceKey.AnyDevice };
-        if (_consumedBy.TryGetValue(wildcard, out rank) && rank < entry.Rank) return rank;
-        for (int i = 0; i < _limitedConsumption.Count; i++)
+        return _consumedBy.TryGetValue(key, out var claim) && claim.Rank < entry.Rank ? claim.Rank : -1;
+    }
+
+    /// <summary>As <see cref="ConsumingRank"/> for a binding's channel: on any device, the first device claimed above.</summary>
+    private int ClaimingRank(ContextEntry entry, in SourceKey key)
+    {
+        if (key.Device != SourceKey.AnyDevice || !key.IsPerDevice) return ConsumingRank(entry, Raw.PhysicalOf(key));
+        var devices = Raw.DeviceList(key.Kind);
+        for (int n = 0; n < devices.Count; n++)
         {
-            var limited = _limitedConsumption[i];
-            if (limited.Rank >= entry.Rank || (limited.Key != key && limited.Key != wildcard)) continue;
-            if (ControllerBrands.Allows(limited.Controllers, ControllerFamilyOf(key))) return limited.Rank;
+            int rank = ConsumingRank(entry, Raw.PhysicalOf(key with { Device = devices[n] }));
+            if (rank >= 0) return rank;
         }
         return -1;
     }
@@ -720,9 +766,6 @@ internal partial class InputPlayer : IChannelMask
     private static bool IsControllerKey(in SourceKey key) => key.IsJoypad || IsXRKey(key);
 
     private ControllerFamily ControllerFamilyOf(in SourceKey key) => key.IsJoypad ? PadFamily(key.Device) : XRFamily(key.Device);
-
-    /// <summary>A channel consumed by a mapping limited to some controllers.</summary>
-    private readonly record struct LimitedConsumption(SourceKey Key, int Rank, ControllerFamilies Controllers);
 
     /// <summary>
     /// Runs a modifier chain on a numeric value, in order, skipping the modifiers that do not support the action's kind

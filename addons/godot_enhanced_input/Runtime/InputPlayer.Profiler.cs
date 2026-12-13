@@ -225,7 +225,7 @@ internal partial class InputPlayer
             var keys = compiled.Keys;
             for (int i = 0; i < keys.Length; i++)
             {
-                int rank = ConsumingRank(entry, Raw.PhysicalOf(keys[i]));
+                int rank = ClaimingRank(entry, keys[i]);
                 if (rank >= 0)
                 {
                     trace.Status = BindingTraceStatus.Consumed;

@@ -789,6 +789,96 @@ public partial class InputSource : Resource
     }
 
     /// <summary>
+    /// Adds to <paramref name="into"/> what a consuming binding reading this source claims from the contexts below it, as
+    /// a flat program evaluated by <see cref="ClaimShape.CollectInUse"/>: worked out when the plan is compiled (as the
+    /// channels a binding reads are), so a claim never walks the source's parts while input is evaluated. What is in use:
+    /// <list type="bullet">
+    /// <item>A plain input (a key, a button, a half of an axis, scrolling, motion, a sensor, a gesture, a device control,
+    /// an InputMap action, a virtual control): while it reads non-zero (or is a tracked pose).</item>
+    /// <item>A stick: both of its axes on a pad while it is off centre there.</item>
+    /// <item>A touch input: its channel of a finger while that finger is down; a contact takes all of the finger's
+    /// channels. A pen sample: all of its channels while any reads non-zero.</item>
+    /// <item>Key axes and composites of parts (axes, any-of, poses, rays): each part that is in use, on its own, so two
+    /// opposing keys held together are both in use whatever their sum.</item>
+    /// <item>A key with modifiers (Ctrl + S): all of its parts while every one of them is in use, none otherwise.</item>
+    /// </list>
+    /// An input on any device or finger is claimed on each device or finger that gives it input, on its own.
+    /// </summary>
+    internal void CompileInUse(List<ClaimNode> into) => CompileInUse(into, 0);
+
+    private void CompileInUse(List<ClaimNode> into, int depth)
+    {
+        switch (_kind)
+        {
+            case SourceKind.None:
+                into.Add(new ClaimNode(ClaimOp.Nothing, default, default, 0, 1));
+                return;
+            case SourceKind.Composite:
+            {
+                if (depth >= MaxCompositeDepth || Parts.Count == 0)
+                {
+                    into.Add(new ClaimNode(ClaimOp.Nothing, default, default, 0, 1));
+                    return;
+                }
+                int at = into.Count;
+                into.Add(default);
+                foreach (var part in Parts)
+                {
+                    if (part != null) part.CompileInUse(into, depth + 1);
+                    else into.Add(new ClaimNode(ClaimOp.Nothing, default, default, 0, 1));
+                }
+                into[at] = new ClaimNode(CompositeMode == CompositeMode.WithModifiers ? ClaimOp.AllOf : ClaimOp.AnyOf, default, default, 0, into.Count - at);
+                return;
+            }
+            case SourceKind.KeyAxis1D or SourceKind.KeyAxis2D:
+            {
+                int at = into.Count;
+                into.Add(default);
+                into.Add(ClaimNode.Channel(SourceKey.ForKey(PositiveKey, KeyMatch)));
+                into.Add(ClaimNode.Channel(SourceKey.ForKey(NegativeKey, KeyMatch)));
+                if (_kind == SourceKind.KeyAxis2D)
+                {
+                    into.Add(ClaimNode.Channel(SourceKey.ForKey(UpKey, KeyMatch)));
+                    into.Add(ClaimNode.Channel(SourceKey.ForKey(DownKey, KeyMatch)));
+                }
+                into[at] = new ClaimNode(ClaimOp.AnyOf, default, default, 0, into.Count - at);
+                return;
+            }
+            case SourceKind.JoyAxis:
+                into.Add(new ClaimNode(ClaimOp.AxisHalf, SourceKey.ForJoyAxis(EffectiveJoyAxis, Device), default, (int)AxisRange, 1));
+                return;
+            case SourceKind.JoyStick:
+            {
+                var (x, y) = StickAxes(JoyStick);
+                into.Add(new ClaimNode(ClaimOp.Stick, SourceKey.ForJoyAxis(x, Device), SourceKey.ForJoyAxis(y, Device), 0, 1));
+                return;
+            }
+            case SourceKind.Touch:
+                into.Add(new ClaimNode(ClaimOp.Finger, default, default, TouchIndex, 1, TouchChannel));
+                return;
+            default:
+            {
+                // One channel (or a pen sample's channels, together).
+                var keys = new List<SourceKey>(4);
+                CollectKeys(keys, depth);
+                if (keys.Count == 0)
+                {
+                    into.Add(new ClaimNode(ClaimOp.Nothing, default, default, 0, 1));
+                    return;
+                }
+                if (keys.Count == 1)
+                {
+                    into.Add(ClaimNode.Channel(keys[0]));
+                    return;
+                }
+                into.Add(new ClaimNode(ClaimOp.Sample, default, default, 0, keys.Count + 1));
+                foreach (var key in keys) into.Add(ClaimNode.Channel(key));
+                return;
+            }
+        }
+    }
+
+    /// <summary>
     /// Builds a source from a press event, or returns null when the event is not a press this can
     /// bind: a key (matched as <paramref name="keyMatch"/>), a mouse button or wheel notch, a joypad
     /// button, or a joypad axis pushed at least <paramref name="axisThreshold"/> (as the half axis in
@@ -1190,5 +1280,167 @@ public partial class InputSource : Resource
         // No parts, nothing saved (as when the empty list was the default), and no list made to find out.
         if (name == nameof(Parts) && (_parts?.Count ?? 0) == 0)
             property["usage"] = property["usage"].AsInt64() & ~(long)PropertyUsageFlags.Storage;
+    }
+}
+
+/// <summary>What a node of a claim program (<see cref="InputSource.CompileInUse"/>) tests.</summary>
+internal enum ClaimOp : byte
+{
+    /// <summary>Claims nothing.</summary>
+    Nothing,
+    /// <summary>One channel, while it reads non-zero or is tracked (on any device: each device, on its own).</summary>
+    Channel,
+    /// <summary>The half of a joypad axis the source reads (<see cref="ClaimNode.Arg"/>: its <see cref="JoyAxisRange"/>).</summary>
+    AxisHalf,
+    /// <summary>Both axes of a stick (<see cref="ClaimNode.Key"/>, <see cref="ClaimNode.Key2"/>) on a pad while it is off centre.</summary>
+    Stick,
+    /// <summary>A touch channel (<see cref="ClaimNode.Touch"/>) of a finger while it is down (<see cref="ClaimNode.Arg"/>: the finger, or any).</summary>
+    Finger,
+    /// <summary>The channels that follow, all of them while any reads non-zero (a pen sample).</summary>
+    Sample,
+    /// <summary>The parts that follow, all of them while every one is in use (a key with modifiers).</summary>
+    AllOf,
+    /// <summary>The parts that follow, each that is in use.</summary>
+    AnyOf,
+}
+
+/// <summary>A node of a claim program, in prefix order; <see cref="Size"/> counts it and the nodes of its parts.</summary>
+internal readonly record struct ClaimNode(ClaimOp Op, SourceKey Key, SourceKey Key2, int Arg, int Size, TouchChannel Touch = default)
+{
+    public static ClaimNode Channel(in SourceKey key) => new(ClaimOp.Channel, key, default, 0, 1);
+}
+
+/// <summary>Evaluates claim programs (<see cref="InputSource.CompileInUse"/>) against the input, without allocating.</summary>
+internal static class ClaimShape
+{
+    /// <summary>
+    /// Adds the exact channels the program finds in use now, as <paramref name="reader"/> sees them (through the reading
+    /// binding's mask), and returns whether there is any.
+    /// </summary>
+    public static bool CollectInUse(ClaimNode[] nodes, ISourceReader reader, List<SourceKey> into)
+        => nodes.Length != 0 && InUse(nodes, 0, reader, into);
+
+    private static bool InUse(ClaimNode[] nodes, int at, ISourceReader reader, List<SourceKey> into)
+    {
+        var node = nodes[at];
+        switch (node.Op)
+        {
+            case ClaimOp.Channel:
+                return ChannelInUse(reader, node.Key, into);
+            case ClaimOp.AxisHalf:
+            {
+                if (node.Key.Device != SourceKey.AnyDevice) return AxisHalfInUse(reader, node.Key, (JoyAxisRange)node.Arg, into);
+                bool any = false;
+                var pads = reader.DevicesWith(RawKind.JoyAxis);
+                for (int n = 0; n < pads.Count; n++)
+                    if (AxisHalfInUse(reader, node.Key with { Device = pads[n] }, (JoyAxisRange)node.Arg, into)) any = true;
+                return any;
+            }
+            case ClaimOp.Stick:
+            {
+                if (node.Key.Device != SourceKey.AnyDevice) return StickInUse(reader, node.Key, node.Key2, into);
+                bool any = false;
+                var pads = reader.DevicesWith(RawKind.JoyAxis);
+                for (int n = 0; n < pads.Count; n++)
+                    if (StickInUse(reader, node.Key with { Device = pads[n] }, node.Key2 with { Device = pads[n] }, into)) any = true;
+                return any;
+            }
+            case ClaimOp.Finger:
+            {
+                if (node.Arg >= 0) return FingerInUse(reader, node.Touch, node.Arg, into);
+                bool any = false;
+                var fingers = reader.DevicesWith(RawKind.TouchPressed);
+                for (int n = 0; n < fingers.Count; n++)
+                    if (FingerInUse(reader, node.Touch, fingers[n], into)) any = true;
+                return any;
+            }
+            case ClaimOp.Sample:
+            {
+                int end = at + node.Size;
+                bool any = false;
+                for (int i = at + 1; i < end && !any; i++) any = reader.Read(nodes[i].Key) != Vector4.Zero;
+                if (any)
+                    for (int i = at + 1; i < end; i++) into.Add(nodes[i].Key);
+                return any;
+            }
+            case ClaimOp.AllOf:
+            {
+                int start = into.Count, end = at + node.Size;
+                for (int i = at + 1; i < end; i += nodes[i].Size)
+                {
+                    if (InUse(nodes, i, reader, into)) continue;
+                    into.RemoveRange(start, into.Count - start);
+                    return false;
+                }
+                return end > at + 1;
+            }
+            case ClaimOp.AnyOf:
+            {
+                int end = at + node.Size;
+                bool any = false;
+                for (int i = at + 1; i < end; i += nodes[i].Size)
+                    if (InUse(nodes, i, reader, into)) any = true;
+                return any;
+            }
+            default:
+                return false;
+        }
+    }
+
+    // A channel in use: on any device, each device that gives it input.
+    private static bool ChannelInUse(ISourceReader reader, in SourceKey key, List<SourceKey> into)
+    {
+        if (key.Device != SourceKey.AnyDevice || !key.IsPerDevice) return ExactInUse(reader, key, into);
+        bool any = false;
+        var devices = reader.DevicesWith(key.Kind);
+        for (int n = 0; n < devices.Count; n++)
+            if (ExactInUse(reader, key with { Device = devices[n] }, into)) any = true;
+        return any;
+    }
+
+    private static bool ExactInUse(ISourceReader reader, in SourceKey key, List<SourceKey> into)
+    {
+        if (reader.Read(key) == Vector4.Zero && !reader.IsTracked(key)) return false;
+        into.Add(key);
+        return true;
+    }
+
+    // The half of the axis this source reads, on one pad: the other half is not its input.
+    private static bool AxisHalfInUse(ISourceReader reader, in SourceKey axis, JoyAxisRange range, List<SourceKey> into)
+    {
+        float v = reader.Read(axis).X;
+        bool inUse = range switch
+        {
+            JoyAxisRange.Positive => v > 0f,
+            JoyAxisRange.Negative => v < 0f,
+            _ => v != 0f,
+        };
+        if (inUse) into.Add(axis);
+        return inUse;
+    }
+
+    private static bool StickInUse(ISourceReader reader, in SourceKey x, in SourceKey y, List<SourceKey> into)
+    {
+        if (reader.Read(x) == Vector4.Zero && reader.Read(y) == Vector4.Zero) return false;
+        into.Add(x);
+        into.Add(y);
+        return true;
+    }
+
+    // A finger's channels are in use while it is down; a contact takes all of them.
+    private static bool FingerInUse(ISourceReader reader, TouchChannel channel, int finger, List<SourceKey> into)
+    {
+        if (reader.Read(SourceKey.ForTouch(TouchChannel.Pressed, finger)) == Vector4.Zero) return false;
+        if (channel != TouchChannel.Contact)
+        {
+            into.Add(SourceKey.ForTouch(channel, finger));
+            return true;
+        }
+        into.Add(SourceKey.ForTouch(TouchChannel.Pressed, finger));
+        into.Add(SourceKey.ForTouch(TouchChannel.Position, finger));
+        into.Add(SourceKey.ForTouch(TouchChannel.Drag, finger));
+        into.Add(SourceKey.ForTouch(TouchChannel.Pressure, finger));
+        into.Add(SourceKey.ForTouch(TouchChannel.Velocity, finger));
+        return true;
     }
 }
