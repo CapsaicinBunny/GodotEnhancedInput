@@ -244,6 +244,11 @@ public sealed class InputProfile
         try { root = JsonNode.Parse(text ?? string.Empty); }
         catch (JsonException e) { warnings?.Add($"not JSON: {e.Message}"); return null; }
 
+        if (root is JsonObject repeated && !HasUniqueKeys(repeated))
+        {
+            warnings?.Add("not an input profile (a key is repeated)");
+            return null;
+        }
         if (root is not JsonObject obj || !JsonIO.TryWholeNumber(obj["format"], out var format))
         {
             warnings?.Add("not an input profile (no format number)");
@@ -265,6 +270,11 @@ public sealed class InputProfile
         {
             foreach (var entry in entries)
             {
+                if (entry is JsonObject repeatedEntry && !HasUniqueKeys(repeatedEntry))
+                {
+                    warnings?.Add("skipped an entry that repeats a key");
+                    continue;
+                }
                 if (entry is not JsonObject item || item["id"] is not JsonValue idValue || !idValue.TryGetValue<string>(out var id) || string.IsNullOrEmpty(id))
                 {
                     warnings?.Add("skipped an entry without an id");
@@ -280,16 +290,31 @@ public sealed class InputProfile
             }
         }
 
-        if (obj["settings"] is JsonObject stored)
+        if (obj["settings"] is JsonObject repeatedSettings && !HasUniqueKeys(repeatedSettings))
+            warnings?.Add("skipped the settings: a setting is repeated");
+        else if (obj["settings"] is JsonObject stored)
         {
             foreach (var pair in stored)
             {
-                if (pair.Value is JsonValue value && value.TryGetValue<double>(out var number)) profile._settings[pair.Key] = number;
+                // A number too large for a double reads as infinity, which JSON cannot hold: the profile could not be saved.
+                if (pair.Value is JsonValue value && value.TryGetValue<double>(out var number))
+                {
+                    if (double.IsFinite(number)) profile._settings[pair.Key] = number;
+                    else warnings?.Add($"skipped setting '{pair.Key}': out of range");
+                }
                 else if (pair.Value is JsonValue flag && flag.TryGetValue<bool>(out var yes)) profile._settings[pair.Key] = yes ? 1 : 0;
                 else warnings?.Add($"skipped setting '{pair.Key}': not a number");
             }
         }
         return profile;
+    }
+
+    // An object read from text is built when first read: one that repeats a key throws then (ArgumentException), not
+    // when the text is parsed. A hand-edited file is damaged, not a crash.
+    private static bool HasUniqueKeys(JsonObject json)
+    {
+        try { _ = json.Count; return true; }
+        catch (ArgumentException) { return false; }
     }
 
     /// <summary>Writes the profile to a file (folders are created). <c>user://</c> paths work. A blank path (empty or only white space) or one without a file name is <see cref="Error.InvalidParameter"/>.</summary>
