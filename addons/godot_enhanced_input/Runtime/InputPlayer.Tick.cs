@@ -342,6 +342,7 @@ internal partial class InputPlayer
     private void CompilePlan()
     {
         _planDirty = false;
+        _unboundBuffers.Clear();   // the context changes take effect: what they left unbound stays forgotten
         InvalidatePrompts();   // also edits to active contexts and layouts, which are seen only here
         _replacedReason = _layoutSwitched ? InputEndReason.LayoutChanged : InputEndReason.BindingChanged;
         _layoutSwitched = false;

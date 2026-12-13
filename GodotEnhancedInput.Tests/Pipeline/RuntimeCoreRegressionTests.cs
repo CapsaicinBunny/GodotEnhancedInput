@@ -109,4 +109,50 @@ public class RuntimeCoreRegressionTests
         rig.Tick();
         rig.Player.WasCompleted(jump).Should().BeTrue();
     }
+
+    [Fact]
+    public void SwitchingToAContextThatBindsTheActionToo_KeepsItsBufferedPress()
+    {
+        var jump = Make.Action("Jump");
+        var walk = Make.Context("Walk", Make.Bind(jump, Key.Space, new PressedTrigger()));
+        var swim = Make.Context("Swim", Make.Bind(jump, Key.Space, new PressedTrigger()));
+        using var rig = new Rig().Add(walk);
+
+        // One change, Walk out and Swim in: Jump is bound at every step, so its press stays buffered.
+        rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
+        rig.Player.ForceSwitchContext(walk, swim);
+        rig.Tick();
+        rig.Player.TryConsumeBufferedTrigger(jump, 1.0).Should().BeTrue("Jump is bound in Swim, which came in with the same change");
+
+        // Restarting a context still cuts its actions off, as removing it does.
+        rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
+        rig.Player.ForceSwitchContext(swim, swim);
+        rig.Tick();
+        rig.Player.TryConsumeBufferedTrigger(jump, 1.0).Should().BeFalse("a restart cuts the context's actions off");
+
+        // A removal that takes effect before the other context comes in leaves the action unbound for a tick.
+        rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
+        rig.Player.ForceRemoveContext(swim);
+        rig.Tick();
+        rig.Player.AddContext(walk);
+        rig.Tick();
+        rig.Player.TryConsumeBufferedTrigger(jump, 1.0).Should().BeFalse("nothing bound Jump for a tick");
+    }
+
+    [Fact]
+    public void AUserSwitchingItsHold_ToAContextThatBindsTheActionToo_KeepsItsBufferedPress()
+    {
+        var jump = Make.Action("Jump");
+        var walk = Make.Context("Walk", Make.Bind(jump, Key.Space, new PressedTrigger()));
+        var swim = Make.Context("Swim", Make.Bind(jump, Key.Space, new PressedTrigger()));
+        using var rig = new UserRig();
+        var hold = rig.User.PushContext(walk);
+        rig.User.Feed(Rig.KeyEvent(Key.Space, true));
+        rig.Tick();
+        rig.User.Feed(Rig.KeyEvent(Key.Space, false));
+        rig.Tick();
+        rig.User.SwitchContext(hold, swim);
+        rig.Tick();
+        rig.User.TryConsumeBufferedTrigger(jump, 1.0).Should().BeTrue();
+    }
 }
