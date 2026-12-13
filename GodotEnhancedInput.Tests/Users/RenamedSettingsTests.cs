@@ -4,7 +4,8 @@ namespace GodotEnhancedInput.Tests.Users;
 
 /// <summary>
 /// Names that 1.0.0-alpha.6 changed still load: a configuration's "Modes" and "DefaultMode", a branch modifier's
-/// "InputMode", and a recording whose cut was written as "ModeChanged".
+/// "InputMode". A recording whose cut was written as "ModeChanged" is ReplayGuaranteeTests.EveryEntryWithAReason_ReadsTheOldName
+/// (every entry kind with a reason) and ARecordedSchemeCut_UnderItsOldName_ReplaysAsControlSchemeChanged (tick by tick).
 /// </summary>
 [Collection("Godot")]
 public sealed class RenamedSettingsTests
@@ -26,14 +27,5 @@ public sealed class RenamedSettingsTests
         var branch = new BranchModifier();
         branch.Set("InputMode", "pad");
         Assert.Equal("pad", branch.ControlScheme);
-    }
-
-    [Fact]
-    public void ARecording_WithTheOldReasonName_ReadsAsControlSchemeChanged()
-    {
-        string json = $$"""{"format":{{InputRecording.FormatVersion}},"ticks":[{"dt":0.016,"in":[{"t":"clear","why":"ModeChanged"}]}]}""";
-        var recording = InputRecording.FromJson(json);
-        Assert.NotNull(recording);
-        Assert.Equal(InputEndReason.ControlSchemeChanged, Assert.Single(recording.Ticks[0].Inputs).Reason);
     }
 }

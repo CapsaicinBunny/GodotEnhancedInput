@@ -8,11 +8,11 @@ namespace GodotEnhancedInput.Tests.Pipeline;
 /// <summary>
 /// REC-1, REC-2: the replay guarantee of docs/recording-and-tools.md, checked tick by tick through the user API. A
 /// recording "plays back so the same action values, phases and events happen on the same ticks"; the recorded time
-/// step replaces the one the user is ticked with; live input (events, injections, backend devices, live cut-offs) is
-/// ignored meanwhile; context and control-scheme changes are the game's to make again. Each scenario runs live while
-/// recording, then replays into a fresh user on a fresh host (and after saving and loading the file), and compares a
-/// full fingerprint of every action after every tick: phase, previous phase, raw value, events, counts, held times,
-/// end reason and event log, plus the tick's delta and input time.
+/// step replaces the one the user is ticked with; live input (events, injections, virtual controls, backend devices,
+/// live cut-offs) is ignored meanwhile; context and control-scheme changes are the game's to make again. Each scenario
+/// runs live while recording, then replays into a fresh user on a fresh host (and after saving and loading the file),
+/// and compares a full fingerprint of every action after every tick: phase, previous phase, raw value, events, counts,
+/// held times, end reason and event log, plus the tick's delta and input time.
 /// </summary>
 [Collection("Godot")]
 public sealed class ReplayGuaranteeTests
@@ -32,6 +32,7 @@ public sealed class ReplayGuaranteeTests
         public readonly EnhancedInputAction Confirm = Make.Action("replay_g_confirm");
         public readonly EnhancedInputAction Grouped = Make.Action("replay_g_grouped");
         public readonly EnhancedInputAction KeyboardOnly = Make.Action("replay_g_keyboard_only");
+        public readonly EnhancedInputAction Stick = Make.Action("replay_g_stick", ActionValueKind.Axis2D);
         public readonly EnhancedInputMappingContext Ground;
         public readonly EnhancedInputMappingContext Menu;
         public readonly InputControlScheme Keyboard = InputControlScheme.Create("replay keyboard", DeviceKinds.KeyboardMouse, new[] { "kbm" }, DeviceKinds.KeyboardMouse);
@@ -47,6 +48,7 @@ public sealed class ReplayGuaranteeTests
                 Make.Bind(Steer, InputSource.ForJoyAxis(JoyAxis.LeftX)),
                 Make.Bind(Fire, InputSource.ForJoyButton(JoyButton.A)),
                 Make.Bind(Pedal, InputSource.ForDeviceControl(DeviceType, "pedal")),
+                Make.Bind(Stick, InputSource.ForVirtual("replay_touch_move")),
                 // In a context, so the replaying user knows it by id (see SurfacesSuspectedBugTests for one in none).
                 Make.Bind(Throttle, InputSource.ForVirtual("replay_unused")));
             Ground.Add(Grouped, InputSource.ForKey(Key.G)).InGroups("kbm");
@@ -56,7 +58,7 @@ public sealed class ReplayGuaranteeTests
             Menu.BlockLowerPriority = true;
         }
 
-        public EnhancedInputAction[] All => new[] { Jump, Charge, Tap, Move, Steer, Fire, Throttle, Pedal, Confirm, Grouped, KeyboardOnly };
+        public EnhancedInputAction[] All => new[] { Jump, Charge, Tap, Move, Steer, Fire, Throttle, Pedal, Confirm, Grouped, KeyboardOnly, Stick };
 
         public void Prepare(InputUser user)
         {
@@ -128,6 +130,7 @@ public sealed class ReplayGuaranteeTests
             user.Feed(Rig.KeyEvent(Key.D, true));   // live input: ignored
             user.Feed(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true, Device = 0 });
             user.Inject(game.Throttle, 0.25f);
+            user.SetVirtualControl("replay_touch_move", Vector2.One);
             live?.Invoke(user, i);
             user.Host.Tick(tickDt);
             prints.Add(Fingerprint(user, game));
@@ -172,8 +175,8 @@ public sealed class ReplayGuaranteeTests
         steps.Add(new(0.05, u => KeyTo(u, Godot.Key.Q, false)));
         steps.Add(new(1 / 60.0, u => { Axis(0.8f)(u); Pad(JoyButton.A, true)(u); u.Inject(game.Throttle, 0.6f); }));
         steps.Add(new(1 / 60.0, u => { Axis(-0.3f)(u); u.Inject(game.Throttle, 0.6f); }));
-        steps.Add(new(1 / 60.0, u => { Axis(0f)(u); Pad(JoyButton.A, false)(u); KeyTo(u, Godot.Key.W, false); }));
-        steps.Add(new(0.0, u => KeyTo(u, Godot.Key.D, false)));   // a zero-length tick
+        steps.Add(new(1 / 60.0, u => { Axis(0f)(u); Pad(JoyButton.A, false)(u); KeyTo(u, Godot.Key.W, false); u.SetVirtualControl("replay_touch_move", new Vector2(0.5f, -0.25f)); }));
+        steps.Add(new(0.0, u => { KeyTo(u, Godot.Key.D, false); u.SetVirtualControl("replay_touch_move", Vector2.Zero); }));   // a zero-length tick
         steps.Add(new(1 / 60.0));
         return steps;
     }
@@ -198,7 +201,16 @@ public sealed class ReplayGuaranteeTests
         foreach (double tickDt in new[] { Rig.Dt, 0.5, 0.0 })
         {
             (host, user) = Fresh(game);
-            try { ShouldMatch(Replay(user, game, steps, recording, tickDt), live, $"host ticked with {tickDt}"); }
+            try
+            {
+                int finished = 0;
+                user.Recording.ReplayFinished += () => finished++;
+                ShouldMatch(Replay(user, game, steps, recording, tickDt), live, $"host ticked with {tickDt}");
+                finished.Should().Be(1, "ReplayFinished is raised once, when the last recorded tick has played");
+                KeyTo(user, Key.Space, true);
+                host.Tick(Rig.Dt);
+                user.IsTriggered(game.Jump).Should().BeTrue("live input counts again after the replay");
+            }
             finally { host.Free(); }
         }
 
