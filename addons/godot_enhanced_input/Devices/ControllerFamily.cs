@@ -112,7 +112,7 @@ public static class ControllerDetection
 
     // The family of a connected joypad whose facts were already read.
     internal static ControllerFamily Detect(int device, in JoypadFacts facts)
-        => device < 0 ? ControllerFamily.Unknown : Detect(Input.GetJoyName(device) + " " + facts.RawName, facts.Vendor, facts.Product);
+        => device < 0 ? ControllerFamily.Unknown : Detect(facts.Name + " " + facts.RawName, facts.Vendor, facts.Product);
 
     /// <summary>The family from a name and USB ids (ids win when known).</summary>
     public static ControllerFamily Detect(string name, int vendor = 0, int product = 0)

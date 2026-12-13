@@ -115,4 +115,32 @@ public sealed class DogfoodRegressionTests
             host.Free();
         }
     }
+
+    [Fact]
+    public void APadOnlyTheGameReported_GivesPromptsAndDetection_WithoutAskingGodotAboutIt()
+    {
+        var host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
+        var log = new EngineErrorLog();
+        Root.AddChild(host);
+        OS.AddLogger(log);
+        try
+        {
+            host.NotifyJoypadConnection(6, true, "dogfood-fake-pad-6", "fake", "Fake Pad 6");
+            Input.GetConnectedJoypads().Should().NotContain(6, "Godot was never told about the pad");
+            var user = host.CreateUser(InputRoute.ForDevices(DeviceFilter.AnyJoypad));
+            user.Feed(new InputEventJoypadButton { Device = 6, ButtonIndex = JoyButton.A, Pressed = true });
+            host.Tick(Rig.Dt);
+
+            _ = user.Prompts.JoypadStyle;
+            _ = ControllerDetection.Detect(6);
+            ControllerDetection.ReadIds(6).Should().Be((0, 0));
+            log.Entries.Select(e => e.Message).Should().BeEmpty("Godot raises an error when asked about a pad it does not list");
+        }
+        finally
+        {
+            OS.RemoveLogger(log);
+            Root.RemoveChild(host);
+            host.Free();
+        }
+    }
 }

@@ -156,7 +156,9 @@ internal partial class InputPlayer
     private static string OrientationIdentity(int device, EnhancedInput system)
     {
         if (device < 0) return "handheld";
-        return system?.GetJoypadDevice(device)?.Id ?? $"{Input.GetJoyGuid(device)}|{Input.GetJoyName(device)}";
+        if (system?.GetJoypadDevice(device)?.Id is { } id) return id;
+        // A pad Godot does not list (one only the game reported) has no GUID or name to ask for.
+        return JoypadFacts.IsConnected(device) ? $"{Input.GetJoyGuid(device)}|{Input.GetJoyName(device)}" : $"joypad {device}";
     }
 
     /// <summary>Forgets a device's fused orientation and ends its input as tracking lost.</summary>

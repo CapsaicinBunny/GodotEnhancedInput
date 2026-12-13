@@ -24,13 +24,20 @@ internal readonly struct JoypadFacts
     internal static bool IsConnected(int device)
         => device >= 0 && Input.GetConnectedJoypads().Contains(device);
 
-    /// <summary>The pad's facts; a negative index reads nothing and has none.</summary>
+    /// <summary>The driver's display name (<c>Input.GetJoyName</c>), or an empty string.</summary>
+    internal string Name { get; init; }
+
+    /// <summary>
+    /// The pad's facts. A pad Godot does not list (a negative index, or one only the game reported) has none: asking
+    /// Godot about it raises an engine error.
+    /// </summary>
     internal static JoypadFacts Read(int device)
     {
-        if (device < 0) return new JoypadFacts { Serial = string.Empty, RawName = string.Empty };
+        if (!IsConnected(device)) return new JoypadFacts { Serial = string.Empty, RawName = string.Empty, Name = string.Empty };
         using var info = Input.GetJoyInfo(device);
         return new JoypadFacts
         {
+            Name = Input.GetJoyName(device),
             Serial = info.TryGetValue("serial_number", out var serial) ? serial.AsString() : string.Empty,
             RawName = info.TryGetValue("raw_name", out var raw) ? raw.AsString() : string.Empty,
             Vendor = info.TryGetValue("vendor_id", out var vendor) ? ToInt(vendor) : 0,
