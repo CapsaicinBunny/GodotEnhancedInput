@@ -268,6 +268,72 @@ public static class TraceShrinker
         return current;
     }
 
+    /// <summary>
+    /// For a world trace (<see cref="InputTrace.World"/>): shrinks the operations as <see cref="Shrink"/> does, then the
+    /// world itself: each binding, then each action no binding, stage or operation needs any more, then each context
+    /// left empty, as long as the same failure remains. The report's initial configuration is then the minimal one too.
+    /// </summary>
+    public static InputTrace ShrinkWorld(InputTrace trace, Func<InputTrace, PropertyFailure> check, PropertyFailure failure, int maxRuns = 2000)
+    {
+        int runs = 0;
+        bool Fails(InputTrace candidate)
+        {
+            runs++;
+            try { return failure.Matches(check(candidate)); }
+            catch { return false; }
+        }
+
+        var current = Shrink(trace, check, failure, maxRuns / 2);
+        if (current.World == null) return current;
+        bool shrunk = !ReferenceEquals(current, trace);
+
+        InputTrace With(Action<WorldSpec> edit)
+        {
+            var candidate = current.Where((_, _) => true);
+            edit(candidate.World);
+            return candidate;
+        }
+
+        // Bindings, one at a time.
+        for (int c = 0; c < current.World.Contexts.Count && runs < maxRuns; c++)
+            for (int b = current.World.Contexts[c].Bindings.Count - 1; b >= 0 && runs < maxRuns; b--)
+            {
+                int ci = c, bi = b;
+                var candidate = With(w => w.Contexts[ci].Bindings.RemoveAt(bi));
+                if (Fails(candidate)) { current = candidate; shrunk = true; }
+            }
+        // Actions nothing refers to any more.
+        for (int a = current.World.Actions.Count - 1; a >= 0 && runs < maxRuns; a--)
+        {
+            string name = current.World.Actions[a].Name;
+            bool used = current.World.Bindings().Any(x => x.Binding.Action == name
+                    || (x.Binding.Conditions ?? new()).Concat(x.Binding.Triggers ?? new()).Any(st => st.Action == name))
+                || current.World.Actions.Any(o => (o.Triggers ?? new()).Any(st => st.Action == name))
+                || current.Ops.Any(o => o.Name == name || o.Then?.Name == name);
+            if (used) continue;
+            int ai = a;
+            var candidate = With(w => w.Actions.RemoveAt(ai));
+            if (Fails(candidate)) { current = candidate; shrunk = true; }
+        }
+        // Empty contexts.
+        for (int c = current.World.Contexts.Count - 1; c >= 0 && runs < maxRuns; c--)
+        {
+            if (current.World.Contexts[c].Bindings.Count > 0) continue;
+            string name = current.World.Contexts[c].Name;
+            if (current.Ops.Any(o => o.Name == name || o.Then?.Name == name)) continue;
+            int ci = c;
+            var candidate = With(w =>
+            {
+                w.Contexts.RemoveAt(ci);
+                foreach (var u in w.Users) u.Startup.RemoveAll(r => r.Context == name);
+            });
+            if (Fails(candidate)) { current = candidate; shrunk = true; }
+        }
+        if (shrunk && !current.Note.StartsWith("shrunk", StringComparison.Ordinal))
+            current.Note = $"shrunk ({failure.Property}); {trace.Note}";
+        return shrunk ? current : trace;
+    }
+
     private static InputTrace WithoutRange(InputTrace trace, int from, int to)
     {
         var retained = trace.Where((_, i) => i < from || i >= to);
