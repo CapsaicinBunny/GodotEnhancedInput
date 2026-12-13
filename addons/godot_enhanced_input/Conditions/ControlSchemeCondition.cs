@@ -4,7 +4,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// True while the player's control scheme is a given one — "keyboard and mouse", "gamepad" — that is, while that
-/// <see cref="InputControlScheme"/> is active (a configuration's control schemes become the player's modes).
+/// <see cref="InputControlScheme"/> is the active one.
 /// </summary>
 [Tool]
 [BuiltInStage]
