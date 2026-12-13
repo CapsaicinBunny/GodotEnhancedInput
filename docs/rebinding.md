@@ -305,8 +305,8 @@ part (`Slots[i].Name`: "−X (left)") and where the source keeps it (`Stored`).
 
 Each player can keep several profiles — "default", "left-handed", "couch" — in
 `user.Profiles.Folder` (`user://input/<ProfileId>/`). A name cannot be blank or hold a folder separator or colon,
-so `SaveAs`, `LoadNamed` and `Delete` stay in that folder; to read or write a file elsewhere, use `Load`, `Save` or
-`Export` with a path:
+so `SaveAs`, `LoadNamed` and `Delete` stay in that folder; to read or write a file elsewhere, use `Load` or `Save`
+with a path:
 
 # [C#](#tab/csharp)
 

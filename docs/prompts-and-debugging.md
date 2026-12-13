@@ -176,8 +176,8 @@ For a concrete glyph lookup, `InputGlyphs.GetGlyphPaths` with the bottom face bu
   sign. `GetFlairs()` lists the ones that ship (`flairs/flair_…`); `RenderStrip(…, flair: path)` draws one over
   the last glyph (in the dark tone its grey parts invert and its colours stay; it is never tinted), and
   `ActionBinding.PromptFlair` gives a binding one, which `RenderStrip(binding, …)` draws.
-- `GetFamilies()`, `GetGlyphsIn(family)`, `FamilyOf(style)`, `PathOf(name)`, `NameOf(path)` and
-  `GlyphExists(path)` browse the pack; `LoadGlyph(path)` loads the imported texture.
+- `GetFamilies()`, `GetGlyphsIn(family)`, `FamilyOf(style)` and `GlyphExists(path)` browse the pack (a glyph
+  named `family/name` is the file `InputGlyphs.Folder + "/family/name.svg"`); `LoadGlyph(path)` loads the imported texture.
 - `RenderStrip(paths, height, tone, tint)` draws several side by side, as they are (`GlyphTone.Light`), with
   their grey parts inverted for light backgrounds (`Dark`: coloured artwork keeps its colours) or multiplied by
   a colour (`Tinted`). An SVG is drawn straight from its file where the file is there (the editor), else from
