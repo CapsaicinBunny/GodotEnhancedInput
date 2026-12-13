@@ -1,0 +1,22 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/InputModifier.cs" id="1"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/AccelerationModifier.cs" id="2"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/BranchCase.cs" id="3"]
+
+[sub_resource type="Resource" id="Resource_wp3jh"]
+script = ExtResource("2")
+RampTime = 0.5
+RampDelay = 0.15
+EdgeThreshold = 0.9
+MaxGain = 4.0
+Exponent = 1.0
+Acceleration = 0.001
+Mode = 0
+Field = 1
+Enabled = true
+
+[resource]
+script = ExtResource("3")
+Modifiers = Array[ExtResource("1")]([SubResource("Resource_wp3jh")])
+Option = "fx_option"

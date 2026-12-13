@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Diagnostics/AxisHistoryPlot.cs" id="1"]
+
+[node name="" type="Control" unique_id=1491112587]
+custom_minimum_size = Vector2(280, 150)
+clip_contents = true
+layout_mode = 3
+anchors_preset = 0
+tooltip_text = "Hover: values at that moment in every graph. Ctrl + wheel: zoom time. Drag: pan back (freezes). Double-click: back to live."
+mouse_filter = 1
+script = ExtResource("1")
+OffsetColor = Color(0.2, 0.4, 0.6, 0.8)
+CorrectedColor = Color(0.2, 0.4, 0.6, 0.8)
+RawColor = Color(0.2, 0.4, 0.6, 0.8)
+PlateColor = Color(0.2, 0.4, 0.6, 0.8)
+GridColor = Color(0.2, 0.4, 0.6, 0.8)
+TextColor = Color(0.2, 0.4, 0.6, 0.8)
+ExpandRange = true
+ShowValues = false
+ShowStats = false
+Unit = "fx_unit"
+Title = "fx_title"
+AutoRange = true
+RangeMax = 1.25
+RangeMin = -0.75
+HistorySeconds = 0.25
+WindowSeconds = 5.25

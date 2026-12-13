@@ -1,0 +1,10 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/AntiDeadzoneModifier.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+Minimum = 0.45
+Shape = 1
+Field = 3
+Enabled = false

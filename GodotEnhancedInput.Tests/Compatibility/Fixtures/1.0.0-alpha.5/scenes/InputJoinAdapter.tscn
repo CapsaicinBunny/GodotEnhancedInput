@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Runtime/InputJoinAdapter.cs" id="1"]
+
+[node name="" type="Node" unique_id=758852607]
+script = ExtResource("1")
+ConsumeJoinPress = false
+MaxUsers = 7
+JoinMode = 1

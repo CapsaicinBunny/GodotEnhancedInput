@@ -1,0 +1,75 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Sequences/ActionEvent.cs" id="1"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputEnumOption.cs" id="2"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputAction.cs" id="3"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/BranchCase.cs" id="4"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/InputModifier.cs" id="5"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/AccelerationModifier.cs" id="6"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/BranchModifier.cs" id="7"]
+
+[sub_resource type="Resource" id="Resource_ho61f"]
+script = ExtResource("3")
+IntegerMaximum = 10
+IntegerMinimum = 0
+ClampInteger = false
+IntegerRounding = 0
+InvalidOption = 0
+DefaultOptionId = ""
+Selection = 0
+Options = Array[ExtResource("2")]([])
+IntentionalIssues = PackedStringArray()
+Description = ""
+Events = Array[ExtResource("1")]([])
+TriggerWhenPaused = false
+ConsumeInput = true
+Ownership = 0
+Accumulation = 0
+ValueKind = 0
+Evaluation = 0
+KeepBufferedWhenCanceled = false
+MirrorToInputMap = ""
+DisplayName = ""
+FormerIds = PackedStringArray()
+Id = ""
+Name = ""
+
+[sub_resource type="Resource" id="Resource_kmlya"]
+script = ExtResource("6")
+RampTime = 0.5
+RampDelay = 0.15
+EdgeThreshold = 0.9
+MaxGain = 4.0
+Exponent = 1.0
+Acceleration = 0.001
+Mode = 0
+Field = 1
+Enabled = true
+
+[sub_resource type="Resource" id="Resource_5ypls"]
+script = ExtResource("6")
+RampTime = 0.5
+RampDelay = 0.15
+EdgeThreshold = 0.9
+MaxGain = 4.0
+Exponent = 1.0
+Acceleration = 0.001
+Mode = 0
+Field = 1
+Enabled = true
+
+[resource]
+script = ExtResource("7")
+Else = Array[ExtResource("5")]([SubResource("Resource_kmlya")])
+Cases = Array[ExtResource("4")]([])
+Then = Array[ExtResource("5")]([SubResource("Resource_5ypls")])
+Weight = 0.75
+WeightFrom = 2
+Mix = 1
+InputMode = "fx_inputmode"
+Setting = "fx_setting"
+Option = "fx_option"
+Action = SubResource("Resource_ho61f")
+Condition = 5
+Field = 3
+Enabled = false

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Triggers/DwellTrigger.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+Repeat = true
+DwellSeconds = 1.05
+Radius = 0.29
+Field = 3
+ReleaseThreshold = 0.25
+ActuationThreshold = 0.75
+Enabled = false

@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "name": "fixture",
+  "overrides": [
+    {
+      "id": "act_crouch",
+      "source": {
+        "kind": "None"
+      }
+    },
+    {
+      "id": "act_fire",
+      "source": {
+        "kind": "MouseButton",
+        "mouseButton": "Right"
+      }
+    },
+    {
+      "id": "act_jump",
+      "source": {
+        "kind": "Key",
+        "key": "J",
+        "keyMatch": "Physical"
+      }
+    }
+  ],
+  "settings": {
+    "invert_y": 1,
+    "look_sensitivity": 1.75
+  }
+}

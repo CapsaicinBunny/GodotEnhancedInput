@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Sequences/SequenceLink.cs" id="1"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Sequences/SequenceNode.cs" id="2"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Sequences/InputSequence.cs" id="3"]
+
+[resource]
+script = ExtResource("3")
+RestartWithLatePress = true
+ToleranceSeconds = 0.25
+StrictOrder = true
+ValueLinks = Array[ExtResource("1")]([])
+Links = Array[ExtResource("1")]([])
+Nodes = Array[ExtResource("2")]([])

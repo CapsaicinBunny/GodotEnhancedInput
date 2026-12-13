@@ -1,0 +1,43 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputAction.cs" id="1"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Sequences/ActionEvent.cs" id="2"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputEnumOption.cs" id="3"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputSource.cs" id="4"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Sequences/ChordNode.cs" id="5"]
+
+[sub_resource type="Resource" id="Resource_hpjfp"]
+script = ExtResource("1")
+IntegerMaximum = 10
+IntegerMinimum = 0
+ClampInteger = false
+IntegerRounding = 0
+InvalidOption = 0
+DefaultOptionId = ""
+Selection = 0
+Options = Array[ExtResource("3")]([])
+IntentionalIssues = PackedStringArray()
+Description = ""
+Events = Array[ExtResource("2")]([])
+TriggerWhenPaused = false
+ConsumeInput = true
+Ownership = 0
+Accumulation = 0
+ValueKind = 0
+Evaluation = 0
+KeepBufferedWhenCanceled = false
+MirrorToInputMap = ""
+DisplayName = ""
+FormerIds = PackedStringArray()
+Id = ""
+Name = ""
+
+[resource]
+script = ExtResource("5")
+WindowSeconds = 0.35
+Actions = Array[ExtResource("1")]([SubResource("Resource_hpjfp")])
+Inputs = Array[ExtResource("4")]([])
+MaxSeconds = 0.25
+MinSeconds = 0.25
+GraphPosition = Vector2(1.5, -2)
+Id = 3

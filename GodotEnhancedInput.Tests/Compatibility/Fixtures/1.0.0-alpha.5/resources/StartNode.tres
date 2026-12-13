@@ -1,0 +1,10 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Sequences/StartNode.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+MaxSeconds = 0.25
+MinSeconds = 0.25
+GraphPosition = Vector2(1.5, -2)
+Id = 3

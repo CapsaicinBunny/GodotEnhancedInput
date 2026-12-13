@@ -1,0 +1,138 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Runtime/InputUIAdapter.cs" id="1"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/ActionBinding.cs" id="2"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputMappingContext.cs" id="3"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Sequences/ActionEvent.cs" id="4"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputEnumOption.cs" id="5"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputAction.cs" id="6"]
+
+[sub_resource type="Resource" id="Resource_u0qh7"]
+script = ExtResource("3")
+IntentionalIssues = PackedStringArray()
+Description = ""
+BlockLowerPriority = false
+Bindings = Array[ExtResource("2")]([])
+DefaultPriority = 0
+FormerIds = PackedStringArray()
+Id = ""
+Name = ""
+
+[sub_resource type="Resource" id="Resource_4uq6j"]
+script = ExtResource("6")
+IntegerMaximum = 10
+IntegerMinimum = 0
+ClampInteger = false
+IntegerRounding = 0
+InvalidOption = 0
+DefaultOptionId = ""
+Selection = 0
+Options = Array[ExtResource("5")]([])
+IntentionalIssues = PackedStringArray()
+Description = ""
+Events = Array[ExtResource("4")]([])
+TriggerWhenPaused = false
+ConsumeInput = true
+Ownership = 0
+Accumulation = 0
+ValueKind = 0
+Evaluation = 0
+KeepBufferedWhenCanceled = false
+MirrorToInputMap = ""
+DisplayName = ""
+FormerIds = PackedStringArray()
+Id = ""
+Name = ""
+
+[sub_resource type="Resource" id="Resource_4gbnr"]
+script = ExtResource("6")
+IntegerMaximum = 10
+IntegerMinimum = 0
+ClampInteger = false
+IntegerRounding = 0
+InvalidOption = 0
+DefaultOptionId = ""
+Selection = 0
+Options = Array[ExtResource("5")]([])
+IntentionalIssues = PackedStringArray()
+Description = ""
+Events = Array[ExtResource("4")]([])
+TriggerWhenPaused = false
+ConsumeInput = true
+Ownership = 0
+Accumulation = 0
+ValueKind = 0
+Evaluation = 0
+KeepBufferedWhenCanceled = false
+MirrorToInputMap = ""
+DisplayName = ""
+FormerIds = PackedStringArray()
+Id = ""
+Name = ""
+
+[sub_resource type="Resource" id="Resource_4d58f"]
+script = ExtResource("6")
+IntegerMaximum = 10
+IntegerMinimum = 0
+ClampInteger = false
+IntegerRounding = 0
+InvalidOption = 0
+DefaultOptionId = ""
+Selection = 0
+Options = Array[ExtResource("5")]([])
+IntentionalIssues = PackedStringArray()
+Description = ""
+Events = Array[ExtResource("4")]([])
+TriggerWhenPaused = false
+ConsumeInput = true
+Ownership = 0
+Accumulation = 0
+ValueKind = 0
+Evaluation = 0
+KeepBufferedWhenCanceled = false
+MirrorToInputMap = ""
+DisplayName = ""
+FormerIds = PackedStringArray()
+Id = ""
+Name = ""
+
+[sub_resource type="Resource" id="Resource_a0bif"]
+script = ExtResource("6")
+IntegerMaximum = 10
+IntegerMinimum = 0
+ClampInteger = false
+IntegerRounding = 0
+InvalidOption = 0
+DefaultOptionId = ""
+Selection = 0
+Options = Array[ExtResource("5")]([])
+IntentionalIssues = PackedStringArray()
+Description = ""
+Events = Array[ExtResource("4")]([])
+TriggerWhenPaused = false
+ConsumeInput = true
+Ownership = 0
+Accumulation = 0
+ValueKind = 0
+Evaluation = 0
+KeepBufferedWhenCanceled = false
+MirrorToInputMap = ""
+DisplayName = ""
+FormerIds = PackedStringArray()
+Id = ""
+Name = ""
+
+[node name="" type="Node" unique_id=61960181]
+script = ExtResource("1")
+Active = false
+UserNode = NodePath("")
+GrabGuiFocus = false
+RememberFocus = false
+FocusRootPath = NodePath("")
+ContextPriority = 103
+Context = SubResource("Resource_u0qh7")
+ScrollSpeed = 900.25
+Scroll = SubResource("Resource_4uq6j")
+Cancel = SubResource("Resource_4gbnr")
+Submit = SubResource("Resource_4d58f")
+Navigate = SubResource("Resource_a0bif")

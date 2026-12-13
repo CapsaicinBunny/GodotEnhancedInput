@@ -1,0 +1,8 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Conditions/InputCondition.cs" id="1"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Conditions/AllOfCondition.cs" id="2"]
+
+[resource]
+script = ExtResource("2")
+Conditions = Array[ExtResource("1")]([])

@@ -1,0 +1,9 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Touch/TouchLayout.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+Opacity = 0.75
+Scale = 1.25
+Rects = Dictionary[String, Rect2]({})

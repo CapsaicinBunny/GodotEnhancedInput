@@ -1,0 +1,23 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/DeadzoneModifier.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+FreezeLearning = true
+MaxCenterOffset = 0.45
+StillThreshold = 0.1005
+RestSeconds = 0.75
+Margin = 1.75
+LearnRate = 0.75
+LearnRadius = 0.55
+MaxDeadzone = 0.55
+MinDeadzone = 0.3
+Adaptive = true
+LowerSetting = "fx_lowersetting"
+Upper = 0.75
+Lower = 0.45
+RescaleRadial = false
+Shape = 1
+Field = 3
+Enabled = false

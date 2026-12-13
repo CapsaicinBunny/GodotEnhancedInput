@@ -1,0 +1,10 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/GyroCalibrationModifier.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+LearnRate = 1.25
+StillThreshold = 0.3
+Field = 3
+Enabled = false

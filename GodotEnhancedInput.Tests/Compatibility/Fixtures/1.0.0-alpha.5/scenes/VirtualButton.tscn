@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Touch/VirtualButton.cs" id="1"]
+
+[node name="" type="Control" unique_id=390511574]
+custom_minimum_size = Vector2(72, 72)
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("1")
+PressedColor = Color(0.2, 0.4, 0.6, 0.8)
+IdleColor = Color(0.2, 0.4, 0.6, 0.8)
+Text = "fx_text"
+KeepInSafeArea = false
+Visibility = 0
+AcceptMouse = false
+ControlName = "fx_controlname"
+UserNode = NodePath("")

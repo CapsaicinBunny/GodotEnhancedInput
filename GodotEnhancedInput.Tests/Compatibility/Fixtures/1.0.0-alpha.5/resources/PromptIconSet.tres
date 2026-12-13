@@ -1,0 +1,7 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Prompts/PromptIconSet.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+Icons = Dictionary[String, Texture2D]({})

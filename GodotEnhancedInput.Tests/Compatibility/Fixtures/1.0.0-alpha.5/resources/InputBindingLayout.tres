@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="InputBindingLayout" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/ActionLayoutOverride.cs" id="1"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Sequences/ActionEvent.cs" id="2"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/InputModifier.cs" id="3"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Triggers/InputTrigger.cs" id="4"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/ContextLayoutOverride.cs" id="5"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/ActionBinding.cs" id="6"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/BindingLayoutOverride.cs" id="7"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputBindingLayout.cs" id="8"]
+
+[sub_resource type="Resource" id="Resource_6kip5"]
+script = ExtResource("1")
+Accumulation = 0
+Events = Array[ExtResource("2")]([])
+Triggers = Array[ExtResource("4")]([])
+Modifiers = Array[ExtResource("3")]([])
+Fields = 0
+ActionId = ""
+
+[sub_resource type="Resource" id="Resource_07662"]
+script = ExtResource("5")
+Added = Array[ExtResource("6")]([])
+Bindings = Array[ExtResource("7")]([])
+ContextId = ""
+
+[sub_resource type="Resource" id="Resource_2g37i"]
+script = ExtResource("8")
+Actions = Array[ExtResource("1")]([])
+Overrides = Array[ExtResource("5")]([])
+Description = ""
+DisplayName = ""
+Id = ""
+
+[resource]
+script = ExtResource("8")
+Actions = Array[ExtResource("1")]([SubResource("Resource_6kip5")])
+Overrides = Array[ExtResource("5")]([SubResource("Resource_07662")])
+Parent = SubResource("Resource_2g37i")
+Description = "fx_description"
+DisplayName = "fx_displayname"
+Id = "fx_id"
