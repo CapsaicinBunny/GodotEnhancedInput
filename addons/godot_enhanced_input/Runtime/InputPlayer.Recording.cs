@@ -198,7 +198,7 @@ internal partial class InputPlayer
         if (_recording != null)
             PendingRecordingInputs.Add(new RecordedInput
             {
-                Kind = RecordedInputKind.Pose, Name = deviceType + "/" + poseName, Device = device,
+                Kind = RecordedInputKind.Pose, Name = RecordedName(deviceType, poseName), Device = device,
                 Value = V4(pose.Position), Lane1 = ActionValue.FromQuaternion(pose.Rotation == default ? Quaternion.Identity : pose.Rotation),
                 Lane2 = V4(pose.LinearVelocity), Lane3 = V4(pose.AngularVelocity), Flags = (int)pose.Tracking, Sequence = sequence, Stamp = Raw.Clock(),
             });
@@ -288,7 +288,7 @@ internal partial class InputPlayer
         if (_recording != null)
             PendingRecordingInputs.Add(new RecordedInput
             {
-                Kind = RecordedInputKind.Skeleton, Name = deviceType + "/" + name, Device = device, Payload = skeleton, Sequence = sequence, Stamp = Raw.Clock(),
+                Kind = RecordedInputKind.Skeleton, Name = RecordedName(deviceType, name), Device = device, Payload = skeleton, Sequence = sequence, Stamp = Raw.Clock(),
             });
         ApplySkeleton(deviceType, device, name, skeleton, sequence);
     }
@@ -311,7 +311,7 @@ internal partial class InputPlayer
         if (_recording != null)
             PendingRecordingInputs.Add(new RecordedInput
             {
-                Kind = RecordedInputKind.Custom, Name = deviceType + "/" + control, Device = device, Value = sample.Raw, Lane1 = sample.Lane1,
+                Kind = RecordedInputKind.Custom, Name = RecordedName(deviceType, control), Device = device, Value = sample.Raw, Lane1 = sample.Lane1,
                 Lane2 = sample.Lane2, Lane3 = sample.Lane3, Flags = (int)sample.Flags, Payload = sample.Payload, Sequence = sequence, Stamp = Raw.Clock(),
             });
         ApplyCustom(deviceType, device, control, sample, sequence);
@@ -441,6 +441,32 @@ internal partial class InputPlayer
         return delta;
     }
 
+    // A backend's commit (pose, skeleton, custom value) is recorded under "<device type>/<control>".
+    [IgnoreMember]
+    private static string RecordedName(string deviceType, string control) => deviceType + "/" + control;
+
+    [IgnoreMember]
+    private static bool SplitRecordedName(string recorded, out string deviceType, out string control)
+    {
+        int slash = recorded.IndexOf('/');
+        if (slash <= 0)
+        {
+            deviceType = control = null;
+            return false;
+        }
+        deviceType = recorded.Substring(0, slash);
+        control = recorded.Substring(slash + 1);
+        return true;
+    }
+
+    // A replayed commit keeps its recorded sequence (commits after it number on from there); one recorded without gets the next.
+    [IgnoreMember]
+    private uint ReplayedSequence(uint recorded)
+    {
+        if (recorded > _poseSequence) _poseSequence = recorded;
+        return recorded != 0 ? recorded : ++_poseSequence;
+    }
+
     [IgnoreMember]
     private void EndTickRecording()
     {
@@ -474,26 +500,21 @@ internal partial class InputPlayer
             }
             case RecordedInputKind.Pose:
             {
-                int slash = input.Name.IndexOf('/');
-                if (slash <= 0) break;
+                if (!SplitRecordedName(input.Name, out string type, out string poseName)) break;
                 var pose = new InputPose
                 {
                     Position = new Vector3(input.Value.X, input.Value.Y, input.Value.Z), Rotation = ActionValue.ToQuaternion(input.Lane1),
                     LinearVelocity = new Vector3(input.Lane2.X, input.Lane2.Y, input.Lane2.Z), AngularVelocity = new Vector3(input.Lane3.X, input.Lane3.Y, input.Lane3.Z),
                     Tracking = (TrackingFlags)input.Flags,
                 };
-                if (input.Sequence > _poseSequence) _poseSequence = input.Sequence;
-                ApplyPose(input.Name.Substring(0, slash), input.Device, input.Name.Substring(slash + 1), pose, input.Sequence != 0 ? input.Sequence : ++_poseSequence);
+                ApplyPose(type, input.Device, poseName, pose, ReplayedSequence(input.Sequence));
                 break;
             }
             case RecordedInputKind.Skeleton:
             case RecordedInputKind.Custom:
             {
-                int slash = input.Name.IndexOf('/');
-                if (slash <= 0) break;
-                if (input.Sequence > _poseSequence) _poseSequence = input.Sequence;
-                uint sequence = input.Sequence != 0 ? input.Sequence : ++_poseSequence;
-                string type = input.Name.Substring(0, slash), name = input.Name.Substring(slash + 1);
+                if (!SplitRecordedName(input.Name, out string type, out string name)) break;
+                uint sequence = ReplayedSequence(input.Sequence);
                 if (input.Kind == RecordedInputKind.Skeleton) ApplySkeleton(type, input.Device, name, input.Payload as InputSkeleton, sequence);
                 else ApplyCustom(type, input.Device, name, new ActionValue(ActionValueKind.Custom, input.Value, input.Lane1, input.Lane2, input.Lane3,
                     (ActionValueFlags)input.Flags, ContactPhase.None, default, input.Payload), sequence);
