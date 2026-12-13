@@ -133,9 +133,23 @@ jobs:
             target_dir="$RUNNER_TEMP/gei-target"
             git worktree add --detach "$target_dir" "$target_sha"
             # Measure with this workflow's latency fixture and warm-up, as every stored measurement since was.
+            pipeline="$target_dir/GodotEnhancedInput.Tests/Pipeline"
             for fixture in ArchitectureBaselineTests.cs LatencyTests.cs; do
-              cp "GodotEnhancedInput.Tests/Pipeline/$fixture" "$target_dir/GodotEnhancedInput.Tests/Pipeline/$fixture"
+              cp "GodotEnhancedInput.Tests/Pipeline/$fixture" "$pipeline/$fixture"
             done
+            # The fixtures hash names this workflow's measurement code, taken before the renames below, so an older
+            # revision measured here stays comparable with the current code.
+            echo "FIXTURES_HASH=$(cat "$pipeline/ArchitectureBaselineTests.cs" "$pipeline/LatencyTests.cs" "$pipeline/PerformanceTests.cs" | git hash-object --stdin)" >> "$GITHUB_ENV"
+            # Members the fixtures call that were renamed since a release ("current older" per line, same behaviour):
+            # a revision without the current name gets the name it had, so the copied fixtures still build there.
+            while read -r current older; do
+              if ! grep -rqw -- "$current" "$target_dir/addons/godot_enhanced_input"; then
+                echo "The measured revision has $older, not $current: renaming it in the copied fixtures."
+                perl -pi -e "s/\\b\Q$current\E\\b/$older/g" "$pipeline/ArchitectureBaselineTests.cs" "$pipeline/LatencyTests.cs"
+              fi
+            done <<'RENAMES'
+          ForceRemoveContext RemoveContext
+          RENAMES
           else
             target_sha=$(git rev-parse HEAD)
             target_dir="$GITHUB_WORKSPACE"
@@ -256,7 +270,7 @@ jobs:
             echo "configuration=Debug-Optimize"
             echo "engine=$(sed -nE 's/.*Include="2dog.engine" Version="([^"]+)".*/\1/p' "$TARGET_DIR/$TEST_PROJECT" | sed -n 1p)"
             # Changes to the measurement code make timings incomparable; the report flags a different hash.
-            echo "fixtures=$(cat "$pipeline/ArchitectureBaselineTests.cs" "$pipeline/LatencyTests.cs" "$pipeline/PerformanceTests.cs" | git hash-object --stdin)"
+            echo "fixtures=${FIXTURES_HASH:-$(cat "$pipeline/ArchitectureBaselineTests.cs" "$pipeline/LatencyTests.cs" "$pipeline/PerformanceTests.cs" | git hash-object --stdin)}"
             cat "$raw/machine.txt"
           } > "$raw/measured.txt"
           cat "$raw/measured.txt"
