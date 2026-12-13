@@ -11,7 +11,7 @@ public sealed class InputExtensionsTests
     {
         var config = new ConfigFile();
         Assert.Equal(Error.Ok, config.Load("res://addons/godot_enhanced_input/plugin.cfg"));
-        Assert.Equal(config.GetValue("plugin", "version").AsString(), InputExtensions.PluginVersion);
+        Assert.Equal(InputExtensions.PluginVersion, config.GetValue("plugin", "version").AsString());
     }
 
     [Theory]
@@ -50,7 +50,7 @@ public sealed class InputExtensionsTests
             Assert.Contains(InputExtensions.PluginVersion, reason);
             var needsBase = new InputExtensionInfo("com.example.addon", "1.0.0") { Dependencies = new Dictionary<string, string> { ["com.example.base"] = ">=1.1.0" } };
             Assert.Equal(ExtensionRegistration.MissingDependency, InputExtensions.Register(needsBase));
-            Assert.Empty(InputExtensions.Registered.Where(e => e.Id.StartsWith("com.example.", System.StringComparison.Ordinal)));
+            Assert.DoesNotContain(InputExtensions.Registered, e => e.Id.StartsWith("com.example.", System.StringComparison.Ordinal));
 
             Assert.Equal(ExtensionRegistration.Registered, InputExtensions.Register(new InputExtensionInfo("com.example.base", "1.0.0")));
             Assert.Equal(ExtensionRegistration.MissingDependency, InputExtensions.Register(needsBase));   // 1.0.0 is below the range
