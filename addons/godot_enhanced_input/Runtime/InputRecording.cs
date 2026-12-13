@@ -276,7 +276,7 @@ public sealed class InputRecording
             foreach (var t in ticks)
             {
                 if (t is not JsonObject tickNode) continue;
-                var tick = new RecordedTick { Delta = (double?)tickNode["dt"] ?? 0.0 };
+                var tick = new RecordedTick { Delta = JsonIO.FiniteDouble(tickNode["dt"]) ?? 0.0 };
                 if (tickNode["in"] is JsonArray inputs)
                     foreach (var i in inputs)
                     {
@@ -331,7 +331,7 @@ public sealed class InputRecording
     private static RecordedInput ReadInput(JsonObject node)
     {
         var input = ReadInputCore(node);
-        if (input != null) input.At = Math.Clamp((double?)node["at"] ?? 0.0, 0.0, 1.0);
+        if (input != null) input.At = Math.Clamp(JsonIO.FiniteDouble(node["at"]) ?? 0.0, 0.0, 1.0);
         return input;
     }
 
@@ -613,7 +613,7 @@ public sealed class InputRecording
                 var b = new InputEventMouseButton
                 {
                     ButtonIndex = (MouseButton)(JsonIO.Long(n["button"]) ?? 0), Pressed = down, DoubleClick = (bool?)n["double"] ?? false,
-                    Position = ToV2(n["pos"]), Factor = (float?)n["factor"] ?? 1f, ButtonMask = (MouseButtonMask)(JsonIO.Long(n["mask"]) ?? 0),
+                    Position = ToV2(n["pos"]), Factor = JsonIO.FiniteFloat(n["factor"]) ?? 1f, ButtonMask = (MouseButtonMask)(JsonIO.Long(n["mask"]) ?? 0),
                     Canceled = (bool?)n["canceled"] ?? false,
                 };
                 ReadMods(n, b);
@@ -622,7 +622,7 @@ public sealed class InputRecording
             case "mouse_motion":
                 var m = new InputEventMouseMotion
                 {
-                    Position = ToV2(n["pos"]), Relative = ToV2(n["rel"]), Velocity = ToV2(n["vel"]), Pressure = (float?)n["pressure"] ?? 0f,
+                    Position = ToV2(n["pos"]), Relative = ToV2(n["rel"]), Velocity = ToV2(n["vel"]), Pressure = JsonIO.FiniteFloat(n["pressure"]) ?? 0f,
                     ScreenRelative = ToV2(n["screenRel"]),
                     Tilt = ToV2(n["tilt"]), PenInverted = (bool?)n["eraser"] ?? false, ButtonMask = (MouseButtonMask)(JsonIO.Long(n["mask"]) ?? 0),
                 };
@@ -633,7 +633,7 @@ public sealed class InputRecording
                 e = new InputEventJoypadButton { ButtonIndex = (JoyButton)(JsonIO.Long(n["button"]) ?? 0), Pressed = down };
                 break;
             case "pad_axis":
-                e = new InputEventJoypadMotion { Axis = (JoyAxis)(JsonIO.Long(n["axis"]) ?? 0), AxisValue = (float?)n["value"] ?? 0f };
+                e = new InputEventJoypadMotion { Axis = (JoyAxis)(JsonIO.Long(n["axis"]) ?? 0), AxisValue = JsonIO.FiniteFloat(n["value"]) ?? 0f };
                 break;
             case "touch":
                 e = new InputEventScreenTouch
@@ -645,17 +645,17 @@ public sealed class InputRecording
                 e = new InputEventScreenDrag
                 {
                     Index = JsonIO.Int(n["finger"]) ?? 0, Position = ToV2(n["pos"]), Relative = ToV2(n["rel"]), Velocity = ToV2(n["vel"]),
-                    Pressure = (float?)n["pressure"] ?? 0f, Tilt = ToV2(n["tilt"]), PenInverted = (bool?)n["eraser"] ?? false,
+                    Pressure = JsonIO.FiniteFloat(n["pressure"]) ?? 0f, Tilt = ToV2(n["tilt"]), PenInverted = (bool?)n["eraser"] ?? false,
                 };
                 break;
             case "magnify":
-                e = new InputEventMagnifyGesture { Position = ToV2(n["pos"]), Factor = (float?)n["factor"] ?? 1f };
+                e = new InputEventMagnifyGesture { Position = ToV2(n["pos"]), Factor = JsonIO.FiniteFloat(n["factor"]) ?? 1f };
                 break;
             case "pan":
                 e = new InputEventPanGesture { Position = ToV2(n["pos"]), Delta = ToV2(n["delta"]) };
                 break;
             case "action":
-                e = new InputEventAction { Action = (string)n["action"] ?? string.Empty, Pressed = down, Strength = (float?)n["strength"] ?? 1f };
+                e = new InputEventAction { Action = (string)n["action"] ?? string.Empty, Pressed = down, Strength = JsonIO.FiniteFloat(n["strength"]) ?? 1f };
                 break;
             default:
                 return null;
