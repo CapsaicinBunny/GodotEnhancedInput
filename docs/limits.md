@@ -26,7 +26,7 @@ limit is missing from the table below, or when the table states a different valu
 | `RuleCondition.MaxNesting` | 8 | How often a rule condition may be inside its own evaluation (a rule that reads an action whose trigger asks the rule again). Deeper evaluates to false. |
 | `TextFiles.MaxReadBytes` | 268,435,456 | The largest saved file read (256 MiB): profiles, recordings, settings and every other saved format are read whole, so a larger file is refused (`Error.OutOfMemory`, with a warning) rather than read into memory. |
 | `ExtensionFaults.RecentCapacity` | 32 | Extension faults `ExtensionFaults.Recent` keeps. The oldest are dropped. |
-| `InputCapture.GapHistory` | 2,048 | Arrival gaps an input capture keeps for its gap statistics (`Gaps`, `GapCount`). The oldest are dropped. |
+| `CaptureChannel.GapHistory` | 2,048 | Arrival gaps an input capture keeps for its gap statistics (`Gaps`, `GapCount`). The oldest are dropped. |
 | `EnhancedInputAction.IntegerLimit` | 16,777,216 | The largest magnitude an integer action holds exactly (2^24). Values beyond it saturate there. |
 | `EnhancedInput.MaxFramesPerMessage` | 120 | Profiled frames the editor debugger receives per message. Older frames are dropped and counted. |
 | `InputGlyphs.MaxCachedStrips` | 2048 | Cached prompt glyph strips. When full the cache starts over. |

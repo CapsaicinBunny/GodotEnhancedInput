@@ -244,11 +244,9 @@ public class WorkloadLimitsTests
         for (int i = 1; i < depth; i++)
         {
             var inner = new BranchModifier();
-            branch.Then.Add(inner);
-            branch.Else.Add(inner);
+            branch.Else.Add(inner);   // no condition holds, so each branch runs its Else
             branch = inner;
         }
-        branch.Then.Add(new NegateModifier());
         branch.Else.Add(new NegateModifier());
         var binding = Make.Bind(steer, Key.D);
         binding.Modifiers.Add(outer);
