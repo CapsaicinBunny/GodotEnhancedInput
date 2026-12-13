@@ -312,11 +312,7 @@ public static class InputGlyphs
             var glyph = prompt.LayoutGlyph;
             var paths = glyph == null ? GetGlyphPaths(prompt.Source, prompt.Style, prompt.Controllers, outline)
                 : new List<string> { HasFile(glyph) ? glyph.ResourcePath : EmbeddedPath(glyph) };
-            if (paths.Count == 0) return null;
-            var flair = FlairPathOf(binding) ?? (binding.PromptFlair != null ? EmbeddedPath(binding.PromptFlair) : null);
-            return binding.HasPromptTint
-                ? RenderStrip(paths, height, GlyphTone.Tinted, new Color(binding.PromptTint, 1f), flair: flair)
-                : RenderStrip(paths, height, tone, tint, flair: flair);
+            return paths.Count == 0 ? null : RenderAsMapping(binding, paths, height, tone, tint);
         }
         bool rebound = !ReferenceEquals(prompt.Source, binding.Source);
         return RenderMapping(binding, prompt.Controllers, rebound ? prompt.Source : null, prompt.Style, height, tone, tint, outline);
@@ -331,7 +327,13 @@ public static class InputGlyphs
         if (reboundTo != null) paths = GetGlyphPaths(reboundTo, style, outline);
         else if (binding.PromptGlyphFor(FamilyOf(binding.Source, style)) is { } own && !HasFile(own)) paths = new List<string> { EmbeddedPath(own) };
         else paths = GlyphPathsIn(binding, style, outline);
-        if (paths.Count == 0) return null;
+        return paths.Count == 0 ? null : RenderAsMapping(binding, paths, height, tone, tint);
+    }
+
+    // Glyph files as one strip with a mapping's flair (its file, else the embedded one), tinted with its own tint when it
+    // has one, else in the tone and tint asked for.
+    private static ImageTexture RenderAsMapping(ActionBinding binding, List<string> paths, int height, GlyphTone tone, Color tint)
+    {
         var flair = FlairPathOf(binding) ?? (binding.PromptFlair != null ? EmbeddedPath(binding.PromptFlair) : null);
         return binding.HasPromptTint
             ? RenderStrip(paths, height, GlyphTone.Tinted, new Color(binding.PromptTint, 1f), flair: flair)
