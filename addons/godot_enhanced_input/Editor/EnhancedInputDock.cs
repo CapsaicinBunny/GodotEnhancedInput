@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Linq;
 using Godot;
 
@@ -312,13 +313,6 @@ public partial class EnhancedInputDock : VBoxContainer
         dialog.PopupCentered(size);
     }
 
-    private Button ToolButton(string icon, string tooltip, Action pressed, string text = null)
-    {
-        var button = new Button { Icon = _ui.Icon(icon), TooltipText = tooltip, Flat = true, Text = text ?? string.Empty };
-        button.Pressed += pressed;
-        return button;
-    }
-
     // ------------------------------------------------------------------
     //  Data
     // ------------------------------------------------------------------
@@ -467,9 +461,9 @@ public partial class EnhancedInputDock : VBoxContainer
         _issues.AddRange(LayoutIssues());
         int errors = _issues.Count(i => i.Severity == IssueSeverity.Error && !i.IsIntentional);
         int warnings = _issues.Count(i => i.Severity == IssueSeverity.Warning && !i.IsIntentional);
-        _errorsButton.Text = errors.ToString();
+        _errorsButton.Text = errors.ToString(CultureInfo.CurrentCulture);
         _errorsButton.AddThemeColorOverride("font_color", errors > 0 ? _ui.Error : _ui.Muted);
-        _warningsButton.Text = warnings.ToString();
+        _warningsButton.Text = warnings.ToString(CultureInfo.CurrentCulture);
         _warningsButton.AddThemeColorOverride("font_color", warnings > 0 ? _ui.Warning : _ui.Muted);
         _tabs.SetTabTitle(TabProblems, errors + warnings == 0 ? "Problems" : $"Problems ({errors + warnings})");
         RebuildBindings();

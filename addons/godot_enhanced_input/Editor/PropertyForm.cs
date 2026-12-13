@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using Godot;
@@ -156,7 +157,7 @@ internal static class PropertyForm
                 options.AddItem(Enum.GetName(type, values.GetValue(i)).Capitalize(), i);
                 if (Equals(values.GetValue(i), value)) options.Selected = i;
             }
-            options.ItemSelected += index => Set(context, target, name, Convert.ToInt64(values.GetValue((int)index)));
+            options.ItemSelected += index => Set(context, target, name, Convert.ToInt64(values.GetValue((int)index), CultureInfo.InvariantCulture));
             return options;
         }
         if (type == typeof(int) || type == typeof(float) || type == typeof(double))
@@ -177,7 +178,7 @@ internal static class PropertyForm
                 var suffix = parts.FirstOrDefault(p => p.StartsWith("suffix:", StringComparison.Ordinal));
                 if (suffix != null) spin.TooltipText = $"In {suffix["suffix:".Length..]}";
             }
-            spin.Value = Convert.ToDouble(value);
+            spin.Value = Convert.ToDouble(value, CultureInfo.InvariantCulture);
             spin.ValueChanged += v =>
             {
                 Variant boxed = type == typeof(int) ? (int)Math.Round(v) : type == typeof(float) ? (float)v : v;

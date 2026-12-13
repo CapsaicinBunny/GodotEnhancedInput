@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -275,11 +276,11 @@ public partial class EnhancedInput : Node
     public string DescribeState(bool onlyActive = false)
     {
         var text = new System.Text.StringBuilder();
-        text.AppendLine($"EnhancedInput  tick: {TickMode}  gui: {GuiPolicy}  main host: {IsMainHost}  users: {_world.Open.Count}");
+        text.AppendLine(CultureInfo.CurrentCulture, $"EnhancedInput  tick: {TickMode}  gui: {GuiPolicy}  main host: {IsMainHost}  users: {_world.Open.Count}");
         foreach (var state in _world.Open)
         {
             if (state.Runtime == null) continue;
-            text.AppendLine($"User {state.Name} ({state.Id}, {state.Lifecycle.ToString().ToLowerInvariant()}, route {state.Route})");
+            text.AppendLine(CultureInfo.CurrentCulture, $"User {state.Name} ({state.Id}, {state.Lifecycle.ToString().ToLowerInvariant()}, route {state.Route})");
             text.Append(state.Runtime.DescribeState(onlyActive));
         }
         return text.ToString();

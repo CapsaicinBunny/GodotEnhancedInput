@@ -143,9 +143,9 @@ public sealed class ControlStatistics
         text.Append(CultureInfo.InvariantCulture, $": {Samples} values, {SampleRate:0.#}/s measured");
         if (IsAnalog && Samples > 0)
         {
-            text.Append($", range x {Fmt.Num(Min.X, Fmt.Brief)}…{Fmt.Num(Max.X, Fmt.Brief)}");
-            if (Max.Y > Min.Y || Min.Y != 0f) text.Append($", y {Fmt.Num(Min.Y, Fmt.Brief)}…{Fmt.Num(Max.Y, Fmt.Brief)}");
-            if (RestSamples > 0) text.Append($", rest {Fmt.Num(RestMean.X, Fmt.Brief)}/{Fmt.Num(RestMean.Y, Fmt.Brief)} (drift {Fmt.Num(Drift, Fmt.Brief)}, noise {Fmt.Num(Noise, Fmt.Brief)})");
+            text.Append(CultureInfo.CurrentCulture, $", range x {Fmt.Num(Min.X, Fmt.Brief)}…{Fmt.Num(Max.X, Fmt.Brief)}");
+            if (Max.Y > Min.Y || Min.Y != 0f) text.Append(CultureInfo.CurrentCulture, $", y {Fmt.Num(Min.Y, Fmt.Brief)}…{Fmt.Num(Max.Y, Fmt.Brief)}");
+            if (RestSamples > 0) text.Append(CultureInfo.CurrentCulture, $", rest {Fmt.Num(RestMean.X, Fmt.Brief)}/{Fmt.Num(RestMean.Y, Fmt.Brief)} (drift {Fmt.Num(Drift, Fmt.Brief)}, noise {Fmt.Num(Noise, Fmt.Brief)})");
         }
         return text.ToString();
     }

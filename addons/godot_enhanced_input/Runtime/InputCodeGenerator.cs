@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using Godot;
 
@@ -336,10 +337,10 @@ public static class InputCodeGenerator
             w.Line($"public EnhancedInputAction {name} => {findName}(User, {Literal(action.Id)}, _generated?.{actionNames[action]});");
             w.Line();
             w.Line($"/// <summary>The value of {Doc(action.Name)} for the user (idle once it is closed).</summary>");
-            w.Line($"public {type} {readers[i]}() => {string.Format(read, "User", name)};");
+            w.Line($"public {type} {readers[i]}() => {string.Format(CultureInfo.InvariantCulture, read, "User", name)};");
             w.Line();
             w.Line($"/// <summary>The value of {Doc(action.Name)} as of the latest publication of one of the user's frames.</summary>");
-            w.Line($"public {type} {readers[i]}(InputFrame frame) => {string.Format(read, frame, name)};");
+            w.Line($"public {type} {readers[i]}(InputFrame frame) => {string.Format(CultureInfo.InvariantCulture, read, frame, name)};");
             WriteTryReader(w, type, tryReaders[i], null, "User", name);
             WriteTryReader(w, type, tryReaders[i], "InputFrame", "frame", name, frame);
         }
@@ -357,10 +358,10 @@ public static class InputCodeGenerator
         var (type, read) = ReaderOf(action.ValueKind);
         w.Line();
         w.Line($"/// <summary>The value of {Doc(action.Name)} for a user (idle for a closed one).</summary>");
-        w.Line($"public {type} {reader}(InputUser user) => {string.Format(read, "Required(user)", property)};");
+        w.Line($"public {type} {reader}(InputUser user) => {string.Format(CultureInfo.InvariantCulture, read, "Required(user)", property)};");
         w.Line();
         w.Line($"/// <summary>The value of {Doc(action.Name)} as of the frame's latest publication.</summary>");
-        w.Line($"public {type} {reader}(InputFrame frame) => {string.Format(read, "Required(frame)", property)};");
+        w.Line($"public {type} {reader}(InputFrame frame) => {string.Format(CultureInfo.InvariantCulture, read, "Required(frame)", property)};");
         WriteTryReader(w, type, tryReader, "InputUser", "user", property);
         WriteTryReader(w, type, tryReader, "InputFrame", "frame", property);
     }

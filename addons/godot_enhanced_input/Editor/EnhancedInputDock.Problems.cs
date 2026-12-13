@@ -1,5 +1,6 @@
 #if TOOLS
 using System;
+using System.Globalization;
 using System.Linq;
 using Godot;
 
@@ -113,11 +114,11 @@ public partial class EnhancedInputDock
         _problemFilters[(int)ProblemFilter.Warnings].Text = $"Warnings ({warnings})";
         _problemFilters[(int)ProblemFilter.Info].Text = $"Info ({infos})";
         _problemFilters[(int)ProblemFilter.Intentional].Text = $"Intentional ({intentional})";
-        _errorStat.Text = errors.ToString();
+        _errorStat.Text = errors.ToString(CultureInfo.CurrentCulture);
         _errorStat.AddThemeColorOverride("font_color", errors > 0 ? _ui.Error : _ui.Text);
-        _warningStat.Text = warnings.ToString();
+        _warningStat.Text = warnings.ToString(CultureInfo.CurrentCulture);
         _warningStat.AddThemeColorOverride("font_color", warnings > 0 ? _ui.Warning : _ui.Text);
-        _checkedStat.Text = _contexts.Count.ToString();
+        _checkedStat.Text = _contexts.Count.ToString(CultureInfo.CurrentCulture);
 
         _problems.Clear();
         var root = _problems.CreateItem();

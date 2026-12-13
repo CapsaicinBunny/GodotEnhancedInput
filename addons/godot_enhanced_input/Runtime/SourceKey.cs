@@ -1,3 +1,4 @@
+using System.Globalization;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -182,14 +183,14 @@ public readonly record struct SourceKey(RawKind Kind, long Code, int Device, str
     {
         RawKind.PhysicalKey or RawKind.LogicalKey or RawKind.KeyLabel => KeySide == KeyLocation.Unspecified ? $"{Kind}:{KeyCode}" : $"{Kind}:{KeySide}{KeyCode}",
         RawKind.MouseButton => $"Mouse:{(MouseButton)Code}",
-        RawKind.JoyButton => $"Joy{(Device < 0 ? "*" : Device.ToString())}:{(JoyButton)Code}",
-        RawKind.JoyAxis => $"Joy{(Device < 0 ? "*" : Device.ToString())}:{(JoyAxis)Code}",
+        RawKind.JoyButton => $"Joy{(Device < 0 ? "*" : Device.ToString(CultureInfo.InvariantCulture))}:{(JoyButton)Code}",
+        RawKind.JoyAxis => $"Joy{(Device < 0 ? "*" : Device.ToString(CultureInfo.InvariantCulture))}:{(JoyAxis)Code}",
         RawKind.InputMapAction => $"InputMap:{Name}",
         RawKind.Virtual => $"Virtual:{Name}",
-        RawKind.TouchPressed or RawKind.TouchPosition or RawKind.TouchDrag or RawKind.TouchPressure or RawKind.TouchVelocity => $"{Kind}:{(Device < 0 ? "*" : Device.ToString())}",
-        RawKind.Motion => $"Motion:{(MotionSensor)Code}@{(Device == Handheld ? "handheld" : Device < 0 ? "*" : Device.ToString())}",
-        RawKind.DeviceControl => $"Device{(Device < 0 ? "*" : Device.ToString())}:{Name}",
-        RawKind.JoyTouchpad => $"Joy{(Device < 0 ? "*" : Device.ToString())}:Touchpad{(Code >= 16 ? (Code / 16).ToString() : "")}.{(TouchpadChannel)(Code % 16)}",
+        RawKind.TouchPressed or RawKind.TouchPosition or RawKind.TouchDrag or RawKind.TouchPressure or RawKind.TouchVelocity => $"{Kind}:{(Device < 0 ? "*" : Device.ToString(CultureInfo.InvariantCulture))}",
+        RawKind.Motion => $"Motion:{(MotionSensor)Code}@{(Device == Handheld ? "handheld" : Device < 0 ? "*" : Device.ToString(CultureInfo.InvariantCulture))}",
+        RawKind.DeviceControl => $"Device{(Device < 0 ? "*" : Device.ToString(CultureInfo.InvariantCulture))}:{Name}",
+        RawKind.JoyTouchpad => $"Joy{(Device < 0 ? "*" : Device.ToString(CultureInfo.InvariantCulture))}:Touchpad{(Code >= 16 ? (Code / 16).ToString(CultureInfo.InvariantCulture) : "")}.{(TouchpadChannel)(Code % 16)}",
         _ => Kind.ToString(),
     };
 }

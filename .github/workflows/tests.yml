@@ -33,10 +33,12 @@ permissions:
   contents: read
 
 env:
-  PHASE_IN: CA1305;CA1310;CA2231
+  PHASE_IN: CA2231
   MIN_TESTS: '2600'
   TEST_PROJECT: GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj
   DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: true
 
 jobs:
   test:

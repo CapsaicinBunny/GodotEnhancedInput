@@ -249,45 +249,45 @@ public sealed class DiagnosticsReport
     {
         var text = new StringBuilder();
         text.AppendLine("Godot Enhanced Input — diagnostics report");
-        text.AppendLine($"Created: {Created}");
-        text.AppendLine($"Engine: {Engine}   OS: {OperatingSystem}   Plugin: {PluginVersion}");
-        if (!string.IsNullOrEmpty(Notes)) text.AppendLine($"Notes: {Notes}");
+        text.AppendLine(CultureInfo.CurrentCulture, $"Created: {Created}");
+        text.AppendLine(CultureInfo.CurrentCulture, $"Engine: {Engine}   OS: {OperatingSystem}   Plugin: {PluginVersion}");
+        if (!string.IsNullOrEmpty(Notes)) text.AppendLine(CultureInfo.CurrentCulture, $"Notes: {Notes}");
         text.AppendLine();
-        text.AppendLine($"Devices ({Devices.Count}):");
+        text.AppendLine(CultureInfo.CurrentCulture, $"Devices ({Devices.Count}):");
         foreach (var d in Devices)
         {
-            text.AppendLine($"  {d.DisplayName}  [{d.Kind}, {d.Role}{(d.Connected ? "" : ", disconnected")}]  id {d.Id}");
+            text.AppendLine(CultureInfo.CurrentCulture, $"  {d.DisplayName}  [{d.Kind}, {d.Role}{(d.Connected ? "" : ", disconnected")}]  id {d.Id}");
             if (d.Kind == DeviceKind.Joypad)
             {
                 text.AppendLine(string.Create(CultureInfo.InvariantCulture, $"    name \"{d.Name}\"  index {d.Index}  family {d.Family} ({d.Style} prompts)  USB {d.VendorId:X4}:{d.ProductId:X4}"));
-                text.AppendLine($"    GUID {d.Guid}{(string.IsNullOrEmpty(d.Serial) ? "" : "  serial " + d.Serial)}");
-                text.AppendLine($"    hardware: {d.HardwareFeatures}   usable: {d.Features}");
-                text.AppendLine($"    rumble {(d.CanVibrate ? "yes" : "no")}  light {(d.HasLight ? "yes" : "no")}  motion sensors {(d.HasMotionSensors ? "yes" : "no")}");
+                text.AppendLine(CultureInfo.CurrentCulture, $"    GUID {d.Guid}{(string.IsNullOrEmpty(d.Serial) ? "" : "  serial " + d.Serial)}");
+                text.AppendLine(CultureInfo.CurrentCulture, $"    hardware: {d.HardwareFeatures}   usable: {d.Features}");
+                text.AppendLine(CultureInfo.CurrentCulture, $"    rumble {(d.CanVibrate ? "yes" : "no")}  light {(d.HasLight ? "yes" : "no")}  motion sensors {(d.HasMotionSensors ? "yes" : "no")}");
             }
-            if (d.Users.Count > 0) text.AppendLine($"    users: {string.Join(", ", d.Users)}");
-            if (!string.IsNullOrEmpty(d.Profile)) text.AppendLine($"    profile: {d.Profile}");
+            if (d.Users.Count > 0) text.AppendLine(CultureInfo.CurrentCulture, $"    users: {string.Join(", ", d.Users)}");
+            if (!string.IsNullOrEmpty(d.Profile)) text.AppendLine(CultureInfo.CurrentCulture, $"    profile: {d.Profile}");
             if (d.Layout != null)
             {
-                text.AppendLine($"    layout: {d.Layout.Name}, {d.Layout.Controls.Count} controls");
+                text.AppendLine(CultureInfo.CurrentCulture, $"    layout: {d.Layout.Name}, {d.Layout.Controls.Count} controls");
                 if (IncludeControls && d.Kind != DeviceKind.KeyboardMouse)
-                    foreach (var c in d.Layout.Controls) text.AppendLine($"      {c}");
+                    foreach (var c in d.Layout.Controls) text.AppendLine(CultureInfo.CurrentCulture, $"      {c}");
             }
         }
         if (Users.Count > 0)
         {
             text.AppendLine();
-            text.AppendLine($"Users ({Users.Count}):");
+            text.AppendLine(CultureInfo.CurrentCulture, $"Users ({Users.Count}):");
             foreach (var u in Users)
             {
-                text.AppendLine($"  {u.Name} ({u.Id}): {u.Route}; last device {u.LastDeviceKind}, devices [{string.Join(", ", u.Devices)}]{(string.IsNullOrEmpty(u.Mode) ? "" : ", mode " + u.Mode)}");
-                foreach (var (context, priority) in u.Contexts) text.AppendLine($"    context {context} (priority {priority})");
+                text.AppendLine(CultureInfo.CurrentCulture, $"  {u.Name} ({u.Id}): {u.Route}; last device {u.LastDeviceKind}, devices [{string.Join(", ", u.Devices)}]{(string.IsNullOrEmpty(u.Mode) ? "" : ", mode " + u.Mode)}");
+                foreach (var (context, priority) in u.Contexts) text.AppendLine(CultureInfo.CurrentCulture, $"    context {context} (priority {priority})");
             }
         }
         if (Arrivals.Count > 0)
         {
             text.AppendLine();
             text.AppendLine("Measured event arrival rates (events reaching the user; not hardware polling rates or latency):");
-            foreach (var a in Arrivals) text.AppendLine($"  {a}");
+            foreach (var a in Arrivals) text.AppendLine(CultureInfo.CurrentCulture, $"  {a}");
         }
         if (Hardware != null)
         {
@@ -298,7 +298,7 @@ public sealed class DiagnosticsReport
         {
             text.AppendLine();
             text.AppendLine("Calibrations:");
-            foreach (var c in Calibrations) text.AppendLine($"  {c}");
+            foreach (var c in Calibrations) text.AppendLine(CultureInfo.CurrentCulture, $"  {c}");
         }
         return text.ToString();
     }

@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -167,7 +168,7 @@ internal static class ScriptSamples
         {
             if (!Has(key, out var v)) return fallback;
             if (v.VariantType is Variant.Type.Int or Variant.Type.Float && double.IsFinite(v.AsDouble())) return v.AsDouble();
-            Fail($"\"{key}\" must be a finite number, not {(v.VariantType == Variant.Type.Float ? v.AsDouble().ToString() : v.VariantType.ToString())}");
+            Fail($"\"{key}\" must be a finite number, not {(v.VariantType == Variant.Type.Float ? v.AsDouble().ToString(CultureInfo.InvariantCulture) : v.VariantType.ToString())}");
             return fallback;
         }
 

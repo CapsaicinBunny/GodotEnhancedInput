@@ -28,6 +28,7 @@ The .NET edition is required even when your gameplay scripts use GDScript.
 - The [documentation site](https://capsaicinbunny.github.io/GodotEnhancedInput/) has the manual and
   API reference for each release; pick a version from its version menu.
 - [Build and preview the docs locally](docs/docfx-setup.md).
+- [Contributing](CONTRIBUTING.md): building, testing and the checklists for adding a public type, a GDScript method or a built-in stage.
 
 ## Credits
 Input prompt icons by [Kenney](https://kenney-assets.itch.io/input-prompts).
