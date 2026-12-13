@@ -11,7 +11,7 @@ namespace GodotEnhancedInput.Tests.Harness;
 /// suppression, a release never resets another action, each has its own value, phase, elapsed time and device); the
 /// arrival order is kept; no event is lost or duplicated; there is no cap on active actions. Run with plain Down
 /// triggers and with timed triggers (tap, hold), at the cadences of the timing matrix, and with 1 … 256 (and, opt-in,
-/// 1024) unrelated extra actions, which must not change any of it.
+/// 1024) unrelated extra actions, which must not change any of it, and with 1 … 256 more actions active at once.
 /// </summary>
 [Collection("Godot")]
 public sealed class Scenario01MultiDeviceTests
@@ -201,7 +201,7 @@ public sealed class Scenario01MultiDeviceTests
     }
 
     // ------------------------------------------------------------------
-    //  At scale: 1, 2, 4 … 256 unrelated actions (1024 opt-in)
+    //  At scale: 1, 2, 4 … 256 and 1024 unrelated actions; 1 … 256 active ones
     // ------------------------------------------------------------------
 
     public static TheoryData<int, bool> Scales()
