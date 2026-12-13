@@ -43,7 +43,7 @@ public partial class ActionLayoutOverride : Resource
     [Export] public Array<InputTrigger> Triggers { get; set; } = new();
 
     /// <summary>The action's events in the layout (when overridden).</summary>
-    [Export] public Array<ActionEvent> Events { get; set; } = new();
+    [Export] public Array<ActionEventEffect> Events { get; set; } = new();
 
     /// <summary>How the action's bindings add up in the layout (when overridden).</summary>
     [Export] public ValueAccumulation Accumulation { get; set; } = ValueAccumulation.Strongest;
@@ -74,7 +74,7 @@ public readonly struct ResolvedAction
     public Array<InputTrigger> Triggers { get; init; }
 
     /// <summary>Its events.</summary>
-    public Array<ActionEvent> Events { get; init; }
+    public Array<ActionEventEffect> Events { get; init; }
 
     /// <summary>How its bindings add up.</summary>
     public ValueAccumulation Accumulation { get; init; }

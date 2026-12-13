@@ -414,12 +414,12 @@ public sealed class KnownRegressionTests
         var game = Make.Context("game", binding);
         var menu = Make.Context("menu", binding);
         var layout = new InputBindingLayout { Id = "index" };
-        layout.SetControllers(game, binding, ControllerTypes.ValveIndex);   // the menu context keeps the binding's own
+        layout.SetControllers(game, binding, ControllerFamilies.ValveIndex);   // the menu context keeps the binding's own
         using var rig = new Rig().Add(game);
         rig.Player.SetLayout(layout);
 
         var prompt = Assert.Single(rig.Player.GetPrompts(grab));
-        Assert.Equal(ControllerTypes.ValveIndex, prompt.Controllers);
+        Assert.Equal(ControllerFamilies.ValveIndex, prompt.Controllers);
         var index = InputGlyphs.RenderStrip(new List<string> { InputGlyphs.PathOf("valve_index/index_rt") }, 24, GlyphTone.Light, Colors.White);
         Assert.NotNull(index);
         Assert.Same(index, InputGlyphs.RenderStrip(prompt, 24, GlyphTone.Light, Colors.White));
@@ -433,7 +433,7 @@ public sealed class KnownRegressionTests
         rig.Player.ForceRemoveContext(game);
         rig.Add(menu);
         var plain = Assert.Single(rig.Player.GetPrompts(grab));
-        Assert.Equal(ControllerTypes.None, plain.Controllers);
+        Assert.Equal(ControllerFamilies.None, plain.Controllers);
         Assert.Null(new PromptIconSet().GetIcon(plain));
     }
 
@@ -450,7 +450,7 @@ public sealed class KnownRegressionTests
         layout.ContextOverride(game, true).Bindings.Add(new BindingLayoutOverride
         {
             BindingId = binding.Id, Fields = BindingOverrideFields.Glyph | BindingOverrideFields.Controllers,
-            PromptGlyph = null, Controllers = ControllerTypes.ValveIndex,
+            PromptGlyph = null, Controllers = ControllerFamilies.ValveIndex,
         });
         using var rig = new Rig().Add(game);
         rig.Player.SetLayout(layout);

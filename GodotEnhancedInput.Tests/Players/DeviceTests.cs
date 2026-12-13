@@ -161,11 +161,11 @@ public class DeviceTests
         try
         {
             system.GetDevice("keyboard_mouse").Should().NotBeNull();
-            system.GetDevice("touch").Kind.Should().Be(InputDeviceKind.Touch);
+            system.GetDevice("touch").Kind.Should().Be(DeviceKind.Touch);
             InputDeviceInfo connected = null;
             system.DeviceConnectionChanged += (d, isConnected) => { if (isConnected) connected = d; };
             system.NotifyJoypadConnection(5, true, "abc");
-            connected.Kind.Should().Be(InputDeviceKind.Joypad);
+            connected.Kind.Should().Be(DeviceKind.Joypad);
             system.GetJoypadDevice(5).Guid.Should().Be("abc");
             system.NotifyJoypadConnection(5, false);
             system.GetJoypadDevice(5).IsDeviceConnected.Should().BeFalse();
@@ -202,7 +202,7 @@ public class DeviceTests
             system.FeedEvent(new InputEventJoypadMotion { Axis = (JoyAxis)1, AxisValue = 0f, Device = 3 });
             system.Tick(Rig.Dt);
             player.GetValue(gas).AsFloat().Should().BeApproximately(0.5f, 1e-5f);
-            player.GetPromptText(shift, InputDeviceKind.Joypad).Should().Be("Paddle Shift Up");
+            player.GetPromptText(shift, DeviceKind.Joypad).Should().Be("Paddle Shift Up");
         }
         finally { system.Free(); }
     }

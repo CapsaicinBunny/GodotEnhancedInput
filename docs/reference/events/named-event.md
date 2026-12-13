@@ -7,4 +7,4 @@ the C# event payload for the sender, moment and sequence details.
 
 Use notification effects for game logic that subscribes to a marker.
 
-[Effect kinds API](xref:GodotEnhancedInput.SequenceEventKind) · [ActionEvent](ActionEvent.md) · [EventNode](../sequences/EventNode.md)
+[Effect kinds API](xref:GodotEnhancedInput.SequenceEventKind) · [ActionEventEffect](ActionEventEffect.md) · [EventNode](../sequences/EventNode.md)

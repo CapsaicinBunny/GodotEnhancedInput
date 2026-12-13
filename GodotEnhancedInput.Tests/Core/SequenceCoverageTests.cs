@@ -30,9 +30,9 @@ public class SequenceCoverageTests
             sequence.Stepped += (_, run) => Run = run;
             var bindings = new List<ActionBinding> { Make.Bind(Special, InputSource.Nothing(), new SequenceTrigger { Sequence = sequence }) };
             bindings.AddRange(more);
-            Special.Events.Add(ActionEvent.Named("step", ActionEventMoment.MacroStep));
-            Special.Events.Add(ActionEvent.Named("done", ActionEventMoment.MacroDone));
-            Special.Events.Add(ActionEvent.Named("failed", ActionEventMoment.MacroFailed));
+            Special.Events.Add(ActionEventEffect.Named("step", ActionEventMoment.MacroStep));
+            Special.Events.Add(ActionEventEffect.Named("done", ActionEventMoment.MacroDone));
+            Special.Events.Add(ActionEventEffect.Named("failed", ActionEventMoment.MacroFailed));
             Rig = new Rig().Add(Make.Context("C", bindings.ToArray()));
             Rig.Player.SequenceEventRaised += e => Events.Add((e.Name, e.Moment, e.Reason));
         }
@@ -574,14 +574,14 @@ public class SequenceCoverageTests
     public void ActionEvents_DescribeWhenAndWhat()
     {
         var jump = Make.Action("jump");
-        ActionEvent.Named("e").Describe().Should().Be("raised by a step · event");
-        ActionEvent.Named("e", ActionEventMoment.MacroStep).Describe().Should().Be("each macro step · event");
-        ActionEvent.Named("e", ActionEventMoment.MacroDone).Describe().Should().Be("macro done · event");
-        ActionEvent.Named("e", ActionEventMoment.Completed).Describe().Should().Be("on completed · event");
-        new ActionEvent { When = ActionEventMoment.Started, Kind = SequenceEventKind.FireAction, Action = jump }.Describe().Should().Be("on started · fires jump");
-        new ActionEvent { Kind = SequenceEventKind.FireAction }.Describe().Should().Be("raised by a step · fires (no action)");
-        new ActionEvent { Kind = SequenceEventKind.Haptic }.Describe().Should().Be("raised by a step · rumble");
-        new ActionEvent { Kind = SequenceEventKind.SetVariable, Variable = "v", Value = 0f }.Describe().Should().Be("raised by a step · v = 0");
-        new ActionEvent { Kind = SequenceEventKind.SetVariable }.Describe().Should().Be("raised by a step · (no variable) = 1");
+        ActionEventEffect.Named("e").Describe().Should().Be("raised by a step · event");
+        ActionEventEffect.Named("e", ActionEventMoment.MacroStep).Describe().Should().Be("each macro step · event");
+        ActionEventEffect.Named("e", ActionEventMoment.MacroDone).Describe().Should().Be("macro done · event");
+        ActionEventEffect.Named("e", ActionEventMoment.Completed).Describe().Should().Be("on completed · event");
+        new ActionEventEffect { When = ActionEventMoment.Started, Kind = SequenceEventKind.FireAction, Action = jump }.Describe().Should().Be("on started · fires jump");
+        new ActionEventEffect { Kind = SequenceEventKind.FireAction }.Describe().Should().Be("raised by a step · fires (no action)");
+        new ActionEventEffect { Kind = SequenceEventKind.Haptic }.Describe().Should().Be("raised by a step · rumble");
+        new ActionEventEffect { Kind = SequenceEventKind.SetVariable, Variable = "v", Value = 0f }.Describe().Should().Be("raised by a step · v = 0");
+        new ActionEventEffect { Kind = SequenceEventKind.SetVariable }.Describe().Should().Be("raised by a step · (no variable) = 1");
     }
 }

@@ -95,8 +95,8 @@ internal partial class InputPlayer
 
     // Per action, its fire-action events (as the layout has them) that would fire it again, directly or through others:
     // found once per plan, skipped with a warning (the validator reports them as errors).
-    private readonly Dictionary<EnhancedInputAction, HashSet<ActionEvent>> _eventLoops = new();
-    private readonly HashSet<ActionEvent> _warnedEventLoops = new();
+    private readonly Dictionary<EnhancedInputAction, HashSet<ActionEventEffect>> _eventLoops = new();
+    private readonly HashSet<ActionEventEffect> _warnedEventLoops = new();
 
     /// <summary>
     /// Whether a fire-action event of <paramref name="owner"/> closes a loop: the action it fires leads back to
@@ -106,10 +106,10 @@ internal partial class InputPlayer
     /// </summary>
     private bool IsLoopingFire(EnhancedInputAction owner, IEventEffect effect)
     {
-        if (owner == null || effect is not ActionEvent e || !BindingValidator.IsPhaseMoment(e.When)) return false;
+        if (owner == null || effect is not ActionEventEffect e || !BindingValidator.IsPhaseMoment(e.When)) return false;
         if (!_eventLoops.TryGetValue(owner, out var looping))
         {
-            _eventLoops[owner] = looping = new HashSet<ActionEvent>();
+            _eventLoops[owner] = looping = new HashSet<ActionEventEffect>();
             foreach (var (loop, path) in BindingValidator.EventLoopsOf(owner, a => ActionEventsOf(a)))
             {
                 looping.Add(loop);

@@ -4,4 +4,4 @@ An activation ends without normal completion, such as a hold released before its
 
 Use it to clear charge feedback. Test an early release and a lost device separately.
 
-[API enum](xref:GodotEnhancedInput.ActionEvents) · [Action event settings](ActionEvent.md) · [Reading action state](../../users-actions.md)
+[API enum](xref:GodotEnhancedInput.ActionEvents) · [Action event settings](ActionEventEffect.md) · [Reading action state](../../users-actions.md)

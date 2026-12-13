@@ -31,20 +31,20 @@ public class ControllerLimitTests
     [Fact]
     public void Sets_MatchTheirFamilies()
     {
-        ControllerTypeSets.TypeOf(ControllerFamily.PlayStation5).Should().Be(ControllerTypes.DualSense);
-        ControllerTypeSets.Allows(ControllerTypeSets.PlayStation, ControllerFamily.PlayStation4).Should().BeTrue();
-        ControllerTypeSets.Allows(ControllerTypeSets.PlayStation, ControllerFamily.XboxSeries).Should().BeFalse();
-        ControllerTypeSets.Allows(ControllerTypeSets.Xbox, ControllerFamily.SteamVirtual).Should().BeTrue("Steam Input's pad presents itself as an Xbox pad");
-        ControllerTypeSets.Allows(ControllerTypes.None, ControllerFamily.Generic).Should().BeTrue("no limit: any controller");
-        ControllerTypeSets.Allows(ControllerTypeSets.Nintendo, ControllerFamily.Unknown).Should().BeFalse("a pad not identified yet is another pad");
-        ControllerTypeSets.Describe(ControllerTypeSets.PlayStation).Should().Be("PlayStation");
-        ControllerTypeSets.Describe(ControllerTypes.DualSense | ControllerTypes.DualShock4).Should().Be("DualSense, DualShock 4");
-        ControllerTypeSets.Describe(ControllerTypeSets.Xbox | ControllerTypes.JoyConLeft).Should().Be("Xbox, Joy-Con (L)");
-        ControllerTypeSets.StyleOf(ControllerTypeSets.PlayStation).Should().Be(JoypadStyle.PlayStation);
-        ControllerTypeSets.StyleOf(ControllerTypeSets.Xbox | ControllerTypeSets.PlayStation).Should().BeNull();
-        ControllerTypeSets.FamilyNameOf(ControllerTypes.DualSense).Should().Be("PlayStation");
-        ControllerTypeSets.Overlap(ControllerTypeSets.Xbox, ControllerTypeSets.PlayStation).Should().BeFalse();
-        ControllerTypeSets.Overlap(ControllerTypes.None, ControllerTypeSets.PlayStation).Should().BeTrue();
+        ControllerBrands.TypeOf(ControllerFamily.PlayStation5).Should().Be(ControllerFamilies.PlayStation5);
+        ControllerBrands.Allows(ControllerBrands.PlayStation, ControllerFamily.PlayStation4).Should().BeTrue();
+        ControllerBrands.Allows(ControllerBrands.PlayStation, ControllerFamily.XboxSeries).Should().BeFalse();
+        ControllerBrands.Allows(ControllerBrands.Xbox, ControllerFamily.SteamVirtual).Should().BeTrue("Steam Input's pad presents itself as an Xbox pad");
+        ControllerBrands.Allows(ControllerFamilies.None, ControllerFamily.Generic).Should().BeTrue("no limit: any controller");
+        ControllerBrands.Allows(ControllerBrands.Nintendo, ControllerFamily.Unknown).Should().BeFalse("a pad not identified yet is another pad");
+        ControllerBrands.Describe(ControllerBrands.PlayStation).Should().Be("PlayStation");
+        ControllerBrands.Describe(ControllerFamilies.PlayStation5 | ControllerFamilies.PlayStation4).Should().Be("DualSense, DualShock 4");
+        ControllerBrands.Describe(ControllerBrands.Xbox | ControllerFamilies.JoyConLeft).Should().Be("Xbox, Joy-Con (L)");
+        ControllerBrands.StyleOf(ControllerBrands.PlayStation).Should().Be(JoypadStyle.PlayStation);
+        ControllerBrands.StyleOf(ControllerBrands.Xbox | ControllerBrands.PlayStation).Should().BeNull();
+        ControllerBrands.BrandNameOf(ControllerFamilies.PlayStation5).Should().Be("PlayStation");
+        ControllerBrands.Overlap(ControllerBrands.Xbox, ControllerBrands.PlayStation).Should().BeFalse();
+        ControllerBrands.Overlap(ControllerFamilies.None, ControllerBrands.PlayStation).Should().BeTrue();
     }
 
     [Fact]
@@ -54,9 +54,9 @@ public class ControllerLimitTests
         var attack = Make.Action("attack");
         var any = Make.Action("any");
         var playstation = Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A));
-        playstation.Controllers = ControllerTypeSets.PlayStation;
+        playstation.Controllers = ControllerBrands.PlayStation;
         var xbox = Make.Bind(attack, InputSource.ForJoyButton(JoyButton.A));
-        xbox.Controllers = ControllerTypeSets.Xbox;
+        xbox.Controllers = ControllerBrands.Xbox;
         player.AddContext(Make.Context("C", playstation, xbox, Make.Bind(any, InputSource.ForJoyButton(JoyButton.A))));
 
         system.FeedEvent(Pad(0, JoyButton.A, true));
@@ -80,11 +80,11 @@ public class ControllerLimitTests
         var steer = Make.Action("steer", ActionValueKind.Axis1D);
         var second = Make.Action("second");
         var stick = Make.Bind(move, InputSource.ForJoyStick(JoyStickSide.Left));
-        stick.Controllers = ControllerTypeSets.Xbox;
+        stick.Controllers = ControllerBrands.Xbox;
         var composite = Make.Bind(steer, InputSourcePath.Parse("axis1d(pad:dpad_left, pad:dpad_right)"));
-        composite.Controllers = ControllerTypeSets.Xbox;
+        composite.Controllers = ControllerBrands.Xbox;
         var explicitPad = Make.Bind(second, InputSourcePath.Parse("pad0:b"));
-        explicitPad.Controllers = ControllerTypeSets.Xbox;
+        explicitPad.Controllers = ControllerBrands.Xbox;
         player.AddContext(Make.Context("C", stick, composite, explicitPad));
 
         system.FeedEvent(new InputEventJoypadMotion { Device = 0, Axis = JoyAxis.LeftX, AxisValue = 1f });
@@ -107,16 +107,16 @@ public class ControllerLimitTests
     {
         var jump = Make.Action("jump");
         var playstation = Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A));
-        playstation.Controllers = ControllerTypeSets.PlayStation;
+        playstation.Controllers = ControllerBrands.PlayStation;
         var xbox = Make.Bind(jump, InputSource.ForJoyButton(JoyButton.B));
-        xbox.Controllers = ControllerTypeSets.Xbox;
+        xbox.Controllers = ControllerBrands.Xbox;
         player.AddContext(Make.Context("C", playstation, xbox));
 
         system.FeedEvent(Pad(0, JoyButton.Y, true));   // the DualSense is in use
-        player.GetPrompts(jump, InputDeviceKind.Joypad).Select(p => p.Text).Should().Equal("Cross");
+        player.GetPrompts(jump, DeviceKind.Joypad).Select(p => p.Text).Should().Equal("Cross");
         system.FeedEvent(Pad(1, JoyButton.Y, true));   // now the Xbox pad
-        player.GetPrompts(jump, InputDeviceKind.Joypad).Select(p => p.Text).Should().Equal("B");
-        player.GetPrompts(jump, InputDeviceKind.Joypad, JoypadStyle.PlayStation).Select(p => p.Text).Should().ContainSingle().Which.Should().Be("Cross", "a style asked for");
+        player.GetPrompts(jump, DeviceKind.Joypad).Select(p => p.Text).Should().Equal("B");
+        player.GetPrompts(jump, DeviceKind.Joypad, JoypadStyle.PlayStation).Select(p => p.Text).Should().ContainSingle().Which.Should().Be("Cross", "a style asked for");
     });
 
     [Fact]
@@ -124,11 +124,11 @@ public class ControllerLimitTests
     {
         var jump = Make.Action("jump");
         var playstation = Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A));
-        playstation.Controllers = ControllerTypeSets.PlayStation;
+        playstation.Controllers = ControllerBrands.PlayStation;
         var xbox = Make.Bind(jump, InputSource.ForJoyButton(JoyButton.B));
-        xbox.Controllers = ControllerTypeSets.Xbox;
+        xbox.Controllers = ControllerBrands.Xbox;
         using var rig = new Rig().Add(Make.Context("C", playstation, xbox));
-        rig.Player.GetPrompts(jump, InputDeviceKind.Joypad).Select(p => p.Text).Should().Equal("Cross", "B");
+        rig.Player.GetPrompts(jump, DeviceKind.Joypad).Select(p => p.Text).Should().Equal("Cross", "B");
     }
 
     [Fact]
@@ -136,7 +136,7 @@ public class ControllerLimitTests
     {
         var jump = Make.Action("jump");
         var playstation = Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A));
-        playstation.Controllers = ControllerTypeSets.PlayStation;
+        playstation.Controllers = ControllerBrands.PlayStation;
         playstation.Rebindable("jump_ps");
         player.AddContext(Make.Context("C", playstation));
 
@@ -154,16 +154,16 @@ public class ControllerLimitTests
         var jump = Make.Action("jump");
         var attack = Make.Action("attack");
         var playstation = Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A));
-        playstation.Controllers = ControllerTypeSets.PlayStation;
+        playstation.Controllers = ControllerBrands.PlayStation;
         var xbox = Make.Bind(attack, InputSource.ForJoyButton(JoyButton.A));
-        xbox.Controllers = ControllerTypeSets.Xbox;
+        xbox.Controllers = ControllerBrands.Xbox;
         var keys = Make.Bind(jump, Key.Space);
-        keys.Controllers = ControllerTypeSets.Xbox;
+        keys.Controllers = ControllerBrands.Xbox;
         var issues = BindingValidator.Validate(new[] { Make.Context("C", playstation, xbox, keys) });
         issues.Should().NotContain(i => i.Rule == IssueRules.InputDrivesTwoActions);
         issues.Should().ContainSingle(i => i.Rule == IssueRules.ControllersWithoutPad).Which.Message.Should().Contain("key:space");
 
-        xbox.Controllers = ControllerTypes.None;   // any controller: it does meet the PlayStation one
+        xbox.Controllers = ControllerFamilies.None;   // any controller: it does meet the PlayStation one
         BindingValidator.Validate(new[] { Make.Context("C", playstation, xbox) }).Should().Contain(i => i.Rule == IssueRules.InputDrivesTwoActions);
     }
 
@@ -172,7 +172,7 @@ public class ControllerLimitTests
     {
         var jump = Make.Action("jump");
         var playstation = Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A));
-        playstation.Controllers = ControllerTypeSets.PlayStation;
+        playstation.Controllers = ControllerBrands.PlayStation;
         InputRecording recording = null;
         Run((system, player) =>
         {
@@ -222,8 +222,8 @@ public class ControllerLimitTests
         ControllerDetection.FromXRProfile("/interaction_profiles/microsoft/motion_controller").Should().Be(ControllerFamily.MixedReality);
         ControllerDetection.FromXRProfile("/interaction_profiles/khr/simple_controller").Should().Be(ControllerFamily.Generic);
         ControllerDetection.FromXRProfile("").Should().Be(ControllerFamily.Unknown);
-        ControllerTypeSets.TypeOf(ControllerFamily.ValveIndex).Should().Be(ControllerTypes.ValveIndex);
-        ControllerTypeSets.Describe(ControllerTypes.ViveController).Should().Be("Vive");
+        ControllerBrands.TypeOf(ControllerFamily.ValveIndex).Should().Be(ControllerFamilies.ValveIndex);
+        ControllerBrands.Describe(ControllerFamilies.ViveController).Should().Be("Vive");
     }
 
     [Fact]
@@ -239,9 +239,9 @@ public class ControllerLimitTests
             var teleport = Make.Action("teleport");
             var any = Make.Action("any");
             var index = Make.Bind(grab, InputSourcePath.Parse("@xr:ax_button"));
-            index.Controllers = ControllerTypes.ValveIndex;
+            index.Controllers = ControllerFamilies.ValveIndex;
             var quest = Make.Bind(teleport, InputSourcePath.Parse("@xr:ax_button"));
-            quest.Controllers = ControllerTypes.MetaTouch;
+            quest.Controllers = ControllerFamilies.MetaTouch;
             player.AddContext(Make.Context("C", index, quest, Make.Bind(any, InputSourcePath.Parse("@xr:ax_button"))));
 
             backend.Press(0, "ax_button", 1f);
@@ -266,11 +266,11 @@ public class ControllerLimitTests
     {
         var button = InputSourcePath.Parse("@xr:ax_button");
         InputGlyphs.GetGlyphNames(button, JoypadStyle.Generic).Should().Equal("meta_quest/quest_button_a");
-        InputGlyphs.GetGlyphNames(button, JoypadStyle.Generic, ControllerTypes.ValveIndex).Should().Equal("valve_index/index_button_a");
-        InputGlyphs.GetGlyphNames(InputSourcePath.Parse("@xr:primary"), JoypadStyle.Generic, ControllerTypes.ViveController)
+        InputGlyphs.GetGlyphNames(button, JoypadStyle.Generic, ControllerFamilies.ValveIndex).Should().Equal("valve_index/index_button_a");
+        InputGlyphs.GetGlyphNames(InputSourcePath.Parse("@xr:primary"), JoypadStyle.Generic, ControllerFamilies.ViveController)
             .Should().ContainSingle().Which.Should().Be("valve_index/index_track", "a Vive's trackpad");
         var mapping = Make.Bind(Make.Action("grab"), button);
-        mapping.Controllers = ControllerTypes.ValveIndex;
+        mapping.Controllers = ControllerFamilies.ValveIndex;
         InputGlyphs.GetGlyphPaths(mapping).Should().ContainSingle().Which.Should().EndWith("valve_index/index_button_a.svg");
         foreach (var name in new[] { "index_button_a", "index_button_b", "index_rt", "index_stick_r", "index_stick_r_press", "index_track", "index_track_press", "index_button" })
             InputGlyphs.GlyphExists(InputGlyphs.PathOf("valve_index/" + name)).Should().BeTrue(name);

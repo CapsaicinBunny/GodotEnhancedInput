@@ -162,8 +162,8 @@ internal partial class InputPlayer
         => binding == null ? System.Array.Empty<string>() : _layout == null ? binding.Groups : ResolveBinding(binding, context).Groups;
 
     /// <summary>The controllers a binding works on in the player's layout (none: every controller). <paramref name="context"/> is the context the binding is read in; only the layout's overrides for that context apply. A null context means the first of the player's known contexts (<see cref="GetKnownContexts"/>) that holds the binding.</summary>
-    public ControllerTypes GetEffectiveControllers(ActionBinding binding, EnhancedInputMappingContext context = null)
-        => binding == null ? ControllerTypes.None : _layout == null ? binding.Controllers : ResolveBinding(binding, context).Controllers;
+    public ControllerFamilies GetEffectiveControllers(ActionBinding binding, EnhancedInputMappingContext context = null)
+        => binding == null ? ControllerFamilies.None : _layout == null ? binding.Controllers : ResolveBinding(binding, context).Controllers;
 
     // An action's own settings as the player's layout has them, resolved once per plan (cleared when it compiles).
     private readonly Dictionary<EnhancedInputAction, ResolvedAction> _actionSettings = new();
@@ -182,7 +182,7 @@ internal partial class InputPlayer
 
     private Godot.Collections.Array<InputTrigger> ActionTriggers(EnhancedInputAction action) => _layout == null ? action.Stages.Triggers : GetEffectiveActionSettings(action).Triggers;
 
-    private Godot.Collections.Array<ActionEvent> ActionEventsOf(EnhancedInputAction action) => _layout == null ? action.Events : GetEffectiveActionSettings(action).Events;
+    private Godot.Collections.Array<ActionEventEffect> ActionEventsOf(EnhancedInputAction action) => _layout == null ? action.Events : GetEffectiveActionSettings(action).Events;
 
     /// <summary>
     /// The memories of an action's own modifiers and triggers follow their resources: when the lists are swapped (a

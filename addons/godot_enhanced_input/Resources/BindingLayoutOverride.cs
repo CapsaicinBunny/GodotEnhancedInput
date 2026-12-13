@@ -63,7 +63,7 @@ public partial class BindingLayoutOverride : Resource
     [Export] public string[] Groups { get; set; } = System.Array.Empty<string>();
 
     /// <summary>The controllers it works on in the layout (when overridden; none: every controller).</summary>
-    [Export] public ControllerTypes Controllers { get; set; } = ControllerTypes.None;
+    [Export] public ControllerFamilies Controllers { get; set; } = ControllerFamilies.None;
 
     /// <summary>The slot players rebind it by in the layout (when overridden; empty: not rebindable there).</summary>
     [Export] public string RebindId { get; set; } = string.Empty;

@@ -245,18 +245,18 @@ public sealed class GdscriptFeatureParityTests
         var prompts = rig.User.Prompts;
         var r = Run(Script(), "prompts", rig.User, jump);
 
-        Assert.Equal(prompts.Text(jump, InputDeviceKind.KeyboardMouse, " | "), r["text_kbm"].AsString());
+        Assert.Equal(prompts.Text(jump, DeviceKind.KeyboardMouse, " | "), r["text_kbm"].AsString());
         Assert.Contains(" | ", r["text_kbm"].AsString());   // two keys, the separator given
-        Assert.Equal(prompts.Text(jump, InputDeviceKind.Joypad, " + "), r["text_pad"].AsString());
+        Assert.Equal(prompts.Text(jump, DeviceKind.Joypad, " + "), r["text_pad"].AsString());
         Assert.NotEqual("", r["text_pad"].AsString());
         Assert.Equal(prompts.Text(jump), r["text_last"].AsString());
         Assert.Equal(r["text_short"].AsString(), r["text_last"].AsString());
-        Assert.Same(prompts.Icon(jump, InputDeviceKind.KeyboardMouse), r["icon_kbm"].AsGodotObject());
-        Assert.Equal(prompts.BBCode(jump, InputDeviceKind.Joypad, " + ", 16), r["bbcode_pad"].AsString());
+        Assert.Same(prompts.Icon(jump, DeviceKind.KeyboardMouse), r["icon_kbm"].AsGodotObject());
+        Assert.Equal(prompts.BBCode(jump, DeviceKind.Joypad, " + ", 16), r["bbcode_pad"].AsString());
         Assert.Equal(prompts.BBCode(jump, null, " / ", 16), r["bbcode_short"].AsString());
-        Assert.Equal(prompts.List(jump, InputDeviceKind.Joypad, JoypadStyle.PlayStation).Select(p => p.Text),
+        Assert.Equal(prompts.List(jump, DeviceKind.Joypad, JoypadStyle.PlayStation).Select(p => p.Text),
             r["list_ps"].AsGodotArray().Select(v => v.AsString()));
-        Assert.Equal(prompts.List(jump, InputDeviceKind.KeyboardMouse).Count, r["list_size"].AsInt32());
+        Assert.Equal(prompts.List(jump, DeviceKind.KeyboardMouse).Count, r["list_size"].AsInt32());
 
         Assert.Equal("", r["bad_kind_text"].AsString());
         Assert.Null(r["bad_kind_icon"].AsGodotObject());

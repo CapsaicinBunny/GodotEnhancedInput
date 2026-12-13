@@ -33,7 +33,7 @@ public class ConditionCoverageTests
         "time" => new TimeCondition { Action = action, Measure = TimeMeasure.SinceTriggered, MinSeconds = 0f },
         "context" => new ContextCondition { Context = Make.Context("C") },
         "scheme" => new ControlSchemeCondition { Scheme = "x" },
-        "device" => new DeviceCondition { Kind = InputDeviceKind.KeyboardMouse },
+        "device" => new DeviceCondition { Kind = DeviceKind.KeyboardMouse },
         "setting" => new SettingCondition { Setting = "s", Comparison = ValueComparison.Below, Level = 1f },
         "rule" => RuleCondition.Of("true"),
         _ => throw new ArgumentOutOfRangeException(nameof(which)),
@@ -369,9 +369,9 @@ public class ConditionCoverageTests
     {
         using var rig = new Rig().Add(Make.Context("C", Make.Bind(Make.Action("a"), Key.A)));
         rig.Press(Key.A).Tick();
-        new DeviceCondition { Kind = InputDeviceKind.KeyboardMouse, Family = ControllerFamily.PlayStation5 }.Evaluate(rig.Player)
+        new DeviceCondition { Kind = DeviceKind.KeyboardMouse, Family = ControllerFamily.PlayStation5 }.Evaluate(rig.Player)
             .Should().BeFalse("the keyboard is no PlayStation controller");
-        new DeviceCondition { Kind = InputDeviceKind.KeyboardMouse }.Describe().Should().Be("KeyboardMouse in use");
+        new DeviceCondition { Kind = DeviceKind.KeyboardMouse }.Describe().Should().Be("KeyboardMouse in use");
         new DeviceCondition { Family = ControllerFamily.XboxSeries }.Describe().Should().Be("XboxSeries in use");
     }
 

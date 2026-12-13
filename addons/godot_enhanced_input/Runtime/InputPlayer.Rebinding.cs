@@ -27,7 +27,7 @@ internal partial class InputPlayer
     private string _captureId;
     private CaptureOptions _captureOptions;
     // The controllers the slot's mappings are limited to (none: any): a capture takes only their pads' input.
-    private ControllerTypes _captureControllers;
+    private ControllerFamilies _captureControllers;
 
     /// <summary>The player's rebinding choices. Never null; assigning one applies it from the next tick.</summary>
     public InputProfile Profile
@@ -659,14 +659,14 @@ internal partial class InputPlayer
     }
 
     /// <summary>The controllers a slot's mappings are limited to together (none when one of them takes any controller).</summary>
-    private ControllerTypes ControllersOf(RebindSlot slot)
+    private ControllerFamilies ControllersOf(RebindSlot slot)
     {
-        var set = ControllerTypes.None;
+        var set = ControllerFamilies.None;
         foreach (var (context, binding) in slot.Bindings)
         {
             if (binding == null) continue;
             var controllers = GetEffectiveControllers(binding, context);
-            if (controllers == ControllerTypes.None) return ControllerTypes.None;
+            if (controllers == ControllerFamilies.None) return ControllerFamilies.None;
             set |= controllers;
         }
         return set;
@@ -736,8 +736,8 @@ internal partial class InputPlayer
         };
         if (!allowedDevice) return false;
         // A slot for some controllers only: another kind of pad's input is not for it.
-        if (_captureControllers != ControllerTypes.None && @event is InputEventJoypadButton or InputEventJoypadMotion
-            && !ControllerTypeSets.Allows(_captureControllers, PadFamily(@event.Device)))
+        if (_captureControllers != ControllerFamilies.None && @event is InputEventJoypadButton or InputEventJoypadMotion
+            && !ControllerBrands.Allows(_captureControllers, PadFamily(@event.Device)))
             return false;
 
         // Inputs held when the capture started (the key that opened the menu, a stick resting off-centre)

@@ -188,8 +188,8 @@
 - name: Events and transitions
   href: events/index.md
   items:
-  - name: ActionEvent
-    href: events/ActionEvent.md
+  - name: ActionEventEffect
+    href: events/ActionEventEffect.md
   - name: ActionEventArgs
     href: events/ActionEventArgs.md
   - name: ActionEventMoment

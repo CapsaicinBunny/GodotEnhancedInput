@@ -42,7 +42,7 @@ public readonly struct ResolvedBinding
     public string[] Groups { get; init; }
 
     /// <summary>The controllers it works on (none: every controller).</summary>
-    public ControllerTypes Controllers { get; init; }
+    public ControllerFamilies Controllers { get; init; }
 
     /// <summary>The slot players rebind it by (empty: not rebindable).</summary>
     public string RebindId { get; init; }
@@ -353,7 +353,7 @@ public partial class InputBindingLayout : Resource
         return new ResolvedAction
         {
             Action = action, Modifiers = modifiers ?? new Array<InputModifier>(), Triggers = triggers ?? new Array<InputTrigger>(),
-            Events = events ?? new Array<ActionEvent>(), Accumulation = accumulation, Overridden = overridden, Inherited = inherited,
+            Events = events ?? new Array<ActionEventEffect>(), Accumulation = accumulation, Overridden = overridden, Inherited = inherited,
         };
     }
 
@@ -567,7 +567,7 @@ public partial class InputBindingLayout : Resource
     }
 
     /// <summary>Overrides the controllers a binding works on in this layout (none: every controller).</summary>
-    public void SetControllers(EnhancedInputMappingContext context, ActionBinding binding, ControllerTypes controllers)
+    public void SetControllers(EnhancedInputMappingContext context, ActionBinding binding, ControllerFamilies controllers)
     {
         if (EditOverride(context, binding, BindingOverrideFields.Controllers) is { } o) o.Controllers = controllers;
     }
@@ -618,9 +618,9 @@ public partial class InputBindingLayout : Resource
     }
 
     /// <summary>Overrides an action's events in this layout.</summary>
-    public void SetActionEvents(EnhancedInputAction action, IEnumerable<ActionEvent> events)
+    public void SetActionEvents(EnhancedInputAction action, IEnumerable<ActionEventEffect> events)
     {
-        if (EditActionOverride(action, ActionOverrideFields.Events) is { } o) o.Events = new Array<ActionEvent>(events ?? System.Array.Empty<ActionEvent>());
+        if (EditActionOverride(action, ActionOverrideFields.Events) is { } o) o.Events = new Array<ActionEventEffect>(events ?? System.Array.Empty<ActionEventEffect>());
     }
 
     /// <summary>Overrides how an action's bindings add up in this layout.</summary>
@@ -731,7 +731,7 @@ public partial class InputBindingLayout : Resource
                 copy.Actions.Add(new ActionLayoutOverride
                 {
                     ActionId = action.ActionId, Fields = action.Fields, Accumulation = action.Accumulation,
-                    Modifiers = new Array<InputModifier>(action.Modifiers), Triggers = new Array<InputTrigger>(action.Triggers), Events = new Array<ActionEvent>(action.Events),
+                    Modifiers = new Array<InputModifier>(action.Modifiers), Triggers = new Array<InputTrigger>(action.Triggers), Events = new Array<ActionEventEffect>(action.Events),
                 });
         return copy;
     }

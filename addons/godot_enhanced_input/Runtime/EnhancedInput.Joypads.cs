@@ -211,7 +211,7 @@ public partial class EnhancedInput
     // The question about the pad at the device's index, if the device is that pad.
     private Ambiguity AmbiguityOf(InputDeviceInfo device)
     {
-        if (device == null || device.Kind != InputDeviceKind.Joypad || !_ambiguous.TryGetValue(device.Index, out var a)) return null;
+        if (device == null || device.Kind != DeviceKind.Joypad || !_ambiguous.TryGetValue(device.Index, out var a)) return null;
         return a.Pending == device || ConnectedJoypadAt(device.Index) == device ? a : null;
     }
 
@@ -253,7 +253,7 @@ public partial class EnhancedInput
     private InputDeviceInfo ConnectedJoypadAt(int index)
     {
         foreach (var d in _devices)
-            if (d.Kind == InputDeviceKind.Joypad && d.IsDeviceConnected && d.Index == index) return d;
+            if (d.Kind == DeviceKind.Joypad && d.IsDeviceConnected && d.Index == index) return d;
         return null;
     }
 
@@ -290,7 +290,7 @@ public partial class EnhancedInput
         InputDeviceInfo unclaimed = null;
         foreach (var d in _devices)
         {
-            if (d.Kind != InputDeviceKind.Joypad || d.IsDeviceConnected || d.ModelKey != r.Model) continue;
+            if (d.Kind != DeviceKind.Joypad || d.IsDeviceConnected || d.ModelKey != r.Model) continue;
             if (r.Serial.Length > 0 && d.Serial.Length > 0)
             {
                 if (d.Serial != r.Serial) continue;
@@ -337,7 +337,7 @@ public partial class EnhancedInput
         returning = device != null;
         if (device == null)
         {
-            device = new InputDeviceInfo(NewJoypadId(index, r.Guid, r.Serial), InputDeviceKind.Joypad, index, r.Name);
+            device = new InputDeviceInfo(NewJoypadId(index, r.Guid, r.Serial), DeviceKind.Joypad, index, r.Name);
             _devices.Add(device);
         }
         ActivateJoypad(device, index, r);
@@ -425,7 +425,7 @@ public partial class EnhancedInput
         }
         foreach (var device in _devices.ToArray())
         {
-            if (device.Kind != InputDeviceKind.Joypad || !device.IsDeviceConnected || connected.Contains(device.Index)) continue;
+            if (device.Kind != DeviceKind.Joypad || !device.IsDeviceConnected || connected.Contains(device.Index)) continue;
             if (_godotJoypads.Remove(device.Index) || !onlyEngineReported) NotifyJoypadConnection(device.Index, false);
         }
         var touch = GetDevice("touch");

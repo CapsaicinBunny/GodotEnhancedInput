@@ -17,25 +17,25 @@ public static class InputPrompts
     // ------------------------------------------------------------------
 
     /// <summary>The device family a source belongs to. Virtual controls count as touch (on-screen controls).</summary>
-    public static InputDeviceKind DeviceKindOf(InputSource source) => source?.Kind switch
+    public static DeviceKind DeviceKindOf(InputSource source) => source?.Kind switch
     {
         SourceKind.Key or SourceKind.KeyAxis1D or SourceKind.KeyAxis2D or SourceKind.MouseButton
-            or SourceKind.MouseMotion or SourceKind.MouseScreenMotion or SourceKind.MousePosition => InputDeviceKind.KeyboardMouse,
-        SourceKind.JoyButton or SourceKind.JoyAxis or SourceKind.JoyStick or SourceKind.JoyTouchpad => InputDeviceKind.Joypad,
-        SourceKind.Touch or SourceKind.Virtual => InputDeviceKind.Touch,
-        SourceKind.MouseWheel => InputDeviceKind.KeyboardMouse,
-        SourceKind.Gesture => InputDeviceKind.Touch,
-        SourceKind.Pen => InputDeviceKind.Pen,
-        SourceKind.Motion => source.MotionOfHandheld ? InputDeviceKind.Touch : InputDeviceKind.Joypad,
-        SourceKind.DeviceControl => InputDeviceKind.Custom,
+            or SourceKind.MouseMotion or SourceKind.MouseScreenMotion or SourceKind.MousePosition => DeviceKind.KeyboardMouse,
+        SourceKind.JoyButton or SourceKind.JoyAxis or SourceKind.JoyStick or SourceKind.JoyTouchpad => DeviceKind.Joypad,
+        SourceKind.Touch or SourceKind.Virtual => DeviceKind.Touch,
+        SourceKind.MouseWheel => DeviceKind.KeyboardMouse,
+        SourceKind.Gesture => DeviceKind.Touch,
+        SourceKind.Pen => DeviceKind.Pen,
+        SourceKind.Motion => source.MotionOfHandheld ? DeviceKind.Touch : DeviceKind.Joypad,
+        SourceKind.DeviceControl => DeviceKind.Custom,
         SourceKind.Composite => CompositeDeviceKind(source),
-        _ => InputDeviceKind.Other,
+        _ => DeviceKind.Other,
     };
 
     // A composite's device family: its last part's (the input that does the work).
-    private static InputDeviceKind CompositeDeviceKind(InputSource source)
+    private static DeviceKind CompositeDeviceKind(InputSource source)
     {
-        if (source.Parts.Count == 0 || !InputSource.EnterParts()) return InputDeviceKind.Other;
+        if (source.Parts.Count == 0 || !InputSource.EnterParts()) return DeviceKind.Other;
         try { return DeviceKindOf(source.Parts[^1]); }
         finally { InputSource.LeaveParts(); }
     }
@@ -357,7 +357,7 @@ public static class InputPrompts
 /// <summary>One prompt for an action: a source that currently drives it, with its text and icon key.</summary>
 public readonly struct ActionPrompt
 {
-    /// <summary>Creates a prompt (the player builds these; see <see cref="InputPlayer.GetPrompts(EnhancedInputAction, InputDeviceKind?, JoypadStyle?)"/>).</summary>
+    /// <summary>Creates a prompt (the player builds these; see <see cref="InputPlayer.GetPrompts(EnhancedInputAction, DeviceKind?, JoypadStyle?)"/>).</summary>
     internal ActionPrompt(EnhancedInputAction action, ActionBinding binding, EnhancedInputMappingContext context, InputSource source, JoypadStyle style, string chordText = null, string sourceText = null)
     {
         Action = action;
@@ -370,7 +370,7 @@ public readonly struct ActionPrompt
         ChordText = chordText ?? string.Empty;
         Text = string.IsNullOrEmpty(ChordText) ? SourceText : $"{ChordText} + {SourceText}";
         IconKey = InputPrompts.GetIconKey(source);
-        Controllers = binding?.Controllers ?? ControllerTypes.None;
+        Controllers = binding?.Controllers ?? ControllerFamilies.None;
     }
 
     /// <summary>The source's own name, without a chord.</summary>
@@ -393,7 +393,7 @@ public readonly struct ActionPrompt
     public JoypadStyle Style { get; }
 
     /// <summary>The kind of device the input is on.</summary>
-    public InputDeviceKind DeviceKind { get; }
+    public DeviceKind DeviceKind { get; }
 
     /// <summary>What to show, e.g. "Space", "LB", "W/A/S/D", "Shift + Space".</summary>
     public string Text { get; }
@@ -406,7 +406,7 @@ public readonly struct ActionPrompt
     /// (<see cref="InputPlayer.GetEffectiveControllers"/>); an XR mapping's glyphs are drawn for them. A prompt built by
     /// hand starts with the binding's own <see cref="ActionBinding.Controllers"/>.
     /// </summary>
-    public ControllerTypes Controllers { get; internal init; }
+    public ControllerFamilies Controllers { get; internal init; }
 
     /// <summary>
     /// Whether the player's binding layout sets the glyph of this binding (<see cref="BindingOverrideFields.Glyph"/>):

@@ -155,8 +155,8 @@ public static class BindingValidator
             }
 
             // A limit to some controllers only acts on pad input.
-            if (binding.Controllers != ControllerTypes.None && binding.Source != null && binding.Source.Kind != SourceKind.None && !ReadsPad(binding.Source))
-                Add(IssueSeverity.Info, IssueRules.ControllersWithoutPad, $"{Describe(binding.Source)} reads no pad or XR controller: limiting it to {ControllerTypeSets.Describe(binding.Controllers)} changes nothing.");
+            if (binding.Controllers != ControllerFamilies.None && binding.Source != null && binding.Source.Kind != SourceKind.None && !ReadsPad(binding.Source))
+                Add(IssueSeverity.Info, IssueRules.ControllersWithoutPad, $"{Describe(binding.Source)} reads no pad or XR controller: limiting it to {ControllerBrands.Describe(binding.Controllers)} changes nothing.");
 
             if (binding.IsRebindable)
             {
@@ -186,7 +186,7 @@ public static class BindingValidator
                 var other = bindings[j];
                 if (other?.Action == null || binding.Action == null || other.Source == null) continue;
                 // An Xbox mapping and a PlayStation mapping of one button never fire together.
-                if (!ControllerTypeSets.Overlap(binding.Controllers, other.Controllers)) continue;
+                if (!ControllerBrands.Overlap(binding.Controllers, other.Controllers)) continue;
                 if (!InputSource.Overlaps(binding.Source, keys, other.Source, keysOf[j])) continue;
                 if (other.Action == binding.Action)
                 {
@@ -670,9 +670,9 @@ public static class BindingValidator
     /// Each firing would raise the event again on the next frame, without end. <paramref name="eventsOf"/> gives an
     /// action's events as they apply: its own, or as a layout has them. Self-loops and loops through others alike.
     /// </summary>
-    internal static List<(ActionEvent Event, string Path)> EventLoopsOf(EnhancedInputAction action, System.Func<EnhancedInputAction, IList<ActionEvent>> eventsOf)
+    internal static List<(ActionEventEffect Event, string Path)> EventLoopsOf(EnhancedInputAction action, System.Func<EnhancedInputAction, IList<ActionEventEffect>> eventsOf)
     {
-        var loops = new List<(ActionEvent, string)>();
+        var loops = new List<(ActionEventEffect, string)>();
         var own = action == null ? null : eventsOf(action);
         if (own == null) return loops;
         foreach (var e in own)
@@ -694,7 +694,7 @@ public static class BindingValidator
     }
 
     // A fire-action event at a moment of its action's own phases (which a fired action goes through again).
-    private static bool FiresOnItsMoments(ActionEvent e)
+    private static bool FiresOnItsMoments(ActionEventEffect e)
         => e != null && e.Kind == SequenceEventKind.FireAction && e.Action != null && IsPhaseMoment(e.When);
 
     /// <summary>

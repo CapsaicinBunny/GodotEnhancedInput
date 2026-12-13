@@ -98,12 +98,12 @@ public partial class ActionBinding : Resource
     [Export] public string[] Groups { get; set; } = System.Array.Empty<string>();
 
     /// <summary>
-    /// The kinds of controller this mapping works on (<see cref="ControllerTypeSets.PlayStation"/>, a DualSense only…):
+    /// The kinds of controller this mapping works on (<see cref="ControllerBrands.PlayStation"/>, a DualSense only…):
     /// its joypad input is read only from pads of those types, so an Xbox mapping and a PlayStation mapping can put
     /// different actions on the same button. Its prompts are listed only for those pads, and a capture for it takes
     /// only their input. Keys, mouse, touch and other devices are not affected. None (the default): any controller.
     /// </summary>
-    [Export] public ControllerTypes Controllers { get; set; } = ControllerTypes.None;
+    [Export] public ControllerFamilies Controllers { get; set; } = ControllerFamilies.None;
 
     /// <summary>
     /// The glyph shown for this binding instead of the one its source would get (presentation only: input is

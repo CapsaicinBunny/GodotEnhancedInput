@@ -11,9 +11,9 @@ namespace GodotEnhancedInput.Tests.Prompts;
 [Collection("Godot")]
 public class LastDeviceCoverageTests
 {
-    private static List<(InputDeviceKind Kind, int Pad)> Watch(Rig rig)
+    private static List<(DeviceKind Kind, int Pad)> Watch(Rig rig)
     {
-        var changes = new List<(InputDeviceKind, int)>();
+        var changes = new List<(DeviceKind, int)>();
         rig.Player.InputDeviceChanged += (kind, pad) => changes.Add((kind, pad));
         return changes;
     }
@@ -26,12 +26,12 @@ public class LastDeviceCoverageTests
         rig.Player.FeedEvent(new InputEventMouseMotion { Relative = new Vector2(2.9f, 0f) });
         changes.Should().BeEmpty("under 3 pixels");
         rig.Player.FeedEvent(new InputEventMouseMotion { Relative = new Vector2(0f, -3f) });
-        changes.Should().Equal((InputDeviceKind.KeyboardMouse, -1));
+        changes.Should().Equal((DeviceKind.KeyboardMouse, -1));
 
         rig.Player.FeedEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = -0.49f, Device = 1 });
         changes.Should().HaveCount(1, "under half way");
         rig.Player.FeedEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = -0.5f, Device = 1 });
-        changes.Should().Equal((InputDeviceKind.KeyboardMouse, -1), (InputDeviceKind.Joypad, 1));
+        changes.Should().Equal((DeviceKind.KeyboardMouse, -1), (DeviceKind.Joypad, 1));
     }
 
     [Fact]
@@ -43,9 +43,9 @@ public class LastDeviceCoverageTests
         rig.Player.JoyAxisThreshold = 0.1f;
         rig.Player.FeedEvent(new InputEventJoypadMotion { Axis = JoyAxis.TriggerLeft, AxisValue = 0.15f, Device = 0 });
         rig.Player.FeedEvent(new InputEventMouseMotion { Relative = new Vector2(6f, 6f) });
-        changes.Should().Equal((InputDeviceKind.Joypad, 0));
+        changes.Should().Equal((DeviceKind.Joypad, 0));
         rig.Player.FeedEvent(new InputEventMouseMotion { Relative = new Vector2(6f, 8f) });
-        changes.Should().Equal((InputDeviceKind.Joypad, 0), (InputDeviceKind.KeyboardMouse, 0));
+        changes.Should().Equal((DeviceKind.Joypad, 0), (DeviceKind.KeyboardMouse, 0));
     }
 
     [Fact]
@@ -62,11 +62,11 @@ public class LastDeviceCoverageTests
         rig.Player.FeedEvent(new InputEventScreenTouch { Index = 0, Pressed = false });
         rig.Player.FeedEvent(new InputEventScreenDrag { Index = 0, Relative = new Vector2(50f, 0f) });
         changes.Should().BeEmpty();
-        rig.Player.LastDeviceKind.Should().Be(InputDeviceKind.Other);
+        rig.Player.LastDeviceKind.Should().Be(DeviceKind.Other);
         rig.Player.LastJoypad.Should().Be(-1);
 
         rig.Player.FeedEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = true });
-        changes.Should().Equal((InputDeviceKind.KeyboardMouse, -1));
+        changes.Should().Equal((DeviceKind.KeyboardMouse, -1));
     }
 
     [Fact]
@@ -77,9 +77,9 @@ public class LastDeviceCoverageTests
         rig.Player.FeedEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true, Device = 0 });
         rig.Player.FeedEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.B, Pressed = true, Device = 0 });
         rig.Player.FeedEvent(new InputEventJoypadMotion { Axis = JoyAxis.RightX, AxisValue = 1f, Device = 0 });
-        changes.Should().Equal((InputDeviceKind.Joypad, 0));
+        changes.Should().Equal((DeviceKind.Joypad, 0));
         rig.Player.FeedEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true, Device = 1 });
-        changes.Should().Equal((InputDeviceKind.Joypad, 0), (InputDeviceKind.Joypad, 1));
+        changes.Should().Equal((DeviceKind.Joypad, 0), (DeviceKind.Joypad, 1));
         rig.Player.LastJoypad.Should().Be(1);
     }
 
@@ -154,12 +154,12 @@ public class LastDeviceCoverageTests
             box.Set("quat", new Vector4(0f, 0f, 0f, 1f));
             host.Tick(Rig.Dt);
             switches.Should().BeEmpty("a small turn, a vector, a pose part or a rotation is not a deliberate press");
-            player.LastDeviceKind.Should().Be(InputDeviceKind.Other);
+            player.LastDeviceKind.Should().Be(DeviceKind.Other);
 
             box.Set("knob", new Vector4(-0.6f, 0f, 0f, 0f));
             host.Tick(Rig.Dt);
             switches.Should().Equal("box:0");
-            player.LastDeviceKind.Should().Be(InputDeviceKind.Custom);
+            player.LastDeviceKind.Should().Be(DeviceKind.Custom);
             player.LastJoypad.Should().Be(-1);
 
             box.Set("button", new Vector4(1f, 0f, 0f, 0f));
