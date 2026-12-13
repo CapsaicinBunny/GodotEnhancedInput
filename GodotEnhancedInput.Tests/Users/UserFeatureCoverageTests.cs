@@ -5,8 +5,8 @@ namespace GodotEnhancedInput.Tests.Users;
 
 /// <summary>
 /// What the earlier audit left out of a user's features: <see cref="InputUserNode"/>'s manual route, configuration and
-/// contexts and its own loops; a user's <see cref="InputUserControlSchemes"/> (locking, groups, settings in order of precedence,
-/// hold-to-toggle) and <see cref="InputUserView"/> (overrides over a camera); and an <see cref="ActionSnapshot"/> read
+/// contexts and its own loops; a user's <see cref="InputUserControlSchemes"/> (locking, groups, the cut a switch makes, in
+/// C# and GDScript) and <see cref="InputUserSettings"/> (precedence, hold-to-toggle), and <see cref="InputUserView"/> (overrides over a camera); and an <see cref="ActionSnapshot"/> read
 /// directly over a hold's whole life.
 /// </summary>
 [Collection("Godot")]
@@ -123,7 +123,7 @@ public sealed class UserFeatureCoverageTests(EngineFixture fixture)
     }
 
     [Fact]
-    public void Modes_LockKeepsAModeUntilUnlocked_AndEachChangeIsOneEvent()
+    public void ControlSchemes_LockKeepsASchemeUntilUnlocked_AndEachChangeIsOneEvent()
     {
         var (host, user, keys, pad, keyBinding, padBinding, context) = ControlSchemes();
         try
@@ -158,8 +158,93 @@ public sealed class UserFeatureCoverageTests(EngineFixture fixture)
         finally { host.Free(); }
     }
 
+    private const string SchemeSource = """
+        extends RefCounted
+        var seen := []
+
+        func watch(schemes) -> void:
+            schemes.ControlSchemeChanged.connect(func(scheme): seen.append(scheme))
+
+        func switch_and_read(user, scheme) -> Array:
+            var ok = user.control_schemes.set_active(scheme)
+            return [ok, user.control_schemes.get_active() == scheme]
+
+        func end_reason(user, action) -> String:
+            return user.get_state(action)["end_reason"]
+        """;
+
+    // A user whose jump has one binding, in the keyboard scheme's group: switching to the pad scheme takes it away.
+    internal static (EnhancedInput Host, InputUser User, EnhancedInputAction Jump, InputControlScheme Keys, InputControlScheme Pad) SchemeCut(bool padBindingToo = false)
+    {
+        var host = Host();
+        var jump = Make.Action("cut_jump");
+        var context = Make.Context("cut");
+        context.Add(jump, InputSource.ForKey(Key.Space)).InGroups("kbm");
+        if (padBindingToo) context.Add(jump, InputSource.ForJoyButton(JoyButton.A)).InGroups("pad");
+        var keys = InputControlScheme.Create("Keys", DeviceKinds.KeyboardMouse, new[] { "kbm" });
+        var pad = InputControlScheme.Create("Pad", DeviceKinds.Joypad, new[] { "pad" });
+        var config = new EnhancedInputConfig();
+        config.Contexts.Add(context);
+        config.ControlSchemes.Add(keys);
+        config.ControlSchemes.Add(pad);
+        var user = host.CreateUser(InputRoute.Manual(), new InputUserOptions { Configuration = config });
+        user.PushContext(context);
+        user.ControlSchemes.AutoSwitch = false;
+        return (host, user, jump, keys, pad);
+    }
+
     [Fact]
-    public void Modes_Settings_GoProfileThenModeThenConfigurationThenFallback()
+    public void ControlSchemes_ASwitchCutsAHeldBindingOfTheOldScheme_WithTheSameReasonAndSignalInCSharpAndGDScript()
+    {
+        var (host, user, jump, keys, pad) = SchemeCut();
+        try
+        {
+            var script = new GDScript { SourceCode = SchemeSource };
+            Assert.Equal(Error.Ok, script.Reload());
+            var runner = new RefCounted();
+            runner.SetScript(script);
+            runner.Call("watch", user.ControlSchemes);
+            var changes = new List<InputControlScheme>();
+            user.ControlSchemes.ControlSchemeChanged += changes.Add;
+            int canceled = 0, completed = 0;
+            using var onCanceled = user.OnCanceled(jump, () => canceled++);    // taken away: canceled, not completed
+            using var onCompleted = user.OnCompleted(jump, () => completed++);
+
+            // From C#.
+            user.ControlSchemes.Active.Should().BeSameAs(keys);
+            user.Feed(Rig.KeyEvent(Key.Space, true));
+            host.Tick(Rig.Dt);
+            user.IsTriggered(jump).Should().BeTrue();
+            user.ControlSchemes.Active = pad;
+            host.Tick(Rig.Dt);
+            user.IsTriggered(jump).Should().BeFalse();
+            (canceled, completed).Should().Be((1, 0));
+            user.GetState(jump).EndReason.Should().Be(InputEndReason.ControlSchemeChanged);
+            runner.Call("end_reason", user, jump).AsString().Should().Be("ControlSchemeChanged");
+
+            // From GDScript: the same cut, once the key is pressed again under the keyboard scheme.
+            user.ControlSchemes.Active = keys;
+            user.Feed(Rig.KeyEvent(Key.Space, false));
+            host.Tick(Rig.Dt);
+            user.Feed(Rig.KeyEvent(Key.Space, true));
+            host.Tick(Rig.Dt);
+            user.IsTriggered(jump).Should().BeTrue();
+            var r = runner.Call("switch_and_read", user, pad).AsGodotArray();
+            r[0].AsBool().Should().BeTrue();
+            r[1].AsBool().Should().BeTrue();
+            host.Tick(Rig.Dt);
+            (canceled, completed).Should().Be((2, 0));
+            user.GetState(jump).EndReason.Should().Be(InputEndReason.ControlSchemeChanged);
+
+            // One signal per change, the same scheme on both sides.
+            changes.Should().Equal(pad, keys, pad);
+            runner.Get("seen").AsGodotArray().Select(v => v.AsGodotObject()).Should().Equal(pad, keys, pad);
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void Settings_GoProfileThenSchemeThenConfigurationThenFallback()
     {
         var (host, user, keys, _, _, _, _) = ControlSchemes();
         try
@@ -199,7 +284,7 @@ public sealed class UserFeatureCoverageTests(EngineFixture fixture)
     }
 
     [Fact]
-    public void Modes_HoldToToggle_TurnsAHoldIntoAToggleForThatUserOnly()
+    public void Settings_HoldToToggle_TurnsAHoldIntoAToggleForThatUserOnly()
     {
         var host = Host();
         try
