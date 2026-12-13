@@ -100,13 +100,21 @@ menu_handle.release()
   active context again shares it and keeps its priority and options (the handle's `Conflict` says
   what it asked for differently); `user.SetContextPriority` changes the priority on purpose (see
   [scopes and lifetimes](#scopes-and-lifetimes)).
-- **Consumption.** When an action has *Consume input* on (the default), the sources its bindings
-  read are hidden from every *lower-priority* context while this context is active — pressed or
-  not. Bindings in the same context all see the source. Consumption is per channel: a context that
-  binds W hides W from the WASD composite below it, but not A, S or D. A mapping limited to some
-  controllers (*Controllers*: PlayStation only…) consumes a pad's button only on those controllers, so an
-  Xbox pad's press still reaches lower contexts. A macro's steps read their keys and sticks through their
-  mapping's context too: a key consumed above, or held when the context opened, is not seen by them.
+- **Consumption.** When an action has *Consume input* on (the default), a binding of it claims the input it is
+  actually using, and only while it uses it: that input is hidden from every *lower-priority* context. A key is
+  claimed while it is pressed, a chord (Ctrl + S) while every one of its keys is held, an axis or a composite part by
+  part while that part gives input, a stick while it is off centre, a finger while it is down. Input nobody's
+  binding is using reaches the contexts below: a Ctrl + S above leaves S alone and Ctrl alone to the context
+  below, and takes both only while both are held. A hold in progress claims its key before it triggers: claiming is
+  about the input being in use, not about the action having fired. A binding that cannot run (its action disabled,
+  left out by the control scheme or the layout, not running while paused) claims nothing. An action below that loses
+  its input to a claim ends as **canceled** (`Blocked`), and gets it back as held all along when the claim ends, so
+  it does not fire again as a fresh press. Bindings in the same context all see the input. Claims are per channel
+  and per device: a context that binds W takes W from the WASD composite below it, but not A, S or D, and a button
+  on one pad is claimed on that pad only. A mapping limited to some controllers (*Controllers*: PlayStation only…)
+  claims a pad's button only on those controllers. A macro's steps read their keys and sticks through their
+  mapping's context too: a key claimed above, or held when the context opened, is not seen by them. A key no
+  binding reads does nothing.
 - **Blocking.** A context with *Block lower priority* hides *all* sources from lower contexts.
 - **Ignore held sources until released.** Sources that are down when the context is added read as
   zero in it until released once — the key that opened a menu does not also act inside it.
