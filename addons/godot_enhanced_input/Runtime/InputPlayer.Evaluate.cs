@@ -226,7 +226,7 @@ internal partial class InputPlayer : IChannelMask
             }
             EndBindingRead();   // the action's own modifiers and triggers belong to no context
 
-            bool injectedNow = false;
+            bool injectedNow = false, injectedGives = false;
             if (!silenced && _injections.TryGetValue(action, out var injection) && injection.TryRead(out var injected))
             {
                 anyEvaluated = injectedNow = true;   // injected values give no nature: the bindings' decides
@@ -235,7 +235,7 @@ internal partial class InputPlayer : IChannelMask
                 firing = Accumulate(kind, firing, injectedRaw, mode);
                 raw = Accumulate(kind, raw, injectedRaw, mode);
                 input = Accumulate(kind, input, injectedRaw, mode);
-                if (!ActionValue.IsZeroOf(kind, injectedRaw)) triggerlessNonZero = true;
+                if (!ActionValue.IsZeroOf(kind, injectedRaw)) triggerlessNonZero = injectedGives = true;
             }
             // Input taken away by hiding a binding cuts the action only when nothing else still gives it input: an action
             // still held through another binding goes on without a cut.
@@ -249,8 +249,11 @@ internal partial class InputPlayer : IChannelMask
             EnsureArray(ref state.TriggerMemories, actionTriggers?.Count ?? 0);
 
             // Where the input came from: the strongest binding giving one. With none (a release), the binding it last came
-            // from while that one is still bound, so an end names the input that was let go (API-4).
-            var origin = strongest ?? (strongestAnyMagnitude > 0f ? strongestAny : StillBound(list, state.SourceBinding) ?? strongestAny);
+            // from while that one is still bound, so an end names the input that was let go (API-4). Input injected from code
+            // has no binding: while it alone gives the action input, and when it is let go, no idle binding stands in for it.
+            var origin = strongest ?? (strongestAnyMagnitude > 0f ? strongestAny
+                : injectedGives ? null
+                : StillBound(list, state.SourceBinding) ?? (state.Injected ? null : strongestAny));
             state.SourceBinding = origin?.Binding;
             state.SourceContext = origin?.Entry?.Context;
             state.SourceKeys = origin?.Keys;
