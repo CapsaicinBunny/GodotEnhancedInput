@@ -1501,6 +1501,9 @@ readonly struct GodotEnhancedInput.InputJoint
 enum GodotEnhancedInput.InputLoop : int
   Physics = 0
   Process = 1
+static class GodotEnhancedInput.InputMapBridge
+  public static bool Enabled { get; set; }
+  public static float GetMirroredStrength(string action)
 readonly struct GodotEnhancedInput.InputPose
   public Godot.Quaternion Rotation { get; init; }
   public Godot.Transform3D Transform { get; }

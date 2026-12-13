@@ -18,7 +18,7 @@ namespace GodotEnhancedInput;
 /// <item>Only the action's state is set (<c>Input.ActionPress</c>); no events are sent.</item>
 /// </list>
 /// </summary>
-internal static class InputMapBridge
+public static class InputMapBridge
 {
     private sealed class Entry
     {
@@ -150,7 +150,7 @@ internal static class InputMapBridge
     }
 
     /// <summary>Releases everything the bridge pressed and forgets every contribution (tests, shutting down).</summary>
-    public static void ReleaseAll()
+    internal static void ReleaseAll()
     {
         foreach (var entry in Entries.Values)
         {
