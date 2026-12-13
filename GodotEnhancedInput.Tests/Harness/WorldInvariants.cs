@@ -160,6 +160,10 @@ public static class WorldInvariants
     /// of another channel. Checked by scenario oracles; a known deviation, see <see cref="KnownDeviations"/>.
     /// </summary>
     public const string SharedStepElapsed = "INV-TIME-3/shared-step";
+    /// <summary>INV-CTX-1: a binding is suppressed only by a context ranked above its own (higher priority).</summary>
+    public const string ContextOrder = "INV-CTX-1";
+    /// <summary>INV-CTX-8: while a blocking context is active, no binding of a lower context fires.</summary>
+    public const string Blocking = "INV-CTX-8";
     /// <summary>INV-IND-6: unused actions stay inert and change nothing.</summary>
     public const string Inert = "INV-IND-6";
     /// <summary>INV-REC-4: closing users and freeing the host leaves nothing held, open or running.</summary>
@@ -182,7 +186,7 @@ public static class WorldInvariants
     public static List<IWorldInvariant> Standard() => new()
     {
         new StepTransitions(), new EventLifecycle(), new EventConservation(), new PublicationIntegrity(), new ValueIntegrity(),
-        new IdentitySafety(), new TemporalOrder(), new FillersStayInert(), new RecoveryAfterTeardown(),
+        new IdentitySafety(), new TemporalOrder(), new FillersStayInert(), new RecoveryAfterTeardown(), new ContextRanking(),
     };
 
     /// <summary>The standard set plus scenario-specific ones (an oracle).</summary>
@@ -515,6 +519,76 @@ public static class WorldInvariants
                 c.Fail(Named(Elapsed, "elapsed time is never negative and never shrinks"), r, $"{e.Action}: elapsed went from {before * 1000:0.######} ms to {e.Elapsed * 1000:0.######} ms within one lifecycle", $">= {before}", e.Elapsed.ToString(CultureInfo.InvariantCulture), $"{r.User}/{e.Action}/shrinks");
             _elapsed[key] = e.Elapsed;
             if (e.Event is ActionEvents.Completed or ActionEvents.Canceled) _elapsed.Remove(key);
+        }
+    }
+
+    /// <summary>
+    /// INV-CTX-1 and INV-CTX-8 on what the profiler reports for each step (context, priority, firing or suppressed by
+    /// which context): a binding is never suppressed by a context of lower priority than its own, and no binding of a
+    /// context below an active blocking context fires. Each user's active contexts and priorities are tracked from the
+    /// world's startup contexts and every mutation record. (Equal priorities, where the most recent push wins, are
+    /// not judged: the records do not say which push came last.)
+    /// </summary>
+    private sealed class ContextRanking : IWorldInvariant
+    {
+        private readonly Dictionary<int, Dictionary<string, int>> _active = new();
+
+        public string Id => ContextOrder;
+        public string Title => "contexts rank by priority";
+
+        private Dictionary<string, int> Active(int user, WorldCheckContext c)
+        {
+            if (_active.TryGetValue(user, out var set)) return set;
+            set = new Dictionary<string, int>();
+            if (user >= 0 && user < c.Spec.Users.Count)
+                foreach (var start in c.Spec.Users[user].Startup) set[start.Context] = start.Priority;
+            return _active[user] = set;
+        }
+
+        private static (string Context, int Priority) Parse(string entry)
+        {
+            int at = entry.IndexOf('@', StringComparison.Ordinal), slash = entry.IndexOf('/', at + 1);
+            return (entry[..at], int.Parse(entry[(at + 1)..slash], CultureInfo.InvariantCulture));
+        }
+
+        public void OnRecord(WorldRecord r, WorldCheckContext c)
+        {
+            if (r.Kind == WorldRecordKind.Mutation && r.Contexts != null)
+            {
+                var set = Active(r.User, c);
+                set.Clear();
+                foreach (var entry in r.Contexts)
+                {
+                    int at = entry.LastIndexOf('@');
+                    set[entry[..at]] = int.TryParse(entry[(at + 1)..], NumberStyles.Integer, CultureInfo.InvariantCulture, out int p) ? p : 0;
+                }
+                return;
+            }
+            if (r.Kind != WorldRecordKind.Step) return;
+            var active = Active(r.User, c);
+            int blockAbove = int.MinValue;
+            string blocker = null;
+            foreach (var (name, priority) in active)
+                if (c.Spec.Contexts.Find(x => x.Name == name) is { Block: true } && priority > blockAbove) { blockAbove = priority; blocker = name; }
+            foreach (var a in r.Actions)
+            {
+                foreach (var entry in a.Suppressed ?? new())
+                {
+                    var (context, priority) = Parse(entry);
+                    string by = entry[(entry.IndexOf(": ", StringComparison.Ordinal) + 2)..];
+                    if (active.TryGetValue(by, out int byPriority) && byPriority < priority)
+                        c.Fail(this, r, $"{a.Action} (user {r.User}): its binding in {context} (priority {priority}) is suppressed by {by} (priority {byPriority})",
+                            "suppressed only by a higher-priority context", entry, $"{r.User}/{a.Action}/{context}/{by}", a.Action);
+                }
+                if (blocker == null) continue;
+                foreach (var entry in a.Firing ?? new())
+                {
+                    var (context, priority) = Parse(entry);
+                    if (priority < blockAbove)
+                        c.Fail(Named(Blocking, "a blocking context hides every lower context"), r, $"{a.Action} (user {r.User}): its binding in {context} (priority {priority}) fires below the blocking {blocker} (priority {blockAbove})",
+                            "no binding below an active blocking context fires", entry, $"{r.User}/{a.Action}/{context}/blocked", a.Action);
+                }
+            }
         }
     }
 
