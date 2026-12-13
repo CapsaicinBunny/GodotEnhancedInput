@@ -227,17 +227,22 @@ public class ContextTests
         var higher = Make.Action("higher");
         int modifiersRun = 0;
         var binding = Make.Bind(lower, Key.Space, new PressedTrigger());
-        if (withModifier) binding.Modifiers.Add(new EditInputModifier { Edit = () => modifiersRun++ });
+        var modifier = new EditInputModifier();
+        if (withModifier) binding.Modifiers.Add(modifier);
         using var rig = new Rig()
             .Add(Make.Context("Lower", binding))
             .Add(Make.Context("Higher", Make.Bind(higher, Key.Space)), 10);
 
+        // At rest Space is nobody's: the binding above claims it only while it is pressed.
         rig.Tick(3);
         var state = rig.Player.GetState(lower);
+        Assert.Null(state.InputCut);
+
+        // Pressed, it is in use above from its press: the action below sleeps, suppressed, without running its stack.
+        modifier.Edit = () => modifiersRun++;   // counts its first run from here on
+        rig.Press(Key.Space).Tick(3);
         Assert.True(state.EvalTick < rig.Player.TickCount);
         Assert.Equal(InputEndReason.Blocked, state.InputCut);
-
-        rig.Press(Key.Space).Tick(3);
         Assert.False(rig.Player.WasTriggered(lower));
         Assert.Equal(0, modifiersRun);
 

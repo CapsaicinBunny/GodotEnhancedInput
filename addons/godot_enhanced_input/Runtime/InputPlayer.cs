@@ -175,9 +175,6 @@ internal partial class InputPlayer : Node, ISourceReader
         public InputTrigger[] Triggers;
         public bool HasTriggers;
         public float PairedTapDistance;
-        public ulong MaskVersion;
-        public int MaskPhysicalKeyVersion;
-        public bool FullySuppressed;
     }
 
     private sealed class BindingMemory
@@ -450,9 +447,16 @@ internal partial class InputPlayer : Node, ISourceReader
     private bool _layoutSwitched;
     private ulong _step;
     private readonly System.Collections.Generic.Dictionary<string, EnhancedInputAction> _actionsByName = new(StringComparer.Ordinal);
-    private readonly System.Collections.Generic.Dictionary<SourceKey, int> _consumedBy = new();
-    // Channels consumed by mappings limited to some controllers: hidden below only on those controllers.
-    private readonly List<LimitedConsumption> _limitedConsumption = new();
+    // The channels consuming bindings have in use now (exact: one device or finger each), as their physical channel, with
+    // the rank of the highest-priority context claiming each: hidden from the contexts ranked below it (UpdateClaims).
+    private System.Collections.Generic.Dictionary<SourceKey, Claim> _consumedBy = new();
+
+    /// <summary>
+    /// A channel claimed by the context at <paramref name="Rank"/>. <paramref name="Taken"/>: it was already held when the
+    /// claim began (Ctrl + S completed by Ctrl while S was down), so a context below that had it lost it; otherwise the
+    /// claim began with its press (or a finger's going down), so it never was the input of anyone below.
+    /// </summary>
+    private readonly record struct Claim(int Rank, bool Taken);
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, Injection> _injections = new();
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, List<ActionSubscription>> _subscriptions = new();
     private readonly System.Collections.Generic.Dictionary<string, StringName> _inputMapNames = new(StringComparer.Ordinal);

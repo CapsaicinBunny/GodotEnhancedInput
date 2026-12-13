@@ -84,13 +84,13 @@ public class ConsumptionWhileActuatedTests(EngineFixture fixture)
     }
 
     [Fact]
-    public void AKeyHeldBelow_IsCutAsBlocked_WhenTheChordAboveCompletes_AndDoesNotFireAgain()
+    public void AKeyHeldBelow_IsCutAsBlocked_WhenTheChordAboveCompletes_AndResumesAsHeldAllAlong()
     {
-        using var rig = CtrlSOverS(out var save, out var back, pressedTrigger: true);
+        using var rig = CtrlSOverS(out var save, out var back);
         var log = Record(rig, save, back);
 
         rig.Press(Key.S).Tick();
-        rig.Player.WasTriggered(back).Should().BeTrue();
+        rig.Player.IsTriggered(back).Should().BeTrue();
         rig.Tick();
 
         rig.Press(Key.Ctrl).Tick();   // Ctrl + S is complete: the context above uses S now
@@ -98,14 +98,42 @@ public class ConsumptionWhileActuatedTests(EngineFixture fixture)
         rig.Player.WasCanceled(back).Should().BeTrue();
         rig.Player.GetState(back).EndReason.Should().Be(InputEndReason.Blocked, "S was taken away, not let go");
         rig.Player.WasCompleted(back).Should().BeFalse();
+        rig.Player.GetState(back).InputEdges.Should().Be(InputEdges.None, "taken away is no release edge");
 
         rig.Tick(3);
-        rig.Release(Key.Ctrl).Tick();   // S is unclaimed again, still held: held all along, so the one-shot does not fire
+        rig.Player.IsTriggered(back).Should().BeFalse();
+        rig.Release(Key.Ctrl).Tick();   // S is nobody's above again, still held: the action below has it again
+        rig.Player.IsTriggered(back).Should().BeTrue();
+        rig.Player.WasCompleted(save).Should().BeTrue();
+        rig.Release(Key.S).Tick();
+        rig.Player.WasCompleted(back).Should().BeTrue();
+
+        Of(log, back).Where(s => s.Event != ActionEvents.Triggered).Select(s => (s.Event, s.Reason)).Should().Equal(
+            (ActionEvents.Started, (InputEndReason?)null), (ActionEvents.Canceled, InputEndReason.Blocked),
+            (ActionEvents.Started, null), (ActionEvents.Completed, InputEndReason.Released));
+        Of(log, save).Count(s => s.Event == ActionEvents.Started).Should().Be(1);
+    }
+
+    [Fact]
+    public void AOneShotHeldBelow_DoesNotFireAgain_WhenTheChordAboveGivesItsKeyBack()
+    {
+        using var rig = CtrlSOverS(out var save, out var back, pressedTrigger: true);
+        var log = Record(rig, save, back);
+
+        rig.Press(Key.S).Tick();
+        rig.Player.WasTriggered(back).Should().BeTrue();
+        rig.Tick();
+        rig.Press(Key.Ctrl).Tick();
+        rig.Player.WasTriggered(save).Should().BeTrue();
+        rig.Player.GetState(back).InputCut.Should().Be(InputEndReason.Blocked, "S is in use above");
+        rig.Release(Key.Ctrl).Tick();   // S is free again, still held: held all along, so the one-shot does not fire
         rig.Player.WasTriggered(back).Should().BeFalse();
         rig.Player.GetState(back).IsInputDown.Should().BeTrue("the lower context sees S again in the same tick");
         rig.Release(Key.S).Tick();
+        rig.Press(Key.S).Tick();
+        rig.Player.WasTriggered(back).Should().BeTrue("a new press fires again");
 
-        Of(log, back).Count(s => s.Event == ActionEvents.Triggered).Should().Be(1, "one press of S fired the lower action once");
+        Of(log, back).Count(s => s.Event == ActionEvents.Triggered).Should().Be(2, "two presses of S, two fires");
         Of(log, back).Should().NotContain(s => s.Event == ActionEvents.Canceled && s.Reason != InputEndReason.Blocked);
         Of(log, save).Count(s => s.Event == ActionEvents.Started).Should().Be(1);
     }
@@ -336,7 +364,8 @@ public class ConsumptionWhileActuatedTests(EngineFixture fixture)
         exact.Player.FeedEvent(new InputEventJoypadButton { Device = 1, ButtonIndex = JoyButton.B, Pressed = false });
         exact.Tick();
         exact.Player.IsTriggered(anyPad).Should().BeFalse("pad 0's press is in use above");
-        exact.Player.GetState(anyPad).EndReason.Should().Be(InputEndReason.Blocked, "B is still down (on pad 0), only in use above: taken, not let go");
+        exact.Player.GetState(anyPad).EndReason.Should().Be(InputEndReason.Released,
+            "pad 1's B, the input it had, was let go; pad 0's press went to the context above from its press, so it never was this binding's");
     }
 
     [Fact]
@@ -462,5 +491,104 @@ public class ConsumptionWhileActuatedTests(EngineFixture fixture)
         rig.Press(Key.Ctrl).Press(Key.S).Tick();
         rig.Player.IsTriggered(save).Should().BeTrue();
         rig.Player.IsTriggered(back).Should().BeTrue();
+    }
+
+    [Fact]
+    public void TheChordCompletedAndLetGoWithinOneTick_CutsTheKeyBelowAtItsEvent_AndGivesItBack()
+    {
+        using var rig = CtrlSOverS(out var save, out var back);
+        var log = Record(rig, save, back);
+
+        // One tick, three events: S, then Ctrl (the chord is complete: S is taken), then Ctrl let go (S is free again).
+        rig.Press(Key.S).Press(Key.Ctrl).Release(Key.Ctrl).Tick();
+        log.Where(s => s.Event != ActionEvents.Triggered).Select(s => (s.Action, s.Event, s.Reason)).Should().Equal(
+            ("back", ActionEvents.Started, (InputEndReason?)null),
+            ("save", ActionEvents.Started, null),
+            ("back", ActionEvents.Canceled, InputEndReason.Blocked),
+            ("save", ActionEvents.Completed, InputEndReason.Released),
+            ("back", ActionEvents.Started, null));
+        rig.Player.IsTriggered(back).Should().BeTrue("S is still held and nobody above uses it");
+    }
+
+    [Fact]
+    public void AChordBelow_LosingItsKeyToAKeyAbove_IsCutAsBlocked()
+    {
+        var quit = Make.Action("quit");
+        var swing = Make.Action("swing");
+        var quick = Make.Context("Quick", Make.Bind(quit, InputSource.WithModifiers(Key.Q, Key.Ctrl)));
+        using var rig = new Rig().Add(quick, 0);
+        var log = Record(rig, quit);
+
+        rig.Press(Key.Ctrl).Press(Key.Q).Tick();
+        rig.Player.IsTriggered(quit).Should().BeTrue();
+        rig.Add(Make.Context("Melee", Make.Bind(swing, Key.Q)), 10).Tick();
+        rig.Player.IsTriggered(quit).Should().BeFalse("Q is in use above now (it was held when that context came)");
+        rig.Player.GetState(quit).EndReason.Should().Be(InputEndReason.Blocked, "Ctrl is still seen, but the chord reads nothing without Q: taken, not let go");
+        Of(log, quit).Should().NotContain(s => s.Event == ActionEvents.Completed);
+    }
+
+    [Fact]
+    public void ReleasingWhatABindingHad_IsARelease_WhileItsOtherKeyGoesToAContextAboveFromItsPress()
+    {
+        var any = Make.Action("any");
+        var top = Make.Action("top");
+        var released = new ReleasedTrigger();
+        using var rig = new Rig()
+            .Add(Make.Context("Lower", Make.Bind(any, InputSource.Composite(CompositeMode.AnyOf, InputSource.ForKey(Key.E), InputSource.ForKey(Key.F)), released)), 0)
+            .Add(Make.Context("Upper", Make.Bind(top, Key.F)), 10);
+        var log = Record(rig, any);
+
+        rig.Press(Key.E).Tick();
+        rig.Press(Key.F).Tick();   // F goes to the context above from its press
+        rig.Player.IsTriggered(top).Should().BeTrue();
+        rig.Release(Key.E).Tick();
+        rig.Player.WasTriggered(any).Should().BeTrue("E was let go: the release fires, F never was this binding's");
+        Of(log, any).Should().NotContain(s => s.Event == ActionEvents.Canceled);
+    }
+
+    [Fact]
+    public void AnUnboundKey_DoesNothing_IsClaimedByNobody_AndIsNotMarkedHandled()
+    {
+        var tree = (SceneTree)Godot.Engine.GetMainLoop();
+        var host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
+        tree.Root.AddChild(host);
+        try
+        {
+            var user = host.CreateUser(InputRoute.ForWindow(tree.Root));
+            var save = Make.Action("save");
+            var back = Make.Action("back");
+            var jump = Make.Action("jump");
+            var bound = Make.Bind(jump, Key.Space);
+            bound.RebindId = "jump";
+            user.PushContext(Make.Context("OnFoot", Make.Bind(back, Key.S), bound), 0);
+            user.PushContext(Make.Context("Vehicle", Make.Bind(save, InputSource.WithModifiers(Key.S, Key.Ctrl))), 10);
+            var events = new List<string>();
+            foreach (var action in new[] { save, back, jump }) { var name = action.Name; user.On(action, Phases, _ => events.Add(name)); }
+            host.Tick(Rig.Dt);
+
+            tree.Root.PushInput(new InputEventKey { Keycode = Key.Q, PhysicalKeycode = Key.Q, Pressed = true });
+            tree.Root.IsInputHandled().Should().BeFalse("a key bound to no action is not the plug-in's: Godot goes on delivering it");
+            host.Tick(Rig.Dt);
+            events.Should().BeEmpty("no action reads Q");
+            tree.Root.PushInput(new InputEventKey { Keycode = Key.S, PhysicalKeycode = Key.S, Pressed = true });
+            tree.Root.IsInputHandled().Should().BeFalse("bound input is not marked handled either");
+            host.Tick(Rig.Dt);
+            events.Should().NotBeEmpty().And.OnlyContain(n => n == "back", "Q, held, is in nobody's way: S reaches the context below");
+            tree.Root.PushInput(new InputEventKey { Keycode = Key.S, PhysicalKeycode = Key.S, Pressed = false });
+            tree.Root.PushInput(new InputEventKey { Keycode = Key.Q, PhysicalKeycode = Key.Q, Pressed = false });
+            host.Tick(Rig.Dt);
+
+            // The probe can tell: a press a running rebind capture takes is the one event the plug-in marks handled.
+            user.Rebinding.StartCapture("jump").Should().BeTrue();
+            tree.Root.PushInput(new InputEventKey { Keycode = Key.J, PhysicalKeycode = Key.J, Pressed = true });
+            tree.Root.IsInputHandled().Should().BeTrue();
+            tree.Root.PushInput(new InputEventKey { Keycode = Key.J, PhysicalKeycode = Key.J, Pressed = false });
+            host.Tick(Rig.Dt);
+        }
+        finally
+        {
+            tree.Root.RemoveChild(host);
+            host.Free();
+        }
     }
 }

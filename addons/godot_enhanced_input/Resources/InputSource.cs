@@ -765,6 +765,167 @@ public partial class InputSource : Resource
         }
     }
 
+    [System.ThreadStatic] private static List<SourceKey> _inUseScratch;
+
+    /// <summary>
+    /// Adds the exact channels this source has in use now, as <paramref name="reader"/> sees them (through the reading
+    /// binding's mask), and returns whether there is any: what a consuming binding claims from the contexts below it.
+    /// An input on any device or finger is claimed on each device or finger that gives it input, on its own.
+    /// <list type="bullet">
+    /// <item>A plain input (a key, a button, a half of an axis, scrolling, motion, a sensor, a gesture, a device control,
+    /// an InputMap action, a virtual control): while it reads non-zero (or is a tracked pose).</item>
+    /// <item>A stick: both of its axes on a pad while it is off centre there.</item>
+    /// <item>A touch input: its channel of a finger while that finger is down; a contact takes all of the finger's
+    /// channels. A pen sample: all of its channels while any reads non-zero.</item>
+    /// <item>Key axes and composites of parts (axes, any-of, poses, rays): each part that is in use, on its own, so two
+    /// opposing keys held together are both in use whatever their sum.</item>
+    /// <item>A key with modifiers (Ctrl + S): all of its parts while every one of them is in use, none otherwise.</item>
+    /// </list>
+    /// </summary>
+    internal bool CollectInUse(ISourceReader reader, List<SourceKey> into) => CollectInUse(reader, into, 0);
+
+    private bool CollectInUse(ISourceReader reader, List<SourceKey> into, int depth)
+    {
+        switch (_kind)
+        {
+            case SourceKind.None:
+                return false;
+            case SourceKind.Composite:
+            {
+                if (depth >= MaxCompositeDepth || Parts.Count == 0) return false;
+                if (CompositeMode == CompositeMode.WithModifiers)
+                {
+                    int start = into.Count;
+                    for (int i = 0; i < Parts.Count; i++)
+                    {
+                        if (Parts[i] != null && Parts[i].CollectInUse(reader, into, depth + 1)) continue;
+                        into.RemoveRange(start, into.Count - start);
+                        return false;
+                    }
+                    return true;
+                }
+                bool any = false;
+                for (int i = 0; i < Parts.Count; i++)
+                    if (Parts[i] != null && Parts[i].CollectInUse(reader, into, depth + 1)) any = true;
+                return any;
+            }
+            case SourceKind.KeyAxis1D:
+                return ChannelInUse(reader, SourceKey.ForKey(PositiveKey, KeyMatch), into)
+                     | ChannelInUse(reader, SourceKey.ForKey(NegativeKey, KeyMatch), into);
+            case SourceKind.KeyAxis2D:
+                return ChannelInUse(reader, SourceKey.ForKey(PositiveKey, KeyMatch), into)
+                     | ChannelInUse(reader, SourceKey.ForKey(NegativeKey, KeyMatch), into)
+                     | ChannelInUse(reader, SourceKey.ForKey(UpKey, KeyMatch), into)
+                     | ChannelInUse(reader, SourceKey.ForKey(DownKey, KeyMatch), into);
+            case SourceKind.JoyAxis:
+            {
+                var axis = SourceKey.ForJoyAxis(EffectiveJoyAxis, Device);
+                if (Device >= 0) return AxisHalfInUse(reader, axis, into);
+                bool any = false;
+                var pads = reader.DevicesWith(RawKind.JoyAxis);
+                for (int n = 0; n < pads.Count; n++)
+                    if (AxisHalfInUse(reader, axis with { Device = pads[n] }, into)) any = true;
+                return any;
+            }
+            case SourceKind.JoyStick:
+            {
+                var (x, y) = StickAxes(JoyStick);
+                if (Device >= 0) return StickInUse(reader, x, y, Device, into);
+                bool any = false;
+                var pads = reader.DevicesWith(RawKind.JoyAxis);
+                for (int n = 0; n < pads.Count; n++)
+                    if (StickInUse(reader, x, y, pads[n], into)) any = true;
+                return any;
+            }
+            case SourceKind.Touch:
+            {
+                if (TouchIndex >= 0) return FingerInUse(reader, TouchIndex, into);
+                bool any = false;
+                var fingers = reader.DevicesWith(RawKind.TouchPressed);
+                for (int n = 0; n < fingers.Count; n++)
+                    if (FingerInUse(reader, fingers[n], into)) any = true;
+                return any;
+            }
+            default:
+            {
+                // One channel (or a pen sample's channels, together).
+                var keys = _inUseScratch ??= new List<SourceKey>(4);
+                keys.Clear();
+                CollectKeys(keys, depth);
+                if (keys.Count == 1)
+                {
+                    var key = keys[0];
+                    keys.Clear();
+                    return ChannelInUse(reader, key, into);
+                }
+                bool any = false;
+                for (int i = 0; i < keys.Count && !any; i++) any = reader.Read(keys[i]) != Vector4.Zero;
+                if (any) into.AddRange(keys);
+                keys.Clear();
+                return any;
+            }
+        }
+    }
+
+    // A channel in use: on any device, each device that gives it input.
+    private static bool ChannelInUse(ISourceReader reader, in SourceKey key, List<SourceKey> into)
+    {
+        if (key.Device != SourceKey.AnyDevice || !key.IsPerDevice) return ExactInUse(reader, key, into);
+        bool any = false;
+        var devices = reader.DevicesWith(key.Kind);
+        for (int n = 0; n < devices.Count; n++)
+            if (ExactInUse(reader, key with { Device = devices[n] }, into)) any = true;
+        return any;
+    }
+
+    private static bool ExactInUse(ISourceReader reader, in SourceKey key, List<SourceKey> into)
+    {
+        if (reader.Read(key) == Vector4.Zero && !reader.IsTracked(key)) return false;
+        into.Add(key);
+        return true;
+    }
+
+    // The half of the axis this source reads, on one pad: the other half is not its input.
+    private bool AxisHalfInUse(ISourceReader reader, in SourceKey axis, List<SourceKey> into)
+    {
+        float v = reader.Read(axis).X;
+        bool inUse = AxisRange switch
+        {
+            JoyAxisRange.Positive => v > 0f,
+            JoyAxisRange.Negative => v < 0f,
+            _ => v != 0f,
+        };
+        if (inUse) into.Add(axis);
+        return inUse;
+    }
+
+    private static bool StickInUse(ISourceReader reader, JoyAxis x, JoyAxis y, int pad, List<SourceKey> into)
+    {
+        var kx = SourceKey.ForJoyAxis(x, pad);
+        var ky = SourceKey.ForJoyAxis(y, pad);
+        if (reader.Read(kx) == Vector4.Zero && reader.Read(ky) == Vector4.Zero) return false;
+        into.Add(kx);
+        into.Add(ky);
+        return true;
+    }
+
+    // A finger's channels are in use while it is down.
+    private bool FingerInUse(ISourceReader reader, int finger, List<SourceKey> into)
+    {
+        if (reader.Read(SourceKey.ForTouch(TouchChannel.Pressed, finger)) == Vector4.Zero) return false;
+        if (TouchChannel != TouchChannel.Contact)
+        {
+            into.Add(SourceKey.ForTouch(TouchChannel, finger));
+            return true;
+        }
+        into.Add(SourceKey.ForTouch(TouchChannel.Pressed, finger));
+        into.Add(SourceKey.ForTouch(TouchChannel.Position, finger));
+        into.Add(SourceKey.ForTouch(TouchChannel.Drag, finger));
+        into.Add(SourceKey.ForTouch(TouchChannel.Pressure, finger));
+        into.Add(SourceKey.ForTouch(TouchChannel.Velocity, finger));
+        return true;
+    }
+
     /// <summary>
     /// Builds a source from a press event, or returns null when the event is not a press this can
     /// bind: a key (matched as <paramref name="keyMatch"/>), a mouse button or wheel notch, a joypad
