@@ -163,7 +163,7 @@ public partial class EnhancedInputDock
 
     private static string Range(InputControlDescriptor c)
     {
-        static string N(float v) => Math.Abs(v) >= 1e30f ? "∞" : v.ToString("0.##", CultureInfo.InvariantCulture);
+        static string N(float v) => Math.Abs(v) >= 1e30f ? "∞" : Fmt.Num(v, Fmt.Brief2);
         return $"{N(c.Minimum)}…{N(c.Maximum)}{(c.Unit.Length > 0 ? " " + c.Unit : "")}";
     }
 

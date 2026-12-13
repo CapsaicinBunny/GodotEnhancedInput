@@ -529,8 +529,8 @@ public partial class CalibrationWizard : PanelContainer
         _syncing = true;
         _innerSlider.Value = _inner;
         _outerSlider.Value = _outer;
-        _innerValue.Text = _inner.ToString("0.00", CultureInfo.InvariantCulture);
-        _outerValue.Text = _outer.ToString("0.00", CultureInfo.InvariantCulture);
+        _innerValue.Text = Fmt.Num(_inner, Fmt.Fixed2);
+        _outerValue.Text = Fmt.Num(_outer, Fmt.Fixed2);
         _syncing = false;
         if (_corrected != null) _corrected.Deadzone = _target == CalibrationTarget.Stick ? _inner : 0f;
         _validator.Clear();
@@ -946,7 +946,7 @@ public partial class CalibrationWizard : PanelContainer
                 names.Add(m switch
                 {
                     CalibrationModifier c => $"CalibrationModifier (min {c.Min}, centre {c.Center}, max {c.Max})",
-                    DeadzoneModifier d => $"DeadzoneModifier (lower {d.Lower.ToString("0.###", CultureInfo.InvariantCulture)})",
+                    DeadzoneModifier d => $"DeadzoneModifier (lower {Fmt.Num(d.Lower, Fmt.Brief)})",
                     RemapModifier r => $"RemapModifier ({r.InputMin}…{r.InputMax} → {r.OutputMin}…{r.OutputMax}{(r.Clamp ? string.Empty : ", not limited")})",
                     _ => m.GetType().Name,
                 });

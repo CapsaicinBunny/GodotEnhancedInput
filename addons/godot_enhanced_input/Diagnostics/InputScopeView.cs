@@ -1049,7 +1049,7 @@ public partial class InputScopeView : VBoxContainer
         s.TriggerFiredAt = double.NaN;
         s.Group.Marker = null;
         if (s.TriggerArmed) SetFrozen(false);
-        s.Notice = s.TriggerArmed ? $"Trigger armed: {channel} {(rising ? "rises above" : "falls below")} {threshold.ToString("0.###", CultureInfo.InvariantCulture)}" : "Trigger off";
+        s.Notice = s.TriggerArmed ? $"Trigger armed: {channel} {(rising ? "rises above" : "falls below")} {Fmt.Num(threshold, Fmt.Brief)}" : "Trigger off";
     }
 
     [IgnoreMember]

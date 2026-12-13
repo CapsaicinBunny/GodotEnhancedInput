@@ -614,7 +614,7 @@ public partial class EnhancedInputDock
 
     private static string Format(Variant value) => value.VariantType switch
     {
-        Variant.Type.Float => value.AsSingle().ToString("0.###", System.Globalization.CultureInfo.InvariantCulture),
+        Variant.Type.Float => Fmt.Num(value.AsSingle(), Fmt.Brief),
         Variant.Type.Object => value.AsGodotObject() switch
         {
             EnhancedInputAction a => a.Name,
