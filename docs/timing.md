@@ -44,5 +44,5 @@ frame is measured to the release.
   bits. Replays are exact on the build that recorded them.
 - **Hardware time.** Godot does not timestamp its own events, so for keyboard, mouse, touch and pads the arrival time
   is when Godot delivered the event. Only backends that pass a timestamp report the moment the hardware saw the change.
-- **Rollback.** Restoring an earlier tick is not a feature. See the rollback design note for how to build it on top of
+- **Rollback.** Restoring an earlier tick is not a feature. See the [rollback integration note](design-notes/rollback-integration.md) for how to build it on top of
   recorded or evaluated input.
