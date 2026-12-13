@@ -204,7 +204,7 @@ public partial class EnhancedInputDock
             item.CustomMinimumHeight = _ui.Px(28);
             if (action == _selectedAction) reselect = item;
         }
-        _actionCount.Text = (actions.Count == 1 ? "1 resource" : $"{actions.Count} resources") + (layouts.Count > 0 ? $"  ·  {Plural(layouts.Count, "layout")}" : string.Empty);
+        _actionCount.Text = Plural(actions.Count, "resource") + (layouts.Count > 0 ? $"  ·  {Plural(layouts.Count, "layout")}" : string.Empty);
         if (reselect != null) reselect.Select(_selectedAction != null && editingColumn >= MatrixBaseColumn ? editingColumn : 0);
         else _selectedAction = null;
         UpdateActionInspector();

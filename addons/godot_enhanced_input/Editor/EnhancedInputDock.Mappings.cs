@@ -232,7 +232,7 @@ public partial class EnhancedInputDock
             foreach (var binding in added)
                 if (BindingEditing.Matches(binding, _search.Text) && !groups.Any(x => x.Action == binding.Action)) groups.Add((binding.Action, new List<int>()));
             if (groups.Count == 0 && !string.IsNullOrWhiteSpace(_search.Text)) { contextItem.Free(); continue; }
-            contextItem.SetText(1, groups.Count == 1 ? "1 action" : $"{groups.Count} actions");
+            contextItem.SetText(1, Plural(groups.Count, "action"));
             if (bold != null) contextItem.SetCustomFont(1, bold);
             contextItem.SetText(2, context.BlockLowerPriority ? "Blocks lower contexts" : $"Priority {context.DefaultPriority}");
             if (bold != null) contextItem.SetCustomFont(2, bold);
@@ -244,7 +244,7 @@ public partial class EnhancedInputDock
                 group.SetIcon(0, actionIcon);
                 group.SetIconModulate(0, _ui.Warning);
                 LimitIcon(group, 0);
-                group.SetText(1, indices.Count == 1 ? "1 mapping" : $"{indices.Count} mappings");
+                group.SetText(1, Plural(indices.Count, "mapping"));
                 group.SetCustomColor(1, _ui.Muted);
                 group.SetCellMode(2, TreeItem.TreeCellMode.Custom);
                 group.SetCustomDrawCallback(2, tagsDraw);
@@ -874,8 +874,8 @@ public partial class EnhancedInputDock
         if (triggers + modifiers > 0)
         {
             var what = new List<string>();
-            if (triggers > 0) what.Add(triggers == 1 ? "1 trigger" : $"{triggers} triggers");
-            if (modifiers > 0) what.Add(modifiers == 1 ? "1 modifier" : $"{modifiers} modifiers");
+            if (triggers > 0) what.Add(Plural(triggers, "trigger"));
+            if (modifiers > 0) what.Add(Plural(modifiers, "modifier"));
             alsoStack = new CheckBox { Text = $"Also remove its {string.Join(" and ", what)}" };
             box.AddChild(alsoStack);
         }
