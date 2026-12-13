@@ -638,7 +638,8 @@ internal partial class InputPlayer
     {
         var slot = GetRebindSlot(id);
         if (slot == null) return null;
-        if (part < -1 || part >= 0 && part >= (slot.CurrentSource ?? slot.DefaultSource)?.GetParts().Count) return null;
+        // A slot with no source has no parts (a lifted comparison with null would let any part through).
+        if (part < -1 || part >= 0 && part >= ((slot.CurrentSource ?? slot.DefaultSource)?.GetParts().Count ?? 0)) return null;
         if (_captureId != null) CancelCapture(RebindCaptureStatus.Replaced);
         _captureId = id;
         _capturePart = part;
