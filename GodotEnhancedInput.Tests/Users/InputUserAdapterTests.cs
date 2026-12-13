@@ -160,6 +160,41 @@ public sealed class InputUserAdapterTests(EngineFixture fixture)
     }
 
     [Fact]
+    public void ASinglePlayerNode_YieldsItsPads_ToUnclaimedJoypadsAndAnyJoypadNodes()
+    {
+        var instance = EnhancedInput.Instance;
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        var single = new InputUserNode();
+        var player = new InputUserNode { Route = InputUserNodeRoute.Devices, Devices = DeviceFilter.UnclaimedJoypads };
+        var anyPad = new InputUserNode { Route = InputUserNodeRoute.Devices, Devices = DeviceFilter.AnyJoypad };
+        try
+        {
+            Restore(host);
+            host.NotifyJoypadConnection(0, true, "guid-0", "serial-0", "Pad 0");
+            var pad = host.GetJoypadDevice(0);
+            fixture.Tree.Root.AddChild(single);
+            fixture.Tree.Root.AddChild(player);   // the documented local multiplayer node next to a default one
+            Assert.NotNull(player.User);
+            Assert.Equal(new[] { player.User }, host.GetDeviceUsers(pad));
+            Assert.Contains("yields", single.User.Route.ToString());
+
+            fixture.Tree.Root.AddChild(anyPad);   // no conflict with the Single Player pads either
+            Assert.NotNull(anyPad.User);
+            Assert.Equal(new[] { anyPad.User }, host.GetDeviceUsers(pad));
+
+            Remove(anyPad);
+            Remove(player);
+            Assert.Equal(new[] { single.User }, host.GetDeviceUsers(pad));   // with no other route for it, the pad is the single player's
+        }
+        finally
+        {
+            foreach (var n in new[] { single, player, anyPad }) { Remove(n); n.Free(); }
+            host.Free();
+            Restore(instance);
+        }
+    }
+
+    [Fact]
     public void AUserNode_UsesTheMainHost_WithItsRoute()
     {
         var instance = EnhancedInput.Instance;

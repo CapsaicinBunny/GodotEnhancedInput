@@ -15,7 +15,9 @@ public enum InputUserNodeRoute
 {
     /// <summary>
     /// One player (the default): the host's window (keyboard, mouse, touch and pen) plus every pad that no other route
-    /// claims, the devices <see cref="InputUserNode.Devices"/> selects (<see cref="DeviceFilter.AnyJoypad"/> by default).
+    /// claims or selects, the devices <see cref="InputUserNode.Devices"/> selects (<see cref="DeviceFilter.AnyJoypad"/> by
+    /// default). Its filter yields to every other route's (<see cref="DeviceFilter.UnclaimedJoypads"/> included) and
+    /// conflicts with none, so a player node next to it gets its pads.
     /// </summary>
     SinglePlayer = 4,
     /// <summary>The host's window only: keyboard, mouse and touch of the game window (<see cref="InputRoute.ForWindow"/>), no pads.</summary>
@@ -278,7 +280,7 @@ public partial class InputUserNode : Node
     {
         var route = Route switch
         {
-            InputUserNodeRoute.SinglePlayer => InputRoute.ForWindow(host.IsInsideTree() ? host.GetWindow() : GetWindow()).WithDevices(Devices),
+            InputUserNodeRoute.SinglePlayer => InputRoute.ForWindow(host.IsInsideTree() ? host.GetWindow() : GetWindow()).WithDevices(Devices).WithYieldingFilter(),
             InputUserNodeRoute.MainWindow => InputRoute.ForWindow(host.IsInsideTree() ? host.GetWindow() : GetWindow()),
             InputUserNodeRoute.ParentWindow => InputRoute.ForWindow(GetWindow()),
             InputUserNodeRoute.Devices => InputRoute.ForDevices(Devices),

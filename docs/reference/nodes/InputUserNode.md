@@ -11,7 +11,7 @@ Enable **Own Host** to run an editor or tool input host. For a plugin that forwa
 ## Inspector settings
 
 - **Route**. Where the user's events come from (read when the node enters the tree). Each value is a setup preset:
-  - **Single Player** (default): the game window's keyboard, mouse, touch and pen, plus every pad no other route claims (the **Devices** filter, Any Joypad by default).
+  - **Single Player** (default): the game window's keyboard, mouse, touch and pen, plus every pad that no other route claims or selects (the **Devices** filter, Any Joypad by default). Its pads yield to every other route, Unclaimed Joypads and Any Joypad nodes included, so it never conflicts with a player node or takes its pads. A node saved before this preset existed with the old default (Main Window) stored no route and loads as Single Player: set **Main Window** on it to keep a window-only user.
   - **Main Window**: the game window only, no pads.
   - **Parent Window**: the window the node is in, for a tool or a window of its own.
   - **Devices**: only the devices **Devices** selects. For local multiplayer, one node per player with Unclaimed Joypads, or assign each player's devices in code (`user.SetRoute`).

@@ -67,6 +67,9 @@ public sealed partial class InputRoute : RefCounted
     /// <summary>The filter that selects more devices, or null.</summary>
     public DeviceFilter? Filter { get; private init; }
 
+    /// <summary>Whether <see cref="Filter"/> yields to every other route's filter (<see cref="WithYieldingFilter"/>).</summary>
+    internal bool FilterYields { get; private init; }
+
     /// <summary>Whether the route's claims may overlap other shared claims (sharing is mutual, §2.2 rule 2).</summary>
     public bool IsShared { get; private init; }
 
@@ -126,10 +129,21 @@ public sealed partial class InputRoute : RefCounted
         if (!Enum.IsDefined(filter)) throw new ArgumentException($"{filter} is not a device filter.", nameof(filter));
         return new InputRoute
         {
-            Window = Window, _devices = _devices, Filter = filter, IsShared = IsShared, _built = _built,
+            Window = Window, _devices = _devices, Filter = filter, FilterYields = FilterYields, IsShared = IsShared, _built = _built,
             PointerRegion = PointerRegion, PollsInputMap = PollsInputMap,
         };
     }
+
+    /// <summary>
+    /// This route with its filter yielding to every other route's: the devices it selects reach the user only while no
+    /// route claims them and no other route's filter (<see cref="DeviceFilter.UnclaimedJoypads"/> included) selects them,
+    /// and it conflicts with no filter. The <see cref="InputUserNodeRoute.SinglePlayer"/> preset's pads.
+    /// </summary>
+    internal InputRoute WithYieldingFilter() => new()
+    {
+        IsManual = IsManual, Window = Window, _devices = _devices, Filter = Filter, FilterYields = Filter != null, IsShared = IsShared,
+        _built = _built, PointerRegion = PointerRegion, PollsInputMap = PollsInputMap,
+    };
 
     /// <summary>This route without these devices (a device it does not claim is ignored).</summary>
     public InputRoute WithoutDevices(params InputDeviceInfo[] devices)
@@ -155,7 +169,7 @@ public sealed partial class InputRoute : RefCounted
     /// <summary>This route, with claims that may overlap other shared claims.</summary>
     public InputRoute Shared() => new()
     {
-        IsManual = IsManual, Window = Window, _devices = _devices, Filter = Filter, IsShared = true, _built = _built,
+        IsManual = IsManual, Window = Window, _devices = _devices, Filter = Filter, FilterYields = FilterYields, IsShared = true, _built = _built,
         PointerRegion = PointerRegion, PollsInputMap = PollsInputMap,
     };
 
@@ -186,7 +200,7 @@ public sealed partial class InputRoute : RefCounted
 
     private InputRoute Copy(InputDeviceInfo[] devices, Control region, bool pollsInputMap) => new()
     {
-        IsManual = IsManual, Window = Window, _devices = devices, Filter = Filter, IsShared = IsShared, _built = _built,
+        IsManual = IsManual, Window = Window, _devices = devices, Filter = Filter, FilterYields = FilterYields, IsShared = IsShared, _built = _built,
         PointerRegion = region, PollsInputMap = pollsInputMap,
     };
 
@@ -299,7 +313,7 @@ public sealed partial class InputRoute : RefCounted
         var parts = new List<string>();
         if (Window != null) parts.Add(IsInstanceValid(Window) ? $"window {Window.Name}" : "window (freed)");
         foreach (var device in _devices) parts.Add(device.Id);
-        if (Filter is { } filter) parts.Add(filter.ToString());
+        if (Filter is { } filter) parts.Add(FilterYields ? $"{filter} (yields)" : filter.ToString());
         if (PointerRegion != null) parts.Add(IsInstanceValid(PointerRegion) ? $"region {PointerRegion.Name}" : "region (freed)");
         if (PollsInputMap) parts.Add("InputMap");
         var text = parts.Count == 0 ? "no devices" : string.Join(", ", parts);
