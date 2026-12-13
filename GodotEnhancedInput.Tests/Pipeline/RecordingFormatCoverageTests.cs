@@ -381,6 +381,35 @@ public class RecordingFormatCoverageTests
     // ------------------------------------------------------------------
 
     [Fact]
+    public void ARecordingOfANaN_IsNotSaved_AndSaveSaysSo_InsteadOfThrowing()
+    {
+        string path = $"user://gei_tests/recording_{System.Guid.NewGuid():N}.json";
+        var steer = Make.Action("steer", ActionValueKind.Axis1D);
+        using var rig = new UserRig().Add(Make.Context("C", Make.Bind(steer, InputSource.ForVirtual("stick"))));
+        rig.User.Recording.Start();
+        rig.User.SetVirtualControl("stick", float.NaN);
+        rig.Tick();
+        var recording = rig.User.Recording.Stop();
+        recording.Invoking(r => r.Save(path)).Should().NotThrow();
+        recording.Save(path).Should().Be(Error.InvalidData);
+        Godot.FileAccess.FileExists(path).Should().BeFalse();
+
+        rig.User.Recording.Start();
+        rig.User.SetVirtualControl("stick", float.PositiveInfinity);
+        rig.Tick();
+        rig.User.Recording.Call("stop", path).AsInt32().Should().Be((int)Error.InvalidData, "GDScript's stop gives the error code");
+        Godot.FileAccess.FileExists(path).Should().BeFalse();
+
+        rig.User.Diagnostics.StartProfiling(4);
+        rig.User.Inject(steer, float.NaN);
+        rig.Tick();
+        var answer = rig.User.Diagnostics.Call("stop_profiling", path);
+        answer.VariantType.Should().Be(Variant.Type.Int, "nothing throws into GDScript");
+        answer.AsInt32().Should().Be((int)Error.InvalidData, "the trace kept the injected NaN");
+        if (Godot.FileAccess.FileExists(path)) DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(path));
+    }
+
+    [Fact]
     public void Save_MakesItsFolder_AndLoad_ReadsItBack()
     {
         string folder = $"user://gei_tests/recording_{System.Guid.NewGuid():N}";

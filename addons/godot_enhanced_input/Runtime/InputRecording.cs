@@ -303,10 +303,20 @@ public sealed class InputRecording
         }
     }
 
-    /// <summary>Saves the recording as JSON (e.g. under user://).</summary>
+    /// <summary>
+    /// Saves the recording as JSON (e.g. under user://). <see cref="Error.InvalidData"/>, with an error, when it holds
+    /// a number JSON cannot write (NaN or infinity, as given to <see cref="InputUser.SetVirtualControl(string, float)"/>, say).
+    /// </summary>
     public Error Save(string path)
     {
-        return TextFiles.Write(path, ToJson());
+        string json;
+        try { json = ToJson(); }
+        catch (ArgumentException e)   // System.Text.Json refuses NaN and infinity
+        {
+            GD.PushError($"[GodotEnhancedInput] The recording could not be saved to {path}: {e.Message}");
+            return Error.InvalidData;
+        }
+        return TextFiles.Write(path, json);
     }
 
     /// <summary>Loads a recording saved with <see cref="Save"/>, or returns null.</summary>
