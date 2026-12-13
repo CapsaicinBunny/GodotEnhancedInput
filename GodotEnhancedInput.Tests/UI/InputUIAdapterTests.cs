@@ -5,7 +5,9 @@ namespace GodotEnhancedInput.Tests.UI;
 
 /// <summary>
 /// #45: the user-aware UI adapter. One user's actions move focus within one root, press the focused control, cancel and
-/// scroll; a held UI context keeps gameplay quiet; two users' menus in one viewport keep focuses of their own.
+/// scroll; a held UI context keeps gameplay quiet and ignores what was held when it opened; two users' menus in one
+/// viewport keep focuses, submits and cancels of their own; Godot's GUI takes the keys it accepts (GUI intake through
+/// Godot's own dispatch).
 /// </summary>
 [Collection("Godot")]
 public sealed class InputUIAdapterTests
@@ -120,57 +122,27 @@ public sealed class InputUIAdapterTests
         left.Root.GetViewport().GuiGetFocusOwner().Should().BeSameAs(godotFocus, "Godot's GUI focus is left alone");
         highlight.Visible.Should().BeTrue();
         highlight.GlobalPosition.Should().Be(left.Buttons[1].GlobalPosition);
-    }
 
-    [Fact]
-    public void AHeldUIContext_KeepsGameplayQuiet_WhileTheMenuIsOpen()
-    {
-        using var rig = new UserRig();
-        var jump = Make.Action("ui_gameplay_jump");
-        rig.Add(Make.Context("ui_gameplay", Make.Bind(jump, Key.Up)));
-        var navigate = Make.Action("ui_ctx_navigate", ActionValueKind.Axis2D);
-        var submit = Make.Action("ui_ctx_submit");
-        var cancel = Make.Action("ui_ctx_cancel");
-        var context = InputUIAdapter.CreateContext(navigate, submit, cancel);
-        context.BlockLowerPriority.Should().BeTrue();
-        context.Bindings.Where(b => b.Action == navigate).Should().OnlyContain(b => b.Triggers.OfType<PulseTrigger>().Single().MissedPulses == MissedPulses.Skip,
-            "a menu moves one step after a long frame");
-
-        var root = new VBoxContainer();
-        root.AddChild(new Button { Text = "Resume" });
-        var adapter = new InputUIAdapter { Navigate = navigate, Submit = submit, Cancel = cancel, Context = context, User = rig.User };
-        root.AddChild(adapter);
-        var tree = (SceneTree)Engine.GetMainLoop();
-        tree.Root.AddChild(root);
-        try
-        {
-            rig.Tick();
-            rig.User.Feed(Rig.KeyEvent(Key.Up, true));
-            rig.Tick();
-            rig.User.IsTriggered(jump).Should().BeFalse("the UI context blocks gameplay");
-            rig.User.IsTriggered(navigate).Should().BeTrue();
-            rig.User.Feed(Rig.KeyEvent(Key.Up, false));
-            rig.Tick();
-
-            root.Visible = false;   // the menu closes
-            adapter.IsListening.Should().BeFalse();
-            rig.User.Feed(Rig.KeyEvent(Key.Up, true));
-            rig.Tick();
-            rig.User.IsTriggered(jump).Should().BeTrue("gameplay is back");
-            rig.User.Feed(Rig.KeyEvent(Key.Up, false));
-            rig.Tick();
-
-            root.Visible = true;
-            adapter.IsListening.Should().BeTrue();
-            rig.User.Contexts.Should().Contain(context);
-            adapter.Active = false;
-            rig.User.Contexts.Should().NotContain(context);
-        }
-        finally
-        {
-            tree.Root.RemoveChild(root);
-            root.Free();
-        }
+        // Submit and cancel are each user's own too, also in the same tick.
+        int leftPlays = 0, rightPlays = 0, leftSubmits = 0, rightSubmits = 0, leftCancels = 0, rightCancels = 0;
+        left.Buttons[0].Pressed += () => leftPlays++;
+        right.Buttons[0].Pressed += () => rightPlays++;
+        left.Adapter.Submitted += _ => leftSubmits++;
+        right.Adapter.Submitted += _ => rightSubmits++;
+        left.Adapter.Canceled += () => leftCancels++;
+        right.Adapter.Canceled += () => rightCancels++;
+        second.Feed(Rig.KeyEvent(Key.K, false));
+        second.Feed(Rig.KeyEvent(Key.O, true));
+        rig.Tick();
+        rightPlays.Should().Be(1, "the right user's submit presses the right menu's focused button");
+        leftSubmits.Should().Be(0);
+        left.Buttons[1].ButtonPressed.Should().BeFalse("the left menu's focused toggle was not pressed");
+        second.Feed(Rig.KeyEvent(Key.O, false));
+        second.Feed(Rig.KeyEvent(Key.U, true));
+        rig.User.Feed(Rig.KeyEvent(Key.E, true));
+        rig.Tick();
+        $"{leftPlays} {rightPlays} {leftSubmits} {rightSubmits} {leftCancels} {rightCancels} {left.Buttons[1].ButtonPressed}"
+            .Should().Be("0 1 1 1 0 1 True", "one tick: the left user submitted (toggling its Sound), the right one canceled");
     }
 
     [Fact]
@@ -212,7 +184,7 @@ public sealed class InputUIAdapterTests
     }
 
     [Fact]
-    public void ChangingTheActionsRootOrPriority_WhileListening_TakesEffectAtOnce()
+    public void ChangingTheActionsOrTheRoot_WhileListening_TakesEffectAtOnce()
     {
         using var rig = new UserRig();
         using var menu = new Menu(rig.User, "ui_change", Key.W, Key.S, Key.E, Key.Q);
@@ -438,6 +410,157 @@ public sealed class InputUIAdapterTests
             menu.Dispose();
             tree.Root.RemoveChild(host);
             host.Free();
+        }
+    }
+
+    // GUI intake through Godot's own dispatch (docs/godot-integration.md, GUI focus): under RespectGui a key a focused
+    // LineEdit accepts is the text field's, not gameplay's; a key held in gameplay is still released while the field has
+    // focus, so it never sticks. ReadEverything reads the typed key too.
+    [Theory]
+    [InlineData(GuiPolicy.RespectGui)]
+    [InlineData(GuiPolicy.ReadEverything)]
+    public void AFocusedLineEdit_TakesTheTypedKey_FromGameplayUnderRespectGui_AndAHeldKeyStillEnds(GuiPolicy policy)
+    {
+        var tree = (SceneTree)Engine.GetMainLoop();
+        // The pushed keys are not down in Godot's Input: no stuck-key release.
+        var host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual, GuiPolicy = policy, ReleaseStuckInput = false };
+        tree.Root.AddChild(host);
+        var field = new LineEdit { Size = new Vector2(200, 30) };
+        tree.Root.AddChild(field);
+        try
+        {
+            var walk = Make.Action($"ui_intake_walk_{policy}");
+            var jump = Make.Action($"ui_intake_jump_{policy}");
+            var user = host.CreateUser(InputRoute.ForWindow(tree.Root));
+            user.PushContext(Make.Context($"ui_intake_{policy}", Make.Bind(walk, Key.L), Make.Bind(jump, Key.K)));
+            static InputEventKey KeyOf(Key key, bool down) => new() { Keycode = key, PhysicalKeycode = key, Unicode = down ? char.ToLowerInvariant((char)key) : 0, Pressed = down };
+
+            tree.Root.PushInput(KeyOf(Key.L, true));   // nothing focused: gameplay's
+            host.Tick(Rig.Dt);
+            user.IsInputDown(walk).Should().BeTrue();
+
+            field.GrabFocus();
+            tree.Root.PushInput(KeyOf(Key.K, true));
+            host.Tick(Rig.Dt);
+            field.Text.Should().Be("k", "the focused field took the key");
+            user.IsInputDown(jump).Should().Be(policy == GuiPolicy.ReadEverything, "RespectGui leaves an accepted press to the GUI");
+            user.IsInputDown(walk).Should().BeTrue("still held");
+
+            tree.Root.PushInput(KeyOf(Key.K, false));
+            tree.Root.PushInput(KeyOf(Key.L, false));   // released while the field has focus
+            host.Tick(Rig.Dt);
+            user.IsInputDown(walk).Should().BeFalse("a release is read before the GUI");
+            user.WasCompleted(walk).Should().BeTrue();
+            user.IsInputDown(jump).Should().BeFalse();
+        }
+        finally
+        {
+            field.GetParent()?.RemoveChild(field);
+            field.Free();
+            tree.Root.RemoveChild(host);
+            host.Free();
+        }
+    }
+
+    // UI against gameplay: the adapter holds CreateContext's context while the menu is open, which ignores a key already
+    // held when the menu opens (Submit shares Enter with gameplay's Fire) and blocks gameplay; closing the menu (or
+    // deactivating the adapter) releases it and gameplay reads the key again.
+    [Fact]
+    public void AKeyHeldAsTheMenuOpens_NeitherSubmitsNorKeepsGameplayGoing_AndGameplayIsBackWhenItCloses()
+    {
+        using var rig = new UserRig();
+        var fire = Make.Action("ui_vs_fire");
+        rig.Add(Make.Context("ui_vs_gameplay", Make.Bind(fire, Key.Enter)));
+        var navigate = Make.Action("ui_vs_navigate", ActionValueKind.Axis2D);
+        var submit = Make.Action("ui_vs_submit");
+        var cancel = Make.Action("ui_vs_cancel");
+        var context = InputUIAdapter.CreateContext(navigate, submit, cancel);
+        context.BlockLowerPriority.Should().BeTrue();
+        context.Bindings.Where(b => b.Action == navigate).Should().OnlyContain(b => b.Triggers.OfType<PulseTrigger>().Single().MissedPulses == MissedPulses.Skip,
+            "a menu moves one step after a long frame");
+        var root = new VBoxContainer { Visible = false };
+        var resume = new Button { Text = "Resume" };
+        root.AddChild(resume);
+        var adapter = new InputUIAdapter { Navigate = navigate, Submit = submit, Cancel = cancel, Context = context, User = rig.User };
+        root.AddChild(adapter);
+        var tree = (SceneTree)Engine.GetMainLoop();
+        tree.Root.AddChild(root);
+        int submitted = 0, resumed = 0;
+        adapter.Submitted += _ => submitted++;
+        resume.Pressed += () => resumed++;
+        try
+        {
+            rig.User.Feed(Rig.KeyEvent(Key.Enter, true));
+            rig.Tick();
+            rig.User.IsTriggered(fire).Should().BeTrue();
+
+            root.Visible = true;   // the menu opens over the held Enter
+            adapter.FocusControl(resume).Should().BeTrue();
+            rig.Tick(3);
+            rig.User.IsTriggered(fire).Should().BeFalse("the menu's context blocks gameplay");
+            rig.User.GetState(fire).Phase.Should().Be(TriggerPhase.Idle);
+            rig.User.WasCanceled(fire).Should().BeFalse("ended on the first tick of the menu, not again");
+            rig.User.IsInputDown(submit).Should().BeFalse("Enter was held before the menu opened");
+            submitted.Should().Be(0);
+
+            rig.User.Feed(Rig.KeyEvent(Key.Enter, false));
+            rig.Tick();
+            rig.User.Feed(Rig.KeyEvent(Key.Enter, true));
+            rig.Tick();
+            $"{submitted} {resumed} {rig.User.IsTriggered(fire)}".Should().Be("1 1 False", "a new press submits, and only the menu sees it");
+            rig.User.Feed(Rig.KeyEvent(Key.Enter, false));
+            rig.Tick();
+
+            root.Visible = false;   // closed
+            adapter.IsListening.Should().BeFalse();
+            rig.User.Contexts.Should().NotContain(context, "hiding the menu releases its context");
+            rig.User.Feed(Rig.KeyEvent(Key.Enter, true));
+            rig.Tick();
+            $"{submitted} {resumed} {rig.User.IsTriggered(fire)}".Should().Be("1 1 True", "gameplay is back and the menu is quiet");
+
+            root.Visible = true;
+            adapter.IsListening.Should().BeTrue();
+            rig.User.Contexts.Should().Contain(context, "held again when it reopens");
+            adapter.Active = false;
+            rig.User.Contexts.Should().NotContain(context);
+        }
+        finally
+        {
+            tree.Root.RemoveChild(root);
+            root.Free();
+        }
+    }
+
+    // Focus moved by Godot (a click, Godot's own ui_* navigation) inside the root becomes the adapter's focus when it
+    // holds Godot's GUI focus (GrabGuiFocus); a control outside the root, or any control when the adapter keeps a focus of
+    // its own, leaves the adapter's focus alone.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void GodotsGuiFocusMovingInsideTheRoot_MovesTheAdaptersFocus_OnlyWhenItGrabsGuiFocus(bool grab)
+    {
+        using var rig = new UserRig();
+        using var menu = new Menu(rig.User, $"ui_follow_{grab}", Key.W, Key.S, Key.E, Key.Q, grab);
+        var outside = new Button { Text = "Outside" };
+        ((SceneTree)Engine.GetMainLoop()).Root.AddChild(outside);
+        try
+        {
+            rig.Tick();
+            menu.Adapter.FocusControl(menu.Buttons[0]).Should().BeTrue();
+            var changes = new List<Control>();
+            menu.Adapter.FocusChanged += c => changes.Add(c);
+            menu.Buttons[2].GrabFocus();   // as a click on it does
+            menu.Adapter.Focused.Should().BeSameAs(grab ? menu.Buttons[2] : menu.Buttons[0]);
+            outside.GrabFocus();
+            menu.Adapter.Focused.Should().BeSameAs(grab ? menu.Buttons[2] : menu.Buttons[0], "a control outside the root is not the menu's");
+            changes.Should().Equal(grab ? new Control[] { menu.Buttons[2] } : Array.Empty<Control>());
+            Press(rig, Key.W);
+            menu.Adapter.Focused.Should().BeSameAs(grab ? menu.Buttons[1] : menu.Buttons[0], "navigation goes on from the adapter's own focus");
+        }
+        finally
+        {
+            outside.GetParent()?.RemoveChild(outside);
+            outside.Free();
         }
     }
 
