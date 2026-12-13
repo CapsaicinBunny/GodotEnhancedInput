@@ -20,6 +20,58 @@ public sealed class RenamedSettingsTests
         Assert.Same(pad, config.DefaultControlScheme);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AConfigurationFile_SavedWithModes_LoadsAndResavesUnderTheNewNames(bool withUid)
+    {
+        // As a 1.0.0-alpha.5 editor wrote it: the scheme script under its old file name (InputMode.cs, kept by uid).
+        string uid = withUid ? " uid=\"uid://bsp413l17pos0\"" : string.Empty;
+        string text = $$"""
+            [gd_resource type="Resource" script_class="EnhancedInputConfig" load_steps=5 format=3]
+
+            [ext_resource type="Script"{{uid}} path="res://addons/godot_enhanced_input/Resources/{{(withUid ? "InputMode.cs" : "InputControlScheme.cs")}}" id="1"]
+            [ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputConfig.cs" id="2"]
+
+            [sub_resource type="Resource" id="pad"]
+            script = ExtResource("1")
+            Name = "pad"
+
+            [sub_resource type="Resource" id="keys"]
+            script = ExtResource("1")
+            Name = "keys"
+
+            [resource]
+            script = ExtResource("2")
+            Name = "old"
+            Modes = Array[ExtResource("1")]([SubResource("keys"), SubResource("pad")])
+            DefaultMode = SubResource("pad")
+            """;
+        var dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "gei-renamed-" + System.Guid.NewGuid().ToString("N"));
+        System.IO.Directory.CreateDirectory(dir);
+        try
+        {
+            var path = System.IO.Path.Combine(dir, "old_config.tres");
+            System.IO.File.WriteAllText(path, text);
+            var config = ResourceLoader.Load<EnhancedInputConfig>(path, null, ResourceLoader.CacheMode.Ignore);
+            Assert.NotNull(config);
+            Assert.Equal(new[] { "keys", "pad" }, config.ControlSchemes.Select(s => s.Name).ToArray());
+            Assert.Same(config.ControlSchemes[1], config.DefaultControlScheme);
+
+            var resaved = System.IO.Path.Combine(dir, "resaved.tres");
+            Assert.Equal(Error.Ok, ResourceSaver.Save(config, resaved));
+            var written = System.IO.File.ReadAllText(resaved);
+            Assert.Contains("ControlSchemes = ", written);
+            Assert.Contains("DefaultControlScheme = ", written);
+            Assert.DoesNotContain("Modes = ", written);
+            Assert.DoesNotContain("DefaultMode = ", written);
+            var again = ResourceLoader.Load<EnhancedInputConfig>(resaved, null, ResourceLoader.CacheMode.Ignore);
+            Assert.Equal(new[] { "keys", "pad" }, again.ControlSchemes.Select(s => s.Name).ToArray());
+            Assert.Same(again.ControlSchemes[1], again.DefaultControlScheme);
+        }
+        finally { System.IO.Directory.Delete(dir, true); }
+    }
+
     [Fact]
     public void ABranchModifier_SavedWithInputMode_LoadsIntoControlScheme()
     {
