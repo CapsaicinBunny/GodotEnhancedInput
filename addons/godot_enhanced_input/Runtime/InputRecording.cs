@@ -428,9 +428,9 @@ public sealed class InputRecording
         return new RecordedInput
         {
             Kind = kind, Name = name, Value = value, ValueKind = valueKind,
-            Lane1 = ToV3(node["l1"]), Lane2 = ToV3(node["l2"]), Lane3 = ToV3(node["l3"]), Flags = (int?)node["flags"] ?? 0,
+            Lane1 = ToV3(node["l1"]), Lane2 = ToV3(node["l2"]), Lane3 = ToV3(node["l3"]), Flags = JsonIO.Int(node["flags"]) ?? 0,
             Phase = JsonIO.EnumOr(node["phase"], ContactPhase.None),
-            Sequence = (uint?)node["seq"] ?? 0, SourceId = (int?)node["src"] ?? 0,
+            Sequence = JsonIO.UInt(node["seq"]) ?? 0, SourceId = JsonIO.Int(node["src"]) ?? 0,
             Payload = payload,
         };
     }
@@ -455,10 +455,10 @@ public sealed class InputRecording
             case "pose":
                 return new RecordedInput
                 {
-                    Kind = RecordedInputKind.Pose, Name = name, Device = (int?)node["dev"] ?? -1, Value = value, Lane1 = ToV3(node["l1"]),
-                    Lane2 = ToV3(node["l2"]), Lane3 = ToV3(node["l3"]), Flags = (int?)node["track"] ?? 0, Sequence = (uint?)node["seq"] ?? 0,
+                    Kind = RecordedInputKind.Pose, Name = name, Device = JsonIO.Int(node["dev"]) ?? -1, Value = value, Lane1 = ToV3(node["l1"]),
+                    Lane2 = ToV3(node["l2"]), Lane3 = ToV3(node["l3"]), Flags = JsonIO.Int(node["track"]) ?? 0, Sequence = JsonIO.UInt(node["seq"]) ?? 0,
                 };
-            case "enum_initial": return new RecordedInput { Kind = RecordedInputKind.EnumInitial, Name = name, ValueKind = (int?)node["option"] ?? -1 };
+            case "enum_initial": return new RecordedInput { Kind = RecordedInputKind.EnumInitial, Name = name, ValueKind = JsonIO.Int(node["option"]) ?? -1 };
             case "skeleton":
             {
                 object skeleton = null;
@@ -467,7 +467,7 @@ public sealed class InputRecording
                     skeleton = CustomPayloads.Read(node["payload"], out bool known);
                     if (!known) return null;   // an unknown layout: skipped (with a warning)
                 }
-                return new RecordedInput { Kind = RecordedInputKind.Skeleton, Name = name, Device = (int?)node["dev"] ?? -1, Sequence = (uint?)node["seq"] ?? 0, Payload = skeleton };
+                return new RecordedInput { Kind = RecordedInputKind.Skeleton, Name = name, Device = JsonIO.Int(node["dev"]) ?? -1, Sequence = JsonIO.UInt(node["seq"]) ?? 0, Payload = skeleton };
             }
             case "custom":
             {
@@ -479,31 +479,31 @@ public sealed class InputRecording
                 }
                 return new RecordedInput
                 {
-                    Kind = RecordedInputKind.Custom, Name = name, Device = (int?)node["dev"] ?? -1, Value = value, Lane1 = ToV3(node["l1"]),
-                    Lane2 = ToV3(node["l2"]), Lane3 = ToV3(node["l3"]), Flags = (int?)node["flags"] ?? 0, Sequence = (uint?)node["seq"] ?? 0, Payload = payload,
+                    Kind = RecordedInputKind.Custom, Name = name, Device = JsonIO.Int(node["dev"]) ?? -1, Value = value, Lane1 = ToV3(node["l1"]),
+                    Lane2 = ToV3(node["l2"]), Lane3 = ToV3(node["l3"]), Flags = JsonIO.Int(node["flags"]) ?? 0, Sequence = JsonIO.UInt(node["seq"]) ?? 0, Payload = payload,
                 };
             }
             case "inject_stop": return new RecordedInput { Kind = RecordedInputKind.InjectStop, Name = name };
             case "inject_cut": return new RecordedInput { Kind = RecordedInputKind.InjectCut, Name = name, Reason = ReasonOf(node) };
-            case "device_control": return new RecordedInput { Kind = RecordedInputKind.DeviceControl, Name = name, Device = (int?)node["dev"] ?? -1, Value = value, Tracked = (bool?)node["tracked"] ?? false };
+            case "device_control": return new RecordedInput { Kind = RecordedInputKind.DeviceControl, Name = name, Device = JsonIO.Int(node["dev"]) ?? -1, Value = value, Tracked = (bool?)node["tracked"] ?? false };
             case "sensor":
                 return new RecordedInput
                 {
-                    Kind = RecordedInputKind.Sensor, Device = (int?)node["dev"] ?? -1, Value = value,
+                    Kind = RecordedInputKind.Sensor, Device = JsonIO.Int(node["dev"]) ?? -1, Value = value,
                     Sensor = JsonIO.EnumOr(node["sensor"], MotionSensor.Gyroscope),
                 };
             case "cancel":
                 return JsonIO.TryEnum<RawKind>(node["kind"], out var kind)
                     ? new RecordedInput
                     {
-                        Kind = RecordedInputKind.Cancel, ChannelKind = kind, Code = (long?)node["code"] ?? 0, Device = (int?)node["dev"] ?? -1,
+                        Kind = RecordedInputKind.Cancel, ChannelKind = kind, Code = JsonIO.Long(node["code"]) ?? 0, Device = JsonIO.Int(node["dev"]) ?? -1,
                         Name = (string)node["name"], Reason = ReasonOf(node),
                     }
                     : null;
             case "clear": return new RecordedInput { Kind = RecordedInputKind.ClearAll, Reason = ReasonOf(node) };
             case "channel":
                 return JsonIO.TryEnum<RawKind>(node["kind"], out var channelKind)
-                    ? new RecordedInput { Kind = RecordedInputKind.Channel, ChannelKind = channelKind, Code = (long?)node["code"] ?? 0, Device = (int?)node["dev"] ?? -1, Name = (string)node["name"], Value = value }
+                    ? new RecordedInput { Kind = RecordedInputKind.Channel, ChannelKind = channelKind, Code = JsonIO.Long(node["code"]) ?? 0, Device = JsonIO.Int(node["dev"]) ?? -1, Name = (string)node["name"], Value = value }
                     : null;
         }
         var @event = ReadEvent(type, node);
@@ -585,7 +585,7 @@ public sealed class InputRecording
 
     private static void ReadMods(JsonObject node, InputEventWithModifiers e)
     {
-        int mods = (int?)node["mods"] ?? 0;
+        int mods = JsonIO.Int(node["mods"]) ?? 0;
         e.ShiftPressed = (mods & 1) != 0;
         e.CtrlPressed = (mods & 2) != 0;
         e.AltPressed = (mods & 4) != 0;
@@ -601,9 +601,9 @@ public sealed class InputRecording
             case "key":
                 var k = new InputEventKey
                 {
-                    Keycode = (Key)((long?)n["code"] ?? 0), PhysicalKeycode = (Key)((long?)n["phys"] ?? 0), KeyLabel = (Key)((long?)n["label"] ?? 0),
-                    Unicode = (long?)n["uni"] ?? 0, Pressed = down, Echo = (bool?)n["echo"] ?? false,
-                    Location = (KeyLocation)((long?)n["loc"] ?? 0),
+                    Keycode = (Key)(JsonIO.Long(n["code"]) ?? 0), PhysicalKeycode = (Key)(JsonIO.Long(n["phys"]) ?? 0), KeyLabel = (Key)(JsonIO.Long(n["label"]) ?? 0),
+                    Unicode = JsonIO.Long(n["uni"]) ?? 0, Pressed = down, Echo = (bool?)n["echo"] ?? false,
+                    Location = (KeyLocation)(JsonIO.Long(n["loc"]) ?? 0),
                 };
                 ReadMods(n, k);
                 e = k;
@@ -611,8 +611,8 @@ public sealed class InputRecording
             case "mouse_button":
                 var b = new InputEventMouseButton
                 {
-                    ButtonIndex = (MouseButton)((long?)n["button"] ?? 0), Pressed = down, DoubleClick = (bool?)n["double"] ?? false,
-                    Position = ToV2(n["pos"]), Factor = (float?)n["factor"] ?? 1f, ButtonMask = (MouseButtonMask)((long?)n["mask"] ?? 0),
+                    ButtonIndex = (MouseButton)(JsonIO.Long(n["button"]) ?? 0), Pressed = down, DoubleClick = (bool?)n["double"] ?? false,
+                    Position = ToV2(n["pos"]), Factor = (float?)n["factor"] ?? 1f, ButtonMask = (MouseButtonMask)(JsonIO.Long(n["mask"]) ?? 0),
                     Canceled = (bool?)n["canceled"] ?? false,
                 };
                 ReadMods(n, b);
@@ -623,27 +623,27 @@ public sealed class InputRecording
                 {
                     Position = ToV2(n["pos"]), Relative = ToV2(n["rel"]), Velocity = ToV2(n["vel"]), Pressure = (float?)n["pressure"] ?? 0f,
                     ScreenRelative = ToV2(n["screenRel"]),
-                    Tilt = ToV2(n["tilt"]), PenInverted = (bool?)n["eraser"] ?? false, ButtonMask = (MouseButtonMask)((long?)n["mask"] ?? 0),
+                    Tilt = ToV2(n["tilt"]), PenInverted = (bool?)n["eraser"] ?? false, ButtonMask = (MouseButtonMask)(JsonIO.Long(n["mask"]) ?? 0),
                 };
                 ReadMods(n, m);
                 e = m;
                 break;
             case "pad_button":
-                e = new InputEventJoypadButton { ButtonIndex = (JoyButton)((long?)n["button"] ?? 0), Pressed = down };
+                e = new InputEventJoypadButton { ButtonIndex = (JoyButton)(JsonIO.Long(n["button"]) ?? 0), Pressed = down };
                 break;
             case "pad_axis":
-                e = new InputEventJoypadMotion { Axis = (JoyAxis)((long?)n["axis"] ?? 0), AxisValue = (float?)n["value"] ?? 0f };
+                e = new InputEventJoypadMotion { Axis = (JoyAxis)(JsonIO.Long(n["axis"]) ?? 0), AxisValue = (float?)n["value"] ?? 0f };
                 break;
             case "touch":
                 e = new InputEventScreenTouch
                 {
-                    Index = (int?)n["finger"] ?? 0, Position = ToV2(n["pos"]), Pressed = down, Canceled = (bool?)n["canceled"] ?? false, DoubleTap = (bool?)n["double"] ?? false,
+                    Index = JsonIO.Int(n["finger"]) ?? 0, Position = ToV2(n["pos"]), Pressed = down, Canceled = (bool?)n["canceled"] ?? false, DoubleTap = (bool?)n["double"] ?? false,
                 };
                 break;
             case "drag":
                 e = new InputEventScreenDrag
                 {
-                    Index = (int?)n["finger"] ?? 0, Position = ToV2(n["pos"]), Relative = ToV2(n["rel"]), Velocity = ToV2(n["vel"]),
+                    Index = JsonIO.Int(n["finger"]) ?? 0, Position = ToV2(n["pos"]), Relative = ToV2(n["rel"]), Velocity = ToV2(n["vel"]),
                     Pressure = (float?)n["pressure"] ?? 0f, Tilt = ToV2(n["tilt"]), PenInverted = (bool?)n["eraser"] ?? false,
                 };
                 break;
@@ -659,7 +659,7 @@ public sealed class InputRecording
             default:
                 return null;
         }
-        e.Device = (int?)n["dev"] ?? 0;
+        e.Device = JsonIO.Int(n["dev"]) ?? 0;
         return e;
     }
 }
