@@ -259,7 +259,7 @@ public class RuntimeCoreRegressionTests
         FiresWhenShownAgain(new ThresholdTrigger { Threshold = 0.5f }, ActionValueKind.Axis1D, InputSource.ForJoyAxis(JoyAxis.TriggerLeft), pulled)
             .Should().BeFalse("the trigger was above the threshold all along: it never crossed it");
         var up = new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = -1f, Device = 0 };
-        FiresWhenShownAgain(new DirectionTrigger { Direction = Vector2.Up, Once = true }, ActionValueKind.Axis2D, InputSource.ForJoyStick(JoyStickSide.Left), up)
+        FiresWhenShownAgain(new DirectionTrigger { Direction = Vector2.Up, OneShot = true }, ActionValueKind.Axis2D, InputSource.ForJoyStick(JoyStickSide.Left), up)
             .Should().BeFalse("the stick pointed up all along: it never entered the sector");
         // Not held through it, they fire as before.
         FiresWhenShownAgain(new ThresholdTrigger { Threshold = 0.5f, Direction = CrossingDirection.WhileAbove }, ActionValueKind.Axis1D,

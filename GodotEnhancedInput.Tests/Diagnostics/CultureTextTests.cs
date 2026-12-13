@@ -144,7 +144,7 @@ public class CultureTextTests
             () => new PressNode { Source = StepSource.Action, Action = jump, ActionMoment = ActionStepMoment.InputHeld, HoldSeconds = 0.75f }.Describe(),
             () => new MotionNode { Kind = MotionKind.Charge, ChargeSeconds = 1.25f }.Describe(),
             () => new EventNode { Kind = SequenceEventKind.SetVariable, Variable = "v", Value = 0.5f }.Describe(),
-            () => new ActionEvent { Kind = SequenceEventKind.SetVariable, Variable = "v", Value = 0.5f }.Describe(),
+            () => new ActionEventEffect { Kind = SequenceEventKind.SetVariable, Variable = "v", Value = 0.5f }.Describe(),
             () => new TimeCondition { Action = jump, MinSeconds = 0.5f, MaxSeconds = 1.5f }.Describe(),
             () => new TimeCondition { Action = jump, MinSeconds = 0.5f }.Describe(),
             () => new ActionValueCondition { Action = jump, Level = 0.5f }.Describe(),

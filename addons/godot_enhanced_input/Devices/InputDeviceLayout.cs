@@ -94,7 +94,7 @@ public sealed class InputDeviceLayout
     {
         foreach (var c in _controls)
             if (string.Equals(c.Name, nameOrPath, StringComparison.OrdinalIgnoreCase) || string.Equals(c.Path, nameOrPath, StringComparison.OrdinalIgnoreCase)) return c;
-        var source = nameOrPath != null && nameOrPath.Contains(':') ? InputSourcePath.TryParse(nameOrPath) : null;
+        var source = nameOrPath != null && nameOrPath.Contains(':') ? InputSourcePath.ParseOrNull(nameOrPath) : null;
         if (source == null) return null;
         string canonical = InputSourcePath.Format(source);
         foreach (var c in _controls)
