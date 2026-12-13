@@ -17,12 +17,11 @@ public class ModifierTests
         actual.Z.Should().BeApproximately(expected.Z, 1e-4f);
     }
 
-    [Fact]
-    public void Deadzone_Axial_ZeroesAndRescalesPerComponent()
-    {
-        var dz = new DeadzoneModifier { Shape = DeadzoneShape.Axial, Lower = 0.2f, Upper = 1f };
-        Near(Run(dz, new Vector3(0.1f, -0.6f, 1f)), new Vector3(0f, -0.5f, 1f));
-    }
+    [Theory]
+    [InlineData(0.2f, 1f, 0.1f, -0.6f, 1f, 0f, -0.5f, 1f)]      // per component: zeroed below Lower, rescaled between
+    [InlineData(0.1f, 0.9f, 0.95f, -1f, 0f, 1f, -1f, 0f)]       // clamped to one above Upper
+    public void Deadzone_Axial_WorksPerComponent(float lower, float upper, float x, float y, float z, float ex, float ey, float ez)
+        => Near(Run(new DeadzoneModifier { Shape = DeadzoneShape.Axial, Lower = lower, Upper = upper }, new Vector3(x, y, z)), new Vector3(ex, ey, ez));
 
     [Fact]
     public void Deadzone_Radial_KeepsDirection()
@@ -30,15 +29,11 @@ public class ModifierTests
         var dz = new DeadzoneModifier { Shape = DeadzoneShape.Radial, Lower = 0.2f, Upper = 1f };
         Near(Run(dz, new Vector3(0.1f, 0.1f, 0f)), Vector3.Zero);
         Near(Run(dz, new Vector3(0.6f, 0f, 0f)), new Vector3(0.5f, 0f, 0f));
+        // Where radial and axial differ: each component of these is measured as part of the length, not on its own.
         var diagonal = Run(dz, new Vector3(0.6f, 0.6f, 0f));
-        diagonal.X.Should().BeApproximately(diagonal.Y, 1e-6f);
-    }
-
-    [Fact]
-    public void Deadzone_ClampsAboveUpper()
-    {
-        var dz = new DeadzoneModifier { Shape = DeadzoneShape.Axial, Lower = 0.1f, Upper = 0.9f };
-        Near(Run(dz, new Vector3(0.95f, -1f, 0f)), new Vector3(1f, -1f, 0f));
+        float expected = (0.6f * Mathf.Sqrt2 - 0.2f) / 0.8f / Mathf.Sqrt2;   // the length rescaled, the direction kept
+        Near(diagonal, new Vector3(expected, expected, 0f));   // ~0.573 each (axial: 0.5)
+        Run(dz, new Vector3(0.15f, 0.15f, 0f)).X.Should().BeGreaterThan(0f, "each component is under Lower, the length is not (axial: zero)");
     }
 
     [Fact]

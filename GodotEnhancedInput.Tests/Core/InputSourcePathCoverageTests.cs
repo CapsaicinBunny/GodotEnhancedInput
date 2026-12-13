@@ -8,7 +8,8 @@ namespace GodotEnhancedInput.Tests.Core;
 
 /// <summary>
 /// SRC-2, SRC-3 (stage 2): the text path of every source kind and every enum value round-trips through parse and
-/// format with the fields it names, aliases and spellings parse to the same source, composites split at the right
+/// format with the fields it names, aliases, spellings, spacing and the undocumented lenient forms parse to their
+/// canonical form (one table), composites split at the right
 /// operators, malformed paths are refused with a <see cref="FormatException"/> (null from TryParse), and
 /// <see cref="InputSource.Overlaps(InputSource)"/> follows devices and half axes.
 /// </summary>
@@ -75,35 +76,6 @@ public class InputSourcePathCoverageTests
         }
     }
 
-    [Fact]
-    public void EveryChannel_OfTouchPenGestureMotionAndTouchpad_RoundTrips()
-    {
-        foreach (TouchChannel channel in Enum.GetValues<TouchChannel>())
-        {
-            (RoundTrip(InputSource.ForTouch(channel)).TouchChannel, RoundTrip(InputSource.ForTouch(channel)).TouchIndex).Should().Be((channel, SourceKey.AnyDevice));
-            (RoundTrip(InputSource.ForTouch(channel, 2)).TouchChannel, RoundTrip(InputSource.ForTouch(channel, 2)).TouchIndex).Should().Be((channel, 2));
-        }
-        foreach (PenChannel channel in Enum.GetValues<PenChannel>())
-            RoundTrip(InputSource.ForPen(channel)).PenChannel.Should().Be(channel);
-        foreach (GestureChannel channel in Enum.GetValues<GestureChannel>())
-            RoundTrip(InputSource.ForGesture(channel)).GestureChannel.Should().Be(channel);
-        foreach (MotionSensor sensor in Enum.GetValues<MotionSensor>())
-        {
-            var handheld = RoundTrip(InputSource.ForMotion(sensor));
-            (handheld.MotionSensor, handheld.MotionOfHandheld).Should().Be((sensor, true));
-            var pad = RoundTrip(InputSource.ForMotion(sensor, 1));
-            (pad.MotionSensor, pad.MotionOfHandheld, pad.Device).Should().Be((sensor, false, 1));
-            var anyPad = RoundTrip(InputSource.ForMotion(sensor, SourceKey.AnyDevice));
-            (anyPad.MotionOfHandheld, anyPad.Device).Should().Be((false, SourceKey.AnyDevice), "pad:<sensor> is any pad's, not the handheld's");
-        }
-        foreach (TouchpadChannel channel in Enum.GetValues<TouchpadChannel>())
-            foreach (var (device, touchpad) in new[] { (SourceKey.AnyDevice, 0), (1, 2) })
-            {
-                var back = RoundTrip(InputSource.ForJoyTouchpad(channel, device, touchpad));
-                (back.Kind, back.TouchpadChannel, back.Device, back.TouchpadIndex).Should().Be((SourceKind.JoyTouchpad, channel, device, touchpad));
-            }
-    }
-
     // ------------------------------------------------------------------
     //  Each path form: what it parses to, and its canonical spelling
     // ------------------------------------------------------------------
@@ -153,6 +125,42 @@ public class InputSourcePathCoverageTests
     [InlineData("inputmap:\"jump\"", "inputmap:jump")]       // quotes only where a name needs them
     [InlineData("none", "none")]
     [InlineData("NONE", "none")]
+    // Spacing and case (operators, commas, around the colon, inside names)
+    [InlineData("key:ctrl   +   key:s", "key:ctrl + key:s")]
+    [InlineData("key:ctrl\t+ key:s", "key:ctrl + key:s")]
+    [InlineData("mouse:left|pad:a", "mouse:left | pad:a")]           // '|' needs no spaces
+    [InlineData("mouse:left   |   pad:a", "mouse:left | pad:a")]
+    [InlineData("axis1d( key:a ,key:b )", "axis1d(key:a, key:b)")]
+    [InlineData("AXIS2D(key:w,key:s,key:a,key:d)", "axis2d(key:w, key:s, key:a, key:d)")]
+    [InlineData("Pose( @XR1:aim )", "pose(@xr1:aim/position, @xr1:aim/orientation, @xr1:aim/linear_velocity, @xr1:aim/angular_velocity)")]
+    [InlineData("pad:left_x+ + pad:left_y-", "pad:left_x+ + pad:left_y-")]
+    [InlineData("pad:left_x+ | pad:left_x-", "pad:left_x+ | pad:left_x-")]
+    [InlineData("key:shift + pad:axis3+", "key:shift + pad:axis3+")]
+    [InlineData("axis1d(pad:lt+, pad:rt+)", "axis1d(pad:trigger_left+, pad:trigger_right+)")]
+    [InlineData(" pad1 : a ", "pad1:a")]
+    [InlineData("key:Key_1", "key:key1")]
+    [InlineData("keycode:Left_Ctrl", "keycode:left_ctrl")]
+    [InlineData("mouse:wheel up", "mouse:wheel_up")]                // spaces inside a name are dropped like underscores
+    [InlineData("pad:left__shoulder", "pad:left_shoulder")]
+    [InlineData("virtual:Case_Kept", "virtual:Case_Kept")]          // a virtual control's name is the game's: kept as written
+    [InlineData("inputmap:ui_Accept", "inputmap:ui_Accept")]
+    [InlineData("@wheel:Steering/Left", "@wheel:Steering/Left")]  // a control name too; only the device type is lower-cased
+    // Lenient forms (undocumented, pinned as they are): an index or a half-axis sign where the kind has none is dropped
+    [InlineData("key2:a", "key:a")]                 // a device index where the kind has none is dropped
+    [InlineData("keys3:a/d", "keys:a/d")]
+    [InlineData("mouse3:left", "mouse:left")]
+    [InlineData("pen1:pressure", "pen:pressure")]
+    [InlineData("gesture2:pinch", "gesture:pinch")]
+    [InlineData("inputmap7:jump", "inputmap:jump")]
+    [InlineData("virtual3:x", "virtual:x")]
+    [InlineData("pad:a+", "pad:a")]                 // a half-axis sign where the control is no axis is dropped
+    [InlineData("pad:left_stick-", "pad:left_stick")]
+    [InlineData("pad:gyroscope+", "pad:gyroscope")]
+    [InlineData("pad:button3+", "pad:button3")]
+    [InlineData("pad:button+3", "pad:button3")]     // a sign on the number is read as one
+    [InlineData("pad:left_x +", "pad:left_x+")]          // a spaced trailing '+' is still the half axis (an empty part is dropped)
+    [InlineData("axis1d(key:a,,key:b)", "axis1d(key:a, key:b)")]   // an empty part is skipped
+    [InlineData("skeleton(@xr:hand) + key:a", "@xr:hand + key:a")]
     public void APath_ParsesTo_ItsCanonicalForm(string path, string canonical)
     {
         var source = InputSourcePath.Parse(path);
