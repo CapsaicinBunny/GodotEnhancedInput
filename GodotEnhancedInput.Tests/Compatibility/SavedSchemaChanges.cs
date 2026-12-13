@@ -26,10 +26,21 @@ internal static class SavedSchemaChanges
     };
 
     /// <summary>
-    /// An enum member renamed since a release, as (old name, new name). Godot saves an exported enum by number, so the
-    /// file keeps its meaning; listing it says the number still means the same thing under its new name.
+    /// An enum member renamed since a release, as (old name, new name). Godot saves an exported enum by number, so a
+    /// resource file keeps its meaning; listing it says the number still means the same thing under its new name.
+    /// JSON files store members by name: a member a JSON format writes also needs its old name read (the fixtures'
+    /// JSON files hold every source kind, so <see cref="SavedJsonFormatTests"/> fails until it is).
     /// </summary>
     internal static readonly HashSet<(string Old, string New)> RenamedEnumMembers = new()
+    {
+    };
+
+    /// <summary>
+    /// A JSON key (format name, key) whose values a migration changes or drops on purpose (a unit that changed, a setting
+    /// that went away), and why: <see cref="SavedJsonFormatTests"/> otherwise fails when a value an older file held is
+    /// not written back after reading it.
+    /// </summary>
+    internal static readonly Dictionary<(string Format, string Key), string> MigratedJsonKeys = new()
     {
     };
 

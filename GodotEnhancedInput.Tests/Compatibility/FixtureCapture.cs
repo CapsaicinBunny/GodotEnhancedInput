@@ -73,6 +73,18 @@ public class FixtureCapture
         profile.SetOverride("act_crouch", null);
         profile.SetSetting("look_sensitivity", 1.75);
         profile.SetFlag("invert_y", true);
+        profile.Layout = "fx_layout";
+        // One override of every kind of source, every stored property set: JSON stores enum members by name (unlike
+        // resources, which store numbers), so renaming any member a profile can hold must show up as a fixture that
+        // no longer writes back the same.
+        foreach (SourceKind kind in Enum.GetValues<SourceKind>())
+        {
+            var source = new InputSource();
+            FillWithValues(source);
+            source.Set("Kind", (int)kind);
+            source.Set("RawIndex", -1);   // a raw index replaces the named joypad axis or button: keep the names in play
+            profile.SetOverride("kind_" + kind.ToString().ToLowerInvariant(), source);
+        }
         System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "profile.json"), profile.ToJson());
 
         var layout = new TouchLayout { Scale = 1.25f, Opacity = 0.6f };
@@ -120,13 +132,15 @@ public class FixtureCapture
             case Variant.Type.Int:
                 if (hint == PropertyHint.Enum)
                 {
-                    // A name without a number takes the one after the previous name's.
+                    // A name without a number takes the one after the previous name's. A closing "Max" or "SdlMax" (Godot's
+                    // JoyAxis and JoyButton end with one) is a count, not a value: the member before it is used.
                     long last = current.AsInt64(), next = 0;
                     foreach (var part in hintString.Split(',', StringSplitOptions.RemoveEmptyEntries))
                     {
                         var pieces = part.Split(':');
-                        last = pieces.Length > 1 && long.TryParse(pieces[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out long n) ? n : next;
-                        next = last + 1;
+                        long value = pieces.Length > 1 && long.TryParse(pieces[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out long n) ? n : next;
+                        next = value + 1;
+                        if (!pieces[0].Trim().EndsWith("Max", StringComparison.Ordinal)) last = value;
                     }
                     return last == current.AsInt64() ? current : last;   // the last value listed
                 }

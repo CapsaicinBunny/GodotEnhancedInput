@@ -102,6 +102,68 @@ public class SavedJsonFormatTests
         Assert.True(problems.Count == 0, $"JSON files {version} wrote:\n" + string.Join("\n", problems));
     }
 
+    /// <summary>
+    /// A file of an older format keeps every value it held through the migrations: each scalar value in the old file
+    /// (a name, a number, a flag, an enum member) is still somewhere in what the current code writes after reading it.
+    /// A migration that renames or moves a key keeps its values and passes; one that forgets a key, or a reader that
+    /// skips an entry it no longer understands, fails, unless the key is listed in
+    /// <see cref="SavedSchemaChanges.MigratedJsonKeys"/> with the reason its values may change.
+    /// </summary>
+    [Fact]
+    public void Older_json_files_keep_every_value_through_the_migrations()
+    {
+        var problems = new List<string>();
+        foreach (var entry in SavedJsonFormats.All.Where(e => e.Load != null && e.ToJson != null))
+        {
+            foreach (var (from, text, format) in FixturesOf(entry.Format).Where(x => x.Format < entry.Format.Current))
+            {
+                var loaded = entry.Load(text);
+                if (loaded == null)
+                {
+                    problems.Add($"{entry.Format.Name} ({from}, format {format}): did not load");
+                    continue;
+                }
+                var kept = Leaves(JsonNode.Parse(entry.ToJson(loaded)), entry.Format.Name).GroupBy(l => l.Value).ToDictionary(g => g.Key, g => g.Count());
+                foreach (var held in Leaves(JsonNode.Parse(text), entry.Format.Name).GroupBy(l => l.Value))
+                {
+                    int had = held.Count(), has = kept.GetValueOrDefault(held.Key);
+                    if (has < had) problems.Add($"{entry.Format.Name} ({from}, format {format}): {held.First().Where} = {held.Key} is lost after reading ({had} in the file, {has} written back)");
+                }
+            }
+        }
+        Assert.True(problems.Count == 0, "Values an older JSON file held that the current code drops:\n" + string.Join("\n", problems));
+    }
+
+    // Every scalar of a JSON tree, as canonical text with the key path it was found at; "format" and the keys a
+    // migration is allowed to change are left out.
+    private static List<(string Value, string Where)> Leaves(JsonNode node, string format)
+    {
+        var found = new List<(string, string)>();
+        void Walk(JsonNode n, string where, string key)
+        {
+            if (key == "format" && where == "format") return;
+            if (key != null && SavedSchemaChanges.MigratedJsonKeys.ContainsKey((format, key))) return;
+            switch (n)
+            {
+                case null: return;
+                case JsonObject o:
+                    foreach (var (k, v) in o) Walk(v, where.Length == 0 ? k : where + "." + k, k);
+                    break;
+                case JsonArray a:
+                    for (int i = 0; i < a.Count; i++) Walk(a[i], $"{where}[{i}]", null);
+                    break;
+                case JsonValue v:
+                    string text = v.TryGetValue(out double d) ? d.ToString("R", System.Globalization.CultureInfo.InvariantCulture)
+                        : v.TryGetValue(out bool b) ? (b ? "true" : "false")
+                        : v.ToJsonString();
+                    found.Add((text, where));
+                    break;
+            }
+        }
+        Walk(node, "", null);
+        return found;
+    }
+
     private static string Clip(string text) => text.Length <= 400 ? text : text[..400] + "...";
 
     /// <summary>
