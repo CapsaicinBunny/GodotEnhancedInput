@@ -3,6 +3,13 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [Unreleased]
+
+### Performance
+- Publishing a frame after a context switch is about as fast as in alpha.4 again (it had become 2 to 3 times slower): a publication no longer walks the dormant action states' weak table or keeps a weak table of members.
+- A context switch allocates less: about 4.9 KB per switch instead of 22.8 KB for a stand-alone player (600 + 20 bindings), and about 8.9 KB instead of 12.9 KB per tick for a hosted user with frame views. The InputMap mirror scan reuses its lists, and a retired action's frame facts are updated in place.
+- Benchmarks: the multi-user host-tick case warms up past the one-time fill of each action's pending event log, so it reports the steady tick (0 B per user) instead of 3.8 KB.
+
 ## [1.0.0-alpha.5] — Pre-beta API cleanup, audit fixes and new modifiers and triggers
 
 Breaking changes made before the API freeze, from the pre-beta API review (Phase 7): context operations that end every
