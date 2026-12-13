@@ -39,6 +39,14 @@
           href: conditions.md
         - name: Sequences
           href: sequences.md
+        - name: Ownership and live edits
+          href: ownership.md
+        - name: Time and determinism
+          href: timing.md
+        - name: Workload limits
+          href: limits.md
+        - name: Units and value natures
+          href: units.md
     - name: Player input
       href: manual.md#player-input
       items:

@@ -30,6 +30,9 @@ public sealed class BackendContractTests
 
         public override void Detached() => Calls.Add("detached");
 
+        public Action<Pedal> OnReport;
+        public override void ReportCurrentState() { Calls.Add("report"); OnReport?.Invoke(this); }
+
         public override void Poll(double delta)
         {
             Calls.Add("poll");
@@ -337,6 +340,43 @@ public sealed class BackendContractTests
         s.Host.Tick(Rig.Dt);
         ran.Should().Be(3);
         s.Backend.TryLater(() => ran++).Should().BeTrue("room again after the poll");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARefusedPost_NeverLeavesAControlHeld_AndTheBackendReportsItsStateAgain(bool stillHeld)
+    {
+        // The pedal goes down, then a flood fills the queue and its release is refused: without recovery the pedal
+        // would read held for good. The host releases the backend's devices and asks it for its state again.
+        using var s = new Setup();
+        s.Backend.Later(() => s.Backend.Write(1f));
+        s.Host.Tick(Rig.Dt);
+        s.Value.Should().Be(1f);
+        s.Backend.Limit = 2;
+        s.Backend.TryLater(() => { }).Should().BeTrue();
+        s.Backend.TryLater(() => { }).Should().BeTrue();
+        s.Backend.TryLater(() => s.Backend.Write(0f)).Should().BeFalse("the release is refused");
+        s.Backend.OnReport = b => b.Write(stillHeld ? 1f : 0f);
+        s.Host.Tick(Rig.Dt);
+        s.Backend.Calls.Should().Contain("report");
+        s.Value.Should().Be(stillHeld ? 1f : 0f, "the backend's report is the truth");
+        s.Backend.Calls.Clear();
+        s.Host.Tick(Rig.Dt);
+        s.Backend.Calls.Should().NotContain("report", "only after refusals");
+    }
+
+    [Fact]
+    public void ARefusedPost_WithoutAReport_LeavesTheControlReleased()
+    {
+        using var s = new Setup();
+        s.Backend.Later(() => s.Backend.Write(1f));
+        s.Host.Tick(Rig.Dt);
+        s.Backend.Limit = 1;
+        s.Backend.TryLater(() => { });
+        s.Backend.TryLater(() => s.Backend.Write(0f)).Should().BeFalse();
+        s.Host.Tick(Rig.Dt);
+        s.Value.Should().Be(0f, "released, never stuck");
     }
 
     [Fact]

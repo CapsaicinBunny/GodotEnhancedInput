@@ -51,11 +51,10 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     internal MappingBindingList BindingList = new();
 
     /// <summary>
-    /// The bindings in this context. Users compile active contexts once and reuse the result; adding
-    /// or removing bindings is noticed, and so are changes made with a binding's shortcuts
-    /// (<see cref="ActionBinding.With"/>, <see cref="ActionBinding.Hold"/>, <see cref="ActionBinding.InGroups"/>…). After
-    /// setting a binding's properties or editing its lists directly while the context is active, call
-    /// <see cref="NotifyBindingsChanged"/>.
+    /// The bindings in this context. Users compile active contexts once and reuse the result until something changes:
+    /// adding or removing bindings, and any edit to a binding, its source, its modifier and trigger lists (replaced or
+    /// edited in place) or a built-in stage on them, take effect at the next tick. After editing a condition, a macro's
+    /// steps or a trigger group's list in place, call <see cref="NotifyBindingsChanged"/>.
     /// </summary>
     [Export]
     public Array<ActionBinding> Bindings
@@ -78,6 +77,48 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     /// <summary>Goes up whenever the bindings are known to have changed.</summary>
     [IgnoreMember]
     internal int Version { get; private set; }
+
+    /// <summary>
+    /// The modifier and trigger lists its bindings handed out, in one Godot array (holding the lists, not copies; as a Variant), so a
+    /// user can see an edit through any alias with one hash. Null when there are none. Rebuilt only when the bindings
+    /// change (<paramref name="itemsHash"/>: the list's hash when it was handed out) or a binding hands its lists out,
+    /// so switching contexts on and off reuses it.
+    /// </summary>
+    internal Variant? SharedListsOf(int itemsHash)
+    {
+        int shared = ActionBinding.SharedListsVersion;
+        if (_sharedListsVersion == Version && _sharedListsHash == itemsHash && _sharedListsShared == shared) return _sharedLists;
+        _sharedListsVersion = Version;
+        _sharedListsHash = itemsHash;
+        _sharedListsShared = shared;
+        _sharedLists = null;
+        Array lists = null;
+        foreach (var binding in BindingList.Items)
+        {
+            if (binding == null || !binding.ListsShared) continue;
+            lists ??= new Array();
+            lists.Add(binding.ModifierList);
+            lists.Add(binding.TriggerList);
+        }
+        if (lists != null) _sharedLists = lists;   // held as a Variant: hashing it each tick allocates nothing
+        return _sharedLists;
+    }
+
+    private Variant? _sharedLists;
+
+    /// <summary>The binding list as a Variant, kept while the list is the same, so users hash it each tick without allocating.</summary>
+    internal Variant ItemsVariant
+    {
+        get
+        {
+            if (!ReferenceEquals(_itemsOf, BindingList.Items)) { _itemsOf = BindingList.Items; _itemsVariant = BindingList.Items; }
+            return _itemsVariant;
+        }
+    }
+
+    private Array<ActionBinding> _itemsOf;
+    private Variant _itemsVariant;
+    private int _sharedListsVersion = -1, _sharedListsHash, _sharedListsShared = -1;
 
     /// <summary>Tells users using this context that its bindings changed in place.</summary>
     public void NotifyBindingsChanged() => Version++;

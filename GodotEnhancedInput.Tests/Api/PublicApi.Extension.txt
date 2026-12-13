@@ -114,6 +114,7 @@ abstract class GodotEnhancedInput.InputBackend
   public virtual void Attached()
   public virtual void Detached()
   public virtual void Poll(double delta)
+  public virtual void ReportCurrentState()
   public virtual void Rumble(GodotEnhancedInput.InputDeviceInfo device, float weak, float strong, float seconds)
   public virtual void Rumble(GodotEnhancedInput.InputDeviceInfo device, float weak, float strong, float seconds, float frequency)
   public virtual void SetForceFeedback(GodotEnhancedInput.InputDeviceInfo device, GodotEnhancedInput.ForceFeedback force)

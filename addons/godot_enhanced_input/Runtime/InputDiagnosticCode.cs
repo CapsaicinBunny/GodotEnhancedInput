@@ -292,6 +292,10 @@ public enum InputDiagnosticCode
     [DiagnosticInfo("invalid-source", "Input is not an input")]
     InvalidSource = 1068,
 
+    /// <summary>A modifier that multiplies by the frame time or sums over time (Scale by delta time, Integrate) reads a position: the result depends on the frame rate.</summary>
+    [DiagnosticInfo("delta-time-on-position", "Delta time on a position")]
+    DeltaTimeOnPosition = 1069,
+
     /// <summary>A script named an action that is not in the user's configuration (by resource, id or name).</summary>
     [DiagnosticInfo("unknown-action", "Unknown action")]
     UnknownAction = 2001,

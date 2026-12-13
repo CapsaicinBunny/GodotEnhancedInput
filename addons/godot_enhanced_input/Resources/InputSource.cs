@@ -15,6 +15,30 @@ public partial class InputSource : Resource
 {
     [IgnoreMember]
     private SourceKind _kind = SourceKind.Key;
+
+    /// <summary>
+    /// Counts edits to any source's fields. A source is read live, but the channels it reads are compiled into the
+    /// player's plan (what wakes a binding, what a higher context consumes), so the player rechecks them when this moves.
+    /// </summary>
+    internal static int EditVersion => _editVersion;
+
+    [IgnoreMember]
+    private static int _editVersion;
+
+    [IgnoreMember]
+    private static void Edited()
+    {
+        System.Threading.Interlocked.Increment(ref _editVersion);
+        ActionEvaluationStages.Invalidate();
+    }
+
+    [IgnoreMember]
+    private static void Edit<T>(ref T field, T value)
+    {
+        if (System.Collections.Generic.EqualityComparer<T>.Default.Equals(field, value)) return;
+        field = value;
+        Edited();
+    }
     [IgnoreMember]
     private string _inputMapAction = string.Empty;
 
@@ -25,7 +49,7 @@ public partial class InputSource : Resource
         get => _kind;
         set
         {
-            if (_kind != value) ActionEvaluationStages.Invalidate();
+            if (_kind != value) Edited();
             _kind = value;
             NotifyPropertyListChanged();
         }
@@ -40,7 +64,7 @@ public partial class InputSource : Resource
         {
             if (_keySettings.Match == value) return;
             _keySettings.Match = value;
-            if (_kind == SourceKind.Key) ActionEvaluationStages.Invalidate();
+            Edited();
         }
     }
 
@@ -59,10 +83,12 @@ public partial class InputSource : Resource
     /// <see cref="SourceKind.KeyAxis2D"/>, the two parts of an Axis1D composite, left/right of an Axis2D one, X, Z
     /// and W of an Axis3D or Axis4D one): what the axis reads while both are held. Neutral (0) by default.
     /// </summary>
-    [Export] public OpposingInputs Opposing { get; set; } = OpposingInputs.Neutral;
+    [Export] public OpposingInputs Opposing { get => _opposing; set => Edit(ref _opposing, value); }
+    private OpposingInputs _opposing = OpposingInputs.Neutral;
 
     /// <summary>The same for the vertical axis of a 2D source (up/down; up is the negative side) and for Y of a 3D or 4D composite.</summary>
-    [Export] public OpposingInputs OpposingVertical { get; set; } = OpposingInputs.Neutral;
+    [Export] public OpposingInputs OpposingVertical { get => _opposingVertical; set => Edit(ref _opposingVertical, value); }
+    private OpposingInputs _opposingVertical = OpposingInputs.Neutral;
 
     /// <summary>The key for <see cref="SourceKind.Key"/>.</summary>
     [Export]
@@ -74,7 +100,7 @@ public partial class InputSource : Resource
             if (_key == value) return;
             bool sidedChanged = IsSidedKey(_key) != IsSidedKey(value);
             _key = value;
-            if (_kind == SourceKind.Key) ActionEvaluationStages.Invalidate();
+            Edited();
             if (sidedChanged) NotifyPropertyListChanged();
         }
     }
@@ -94,95 +120,109 @@ public partial class InputSource : Resource
         {
             if (_keySettings.Side == value) return;
             _keySettings.Side = value;
-            if (_kind == SourceKind.Key) ActionEvaluationStages.Invalidate();
+            Edited();
         }
     }
 
     /// <summary>Key giving +1 for <see cref="SourceKind.KeyAxis1D"/>, or +X for <see cref="SourceKind.KeyAxis2D"/>.</summary>
-    [Export] public Key PositiveKey { get; set; } = Key.D;
+    [Export] public Key PositiveKey { get => _positiveKey; set => Edit(ref _positiveKey, value); }
+    private Key _positiveKey = Key.D;
 
     /// <summary>Key giving −1 for <see cref="SourceKind.KeyAxis1D"/>, or −X for <see cref="SourceKind.KeyAxis2D"/>.</summary>
-    [Export] public Key NegativeKey { get; set; } = Key.A;
+    [Export] public Key NegativeKey { get => _negativeKey; set => Edit(ref _negativeKey, value); }
+    private Key _negativeKey = Key.A;
 
     /// <summary>Key giving −Y (up, as in Godot's screen convention) for <see cref="SourceKind.KeyAxis2D"/>.</summary>
-    [Export] public Key UpKey { get; set; } = Key.W;
+    [Export] public Key UpKey { get => _upKey; set => Edit(ref _upKey, value); }
+    private Key _upKey = Key.W;
 
     /// <summary>Key giving +Y (down) for <see cref="SourceKind.KeyAxis2D"/>.</summary>
-    [Export] public Key DownKey { get; set; } = Key.S;
+    [Export] public Key DownKey { get => _downKey; set => Edit(ref _downKey, value); }
+    private Key _downKey = Key.S;
 
     /// <summary>The mouse button (including wheel directions) for <see cref="SourceKind.MouseButton"/>.</summary>
-    [Export] public MouseButton MouseButton { get; set; } = MouseButton.Left;
+    [Export] public MouseButton MouseButton { get => _mouseButton; set => Edit(ref _mouseButton, value); }
+    private MouseButton _mouseButton = MouseButton.Left;
 
     /// <summary>The joypad button for <see cref="SourceKind.JoyButton"/>.</summary>
-    [Export] public JoyButton JoyButton { get; set; } = JoyButton.A;
+    [Export] public JoyButton JoyButton { get => _joyButton; set => Edit(ref _joyButton, value); }
+    private JoyButton _joyButton = JoyButton.A;
 
     /// <summary>The joypad axis for <see cref="SourceKind.JoyAxis"/>.</summary>
-    [Export] public JoyAxis JoyAxis { get; set; } = JoyAxis.LeftX;
+    [Export] public JoyAxis JoyAxis { get => _joyAxis; set => Edit(ref _joyAxis, value); }
+    private JoyAxis _joyAxis = JoyAxis.LeftX;
 
     /// <summary>Which part of the axis <see cref="SourceKind.JoyAxis"/> reads: all of it, or one half as 0…1.</summary>
-    [Export] public JoyAxisRange AxisRange { get; set; } = JoyAxisRange.Full;
+    [Export] public JoyAxisRange AxisRange { get => _axisRange; set => Edit(ref _axisRange, value); }
+    private JoyAxisRange _axisRange = JoyAxisRange.Full;
 
     /// <summary>The stick for <see cref="SourceKind.JoyStick"/>.</summary>
-    [Export] public JoyStickSide JoyStick { get; set; } = JoyStickSide.Left;
+    [Export] public JoyStickSide JoyStick { get => _joyStick; set => Edit(ref _joyStick, value); }
+    private JoyStickSide _joyStick = JoyStickSide.Left;
 
     /// <summary>Joypad device index, or −1 for any joypad the user owns.</summary>
-    [Export(PropertyHint.Range, "-1,15,1")] public int Device { get; set; } = SourceKey.AnyDevice;
+    [Export(PropertyHint.Range, "-1,15,1")] public int Device { get => _device; set => Edit(ref _device, value); }
+    private int _device = SourceKey.AnyDevice;
 
     /// <summary>The InputMap action name for <see cref="SourceKind.InputMapAction"/>.</summary>
     [Export]
     public string InputMapAction
     {
         get => _inputMapAction;
-        set => _inputMapAction = value ?? string.Empty;
+        set => Edit(ref _inputMapAction, value ?? string.Empty);
     }
 
     /// <summary>The control name for <see cref="SourceKind.Virtual"/>.</summary>
-    [Export]
-    public string VirtualName
-    {
-        get => _virtualName;
-        set => _virtualName = value ?? string.Empty;
-    }
+    [Export] public string VirtualName { get => _virtualName; set => Edit(ref _virtualName, value ?? string.Empty); }
 
     [IgnoreMember]
     private string _virtualName = string.Empty;
 
     /// <summary>What a <see cref="SourceKind.Touch"/> source reads.</summary>
-    [Export] public TouchChannel TouchChannel { get; set; } = TouchChannel.Pressed;
+    [Export] public TouchChannel TouchChannel { get => _touchChannel; set => Edit(ref _touchChannel, value); }
+    private TouchChannel _touchChannel = TouchChannel.Pressed;
 
     /// <summary>The finger index for <see cref="SourceKind.Touch"/>, or −1 for any finger.</summary>
-    [Export(PropertyHint.Range, "-1,9,1")] public int TouchIndex { get; set; } = SourceKey.AnyDevice;
+    [Export(PropertyHint.Range, "-1,9,1")] public int TouchIndex { get => _touchIndex; set => Edit(ref _touchIndex, value); }
+    private int _touchIndex = SourceKey.AnyDevice;
 
     /// <summary>
     /// Joypad button or axis by number (0…127 buttons, 0…9 axes) instead of by name, for wheels, pedals,
     /// flight sticks and other pads whose controls have no standard name. −1: use the named one.
     /// </summary>
-    [Export(PropertyHint.Range, "-1,127,1")] public int RawIndex { get; set; } = -1;
+    [Export(PropertyHint.Range, "-1,127,1")] public int RawIndex { get => _rawIndex; set => Edit(ref _rawIndex, value); }
+    private int _rawIndex = -1;
 
     /// <summary>What a <see cref="SourceKind.Pen"/> source reads.</summary>
-    [Export] public PenChannel PenChannel { get; set; } = PenChannel.Pressure;
+    [Export] public PenChannel PenChannel { get => _penChannel; set => Edit(ref _penChannel, value); }
+    private PenChannel _penChannel = PenChannel.Pressure;
 
     /// <summary>What a <see cref="SourceKind.JoyTouchpad"/> source reads.</summary>
-    [Export] public TouchpadChannel TouchpadChannel { get; set; } = TouchpadChannel.Position;
+    [Export] public TouchpadChannel TouchpadChannel { get => _touchpadChannel; set => Edit(ref _touchpadChannel, value); }
+    private TouchpadChannel _touchpadChannel = TouchpadChannel.Position;
 
     /// <summary>Which touchpad of the joypad a <see cref="SourceKind.JoyTouchpad"/> source reads (pads have one).</summary>
-    [Export(PropertyHint.Range, "0,3,1")] public int TouchpadIndex { get; set; }
+    [Export(PropertyHint.Range, "0,3,1")] public int TouchpadIndex { get => _touchpadIndex; set => Edit(ref _touchpadIndex, value); }
+    private int _touchpadIndex;
 
     /// <summary>Which sensor a <see cref="SourceKind.Motion"/> source reads.</summary>
-    [Export] public MotionSensor MotionSensor { get; set; } = MotionSensor.Gyroscope;
+    [Export] public MotionSensor MotionSensor { get => _motionSensor; set => Edit(ref _motionSensor, value); }
+    private MotionSensor _motionSensor = MotionSensor.Gyroscope;
 
     /// <summary>Read the handheld device's own sensor (phone, tablet) instead of a joypad's.</summary>
-    [Export] public bool MotionOfHandheld { get; set; } = true;
+    [Export] public bool MotionOfHandheld { get => _motionOfHandheld; set => Edit(ref _motionOfHandheld, value); }
+    private bool _motionOfHandheld = true;
 
     /// <summary>How a <see cref="SourceKind.Composite"/> source combines <see cref="Parts"/>.</summary>
-    [Export] public CompositeMode CompositeMode { get; set; } = CompositeMode.WithModifiers;
+    [Export] public CompositeMode CompositeMode { get => _compositeMode; set => Edit(ref _compositeMode, value); }
+    private CompositeMode _compositeMode = CompositeMode.WithModifiers;
 
     /// <summary>The parts of a <see cref="SourceKind.Composite"/> source, in the order the mode describes.</summary>
     [Export]
     public Godot.Collections.Array<InputSource> Parts
     {
         get => _parts ??= new();
-        set => _parts = value;
+        set => Edit(ref _parts, value);
     }
 
     // Made on first read: most sources are not composites. A typed array holds this script, and its C# wrapper keeps it
@@ -341,26 +381,17 @@ public partial class InputSource : Resource
     public List<InputSource> FindPartCycle() => ResourceGraph.FindCycle(this, PartsOf);
 
     /// <summary>The device type of a <see cref="SourceKind.DeviceControl"/> source, as its backend registers it (e.g. "wheel", "xr").</summary>
-    [Export]
-    public string DeviceType
-    {
-        get => _deviceType;
-        set => _deviceType = value ?? string.Empty;
-    }
+    [Export] public string DeviceType { get => _deviceType; set => Edit(ref _deviceType, value ?? string.Empty); }
 
     [IgnoreMember]
     private string _deviceType = string.Empty;
 
     /// <summary>What a <see cref="SourceKind.Gesture"/> source reads.</summary>
-    [Export] public GestureChannel GestureChannel { get; set; } = GestureChannel.Pinch;
+    [Export] public GestureChannel GestureChannel { get => _gestureChannel; set => Edit(ref _gestureChannel, value); }
+    private GestureChannel _gestureChannel = GestureChannel.Pinch;
 
     /// <summary>The control name of a <see cref="SourceKind.DeviceControl"/> source (e.g. "steering", "left_hand/trigger").</summary>
-    [Export]
-    public string ControlName
-    {
-        get => _controlName;
-        set => _controlName = value ?? string.Empty;
-    }
+    [Export] public string ControlName { get => _controlName; set => Edit(ref _controlName, value ?? string.Empty); }
 
     [IgnoreMember]
     private string _controlName = string.Empty;
@@ -474,6 +505,7 @@ public partial class InputSource : Resource
         SourceKind.MouseMotion or SourceKind.MouseScreenMotion or SourceKind.MouseWheel or SourceKind.Gesture => ValueNature.Delta,
         SourceKind.Composite => depth < MaxCompositeDepth && Parts.Count > 0 && Parts[^1] != null ? Parts[^1].NatureAt(depth + 1) : ValueNature.State,
         SourceKind.MousePosition => ValueNature.Absolute,
+        SourceKind.Motion when MotionSensor == MotionSensor.Gyroscope => ValueNature.Rate,
         SourceKind.JoyTouchpad => TouchpadChannel is TouchpadChannel.Position or TouchpadChannel.SecondPosition ? ValueNature.Absolute : ValueNature.State,
         SourceKind.Touch => TouchChannel switch
         {

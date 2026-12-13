@@ -156,6 +156,7 @@ public static class BindingValidator
                     binding.IsRebindable ? "No default input (left for the player to choose)." : "The binding has no input.");
 
             CheckLists(binding.Modifiers, binding.Triggers, binding.Action, bound, Add);
+            if (binding.Source?.Nature == ValueNature.Absolute) CheckDeltaTimeOnPosition(binding.Source, binding.Modifiers, Add);
             if (binding.Action != null) CheckStructuredBinding(binding, Add);
 
             if (binding.Action != null && binding.Source != null && binding.Source.Kind != SourceKind.None)
@@ -261,6 +262,25 @@ public static class BindingValidator
             };
             if (fix != null)
                 add(IssueSeverity.Warning, IssueRules.DeltaTimeOnMixedInputs, string.Format(CultureInfo.InvariantCulture, fix, Describe(delta), Describe(other)), $"modifier {m + 1}");
+        }
+    }
+
+    // A position (the pointer, a finger, a tracked pose) says where something is, not how fast it moves: multiplying it
+    // by the frame time, or summing it every second, gives a number that depends on the frame rate and means nothing.
+    private static void CheckDeltaTimeOnPosition(InputSource source, Godot.Collections.Array<InputModifier> modifiers, AddIssue add)
+    {
+        if (modifiers == null) return;
+        for (int m = 0; m < modifiers.Count; m++)
+        {
+            string what = modifiers[m] switch
+            {
+                ScaleModifier { Enabled: true, ByDeltaTime: true } => "Scale by delta time",
+                IntegrateModifier { Enabled: true } => "Integrate",
+                _ => null,
+            };
+            if (what != null)
+                add(IssueSeverity.Warning, IssueRules.DeltaTimeOnPosition,
+                    $"{what} on {Describe(source)}, which is a position: the result depends on the frame rate. Bind a movement (mouse motion, a drag) to measure how far it moved.", $"modifier {m + 1}");
         }
     }
 

@@ -81,6 +81,10 @@ internal partial class InputPlayer
         return _recording;
     }
 
+    private static bool WouldPassLimit(InputRecording recording, int inputs)
+        => (recording.MaxTicks > 0 && recording.Ticks.Count >= recording.MaxTicks)
+           || (recording.MaxInputs > 0 && recording.InputCount + inputs > recording.MaxInputs);
+
     /// <summary>Stops recording and returns the recording (input received after the last tick is dropped).</summary>
     public InputRecording StopRecording()
     {
@@ -426,8 +430,18 @@ internal partial class InputPlayer
                 foreach (var input in inputs)
                     input.At = UseEventTimes && now > start && input.Stamp > start ? System.Math.Min(1.0, (double)(input.Stamp - start) / (now - start)) : 0.0;
             tick.Delta = delta;
-            _recording.Ticks.Add(tick);
-            NoteRecordedPads();
+            int inputCount = tick.ExistingInputs?.Count ?? 0;
+            if (!_recording.ReachedLimit && WouldPassLimit(_recording, inputCount))
+            {
+                _recording.ReachedLimit = true;
+                GD.PushWarning($"[GodotEnhancedInput] InputPlayer {PlayerIndex}: the recording reached its limit ({_recording.Ticks.Count} ticks, {_recording.InputCount} inputs) and records nothing more; raise InputRecording.MaxTicks or MaxInputs for longer sessions.");
+            }
+            if (!_recording.ReachedLimit)
+            {
+                _recording.Ticks.Add(tick);
+                _recording.InputCount += inputCount;
+                NoteRecordedPads();
+            }
             _recordingPending = null;
         }
         return delta;

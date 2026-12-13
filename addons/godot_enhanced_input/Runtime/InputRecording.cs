@@ -181,6 +181,31 @@ public sealed class InputRecording
     /// <summary>The kind of each XR controller (by its device index) while recording, like <see cref="Pads"/>.</summary>
     public Dictionary<int, ControllerFamily> XRControllers { get; } = new();
 
+    /// <summary>The default <see cref="MaxTicks"/>: an hour at 60 ticks a second.</summary>
+    public const int DefaultMaxTicks = 216_000;
+
+    /// <summary>The default <see cref="MaxInputs"/>.</summary>
+    public const int DefaultMaxInputs = 2_000_000;
+
+    /// <summary>
+    /// The most ticks a recording keeps while it is being made (0: no limit). When a tick would go past it, or past
+    /// <see cref="MaxInputs"/>, the recording keeps what it has and records nothing more: <see cref="ReachedLimit"/> turns
+    /// true, the user warns once, and it stays the user's recording until it is stopped. Raise it for longer sessions.
+    /// </summary>
+    public int MaxTicks { get; set; } = DefaultMaxTicks;
+
+    /// <summary>The most recorded inputs (events, control changes, injections) a recording keeps (0: no limit).</summary>
+    public int MaxInputs { get; set; } = DefaultMaxInputs;
+
+    /// <summary>
+    /// True when recording stopped adding ticks because <see cref="MaxTicks"/> or <see cref="MaxInputs"/> was reached:
+    /// the recording ends there, and a replay ends there too. Not saved with the recording.
+    /// </summary>
+    public bool ReachedLimit { get; internal set; }
+
+    // How many inputs the recording holds (counted while it is made).
+    internal long InputCount;
+
     /// <summary>Recorded time in seconds.</summary>
     public double Duration
     {

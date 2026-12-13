@@ -8,6 +8,16 @@ namespace GodotEnhancedInput;
 /// </summary>
 internal sealed partial class RawInputState
 {
+    /// <summary>
+    /// How many changes one channel keeps waiting for evaluation. A tick evaluates at most
+    /// <see cref="InputPlayer.MaxStepsPerTick"/> steps and leaves the rest for the next, so a channel changing faster than
+    /// that (an 8 kHz stream, a flood) would otherwise queue without end and fall further behind every tick.
+    /// </summary>
+    internal const int MaxQueuedChanges = 256;
+
+    /// <summary>Waiting changes dropped because a channel had <see cref="MaxQueuedChanges"/> waiting (diagnostics).</summary>
+    internal long CoalescedChanges { get; private set; }
+
     /// <summary>A channel's queued on/off changes (a small ring buffer).</summary>
     private sealed class ChannelQueue
     {
@@ -50,6 +60,7 @@ internal sealed partial class RawInputState
 
         public void ReplaceLast(Vector4 value) => At(Count - 1).Value = value;
 
+        /// <summary>Queues a change. The caller makes room first (<see cref="Overflowing"/>), so a queue never holds more than <see cref="MaxQueuedChanges"/>.</summary>
         public void Push(Vector4 value, long seq, long group, ulong stamp, double fraction, int cancel, bool present, object payload)
         {
             if (Count == _entries.Length)
@@ -64,6 +75,44 @@ internal sealed partial class RawInputState
                 Value = value, Seq = seq, Group = group, Stamp = stamp, Fraction = fraction, Cancel = cancel, Present = present, Payload = payload,
             };
             Count++;
+        }
+
+        public bool Overflowing => Count >= MaxQueuedChanges;
+
+        /// <summary>
+        /// The change to drop when the queue is full: the oldest waiting one that is not a cut-off, so the newest changes
+        /// stay exact against what happens on other channels now. When every change after the first is a cut-off, the
+        /// second (a cut-off right after a cut-off ends nothing). Never the first change, which the step being
+        /// evaluated may be reading.
+        /// </summary>
+        public int OverflowVictim()
+        {
+            for (int i = 1; i < Count; i++)
+                if (At(i).Cancel < 0) return i;
+            return 1;
+        }
+
+        public long GroupAt(int i) => At(i).Group;
+        public int CancelAt(int i) => At(i).Cancel;
+
+        /// <summary>The index of the change that belongs to <paramref name="group"/>, or −1 (groups only grow along a queue).</summary>
+        public int IndexOfGroup(long group)
+        {
+            for (int i = Count - 1; i >= 0; i--)
+            {
+                long g = At(i).Group;
+                if (g == group) return i;
+                if (g < group) break;
+            }
+            return -1;
+        }
+
+        /// <summary>Drops a waiting change. The rest keep their order and identity: every change holds the channel's full state after it.</summary>
+        public void RemoveAt(int index)
+        {
+            for (int i = index; i < Count - 1; i++) At(i) = At(i + 1);
+            At(Count - 1) = default;
+            Count--;
         }
 
         public void PopFirst()
@@ -186,8 +235,32 @@ internal sealed partial class RawInputState
             queue.BasePayload = payloadBefore;
         }
         queue.BaseRun = 0;
+        if (queue.Overflowing) MakeRoom(queue);
         queue.Push(value, ++_sequence, NextGroup(), ArrivalOverride != 0 ? ArrivalOverride : Clock(), FractionOverride, cancel, present, payload);
         if (!queue.Active) { queue.Active = true; _active.Add(queue); }
+    }
+
+    /// <summary>
+    /// Overload: drops one waiting change of a full queue so the new one fits (see <see cref="ChannelQueue.OverflowVictim"/>).
+    /// What stays is a subsequence of what happened, each change with its own order, time and event, so events on other
+    /// channels keep their place around it. The dropped change's input event is dropped from the other channels too,
+    /// so an event is kept whole, except where that would lose another channel's newest state or a cut-off.
+    /// </summary>
+    private void MakeRoom(ChannelQueue queue)
+    {
+        int victim = queue.OverflowVictim();
+        long group = queue.GroupAt(victim);
+        queue.RemoveAt(victim);
+        CoalescedChanges++;
+        for (int i = 0; i < _active.Count; i++)
+        {
+            var other = _active[i];
+            if (other == queue) continue;
+            int index = other.IndexOfGroup(group);
+            if (index < 1 || index == other.Count - 1 || other.CancelAt(index) >= 0) continue;
+            other.RemoveAt(index);
+            CoalescedChanges++;
+        }
     }
 
     /// <summary>
@@ -241,6 +314,17 @@ internal sealed partial class RawInputState
     {
         if (_active.Count == 0 || !_pending.TryGetValue(key, out var queue) || queue.Count == 0) return GetCurrent(key);
         return queue.FirstSeq < _boundary ? queue.First : queue.Base;
+    }
+
+    /// <summary>The most changes any one channel has waiting (diagnostics and tests).</summary>
+    internal int LongestQueue
+    {
+        get
+        {
+            int longest = 0;
+            for (int i = 0; i < _active.Count; i++) longest = System.Math.Max(longest, _active[i].Count);
+            return longest;
+        }
     }
 
     /// <summary>Whether queued changes are waiting for another evaluation step.</summary>

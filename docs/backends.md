@@ -75,7 +75,9 @@ reading:
 `PendingPosts` says how many actions wait, and a poll that finds more than 4,096 warns once. The backlog is bounded:
 once `MaxPendingPosts` actions (65,536 by default; override it) wait, a further post is refused. It returns false,
 `RefusedPosts` counts it, and the host warns once per attachment. Nothing already waiting is dropped, so a refused post
-is the only input a backlog can lose, and the backend can see it.
+is the only input a backlog can lose, and the backend can see it. A refused post can be a release, so at its next poll the
+host releases every device of that backend (each held action ends as cleared) and calls `ReportCurrentState()`.
+Override it to write what is still held again; the default writes nothing, so everything stays released.
 
 A backend that only reads in `Poll` needs no `Post`.
 
