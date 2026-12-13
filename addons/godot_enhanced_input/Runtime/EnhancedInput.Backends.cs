@@ -136,6 +136,7 @@ public partial class EnhancedInput
         device.Profile = FindProfile(name, guid);
         device.Role = device.Profile?.Role ?? GuessCustomRole(deviceType, name);
         if (features.HasValue) ApplyFeatures(device, features.Value);   // before anyone hears of the device
+        if (reconnect) ControlNatures.Learn(device.Layout);   // what its controls are (a pose, a motion), before anyone reads them
         if (HasUsers) SyncAllDeviceOwnership();   // before anyone hears of it: a handler finds the device its users'
         RaiseDeviceConnectionChanged(device, true);
         if (reconnect) DeviceCame(device);

@@ -79,4 +79,64 @@ public class UnitContractTests
         while (dir != null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "docs", "toc.yml"))) dir = dir.Parent;
         return dir?.FullName ?? throw new System.InvalidOperationException("repository root not found");
     }
+
+    // A backend whose device has a tracked position, a motion (a per-tick amount) and a plain button.
+    private sealed class DescribedBackend : InputBackend
+    {
+        public const string Type = "units_probe";
+        public override string Name => "units";
+        public InputDeviceInfo Device { get; private set; }
+        public override void Attached() => Device = AddDevice(Type, 0, Name);
+        public override InputDeviceLayout DescribeDevice(InputDeviceInfo device) => new("units", new[]
+        {
+            TrackedControls.Position(Type, "head/position", "Head"),
+            new InputControlDescriptor(InputSourcePath.Format(InputSource.ForDeviceControl(Type, "spin")), "spin", "Spin", ActionValueKind.Axis1D, ValueNature.Delta, -100f, 100f, unit: "rad"),
+            new InputControlDescriptor(InputSourcePath.Format(InputSource.ForDeviceControl(Type, "button")), "button", "Button", ActionValueKind.Digital, ValueNature.State, 0f, 1f),
+        });
+        public void Spin(float value) => SetControl(Type, 0, "spin", value);
+    }
+
+    /// <summary>
+    /// A backend device's controls read as the nature its backend describes (docs/units.md), learned when the device
+    /// connects: a tracked position is Absolute, so the validator warns about delta time on it, and a motion is a
+    /// per-tick amount that a delta-time scale leaves alone.
+    /// </summary>
+    [Fact]
+    public void ABackendControl_ReadsAsTheNatureItsBackendDescribes()
+    {
+        ControlNatures.Forget();
+        InputSource.ForDeviceControl(DescribedBackend.Type, "head/position").Nature.Should().Be(ValueNature.State, "nothing has described it yet");
+        var host = new EnhancedInput { TickMode = TickMode.Manual, IsMainHost = false };
+        try
+        {
+            var backend = new DescribedBackend();
+            host.AddBackend(backend);
+            InputSource.ForDeviceControl(DescribedBackend.Type, "head/position").Nature.Should().Be(ValueNature.Absolute);
+            InputSource.ForDeviceControl(DescribedBackend.Type, "spin").Nature.Should().Be(ValueNature.Delta);
+            InputSource.ForDeviceControl(DescribedBackend.Type, "button").Nature.Should().Be(ValueNature.State);
+            var edited = InputSource.ForDeviceControl(DescribedBackend.Type, "button");
+            edited.ControlName = "spin";
+            edited.Nature.Should().Be(ValueNature.Delta, "an edited source reads its new control's nature");
+
+            var look = Make.Action("units_look", ActionValueKind.Axis3D);
+            var position = Make.Bind(look, InputSource.ForDeviceControl(DescribedBackend.Type, "head/position"));
+            position.Modifiers.Add(new ScaleModifier { ByDeltaTime = true });
+            BindingValidator.Validate(new[] { Make.Context("units_c", position) }).Should().Contain(i => i.Rule == IssueRules.DeltaTimeOnPosition);
+
+            var turn = Make.Action("units_turn", ActionValueKind.Axis1D);
+            var spin = Make.Bind(turn, InputSource.ForDeviceControl(DescribedBackend.Type, "spin"));
+            spin.Modifiers.Add(new ScaleModifier { ByDeltaTime = true });
+            var user = host.CreateUser(InputRoute.ForDevices(backend.Device));
+            user.PushContext(Make.Context("units_turning", spin));
+            backend.Spin(5f);
+            host.Tick(Rig.Dt);
+            user.Read(turn).Raw.X.Should().Be(5f, "a motion is already per tick: delta time does not scale it");
+            host.RemoveBackend(backend);
+        }
+        finally
+        {
+            host.Free();
+            ControlNatures.Forget();
+        }
+    }
 }

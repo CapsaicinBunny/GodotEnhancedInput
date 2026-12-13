@@ -527,6 +527,7 @@ public partial class InputSource : Resource
         SourceKind.MouseMotion or SourceKind.MouseScreenMotion or SourceKind.MouseWheel or SourceKind.Gesture => ValueNature.Delta,
         SourceKind.Composite => depth < MaxCompositeDepth && Parts.Count > 0 && Parts[^1] != null ? Parts[^1].NatureAt(depth + 1) : ValueNature.State,
         SourceKind.MousePosition => ValueNature.Absolute,
+        SourceKind.DeviceControl => DeviceControlNature(),
         SourceKind.Motion when MotionSensor == MotionSensor.Gyroscope => ValueNature.Rate,
         SourceKind.JoyTouchpad => TouchpadChannel is TouchpadChannel.Position or TouchpadChannel.SecondPosition ? ValueNature.Absolute : ValueNature.State,
         SourceKind.Touch => TouchChannel switch
@@ -537,6 +538,26 @@ public partial class InputSource : Resource
         },
         _ => ValueNature.State,
     };
+
+    // A device control's nature, as its backend describes it (ControlNatures), kept until a source edit or a newly
+    // learned nature: the runtime reads Nature on every evaluation, so the answer costs two comparisons, not a lookup.
+    [IgnoreMember]
+    private ValueNature DeviceControlNature()
+    {
+        int learned = ControlNatures.Version, edits = _editVersion;
+        if (_natureLearnedAt != learned || _natureEditsAt != edits)
+        {
+            _deviceControlNature = ControlNatures.Of(DeviceType, ControlName);
+            _natureLearnedAt = learned;
+            _natureEditsAt = edits;
+        }
+        return _deviceControlNature;
+    }
+
+    [IgnoreMember]
+    private ValueNature _deviceControlNature;
+    [IgnoreMember]
+    private int _natureLearnedAt = -1, _natureEditsAt = -1;
 
     /// <summary>
     /// How many axes the input's value has — a button, trigger or pressure 1; a stick, a finger's position or a pen's

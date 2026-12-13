@@ -13,6 +13,11 @@ already summed over the tick by the frame time again. Each built-in control also
 | `Absolute` | where something is | pointer and touch positions (viewport pixels), tracked poses (metres, radians), gaze | a position: neither scale it by delta time nor integrate it (the validator warns: `delta-time-on-position`) |
 | `Rate` | how fast something moves, per second; held between samples | a gyroscope's angular velocity (radians per second) | integrate over time to get how far |
 
+A backend's device controls (XR poses, head tracking, gaze, a custom device) read as the nature their backend
+describes in `DescribeDevice`: a tracked position is `Absolute`, a backend's own motion can be `Delta`. The runtime
+learns it when a device of that type connects. Until one has, those controls read as `State`. The answer is kept on
+the source, so reading it costs nothing per tick.
+
 When one action mixes natures (mouse motion and a stick), its own modifiers see the mix as `State`. Put time
 steps on the bindings instead; the validator warns (`delta-time-on-mixed-inputs`).
 
@@ -37,5 +42,8 @@ keyboard and mouse, touch, pen):
 - buttons read 0…1, and movements go both ways;
 - a rate has a unit per second;
 - a control that reads beyond the normalized range has a unit.
+
+- a backend's device control reads as the nature its backend describes, so the validator warns about delta time on a
+  tracked position, and a delta-time scale leaves a backend's motion alone.
 
 The test also checks that this page describes every nature.
