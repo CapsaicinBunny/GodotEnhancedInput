@@ -97,9 +97,10 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
     }
 
     // The settings with the authored lists, never handed out as they are: ResolveAction snapshots them, resolve_action
-    // copies them into arrays of its own.
-    private ResolvedAction Live(EnhancedInputAction action)
-        => _a.Reading is { } runtime ? runtime.GetEffectiveActionSettings(action) : InputBindingLayout.ResolveActionLive(null, action);
+    // copies them into arrays of its own. Resolved from the layout as it is now, as Resolve does for a binding: the
+    // runtime's own cache holds what its plan was compiled with, until the next tick (a layout switched or edited since
+    // would read as it was).
+    private ResolvedAction Live(EnhancedInputAction action) => InputBindingLayout.ResolveActionLive(_a.Reading?.Layout, action);
 
     // The same for a binding (Resolve, resolve).
     private ResolvedBinding Live(EnhancedInputMappingContext context, ActionBinding binding)
