@@ -263,22 +263,6 @@ public sealed partial class InputRebindSession : RefCounted
         finally { base.Dispose(disposing); }
     }
 
-    // ------------------------------------------------------------------
-    //  GDScript
-    // ------------------------------------------------------------------
-
-    /// <summary>GDScript: the user.</summary>
-    public InputUser get_user() => User;
-
-    /// <summary>GDScript: whether the session is open (see <see cref="IsOpen"/>).</summary>
-    public bool is_open() => IsOpen;
-
-    /// <summary>GDScript: whether the rebinds differ from when it began.</summary>
-    public bool has_changes() => HasChanges;
-
-    /// <summary>GDScript: how many changes <c>undo()</c> can take back.</summary>
-    public int get_undo_count() => UndoCount;
-
     /// <summary>GDScript: the rebind ids changed since it began.</summary>
     public string[] get_changed_slots() => new List<string>(GetChangedSlots()).ToArray();
 

@@ -90,16 +90,6 @@ public partial class InputJoinAdapter : Node
         EmitSignal(SignalName.UserJoined, user, device);
     }
 
-    // ------------------------------------------------------------------
-    //  GDScript
-    // ------------------------------------------------------------------
-
-    /// <summary>GDScript: the users the adapter created that are still open.</summary>
-    public Godot.Collections.Array<InputUser> get_users() => new(Users);
-
-    /// <summary>GDScript: the host to listen to (set it before the node enters the tree; null: the autoload).</summary>
-    public void set_host(EnhancedInput host) => Host = host;
-
     /// <summary>GDScript: the host it listens to, or null.</summary>
     public EnhancedInput get_host() => _connected ?? Host;
 }

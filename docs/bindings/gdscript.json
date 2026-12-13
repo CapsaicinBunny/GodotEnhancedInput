@@ -10,7 +10,7 @@
           "name": "get_action",
           "parameters": [],
           "returns": "EnhancedInputAction",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Action"
         },
         {
@@ -24,21 +24,21 @@
           "name": "get_user",
           "parameters": [],
           "returns": "InputUser",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "User"
         },
         {
           "name": "is_active",
           "parameters": [],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "IsActive"
         },
         {
           "name": "release",
           "parameters": [],
           "returns": "void",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Release"
         }
       ],
@@ -59,28 +59,28 @@
           "name": "get_context",
           "parameters": [],
           "returns": "EnhancedInputMappingContext",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Context"
         },
         {
           "name": "get_user",
           "parameters": [],
           "returns": "InputUser",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "User"
         },
         {
           "name": "is_active",
           "parameters": [],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "IsActive"
         },
         {
           "name": "release",
           "parameters": [],
           "returns": "void",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Release"
         }
       ],
@@ -186,7 +186,7 @@
             }
           ],
           "returns": "InputDeviceInfo",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "GetDevice"
         },
         {
@@ -198,14 +198,14 @@
             }
           ],
           "returns": "Array[InputUser]",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "GetDeviceUsers"
         },
         {
           "name": "get_devices",
           "parameters": [],
           "returns": "Array[InputDeviceInfo]",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Devices"
         },
         {
@@ -217,7 +217,7 @@
             }
           ],
           "returns": "InputDeviceInfo",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "GetJoypadDevice"
         },
         {
@@ -229,14 +229,14 @@
             }
           ],
           "returns": "Array[InputUser]",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "GetReconnectCandidates"
         },
         {
           "name": "get_stuck_input_released",
           "parameters": [],
           "returns": "int",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "StuckInputReleased"
         },
         {
@@ -255,7 +255,7 @@
           "name": "get_users",
           "parameters": [],
           "returns": "Array[InputUser]",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Users"
         },
         {
@@ -267,7 +267,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "IsJoypadReconnectCorrectable"
         },
         {
@@ -279,7 +279,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "IsJoypadReconnectPending"
         },
         {
@@ -355,7 +355,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "ResolveJoypadReconnect"
         },
         {
@@ -415,7 +415,7 @@
             }
           ],
           "returns": "void",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Tick"
         },
         {
@@ -438,7 +438,7 @@
           "name": "verify_connected_devices",
           "parameters": [],
           "returns": "void",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "VerifyConnectedDevices"
         },
         {
@@ -489,28 +489,28 @@
           "name": "get_target_user",
           "parameters": [],
           "returns": "InputUser",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "TargetUser"
         },
         {
           "name": "get_user",
           "parameters": [],
           "returns": "InputUser",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "User"
         },
         {
           "name": "is_holding",
           "parameters": [],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "IsHolding"
         },
         {
           "name": "refresh",
           "parameters": [],
           "returns": "void",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Refresh"
         },
         {
@@ -522,7 +522,7 @@
             }
           ],
           "returns": "void",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "User"
         }
       ],
@@ -536,28 +536,28 @@
           "name": "get_device",
           "parameters": [],
           "returns": "InputDeviceInfo",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Device"
         },
         {
           "name": "get_effect",
           "parameters": [],
           "returns": "HapticEffect",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Effect"
         },
         {
           "name": "get_strength",
           "parameters": [],
           "returns": "float",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Strength"
         },
         {
           "name": "get_time",
           "parameters": [],
           "returns": "float",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Time"
         },
         {
@@ -571,7 +571,7 @@
           "name": "is_playing",
           "parameters": [],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "IsPlaying"
         },
         {
@@ -583,14 +583,14 @@
             }
           ],
           "returns": "void",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Strength"
         },
         {
           "name": "stop",
           "parameters": [],
           "returns": "void",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Stop"
         }
       ],
@@ -623,14 +623,14 @@
           "name": "get_action",
           "parameters": [],
           "returns": "EnhancedInputAction",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Action"
         },
         {
           "name": "get_user",
           "parameters": [],
           "returns": "InputUser",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "User"
         },
         {
@@ -644,14 +644,14 @@
           "name": "is_active",
           "parameters": [],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "IsActive"
         },
         {
           "name": "release",
           "parameters": [],
           "returns": "void",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Release"
         },
         {
@@ -684,28 +684,28 @@
           "name": "get_host",
           "parameters": [],
           "returns": "EnhancedInput",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Host"
         },
         {
           "name": "get_text",
           "parameters": [],
           "returns": "String",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Text"
         },
         {
           "name": "get_user",
           "parameters": [],
           "returns": "InputUser",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "User"
         },
         {
           "name": "refresh",
           "parameters": [],
           "returns": "void",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Refresh"
         },
         {
@@ -717,7 +717,7 @@
             }
           ],
           "returns": "void",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Host"
         },
         {
@@ -729,7 +729,7 @@
             }
           ],
           "returns": "void",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "User"
         }
       ],
@@ -743,35 +743,35 @@
           "name": "can_vibrate",
           "parameters": [],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "CanVibrate"
         },
         {
           "name": "get_connected_at_ms",
           "parameters": [],
           "returns": "int",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "ConnectedAtMs"
         },
         {
           "name": "get_connection_count",
           "parameters": [],
           "returns": "int",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "ConnectionCount"
         },
         {
           "name": "get_device_type",
           "parameters": [],
           "returns": "String",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "DeviceType"
         },
         {
           "name": "get_display_name",
           "parameters": [],
           "returns": "String",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "DisplayName"
         },
         {
@@ -779,7 +779,7 @@
           "parameters": [],
           "returns": "int",
           "returnsEnum": "GEI.ControllerFamily",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Family"
         },
         {
@@ -787,14 +787,14 @@
           "parameters": [],
           "returns": "int",
           "returnsEnum": "GEI.ControllerFeatures",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Features"
         },
         {
           "name": "get_guid",
           "parameters": [],
           "returns": "String",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Guid"
         },
         {
@@ -802,21 +802,21 @@
           "parameters": [],
           "returns": "int",
           "returnsEnum": "GEI.ControllerFeatures",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "HardwareFeatures"
         },
         {
           "name": "get_id",
           "parameters": [],
           "returns": "String",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Id"
         },
         {
           "name": "get_index",
           "parameters": [],
           "returns": "int",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Index"
         },
         {
@@ -824,42 +824,42 @@
           "parameters": [],
           "returns": "int",
           "returnsEnum": "GEI.DeviceKind",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Kind"
         },
         {
           "name": "get_model_key",
           "parameters": [],
           "returns": "String",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "ModelKey"
         },
         {
           "name": "get_name",
           "parameters": [],
           "returns": "String",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Name"
         },
         {
           "name": "get_previous_index",
           "parameters": [],
           "returns": "int",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "PreviousIndex"
         },
         {
           "name": "get_product_id",
           "parameters": [],
           "returns": "int",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "ProductId"
         },
         {
           "name": "get_profile",
           "parameters": [],
           "returns": "DeviceProfile",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Profile"
         },
         {
@@ -867,14 +867,14 @@
           "parameters": [],
           "returns": "int",
           "returnsEnum": "GEI.DeviceRole",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Role"
         },
         {
           "name": "get_serial",
           "parameters": [],
           "returns": "String",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Serial"
         },
         {
@@ -882,42 +882,42 @@
           "parameters": [],
           "returns": "int",
           "returnsEnum": "GEI.JoypadStyle",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Style"
         },
         {
           "name": "get_vendor_id",
           "parameters": [],
           "returns": "int",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "VendorId"
         },
         {
           "name": "has_light",
           "parameters": [],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "HasLight"
         },
         {
           "name": "has_motion_sensors",
           "parameters": [],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "HasMotionSensors"
         },
         {
           "name": "is_device_connected",
           "parameters": [],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "IsDeviceConnected"
         },
         {
           "name": "is_joypad",
           "parameters": [],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "IsJoypad"
         }
       ],
@@ -940,7 +940,7 @@
           "name": "capture",
           "parameters": [],
           "returns": "InputFrameSnapshot",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Capture"
         },
         {
@@ -1153,7 +1153,7 @@
           "name": "get_user",
           "parameters": [],
           "returns": "InputUser",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "User"
         },
         {
@@ -1362,7 +1362,7 @@
           "name": "get_delta",
           "parameters": [],
           "returns": "float",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Delta"
         },
         {
@@ -1376,7 +1376,7 @@
           "name": "get_input_time",
           "parameters": [],
           "returns": "float",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "InputTime"
         },
         {
@@ -1409,21 +1409,21 @@
           "name": "get_user",
           "parameters": [],
           "returns": "InputUser",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "User"
         },
         {
           "name": "is_publication",
           "parameters": [],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "IsPublication"
         },
         {
           "name": "to_text",
           "parameters": [],
           "returns": "String",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "ToText"
         }
       ],
@@ -1444,7 +1444,7 @@
           "name": "get_users",
           "parameters": [],
           "returns": "Array[InputUser]",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Users"
         },
         {
@@ -1456,7 +1456,7 @@
             }
           ],
           "returns": "void",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Host"
         }
       ],
@@ -1491,28 +1491,28 @@
           "name": "get_undo_count",
           "parameters": [],
           "returns": "int",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "UndoCount"
         },
         {
           "name": "get_user",
           "parameters": [],
           "returns": "InputUser",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "User"
         },
         {
           "name": "has_changes",
           "parameters": [],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "HasChanges"
         },
         {
           "name": "is_open",
           "parameters": [],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "IsOpen"
         },
         {
@@ -1547,28 +1547,28 @@
           "name": "get_pointer_region",
           "parameters": [],
           "returns": "Control",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "PointerRegion"
         },
         {
           "name": "get_window",
           "parameters": [],
           "returns": "Window",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Window"
         },
         {
           "name": "is_manual",
           "parameters": [],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "IsManual"
         },
         {
           "name": "is_shared",
           "parameters": [],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "IsShared"
         },
         {
@@ -1598,7 +1598,7 @@
           "name": "shared",
           "parameters": [],
           "returns": "InputRoute",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Shared"
         },
         {
@@ -1667,7 +1667,7 @@
           "name": "get_device",
           "parameters": [],
           "returns": "InputDeviceInfo",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Device"
         },
         {
@@ -1681,7 +1681,7 @@
           "name": "get_holder",
           "parameters": [],
           "returns": "InputUser",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Holder"
         },
         {
@@ -1696,21 +1696,21 @@
           "parameters": [],
           "returns": "int",
           "returnsEnum": "GEI.RouteConflictReason",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Reason"
         },
         {
           "name": "get_what",
           "parameters": [],
           "returns": "String",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "What"
         },
         {
           "name": "get_window",
           "parameters": [],
           "returns": "Window",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Window"
         }
       ],
@@ -1740,7 +1740,7 @@
           "name": "get_user",
           "parameters": [],
           "returns": "InputUser",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "User"
         },
         {
@@ -1763,7 +1763,7 @@
           "name": "is_active",
           "parameters": [],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "IsActive"
         },
         {
@@ -1992,14 +1992,14 @@
           "name": "clear_captures",
           "parameters": [],
           "returns": "void",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "ClearCaptures"
         },
         {
           "name": "close",
           "parameters": [],
           "returns": "void",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Close"
         },
         {
@@ -2018,7 +2018,7 @@
           "name": "get_capture_every_tick",
           "parameters": [],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "CaptureEveryTick"
         },
         {
@@ -2039,7 +2039,7 @@
           "name": "get_step_seconds",
           "parameters": [],
           "returns": "float",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "StepSeconds"
         },
         {
@@ -2313,42 +2313,42 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "FocusControl"
         },
         {
           "name": "get_focus_root",
           "parameters": [],
           "returns": "Control",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "FocusRoot"
         },
         {
           "name": "get_focused",
           "parameters": [],
           "returns": "Control",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Focused"
         },
         {
           "name": "get_target_user",
           "parameters": [],
           "returns": "InputUser",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "TargetUser"
         },
         {
           "name": "get_user",
           "parameters": [],
           "returns": "InputUser",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "User"
         },
         {
           "name": "is_listening",
           "parameters": [],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "IsListening"
         },
         {
@@ -2361,14 +2361,14 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "MoveFocus"
         },
         {
           "name": "refresh",
           "parameters": [],
           "returns": "void",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Refresh"
         },
         {
@@ -2380,7 +2380,7 @@
             }
           ],
           "returns": "void",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "User"
         }
       ],
@@ -2487,7 +2487,7 @@
           "name": "close",
           "parameters": [],
           "returns": "void",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Close"
         },
         {
@@ -2657,7 +2657,7 @@
           "name": "get_configuration",
           "parameters": [],
           "returns": "EnhancedInputConfig",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Configuration"
         },
         {
@@ -2676,7 +2676,7 @@
           "name": "get_contexts",
           "parameters": [],
           "returns": "Array[EnhancedInputMappingContext]",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Contexts"
         },
         {
@@ -2695,7 +2695,7 @@
           "name": "get_emit_action_signals",
           "parameters": [],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "EmitActionSignals"
         },
         {
@@ -2714,7 +2714,7 @@
           "name": "get_host",
           "parameters": [],
           "returns": "EnhancedInput",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Host"
         },
         {
@@ -2740,7 +2740,7 @@
           "name": "get_name",
           "parameters": [],
           "returns": "String",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Name"
         },
         {
@@ -2759,7 +2759,7 @@
           "name": "get_owned_devices",
           "parameters": [],
           "returns": "Array[InputDeviceInfo]",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "GetOwnedDevices"
         },
         {
@@ -2850,7 +2850,7 @@
           "name": "get_route",
           "parameters": [],
           "returns": "InputRoute",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Route"
         },
         {
@@ -2917,7 +2917,7 @@
           "name": "get_usable_devices",
           "parameters": [],
           "returns": "Array[InputDeviceInfo]",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "GetUsableDevices"
         },
         {
@@ -2984,7 +2984,7 @@
           "name": "has_devices",
           "parameters": [],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "HasDevices"
         },
         {
@@ -3059,7 +3059,7 @@
           "name": "is_open",
           "parameters": [],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "IsOpen"
         },
         {
@@ -3366,7 +3366,7 @@
             }
           ],
           "returns": "void",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Name"
         },
         {
@@ -4298,14 +4298,14 @@
           "name": "get_host",
           "parameters": [],
           "returns": "EnhancedInput",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Host"
         },
         {
           "name": "get_user",
           "parameters": [],
           "returns": "InputUser",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "User"
         }
       ],
@@ -4905,7 +4905,7 @@
           "name": "get_known_contexts",
           "parameters": [],
           "returns": "Array[EnhancedInputMappingContext]",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "GetKnownContexts"
         },
         {
@@ -5149,7 +5149,7 @@
             }
           ],
           "returns": "Quaternion",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "GetOrientation"
         },
         {
@@ -5406,21 +5406,21 @@
           "name": "resolve_basis",
           "parameters": [],
           "returns": "Basis",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "ResolveBasis"
         },
         {
           "name": "resolve_camera",
           "parameters": [],
           "returns": "Camera3D",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "ResolveCamera"
         },
         {
           "name": "resolve_canvas_transform",
           "parameters": [],
           "returns": "Transform2D",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "ResolveCanvasTransform"
         },
         {
@@ -5434,7 +5434,7 @@
           "name": "resolve_viewport_size",
           "parameters": [],
           "returns": "Vector2",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "ResolveViewportSize"
         },
         {
@@ -5537,42 +5537,42 @@
           "name": "cancel",
           "parameters": [],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Cancel"
         },
         {
           "name": "get_elapsed",
           "parameters": [],
           "returns": "float",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Elapsed"
         },
         {
           "name": "get_id",
           "parameters": [],
           "returns": "String",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Id"
         },
         {
           "name": "get_part",
           "parameters": [],
           "returns": "int",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Part"
         },
         {
           "name": "get_remaining",
           "parameters": [],
           "returns": "float",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Remaining"
         },
         {
           "name": "get_source",
           "parameters": [],
           "returns": "InputSource",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Source"
         },
         {
@@ -5586,7 +5586,7 @@
           "name": "get_timeout_seconds",
           "parameters": [],
           "returns": "float",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "TimeoutSeconds"
         },
         {
@@ -5600,7 +5600,7 @@
           "name": "is_waiting",
           "parameters": [],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "IsWaiting"
         }
       ],
@@ -5865,14 +5865,14 @@
           "name": "fit_to_safe_area",
           "parameters": [],
           "returns": "void",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "FitToSafeArea"
         },
         {
           "name": "get_safe_area",
           "parameters": [],
           "returns": "Rect2",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "GetSafeArea"
         },
         {
@@ -5886,14 +5886,14 @@
           "name": "get_target_user",
           "parameters": [],
           "returns": "InputUser",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "TargetUser"
         },
         {
           "name": "get_user",
           "parameters": [],
           "returns": "InputUser",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "User"
         },
         {
@@ -5905,7 +5905,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "HandlePointerEvent"
         },
         {
@@ -5919,7 +5919,7 @@
           "name": "release_all",
           "parameters": [],
           "returns": "void",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "ReleaseAll"
         },
         {
@@ -5955,7 +5955,7 @@
             }
           ],
           "returns": "void",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "User"
         }
       ],
@@ -5980,7 +5980,7 @@
           "name": "is_pressed",
           "parameters": [],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "IsPressed"
         }
       ],
@@ -6013,35 +6013,35 @@
           "name": "get_control_name",
           "parameters": [],
           "returns": "String",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "ControlName"
         },
         {
           "name": "get_user",
           "parameters": [],
           "returns": "InputUser",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "User"
         },
         {
           "name": "get_value",
           "parameters": [],
           "returns": "Vector4",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Value"
         },
         {
           "name": "is_active",
           "parameters": [],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "IsActive"
         },
         {
           "name": "release",
           "parameters": [],
           "returns": "void",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Release"
         },
         {
@@ -6067,7 +6067,7 @@
           "name": "get_value",
           "parameters": [],
           "returns": "Vector2",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Value"
         }
       ],

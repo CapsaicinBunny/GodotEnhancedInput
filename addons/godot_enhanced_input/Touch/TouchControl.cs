@@ -331,31 +331,6 @@ public abstract partial class TouchControl : Control
     /// <summary>A followed pointer was released.</summary>
     protected abstract void OnPointerUp(int pointer);
 
-    // ------------------------------------------------------------------
-    //  GDScript
-    // ------------------------------------------------------------------
-
-    /// <summary>GDScript: the user set in code (<see cref="User"/>), or null.</summary>
-    public InputUser get_user() => User;
-
-    /// <summary>GDScript: the open user the node uses now (<see cref="TargetUser"/>: <see cref="User"/>, else the user node's), or null.</summary>
-    public InputUser get_target_user() => TargetUser;
-
-    /// <summary>GDScript: sets the user to write to (null: the <see cref="UserNode"/>'s).</summary>
-    public void set_user(InputUser user) => User = user;
-
-    /// <summary>GDScript: processes a touch or mouse event, true when the control used it (<see cref="HandlePointerEvent"/>).</summary>
-    public bool handle_pointer_event(InputEvent @event) => HandlePointerEvent(@event);
-
-    /// <summary>GDScript: stops following every pointer, as if all were released (<see cref="ReleaseAll"/>).</summary>
-    public void release_all() => ReleaseAll();
-
-    /// <summary>GDScript: the safe area in viewport pixels (<see cref="GetSafeArea"/>).</summary>
-    public Rect2 get_safe_area() => GetSafeArea();
-
-    /// <summary>GDScript: moves (and if needed shrinks) the control into the safe area (<see cref="FitToSafeArea"/>).</summary>
-    public void fit_to_safe_area() => FitToSafeArea();
-
     /// <summary>GDScript: the safe area override, a Rect2, or null when unset (<see cref="SafeAreaOverride"/>).</summary>
     public Variant get_safe_area_override() => SafeAreaOverride is { } area ? Variant.From(area) : default;
 

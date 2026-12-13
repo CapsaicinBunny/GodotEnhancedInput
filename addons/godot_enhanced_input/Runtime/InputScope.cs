@@ -343,11 +343,5 @@ public sealed partial class InputScope : RefCounted
         catch (AggregateException e) { GD.PushError($"[GodotEnhancedInput] scope.release: {e.Message}"); }
     }
 
-    /// <summary>GDScript: whether the scope is still active.</summary>
-    public bool is_active() => IsActive;
-
-    /// <summary>GDScript: the user (null for a user's scope).</summary>
-    public InputUser get_user() => User;
-
     public override string ToString() => $"scope of {(_user != null ? _user.Id.ToString() : "a player")}{(!IsInstanceValid(this) ? " (disposed handle)" : _active ? "" : " (released)")}";
 }

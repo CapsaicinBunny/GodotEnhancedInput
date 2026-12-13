@@ -21,21 +21,6 @@ public partial class EnhancedInput
     /// <summary>GDScript: offers an event to the users the routes give it to (<see cref="FeedEvent(InputEvent, IntakeStage)"/>).</summary>
     public bool feed_event(InputEvent @event) => FeedEvent(@event);
 
-    /// <summary>GDScript: ticks every user (<see cref="TickMode.Manual"/>).</summary>
-    public void tick(double delta) => Tick(delta);
-
-    /// <summary>GDScript: the users a just-connected pad could belong to (<see cref="GetReconnectCandidates"/>).</summary>
-    public Godot.Collections.Array<InputUser> get_reconnect_candidates(InputDeviceInfo device) => new(GetReconnectCandidates(device));
-
-    /// <summary>GDScript: whether a pad waits for <see cref="ResolveJoypadReconnect"/>.</summary>
-    public bool is_joypad_reconnect_pending(InputDeviceInfo device) => IsJoypadReconnectPending(device);
-
-    /// <summary>GDScript: whether a pad that went back on its own can still be given to another candidate (<see cref="IsJoypadReconnectCorrectable"/>).</summary>
-    public bool is_joypad_reconnect_correctable(InputDeviceInfo device) => IsJoypadReconnectCorrectable(device);
-
-    /// <summary>GDScript: says whose pad a doubtful reconnection is (<see cref="ResolveJoypadReconnect"/>).</summary>
-    public bool resolve_joypad_reconnect(InputDeviceInfo device, InputUser user) => ResolveJoypadReconnect(device, user);
-
     /// <summary>
     /// GDScript: the open user whose <c>get_id()</c> is <paramref name="id"/>, or null (a closed user, another host's,
     /// no such id) (<see cref="GetUser"/>).
@@ -48,19 +33,12 @@ public partial class EnhancedInput
         return null;
     }
 
-    /// <summary>GDScript: the joypad device at a Godot device index, the connected one first, or null (<see cref="GetJoypadDevice"/>).</summary>
-    public InputDeviceInfo get_joypad_device(int index) => GetJoypadDevice(index);
-
     /// <summary>GDScript: a backend device by its type and runtime index, the connected one first, or null (<see cref="GetCustomDevice"/>).</summary>
     public InputDeviceInfo get_custom_device(string device_type, int index)
         => string.IsNullOrEmpty(device_type) ? null : GetCustomDevice(device_type, index);
 
     /// <summary>GDScript: the joypad indices connected now (<see cref="ConnectedJoypads"/>), a copy.</summary>
     internal Godot.Collections.Array<int> get_connected_joypads() => new(ConnectedJoypads);
-
-    /// <summary>GDScript: how many stuck keys or buttons the host has released (<see cref="StuckInputReleased"/>).</summary>
-    [ApiTier(ApiTier.Tooling)]
-    public int get_stuck_input_released() => StuckInputReleased;
 
     /// <summary>GDScript: every open user's state as text, plus the host's settings (<see cref="DescribeState"/>).</summary>
     [ApiTier(ApiTier.Tooling)]
@@ -94,9 +72,6 @@ public partial class EnhancedInput
         ResetAllInput(given);
         return true;
     }
-
-    /// <summary>GDScript: checks the device registry against the joypads Godot reports now (<see cref="VerifyConnectedDevices"/>).</summary>
-    public void verify_connected_devices() => VerifyConnectedDevices();
 
     /// <summary>
     /// GDScript: a joypad connecting or disconnecting (<see cref="NotifyJoypadConnection(int, bool, string, string, string)"/>),

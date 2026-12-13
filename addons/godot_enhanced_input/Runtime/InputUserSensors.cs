@@ -76,10 +76,6 @@ public sealed partial class InputUserSensors : RefCounted, IUserFeature
     [UserChange]
     public bool set_orientation_gravity_rate(float rate) => _a.Change("set_orientation_gravity_rate", () => OrientationGravityRate = rate);
 
-    /// <summary>GDScript: a pad's fused orientation.</summary>
-    [UserRead]
-    public Quaternion get_orientation(int device) => GetOrientation(device);
-
     /// <summary>GDScript: resets a pad's orientation (−1: all). False, with an error, on a closed user.</summary>
     [UserChange]
     public bool reset_orientation(int device) => _a.Change("reset_orientation", () => ResetOrientation(device));

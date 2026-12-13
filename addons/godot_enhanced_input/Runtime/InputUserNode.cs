@@ -339,14 +339,4 @@ public partial class InputUserNode : Node
     /// <summary>The <see cref="InputUserNode"/> at <paramref name="path"/> from <paramref name="from"/>, or null.</summary>
     internal static InputUserNode NodeAt(Node from, NodePath path)
         => path == null || path.IsEmpty || from == null || !from.IsInsideTree() ? null : from.GetNodeOrNull<InputUserNode>(path);
-
-    // ------------------------------------------------------------------
-    //  GDScript
-    // ------------------------------------------------------------------
-
-    /// <summary>GDScript: the user, or null.</summary>
-    public InputUser get_user() => User;
-
-    /// <summary>GDScript: the host the user belongs to, or null.</summary>
-    public EnhancedInput get_host() => Host;
 }

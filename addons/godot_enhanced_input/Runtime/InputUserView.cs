@@ -181,23 +181,7 @@ public sealed partial class InputUserView : RefCounted, IUserFeature
     public bool set_canvas_transform_override(Variant transform)
         => Override("set_canvas_transform_override", transform, Variant.Type.Transform2D, () => CanvasTransformOverride = null, () => CanvasTransformOverride = transform.AsTransform2D());
 
-    /// <summary>GDScript: the camera in use, or null.</summary>
-    [UserRead]
-    public Camera3D resolve_camera() => ResolveCamera();
-
-    /// <summary>GDScript: the view basis in use.</summary>
-    [UserRead]
-    public Basis resolve_basis() => ResolveBasis();
-
     /// <summary>GDScript: the field of view in use, or null.</summary>
     [UserRead]
     public Variant resolve_fov() => ResolveFov() is { } f ? (Variant)f : default(Variant);
-
-    /// <summary>GDScript: the viewport size in use.</summary>
-    [UserRead]
-    public Vector2 resolve_viewport_size() => ResolveViewportSize();
-
-    /// <summary>GDScript: the canvas transform in use.</summary>
-    [UserRead]
-    public Transform2D resolve_canvas_transform() => ResolveCanvasTransform();
 }

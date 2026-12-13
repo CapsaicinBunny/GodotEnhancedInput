@@ -149,9 +149,6 @@ public sealed partial class InjectionHandle : RefCounted
         return Update(v);
     }
 
-    /// <summary>GDScript: stops injecting (<see cref="Release"/>).</summary>
-    public void release() => Release();
-
     /// <summary>GDScript: stops injecting, cut off (<see cref="Cancel"/> with <see cref="InputEndReason.Cleared"/>).</summary>
     public void cancel() => Cancel();
 
@@ -167,17 +164,8 @@ public sealed partial class InjectionHandle : RefCounted
         return true;
     }
 
-    /// <summary>GDScript: whether the handle still injects.</summary>
-    public bool is_active() => IsActive;
-
-    /// <summary>GDScript: the action.</summary>
-    public EnhancedInputAction get_action() => Action;
-
     /// <summary>GDScript: the value the handle gives (<see cref="Value"/>, also once it ended), as <c>user.read</c> gives a value.</summary>
     public Godot.Collections.Dictionary get_value() => ScriptValues.ValueData(Value);
-
-    /// <summary>GDScript: the user (null for a user's handle).</summary>
-    public InputUser get_user() => User;
 
     public override string ToString()
         => $"injection into {_action?.Id ?? "(no action)"}{(!IsInstanceValid(this) ? " (disposed handle)" : Injects ? "" : " (ended)")}";

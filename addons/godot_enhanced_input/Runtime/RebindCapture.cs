@@ -126,37 +126,9 @@ public sealed partial class RebindCapture : RefCounted
     /// <inheritdoc/>
     public override string ToString() => Part >= 0 ? $"RebindCapture({Id} part {Part}: {Status})" : $"RebindCapture({Id}: {Status})";
 
-    // ------------------------------------------------------------------
-    //  GDScript
-    // ------------------------------------------------------------------
-
-    /// <summary>GDScript: the slot.</summary>
-    public string get_id() => Id;
-
-    /// <summary>GDScript: the part, or −1.</summary>
-    public int get_part() => Part;
-
     /// <summary>GDScript: <see cref="Status"/> (0 waiting, 1 captured, 2 canceled, 3 timed out, 4 replaced).</summary>
     public int get_status() => (int)Status;
 
-    /// <summary>GDScript: whether it still waits for a press.</summary>
-    public bool is_waiting() => IsWaiting;
-
-    /// <summary>GDScript: the captured press, or null.</summary>
-    public InputSource get_source() => Source;
-
     /// <summary>GDScript: whether the captured press was applied to the slot (false before a press, or when the conflict policy refused it).</summary>
     public bool is_applied() => Result?.Applied ?? false;
-
-    /// <summary>GDScript: <see cref="TimeoutSeconds"/>.</summary>
-    public double get_timeout_seconds() => TimeoutSeconds;
-
-    /// <summary>GDScript: <see cref="Elapsed"/>.</summary>
-    public double get_elapsed() => Elapsed;
-
-    /// <summary>GDScript: <see cref="Remaining"/>.</summary>
-    public double get_remaining() => Remaining;
-
-    /// <summary>GDScript: <see cref="Cancel"/>.</summary>
-    public bool cancel() => Cancel();
 }

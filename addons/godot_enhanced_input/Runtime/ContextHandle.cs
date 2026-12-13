@@ -94,20 +94,8 @@ public sealed partial class ContextHandle : RefCounted
         finally { base.Dispose(disposing); }
     }
 
-    /// <summary>GDScript: releases this hold (<see cref="Release"/>).</summary>
-    public void release() => Release();
-
-    /// <summary>GDScript: whether this handle still holds the context.</summary>
-    public bool is_active() => IsActive;
-
-    /// <summary>GDScript: the context.</summary>
-    public EnhancedInputMappingContext get_context() => Context;
-
     /// <summary>GDScript: what this hold asked for and did not get (<see cref="Conflict"/>), as <see cref="ContextConflict"/> flags.</summary>
     public int get_conflict() => (int)Conflict;
-
-    /// <summary>GDScript: the user (null for a user's handle).</summary>
-    public InputUser get_user() => User;
 
     public override string ToString()
         => $"{_context?.Id ?? "(no context)"}{(!IsInstanceValid(this) ? " (disposed handle)" : Holds ? "" : " (released)")}";

@@ -341,10 +341,6 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     public bool unregister_context(Variant context)
         => _a.ChangeContext("unregister_context", context, UnregisterContext);
 
-    /// <summary>GDScript: the contexts whose slots are listed.</summary>
-    [UserRead]
-    public Godot.Collections.Array<EnhancedInputMappingContext> get_known_contexts() => new(GetKnownContexts());
-
     /// <summary>
     /// GDScript: <see cref="BeginCapture"/>: captures the next press for a slot (<paramref name="part"/> −1: the whole slot) and returns the capture's handle. Options: null (the
     /// defaults), or a Dictionary with any of <see cref="CaptureOptions"/>' settings: keyboard, mouse, joypad, any_joypad,

@@ -118,9 +118,6 @@ public sealed partial class VirtualControlHandle : RefCounted
         return SetValue(rotation is { } r ? Lanes.Of(r) : numbers);
     }
 
-    /// <summary>GDScript: lets go (<see cref="Release"/>).</summary>
-    public void release() => Release();
-
     /// <summary>GDScript: lets go, cut off (<see cref="Cancel"/> with <see cref="InputEndReason.Cleared"/>).</summary>
     public void cancel() => Cancel();
 
@@ -135,18 +132,6 @@ public sealed partial class VirtualControlHandle : RefCounted
         Cancel(why);
         return true;
     }
-
-    /// <summary>GDScript: whether the handle still holds the control.</summary>
-    public bool is_active() => IsActive;
-
-    /// <summary>GDScript: the virtual control's name.</summary>
-    public string get_control_name() => ControlName;
-
-    /// <summary>GDScript: the value the handle holds (<see cref="Value"/>, also once it ended).</summary>
-    public Vector4 get_value() => Value;
-
-    /// <summary>GDScript: the user (null for a user's handle).</summary>
-    public InputUser get_user() => User;
 
     public override string ToString()
         => $"hold on virtual control \"{_name}\"{(!IsInstanceValid(this) ? " (disposed handle)" : Holds ? "" : " (ended)")}";
