@@ -173,18 +173,11 @@ public partial class StickVisualizer : Control
 
         var a = Analyzer;
         if (!ShowOutline) { }
-        else if (TraceOutline) DrawTracedOutline(c, r, OutlineWidth * k);
+        else if (TraceOutline) DrawSectorOutline(c, r, 0.2f, OutlineColor, OutlineWidth * k, antialiased: true);
         else if (a.EdgeCoverage > 0f)
         {
             // The outline reached in each direction.
-            var outline = new Color(TrailColor.Lerp(Colors.White, 0.5f), 0.7f);
-            for (int s = 0; s < a.Sectors; s++)
-            {
-                float r0 = a.SectorRadius(s), r1 = a.SectorRadius(s + 1);
-                if (r0 < a.EdgeRadius || r1 < a.EdgeRadius) continue;
-                float t0 = (s + 0.5f) / a.Sectors * Mathf.Tau, t1 = (s + 1.5f) / a.Sectors * Mathf.Tau;
-                DrawLine(c + Vector2.FromAngle(t0) * Mathf.Min(r0, 1.2f) * r, c + Vector2.FromAngle(t1) * Mathf.Min(r1, 1.2f) * r, outline, 1.5f * k);
-            }
+            DrawSectorOutline(c, r, a.EdgeRadius, new Color(TrailColor.Lerp(Colors.White, 0.5f), 0.7f), 1.5f * k, antialiased: false);
         }
 
         if (ShowTrail)
@@ -226,18 +219,18 @@ public partial class StickVisualizer : Control
         }
     }
 
-    // The furthest the stick went in each direction, joined where it went there at all.
+    // The furthest the stick went in each direction, joined between neighbouring directions where both reached at
+    // least `least` (as a fraction of full travel).
     [IgnoreMember]
-    private void DrawTracedOutline(Vector2 c, float r, float width)
+    private void DrawSectorOutline(Vector2 c, float r, float least, Color colour, float width, bool antialiased)
     {
         var a = Analyzer;
-        const float least = 0.2f;
         for (int s = 0; s < a.Sectors; s++)
         {
             float r0 = a.SectorRadius(s), r1 = a.SectorRadius(s + 1);
             if (r0 < least || r1 < least) continue;
             float t0 = (s + 0.5f) / a.Sectors * Mathf.Tau, t1 = (s + 1.5f) / a.Sectors * Mathf.Tau;
-            DrawLine(c + Vector2.FromAngle(t0) * Mathf.Min(r0, 1.2f) * r, c + Vector2.FromAngle(t1) * Mathf.Min(r1, 1.2f) * r, OutlineColor, width, true);
+            DrawLine(c + Vector2.FromAngle(t0) * Mathf.Min(r0, 1.2f) * r, c + Vector2.FromAngle(t1) * Mathf.Min(r1, 1.2f) * r, colour, width, antialiased);
         }
     }
 
