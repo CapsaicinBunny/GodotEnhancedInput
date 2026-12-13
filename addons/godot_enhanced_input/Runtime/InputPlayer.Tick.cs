@@ -44,6 +44,7 @@ internal partial class InputPlayer
         if (!double.IsFinite(delta)) delta = 0.0;
         ulong now = Raw.Clock();
         if (_lastFrameUsec == 0 || now < _lastFrameUsec) _lastFrameUsec = now;
+        _tickStarts++;
         if (_replay == null) PollSensorsForTick(delta);   // before the recorded frame closes, so replays see them in the same frame
         delta = BeginTickRecording(delta, now);
         _tick++;
@@ -332,16 +333,6 @@ internal partial class InputPlayer
             if (entry.PlanVersion != context.Version) return true;
             if (context.BindingList.Shared && entry.PlanCount != context.BindingList.Items.Count) return true;
         }
-        // Bindings whose modifier or trigger lists were handed out: an edit through any alias shows only here.
-        if (_watchedListsVersion != ActionBinding.SharedListsVersion)
-        {
-            _watchedListsVersion = ActionBinding.SharedListsVersion;
-            _watchedLists.Clear();
-            foreach (var compiled in _plan)
-                if (compiled.Binding.ListsShared) _watchedLists.Add(compiled);
-        }
-        foreach (var compiled in _watchedLists)
-            if (!SameItems(compiled.ModifierList, compiled.Modifiers) || !SameItems(compiled.TriggerList, compiled.Triggers)) return true;
         // A source is read live, but the channels it reads were compiled: recheck them after any source edit.
         if (_seenSourceVersion != InputSource.EditVersion)
         {
@@ -355,12 +346,69 @@ internal partial class InputPlayer
                 if (!CollectionsMarshal.AsSpan(_keyScratch).SequenceEqual(compiled.Keys)) return true;
             }
         }
+        // Edits through an alias of a handed-out list cannot be counted, so the lists are compared, once a tick: such
+        // an edit takes effect at the next tick (docs/ownership.md), and a check after every event step would cost
+        // every event as much as the whole tick.
+        if (_aliasesCheckedAt == _tickStarts) return false;
+        _aliasesCheckedAt = _tickStarts;
+        // A replaced or reordered binding keeps the count, so the list's hash is compared too (one native pass; the
+        // Variant is kept from the compile, so hashing allocates nothing).
+        foreach (var entry in _ordered)
+            if (entry.Context.BindingList.Shared && entry.PlanHash != GD.Hash(entry.ItemsVariant)) return true;
+        // Modifier and trigger lists handed out by their bindings: an edit through any alias shows only in a hash.
+        // Each context keeps its bindings' lists in one Godot array, hashed in one native pass; lists a layout resolves
+        // to instead are in the player's own array. A binding handing its lists out for the first time recompiles.
+        if (_watchedListsVersion != ActionBinding.SharedListsVersion && !WatchNewlySharedLists()) return true;
+        foreach (var entry in _ordered)
+            if (entry.WatchedLists != null && GD.Hash(entry.WatchedLists.Value) != entry.WatchedHash) return true;
+        if (_watchedCount != 0 && GD.Hash(_watchedListsVariant) != _watchedListsHash) return true;
         return false;
     }
 
     private int _seenSourceVersion = -1;
 
-    private readonly List<CompiledBinding> _watchedLists = new();
+    // Ticks started, and the one whose aliased lists were last compared (see PlanIsStale).
+    private long _tickStarts, _aliasesCheckedAt = -1;
+
+    // A binding handed its lists out since the compile (rare: once in a binding's life): an edit through the new alias
+    // may already have happened, so the lists are compared item by item once, then watched like the rest.
+    private bool WatchNewlySharedLists()
+    {
+        _watchedListsVersion = ActionBinding.SharedListsVersion;
+        foreach (var compiled in _plan)
+            if (compiled.Binding != null && compiled.Binding.ListsShared
+                && (!SameItems(compiled.ModifierList, compiled.Modifiers) || !SameItems(compiled.TriggerList, compiled.Triggers))) return false;
+        foreach (var entry in _ordered)
+        {
+            entry.WatchedLists = entry.Context.SharedListsOf(entry.PlanHash);
+            entry.WatchedHash = entry.WatchedLists == null ? 0 : GD.Hash(entry.WatchedLists.Value);
+        }
+        _watchedLists.Clear();
+        _watchedCount = 0;
+        foreach (var compiled in _plan)
+            if (compiled.Binding != null && compiled.Binding.ListsShared && !compiled.ListsWatchedByContext) WatchLists(compiled);
+        SealWatchedLists();
+        return true;
+    }
+
+    private readonly Godot.Collections.Array _watchedLists = new();
+    private Variant _watchedListsVariant;
+    private int _watchedCount;
+    private int _watchedListsHash;
+
+    private void WatchLists(CompiledBinding compiled)
+    {
+        _watchedLists.Add(compiled.ModifierList);
+        _watchedLists.Add(compiled.TriggerList);
+        _watchedCount += 2;
+    }
+
+    // The hash the watched lists have as compiled (they matched the plan when added).
+    private void SealWatchedLists()
+    {
+        if (_watchedCount != 0 && _watchedListsVariant.VariantType == Variant.Type.Nil) _watchedListsVariant = _watchedLists;
+        _watchedListsHash = _watchedCount == 0 ? 0 : GD.Hash(_watchedListsVariant);
+    }
     private int _watchedListsVersion = -1;
 
     private static bool SameItems<[MustBeVariant] T>(Godot.Collections.Array<T> list, T[] compiled) where T : GodotObject
@@ -396,6 +444,8 @@ internal partial class InputPlayer
         _sensorSources.Clear();
         _pollMouseRay = _pollTouchRay = false;
         _watchedLists.Clear();
+        _watchedCount = 0;
+        _watchedListsVersion = ActionBinding.SharedListsVersion;
         _seenSourceVersion = InputSource.EditVersion;
         _consumptionDirty = true;
         RecycleProgramLists(_actionsByKey);
@@ -408,6 +458,10 @@ internal partial class InputPlayer
             entry.PlanVersion = context.Version;
             int count = bindings.Count;
             entry.PlanCount = count;
+            if (!ReferenceEquals(entry.ItemsOf, bindings)) { entry.ItemsOf = bindings; entry.ItemsVariant = bindings; }
+            entry.PlanHash = context.BindingList.Shared ? GD.Hash(entry.ItemsVariant) : 0;
+            entry.WatchedLists = context.SharedListsOf(entry.PlanHash);
+            entry.WatchedHash = entry.WatchedLists == null ? 0 : GD.Hash(entry.WatchedLists.Value);
             var added = _layout?.AddedBindings(context);
             int slots = count + (added?.Count ?? 0);
             if (entry.Memories.Length < slots) Array.Resize(ref entry.Memories, slots);
@@ -418,12 +472,13 @@ internal partial class InputPlayer
             {
                 var binding = bindings[i];
                 binding?.BelongsTo(context);   // its shortcuts tell this context when they change it
-                CompileBinding(entry, binding, i);
+                CompileBinding(entry, binding, i, ownListsWatched: true);
             }
             // Bindings the layout adds: their memories follow the context's own.
-            for (int i = count; i < slots; i++) CompileBinding(entry, added[i - count], i);
+            for (int i = count; i < slots; i++) CompileBinding(entry, added[i - count], i, ownListsWatched: false);
         }
 
+        SealWatchedLists();
         PairPointerTaps();
         ResetFinalWork();
 
@@ -587,7 +642,7 @@ internal partial class InputPlayer
     }
 
     // One binding into the plan, as the layout resolves it (skipped when disabled there or outside the mode's groups).
-    private void CompileBinding(ContextEntry entry, ActionBinding binding, int index)
+    private void CompileBinding(ContextEntry entry, ActionBinding binding, int index, bool ownListsWatched)
     {
         ref var slot = ref entry.CompiledSlots[index];
         var action = binding?.Action;
@@ -627,8 +682,9 @@ internal partial class InputPlayer
         compiled.Triggers = Snapshot(resolved.Triggers, compiled.Triggers);
         compiled.ModifierList = resolved.Modifiers;
         compiled.TriggerList = resolved.Triggers;
-        if (binding.ListsShared) _watchedLists.Add(compiled);
-        _watchedListsVersion = ActionBinding.SharedListsVersion;
+        // The context watches its bindings' own lists; a layout's lists in their place, or a binding the layout adds, the player does.
+        compiled.ListsWatchedByContext = ownListsWatched && ReferenceEquals(compiled.ModifierList, binding.ModifierList) && ReferenceEquals(compiled.TriggerList, binding.TriggerList);
+        if (binding.ListsShared && !compiled.ListsWatchedByContext) WatchLists(compiled);
         compiled.HasTriggers = HasTriggers(compiled.Triggers);
         compiled.PairedTapDistance = 0;
         compiled.MaskVersion = 0;

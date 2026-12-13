@@ -138,6 +138,11 @@ internal partial class InputPlayer : Node, ISourceReader
         // What the compiled plan saw of the context.
         public int PlanVersion = -1;
         public int PlanCount = -1;
+        public int PlanHash;   // GD.Hash of the binding list (element identity and order), when it was handed out
+        public Variant? WatchedLists;   // the context's handed-out binding lists (EnhancedInputMappingContext.SharedListsOf)
+        public Godot.Collections.Array<ActionBinding> ItemsOf;   // the binding list ItemsVariant wraps
+        public Variant ItemsVariant;
+        public int WatchedHash;
 
         /// <summary>
         /// The binding's memory; a fresh one when the binding, its effective source, or its modifier or
@@ -177,6 +182,7 @@ internal partial class InputPlayer : Node, ISourceReader
         public SourceKind SourceKind;
         public Godot.Collections.Array<InputModifier> ModifierList;
         public Godot.Collections.Array<InputTrigger> TriggerList;
+        public bool ListsWatchedByContext;   // its lists are the binding's own, in its context's watched array
         public bool HasTriggers;
         public float PairedTapDistance;
         public ulong MaskVersion;

@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using FluentAssertions;
@@ -49,6 +51,87 @@ public class WorkloadLimitsTests
         rig.Tick(3);
         rig.Player.Raw.HasPendingChanges.Should().BeFalse("the backlog is bounded: a few ticks drain it");
         rig.Player.IsTriggered(fire).Should().Be(down, "the newest state is read");
+    }
+
+    /// <summary>
+    /// An overflowing channel must not move its newest change ahead of what happened on other channels in between.
+    /// Space floods its queue and ends held, then K goes down, then Space comes up: K started while Space was still
+    /// held, so "fire started" comes before "jump completed".
+    /// </summary>
+    [Fact]
+    public void AnOverflowingChannel_KeepsEventsOnOtherChannelsInOrder()
+    {
+        var jump = Make.Action("jump");
+        var fire = Make.Action("fire");
+        using var rig = new Rig().Add(Make.Context("C", Make.Bind(jump, Key.Space), Make.Bind(fire, Key.K)));
+        var order = new List<string>();
+        rig.Player.ActionEventRaised += e => order.Add($"{e.Action.Name} {e.Event}");
+        for (int i = 0; i < 400; i++) rig.Press(Key.Space).Release(Key.Space);
+        rig.Press(Key.Space).Press(Key.K).Release(Key.Space);
+        rig.Tick(6);
+        int fireStarted = order.LastIndexOf("fire Started");
+        int jumpCompleted = order.LastIndexOf("jump Completed");
+        fireStarted.Should().BeGreaterThan(-1);
+        jumpCompleted.Should().BeGreaterThan(fireStarted, "Space came up after K went down: " + string.Join(", ", order.TakeLast(6)));
+        rig.Player.IsTriggered(fire).Should().BeTrue();
+        rig.Player.IsTriggered(jump).Should().BeFalse();
+    }
+
+    /// <summary>
+    /// Several channels flooding at once, interleaved, with a steady key in between: every channel ends in its last
+    /// state, the order of the steady key's events against the floods holds, and no queue passes the limit.
+    /// </summary>
+    [Fact]
+    public void InterleavedFloods_KeepEveryChannelsLastState_AndTheOrderAroundThem()
+    {
+        var a = Make.Action("a");
+        var b = Make.Action("b");
+        var steady = Make.Action("steady");
+        using var rig = new Rig().Add(Make.Context("C", Make.Bind(a, Key.A), Make.Bind(b, Key.B), Make.Bind(steady, Key.S)));
+        var order = new List<string>();
+        rig.Player.ActionEventRaised += e => order.Add($"{e.Action.Name} {e.Event}");
+        for (int i = 0; i < 300; i++)
+        {
+            rig.Press(Key.A).Press(Key.B).Release(Key.A).Release(Key.B);
+            if (i == 150) rig.Press(Key.S);
+        }
+        rig.Press(Key.A);                       // A ends held, B ends up
+        rig.Player.Raw.LongestQueue.Should().BeLessThanOrEqualTo(256);
+        rig.Release(Key.S).Press(Key.B);        // S came up before B's last press
+        rig.Tick(10);
+        rig.Player.Raw.HasPendingChanges.Should().BeFalse();
+        rig.Player.IsTriggered(a).Should().BeTrue();
+        rig.Player.IsTriggered(b).Should().BeTrue();
+        rig.Player.IsTriggered(steady).Should().BeFalse();
+        order.LastIndexOf("b Started").Should().BeGreaterThan(order.LastIndexOf("steady Completed"), "S came up before B's last press");
+        order.IndexOf("steady Started").Should().BeGreaterThan(-1, "the steady key's press is never dropped");
+    }
+
+    /// <summary>
+    /// Cut-offs are kept (an action ends canceled, not released), but they cannot push a queue past its limit:
+    /// presses alternating with cut-offs stay within it and still end in the last state.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CutOffs_StayWithinTheQueueLimit(bool endsDown)
+    {
+        var jump = Make.Action("jump");
+        using var rig = new Rig().Add(Make.Context("C", Make.Bind(jump, Key.Space)));
+        var ends = new List<InputEndReason?>();
+        rig.Player.Bind(jump, ActionEvents.Completed | ActionEvents.Canceled, e => ends.Add(e.EndReason));
+        var key = SourceKey.ForKey(Key.Space);
+        for (int i = 0; i < 2_000; i++)
+        {
+            rig.Press(Key.Space);
+            rig.Player.Raw.Cancel(key, InputEndReason.DeviceDisconnected);
+        }
+        rig.Player.Raw.LongestQueue.Should().BeLessThanOrEqualTo(256, "cut-offs count against the limit too");
+        if (endsDown) rig.Press(Key.Space);
+        rig.Tick(6);
+        rig.Player.Raw.HasPendingChanges.Should().BeFalse();
+        rig.Player.IsTriggered(jump).Should().Be(endsDown);
+        ends.Should().Contain(InputEndReason.DeviceDisconnected, "cut-offs that are kept still end the action as cut off");
     }
 
     [Fact]

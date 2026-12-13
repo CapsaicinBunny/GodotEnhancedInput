@@ -55,6 +55,13 @@ Elsewhere they rebuild the same plan.
   only a stale edit fails. The rest are reported.
 - An edit to another binding, its source, its triggers, the context's list, or another action's consumption leaves a
   held action held, with no event (`AnEditElsewhere_LeavesAHeldActionHeld`).
+- Edits to a context's list that keep its length are seen too (`ContextListEditTests`): a binding replaced in place
+  (`context.Bindings[0] = other`), bindings reordered, and a binding inserted and then edited, for every user of the
+  context. A reorder leaves a held action held. The runtime notices these by comparing the list's hash with the one it
+  compiled (Godot's array hash, which follows each binding's identity and position). Edits through a handed-out list
+  (the context's `Bindings`, a binding's `Modifiers` or `Triggers`) are compared once a tick, at its start, so one made
+  from a callback during a tick takes effect at the next tick. Adding or removing a context binding from a callback is
+  still seen before the next input event of the same tick.
 
 To cover a new resource type, add it to the test's `Subjects`. To cover a new kind of property value, add a case to
 `EditsFor`.

@@ -75,6 +75,35 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     /// <summary>Goes up whenever the bindings are known to have changed.</summary>
     internal int Version { get; private set; }
 
+    /// <summary>
+    /// The modifier and trigger lists its bindings handed out, in one Godot array (holding the lists, not copies; as a Variant), so a
+    /// user can see an edit through any alias with one hash. Null when there are none. Rebuilt only when the bindings
+    /// change (<paramref name="itemsHash"/>: the list's hash when it was handed out) or a binding hands its lists out,
+    /// so switching contexts on and off reuses it.
+    /// </summary>
+    internal Variant? SharedListsOf(int itemsHash)
+    {
+        int shared = ActionBinding.SharedListsVersion;
+        if (_sharedListsVersion == Version && _sharedListsHash == itemsHash && _sharedListsShared == shared) return _sharedLists;
+        _sharedListsVersion = Version;
+        _sharedListsHash = itemsHash;
+        _sharedListsShared = shared;
+        _sharedLists = null;
+        Array lists = null;
+        foreach (var binding in BindingList.Items)
+        {
+            if (binding == null || !binding.ListsShared) continue;
+            lists ??= new Array();
+            lists.Add(binding.ModifierList);
+            lists.Add(binding.TriggerList);
+        }
+        if (lists != null) _sharedLists = lists;   // held as a Variant: hashing it each tick allocates nothing
+        return _sharedLists;
+    }
+
+    private Variant? _sharedLists;
+    private int _sharedListsVersion = -1, _sharedListsHash, _sharedListsShared = -1;
+
     /// <summary>Tells users using this context that its bindings changed in place.</summary>
     public void NotifyBindingsChanged() => Version++;
 
