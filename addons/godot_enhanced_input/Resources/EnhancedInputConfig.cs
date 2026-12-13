@@ -91,6 +91,15 @@ public partial class EnhancedInputConfig : EnhancedInputResource
         return null;
     }
 
+    /// <summary>The contexts, then the startup contexts not among them: each once, nulls left out.</summary>
+    internal System.Collections.Generic.List<EnhancedInputMappingContext> AllContexts()
+    {
+        var all = new System.Collections.Generic.List<EnhancedInputMappingContext>();
+        foreach (var context in Contexts) if (context != null && !all.Contains(context)) all.Add(context);
+        foreach (var context in StartupContexts) if (context != null && !all.Contains(context)) all.Add(context);
+        return all;
+    }
+
     /// <summary>A context by id, name or former id, or null.</summary>
     public EnhancedInputMappingContext FindContext(string idOrName)
     {

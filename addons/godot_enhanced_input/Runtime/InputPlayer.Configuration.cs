@@ -18,10 +18,7 @@ internal partial class InputPlayer
         InvalidatePrompts();   // its prompt icons, when the player has none of its own
         if (configuration != null)
         {
-            foreach (var context in configuration.Contexts)
-                if (context != null) RegisterRebindContext(context);
-            foreach (var context in configuration.StartupContexts)
-                if (context != null) RegisterRebindContext(context);
+            foreach (var context in configuration.AllContexts()) RegisterRebindContext(context);
             if (configuration.ControlSchemes.Count > 0)
             {
                 ControlSchemes = new Godot.Collections.Array<InputControlScheme>(configuration.ControlSchemes);

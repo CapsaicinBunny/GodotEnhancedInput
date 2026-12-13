@@ -863,10 +863,7 @@ public partial class InputBindingLayout : Resource
     private static void ValidateBindings(EnhancedInputConfig config, InputBindingLayout layout, List<LayoutIssue> issues)
     {
         var slots = new System.Collections.Generic.Dictionary<string, List<(EnhancedInputMappingContext Context, ResolvedBinding Resolved)>>();
-        var contexts = new List<EnhancedInputMappingContext>();
-        foreach (var context in config.Contexts) if (context != null && !contexts.Contains(context)) contexts.Add(context);
-        foreach (var context in config.StartupContexts) if (context != null && !contexts.Contains(context)) contexts.Add(context);
-        foreach (var context in contexts)
+        foreach (var context in config.AllContexts())
             foreach (var binding in BindingsOf(layout, context))
             {
                 var resolved = ResolveLive(layout, context, binding);
@@ -898,9 +895,7 @@ public partial class InputBindingLayout : Resource
     // an action, a Branch inside itself, an input that now drives two actions — reported on the binding it concerns.
     private static void ValidateResolved(EnhancedInputConfig config, InputBindingLayout layout, List<LayoutIssue> issues)
     {
-        var contexts = new List<EnhancedInputMappingContext>();
-        foreach (var context in config.Contexts) if (context != null && !contexts.Contains(context)) contexts.Add(context);
-        foreach (var context in config.StartupContexts) if (context != null && !contexts.Contains(context)) contexts.Add(context);
+        var contexts = config.AllContexts();
         if (contexts.Count == 0) return;
 
         static string KeyOf(BindingIssue issue, ActionBinding binding) => $"{issue.Context?.Name}|{issue.Rule}|{binding?.GetInstanceId()}|{issue.Subject}";
@@ -948,9 +943,7 @@ public partial class InputBindingLayout : Resource
         var actions = new List<EnhancedInputAction>();
         void Note(EnhancedInputAction action) { if (action != null && !actions.Contains(action)) actions.Add(action); }
         foreach (var action in config.Actions) Note(action);
-        foreach (var context in config.Contexts)
-            foreach (var binding in BindingsOf(layout, context)) Note(binding?.Action);
-        foreach (var context in config.StartupContexts)
+        foreach (var context in config.AllContexts())
             foreach (var binding in BindingsOf(layout, context)) Note(binding?.Action);
 
         foreach (var action in actions)
@@ -985,7 +978,7 @@ public partial class InputBindingLayout : Resource
     {
         var changes = new List<string>();
         if (config == null) return changes;
-        var contexts = ContextScope(config.Contexts, config.StartupContexts);
+        var contexts = config.AllContexts();
         var scope = ContextScope(contexts, otherContexts);
         var layouts = otherLayouts == null ? null : LayoutsWithParents(config.Layouts.Concat(otherLayouts));
         var retained = new HashSet<ActionBinding>();

@@ -69,10 +69,7 @@ public static class InputCodeGenerator
         className ??= ClassNameFor(config, configPath);
 
         // Mapping contexts and their actions, in the config's order; every action once at the top level.
-        var contexts = new List<EnhancedInputMappingContext>();
-        foreach (var list in new[] { config.Contexts, config.StartupContexts })
-            foreach (var context in list)
-                if (context != null && !contexts.Contains(context)) contexts.Add(context);
+        var contexts = config.AllContexts();
         var actions = new List<EnhancedInputAction>();
         foreach (var action in config.Actions)
             if (action != null && !actions.Contains(action)) actions.Add(action);
