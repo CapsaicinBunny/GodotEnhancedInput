@@ -89,7 +89,7 @@ the selector pressed last wins).
 bound ones in priority order: it does not replace a present owner under `WhilePresent` (so it never cuts a
 contact's final sample short), takes over an idle one under `WhileActuated`, is compared by strength under
 `Strongest` and by when it became actuated under `Latest`, and reaches an `Explicit` action only when it is the
-owner set in code. While it gives the value, `SourceBinding` is null.
+owner set in code. While it gives the value, the action's `Provenance.Binding` (`GetState(action).Provenance`) is null.
 
 **The activation follows its owner.** Only the owner's own cut-offs end its activation: another binding's
 controller disconnecting, or its binding being replaced, does not turn the owner's release into a cancel. The
