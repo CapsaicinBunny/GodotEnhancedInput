@@ -117,25 +117,19 @@ public partial class EnhancedInputConfig : EnhancedInputResource
     }
 
     /// <summary>A haptic effect by resource name or file name, or null.</summary>
-    public HapticEffect FindHapticEffect(string name)
-    {
-        if (string.IsNullOrEmpty(name)) return null;
-        foreach (var effect in HapticEffects)
-        {
-            if (effect == null) continue;
-            if (effect.ResourceName == name || (!string.IsNullOrEmpty(effect.ResourcePath) && effect.ResourcePath.GetFile().GetBaseName() == name)) return effect;
-        }
-        return null;
-    }
+    public HapticEffect FindHapticEffect(string name) => FindByName(HapticEffects, name);
 
     /// <summary>A touch layout by resource name or file name, or null.</summary>
-    public TouchLayout FindTouchLayout(string name)
+    public TouchLayout FindTouchLayout(string name) => FindByName(TouchLayouts, name);
+
+    // The first resource whose resource name, or file name without extension, is the name; null for a blank name.
+    private static T FindByName<[MustBeVariant] T>(Array<T> resources, string name) where T : Resource
     {
         if (string.IsNullOrEmpty(name)) return null;
-        foreach (var layout in TouchLayouts)
+        foreach (var resource in resources)
         {
-            if (layout == null) continue;
-            if (layout.ResourceName == name || (!string.IsNullOrEmpty(layout.ResourcePath) && layout.ResourcePath.GetFile().GetBaseName() == name)) return layout;
+            if (resource == null) continue;
+            if (resource.ResourceName == name || (!string.IsNullOrEmpty(resource.ResourcePath) && resource.ResourcePath.GetFile().GetBaseName() == name)) return resource;
         }
         return null;
     }
