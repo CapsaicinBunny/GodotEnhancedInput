@@ -155,4 +155,39 @@ public sealed class ScriptInjectionTests
         }
         finally { host.Free(); }
     }
+    [Fact]
+    public void PlainNumbers_ForAStructuredAction_AreAnError_AsBeginInjectionSays()
+    {
+        var hand = EnhancedInputAction.Create("hand", ActionValueKind.Pose3D);
+        var option = EnhancedInputAction.Create("option", ActionValueKind.Enum);
+        var (host, user) = Host(hand, option);
+        try
+        {
+            Assert.Equal(Variant.Type.Nil, user.Call("begin_injection", hand, 1.0).VariantType);
+            foreach (var numbers in new Variant[] { 1.0, true, new Vector3(0, 1, 0), Quaternion.Identity })
+                Assert.False(user.Call("inject", hand, numbers).AsBool(), $"inject reports {numbers} it ignores, as begin_injection does");
+            Assert.True(user.Call("inject", option, 2).AsBool(), "an option takes a number");
+            host.Tick(Rig.Dt);
+            Assert.False(user.Read(hand).IsPresent, "nothing was injected");
+        }
+        finally { host.Free(); }
+    }
+    [Fact]
+    public void AnIntPast32Bits_IsAnError_NotCutToItsLowBits()
+    {
+        var touch = EnhancedInputAction.Create("touch", ActionValueKind.TouchContact);
+        var (host, user) = Host(touch);
+        try
+        {
+            long past = 1L << 32;
+            Assert.False(user.Call("inject", touch, new Godot.Collections.Dictionary { ["phase"] = past | (int)ContactPhase.Moved }).AsBool(), "no phase");
+            Assert.False(user.Call("inject", touch, new Godot.Collections.Dictionary { ["finger"] = past | 3 }).AsBool(), "no finger id");
+            Assert.False(user.Call("clear_input_with_reason", past | (int)InputEndReason.FocusLost).AsBool(), "no end reason");
+            Assert.False(user.Call("cancel_virtual_control_with_reason", "stick", past | (int)InputEndReason.FocusLost).AsBool(), "no end reason");
+            host.Tick(Rig.Dt);
+            Assert.False(user.Read(touch).IsPresent, "nothing was injected");
+            Assert.True(user.Call("clear_input_with_reason", (int)InputEndReason.FocusLost).AsBool());
+        }
+        finally { host.Free(); }
+    }
 }

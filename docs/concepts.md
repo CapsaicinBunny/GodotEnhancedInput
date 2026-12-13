@@ -18,8 +18,10 @@ more fields, and all but `Integer` carry flags, a contact phase and sample infor
 numbers).
 
 - `AsBool()`, `AsFloat()`, `AsVector2()`, `AsVector3()`, `AsVector4()`, `AsQuaternion()`,
-  `AsEuler()` and `AsBasis()` read it; implicit conversions exist too. The rotation readers read only the
-  kinds that hold a rotation (`Quaternion`, `Euler`, `Pose3D`) and throw for the others — a 3D vector is not
+  `AsEuler()` and `AsBasis()` read it; there are no implicit conversions. Each reader follows the value's kind
+  and throws `InvalidOperationException` for a kind that does not fit (a 3D value read as a `Vector2`, a rotation
+  read as a float); `Raw` is the four components unchecked. The rotation readers read only the
+  kinds that hold a rotation (`Quaternion`, `Euler`, `Pose3D`) — a 3D vector is not
   Euler angles; `TryAsQuaternion` and `TryAsEuler` check instead
   ([reading a value as what it holds](structured-values.md#reading-a-value-as-what-it-holds)).
 - **Rotations.** A `Quaternion` value holds (x, y, z, w), reads normalized, and the identity (no
@@ -42,9 +44,9 @@ action-level **modifiers** and **triggers**, which apply to the combined value.
 
 ## Ids and configurations
 
-Actions, contexts, bindings, modes and configurations have a stable **`Id`** (empty: the name). Saved
+Actions, contexts, bindings, control schemes and configurations have a stable **`Id`** (empty: the name). Saved
 settings, recordings and tools refer to ids, so renaming or moving a resource breaks nothing;
-`FormerIds` keeps old ids working. `user.FindAction(idOrName)` and `FindContext(idOrName)` look them up.
+`FormerIds` on actions and contexts keeps old ids working. `user.FindAction(idOrName)` and `FindContext(idOrName)` look them up.
 
 An **`EnhancedInputConfig`** groups a game's input in one resource: actions, contexts, the contexts
 active from the start, control schemes (`InputControlScheme`s) with the default one, default settings, haptic

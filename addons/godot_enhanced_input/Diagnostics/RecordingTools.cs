@@ -213,7 +213,7 @@ public static class RecordingInspector
 /// <summary>
 /// Replays an <see cref="InputRecording"/> into a user under control — play, pause, a tick at a time, seek,
 /// speed — for inspecting a captured session; profile the user (<see cref="InputUserDiagnostics.StartProfiling"/>)
-/// to see the pipeline of every replayed tick. The user should hold the same contexts (and mode, profile and
+/// to see the pipeline of every replayed tick. The user should hold the same contexts (and control scheme, profile and
 /// settings) as when the recording was made, and take nothing else (a manual route): each step ticks it alone. Its
 /// host must not tick it meanwhile (a host in <see cref="TickMode.Manual"/> that the game does not tick, like the editor
 /// dock's): a step finds out if it did, and stops the playback with an error instead of drifting off the recording. Seeking backwards replays from the start (replays are
@@ -236,7 +236,7 @@ public sealed class RecordingPlayback
     public InputUser User => _user.Get();
     /// <summary>The recording.</summary>
     public InputRecording Recording { get; }
-    /// <summary>Playback speed for <see cref="Update"/> (1 = as recorded).</summary>
+    /// <summary>Playback speed for <see cref="Update"/> (1 = as recorded; a negative or non-finite one plays nothing).</summary>
     public double Speed { get; set; } = 1.0;
     /// <summary>Whether <see cref="Update"/> advances the replay.</summary>
     public bool IsPlaying { get; private set; }
@@ -317,14 +317,17 @@ public sealed class RecordingPlayback
     public void Update(double delta)
     {
         if (!IsPlaying || Recording == null) return;
-        _carry += Math.Max(0.0, delta) * Speed;
+        // A time that is no finite number (NaN, infinity, or zero times an infinite speed) counts as none: carried, it
+        // would play the whole recording at once and every later call again.
+        double advance = delta * Speed;
+        if (double.IsFinite(advance) && advance > 0) _carry += advance;
         int guard = 0;
         while (!IsFinished && guard++ < 1000)
         {
             double next = Recording.Ticks[Position].Delta;
             if (_carry < next && next > 0) break;
             _carry -= Math.Max(0.0, next);
-            Step();
+            if (!Step()) break;   // stopped (its host ticked the user, or the replay was stopped): no more this call
         }
     }
 }

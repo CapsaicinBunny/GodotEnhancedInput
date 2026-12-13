@@ -38,12 +38,13 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     [Signal] public delegate void BindingsChangedEventHandler();
 
     /// <summary>
-    /// Raised when a capture turned a press into a slot's source: after the rebind was made (the slot reads it and an
-    /// open session already has it as a step) and before <see cref="RebindCompleted"/>.
+    /// Raised when a capture took a press for a slot: after the rebind was tried (the slot reads the press and an open
+    /// session already has it as a step, unless the conflict policy refused it) and before <see cref="RebindCompleted"/>,
+    /// whose result says whether it was applied. A refused press still ends the capture.
     /// </summary>
     [Signal] public delegate void RebindCapturedEventHandler(string rebindId, InputSource source);
 
-    /// <summary>Raised when a capture was canceled (a cancel key, a timeout, <see cref="ForceCancelCapture"/>).</summary>
+    /// <summary>Raised when a capture was canceled (a cancel key, a timeout, its handle's <see cref="RebindCapture.Cancel"/>, another capture replacing it, or <see cref="ForceCancelCapture"/>).</summary>
     [Signal] public delegate void RebindCaptureCanceledEventHandler(string rebindId);
 
     /// <summary>Raised after every rebind, applied or not, with its result. Kept with the user; let go when it closes.</summary>
@@ -114,7 +115,11 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
         return runtime.Rebind(id, source, policy, scope);
     }
 
-    /// <summary>Gives one part of a composite slot a source (an undefined policy or scope throws, as for <see cref="Rebind"/>).</summary>
+    /// <summary>
+    /// Gives one part of a composite slot a source (an undefined policy or scope throws, as for <see cref="Rebind"/>). The
+    /// policy applies to the new part's conflicts, not to those the slot's other parts already had; a swap gives the other
+    /// slot the part this one had.
+    /// </summary>
     [UserChange]
     public RebindResult RebindPart(string id, int part, InputSource source, RebindConflictPolicy policy = RebindConflictPolicy.Reject, ConflictScope scope = ConflictScope.SameContext)
     {

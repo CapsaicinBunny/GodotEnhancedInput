@@ -164,8 +164,8 @@ internal static class ScriptSamples
         public int Integer(string key, int fallback)
         {
             if (!Has(key, out var v)) return fallback;
-            if (v.VariantType == Variant.Type.Int) return v.AsInt32();
-            Fail($"\"{key}\" must be an int, not {v.VariantType}");
+            if (v.VariantType == Variant.Type.Int && v.AsInt64() is >= int.MinValue and <= int.MaxValue) return v.AsInt32();
+            Fail($"\"{key}\" must be an int, not {(v.VariantType == Variant.Type.Int ? v.AsInt64().ToString(System.Globalization.CultureInfo.InvariantCulture) : v.VariantType.ToString())}");
             return fallback;
         }
 
@@ -192,7 +192,7 @@ internal static class ScriptSamples
         public ContactPhase Phase()
         {
             if (!Has("phase", out var p)) return ContactPhase.Stationary;
-            if (p.VariantType == Variant.Type.Int && Enum.IsDefined(typeof(ContactPhase), p.AsInt32())) return (ContactPhase)p.AsInt32();
+            if (p.VariantType == Variant.Type.Int && p.AsInt64() is >= int.MinValue and <= int.MaxValue && Enum.IsDefined(typeof(ContactPhase), p.AsInt32())) return (ContactPhase)p.AsInt32();
             if (p.VariantType is Variant.Type.String or Variant.Type.StringName)
             {
                 string name = p.AsString();

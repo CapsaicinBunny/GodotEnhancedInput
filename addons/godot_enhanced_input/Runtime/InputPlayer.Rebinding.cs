@@ -356,6 +356,12 @@ internal partial class InputPlayer
     /// If a source cannot be stored, returns a failed result before changing any slot. Takes effect from the next tick.
     /// </summary>
     public RebindResult Rebind(string id, InputSource source, RebindConflictPolicy policy = RebindConflictPolicy.Allow, ConflictScope scope = ConflictScope.SameContext)
+        => Rebind(id, source, policy, scope, partBefore: null, partAfter: null);
+
+    // A whole rebind (no part), or one part's (partBefore and partAfter: the part the slot had and gets). A part rebind
+    // is judged by the part it changes: its conflicts are the new part's, not those the slot's other parts already
+    // had, and a swap gives the other slot the old part, not the whole old source.
+    private RebindResult Rebind(string id, InputSource source, RebindConflictPolicy policy, ConflictScope scope, InputSource partBefore, InputSource partAfter)
     {
         var result = new RebindResult(id) { Source = source };
         var slot = GetRebindSlot(id);
@@ -366,18 +372,25 @@ internal partial class InputPlayer
         if (InputSource.WhyUnsaveable(source) is { } reason)
             return FailRebind(result, $"cannot rebind '{id}': {reason}");
 
-        result.Conflicts.AddRange(FindConflicts(id, source, scope));
+        bool isPart = partAfter != null;
+        var taken = isPart ? partAfter : source;
+        result.Conflicts.AddRange(FindConflicts(id, taken, scope));
 
         if (policy == RebindConflictPolicy.Reject && result.Conflicts.Count > 0)
             return FailRebind(result, "the input is already used");
 
         RebindSlot swapTarget = null;
+        InputSource swapped = null;
         if (policy == RebindConflictPolicy.Swap)
         {
             var conflict = result.Conflicts.Find(candidate => candidate.RebindId != null);
             if (conflict.RebindId != null) swapTarget = GetRebindSlot(conflict.RebindId);
-            if (swapTarget != null && InputSource.WhyUnsaveable(result.PreviousSource) is { } swapReason)
-                return FailRebind(result, $"cannot move the old input to '{swapTarget.Id}': {swapReason}");
+            if (swapTarget != null)
+            {
+                swapped = SwappedInto(swapTarget.CurrentSource, taken, isPart ? partBefore : result.PreviousSource);
+                if (InputSource.WhyUnsaveable(swapped) is { } swapReason)
+                    return FailRebind(result, $"cannot move the old input to '{swapTarget.Id}': {swapReason}");
+            }
         }
 
         Profile.Batch(() =>
@@ -385,7 +398,7 @@ internal partial class InputPlayer
             SetSlotSource(slot, source);
             if (swapTarget != null)
             {
-                SetSlotSource(swapTarget, result.PreviousSource);
+                SetSlotSource(swapTarget, swapped);
                 result.ChangedSlots.Add(swapTarget.Id);
             }
             if (policy == RebindConflictPolicy.ClearOthers)
@@ -400,6 +413,20 @@ internal partial class InputPlayer
         result.Applied = true;
         RaiseRebindCompleted(result);
         return result;
+    }
+
+    // What a swap leaves the other slot: the input given back in place of the part of its source that the new input
+    // takes (a four-key composite keeps its other keys), or in place of its whole source when that has no parts, no
+    // part overlaps, or what is given back has parts of its own.
+    private static InputSource SwappedInto(InputSource target, InputSource taken, InputSource givenBack)
+    {
+        if (target == null || target.Kind is not (SourceKind.KeyAxis1D or SourceKind.KeyAxis2D or SourceKind.Composite)
+            || givenBack == null || givenBack.GetParts().Count != 1 || !ReferenceEquals(givenBack.GetParts()[0], givenBack))
+            return givenBack;
+        var parts = target.GetParts();
+        for (int i = 0; i < parts.Count; i++)
+            if (parts[i] != null && parts[i].Overlaps(taken)) return target.WithPart(i, givenBack);
+        return givenBack;
     }
 
     private RebindResult FailRebind(RebindResult result, string reason)
@@ -440,7 +467,7 @@ internal partial class InputPlayer
             RaiseRebindCompleted(failed);
             return failed;
         }
-        return Rebind(id, current.WithPart(part, source), policy, scope);
+        return Rebind(id, current.WithPart(part, source), policy, scope, current.GetParts()[part], source ?? InputSource.Nothing());
     }
 
     /// <summary>Leaves a slot with no source.</summary>
@@ -638,7 +665,8 @@ internal partial class InputPlayer
     {
         var slot = GetRebindSlot(id);
         if (slot == null) return null;
-        if (part < -1 || part >= 0 && part >= (slot.CurrentSource ?? slot.DefaultSource)?.GetParts().Count) return null;
+        // A slot with no source has no parts (a lifted comparison with null would let any part through).
+        if (part < -1 || part >= 0 && part >= ((slot.CurrentSource ?? slot.DefaultSource)?.GetParts().Count ?? 0)) return null;
         if (_captureId != null) CancelCapture(RebindCaptureStatus.Replaced);
         _captureId = id;
         _capturePart = part;

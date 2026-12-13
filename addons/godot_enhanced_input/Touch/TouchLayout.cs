@@ -33,7 +33,7 @@ public partial class TouchLayout : Resource
     }
 
     /// <summary>
-    /// Reads a layout from JSON text, or returns null when it is not JSON. A rect that is not four numbers is skipped;
+    /// Reads a layout from JSON text, or returns null when it is not JSON (or an object in it repeats a key). A rect that is not four numbers is skipped;
     /// a scale or opacity that is not a number is ignored, and one out of its range is clamped to it.
     /// </summary>
     public static TouchLayout FromJson(string text)
@@ -53,6 +53,8 @@ public partial class TouchLayout : Resource
             return layout;
         }
         catch (JsonException) { return null; }
+        // An object read from text is built when first read: one that repeats a key throws then, not when parsed.
+        catch (System.ArgumentException) { return null; }
     }
 
     private static bool TryFinite(JsonNode node, out float value)

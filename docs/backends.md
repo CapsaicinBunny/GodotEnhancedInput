@@ -82,7 +82,7 @@ A backend that only reads in `Poll` needs no `Post`.
 ## Time
 
 A control written during `Poll` arrives when it is written: just before the users are ticked. A user that places
-changes by their arrival (`UseEventTimes`, on unless the host is ticked manually) evaluates time up to each change,
+changes by their arrival (it does unless the host is ticked manually, `TickMode.Manual`) evaluates time up to each change,
 so a press and a release written in the same poll would be no time apart.
 
 When the hardware says when a change happened, pass it: `SetControl(type, index, control, value, timestampUsec)`,

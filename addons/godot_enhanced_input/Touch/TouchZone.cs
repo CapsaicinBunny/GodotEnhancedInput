@@ -40,12 +40,14 @@ public partial class TouchZone : TouchControl
     }
 
     private string _pressedHeld;
+    private string _moved;
 
     /// <inheritdoc/>
     protected override bool OnPointerDown(int pointer, Vector2 localPosition)
     {
         if (_pointer != int.MinValue) return false;
         _pointer = pointer;
+        _moved = ControlName;                // the drag writes the name it began with, the one a cut-off cancels
         _pressedHeld = PressedControlName;   // the press lets go of the name it began with
         HoldControl(_pressedHeld, new Vector4(1f, 0f, 0f, 0f));
         return true;
@@ -54,7 +56,7 @@ public partial class TouchZone : TouchControl
     /// <inheritdoc/>
     protected override void OnPointerMove(int pointer, Vector2 localPosition, Vector2 relative)
     {
-        if (pointer == _pointer) Writer?.AddToVirtualControl(ControlName, relative * Sensitivity);
+        if (pointer == _pointer) Writer?.AddToVirtualControl(_moved, relative * Sensitivity);
     }
 
     /// <inheritdoc/>

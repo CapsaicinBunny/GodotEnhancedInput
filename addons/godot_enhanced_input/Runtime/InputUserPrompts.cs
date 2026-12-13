@@ -38,7 +38,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     /// <summary>
     /// Raised when the user's prompts may read differently: the one signal a label, glyph or hint connects to. Raised
     /// at the end of a tick in which anything a prompt is read from changed, at most once per tick: the active
-    /// contexts or their bindings (pushing or releasing a context, a rebind, a profile load, a layout, a mode, an edit),
+    /// contexts or their bindings (pushing or releasing a context, a rebind, a profile load, a layout, a control scheme, an edit),
     /// the device in use (<see cref="InputDeviceChanged"/>, <see cref="DeviceSwitched"/>), the joypad style or its
     /// override, the icon set or the configuration that supplies it, the devices the user's route gives it, and a
     /// device connecting or disconnecting. It can be raised when the text stays the same. A change made between ticks

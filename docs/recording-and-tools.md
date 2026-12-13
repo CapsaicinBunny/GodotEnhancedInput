@@ -51,8 +51,8 @@ user.recording.replay_file(PATH)
   (`At`), so time-based triggers replay the same.
 - Raw input is cleared when a replay starts, and whatever the replay still holds is released (as
   `InputEndReason.Replay`) when it ends or is stopped. For an exact match, start recording while
-  nothing is held (a level start, a menu) and replay into a player with the same contexts, mode,
-  profile and settings. Context and mode changes made by game code are not recorded.
+  nothing is held (a level start, a menu) and replay into a player with the same contexts, control scheme,
+  profile and settings. Context and control scheme changes made by game code are not recorded.
 - Godot's InputMap state, which the player polls itself, is not recorded and not polled during a
   replay.
 - `recording.ReplayInto(player)` plays a whole recording at once (tests).
@@ -594,7 +594,7 @@ Run the dock's **Problems** validation on the Gameplay and Menu resources and fi
 
 - **Compiled bindings.** A player reads its active bindings once — action, effective source, the
   channels the source reads, modifier and trigger lists — and reuses that until something changes:
-  contexts added or removed, a priority change, rebinding, a mode switch, or bindings added to or
+  contexts added or removed, a priority change, rebinding, a control scheme switch, or bindings added to or
   removed from an active context. After changing a binding **in place** while its context is active
   (its source, modifiers, triggers or groups, or what its triggers and modifiers read: a
   macro's steps and their inputs, a condition's actions), call `context.NotifyBindingsChanged()` or

@@ -263,6 +263,49 @@ public sealed class UserRebindingCoverageTests
     }
 
     [Fact]
+    public void APartRebind_IsJudgedByThePartItChanges_NotByAConflictTheOtherPartsAlreadyHad()
+    {
+        using var s = new Setup();
+        // Jump shares D with move's right key on purpose; then move's up key goes to the Up arrow, which nothing uses.
+        s.Rebinding.Rebind("jump_key", InputSource.ForKey(Key.D), RebindConflictPolicy.Allow).Applied.Should().BeTrue();
+        var result = s.Rebinding.RebindPart("move_keys", 0, InputSource.ForKey(Key.Up));
+        result.Applied.Should().BeTrue("the default Reject refuses a rebind that makes a conflict; this one makes none");
+        result.Conflicts.Should().BeEmpty();
+        s.Current("move_keys").UpKey.Should().Be(Key.Up);
+
+        var cleared = s.Rebinding.RebindPart("move_keys", 1, InputSource.ForKey(Key.Down), RebindConflictPolicy.ClearOthers);
+        cleared.ChangedSlots.Should().BeEmpty("ClearOthers clears what the new part conflicts with, not jump's shared D");
+        s.Current("jump_key").Key.Should().Be(Key.D);
+
+        var refused = s.Rebinding.RebindPart("move_keys", 0, InputSource.ForKey(Key.F));
+        refused.Applied.Should().BeFalse("the new part itself is fire's key");
+        refused.Conflicts.Should().ContainSingle().Which.RebindId.Should().Be("fire_key");
+    }
+
+    [Fact]
+    public void Swap_TradesOnlyThePartsInvolved_WithAComposite()
+    {
+        using var s = new Setup();
+        // Move's up key takes fire's F: fire gets W, the part move gave up, and move keeps its other keys.
+        var part = s.Rebinding.RebindPart("move_keys", 0, InputSource.ForKey(Key.F), RebindConflictPolicy.Swap);
+        part.Applied.Should().BeTrue();
+        part.ChangedSlots.Should().Equal("fire_key");
+        s.Current("fire_key").Kind.Should().Be(SourceKind.Key);
+        s.Current("fire_key").Key.Should().Be(Key.W);
+        s.Current("move_keys").UpKey.Should().Be(Key.F);
+        s.Current("move_keys").PositiveKey.Should().Be(Key.D);
+
+        // Jump takes move's S: move's down key becomes Space, jump's old key, and stays a four-key composite.
+        var whole = s.Rebinding.Rebind("jump_key", InputSource.ForKey(Key.S), RebindConflictPolicy.Swap);
+        whole.Applied.Should().BeTrue();
+        whole.ChangedSlots.Should().Equal("move_keys");
+        s.Current("jump_key").Key.Should().Be(Key.S);
+        s.Current("move_keys").Kind.Should().Be(SourceKind.KeyAxis2D);
+        s.Current("move_keys").DownKey.Should().Be(Key.Space);
+        s.Current("move_keys").UpKey.Should().Be(Key.F);
+    }
+
+    [Fact]
     public void Conflicts_AreReportedOncePerSlot_WithTheirSourceAndAction()
     {
         using var s = new Setup();
@@ -361,8 +404,11 @@ public sealed class UserRebindingCoverageTests
     public void Capture_ARejectedPress_IsStillCaptured_ButNotApplied()
     {
         using var s = new Setup();
+        var captured = new List<string>();
+        s.Rebinding.RebindCaptured += (id, _) => captured.Add(id);
         s.Rebinding.StartCapture("jump_key", new CaptureOptions { ConflictPolicy = RebindConflictPolicy.Reject }).Should().BeTrue();
         s.Feed(Rig.KeyEvent(Key.F, true)).Should().BeTrue("the press is the capture's, even when refused");
+        captured.Should().Equal(new[] { "jump_key" }, "the capture ended on the press; RebindCompleted says it was refused");
         s.Rebinding.IsCapturing.Should().BeFalse();
         s.Results.Should().ContainSingle().Which.FailureReason.Should().Be("the input is already used");
         s.Current("jump_key").Key.Should().Be(Key.Space);

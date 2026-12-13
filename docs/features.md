@@ -34,7 +34,7 @@ requirement IDs link the [design](design.md) to those tests).
 | Stable ids with former ids; input configurations; contexts by id | ✅ | API-2, API-3 |
 | Context handles, scopes tied to nodes, per-action enable | ✅ | API-6 |
 | Arrival times within a frame | ✅ / 🔌 | Godot gives events no timestamps; times are arrival times, as fine as Godot delivers events (agile event flushing helps) |
-| Cut-off input ends canceled with a reason (focus, suspend, disconnect, reassign, context, mode, rebind, pause, tracking, system) | ✅ | CUT-1…3 |
+| Cut-off input ends canceled with a reason (focus, suspend, disconnect, reassign, context, control scheme, rebind, pause, tracking, system) | ✅ | CUT-1…3 |
 | Stuck keys released when Godot no longer holds them | ✅ | CUT-2 |
 | Callbacks, polling, event stream, Godot signals, injected input | ✅ | |
 | Auto, process, physics and manual ticking | ✅ | GD-2 |
@@ -85,7 +85,7 @@ requirement IDs link the [design](design.md) to those tests).
 | Rebinding: slots, conflicts, capture, composite parts, named profiles, presets, safe writes | ✅ | MAP-* |
 | Rebinding sessions for settings screens: preview, undo, apply, cancel (also when the screen closes) | ✅ | Tests; [settings screens](rebinding.md#settings-screens-apply-undo-cancel) |
 | Binding layouts: sparse per-property overrides of bindings and actions, inheritance, added and disabled bindings, switching that keeps unchanged bindings' state, validation; the player's layout kept in their profile; edited in Actions & Layouts, Mappings and Graph | ✅ / 🔌 | LAY-1…10; the editor views not yet all checked by hand |
-| Input modes, player settings, hold-to-toggle, accessibility presets | ✅ | MDE-* |
+| Control schemes, player settings, hold-to-toggle, accessibility presets | ✅ | MDE-* |
 | Prompts: names in the layout's labels and pad styles; icon sets; glyphs (Kenney, CC0) | ✅ | PRM-6 |
 | One signal to refresh prompts from (`InputUserPrompts.Changed`), with a version for polling | ✅ | Tests |
 | Menus driven by one user's actions (`InputUIAdapter`): navigate, submit, cancel, scroll; focus per user for split screen; a context that keeps gameplay quiet | ✅ / 🔌 | Tests, with Godot's GUI dispatch; a real split-screen menu not yet tried by hand |

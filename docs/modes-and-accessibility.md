@@ -15,12 +15,12 @@ Create Keyboard and Gamepad `InputControlScheme` resources. Set the appropriate 
 | `RequiredDevices`, `OptionalDevices` | device kinds the scheme needs / can also use (using an optional kind keeps the scheme instead of switching away) |
 | `RequiredRoles` | roles that must each be a separate device, e.g. `Wheel` and `Pedals`, or `FlightStick` and `Throttle` |
 | `RequiredFeatures` | capabilities some usable device must have, e.g. `MotionSensors` for gyro aiming |
+| `SwitchOn` | using one of these device kinds switches to this scheme |
+| `SettingDefaults` | setting values for this scheme when the profile has none (e.g. a higher `sensitivity` for sticks) |
 
 `user.ControlSchemes.RequiredDevicesAvailable(scheme)` checks all three against the devices the player can use
 right now — connected, and its own or unowned (`user.GetUsableDevices()`); a scheme whose
 requirements are not met is never chosen automatically.
-| `SwitchOn` | using one of these device kinds switches to this scheme |
-| `SettingDefaults` | setting values for this scheme when the profile has none (e.g. a higher `sensitivity` for sticks) |
 
 With `user.ControlSchemes.AutoSwitch` (on by default) the player switches to the first scheme whose `SwitchOn` lists
 the device kind just used; `ControlSchemeChanged` reports it and prompts follow. `user.ControlSchemes.Lock(scheme)` keeps a scheme

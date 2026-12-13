@@ -17,31 +17,74 @@ public sealed class GdscriptConstantsTests
     private static readonly (string Name, Type Enum)[] Enums =
     {
         ("ActionEvents", typeof(ActionEvents)),
+        ("ActionOverrideFields", typeof(ActionOverrideFields)),
+        ("ActionValueFlags", typeof(ActionValueFlags)),
         ("ActionValueKind", typeof(ActionValueKind)),
+        ("BindingOverrideFields", typeof(BindingOverrideFields)),
+        ("CalibrationTarget", typeof(CalibrationTarget)),
         ("ConflictPolicy", typeof(RebindConflictPolicy)),
         ("ConflictScope", typeof(ConflictScope)),
         ("ContactPhase", typeof(ContactPhase)),
+        ("ContextConflict", typeof(ContextConflict)),
+        ("ControllerFamily", typeof(ControllerFamily)),
+        ("ControllerFeatures", typeof(ControllerFeatures)),
+        ("ControllerFamilies", typeof(ControllerFamilies)),
         ("DeviceKind", typeof(DeviceKind)),
+        ("DeviceRole", typeof(DeviceRole)),
         ("EndReason", typeof(InputEndReason)),
+        ("InputEdges", typeof(InputEdges)),
         ("InputLoop", typeof(InputLoop)),
+        ("IntakeStage", typeof(IntakeStage)),
         ("JoypadStyle", typeof(JoypadStyle)),
         ("KeyMatch", typeof(KeyMatch)),
         ("ProfileLoadStatus", typeof(ProfileLoadStatus)),
         ("ReadStatus", typeof(ReadStatus)),
         ("RebindCaptureStatus", typeof(RebindCaptureStatus)),
+        ("RouteConflictReason", typeof(InputRouteConflictReason)),
         ("TickMode", typeof(TickMode)),
+        ("TrackingFlags", typeof(TrackingFlags)),
         ("TrackingState", typeof(TrackingState)),
         ("TriggerPhase", typeof(TriggerPhase)),
         ("TriggerResistanceMode", typeof(TriggerResistanceMode)),
         ("TriggerSide", typeof(TriggerSide)),
         ("UserNodeRoute", typeof(InputUserNodeRoute)),
+        ("ValueAccumulation", typeof(ValueAccumulation)),
+    };
+
+    // The enums the GDScript API passes as ints where reflection cannot see the enum: dictionary values, and methods,
+    // arguments and signals typed int. Each needs a name above (the typed ones are found by EveryEnum_TheScriptAPI_...).
+    private static readonly (Type Enum, string Where)[] PassedAsInts =
+    {
+        (typeof(ActionEvents), "get_state()[\"events\"], ActionSubscription.get_events()"),
+        (typeof(ActionOverrideFields), "rebinding.resolve_action()[\"overridden\"], [\"inherited\"]"),
+        (typeof(ActionValueFlags), "a value dictionary's \"flags\""),
+        (typeof(BindingOverrideFields), "rebinding.resolve()[\"overridden\"], [\"inherited\"]"),
+        (typeof(CalibrationTarget), "CalibrationWizard's CalibrationFinished(target)"),
+        (typeof(ConflictScope), "rebinding.find_conflicts(scope), rebind(scope)"),
+        (typeof(ContextConflict), "ContextHandle.get_conflict()"),
+        (typeof(ControllerFamilies), "rebinding.resolve()[\"controllers\"]"),
+        (typeof(DeviceKind), "prompts.get_last_device_kind(), prompts.list(kind), a prompt's \"device_kind\""),
+        (typeof(InputEdges), "get_state()[\"input_edges\"]"),
+        (typeof(InputEndReason), "reset_all_input(reason)"),
+        (typeof(InputLoop), "InputFrame.get_loop()"),
+        (typeof(IntakeStage), "feed_at_stage(stage)"),
+        (typeof(JoypadStyle), "prompts.get_joypad_style(), a prompt's \"style\""),
+        (typeof(KeyMatch), "rebind options' \"key_match\""),
+        (typeof(ProfileLoadStatus), "profiles.load()"),
+        (typeof(ReadStatus), "get_read_status()"),
+        (typeof(RebindCaptureStatus), "RebindCapture.get_status()"),
+        (typeof(RebindConflictPolicy), "rebinding.rebind(policy)"),
+        (typeof(TrackingFlags), "get_pose()[\"tracking\"], set_device_pose(pose[\"tracking\"])"),
+        (typeof(TriggerPhase), "get_phase()"),
+        (typeof(TriggerSide), "haptics.set_trigger_resistance(side)"),
+        (typeof(ValueAccumulation), "rebinding.resolve_action()[\"accumulation\"]"),
     };
 
     private static string ScriptPath => Path.Combine(PublicApiTests.SnapshotDirectory, "..", "..", "addons", "godot_enhanced_input", "Scripting", "gei.gd");
 
-    /// <summary>PascalCase to UPPER_SNAKE_CASE: ClearOthers → CLEAR_OTHERS, Axis2D → AXIS_2D.</summary>
+    /// <summary>PascalCase to UPPER_SNAKE_CASE: ClearOthers → CLEAR_OTHERS, Axis2D → AXIS_2D, PlayStation5Edge → PLAY_STATION_5_EDGE.</summary>
     public static string Upper(string name)
-        => Regex.Replace(name, "(?<=[a-z])(?=[A-Z0-9])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[A-Z])(?=[0-9])", "_").ToUpperInvariant();
+        => Regex.Replace(name, "(?<=[a-z])(?=[A-Z0-9])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[A-Z])(?=[0-9])|(?<=[0-9])(?=[A-Z][a-z])", "_").ToUpperInvariant();
 
     public static string Generate()
     {
@@ -75,6 +118,36 @@ public sealed class GdscriptConstantsTests
         Assert.Equal(expected, File.ReadAllText(ScriptPath).Replace("\r\n", "\n"));
     }
 
+    // A snake_case method of a script-facing class, or a signal, that takes or returns one of the plugin's enums gives
+    // GDScript an int: the enum needs a name in GEI.
+    [Fact]
+    public void EveryEnum_TheScriptAPI_TakesOrReturns_IsNamed()
+    {
+        var named = new HashSet<Type>(Enums.Select(e => e.Enum));
+        var missing = new SortedSet<string>();
+        static Type Bare(Type type) => Nullable.GetUnderlyingType(type) ?? type;
+        void Check(Type type, string where)
+        {
+            type = Bare(type);
+            if (type.IsEnum && type.Assembly == typeof(EnhancedInput).Assembly && !named.Contains(type)) missing.Add($"{type.Name} ({where})");
+        }
+        foreach (var type in typeof(EnhancedInput).Assembly.GetExportedTypes().Where(t => typeof(GodotObject).IsAssignableFrom(t)))
+        {
+            foreach (var method in type.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance
+                         | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly))
+            {
+                if (method.IsSpecialName || method.Name != method.Name.ToLowerInvariant()) continue;
+                Check(method.ReturnType, $"{type.Name}.{method.Name}");
+                foreach (var parameter in method.GetParameters()) Check(parameter.ParameterType, $"{type.Name}.{method.Name}({parameter.Name})");
+            }
+            foreach (var signal in type.GetNestedTypes().Where(n => typeof(Delegate).IsAssignableFrom(n) && n.IsDefined(typeof(SignalAttribute), false)))
+                foreach (var parameter in signal.GetMethod("Invoke")!.GetParameters()) Check(parameter.ParameterType, $"{type.Name}.{signal.Name}({parameter.Name})");
+        }
+        foreach (var (type, where) in PassedAsInts)
+            if (!named.Contains(type)) missing.Add($"{type.Name} ({where})");
+        Assert.True(missing.Count == 0, "GDScript gets these enums as ints without a GEI name:\n" + string.Join("\n", missing));
+    }
+
     [Fact]
     public void Upper_SplitsWordsAndNumbers()
     {
@@ -83,6 +156,7 @@ public sealed class GdscriptConstantsTests
         Assert.Equal("POSE_3D", Upper("Pose3D"));
         Assert.Equal("KEYBOARD_MOUSE", Upper("KeyboardMouse"));
         Assert.Equal("TRIGGERED", Upper("Triggered"));
+        Assert.Equal("PLAY_STATION_5_EDGE", Upper("PlayStation5Edge"));
     }
 
     // The names work in a script and carry the C# values.

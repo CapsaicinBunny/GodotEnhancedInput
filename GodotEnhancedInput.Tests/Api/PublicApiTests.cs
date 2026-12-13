@@ -93,6 +93,21 @@ public sealed class PublicApiTests
         Assert.Equal(ApiTier.Gameplay, ApiTiers.Of(typeof(InputSequence).GetProperty(nameof(InputSequence.Nodes))));
     }
 
+    // ApiTiers.Of(member) says a property's accessors follow the property: reflection over methods (the getter) gets the
+    // property's tier, not its type's.
+    [Fact]
+    public void AMarkedPropertysAccessor_IsInThePropertysTier()
+    {
+        var depth = typeof(InputSource).GetProperty(nameof(InputSource.CompositeDepth));
+        Assert.Equal(ApiTier.Tooling, ApiTiers.Of(depth));
+        Assert.Equal(ApiTier.Tooling, ApiTiers.Of(depth.GetMethod));
+        var nodes = typeof(InputSequence).GetProperty(nameof(InputSequence.Nodes));
+        Assert.Equal(ApiTier.Gameplay, ApiTiers.Of(nodes.GetMethod));
+        Assert.Equal(ApiTier.Gameplay, ApiTiers.Of(nodes.SetMethod));
+        var composite = typeof(InputSource).GetMethod("get_" + nameof(InputSource.CompositeDepth));
+        Assert.Equal(ApiTier.Tooling, ApiTiers.Of(composite));
+    }
+
     // A public type nobody classified is not a promise by accident: it is Unsupported, and this fails until a list in
     // Runtime/ApiTier.cs or Runtime/ApiTier.Gameplay.cs names it (or its script lives in the editor or the demo).
     [Fact]

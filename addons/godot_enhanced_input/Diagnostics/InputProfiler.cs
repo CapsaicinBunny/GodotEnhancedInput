@@ -33,7 +33,7 @@ public enum BindingTraceStatus
     IgnoredUntilReleased,
     /// <summary>The tree is paused and the action does not run while paused.</summary>
     Paused,
-    /// <summary>The action is disabled (by the active mode, or explicitly).</summary>
+    /// <summary>The action is disabled (by the active control scheme, or explicitly).</summary>
     Disabled,
 }
 
@@ -657,15 +657,15 @@ public sealed class InputProfiler
     {
         var frame = new ProfiledFrame
         {
-            User = (string)node["user"] ?? string.Empty, UserName = (string)node["user_name"] ?? string.Empty, Tick = (ulong?)node["tick"] ?? 0, Delta = (double?)node["dt"] ?? 0,
-            InputTime = (double?)node["time"] ?? 0, StartUsec = (ulong?)node["start"] ?? 0, EndUsec = (ulong?)node["end"] ?? 0,
-            Steps = (int?)node["steps"] ?? 0, ProcessUsec = (double?)node["process_us"] ?? 0,
+            User = (string)node["user"] ?? string.Empty, UserName = (string)node["user_name"] ?? string.Empty, Tick = JsonIO.ULong(node["tick"]) ?? 0, Delta = JsonIO.FiniteDouble(node["dt"]) ?? 0,
+            InputTime = JsonIO.FiniteDouble(node["time"]) ?? 0, StartUsec = JsonIO.ULong(node["start"]) ?? 0, EndUsec = JsonIO.ULong(node["end"]) ?? 0,
+            Steps = JsonIO.Int(node["steps"]) ?? 0, ProcessUsec = JsonIO.FiniteDouble(node["process_us"]) ?? 0,
         };
         if (node["events"] is JsonArray events)
             foreach (var en in events)
             {
                 if (en is not JsonObject e) continue;
-                var step = new ProfiledEventStep { ArrivalUsec = (ulong?)e["usec"] ?? 0, Fraction = (double?)e["f"] ?? 0, TimeInTick = (double?)e["t"] ?? 0 };
+                var step = new ProfiledEventStep { ArrivalUsec = JsonIO.ULong(e["usec"]) ?? 0, Fraction = JsonIO.FiniteDouble(e["f"]) ?? 0, TimeInTick = JsonIO.FiniteDouble(e["t"]) ?? 0 };
                 if (e["ch"] is JsonArray ch) foreach (var c in ch) step.Channels.Add((string)c);
                 frame.Events.Add(step);
             }
@@ -676,10 +676,10 @@ public sealed class InputProfiler
                 var action = new ProfiledAction
                 {
                     Action = (string)a["a"] ?? string.Empty, Kind = JsonIO.EnumOr(a["k"], ActionValueKind.Digital), Step = JsonIO.EnumOr(a["s"], ProfiledStepKind.Frame),
-                    TimeInTick = (double?)a["t"] ?? 0, Clock = (double?)a["clock"] ?? 0, ConsumesInput = (bool?)a["consume"] ?? false,
+                    TimeInTick = JsonIO.FiniteDouble(a["t"]) ?? 0, Clock = JsonIO.FiniteDouble(a["clock"]) ?? 0, ConsumesInput = (bool?)a["consume"] ?? false,
                     Combined = JsonIO.ToVector4(a["comb"]), Injected = (bool?)a["inj"] ?? false, Value = JsonIO.ToVector4(a["v"]), RawValue = JsonIO.ToVector4(a["raw"]),
-                    InputValue = JsonIO.ToVector4(a["in"]), Phase = JsonIO.EnumOr(a["p"], TriggerPhase.Idle), Events = (ActionEvents)((int?)a["ev"] ?? 0),
-                    EndReason = a["end"] != null ? JsonIO.EnumOr(a["end"], InputEndReason.Released) : null,
+                    InputValue = JsonIO.ToVector4(a["in"]), Phase = JsonIO.EnumOr(a["p"], TriggerPhase.Idle), Events = (ActionEvents)(JsonIO.Int(a["ev"]) ?? 0),
+                    EndReason = a["end"] != null ? JsonIO.EndReasonOr(a["end"], InputEndReason.Released) : null,
                     Sample = SampleFromJson(a["sample"], JsonIO.EnumOr(a["k"], ActionValueKind.Digital)),
                 };
                 ReadStages(a["mods"], action.Modifiers);
@@ -690,7 +690,7 @@ public sealed class InputProfiler
                         if (bn is not JsonObject b) continue;
                         var binding = new ProfiledBinding
                         {
-                            Context = (string)b["ctx"] ?? string.Empty, ContextPriority = (int?)b["prio"] ?? 0, Index = (int?)b["i"] ?? 0,
+                            Context = (string)b["ctx"] ?? string.Empty, ContextPriority = JsonIO.Int(b["prio"]) ?? 0, Index = JsonIO.Int(b["i"]) ?? 0,
                             Source = (string)b["src"] ?? string.Empty, Status = JsonIO.EnumOr(b["st"], BindingTraceStatus.Evaluated),
                             SuppressedBy = (string)b["by"] ?? string.Empty, RawValue = JsonIO.ToVector4(b["raw"]), Value = JsonIO.ToVector4(b["v"]),
                             Phase = JsonIO.EnumOr(b["p"], TriggerPhase.Idle), Fires = (bool?)b["fires"] ?? false,
@@ -720,8 +720,8 @@ public sealed class InputProfiler
     private static ActionValue SampleFromJson(JsonNode node, ActionValueKind kind)
     {
         if (node is not JsonObject o) return ActionValue.Zero(kind);
-        return new ActionValue(JsonIO.EnumOr(o["k"], kind), JsonIO.ToVector4(o["l0"]), JsonIO.ToVector4(o["l1"]), JsonIO.ToVector4(o["l2"]), JsonIO.ToVector4(o["l3"]), (ActionValueFlags)((int?)o["flags"] ?? 0),
-            JsonIO.EnumOr(o["phase"], ContactPhase.None), new InputSampleInfo((ulong?)o["usec"] ?? 0, (uint?)o["seq"] ?? 0, (int?)o["src"] ?? 0),
+        return new ActionValue(JsonIO.EnumOr(o["k"], kind), JsonIO.ToVector4(o["l0"]), JsonIO.ToVector4(o["l1"]), JsonIO.ToVector4(o["l2"]), JsonIO.ToVector4(o["l3"]), (ActionValueFlags)(JsonIO.Int(o["flags"]) ?? 0),
+            JsonIO.EnumOr(o["phase"], ContactPhase.None), new InputSampleInfo(JsonIO.ULong(o["usec"]) ?? 0, JsonIO.UInt(o["seq"]) ?? 0, JsonIO.Int(o["src"]) ?? 0),
             o["payload"] != null ? CustomPayloads.Read(o["payload"], out _) : null);
     }
 
@@ -771,7 +771,8 @@ public sealed class InputProfiler
                 if (f is JsonObject o) profiler.AddFrame(FrameFromJson(o));
             return profiler;
         }
-        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException)
+        // ArgumentException: an object that repeats a key throws it when first read, not when the text is parsed.
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or ArgumentException)
         {
             return null;
         }

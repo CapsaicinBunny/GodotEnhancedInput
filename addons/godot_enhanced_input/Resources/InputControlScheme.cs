@@ -6,9 +6,9 @@ namespace GodotEnhancedInput;
 /// <summary>
 /// A way of playing — "Keyboard &amp; mouse", "Gamepad", "Touch", "Wheel &amp; pedals", "Flight stick &amp;
 /// throttle" — described by the device kinds it needs and may use, the binding groups it turns on,
-/// and default settings (sensitivities, deadzones) for it. A user has a list of modes and one
-/// active mode; it switches automatically to the mode that fits the device the user last used,
-/// unless the mode is locked.
+/// and default settings (sensitivities, deadzones) for it. A user has a list of schemes and one
+/// active scheme; it switches automatically to the scheme that fits the device the user last used,
+/// unless the scheme is locked. Named a mode (InputMode) before 1.0.0-alpha.6.
 /// </summary>
 [Tool]
 public partial class InputControlScheme : Resource
@@ -26,7 +26,7 @@ public partial class InputControlScheme : Resource
 
     private string _id = string.Empty;
 
-    /// <summary>Device kinds the mode cannot work without (it is only chosen automatically when they are available).</summary>
+    /// <summary>Device kinds the scheme cannot work without (it is only chosen automatically when they are available).</summary>
     [Export] public DeviceKinds RequiredDevices { get; set; }
 
     /// <summary>
@@ -39,24 +39,24 @@ public partial class InputControlScheme : Resource
     [Export] public ControllerFeatures RequiredFeatures { get; set; }
 
     /// <summary>
-    /// Device kinds the mode can also use (a pen beside the mouse, motion sensors): using one of them while this mode is
-    /// active keeps it, instead of switching to a mode that <see cref="SwitchOn"/> lists that kind.
+    /// Device kinds the scheme can also use (a pen beside the mouse, motion sensors): using one of them while this scheme is
+    /// active keeps it, instead of switching to a scheme that <see cref="SwitchOn"/> lists that kind.
     /// </summary>
     [Export] public DeviceKinds OptionalDevices { get; set; }
 
     /// <summary>
-    /// Binding groups active in this mode. A binding with groups is evaluated only when one of them is
+    /// Binding groups active in this scheme. A binding with groups is evaluated only when one of them is
     /// active; a binding without groups is always evaluated.
     /// </summary>
     [Export] public string[] Groups { get; set; } = System.Array.Empty<string>();
 
-    /// <summary>Using one of these device kinds switches an unlocked user to this mode.</summary>
+    /// <summary>Using one of these device kinds switches an unlocked user to this scheme.</summary>
     [Export] public DeviceKinds SwitchOn { get; set; }
 
-    /// <summary>Default values of settings while this mode is active (a profile setting still wins).</summary>
+    /// <summary>Default values of settings while this scheme is active (a profile setting still wins).</summary>
     [Export] public Dictionary<string, double> SettingDefaults { get; set; } = new();
 
-    /// <summary>Whether a binding group is active in this mode.</summary>
+    /// <summary>Whether a binding group is active in this scheme.</summary>
     public bool HasGroup(string group)
     {
         foreach (var g in Groups)
@@ -64,7 +64,7 @@ public partial class InputControlScheme : Resource
         return false;
     }
 
-    /// <summary>Whether a binding with these groups is evaluated in this mode.</summary>
+    /// <summary>Whether a binding with these groups is evaluated in this scheme.</summary>
     public bool Allows(string[] bindingGroups)
     {
         if (bindingGroups == null || bindingGroups.Length == 0) return true;
@@ -73,7 +73,7 @@ public partial class InputControlScheme : Resource
         return false;
     }
 
-    /// <summary>Creates a mode in code.</summary>
+    /// <summary>Creates a control scheme in code.</summary>
     public static InputControlScheme Create(string name, DeviceKinds required, string[] groups, DeviceKinds switchOn = DeviceKinds.None)
         => new() { Name = name, RequiredDevices = required, Groups = groups ?? System.Array.Empty<string>(), SwitchOn = switchOn };
 

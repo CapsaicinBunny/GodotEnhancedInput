@@ -94,7 +94,7 @@ internal partial class InputPlayer
     /// action is unaffected. With a <see cref="BufferTrigger"/> on the binding, the action itself stays
     /// triggered for the buffer window and the window can be left at 0.
     /// <para>The buffer holds the <b>latest</b> activation only (several presses before it is consumed count
-    /// once), which suits jump and attack buffering; it is not a queue. A cut-off (the context removed, the
+    /// once), which suits jump and attack buffering; it is not a queue. A cut-off (the last active context binding it removed, the
     /// action disabled, focus lost…) forgets it unless <see cref="EnhancedInputAction.KeepBufferedWhenCanceled"/>.</para>
     /// </summary>
     public bool TryConsumeBufferedTrigger(EnhancedInputAction action, double withinSeconds = 0.0)

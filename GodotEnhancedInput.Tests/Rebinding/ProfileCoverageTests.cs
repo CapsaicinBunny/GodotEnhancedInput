@@ -627,4 +627,53 @@ public sealed class ProfileCoverageTests
         p.get_id().Should().BeEmpty();
         p.list().Should().BeEmpty();
     }
+
+    // ------------------------------------------------------------------
+    //  Hand-edited and damaged files
+    // ------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("{\"format\": 1, \"format\": 1}")]
+    [InlineData("{\"format\": 1, \"settings\": {\"look\": 1, \"look\": 2}}")]
+    [InlineData("{\"format\": 1, \"overrides\": [{\"id\": \"jump\", \"id\": \"jump\", \"source\": {\"kind\": \"Key\", \"key\": \"J\"}}]}")]
+    public void ADuplicateKey_IsReported_NotThrown(string text)
+    {
+        var warnings = new List<string>();
+        var act = () => InputProfile.FromJson(text, warnings, out _);
+        act.Should().NotThrow("a hand-edited file with a repeated key is a damaged file, not a crash");
+        warnings.Should().NotBeEmpty();
+    }
+
+    [Fact]
+    public void ADuplicateKey_InTheRoot_IsNotAProfile()
+    {
+        InputProfile.FromJson("{\"format\": 1, \"format\": 1}", new List<string>(), out var status).Should().BeNull();
+        status.Should().Be(ProfileLoadStatus.NotAProfile);
+    }
+
+    [Fact]
+    public void ADuplicateKey_InOneEntry_SkipsThatEntryOnly()
+    {
+        var warnings = new List<string>();
+        var profile = InputProfile.FromJson(
+            "{\"format\": 1, \"overrides\": [{\"id\": \"a\", \"id\": \"a\"}, {\"id\": \"b\", \"source\": {\"kind\": \"Key\", \"key\": \"B\"}}],"
+            + " \"settings\": {\"look\": 2}}", warnings, out var status);
+        status.Should().Be(ProfileLoadStatus.Loaded);
+        profile.HasOverride("a").Should().BeFalse();
+        profile.HasOverride("b").Should().BeTrue();
+        profile.GetSetting("look").Should().Be(2);
+        warnings.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void ASettingTooLargeForADouble_IsSkipped_SoTheProfileStillSaves()
+    {
+        var warnings = new List<string>();
+        var profile = InputProfile.FromJson("{\"format\": 1, \"settings\": {\"look\": 1e400, \"aim\": 0.5}}", warnings, out var status);
+        status.Should().Be(ProfileLoadStatus.Loaded);
+        profile.HasSetting("look").Should().BeFalse("JSON has no infinity: the value could never be saved again");
+        profile.GetSetting("aim").Should().Be(0.5);
+        warnings.Should().ContainSingle(w => w.Contains("look"));
+        profile.Invoking(p => p.ToJson()).Should().NotThrow();
+    }
 }

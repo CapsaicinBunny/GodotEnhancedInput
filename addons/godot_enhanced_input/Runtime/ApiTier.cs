@@ -66,10 +66,11 @@ public enum ApiTier
     Unsupported,
 }
 
-/// <summary>Puts public types in an <see cref="ApiTier"/> other than <see cref="ApiTier.Gameplay"/>. Read it with <see cref="ApiTiers.Of"/>.</summary>
+/// <summary>Puts public types, or one member, in an <see cref="ApiTier"/>. Read it with <see cref="ApiTiers.Of(System.Type)"/>.</summary>
 /// <remarks>
-/// On the assembly it lists types. On a member (a method, property, field, constructor or event) it puts that member in
-/// <paramref name="tier"/> apart from the rest of its type, for helpers a tool or an extension needs on a gameplay type.
+/// On the assembly it lists types (every tier is such a list, Gameplay included). On a member (a method, property,
+/// field, constructor or event) it puts that member in its <see cref="Tier"/> apart from the rest of its type, for
+/// helpers a tool or an extension needs on a gameplay type.
 /// </remarks>
 [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Constructor | AttributeTargets.Method | AttributeTargets.Property
                 | AttributeTargets.Field | AttributeTargets.Event, AllowMultiple = true)]
@@ -148,8 +149,26 @@ public static class ApiTiers
         ArgumentNullException.ThrowIfNull(member);
         if (member is Type type) return Of(type);
         if (member.GetCustomAttribute<ApiTierAttribute>(false) is { } own) return own.Tier;
+        if (member is MethodInfo { IsSpecialName: true } accessor && AccessorOwner(accessor) is { } owner) return Of(owner);
         return Of(member.DeclaringType);
     }
+
+    // The property or event a get, set, add or remove method belongs to, or null for any other method.
+    private static MemberInfo AccessorOwner(MethodInfo method)
+    {
+        const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        var declaring = method.DeclaringType;
+        if (declaring == null) return null;
+        foreach (var property in declaring.GetProperties(all))
+            if (Same(property.GetMethod, method) || Same(property.SetMethod, method)) return property;
+        foreach (var @event in declaring.GetEvents(all))
+            if (Same(@event.AddMethod, method) || Same(@event.RemoveMethod, method) || Same(@event.RaiseMethod, method)) return @event;
+        return null;
+    }
+
+    // The same method however it was reflected (through a derived type, its ReflectedType differs).
+    private static bool Same(MethodInfo a, MethodInfo b)
+        => a != null && a.MetadataToken == b.MetadataToken && a.Module == b.Module;
 
     private static Dictionary<Type, ApiTier> Listed()
     {

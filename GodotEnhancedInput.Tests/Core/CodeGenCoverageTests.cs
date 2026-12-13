@@ -148,16 +148,23 @@ public class CodeGenCoverageTests
                      A("config", "act.config"), A("shared", "act.shared"), A("class", "act.class"), A("2d look", "act.look", ActionValueKind.Axis2D),
                      A("jump", "act.jump\"v1\\"), A("Jump", "act.Jump"), A("read jump", "act.read_jump"), A("clash input", "act.clash_input"),
                      A("resolve", "act.resolve"), A("push", "act.push"), A("context", "act.context"), A("for", "act.for"), A("user", "act.user"),
+                     // Named like the types the generated code calls (GD, System, ResourceLoader), and a reader named like
+                     // ReadStatus beside a Custom action, whose TryRead writes ReadStatus.Absent.
+                     A("GD", "act.gd"), A("System", "act.system"), A("ResourceLoader", "act.resource_loader"), A("status", "act.status"),
+                     A("thing", "act.thing", ActionValueKind.Custom),
                  })
             main.Bindings.Add(ActionBinding.Create(action, InputSource.ForKey(Key.A)));
         var mainContext = EnhancedInputMappingContext.Create("main context");
         mainContext.Id = "ctx.main_context";
         var forUser = EnhancedInputMappingContext.Create("for user");
         forUser.Id = "ctx.for_user";
+        var mapping = EnhancedInputMappingContext.Create("enhanced input mapping");   // its type would hide the plugin's
+        mapping.Id = "ctx.mapping";
         var config = new EnhancedInputConfig { Name = "clash" };
         config.Contexts.Add(main);
         config.Contexts.Add(mainContext);
         config.Contexts.Add(forUser);
+        config.Contexts.Add(mapping);
         return config;
     }
 
@@ -197,6 +204,14 @@ public class CodeGenCoverageTests
         input.Main.Context2.Should().BeSameAs(Find("act.context"));
         input.MainContext2.Context.Should().BeSameAs(config.FindContext("ctx.main_context"), "\"main context\" is taken by main's type");
         input.ForUser.Context.Should().BeSameAs(config.FindContext("ctx.for_user"));
+
+
+        input.GD.Should().BeSameAs(Find("act.gd"), "an action named like a type the generated code calls compiles");
+        input.System.Should().BeSameAs(Find("act.system"));
+        input.ResourceLoader.Should().BeSameAs(Find("act.resource_loader"));
+        input.Main.Status.Should().BeSameAs(Find("act.status"));
+        input.EnhancedInputMapping.Should().BeOfType<ClashInput.EnhancedInputMappingContextType>();
+        input.EnhancedInputMapping.Context.Should().BeSameAs(config.FindContext("ctx.mapping"));
     }
 
     [Fact]

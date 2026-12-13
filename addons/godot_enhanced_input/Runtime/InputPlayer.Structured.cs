@@ -24,6 +24,7 @@ internal partial class InputPlayer
         var ownerBinding = policy == BindingOwnership.Explicit ? state.ExplicitOwner : state.Owner;
         bool ownerIsInjection = policy == BindingOwnership.Explicit ? state.ExplicitOwnerIsInjection : state.OwnerIsInjection;
         bool anyEvaluated = false;
+        bool resumedHeld = false;   // a binding shown again with its input actuated (held all along: see PrimeResumed)
 
         // Candidates: the current owner, the actuated one the policy prefers and the first present one. Injected input
         // is one more candidate, after the bound ones in priority order.
@@ -82,7 +83,13 @@ internal partial class InputPlayer
                     bindingTrace.Sample = input;
                     trace.Bindings.Add(bindingTrace);
                 }
-                if (memory.Suppressed) memory.Resume(held: input.IsActuated);
+                if (memory.Suppressed)
+                {
+                    // Shown again: input held now was held all along (see PrimeResumed).
+                    memory.Suppressed = false;
+                    resumedHeld |= input.IsActuated;
+                    if (compiled.HasTriggers) PrimeResumed(compiled.Triggers, memory.Triggers, input.IsActuated);
+                }
                 bool bindingTracked = false;
                 for (int k = 0; k < compiled.Keys.Length && !bindingTracked; k++)
                     bindingTracked = Raw.IsTracked(compiled.Keys[k]);
@@ -259,6 +266,12 @@ internal partial class InputPlayer
                 trace != null && (actionModifiers?.Count ?? 0) != 0 ? trace.Modifiers : null);
 
             TriggerPhase finalPhase;
+            if (state.TriggersHidden)
+            {
+                // Only input that was hidden counts as held all along: a press injected now is a press.
+                state.TriggersHidden = false;
+                if (resumedHeld) PrimeResumed(actionTriggers, state.TriggerMemories, value.IsActuated);
+            }
             if (HasEnabledTriggers(actionTriggers))
             {
                 var phases = trace == null ? null : TracePhases(actionTriggers.Count);
@@ -275,7 +288,7 @@ internal partial class InputPlayer
             }
             if (action.Evaluation == ActionEvaluation.Tracked) finalPhase = tracked ? TriggerPhase.Triggered : TriggerPhase.Idle;
 
-            bool latched = LatchToFrameEnd(state, ref finalPhase, cut, evaluatedThisFrame);
+            bool latched = LatchToFrameEnd(state, list, ref finalPhase, cut, evaluatedThisFrame);
             if (latched) value = state.Value;
             state.InputValue = chosenInput;
             if (!state.ValueContentEquals(value)) state.LastChangeTime = StepClock;

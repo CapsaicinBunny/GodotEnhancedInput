@@ -419,7 +419,7 @@ public sealed partial class KindsInput
         var exists = Required(user).TryRead(KindCustom, out InputSample sample, out status);
         value = sample.Value;
         if (!exists || value.IsPresent) return exists;
-        status = ReadStatus.Absent;
+        status = global::GodotEnhancedInput.ReadStatus.Absent;
         return false;
     }
 
@@ -437,12 +437,12 @@ public sealed partial class KindsInput
         var exists = Required(frame).TryRead(KindCustom, out InputSample sample, out status);
         value = sample.Value;
         if (!exists || value.IsPresent) return exists;
-        status = ReadStatus.Absent;
+        status = global::GodotEnhancedInput.ReadStatus.Absent;
         return false;
     }
 
     /// <summary>Loads the config from <see cref="ConfigPath"/>.</summary>
-    public KindsInput() : this(ResourceLoader.Load<EnhancedInputConfig>(ConfigPath)) { }
+    public KindsInput() : this(global::Godot.ResourceLoader.Load<EnhancedInputConfig>(ConfigPath)) { }
 
     /// <summary>Resolves the members from a loaded config (one with the same ids, e.g. a modded copy).</summary>
     public KindsInput(EnhancedInputConfig config)
@@ -469,38 +469,38 @@ public sealed partial class KindsInput
     private static EnhancedInputAction Resolve(EnhancedInputConfig config, string id)
     {
         var action = config?.FindAction(id);
-        if (action == null) GD.PushError($"KindsInput: no action '{id}' in {config?.ResourcePath ?? "the config"}; regenerate the class.");
+        if (action == null) global::Godot.GD.PushError($"KindsInput: no action '{id}' in {config?.ResourcePath ?? "the config"}; regenerate the class.");
         return action;
     }
 
-    private static InputUser Required(InputUser user) => user ?? throw new System.ArgumentNullException(nameof(user));
-    private static InputFrame Required(InputFrame frame) => frame ?? throw new System.ArgumentNullException(nameof(frame));
+    private static InputUser Required(InputUser user) => user ?? throw new global::System.ArgumentNullException(nameof(user));
+    private static InputFrame Required(InputFrame frame) => frame ?? throw new global::System.ArgumentNullException(nameof(frame));
 
     private static EnhancedInputMappingContext ResolveContext(EnhancedInputConfig config, string id)
     {
         var context = config?.FindContext(id);
-        if (context == null) GD.PushError($"KindsInput: no mapping context '{id}' in {config?.ResourcePath ?? "the config"}; regenerate the class.");
+        if (context == null) global::Godot.GD.PushError($"KindsInput: no mapping context '{id}' in {config?.ResourcePath ?? "the config"}; regenerate the class.");
         return context;
     }
 
-    private static readonly System.Collections.Generic.HashSet<string> _missingWarned = new();
+    private static readonly global::System.Collections.Generic.HashSet<string> _missingWarned = new();
 
     // The user's own action with this stable id (its id or a former one, never a name). This class's own when the user is
     // closed, or has no configuration of its own; when its configuration lacks the id, this class's own too, with a
     // warning once (reads of it are idle).
     private static EnhancedInputAction Find(InputUser user, string id, EnhancedInputAction own)
     {
-        if (user == null) throw new System.InvalidOperationException("This ForUser has no user: get one from KindsInput.For(user).");
+        if (user == null) throw new global::System.InvalidOperationException("This ForUser has no user: get one from KindsInput.For(user).");
         if (!user.IsOpen) return own;
         EnhancedInputAction found = null;
         try { found = user.FindAction(id); }
-        catch (System.ArgumentException) { }   // the id is not there, and the lookup went on to a name several actions have
-        if (found != null && (found.Id == id || System.Array.IndexOf(found.FormerIds, id) >= 0)) return found;
+        catch (global::System.ArgumentException) { }   // the id is not there, and the lookup went on to a name several actions have
+        if (found != null && (found.Id == id || global::System.Array.IndexOf(found.FormerIds, id) >= 0)) return found;
         if (user.Configuration != null)
         {
             lock (_missingWarned)
                 if (_missingWarned.Add(id))
-                    GD.PushWarning($"KindsInput: the user's configuration has no action '{id}'; its reads through For(user) are idle. Regenerate the class, or keep the id among the action's former ids.");
+                    global::Godot.GD.PushWarning($"KindsInput: the user's configuration has no action '{id}'; its reads through For(user) are idle. Regenerate the class, or keep the id among the action's former ids.");
         }
         return own;
     }
@@ -509,24 +509,24 @@ public sealed partial class KindsInput
     // A configuration without it is an error: holding this class's context would hold one the user does not have.
     private static EnhancedInputMappingContext FindContext(InputUser user, string id, EnhancedInputMappingContext own)
     {
-        if (user == null) throw new System.InvalidOperationException("This ForUser has no user: get one from KindsInput.For(user).");
+        if (user == null) throw new global::System.InvalidOperationException("This ForUser has no user: get one from KindsInput.For(user).");
         if (!user.IsOpen) return own;
         EnhancedInputMappingContext found = null;
         try { found = user.FindContext(id); }
-        catch (System.ArgumentException) { }
-        if (found != null && (found.Id == id || System.Array.IndexOf(found.FormerIds, id) >= 0)) return found;
+        catch (global::System.ArgumentException) { }
+        if (found != null && (found.Id == id || global::System.Array.IndexOf(found.FormerIds, id) >= 0)) return found;
         if (user.Configuration == null) return own;
-        throw new System.InvalidOperationException($"KindsInput: the user's configuration has no mapping context '{id}'. Regenerate the class, or keep the id among the context's former ids.");
+        throw new global::System.InvalidOperationException($"KindsInput: the user's configuration has no mapping context '{id}'. Regenerate the class, or keep the id among the context's former ids.");
     }
 
     // A frame of the view's own user (it reads idle once the user is closed); another user's is an error, also once the
     // view's user has closed (user ids are never reused).
     private static InputFrame Owned(InputUser user, InputFrame frame)
     {
-        if (user == null) throw new System.InvalidOperationException("This ForUser has no user: get one from KindsInput.For(user).");
+        if (user == null) throw new global::System.InvalidOperationException("This ForUser has no user: get one from KindsInput.For(user).");
         Required(frame);
         if (frame.User is { } owner && !owner.Id.Equals(user.Id))
-            throw new System.ArgumentException("The frame is another user's: read it through that user's For(user).", nameof(frame));
+            throw new global::System.ArgumentException("The frame is another user's: read it through that user's For(user).", nameof(frame));
         return frame;
     }
 
@@ -953,7 +953,7 @@ public sealed partial class KindsInput
             var exists = User.TryRead(KindCustom, out InputSample sample, out status);
             value = sample.Value;
             if (!exists || value.IsPresent) return exists;
-            status = ReadStatus.Absent;
+            status = global::GodotEnhancedInput.ReadStatus.Absent;
             return false;
         }
 
@@ -971,7 +971,7 @@ public sealed partial class KindsInput
             var exists = Owned(User, frame).TryRead(KindCustom, out InputSample sample, out status);
             value = sample.Value;
             if (!exists || value.IsPresent) return exists;
-            status = ReadStatus.Absent;
+            status = global::GodotEnhancedInput.ReadStatus.Absent;
             return false;
         }
     }

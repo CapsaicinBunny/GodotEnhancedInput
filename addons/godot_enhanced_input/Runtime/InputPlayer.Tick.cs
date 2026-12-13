@@ -128,6 +128,7 @@ internal partial class InputPlayer
         finally
         {
             _ticking = false;
+            _schemeCuts.Clear();
         }
         if (_profileFrame != null)
         {
@@ -342,6 +343,7 @@ internal partial class InputPlayer
     private void CompilePlan()
     {
         _planDirty = false;
+        _unboundBuffers.Clear();   // the context changes take effect: what they left unbound stays forgotten
         InvalidatePrompts();   // also edits to active contexts and layouts, which are seen only here
         _replacedReason = _layoutSwitched ? InputEndReason.LayoutChanged : InputEndReason.BindingChanged;
         _layoutSwitched = false;
@@ -560,6 +562,7 @@ internal partial class InputPlayer
         if (!resolved.Enabled || (_activeMode != null && !_activeMode.Allows(resolved.Groups)))
         {
             slot = null;
+            if (resolved.Enabled) LeaveWithScheme(entry, binding, index, action);
             return;
         }
 
@@ -607,6 +610,20 @@ internal partial class InputPlayer
         program.Bindings.Add(compiled);
         for (int k = 0; k < compiled.Keys.Length; k++) AddKeyAction(compiled.Keys[k], program);
         _plan.Add(compiled);
+    }
+
+    // A binding the active control scheme leaves out: if it was giving its action input, the action is cut off as
+    // ControlSchemeChanged (not released: the key is still down), and its memory is kept as hidden, so input still held
+    // when the scheme comes back was held all along (InputPlayer.PrimeResumed), not a new press.
+    private void LeaveWithScheme(ContextEntry entry, ActionBinding binding, int index, EnhancedInputAction action)
+    {
+        var memory = entry.Memories[index];
+        if (memory == null || memory.Suppressed || !ReferenceEquals(memory.Binding, binding)) return;
+        if (memory.Held && _states.TryGetValue(action, out var state) && state.Phase != TriggerPhase.Idle)
+            _schemeCuts.TryAdd(action, InputEndReason.ControlSchemeChanged);
+        memory.Held = false;
+        memory.Reset();
+        memory.Suppressed = true;
     }
 
     private static T[] Snapshot<[MustBeVariant] T>(Godot.Collections.Array<T> array, T[] previous) where T : GodotObject

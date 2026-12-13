@@ -4,13 +4,13 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// True while the user's control scheme is a given one — "keyboard and mouse", "gamepad" — that is, while that
-/// <see cref="InputControlScheme"/> is active (a configuration's control schemes become the user's modes).
+/// <see cref="InputControlScheme"/> is active (a configuration's control schemes become the user's control schemes).
 /// </summary>
 [Tool]
 [BuiltInStage]
 public partial class ControlSchemeCondition : InputCondition
 {
-    /// <summary>The control scheme's (input mode's) id or name.</summary>
+    /// <summary>The control scheme's id or name.</summary>
     [Help("The control scheme (input mode) that must be active, by id or name: \"gamepad\", \"keyboard_mouse\".")]
     [Export] public string Scheme { get; set; } = string.Empty;
 

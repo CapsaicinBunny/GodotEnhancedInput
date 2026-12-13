@@ -1,6 +1,6 @@
 # InputUserControlSchemes.ControlSchemeChanged
 
-Raised when the active mode changed.
+Raised when the active control scheme changed.
 
 Publisher: [InputUserControlSchemes](../customization/InputUserControlSchemes.md).
 

@@ -1,4 +1,5 @@
 using Godot;
+using System.Globalization;
 
 namespace GodotEnhancedInput;
 
@@ -159,6 +160,10 @@ internal sealed class ActionState
     internal ulong ResolvedTick;
     internal ulong StepId;
     internal bool HadBindings;
+
+    // Every binding of the action was hidden (blocked, consumed, paused, the action disabled), so its own trigger
+    // memories were reset: when it is evaluated again they start as a resumed binding's do (InputPlayer.PrimeResumed).
+    internal bool TriggersHidden;
     internal double EvalTime;            // seconds into the current tick of the last evaluation
     internal ulong EvalTick;
     internal ActionEvents FrameDispatched;
@@ -249,6 +254,9 @@ internal sealed class ActionState
 
     // The activation (TriggerCount) last used by TryConsumeBufferedTrigger.
     internal ulong ConsumedActivation;
+
+    // The player tick the action last became triggered on (a one-shot of this frame stays triggered to its end).
+    internal ulong TriggeredTick;
     internal bool ToggleOn;
     internal bool TogglePressed;
     internal Vector4 ToggleValue;
@@ -305,8 +313,8 @@ internal sealed class ActionState
     }
 
     /// <summary>
-    /// Why the action's input was taken away in the latest evaluation step (a context removed, a device lost, a mode
-    /// change…), or null when it was not. A value that drops to nothing with a cut is not a release.
+    /// Why the action's input was taken away in the latest evaluation step (a context removed, a device lost, a control
+    /// scheme change…), or null when it was not. A value that drops to nothing with a cut is not a release.
     /// </summary>
     public InputEndReason? InputCut { get; private set; }
 
@@ -410,6 +418,7 @@ internal sealed class ActionState
         _facts.NumericValue = _rawRaw = _inputRaw = Vector4.Zero;
         ConsumedActivation = TriggerCount;   // nothing from before the reset can be consumed
         Injected = false;
+        TriggersHidden = false;
         ResetMemories();
     }
 
@@ -421,7 +430,7 @@ internal sealed class ActionState
     }
 
     /// <inheritdoc/>
-    public override string ToString() => $"{Action}: {Phase} {Value} [{Events}] {ElapsedSeconds:0.###}s/{TriggeredSeconds:0.###}s";
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{Action}: {Phase} {Value} [{Events}] {ElapsedSeconds:0.###}s/{TriggeredSeconds:0.###}s");
 }
 
 /// <summary>
@@ -453,7 +462,7 @@ public readonly struct InputSample
     public double Timestamp { get; }
 
     /// <inheritdoc/>
-    public override string ToString() => IsValid ? $"{Value}{(IsTracked ? " (tracked)" : "")} @ {Timestamp:0.###}s" : "no reading";
+    public override string ToString() => IsValid ? string.Create(CultureInfo.InvariantCulture, $"{Value}{(IsTracked ? " (tracked)" : "")} @ {Timestamp:0.###}s") : "no reading";
 }
 
 /// <summary>

@@ -104,7 +104,8 @@ internal static class ScriptReads
     /// </summary>
     public static InputEndReason? EndReason(Variant value, string method)
     {
-        if (value.VariantType == Variant.Type.Int && (InputEndReason)value.AsInt32() is var numbered && Enum.IsDefined(numbered)) return numbered;
+        if (value.VariantType == Variant.Type.Int && value.AsInt64() is >= int.MinValue and <= int.MaxValue
+            && (InputEndReason)value.AsInt32() is var numbered && Enum.IsDefined(numbered)) return numbered;
         if (value.VariantType is Variant.Type.String or Variant.Type.StringName)
             foreach (var defined in Enum.GetValues<InputEndReason>())
                 if (string.Equals(defined.ToString(), value.AsString(), StringComparison.OrdinalIgnoreCase)) return defined;
@@ -112,12 +113,17 @@ internal static class ScriptReads
         return null;
     }
 
-    /// <summary>Event flags from GDScript: an int of <see cref="ActionEvents"/>, or a name ("triggered") or an array of names.</summary>
+    /// <summary>
+    /// Event flags from GDScript: an int of <see cref="ActionEvents"/>, or a name ("triggered") or an array of names. Null
+    /// for an int with a bit that is no event (a 64-bit int is never cut to its low bits).
+    /// </summary>
     public static ActionEvents? Events(Variant events)
     {
         switch (events.VariantType)
         {
-            case Variant.Type.Int: return (ActionEvents)events.AsInt32();
+            case Variant.Type.Int:
+                long flags = events.AsInt64();
+                return (flags & ~(long)ActionEvents.All) == 0 ? (ActionEvents)flags : null;
             case Variant.Type.String:
             case Variant.Type.StringName: return Event(events.AsString());
             case Variant.Type.Array:

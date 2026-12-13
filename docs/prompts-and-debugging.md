@@ -55,7 +55,7 @@ changes the tick saw:
 | Change | Examples |
 |---|---|
 | Active contexts | pushing or releasing a context (a menu, a vehicle), `SwitchContext`, a configuration's startup contexts |
-| Their bindings | a rebind, a reset, loading a profile, a layout, a mode (binding groups), an edit to an active context, `RefreshBindings` |
+| Their bindings | a rebind, a reset, loading a profile, a layout, a control scheme (binding groups), an edit to an active context, `RefreshBindings` |
 | Chords | a `ConditionTrigger` or `TriggerGroup` turned on or off (`Enabled`), its condition, mode or group role, a group's trigger list replaced, the action an `ActionTriggeredCondition` or `ActionHeldCondition` requires. These resources can be shared, so every user is signaled |
 | The device in use | the user switching between keyboard and mouse, a joypad, touch, or another pad (`InputDeviceChanged`, `DeviceSwitched`) |
 | How it is drawn | `JoypadStyleOverride`, `IconSet`, loading a configuration (its `PromptIcons`) |
@@ -176,8 +176,8 @@ For a concrete glyph lookup, `InputGlyphs.GetGlyphPaths` with the bottom face bu
   sign. `GetFlairs()` lists the ones that ship (`flairs/flair_…`); `RenderStrip(…, flair: path)` draws one over
   the last glyph (in the dark tone its grey parts invert and its colours stay; it is never tinted), and
   `ActionBinding.PromptFlair` gives a binding one, which `RenderStrip(binding, …)` draws.
-- `GetFamilies()`, `GetGlyphsIn(family)`, `FamilyOf(style)`, `PathOf(name)`, `NameOf(path)` and
-  `GlyphExists(path)` browse the pack; `LoadGlyph(path)` loads the imported texture.
+- `GetFamilies()`, `GetGlyphsIn(family)`, `FamilyOf(style)` and `GlyphExists(path)` browse the pack (a glyph
+  named `family/name` is the file `InputGlyphs.Folder + "/family/name.svg"`); `LoadGlyph(path)` loads the imported texture.
 - `RenderStrip(paths, height, tone, tint)` draws several side by side, as they are (`GlyphTone.Light`), with
   their grey parts inverted for light backgrounds (`Dark`: coloured artwork keeps its colours) or multiplied by
   a colour (`Tinted`). An SVG is drawn straight from its file where the file is there (the editor), else from
