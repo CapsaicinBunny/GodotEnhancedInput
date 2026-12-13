@@ -178,12 +178,12 @@ public static class InputControlCatalog
     private static readonly (string Top, ControllerFamilies Set, JoypadStyle Style, string Older, string Back, string Start, bool Touchpad,
         (JoyButton Button, string Name)[] Extras)[] ControllerSections =
     {
-        ("Gamepad/Xbox", ControllerBrands.Xbox, JoypadStyle.Xbox, "xbox series x s one 360 elite", "View / Back", "Menu / Start", false,
+        ("Gamepad/Xbox", ControllerSets.Xbox, JoypadStyle.Xbox, "xbox series x s one 360 elite", "View / Back", "Menu / Start", false,
             new[] { (JoyButton.Misc1, "Share (Series X|S)"), (JoyButton.Paddle1, "P1 (Elite)"), (JoyButton.Paddle3, "P2 (Elite)"),
                 (JoyButton.Paddle2, "P3 (Elite)"), (JoyButton.Paddle4, "P4 (Elite)") }),
-        ("Gamepad/PlayStation", ControllerBrands.PlayStation, JoypadStyle.PlayStation, "dualsense dualshock ps5 ps4 ps3 edge sony", "Create / Share", "Options", true,
+        ("Gamepad/PlayStation", ControllerSets.PlayStation, JoypadStyle.PlayStation, "dualsense dualshock ps5 ps4 ps3 edge sony", "Create / Share", "Options", true,
             new[] { (JoyButton.Misc1, "Mute"), (JoyButton.Paddle1, "Right Back Button (Edge)"), (JoyButton.Paddle2, "Left Back Button (Edge)") }),
-        ("Gamepad/Nintendo Switch", ControllerBrands.Nintendo, JoypadStyle.Nintendo, "switch 2 pro joy-con joycon nintendo", null, null, false,
+        ("Gamepad/Nintendo Switch", ControllerSets.Nintendo, JoypadStyle.Nintendo, "switch 2 pro joy-con joycon nintendo", null, null, false,
             new[] { (JoyButton.Misc1, "Capture"), (JoyButton.Misc2, "C (Switch 2)"), (JoyButton.Paddle1, "GR (Switch 2 Pro)"), (JoyButton.Paddle2, "GL (Switch 2 Pro)") }),
         ("Gamepad/Steam Deck", ControllerFamilies.SteamDeck, JoypadStyle.SteamDeck, "steam deck valve handheld", null, null, false,
             new[] { (JoyButton.Misc1, "Quick Access"), (JoyButton.Paddle2, "L4"), (JoyButton.Paddle4, "L5"), (JoyButton.Paddle1, "R4"), (JoyButton.Paddle3, "R5") }),

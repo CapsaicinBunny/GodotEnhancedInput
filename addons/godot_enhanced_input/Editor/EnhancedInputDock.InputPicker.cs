@@ -443,7 +443,7 @@ public partial class EnhancedInputDock
             if (controllers.Value != binding.Controllers)
                 undo.SetProperty(binding, ActionBinding.PropertyName.Controllers, (int)controllers.Value, (int)binding.Controllers);
         }, this, MethodName.SaveContext, _selectedPath);
-        SetStatus($"{binding.Action?.Name ?? "binding"}  ←  {InputSourcePath.Format(source)}  ·  {ControllerBrands.Describe(binding.Controllers)}");
+        SetStatus($"{binding.Action?.Name ?? "binding"}  ←  {InputSourcePath.Format(source)}  ·  {ControllerSets.Describe(binding.Controllers)}");
     }
 
     private void OnPickerHidden()
@@ -642,7 +642,7 @@ public partial class EnhancedInputDock
         string status = $"{binding.Action?.Name ?? "binding"}  ←  {InputSourcePath.Format(source)}";
         if (convert) status += "  ·  added Rotation Convert (Euler → quaternion)";
         if (dropped > 0) status += $"  ·  dropped {dropped} part{(dropped == 1 ? "" : "s")} the control type has no place for";
-        if (limit is { } set && set != ControllerFamilies.None) status += $"  ·  {ControllerBrands.Describe(set)} only";
+        if (limit is { } set && set != ControllerFamilies.None) status += $"  ·  {ControllerSets.Describe(set)} only";
         SetStatus(status);
     }
 

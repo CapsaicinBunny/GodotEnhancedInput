@@ -139,10 +139,10 @@ public class InputControlCatalogTests
 
         InputControlEntry In(string group, string path) => entries.Single(e => e.Group == group && e.Path == path);
         In("Gamepad/Xbox", "pad:a").Label.Should().Be("A");
-        In("Gamepad/Xbox", "pad:a").Controllers.Should().Be(ControllerBrands.Xbox, "every Xbox pad");
+        In("Gamepad/Xbox", "pad:a").Controllers.Should().Be(ControllerSets.Xbox, "every Xbox pad");
         In("Gamepad/Xbox", "pad:paddle1").Label.Should().Be("P1 (Elite)");
         In("Gamepad/PlayStation", "pad:a").Label.Should().Be("Cross");
-        In("Gamepad/PlayStation", "pad:a").Controllers.Should().Be(ControllerBrands.PlayStation, "the DualShock 4 and 3 too");
+        In("Gamepad/PlayStation", "pad:a").Controllers.Should().Be(ControllerSets.PlayStation, "the DualShock 4 and 3 too");
         In("Gamepad/PlayStation", "pad:back").Label.Should().Be("Create / Share");
         In("Gamepad/Nintendo Switch", "pad:a").Label.Should().Be("B", "the bottom face button is B on a Nintendo pad");
         In("Gamepad/Nintendo Switch", "pad:misc2").Label.Should().Be("C (Switch 2)");

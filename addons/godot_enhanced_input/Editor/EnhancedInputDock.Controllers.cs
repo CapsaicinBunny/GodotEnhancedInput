@@ -37,8 +37,8 @@ public partial class EnhancedInputDock
         var set = binding?.Controllers ?? ControllerFamilies.None;
         _limitRow.Visible = set != ControllerFamilies.None;
         if (set == ControllerFamilies.None) return;
-        _limitText.Text = $"{ControllerBrands.Describe(set)} controllers only";
-        _limitText.TooltipText = $"This mapping reads only {ControllerBrands.Describe(set)} pads, and its prompts show only for them: another make's "
+        _limitText.Text = $"{ControllerSets.Describe(set)} controllers only";
+        _limitText.TooltipText = $"This mapping reads only {ControllerSets.Describe(set)} pads, and its prompts show only for them: another make's "
                                  + "mapping can put a different action on the same button. Set by choosing the input under that make in the input list.";
     }
 
@@ -55,7 +55,7 @@ public partial class EnhancedInputDock
     {
         var preview = GlyphStyle();
         if (preview == null) return null;
-        return ControllerBrands.StyleOf(binding?.Controllers ?? ControllerFamilies.None) ?? preview;
+        return ControllerSets.StyleOf(binding?.Controllers ?? ControllerFamilies.None) ?? preview;
     }
 
     /// <summary>The mapping tree's tag for a mapping limited to some controllers ("PlayStation"), or null.</summary>
@@ -63,7 +63,7 @@ public partial class EnhancedInputDock
     {
         var set = binding?.Controllers ?? ControllerFamilies.None;
         if (set == ControllerFamilies.None) return null;
-        string text = ControllerBrands.Describe(set);
+        string text = ControllerSets.Describe(set);
         if (text.Length <= 24) return text;
         var names = text.Split(", ");
         return $"{names[0]} +{names.Length - 1}";   // "Xbox +3": the full list is in the inspector
@@ -77,8 +77,8 @@ public partial class EnhancedInputDock
     {
         if (binding == null || binding.Controllers == ControllerFamilies.None || @event is not (InputEventJoypadButton or InputEventJoypadMotion)) return string.Empty;
         var family = ControllerDetection.Detect(@event.Device);
-        if (ControllerBrands.Allows(binding.Controllers, family)) return string.Empty;
-        return $"  ·  pressed on a {ControllerDetection.DisplayName(family)}: taken by position for {ControllerBrands.Describe(binding.Controllers)}";
+        if (ControllerSets.Allows(binding.Controllers, family)) return string.Empty;
+        return $"  ·  pressed on a {ControllerDetection.DisplayName(family)}: taken by position for {ControllerSets.Describe(binding.Controllers)}";
     }
 }
 #endif

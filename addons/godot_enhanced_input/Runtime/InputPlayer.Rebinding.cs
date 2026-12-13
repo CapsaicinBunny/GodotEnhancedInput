@@ -737,7 +737,7 @@ internal partial class InputPlayer
         if (!allowedDevice) return false;
         // A slot for some controllers only: another kind of pad's input is not for it.
         if (_captureControllers != ControllerFamilies.None && @event is InputEventJoypadButton or InputEventJoypadMotion
-            && !ControllerBrands.Allows(_captureControllers, PadFamily(@event.Device)))
+            && !ControllerSets.Allows(_captureControllers, PadFamily(@event.Device)))
             return false;
 
         // Inputs held when the capture started (the key that opened the menu, a stick resting off-centre)

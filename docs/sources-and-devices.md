@@ -219,14 +219,17 @@ A `pad:` input reads any pad: `pad:a` is the bottom face button of an Xbox pad, 
 alike. To give each make its own mapping (an Xbox profile and a PlayStation profile that put different
 actions on the same button), limit the mapping with `ActionBinding.Controllers`:
 
-Set both bindings' source to `pad:a`. Set Jump's controller filter to PlayStation and Dodge's to Xbox. The filters correspond to `ControllerBrands.PlayStation` and `ControllerBrands.Xbox` in C#.
+Set both bindings' source to `pad:a`. Set Jump's controller filter to PlayStation and Dodge's to Xbox. The filters correspond to `ControllerSets.PlayStation` and `ControllerSets.Xbox` in C#.
 
 - `ControllerFamilies` is a set of `ControllerFamily` values, one flag per recognised controller with the same
   name (`PlayStation5`, `PlayStation4`, `XboxSeries`, `SwitchPro`, `JoyConLeft`, `SteamDeck`…), `SteamVirtual` for
   Steam Input's virtual pad and `Generic` for the rest; `None` (the default) is any controller.
-  `ControllerBrands.Xbox`, `PlayStation`, `Nintendo` and `Steam` are every controller of one brand (Xbox includes
-  the Steam Input pad, which presents itself as one).
-- XR controllers have flags too: `MetaTouch`, `ValveIndex`, `ViveController`, `MixedReality` (`ControllerBrands.XR`).
+  `ControllerFamily` is one pad and `ControllerFamilies` a set of them: the names match but the numbers do not, so
+  never cast one to the other (test a pad against a set with `ControllerSets.Allows(set, family)`). The flag numbers
+  are what saved resources store, and they do not change.
+  `ControllerSets.Xbox`, `PlayStation`, `Nintendo` and `Steam` are predefined sets for filters and prompts (Xbox
+  includes the Steam Input pad, which presents itself as one).
+- XR controllers have flags too: `MetaTouch`, `ValveIndex`, `ViveController`, `MixedReality` (`ControllerSets.XR`).
   The XR backend tells them by their OpenXR interaction profile (`ControllerDetection.FromXRProfile`, kept up to date
   when the runtime switches controllers), so an `@xr:` mapping limited to a Valve Index reads only Index
   controllers, lists its prompt while an Index is in use, and draws the Index glyphs (`InputGlyphs.GetGlyphNames`

@@ -23,7 +23,7 @@
     typeof(GodotEnhancedInput.ContextCondition), typeof(GodotEnhancedInput.ContextConflict), typeof(GodotEnhancedInput.ContextHandle),
     typeof(GodotEnhancedInput.ContextLayoutOverride), typeof(GodotEnhancedInput.ContextOptions), typeof(GodotEnhancedInput.ControlSchemeCondition),
     typeof(GodotEnhancedInput.ControllerDetection), typeof(GodotEnhancedInput.ControllerFamily), typeof(GodotEnhancedInput.ControllerFeatures),
-    typeof(GodotEnhancedInput.ControllerBrands), typeof(GodotEnhancedInput.ControllerFamilies), typeof(GodotEnhancedInput.CooldownTrigger),
+    typeof(GodotEnhancedInput.ControllerSets), typeof(GodotEnhancedInput.ControllerFamilies), typeof(GodotEnhancedInput.CooldownTrigger),
     typeof(GodotEnhancedInput.CrossingDirection), typeof(GodotEnhancedInput.CurveModifier), typeof(GodotEnhancedInput.CurveShape),
     typeof(GodotEnhancedInput.DeadzoneModifier), typeof(GodotEnhancedInput.DeadzoneShape),
     typeof(GodotEnhancedInput.DeviceCondition), typeof(GodotEnhancedInput.DeviceFilter),

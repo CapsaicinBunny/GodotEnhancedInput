@@ -645,7 +645,7 @@ internal partial class InputPlayer : IChannelMask
         {
             var limited = _limitedConsumption[i];
             if (limited.Rank >= entry.Rank || (limited.Key != key && limited.Key != wildcard)) continue;
-            if (ControllerBrands.Allows(limited.Controllers, ControllerFamilyOf(key))) return limited.Rank;
+            if (ControllerSets.Allows(limited.Controllers, ControllerFamilyOf(key))) return limited.Rank;
         }
         return -1;
     }
@@ -730,8 +730,8 @@ internal partial class InputPlayer : IChannelMask
     private bool OtherController(in SourceKey key)
     {
         if (_readControllers == ControllerFamilies.None || key.Device < 0) return false;
-        if (key.IsJoypad) return !ControllerBrands.Allows(_readControllers, PadFamily(key.Device));
-        if (IsXRKey(key)) return !ControllerBrands.Allows(_readControllers, XRFamily(key.Device));
+        if (key.IsJoypad) return !ControllerSets.Allows(_readControllers, PadFamily(key.Device));
+        if (IsXRKey(key)) return !ControllerSets.Allows(_readControllers, XRFamily(key.Device));
         return false;
     }
 

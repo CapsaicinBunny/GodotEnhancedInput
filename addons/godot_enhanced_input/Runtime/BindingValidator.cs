@@ -156,7 +156,7 @@ public static class BindingValidator
 
             // A limit to some controllers only acts on pad input.
             if (binding.Controllers != ControllerFamilies.None && binding.Source != null && binding.Source.Kind != SourceKind.None && !ReadsPad(binding.Source))
-                Add(IssueSeverity.Info, IssueRules.ControllersWithoutPad, $"{Describe(binding.Source)} reads no pad or XR controller: limiting it to {ControllerBrands.Describe(binding.Controllers)} changes nothing.");
+                Add(IssueSeverity.Info, IssueRules.ControllersWithoutPad, $"{Describe(binding.Source)} reads no pad or XR controller: limiting it to {ControllerSets.Describe(binding.Controllers)} changes nothing.");
 
             if (binding.IsRebindable)
             {
@@ -186,7 +186,7 @@ public static class BindingValidator
                 var other = bindings[j];
                 if (other?.Action == null || binding.Action == null || other.Source == null) continue;
                 // An Xbox mapping and a PlayStation mapping of one button never fire together.
-                if (!ControllerBrands.Overlap(binding.Controllers, other.Controllers)) continue;
+                if (!ControllerSets.Overlap(binding.Controllers, other.Controllers)) continue;
                 if (!InputSource.Overlaps(binding.Source, keys, other.Source, keysOf[j])) continue;
                 if (other.Action == binding.Action)
                 {

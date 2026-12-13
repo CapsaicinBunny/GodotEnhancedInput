@@ -318,18 +318,18 @@ internal partial class InputPlayer
         if (forced.HasValue) return HasStyle(set, forced.Value);
         // An XR controller in use: the mappings for it.
         if (CurrentDevice is { DeviceType: XRInputBackend.DeviceType } xr && xr.Family != ControllerFamily.Unknown)
-            return ControllerBrands.Allows(set, xr.Family);
+            return ControllerSets.Allows(set, xr.Family);
         int pad = LastJoypad >= 0 ? LastJoypad : JoypadDevices.Count > 0 ? JoypadDevices[0] : -1;
         var family = pad >= 0 ? PadFamily(pad) : ControllerFamily.Unknown;
-        if (family != ControllerFamily.Unknown) return ControllerBrands.Allows(set, family);
-        ownStyle = ControllerBrands.StyleOf(set);
+        if (family != ControllerFamily.Unknown) return ControllerSets.Allows(set, family);
+        ownStyle = ControllerSets.StyleOf(set);
         return true;
     }
 
     private static bool HasStyle(ControllerFamilies set, JoypadStyle style)
     {
-        foreach (var type in ControllerBrands.Each(set))
-            if (ControllerDetection.StyleOf(ControllerBrands.FamilyOf(type)) == style) return true;
+        foreach (var type in ControllerSets.Each(set))
+            if (ControllerDetection.StyleOf(ControllerSets.FamilyOf(type)) == style) return true;
         return false;
     }
 

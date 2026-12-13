@@ -590,7 +590,7 @@ public partial class EnhancedInputDock
         grid.AddChild(Key("Controllers", BindingOverrideFields.Controllers));
         var controllers = new MenuButton
         {
-            Text = resolved.Controllers == ControllerFamilies.None ? "Any controller" : ControllerBrands.Describe(resolved.Controllers),
+            Text = resolved.Controllers == ControllerFamilies.None ? "Any controller" : ControllerSets.Describe(resolved.Controllers),
             Flat = false, ClipText = true, SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = HorizontalAlignment.Left,
             TooltipText = $"The controllers {name} works on in {layout.Name} (any controller: not limited).",
         };
@@ -598,7 +598,7 @@ public partial class EnhancedInputDock
         popup.HideOnCheckableItemSelection = false;
         popup.AddRadioCheckItem("Any controller", 0);
         popup.SetItemChecked(0, resolved.Controllers == ControllerFamilies.None);
-        var families = ControllerBrands.Brands;
+        var families = ControllerSets.Sets;
         for (int f = 0; f < families.Count; f++)
         {
             popup.AddCheckItem(families[f].Name, f + 1);
@@ -1237,7 +1237,7 @@ public partial class EnhancedInputDock
         BindingOverrideFields.Enabled => binding.Enabled ? "on" : "off",
         BindingOverrideFields.Glyph => binding.PromptGlyph == null ? "automatic" : binding.PromptGlyph.ResourcePath.GetFile() is { Length: > 0 } file ? file : "a texture",
         BindingOverrideFields.Groups => binding.Groups is { Length: > 0 } groups ? string.Join(", ", groups) : "every mode",
-        BindingOverrideFields.Controllers => binding.Controllers == ControllerFamilies.None ? "any controller" : ControllerBrands.Describe(binding.Controllers),
+        BindingOverrideFields.Controllers => binding.Controllers == ControllerFamilies.None ? "any controller" : ControllerSets.Describe(binding.Controllers),
         BindingOverrideFields.RebindId => binding.IsRebindable ? binding.RebindId : "not rebindable",
         _ => string.Empty,
     };

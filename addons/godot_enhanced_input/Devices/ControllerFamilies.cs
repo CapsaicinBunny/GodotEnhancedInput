@@ -7,6 +7,12 @@ namespace GodotEnhancedInput;
 /// A set of <see cref="ControllerFamily"/> values: which pads a mapping works on (<see cref="ActionBinding.Controllers"/>).
 /// Each flag has the name of the <see cref="ControllerFamily"/> it stands for; <see cref="Generic"/> also covers
 /// <see cref="ControllerFamily.WebStandard"/> and pads not identified yet. None: any controller.
+/// <para>
+/// <see cref="ControllerFamily"/> is one pad (what a connected joypad is); this enum is a set of them (what a mapping
+/// accepts). The two share member names but not numbers (<c>ControllerFamily.PlayStation5</c> is 8,
+/// <c>ControllerFamilies.PlayStation5</c> is 64), so never cast one to the other: test a pad against a set with
+/// <see cref="ControllerSets.Allows"/>. The flag values are stored in saved resources and do not change.
+/// </para>
 /// </summary>
 [Flags]
 public enum ControllerFamilies
@@ -58,10 +64,12 @@ public enum ControllerFamilies
 }
 
 /// <summary>
-/// Every controller of one brand, as a <see cref="ControllerFamilies"/> set (Xbox, PlayStation, Nintendo, Steam, XR),
-/// and how a connected pad's <see cref="ControllerFamily"/> fits a set.
+/// The predefined <see cref="ControllerFamilies"/> sets that menus and filters offer (Xbox, PlayStation, Nintendo,
+/// Steam, XR), and how a connected pad's <see cref="ControllerFamily"/> fits a set. They are groupings for prompts and
+/// filters, not brands: <see cref="Xbox"/> includes Steam Input's virtual pad, and <see cref="XR"/> holds the XR
+/// controllers of several makers.
 /// </summary>
-public static class ControllerBrands
+public static class ControllerSets
 {
     /// <summary>Every Xbox controller, and Steam Input's virtual pad (which presents itself as one).</summary>
     public const ControllerFamilies Xbox = ControllerFamilies.Xbox360 | ControllerFamilies.XboxOne | ControllerFamilies.XboxSeries | ControllerFamilies.XboxElite | ControllerFamilies.SteamVirtual;
@@ -78,8 +86,8 @@ public static class ControllerBrands
     /// <summary>Every XR controller the plugin recognises (from the OpenXR interaction profile).</summary>
     public const ControllerFamilies XR = ControllerFamilies.ViveController | ControllerFamilies.ValveIndex | ControllerFamilies.MetaTouch | ControllerFamilies.MixedReality;
 
-    /// <summary>The families, in the order menus list them, with their types in order.</summary>
-    internal static IReadOnlyList<(string Name, ControllerFamilies Set, ControllerFamilies[] Types)> Brands { get; } = new[]
+    /// <summary>The sets, in the order menus list them, with their types in order.</summary>
+    internal static IReadOnlyList<(string Name, ControllerFamilies Set, ControllerFamilies[] Types)> Sets { get; } = new[]
     {
         ("Xbox", Xbox, new[] { ControllerFamilies.XboxSeries, ControllerFamilies.XboxElite, ControllerFamilies.XboxOne, ControllerFamilies.Xbox360, ControllerFamilies.SteamVirtual }),
         ("PlayStation", PlayStation, new[] { ControllerFamilies.PlayStation5, ControllerFamilies.PlayStation5Edge, ControllerFamilies.PlayStation4, ControllerFamilies.PlayStation3 }),
@@ -103,7 +111,7 @@ public static class ControllerBrands
     /// <summary>The types in a set, one by one, in menu order.</summary>
     internal static IEnumerable<ControllerFamilies> Each(ControllerFamilies set)
     {
-        foreach (var (_, _, types) in Brands)
+        foreach (var (_, _, types) in Sets)
             foreach (var type in types)
                 if ((set & type) != 0) yield return type;
         if ((set & ControllerFamilies.Generic) != 0) yield return ControllerFamilies.Generic;
@@ -145,7 +153,7 @@ public static class ControllerBrands
         if (set == ControllerFamilies.None) return "Any controller";
         var names = new List<string>();
         var left = set;
-        foreach (var (name, family, _) in Brands)
+        foreach (var (name, family, _) in Sets)
             if ((set & family) == family)
             {
                 names.Add(name);
@@ -159,10 +167,10 @@ public static class ControllerBrands
     /// The family a set lies within ("PlayStation" for DualSense and DualShock 4), or null when it spans several or holds
     /// other pads. Its glyphs and prompt style fit every pad of the set.
     /// </summary>
-    internal static string BrandNameOf(ControllerFamilies set)
+    internal static string SetNameOf(ControllerFamilies set)
     {
         if (set == ControllerFamilies.None) return null;
-        foreach (var (name, family, _) in Brands)
+        foreach (var (name, family, _) in Sets)
             if ((set & ~family) == 0) return name;
         return null;
     }
@@ -181,9 +189,9 @@ public static class ControllerBrands
     }
 
     /// <summary>The family set a type belongs to (the type itself for <see cref="ControllerFamilies.Generic"/>).</summary>
-    internal static ControllerFamilies BrandSetOf(ControllerFamilies type)
+    internal static ControllerFamilies SetOf(ControllerFamilies type)
     {
-        foreach (var (_, family, _) in Brands)
+        foreach (var (_, family, _) in Sets)
             if ((family & type) != 0) return family;
         return type;
     }

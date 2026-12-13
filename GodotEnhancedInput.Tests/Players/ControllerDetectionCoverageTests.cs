@@ -272,18 +272,18 @@ public class ControllerDetectionCoverageTests
     {
         foreach (var family in AllFamilies)
         {
-            var type = ControllerBrands.TypeOf(family);
+            var type = ControllerSets.TypeOf(family);
             if (family is ControllerFamily.Unknown or ControllerFamily.Generic or ControllerFamily.WebStandard)
             {
                 type.Should().Be(ControllerFamilies.Generic, family.ToString());
                 continue;
             }
             System.Numerics.BitOperations.PopCount((uint)type).Should().Be(1, $"{family} is one type");
-            ControllerBrands.FamilyOf(type).Should().Be(family);
+            ControllerSets.FamilyOf(type).Should().Be(family);
         }
-        ControllerBrands.FamilyOf(ControllerFamilies.Generic).Should().Be(ControllerFamily.Generic);
-        ControllerBrands.FamilyOf(ControllerFamilies.None).Should().Be(ControllerFamily.Generic);
-        ControllerBrands.FamilyOf(ControllerFamilies.PlayStation5 | ControllerFamilies.PlayStation4).Should().Be(ControllerFamily.Generic, "a set is not one type");
+        ControllerSets.FamilyOf(ControllerFamilies.Generic).Should().Be(ControllerFamily.Generic);
+        ControllerSets.FamilyOf(ControllerFamilies.None).Should().Be(ControllerFamily.Generic);
+        ControllerSets.FamilyOf(ControllerFamilies.PlayStation5 | ControllerFamilies.PlayStation4).Should().Be(ControllerFamily.Generic, "a set is not one type");
     }
 
     [Fact]
@@ -291,89 +291,89 @@ public class ControllerDetectionCoverageTests
     {
         var all = System.Enum.GetValues<ControllerFamilies>().Where(t => t is not (ControllerFamilies.None or ControllerFamilies.Generic)).ToArray();
         foreach (var type in all)
-            ControllerBrands.Brands.Count(f => (f.Set & type) != 0).Should().Be(1, $"{type} is in one family");
-        foreach (var (name, set, types) in ControllerBrands.Brands)
+            ControllerSets.Sets.Count(f => (f.Set & type) != 0).Should().Be(1, $"{type} is in one family");
+        foreach (var (name, set, types) in ControllerSets.Sets)
             types.Aggregate(ControllerFamilies.None, (a, t) => a | t).Should().Be(set, name);
-        ControllerBrands.Brands.Select(f => f.Name).Should().Equal("Xbox", "PlayStation", "Nintendo", "Steam", "XR");
-        ControllerBrands.Xbox.Should().HaveFlag(ControllerFamilies.SteamVirtual, "Steam Input presents itself as an Xbox pad");
+        ControllerSets.Sets.Select(f => f.Name).Should().Equal("Xbox", "PlayStation", "Nintendo", "Steam", "XR");
+        ControllerSets.Xbox.Should().HaveFlag(ControllerFamilies.SteamVirtual, "Steam Input presents itself as an Xbox pad");
     }
 
     [Fact]
     public void AllowsAndOverlap_TreatAnEmptySetAsEveryController()
     {
-        ControllerBrands.Allows(ControllerFamilies.None, ControllerFamily.Unknown).Should().BeTrue();
-        ControllerBrands.Allows(ControllerBrands.PlayStation, ControllerFamily.PlayStation5Edge).Should().BeTrue();
-        ControllerBrands.Allows(ControllerBrands.PlayStation, ControllerFamily.XboxSeries).Should().BeFalse();
-        ControllerBrands.Allows(ControllerBrands.PlayStation, ControllerFamily.Unknown).Should().BeFalse("an unidentified pad is another pad");
-        ControllerBrands.Allows(ControllerFamilies.Generic, ControllerFamily.Unknown).Should().BeTrue();
-        ControllerBrands.Allows(ControllerFamilies.Generic, ControllerFamily.WebStandard).Should().BeTrue();
-        ControllerBrands.Allows(ControllerBrands.Xbox, ControllerFamily.SteamVirtual).Should().BeTrue();
+        ControllerSets.Allows(ControllerFamilies.None, ControllerFamily.Unknown).Should().BeTrue();
+        ControllerSets.Allows(ControllerSets.PlayStation, ControllerFamily.PlayStation5Edge).Should().BeTrue();
+        ControllerSets.Allows(ControllerSets.PlayStation, ControllerFamily.XboxSeries).Should().BeFalse();
+        ControllerSets.Allows(ControllerSets.PlayStation, ControllerFamily.Unknown).Should().BeFalse("an unidentified pad is another pad");
+        ControllerSets.Allows(ControllerFamilies.Generic, ControllerFamily.Unknown).Should().BeTrue();
+        ControllerSets.Allows(ControllerFamilies.Generic, ControllerFamily.WebStandard).Should().BeTrue();
+        ControllerSets.Allows(ControllerSets.Xbox, ControllerFamily.SteamVirtual).Should().BeTrue();
 
-        ControllerBrands.Overlap(ControllerFamilies.None, ControllerFamilies.PlayStation5).Should().BeTrue();
-        ControllerBrands.Overlap(ControllerFamilies.PlayStation5, ControllerFamilies.None).Should().BeTrue();
-        ControllerBrands.Overlap(ControllerFamilies.PlayStation5, ControllerBrands.PlayStation).Should().BeTrue();
-        ControllerBrands.Overlap(ControllerFamilies.PlayStation5, ControllerBrands.Xbox).Should().BeFalse();
+        ControllerSets.Overlap(ControllerFamilies.None, ControllerFamilies.PlayStation5).Should().BeTrue();
+        ControllerSets.Overlap(ControllerFamilies.PlayStation5, ControllerFamilies.None).Should().BeTrue();
+        ControllerSets.Overlap(ControllerFamilies.PlayStation5, ControllerSets.PlayStation).Should().BeTrue();
+        ControllerSets.Overlap(ControllerFamilies.PlayStation5, ControllerSets.Xbox).Should().BeFalse();
     }
 
     [Fact]
     public void Each_ListsTypesInMenuOrder_WithOtherPadsLast()
     {
-        ControllerBrands.Each(ControllerFamilies.None).Should().BeEmpty();
-        ControllerBrands.Each(ControllerFamilies.Generic | ControllerFamilies.PlayStation3 | ControllerFamilies.XboxOne | ControllerFamilies.PlayStation5)
+        ControllerSets.Each(ControllerFamilies.None).Should().BeEmpty();
+        ControllerSets.Each(ControllerFamilies.Generic | ControllerFamilies.PlayStation3 | ControllerFamilies.XboxOne | ControllerFamilies.PlayStation5)
             .Should().Equal(ControllerFamilies.XboxOne, ControllerFamilies.PlayStation5, ControllerFamilies.PlayStation3, ControllerFamilies.Generic);
-        ControllerBrands.Each(ControllerBrands.XR).Should().Equal(
+        ControllerSets.Each(ControllerSets.XR).Should().Equal(
             ControllerFamilies.MetaTouch, ControllerFamilies.ValveIndex, ControllerFamilies.ViveController, ControllerFamilies.MixedReality);
     }
 
     [Fact]
     public void Describe_NamesWholeFamiliesThenTheRest()
     {
-        ControllerBrands.Describe(ControllerFamilies.None).Should().Be("Any controller");
-        ControllerBrands.Describe(ControllerBrands.PlayStation).Should().Be("PlayStation");
-        ControllerBrands.Describe(ControllerBrands.Xbox | ControllerBrands.PlayStation).Should().Be("Xbox, PlayStation");
-        ControllerBrands.Describe(ControllerBrands.Steam | ControllerFamilies.PlayStation5 | ControllerFamilies.Generic).Should().Be("Steam, DualSense, Other pads");
-        ControllerBrands.Describe(ControllerFamilies.PlayStation5 | ControllerFamilies.PlayStation4).Should().Be("DualSense, DualShock 4");
-        ControllerBrands.Describe(ControllerFamilies.Generic).Should().Be("Other pads");
+        ControllerSets.Describe(ControllerFamilies.None).Should().Be("Any controller");
+        ControllerSets.Describe(ControllerSets.PlayStation).Should().Be("PlayStation");
+        ControllerSets.Describe(ControllerSets.Xbox | ControllerSets.PlayStation).Should().Be("Xbox, PlayStation");
+        ControllerSets.Describe(ControllerSets.Steam | ControllerFamilies.PlayStation5 | ControllerFamilies.Generic).Should().Be("Steam, DualSense, Other pads");
+        ControllerSets.Describe(ControllerFamilies.PlayStation5 | ControllerFamilies.PlayStation4).Should().Be("DualSense, DualShock 4");
+        ControllerSets.Describe(ControllerFamilies.Generic).Should().Be("Other pads");
     }
 
     [Fact]
     public void NameOf_EveryType_IsItsOwn()
     {
         var types = System.Enum.GetValues<ControllerFamilies>().Where(t => t != ControllerFamilies.None).ToArray();
-        var names = types.Select(ControllerBrands.NameOf).ToArray();
+        var names = types.Select(ControllerSets.NameOf).ToArray();
         names.Should().OnlyHaveUniqueItems();
         names.Should().NotContain(types.Select(t => t.ToString()).Where(n => n != "DualSense"),
             "every type has a name for people, not its enum name");
-        ControllerBrands.NameOf(ControllerFamilies.XboxSeries).Should().Be("Xbox Series X|S");
-        ControllerBrands.NameOf(ControllerFamilies.None).Should().Be("None", "not one type: the enum's text");
+        ControllerSets.NameOf(ControllerFamilies.XboxSeries).Should().Be("Xbox Series X|S");
+        ControllerSets.NameOf(ControllerFamilies.None).Should().Be("None", "not one type: the enum's text");
     }
 
     [Fact]
     public void FamilyNameOfAndStyleOf_OnlyForASetWithinOneFamily()
     {
-        ControllerBrands.BrandNameOf(ControllerFamilies.None).Should().BeNull();
-        ControllerBrands.BrandNameOf(ControllerFamilies.PlayStation5 | ControllerFamilies.PlayStation4).Should().Be("PlayStation");
-        ControllerBrands.BrandNameOf(ControllerFamilies.SteamVirtual).Should().Be("Xbox");
-        ControllerBrands.BrandNameOf(ControllerFamilies.PlayStation5 | ControllerFamilies.XboxOne).Should().BeNull();
-        ControllerBrands.BrandNameOf(ControllerFamilies.PlayStation5 | ControllerFamilies.Generic).Should().BeNull();
-        ControllerBrands.BrandNameOf(ControllerFamilies.Generic).Should().BeNull();
+        ControllerSets.SetNameOf(ControllerFamilies.None).Should().BeNull();
+        ControllerSets.SetNameOf(ControllerFamilies.PlayStation5 | ControllerFamilies.PlayStation4).Should().Be("PlayStation");
+        ControllerSets.SetNameOf(ControllerFamilies.SteamVirtual).Should().Be("Xbox");
+        ControllerSets.SetNameOf(ControllerFamilies.PlayStation5 | ControllerFamilies.XboxOne).Should().BeNull();
+        ControllerSets.SetNameOf(ControllerFamilies.PlayStation5 | ControllerFamilies.Generic).Should().BeNull();
+        ControllerSets.SetNameOf(ControllerFamilies.Generic).Should().BeNull();
 
-        ControllerBrands.StyleOf(ControllerFamilies.None).Should().BeNull();
-        ControllerBrands.StyleOf(ControllerFamilies.PlayStation5 | ControllerFamilies.PlayStation3).Should().Be(JoypadStyle.PlayStation);
-        ControllerBrands.StyleOf(ControllerFamilies.XboxElite | ControllerFamilies.SteamVirtual | ControllerFamilies.SteamController)
+        ControllerSets.StyleOf(ControllerFamilies.None).Should().BeNull();
+        ControllerSets.StyleOf(ControllerFamilies.PlayStation5 | ControllerFamilies.PlayStation3).Should().Be(JoypadStyle.PlayStation);
+        ControllerSets.StyleOf(ControllerFamilies.XboxElite | ControllerFamilies.SteamVirtual | ControllerFamilies.SteamController)
             .Should().Be(JoypadStyle.Xbox, "the Steam Controller and Steam Input are drawn as Xbox pads");
-        ControllerBrands.StyleOf(ControllerBrands.Steam).Should().BeNull("the Deck has its own style, the Steam Controller the Xbox one");
-        ControllerBrands.StyleOf(ControllerFamilies.Generic).Should().Be(JoypadStyle.Generic);
-        ControllerBrands.StyleOf(ControllerFamilies.SwitchPro | ControllerFamilies.PlayStation5).Should().BeNull();
+        ControllerSets.StyleOf(ControllerSets.Steam).Should().BeNull("the Deck has its own style, the Steam Controller the Xbox one");
+        ControllerSets.StyleOf(ControllerFamilies.Generic).Should().Be(JoypadStyle.Generic);
+        ControllerSets.StyleOf(ControllerFamilies.SwitchPro | ControllerFamilies.PlayStation5).Should().BeNull();
     }
 
     [Fact]
     public void FamilySetOf_GivesTheWholeFamilyOfAType()
     {
-        ControllerBrands.BrandSetOf(ControllerFamilies.PlayStation3).Should().Be(ControllerBrands.PlayStation);
-        ControllerBrands.BrandSetOf(ControllerFamilies.SteamVirtual).Should().Be(ControllerBrands.Xbox);
-        ControllerBrands.BrandSetOf(ControllerFamilies.ValveIndex).Should().Be(ControllerBrands.XR);
-        ControllerBrands.BrandSetOf(ControllerFamilies.Generic).Should().Be(ControllerFamilies.Generic);
-        ControllerBrands.BrandSetOf(ControllerFamilies.None).Should().Be(ControllerFamilies.None);
+        ControllerSets.SetOf(ControllerFamilies.PlayStation3).Should().Be(ControllerSets.PlayStation);
+        ControllerSets.SetOf(ControllerFamilies.SteamVirtual).Should().Be(ControllerSets.Xbox);
+        ControllerSets.SetOf(ControllerFamilies.ValveIndex).Should().Be(ControllerSets.XR);
+        ControllerSets.SetOf(ControllerFamilies.Generic).Should().Be(ControllerFamilies.Generic);
+        ControllerSets.SetOf(ControllerFamilies.None).Should().Be(ControllerFamilies.None);
     }
 }

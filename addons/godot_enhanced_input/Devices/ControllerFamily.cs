@@ -3,7 +3,11 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-/// <summary>Which controller a joypad is, as far as its USB ids and name tell.</summary>
+/// <summary>
+/// Which controller a joypad is, as far as its USB ids and name tell: one value per pad. A set of them, as a mapping's
+/// controller filter takes, is <see cref="ControllerFamilies"/>; the member names match but the numbers do not, so do
+/// not cast between the two (see <see cref="ControllerSets.Allows"/>).
+/// </summary>
 public enum ControllerFamily
 {
     /// <summary>Not identified yet (the pad has not been read).</summary>

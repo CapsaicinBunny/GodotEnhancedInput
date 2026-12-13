@@ -105,9 +105,9 @@ public class ReviewSixTests
             var cross = Make.Action("cross");
             var a = Make.Action("a");
             var high = Make.Bind(cross, InputSource.ForJoyButton(JoyButton.A));
-            high.Controllers = ControllerBrands.PlayStation;
+            high.Controllers = ControllerSets.PlayStation;
             var low = Make.Bind(a, InputSource.ForJoyButton(JoyButton.A));
-            low.Controllers = ControllerBrands.Xbox;
+            low.Controllers = ControllerSets.Xbox;
             player.AddContext(Make.Context("high", high), 10);
             player.AddContext(Make.Context("low", low), 0);
 

@@ -612,7 +612,7 @@ public static class InputGlyphs
     public static string DeviceControlGlyph(string deviceType, string control, ControllerFamilies controllers)
     {
         if (deviceType != "xr" || string.IsNullOrEmpty(control)) return null;
-        var xr = controllers & ControllerBrands.XR;
+        var xr = controllers & ControllerSets.XR;
         if (xr == ControllerFamilies.ValveIndex)
         {
             switch (control)

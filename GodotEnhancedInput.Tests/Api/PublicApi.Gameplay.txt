@@ -616,7 +616,7 @@ class GodotEnhancedInput.ControlSchemeCondition : GodotEnhancedInput.InputCondit
   public override bool Evaluate(in GodotEnhancedInput.ConditionContext context)
   public override string Describe()
   public string Scheme { get; set; }
-static class GodotEnhancedInput.ControllerBrands
+static class GodotEnhancedInput.ControllerSets
   public const GodotEnhancedInput.ControllerFamilies Nintendo = 7936
   public const GodotEnhancedInput.ControllerFamilies PlayStation = 240
   public const GodotEnhancedInput.ControllerFamilies Steam = 24576

@@ -4,7 +4,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// One row per <see cref="ControllerFamily"/>: its <see cref="ControllerFamilies"/> flag, prompt style, display name and
-/// hardware. <see cref="ControllerBrands"/> and <see cref="ControllerDetection"/> answer from this table, so a new
+/// hardware. <see cref="ControllerSets"/> and <see cref="ControllerDetection"/> answer from this table, so a new
 /// model is added in one place.
 /// </summary>
 internal static class ControllerModels

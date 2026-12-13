@@ -277,9 +277,9 @@ public class PromptNameCoverageTests
         var renamed = new ActionPrompt(action, null, null, InputSource.ForJoyButton(JoyButton.A), JoypadStyle.Xbox, sourceText: "Jump");
         renamed.Text.Should().Be("Jump");
         var binding = Make.Bind(action, InputSource.ForJoyButton(JoyButton.A));
-        binding.Controllers = ControllerBrands.PlayStation;
+        binding.Controllers = ControllerSets.PlayStation;
         var limited = new ActionPrompt(action, binding, null, binding.Source, JoypadStyle.PlayStation);
-        limited.Controllers.Should().Be(ControllerBrands.PlayStation, "a prompt built by hand starts with the binding's own limit");
+        limited.Controllers.Should().Be(ControllerSets.PlayStation, "a prompt built by hand starts with the binding's own limit");
     }
 
     // ------------------------------------------------------------------
