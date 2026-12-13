@@ -236,7 +236,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     }
 
     /// <summary>The backend devices the user's effects can reach (its route's).</summary>
-    public IReadOnlyCollection<string> OwnedCustomDevices => _a.Reading is { } runtime ? new List<string>(runtime.OwnedCustomDevices) : new List<string>();
+    internal IReadOnlyCollection<string> OwnedCustomDevices => _a.Reading is { } runtime ? new List<string>(runtime.OwnedCustomDevices) : new List<string>();
 
     // ------------------------------------------------------------------
     //  GDScript: a command reaches every device of the user's; its _on form, one InputDeviceInfo (null is an error)
@@ -418,5 +418,5 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
 
     /// <summary>GDScript: the backend devices the user's effects can reach.</summary>
     [UserRead]
-    public string[] get_owned_custom_devices() => new List<string>(OwnedCustomDevices).ToArray();
+    internal string[] get_owned_custom_devices() => new List<string>(OwnedCustomDevices).ToArray();
 }

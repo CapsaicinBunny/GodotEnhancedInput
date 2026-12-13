@@ -16,15 +16,16 @@ using Godot;
     typeof(GodotEnhancedInput.SequenceNode), typeof(GodotEnhancedInput.SequenceContext), typeof(GodotEnhancedInput.NodeRun),
     typeof(GodotEnhancedInput.NodeResult), typeof(GodotEnhancedInput.IEventEffect),
     // Device backends, sources and outputs.
-    typeof(GodotEnhancedInput.InputBackend), typeof(GodotEnhancedInput.BackendAttachment), typeof(GodotEnhancedInput.ISourceReader), typeof(GodotEnhancedInput.StructuredReadMemory),
+    typeof(GodotEnhancedInput.InputBackend), typeof(GodotEnhancedInput.BackendAttachment),
     typeof(GodotEnhancedInput.IHapticsOutput), typeof(GodotEnhancedInput.IAdaptiveTriggerOutput),
     typeof(GodotEnhancedInput.IForceFeedbackOutput), typeof(GodotEnhancedInput.GodotHapticsOutput),
     typeof(GodotEnhancedInput.IEyeTracker), typeof(GodotEnhancedInput.ICustomInputPayload), typeof(GodotEnhancedInput.CustomPayloads),
-    typeof(GodotEnhancedInput.IChannelMask), typeof(GodotEnhancedInput.InputControlDescriptor), typeof(GodotEnhancedInput.SourceKey),
-    typeof(GodotEnhancedInput.RawKind))]
+    typeof(GodotEnhancedInput.InputControlDescriptor))]
 [assembly: GodotEnhancedInput.ApiTier(GodotEnhancedInput.ApiTier.Tooling,
     // The classification itself, validation, code generation, import and catalogues for tools.
     typeof(GodotEnhancedInput.ApiTier), typeof(GodotEnhancedInput.ApiTierAttribute), typeof(GodotEnhancedInput.ApiTiers),
+    // Device catalogues for device views, and a recording's entries (read by the recording tools).
+    typeof(GodotEnhancedInput.DeviceModel), typeof(GodotEnhancedInput.DeviceCatalog), typeof(GodotEnhancedInput.DeviceGroup), typeof(GodotEnhancedInput.RecordedInput), typeof(GodotEnhancedInput.RecordedTick), typeof(GodotEnhancedInput.RecordedInputKind),
     typeof(GodotEnhancedInput.BindingValidator), typeof(GodotEnhancedInput.BindingIssue), typeof(GodotEnhancedInput.LayoutIssue),
     typeof(GodotEnhancedInput.IssueSeverity), typeof(GodotEnhancedInput.InputCodeGenerator), typeof(GodotEnhancedInput.InputMapImporter),
     typeof(GodotEnhancedInput.ImportedInputMap), typeof(GodotEnhancedInput.HelpAttribute), typeof(GodotEnhancedInput.StackEntryInfo),

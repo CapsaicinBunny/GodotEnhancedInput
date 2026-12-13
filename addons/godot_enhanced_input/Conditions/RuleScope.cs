@@ -18,7 +18,7 @@ public partial class RuleScope : RefCounted
     /// The action names the rule spells out (null: any). A name outside it, built while the rule runs, finds nothing,
     /// so every action a rule reads is one the player knows to evaluate first.
     /// </summary>
-    public IReadOnlyList<string> Allowed { get; set; }
+    public IReadOnlyList<string> Allowed { get; internal set; }
 
     private bool IsAllowed(string action)
     {

@@ -29,6 +29,7 @@ public partial class EnhancedInput
     /// Handles a joypad connecting or disconnecting (called from Godot's signal; public for tests and custom
     /// backends).
     /// </summary>
+    [ApiTier(ApiTier.Extension)]
     public void NotifyJoypadConnection(int device, bool connected, string guid = null) => NotifyJoypadConnection(device, connected, guid, null, null);
 
     /// <summary>
@@ -37,6 +38,7 @@ public partial class EnhancedInput
     /// under whatever index; one that could be several users' missing pads raises
     /// <see cref="JoypadReconnectAmbiguous"/>.
     /// </summary>
+    [ApiTier(ApiTier.Extension)]
     public void NotifyJoypadConnection(int device, bool connected, string guid, string serial, string name)
     {
         _connectedJoypadsValid = false;

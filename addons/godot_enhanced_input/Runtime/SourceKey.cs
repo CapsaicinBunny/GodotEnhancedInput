@@ -195,7 +195,7 @@ public readonly record struct SourceKey(RawKind Kind, long Code, int Device, str
 }
 
 /// <summary>Reads raw input channels. Implemented by the player, which applies consumption and blocking.</summary>
-public interface ISourceReader
+internal interface ISourceReader
 {
     /// <summary>The current value of a channel (scalar channels use X).</summary>
     Vector4 Read(in SourceKey key);

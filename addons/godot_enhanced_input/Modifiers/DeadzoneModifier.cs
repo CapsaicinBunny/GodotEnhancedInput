@@ -93,12 +93,15 @@ public partial class DeadzoneModifier : InputModifier
     [Export] public bool FreezeLearning { get; set; }
 
     /// <summary>Forgets what an adaptive deadzone learned for a memory (a "recalibrate" button).</summary>
+    [ApiTier(ApiTier.Tooling)]
     public static void Reset(ModifierMemory memory) => memory?.Reset();
 
     /// <summary>The rest point an adaptive deadzone learned so far for a memory (for debugging and calibration screens).</summary>
+    [ApiTier(ApiTier.Tooling)]
     public static Vector2 LearnedCenter(ModifierMemory memory) => memory == null ? Vector2.Zero : new Vector2(memory.Previous4.X, memory.Previous4.Y);
 
     /// <summary>The radius an adaptive deadzone uses for a memory.</summary>
+    [ApiTier(ApiTier.Tooling)]
     public float CurrentDeadzone(ModifierMemory memory)
         => Mathf.Clamp((memory?.Previous4.Z ?? 0f) * Margin, MinDeadzone, Mathf.Max(MinDeadzone, MaxDeadzone));
 

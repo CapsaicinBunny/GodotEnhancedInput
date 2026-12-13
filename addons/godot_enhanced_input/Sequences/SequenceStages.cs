@@ -11,7 +11,7 @@ namespace GodotEnhancedInput;
 /// shape, which a binding's container shows as a vertical stack. Graphs of other shapes (merges, skips, loops) have no
 /// stages and are edited as a graph.
 /// </summary>
-public static class SequenceStages
+internal static class SequenceStages
 {
     /// <summary>The stages of a sequence, or null when it does not have that shape.</summary>
     public static List<List<SequenceNode>> Of(InputSequence sequence)

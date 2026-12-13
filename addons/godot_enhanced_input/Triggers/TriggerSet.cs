@@ -18,7 +18,7 @@ namespace GodotEnhancedInput;
 /// An empty set is triggered while the value is non-zero. A disabled trigger (<see cref="InputTrigger.Enabled"/>) is not
 /// in the set.
 /// </summary>
-public static class TriggerSet
+internal static class TriggerSet
 {
     /// <summary>
     /// Evaluates a set for a three-component value, for no user (tests and tools: triggers that read other actions see

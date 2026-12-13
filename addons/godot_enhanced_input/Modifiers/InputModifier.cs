@@ -68,7 +68,7 @@ public sealed class ModifierMemory
     /// list, an array or another object it changes should clone those too. The plugin copies memory only to hand it to
     /// diagnostics (<see cref="InputUserDiagnostics.GetModifierMemory"/>); it never evaluates a modifier on a copy.
     /// </remarks>
-    public ModifierMemory Copy()
+    internal ModifierMemory Copy()
     {
         var copy = (ModifierMemory)MemberwiseClone();
         copy.Samples = (Vector3[])Samples?.Clone();

@@ -79,7 +79,7 @@ public static class ControllerTypeSets
     public const ControllerTypes XR = ControllerTypes.ViveController | ControllerTypes.ValveIndex | ControllerTypes.MetaTouch | ControllerTypes.MixedReality;
 
     /// <summary>The families, in the order menus list them, with their types in order.</summary>
-    public static IReadOnlyList<(string Name, ControllerTypes Set, ControllerTypes[] Types)> Families { get; } = new[]
+    internal static IReadOnlyList<(string Name, ControllerTypes Set, ControllerTypes[] Types)> Families { get; } = new[]
     {
         ("Xbox", Xbox, new[] { ControllerTypes.XboxSeries, ControllerTypes.XboxElite, ControllerTypes.XboxOne, ControllerTypes.Xbox360, ControllerTypes.SteamInput }),
         ("PlayStation", PlayStation, new[] { ControllerTypes.DualSense, ControllerTypes.DualSenseEdge, ControllerTypes.DualShock4, ControllerTypes.DualShock3 }),
@@ -89,19 +89,19 @@ public static class ControllerTypeSets
     };
 
     /// <summary>The type of a pad of this family; pads not recognised or not identified yet are <see cref="ControllerTypes.OtherPads"/>.</summary>
-    public static ControllerTypes TypeOf(ControllerFamily family) => ControllerModels.Of(family).Type;
+    internal static ControllerTypes TypeOf(ControllerFamily family) => ControllerModels.Of(family).Type;
 
     /// <summary>The family of one type (<see cref="ControllerFamily.Generic"/> for <see cref="ControllerTypes.OtherPads"/>).</summary>
-    public static ControllerFamily FamilyOf(ControllerTypes type) => ControllerModels.FamilyOf(type);
+    internal static ControllerFamily FamilyOf(ControllerTypes type) => ControllerModels.FamilyOf(type);
 
     /// <summary>Whether a mapping limited to <paramref name="set"/> works on a pad of <paramref name="family"/> (always, when the set is empty).</summary>
     public static bool Allows(ControllerTypes set, ControllerFamily family) => set == ControllerTypes.None || (set & TypeOf(family)) != 0;
 
     /// <summary>Whether two limits share a controller (an empty one shares every controller).</summary>
-    public static bool Overlap(ControllerTypes a, ControllerTypes b) => a == ControllerTypes.None || b == ControllerTypes.None || (a & b) != 0;
+    internal static bool Overlap(ControllerTypes a, ControllerTypes b) => a == ControllerTypes.None || b == ControllerTypes.None || (a & b) != 0;
 
     /// <summary>The types in a set, one by one, in menu order.</summary>
-    public static IEnumerable<ControllerTypes> Each(ControllerTypes set)
+    internal static IEnumerable<ControllerTypes> Each(ControllerTypes set)
     {
         foreach (var (_, _, types) in Families)
             foreach (var type in types)
@@ -110,7 +110,7 @@ public static class ControllerTypeSets
     }
 
     /// <summary>A name for one type ("DualSense", "Xbox Series X|S", "Other pads").</summary>
-    public static string NameOf(ControllerTypes type) => type switch
+    internal static string NameOf(ControllerTypes type) => type switch
     {
         ControllerTypes.Xbox360 => "Xbox 360",
         ControllerTypes.XboxOne => "Xbox One",
@@ -159,7 +159,7 @@ public static class ControllerTypeSets
     /// The family a set lies within ("PlayStation" for DualSense and DualShock 4), or null when it spans several or holds
     /// other pads. Its glyphs and prompt style fit every pad of the set.
     /// </summary>
-    public static string FamilyNameOf(ControllerTypes set)
+    internal static string FamilyNameOf(ControllerTypes set)
     {
         if (set == ControllerTypes.None) return null;
         foreach (var (name, family, _) in Families)
@@ -168,7 +168,7 @@ public static class ControllerTypeSets
     }
 
     /// <summary>The prompt style every pad of a set shares (PlayStation for any PlayStation pads), or null.</summary>
-    public static JoypadStyle? StyleOf(ControllerTypes set)
+    internal static JoypadStyle? StyleOf(ControllerTypes set)
     {
         JoypadStyle? style = null;
         foreach (var type in Each(set))
@@ -181,7 +181,7 @@ public static class ControllerTypeSets
     }
 
     /// <summary>The family set a type belongs to (the type itself for <see cref="ControllerTypes.OtherPads"/>).</summary>
-    public static ControllerTypes FamilySetOf(ControllerTypes type)
+    internal static ControllerTypes FamilySetOf(ControllerTypes type)
     {
         foreach (var (_, family, _) in Families)
             if ((family & type) != 0) return family;

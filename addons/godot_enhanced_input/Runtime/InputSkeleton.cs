@@ -265,7 +265,7 @@ public sealed class InputSkeleton
     // ------------------------------------------------------------------
 
     /// <summary>The skeleton as JSON: its layout's name and its tracked joints.</summary>
-    public JsonObject ToJson()
+    internal JsonObject ToJson()
     {
         var joints = new JsonArray();
         for (int i = 0; i < _positions.Length; i++)
@@ -279,7 +279,7 @@ public sealed class InputSkeleton
     }
 
     /// <summary>A skeleton from <see cref="ToJson"/>; null when its layout is not known.</summary>
-    public static InputSkeleton FromJson(JsonNode node)
+    internal static InputSkeleton FromJson(JsonNode node)
     {
         if (node is not JsonObject o || SkeletonLayout.Find((string)o["layout"]) is not { } layout) return null;
         var builder = new Builder(layout);

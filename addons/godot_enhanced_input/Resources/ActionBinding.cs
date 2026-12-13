@@ -32,7 +32,7 @@ public partial class ActionBinding : Resource
     /// bindings by this id, so it is pinned the first time a layout overrides the binding and never follows a later
     /// change of the rebind id.
     /// </summary>
-    public string EnsureId() => EnsureId(null);
+    internal string EnsureId() => EnsureId(null);
 
     /// <summary>
     /// Like <see cref="EnsureId()"/>, but never taking an id another binding of <paramref name="context"/> already goes by:
@@ -40,7 +40,7 @@ public partial class ActionBinding : Resource
     /// get ids of their own, so a layout can change each alone. Bindings in different contexts may keep one id: a layout
     /// override names its context too, so it changes only the binding of that context.
     /// </summary>
-    public string EnsureId(EnhancedInputMappingContext context)
+    internal string EnsureId(EnhancedInputMappingContext context)
     {
         if (!string.IsNullOrEmpty(_id)) return _id;
         string id = RebindId;
@@ -60,7 +60,7 @@ public partial class ActionBinding : Resource
     }
 
     /// <summary>Whether the binding has an id of its own (not only its rebind id).</summary>
-    public bool HasOwnId => !string.IsNullOrEmpty(_id);
+    internal bool HasOwnId => !string.IsNullOrEmpty(_id);
 
     /// <summary>A new unique binding id ("b_3f9c2a71").</summary>
     [ApiTier(ApiTier.Tooling)]
@@ -70,7 +70,7 @@ public partial class ActionBinding : Resource
     /// A copy of the binding with lists of its own (the sources, modifiers and triggers in them are shared until
     /// replaced); it keeps the id.
     /// </summary>
-    public ActionBinding CopyBinding() => new()
+    internal ActionBinding CopyBinding() => new()
     {
         Action = Action, _id = _id, Source = Source,
         Modifiers = new Array<InputModifier>(Modifiers), Triggers = new Array<InputTrigger>(Triggers),
@@ -149,7 +149,7 @@ public partial class ActionBinding : Resource
     public static readonly Color NoTint = new(1f, 1f, 1f, 0f);
 
     /// <summary>Whether the binding has a tint of its own.</summary>
-    public bool HasPromptTint => PromptTint.A > 0f;
+    internal bool HasPromptTint => PromptTint.A > 0f;
 
     /// <summary>
     /// For an <see cref="ActionValueKind.Enum"/> action: the id of the option this binding selects while it

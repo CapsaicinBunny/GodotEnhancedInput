@@ -7,7 +7,7 @@ namespace GodotEnhancedInput;
 public partial class EndNode : SequenceNode
 {
     /// <inheritdoc/>
-    public override bool IsInstant => true;
+    internal override bool IsInstant => true;
 
     /// <inheritdoc/>
     public override NodeResult Update(in SequenceContext context, NodeRun run) => NodeResult.Done;

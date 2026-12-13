@@ -117,7 +117,7 @@ public partial class BranchModifier : InputModifier
     [Export] public Godot.Collections.Array<InputModifier> Else { get; set; } = new();
 
     /// <summary>True when the action is read: to choose a chain or as the blend weight.</summary>
-    public bool UsesAction => _mix == BranchMix.Blend
+    internal bool UsesAction => _mix == BranchMix.Blend
         ? _weightFrom == BranchWeight.Action
         : _condition is BranchCondition.ActionTriggered or BranchCondition.ActionOption or BranchCondition.OptionCases;
 
@@ -160,7 +160,7 @@ public partial class BranchModifier : InputModifier
     }
 
     /// <summary>The chains a branch can run (Then, Else and each case's), in that order.</summary>
-    public System.Collections.Generic.IEnumerable<Godot.Collections.Array<InputModifier>> Chains()
+    internal System.Collections.Generic.IEnumerable<Godot.Collections.Array<InputModifier>> Chains()
     {
         yield return Then;
         yield return Else;
@@ -196,15 +196,15 @@ public partial class BranchModifier : InputModifier
     /// case is for the option).
     /// </summary>
     /// <exception cref="ObjectDisposedException">The user's handle was disposed.</exception>
-    public bool Holds(InputUser user) => Holds(InputUser.OpenRuntime(user));
+    internal bool Holds(InputUser user) => Holds(InputUser.OpenRuntime(user));
 
     /// <summary>The case for the Enum action's option for a user now (OptionCases), or −1.</summary>
     /// <exception cref="ObjectDisposedException">The user's handle was disposed.</exception>
-    public int CaseIndex(InputUser user) => CaseIndex(InputUser.OpenRuntime(user));
+    internal int CaseIndex(InputUser user) => CaseIndex(InputUser.OpenRuntime(user));
 
     /// <summary>The blend weight for a user now, 0…1 (Blend).</summary>
     /// <exception cref="ObjectDisposedException">The user's handle was disposed.</exception>
-    public float BlendWeight(InputUser user) => BlendWeight(InputUser.OpenRuntime(user));
+    internal float BlendWeight(InputUser user) => BlendWeight(InputUser.OpenRuntime(user));
 
     internal bool Holds(InputPlayer player)
     {

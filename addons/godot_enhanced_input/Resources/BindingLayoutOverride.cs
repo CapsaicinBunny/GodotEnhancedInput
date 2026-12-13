@@ -69,10 +69,10 @@ public partial class BindingLayoutOverride : Resource
     [Export] public string RebindId { get; set; } = string.Empty;
 
     /// <summary>Whether it overrides a property.</summary>
-    public bool Overrides(BindingOverrideFields field) => (Fields & field) != 0;
+    internal bool Overrides(BindingOverrideFields field) => (Fields & field) != 0;
 
     /// <summary>Whether it overrides nothing (and can be removed).</summary>
-    public bool IsEmpty => Fields == BindingOverrideFields.None;
+    internal bool IsEmpty => Fields == BindingOverrideFields.None;
 
     /// <inheritdoc/>
     public override string ToString() => $"{BindingId}: {Fields}";

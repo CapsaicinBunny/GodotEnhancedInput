@@ -102,7 +102,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
     /// yields to one that aims), <see cref="BindingOwnership.WhilePresent"/> for the others, so a contact, a stroke or a
     /// tracked pose never changes hands half-way.
     /// </summary>
-    public static BindingOwnership DefaultOwnershipFor(ActionValueKind kind)
+    internal static BindingOwnership DefaultOwnershipFor(ActionValueKind kind)
         => kind == ActionValueKind.Ray3D ? BindingOwnership.WhileActuated : BindingOwnership.WhilePresent;
 
     private bool _consumeInput = true;
@@ -162,6 +162,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
     /// <see cref="BindingIssue.Key"/>); see <see cref="EnhancedInputMappingContext.IntentionalIssues"/>.
     /// </summary>
     [ExportGroup("Validation")]
+    [ApiTier(ApiTier.Tooling)]
     [Export] public string[] IntentionalIssues { get; set; } = System.Array.Empty<string>();
 
     // ------------------------------------------------------------------
@@ -214,7 +215,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
     public const int IntegerLimit = 16_777_216;
 
     /// <summary>The index of an option id, or −1.</summary>
-    public int IndexOfOption(string id)
+    internal int IndexOfOption(string id)
     {
         if (string.IsNullOrEmpty(id) || Options == null) return -1;
         for (int i = 0; i < Options.Count; i++)
@@ -223,7 +224,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
     }
 
     /// <summary>The index of the default option (the first when none or an unknown one is set; −1 without options).</summary>
-    public int DefaultOptionIndex
+    internal int DefaultOptionIndex
     {
         get
         {
@@ -233,10 +234,10 @@ public partial class EnhancedInputAction : EnhancedInputResource
     }
 
     /// <summary>The option at an index, or null.</summary>
-    public InputEnumOption GetOption(int index) => Options != null && index >= 0 && index < Options.Count ? Options[index] : null;
+    internal InputEnumOption GetOption(int index) => Options != null && index >= 0 && index < Options.Count ? Options[index] : null;
 
     /// <summary>Rounds and limits a value the way this integer action does.</summary>
-    public float ToInteger(float value)
+    internal float ToInteger(float value)
     {
         if (float.IsNaN(value)) return 0f;
         float whole = IntegerRounding switch

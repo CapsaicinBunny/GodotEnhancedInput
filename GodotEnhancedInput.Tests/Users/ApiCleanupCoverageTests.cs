@@ -574,7 +574,7 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
         ApiTiers.Of(typeof(InputUserLayouts.LayoutChangedEventHandler)).Should().Be(ApiTier.Gameplay, "a nested type is in its outer type's tier");
         ApiTiers.Of(typeof(InputModifier)).Should().Be(ApiTier.Extension);
         ApiTiers.Of(typeof(TriggerMemory)).Should().Be(ApiTier.Extension);
-        ApiTiers.Of(typeof(SourceKey)).Should().Be(ApiTier.Extension, "a listed struct");
+        ApiTiers.Of(typeof(InputControlDescriptor)).Should().Be(ApiTier.Extension, "a listed type");
         ApiTiers.Of(typeof(ApiTiers)).Should().Be(ApiTier.Tooling, "the classification itself is tooling");
         ApiTiers.Of(typeof(EnhancedInputPlugin)).Should().Be(ApiTier.Tooling, "the editor plugin's script");
         ApiTiers.Of(typeof(EnhancedInputDock)).Should().Be(ApiTier.Tooling, "a script under the editor folder");

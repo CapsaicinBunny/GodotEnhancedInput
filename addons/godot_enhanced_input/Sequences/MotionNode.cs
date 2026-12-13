@@ -49,13 +49,13 @@ public partial class MotionNode : InputStepNode
     [Export] public EnhancedInputAction Action { get; set; }
 
     /// <inheritdoc/>
-    protected override StepSource GetSource() => Source;
+    private protected override StepSource GetSource() => Source;
 
     /// <inheritdoc/>
-    protected override InputSource GetInput() => Input;
+    private protected override InputSource GetInput() => Input;
 
     /// <inheritdoc/>
-    protected override EnhancedInputAction GetAction() => Action;
+    private protected override EnhancedInputAction GetAction() => Action;
 
     /// <summary>The motion.</summary>
     [Help("Direction, Quarter Circle, Half Circle (ending at Direction), Rotation (any end), Flick or Charge.")]
@@ -125,10 +125,10 @@ public partial class MotionNode : InputStepNode
         => new() { Input = stick, Kind = kind, Direction = direction, Sense = sense };
 
     /// <inheritdoc/>
-    public override bool ReadsUnsupportedValue => ReadsStructured;
+    internal override bool ReadsUnsupportedValue => ReadsStructured;
 
     /// <inheritdoc/>
-    public override ActionValueKind? StepValueKind => ActionValueKind.Axis2D;
+    internal override ActionValueKind? StepValueKind => ActionValueKind.Axis2D;
 
     private Vector2 Read(in SequenceContext context, NodeRun run)
     {
@@ -236,7 +236,7 @@ public partial class MotionNode : InputStepNode
     }
 
     /// <summary>"up", "down-right"… for a direction on screen.</summary>
-    public static string DirectionName(Vector2 direction)
+    internal static string DirectionName(Vector2 direction)
     {
         if (direction == Vector2.Zero) return "(none)";
         string[] names = { "right", "down-right", "down", "down-left", "left", "up-left", "up", "up-right" };

@@ -63,7 +63,7 @@ public sealed class XRInputBackend : InputBackend
     public override string Name => "XR";
 
     /// <summary>The device index a tracker name maps to (assigned on first sight, then stable).</summary>
-    public int IndexOf(string trackerName)
+    internal int IndexOf(string trackerName)
     {
         if (!_indices.TryGetValue(trackerName, out var index))
             _indices[trackerName] = index = _indices.Count;

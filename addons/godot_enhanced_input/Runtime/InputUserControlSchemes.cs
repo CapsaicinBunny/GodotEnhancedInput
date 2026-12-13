@@ -75,14 +75,14 @@ public sealed partial class InputUserControlSchemes : RefCounted, IUserFeature
 
     /// <summary>The devices the user owns (its route's, connected or not).</summary>
     [UserRead]
-    public IReadOnlyList<InputDeviceInfo> GetOwnedDevices() => _a.Reading?.GetOwnedDevices() ?? new List<InputDeviceInfo>();
+    internal IReadOnlyList<InputDeviceInfo> GetOwnedDevices() => _a.Reading?.GetOwnedDevices() ?? new List<InputDeviceInfo>();
 
     /// <summary>The ids of the devices the user owns.</summary>
-    public IReadOnlyList<string> OwnedDeviceIds => _a.Reading?.OwnedDeviceIds ?? new List<string>();
+    internal IReadOnlyList<string> OwnedDeviceIds => _a.Reading?.OwnedDeviceIds ?? new List<string>();
 
     /// <summary>The connected devices the user can use.</summary>
     [UserRead]
-    public IReadOnlyList<InputDeviceInfo> GetUsableDevices() => _a.Reading?.GetUsableDevices() ?? new List<InputDeviceInfo>();
+    internal IReadOnlyList<InputDeviceInfo> GetUsableDevices() => _a.Reading?.GetUsableDevices() ?? new List<InputDeviceInfo>();
 
     /// <summary>Whether the devices a control scheme requires are connected and usable by the user.</summary>
     [UserRead]
@@ -139,15 +139,15 @@ public sealed partial class InputUserControlSchemes : RefCounted, IUserFeature
 
     /// <summary>GDScript: the devices the user owns.</summary>
     [UserRead]
-    public Godot.Collections.Array<InputDeviceInfo> get_owned_devices() => new(GetOwnedDevices());
+    internal Godot.Collections.Array<InputDeviceInfo> get_owned_devices() => new(GetOwnedDevices());
 
     /// <summary>GDScript: the ids of the devices the user owns.</summary>
     [UserRead]
-    public string[] get_owned_device_ids() => new List<string>(OwnedDeviceIds).ToArray();
+    internal string[] get_owned_device_ids() => new List<string>(OwnedDeviceIds).ToArray();
 
     /// <summary>GDScript: the connected devices the user can use.</summary>
     [UserRead]
-    public Godot.Collections.Array<InputDeviceInfo> get_usable_devices() => new(GetUsableDevices());
+    internal Godot.Collections.Array<InputDeviceInfo> get_usable_devices() => new(GetUsableDevices());
 
     /// <summary>GDScript: whether a control scheme's required devices are there. False, with an error, without one.</summary>
     [UserRead]

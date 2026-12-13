@@ -180,7 +180,7 @@ public static class InputPrompts
     /// Whether the display server can say what the keyboard layout prints on a physical key. Headless
     /// runs cannot; physical keys are then named by their position (US layout).
     /// </summary>
-    public static bool LayoutLabelsSupported
+    internal static bool LayoutLabelsSupported
     {
         get => _layoutLabelsSupported ??= DisplayServer.GetName() is not ("headless" or "dummy" or "");
         set => _layoutLabelsSupported = value;
@@ -285,7 +285,7 @@ public static class InputPrompts
     }
 
     /// <summary>The name of a Godot input event (for InputMap actions).</summary>
-    public static string EventName(InputEvent @event, JoypadStyle style = JoypadStyle.Generic) => @event switch
+    internal static string EventName(InputEvent @event, JoypadStyle style = JoypadStyle.Generic) => @event switch
     {
         InputEventKey key => KeyName(InputEvents.EffectiveKey(key), InputEvents.EffectiveMatch(key), key.Location),
         InputEventMouseButton mouse => MouseButtonName(mouse.ButtonIndex),
@@ -351,14 +351,14 @@ public static class InputPrompts
     }
 
     /// <summary>Lower-case words joined with underscores: "LeftShoulder" → "left_shoulder", "Page Up" → "page_up".</summary>
-    public static string Snake(string text) => NameStyle.Snake(text);
+    internal static string Snake(string text) => NameStyle.Snake(text);
 }
 
 /// <summary>One prompt for an action: a source that currently drives it, with its text and icon key.</summary>
 public readonly struct ActionPrompt
 {
     /// <summary>Creates a prompt (the player builds these; see <see cref="InputPlayer.GetPrompts(EnhancedInputAction, InputDeviceKind?, JoypadStyle?)"/>).</summary>
-    public ActionPrompt(EnhancedInputAction action, ActionBinding binding, EnhancedInputMappingContext context, InputSource source, JoypadStyle style, string chordText = null, string sourceText = null)
+    internal ActionPrompt(EnhancedInputAction action, ActionBinding binding, EnhancedInputMappingContext context, InputSource source, JoypadStyle style, string chordText = null, string sourceText = null)
     {
         Action = action;
         Binding = binding;
@@ -406,17 +406,17 @@ public readonly struct ActionPrompt
     /// (<see cref="InputPlayer.GetEffectiveControllers"/>); an XR mapping's glyphs are drawn for them. A prompt built by
     /// hand starts with the binding's own <see cref="ActionBinding.Controllers"/>.
     /// </summary>
-    public ControllerTypes Controllers { get; init; }
+    public ControllerTypes Controllers { get; internal init; }
 
     /// <summary>
     /// Whether the player's binding layout sets the glyph of this binding (<see cref="BindingOverrideFields.Glyph"/>):
     /// then <see cref="LayoutGlyph"/> is shown (null: the automatic glyph of the source) instead of the binding's own.
     /// False once the player rebinds it.
     /// </summary>
-    public bool LayoutSetsGlyph { get; init; }
+    public bool LayoutSetsGlyph { get; internal init; }
 
     /// <summary>The glyph the player's layout gives the binding (see <see cref="LayoutSetsGlyph"/>), or null.</summary>
-    public Texture2D LayoutGlyph { get; init; }
+    public Texture2D LayoutGlyph { get; internal init; }
 
     /// <inheritdoc/>
     public override string ToString() => Text;
