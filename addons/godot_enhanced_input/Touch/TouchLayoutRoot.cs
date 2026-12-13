@@ -14,8 +14,11 @@ namespace GodotEnhancedInput;
 [GlobalClass]
 public partial class TouchLayoutRoot : Control
 {
+    [IgnoreMember]
     private bool _editMode;
+    [IgnoreMember]
     private TouchControl _dragging;
+    [IgnoreMember]
     private int _dragPointer = int.MinValue;
 
     /// <summary>The layout applied on ready and by <see cref="Apply"/>.</summary>
@@ -55,6 +58,7 @@ public partial class TouchLayoutRoot : Control
         return list;
     }
 
+    [IgnoreMember]
     private Vector2 AreaSize => Size.X > 0 && Size.Y > 0 ? Size : GetViewportRect().Size;
 
     /// <summary>Places the controls named in the layout, scales them and sets their opacity.</summary>
@@ -118,6 +122,7 @@ public partial class TouchLayoutRoot : Control
         return false;
     }
 
+    [IgnoreMember]
     private bool BeginDrag(int pointer, Vector2 position)
     {
         if (_dragging != null) return false;
@@ -133,6 +138,7 @@ public partial class TouchLayoutRoot : Control
         return false;
     }
 
+    [IgnoreMember]
     private bool MoveDrag(Vector2 relative)
     {
         if (_dragging == null) return false;
@@ -140,6 +146,7 @@ public partial class TouchLayoutRoot : Control
         return true;
     }
 
+    [IgnoreMember]
     private bool EndDrag()
     {
         if (_dragging == null) return false;

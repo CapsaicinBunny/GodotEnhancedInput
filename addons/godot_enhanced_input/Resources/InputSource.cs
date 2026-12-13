@@ -13,7 +13,9 @@ namespace GodotEnhancedInput;
 [Icon("res://addons/godot_enhanced_input/Icons/InputSource.svg")]
 public partial class InputSource : Resource
 {
+    [IgnoreMember]
     private SourceKind _kind = SourceKind.Key;
+    [IgnoreMember]
     private string _inputMapAction = string.Empty;
 
     /// <summary>What this source reads. The Inspector only shows the fields that apply.</summary>
@@ -42,6 +44,7 @@ public partial class InputSource : Resource
         }
     }
 
+    [IgnoreMember]
     private Key _key = Key.None;
     private KeySettings _keySettings = new();
 
@@ -178,6 +181,7 @@ public partial class InputSource : Resource
     // until the garbage collector runs, so one made for every source left the editor reporting the script still in use
     // when it closed. An empty list is not saved (_ValidateProperty), so saving reads no list from an ordinary source and
     // files keep the form they had.
+    [IgnoreMember]
     private Godot.Collections.Array<InputSource> _parts;
 
     /// <summary>Whether putting <paramref name="child"/> among <paramref name="parent"/>'s parts would make it hold itself.</summary>
@@ -202,6 +206,7 @@ public partial class InputSource : Resource
     [ApiTier(ApiTier.Tooling)]
     public int? CompositeDepth => FindPartCycle() != null ? null : DepthOf(this);
 
+    [IgnoreMember]
     private static int DepthOf(InputSource source)
     {
         if (source == null || source._kind != SourceKind.Composite || source.Parts == null) return 0;
@@ -211,6 +216,7 @@ public partial class InputSource : Resource
     }
 
     /// <summary>Why a source cannot be saved or used whole (it holds itself, or nests too deep), or null when it can.</summary>
+    [IgnoreMember]
     internal static string WhyUnsaveable(InputSource source)
     {
         if (source?.FindPartCycle() is { } cycle) return $"it contains itself through its parts ({cycle.Count} deep)";
@@ -226,6 +232,7 @@ public partial class InputSource : Resource
     /// False beyond <see cref="MaxCompositeDepth"/> — only a composite holding itself goes there — and then the walk
     /// must stop there (without <see cref="LeaveParts"/>). Otherwise pair it with <see cref="LeaveParts"/> in a finally.
     /// </summary>
+    [IgnoreMember]
     internal static bool EnterParts()
     {
         if (_partWalkDepth >= MaxCompositeDepth) return false;
@@ -234,6 +241,7 @@ public partial class InputSource : Resource
     }
 
     /// <summary>Leaves a level entered with <see cref="EnterParts"/>.</summary>
+    [IgnoreMember]
     internal static void LeaveParts() => _partWalkDepth--;
 
     /// <summary>
@@ -255,11 +263,14 @@ public partial class InputSource : Resource
     [Export] public string ControlName { get; set; } = string.Empty;
 
     /// <summary>The joypad button read, honouring <see cref="RawIndex"/>.</summary>
+    [IgnoreMember]
     internal JoyButton EffectiveJoyButton => RawIndex >= 0 ? (JoyButton)RawIndex : JoyButton;
 
     /// <summary>The joypad axis read, honouring <see cref="RawIndex"/>.</summary>
+    [IgnoreMember]
     internal JoyAxis EffectiveJoyAxis => RawIndex >= 0 ? (JoyAxis)RawIndex : JoyAxis;
 
+    [IgnoreMember]
     private int MotionDevice => MotionOfHandheld ? SourceKey.Handheld : Device;
 
     // ------------------------------------------------------------------
@@ -313,6 +324,7 @@ public partial class InputSource : Resource
     /// <summary>What kind of quantity this source produces.</summary>
     public ValueNature Nature => NatureAt(0);
 
+    [IgnoreMember]
     private ValueNature NatureAt(int depth) => _kind switch
     {
         SourceKind.MouseMotion or SourceKind.MouseScreenMotion or SourceKind.MouseWheel or SourceKind.Gesture => ValueNature.Delta,
@@ -454,6 +466,7 @@ public partial class InputSource : Resource
     // ------------------------------------------------------------------
 
     /// <summary>Reads this source's value through a reader (normally the user's masked raw state).</summary>
+    [IgnoreMember]
     private static Vector4 V4(float x, float y, float z) => new(x, y, z, 0f);
 
     /// <summary>Reads the source's value (up to four components) through a reader.</summary>
@@ -683,6 +696,7 @@ public partial class InputSource : Resource
     /// <see cref="Overlaps(InputSource)"/> for two sources whose channels were collected already (<see cref="CollectKeys"/>),
     /// so checking many pairs reads each source once.
     /// </summary>
+    [IgnoreMember]
     internal static bool Overlaps(InputSource a, List<SourceKey> aKeys, InputSource b, List<SourceKey> bKeys)
     {
         if (a == null || b == null || aKeys == null || bKeys == null) return false;
@@ -773,6 +787,7 @@ public partial class InputSource : Resource
     /// <summary>A short human-readable description, e.g. "Key Space" or "Joy LeftX".</summary>
     public string Describe() => Describe(0);
 
+    [IgnoreMember]
     private string Describe(int depth) => _kind switch
     {
         SourceKind.None => "None",
@@ -895,6 +910,7 @@ public partial class InputSource : Resource
         }
     }
 
+    [IgnoreMember]
     private string DescribeComposite(int depth)
     {
         if (depth >= MaxCompositeDepth) return "…";   // a composite holding itself (see FindPartCycle)

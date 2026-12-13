@@ -25,9 +25,11 @@ public partial class ChordNode : SequenceNode
     [Export(PropertyHint.Range, "0,1,0.01,or_greater,suffix:s")] public float WindowSeconds { get; set; } = 0.1f;
 
     /// <inheritdoc/>
+    [IgnoreMember]
     internal override int Parts => (Inputs?.Count ?? 0) + (Actions?.Count ?? 0);
 
     /// <inheritdoc/>
+    [IgnoreMember]
     internal override bool ReadsUnsupportedValue
     {
         get

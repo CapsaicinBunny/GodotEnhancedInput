@@ -26,6 +26,7 @@ internal partial class InputPlayer
     /// <summary>Raised when the player switches to another device (previous, current; either may be null).</summary>
     public event System.Action<InputDeviceInfo, InputDeviceInfo> DeviceSwitched;
 
+    [IgnoreMember]
     private void SetCurrentDevice(InputDeviceInfo device)
     {
         if (device == CurrentDevice) return;
@@ -39,15 +40,18 @@ internal partial class InputPlayer
     //  Prompt invalidation: one notification for everything a prompt is read from
     // ------------------------------------------------------------------
 
+    [IgnoreMember]
     private ulong _promptChanges, _promptChangesRaised;
 
     // Edits to the resources a chord prompt is read from that rebuild no plan (a condition trigger or a trigger group
     // turned off, its condition or mode, the action a condition requires): counted for every player, compared once
     // per tick.
     private static int _chordEdits;
+    [IgnoreMember]
     private int _chordEditsSeen;
 
     /// <summary>Notes an edit to a resource a chord prompt is read from (every player's prompts are signaled).</summary>
+    [IgnoreMember]
     internal static void ChordResourceEdited() => System.Threading.Interlocked.Increment(ref _chordEdits);   // setters may run on a loader thread
 
     /// <summary>
@@ -55,6 +59,7 @@ internal partial class InputPlayer
     /// layouts, modes and edits arrive through a new plan), the device in use, the joypad style, the icons, or the
     /// devices the player reads. <see cref="PromptsChanged"/> follows once, when the tick ends.
     /// </summary>
+    [IgnoreMember]
     internal void InvalidatePrompts() => _promptChanges++;
 
     /// <summary>How many times <see cref="PromptsChanged"/> was raised.</summary>
@@ -66,6 +71,7 @@ internal partial class InputPlayer
     /// </summary>
     public event System.Action PromptsChanged;
 
+    [IgnoreMember]
     private void RaisePromptsChanged()
     {
         int chordEdits = System.Threading.Volatile.Read(ref _chordEdits);
@@ -91,12 +97,14 @@ internal partial class InputPlayer
     }
 
     // The kind of device (or the joypad) in use changed.
+    [IgnoreMember]
     private void RaiseInputDeviceChanged(DeviceKind kind, int joypad)
     {
         InvalidatePrompts();
         EmitSignal(SignalName.InputDeviceChanged, Variant.From(kind), joypad);
     }
 
+    [IgnoreMember]
     private InputDeviceInfo DeviceFor(DeviceKind kind, int joypad)
     {
         if (GetParent() is not EnhancedInput system) return null;
@@ -123,6 +131,7 @@ internal partial class InputPlayer
     /// one the player can use (another pad, else the keyboard and mouse, else touch), updating prompts and
     /// the input mode.
     /// </summary>
+    [IgnoreMember]
     internal void OnDeviceLost(InputDeviceInfo device)
     {
         // Joypad indices and backend/XR device indices are separate spaces: only a lost joypad matches a pad index.
@@ -194,6 +203,7 @@ internal partial class InputPlayer
     private JoypadStyle? _joypadStyleOverride;
 
     /// <summary>Records which device an event came from (only deliberate input counts).</summary>
+    [IgnoreMember]
     private void TrackDevice(InputEvent @event)
     {
         DeviceKind kind;
@@ -326,6 +336,7 @@ internal partial class InputPlayer
         return true;
     }
 
+    [IgnoreMember]
     private static bool HasStyle(ControllerFamilies set, JoypadStyle style)
     {
         foreach (var type in ControllerBrands.Each(set))
@@ -334,6 +345,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>A device profile's name for a numbered joypad control of this player's pad, or null.</summary>
+    [IgnoreMember]
     private string ProfileNameOf(InputSource source)
     {
         if (source.RawIndex < 0 || source.Kind is not (SourceKind.JoyButton or SourceKind.JoyAxis)) return null;
@@ -349,6 +361,7 @@ internal partial class InputPlayer
     public string GetPromptText(EnhancedInputAction action, DeviceKind? kind = null, string separator = " / ")
         => string.Join(separator, ReadPrompts(action, kind).ConvertAll(p => p.Text));
 
+    [IgnoreMember]
     private PromptIconSet _promptIcons;
 
     /// <summary>

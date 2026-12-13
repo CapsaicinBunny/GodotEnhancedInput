@@ -25,6 +25,7 @@ public partial class ActionHeldCondition : InputCondition
         }
     }
 
+    [IgnoreMember]
     private EnhancedInputAction _action;
 
     /// <summary>A condition on an action being held.</summary>

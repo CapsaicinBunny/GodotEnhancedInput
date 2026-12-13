@@ -56,6 +56,7 @@ public partial class EventNode : SequenceNode, IEventEffect
     public static EventNode Named(string name) => new() { EventName = new StringName(name) };
 
     /// <inheritdoc/>
+    [IgnoreMember]
     internal override bool IsInstant => true;
 
     /// <inheritdoc/>

@@ -27,6 +27,7 @@ internal partial class InputPlayer : IChannelMask
     /// goes idle and its own memories are reset.</item>
     /// </list>
     /// </summary>
+    [IgnoreMember]
     private void Resolve(EnhancedInputAction action)
     {
         if (_programs.TryGetValue(action, out var program))
@@ -40,6 +41,7 @@ internal partial class InputPlayer : IChannelMask
     private ActionState StateOf(ActionProgram program)
         => program.State ?? GetOrCreateState(program.Action);
 
+    [IgnoreMember]
     private void Resolve(ActionProgram program) => Resolve(StateOf(program), program);
 
     private void ResolveFinal(ActionProgram program)
@@ -54,6 +56,7 @@ internal partial class InputPlayer : IChannelMask
         Resolve(state, program);
     }
 
+    [IgnoreMember]
     private void Resolve(ActionState state, ActionProgram program = null, bool scheduled = false)
     {
         if (state.ResolvedTick == _step || state.Resolving) return;
@@ -447,6 +450,7 @@ internal partial class InputPlayer : IChannelMask
     }
 
     /// <summary>Reads that follow are unmasked (the action's own stage, which belongs to no context).</summary>
+    [IgnoreMember]
     private void EndBindingRead()
     {
         _readEntry = null;
@@ -460,6 +464,7 @@ internal partial class InputPlayer : IChannelMask
     /// the binding its input came from; the mouse for everything else — a mouse button, and an input without a pointer of
     /// its own (a key or pad button).
     /// </summary>
+    [IgnoreMember]
     internal Vector2 PressPosition()
     {
         var keys = _readKeys ?? _actionKeys;
@@ -741,6 +746,7 @@ internal partial class InputPlayer : IChannelMask
     /// Combines the values of several bindings. Vectors: the strongest per component, or the sum.
     /// Rotations (quaternions): the largest rotation, or all rotations composed in order.
     /// </summary>
+    [IgnoreMember]
     internal static Vector4 Accumulate(ActionValueKind kind, Vector4 accumulated, Vector4 value, ValueAccumulation mode)
     {
         if (kind == ActionValueKind.Quaternion)
@@ -755,6 +761,7 @@ internal partial class InputPlayer : IChannelMask
         return ActionValue.StrongerPerComponent(accumulated, value);
     }
 
+    [IgnoreMember]
     private static Vector4 Trim(ActionValueKind kind, Vector4 value) => kind switch
     {
         ActionValueKind.Digital or ActionValueKind.Axis1D or ActionValueKind.Integer => new Vector4(value.X, 0f, 0f, 0f),

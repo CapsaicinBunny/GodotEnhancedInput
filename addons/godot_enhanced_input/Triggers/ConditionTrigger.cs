@@ -53,6 +53,7 @@ public partial class ConditionTrigger : InputTrigger
         }
     }
 
+    [IgnoreMember]
     private InputCondition _condition;
 
     /// <summary>What the trigger does with the condition.</summary>
@@ -69,6 +70,7 @@ public partial class ConditionTrigger : InputTrigger
         }
     }
 
+    [IgnoreMember]
     private ConditionTriggerMode _mode = ConditionTriggerMode.Require;
 
     /// <summary>When the condition is asked.</summary>
@@ -80,6 +82,7 @@ public partial class ConditionTrigger : InputTrigger
     /// <see cref="ActionTriggeredCondition"/> or <see cref="ActionHeldCondition"/> (prompts show it in front: "Shift + Space").
     /// Null otherwise.
     /// </summary>
+    [IgnoreMember]
     internal EnhancedInputAction RequiredAction => Role != TriggerRole.Implicit ? null : Condition switch
     {
         ActionTriggeredCondition triggered => triggered.Action,

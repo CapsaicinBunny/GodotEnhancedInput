@@ -122,6 +122,7 @@ public partial class EnhancedInput
     }
 
     // A backend device's type, runtime index and control (or pose) name, as GDScript gives them.
+    [IgnoreMember]
     private static bool DeviceArguments(string method, string deviceType, int index, string control)
     {
         string problem = string.IsNullOrEmpty(deviceType) ? "no device type"
@@ -133,5 +134,6 @@ public partial class EnhancedInput
         return false;
     }
 
+    [IgnoreMember]
     private static string NullIfEmpty(string text) => string.IsNullOrEmpty(text) ? null : text;
 }

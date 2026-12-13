@@ -12,6 +12,7 @@ internal partial class InputPlayer
     /// <summary>The modes this player can be in (first one is the starting mode when none is set).</summary>
     [Export] public Array<InputControlScheme> ControlSchemes { get; set; } = new();
 
+    [IgnoreMember]
     private InputControlScheme _activeMode;
 
     /// <summary>
@@ -55,6 +56,7 @@ internal partial class InputPlayer
     /// <summary>Whether a binding is evaluated in the active mode, in a context (see <see cref="GetEffectiveGroups"/>).</summary>
     public bool IsBindingActive(ActionBinding binding, EnhancedInputMappingContext context = null) => _activeMode == null || _activeMode.Allows(GetEffectiveGroups(binding, context));
 
+    [IgnoreMember]
     private void SwitchModeFor(DeviceKind kind)
     {
         if (!AutoSwitchModes || IsModeLocked || ControlSchemes.Count == 0) return;

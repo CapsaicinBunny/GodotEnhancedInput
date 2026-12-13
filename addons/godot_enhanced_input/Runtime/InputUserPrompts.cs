@@ -151,6 +151,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     }
 
     /// <summary>Whether the user owns or reads a connected joypad other than <paramref name="except"/>.</summary>
+    [IgnoreMember]
     [UserRead]
     internal bool HasOtherJoypad(int except) => _a.Reading?.HasOtherJoypad(except) ?? false;
 
@@ -208,6 +209,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     [UserRead]
     public Godot.Collections.Array<Godot.Collections.Dictionary> list_for(Variant action, int kind, int style) => Listed("list_for", action, kind, style);
 
+    [IgnoreMember]
     private Godot.Collections.Array<Godot.Collections.Dictionary> Listed(string method, Variant action, int kind, int style)
     {
         var all = new Godot.Collections.Array<Godot.Collections.Dictionary>();

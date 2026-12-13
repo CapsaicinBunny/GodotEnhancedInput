@@ -410,6 +410,7 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     // Orders the updates of continuous contributors (newest wins among structured samples).
+    [IgnoreMember]
     private long _injectionSequence;
     private readonly List<ContextEntry> _entries = new();
     private readonly List<ContextEntry> _ordered = new();
@@ -419,6 +420,7 @@ internal partial class InputPlayer : Node, ISourceReader
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, ActionProgram> _programs = new();
     private readonly List<CompiledBinding> _plan = new();
     private readonly List<ActionProgram> _planActions = new();
+    [IgnoreMember]
     private int _plannedStateCount;
 
     private sealed class ActionProgram(EnhancedInputAction action)
@@ -435,16 +437,21 @@ internal partial class InputPlayer : Node, ISourceReader
         public bool SettledSuppressed;
         public ActionValueKind SettledKind;
     }
+    [IgnoreMember]
     private bool _planDirty = true;
+    [IgnoreMember]
     private InputEndReason _planChangeReason = InputEndReason.ContextRemoved;
     // Why a binding that is still bound but compiled differently (its memory replaced) is cut off: the layout switch
     // that caused the compile, else a binding change (a rebind, an edit). Set when the plan compiles.
+    [IgnoreMember]
     private InputEndReason _replacedReason = InputEndReason.BindingChanged;
     // Actions a binding giving them input left with the control scheme (its groups are off now): cut off as
     // ControlSchemeChanged when they are next evaluated, unless another binding still gives them input. Never a
     // release: the input was not let go. Recorded when the plan compiles, forgotten at the end of the tick.
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, InputEndReason> _schemeCuts = new();
+    [IgnoreMember]
     private bool _layoutSwitched;
+    [IgnoreMember]
     private ulong _step;
     private readonly System.Collections.Generic.Dictionary<string, EnhancedInputAction> _actionsByName = new(StringComparer.Ordinal);
     private readonly System.Collections.Generic.Dictionary<SourceKey, int> _consumedBy = new();
@@ -457,15 +464,21 @@ internal partial class InputPlayer : Node, ISourceReader
     private readonly HashSet<EnhancedInputAction> _extraTickActionSet = new();
     private readonly List<SourceKey> _keyScratch = new();
 
+    [IgnoreMember]
     private ulong _sequence;
+    [IgnoreMember]
     private ulong _tick;
+    [IgnoreMember]
     private double _delta;
+    [IgnoreMember]
     private bool _ticking;
 
     /// <summary>In its tick or dispatching its events: a change from a callback lands here.</summary>
+    [IgnoreMember]
     internal bool IsBusy => _ticking || _dispatching;
 
     /// <summary>No action callbacks are raised (an <see cref="InputUser"/> closing from its own callback).</summary>
+    [IgnoreMember]
     internal bool CallbacksSuspended;
 
     private List<Action> _afterStep;
@@ -484,6 +497,7 @@ internal partial class InputPlayer : Node, ISourceReader
         (_afterStep ??= new()).Add(work);
     }
 
+    [IgnoreMember]
     private void RunAfterStep()
     {
         while (_afterStep is { Count: > 0 })
@@ -493,11 +507,14 @@ internal partial class InputPlayer : Node, ISourceReader
             foreach (var item in work) item();
         }
     }
+    [IgnoreMember]
     private bool _dispatching;
+    [IgnoreMember]
     private int _blockRank = int.MaxValue;
 
     // Reader masking for the binding being read: its context entry, and the controllers it is limited to.
     private ContextEntry _readEntry;
+    [IgnoreMember]
     private ControllerFamilies _readControllers;
     private SourceKey[] _readKeys;   // the channels of the binding being evaluated (where its press came from)
     private SourceKey[] _actionKeys; // at an action's own stage: the channels of the binding its input came from
@@ -620,6 +637,7 @@ internal partial class InputPlayer : Node, ISourceReader
     // never leaves the action unbound. The removed context added back (a restart) does not: its actions are cut off.
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, (EnhancedInputMappingContext From, ulong Consumed, ulong Count)> _unboundBuffers = new();
 
+    [IgnoreMember]
     private void ForgetBufferedWithContext(EnhancedInputAction action, EnhancedInputMappingContext context)
     {
         if (action == null || action.KeepBufferedWhenCanceled || !TryPeekState(action, out var state)) return;
@@ -627,6 +645,7 @@ internal partial class InputPlayer : Node, ISourceReader
         state.ConsumedActivation = state.TriggerCount;
     }
 
+    [IgnoreMember]
     private void KeepBuffersBoundAgain(EnhancedInputMappingContext context)
     {
         var bindings = new List<ActionBinding>();
@@ -676,6 +695,7 @@ internal partial class InputPlayer : Node, ISourceReader
         return null;
     }
 
+    [IgnoreMember]
     private void OrderEntries()
     {
         _ordered.Clear();
@@ -687,6 +707,7 @@ internal partial class InputPlayer : Node, ISourceReader
     private readonly List<ActionBinding> _bindingScratch = new();
     private readonly HashSet<EnhancedInputAction> _indexedActions = new();
 
+    [IgnoreMember]
     private void RebuildNameIndex()
     {
         _actionsByName.Clear();
@@ -723,6 +744,7 @@ internal partial class InputPlayer : Node, ISourceReader
         return !ambiguous && _actionsByOwnName.TryGetValue(key, out var byName) ? byName : null;
     }
 
+    [IgnoreMember]
     private void IndexAction(EnhancedInputAction action)
     {
         if (action == null || !_indexedActions.Add(action)) return;
@@ -854,6 +876,7 @@ internal partial class InputPlayer : Node, ISourceReader
     /// canceled. Several handles (and <see cref="SetVirtualControl(string, Vector4)"/>) can hold one name: the control gives
     /// the strongest, and one letting go leaves the others' input alone. While a replay plays, the handle comes back inactive.
     /// </summary>
+    [IgnoreMember]
     internal VirtualControlHandle HoldVirtualControl(string name, Vector4 value)
     {
         name ??= string.Empty;
@@ -871,6 +894,7 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     /// <summary>A handle's new value; false (and nothing changes) when it no longer holds the control.</summary>
+    [IgnoreMember]
     internal bool UpdateVirtualHold(VirtualControlHandle handle, Vector4 value)
     {
         if (handle.Ended || LiveInputBlocked || !_virtualHolds.TryGetValue(handle.ControlKey, out var hold)) return false;
@@ -900,6 +924,7 @@ internal partial class InputPlayer : Node, ISourceReader
         else if (left != before) WriteVirtual(name, left);
     }
 
+    [IgnoreMember]
     private void WriteVirtual(string name, Vector4 value)
     {
         if (IsRecording) Record(new RecordedInput { Kind = RecordedInputKind.Virtual, Name = name, Value = value });
@@ -907,6 +932,7 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     // Every handle on the virtual controls ends (the raw input they wrote is being cut off).
+    [IgnoreMember]
     private void EndVirtualHolds(string name = null)
     {
         if (_virtualHolds.Count == 0) return;
@@ -996,6 +1022,7 @@ internal partial class InputPlayer : Node, ISourceReader
     /// Cuts off what is held through polling Godot's InputMap, then stops polling (a user whose route no longer
     /// polls it).
     /// </summary>
+    [IgnoreMember]
     internal void StopPollingInputMap(InputEndReason reason)
     {
         // A polled action is not in the raw state: put each one held now there, then cut it, so the action ends
@@ -1018,6 +1045,7 @@ internal partial class InputPlayer : Node, ISourceReader
     /// Game action channels are shared with InputMap polling, so a user that loses its window while polling the
     /// InputMap has polled actions cut too.
     /// </summary>
+    [IgnoreMember]
     internal void ClearWindowInput(InputEndReason reason)
     {
         Raw.ClearKeyboardMouse(reason);

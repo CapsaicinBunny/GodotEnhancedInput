@@ -8,6 +8,7 @@ namespace GodotEnhancedInput;
 public partial class EndNode : SequenceNode
 {
     /// <inheritdoc/>
+    [IgnoreMember]
     internal override bool IsInstant => true;
 
     /// <inheritdoc/>

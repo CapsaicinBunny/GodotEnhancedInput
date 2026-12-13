@@ -466,8 +466,8 @@ public sealed class GeneratorTests
         }
         """;
 
-    // The members Godot's generators add (tables, signal events, backing fields) are stood in for, so the compile check
-    // finds only real errors, in the source or in the generated files.
+    // Godot's own source generators run in the compile check (tables, signal events, backing fields), so it finds only
+    // real errors, in the source or in the generated files.
     [Fact]
     public void TheCompileCheck_StandsInForGodotsMembers_AndReportsRealErrors()
     {
@@ -478,6 +478,46 @@ public sealed class GeneratorTests
         var broken = Sources(Signals.Replace("PropertyName.IsOpen", "PropertyName.IsShut"));
         var errors = Generator.CheckCompiles(broken, RunAs(BuildConfiguration.Editor, Signals)).ToList();
         Assert.Contains(errors, d => d.Code == "SB050" && d.Message.Contains("IsShut", StringComparison.Ordinal));
+    }
+
+    // Godot registers nonpublic members for scripts too; the check reads what its generators register and requires
+    // [IgnoreMember] on each, and --migrate adds it.
+    [Fact]
+    public void ANonpublicMemberGodotRegisters_MustBeIgnored_AndMigrateMarksIt()
+    {
+        const string source = Header + """
+            [assembly: ScriptApi(typeof(Thing))]
+            public partial class Thing : RefCounted
+            {
+                public bool IsOpen => _open;
+                private bool _open;
+                private System.Collections.Generic.List<int> _notMarshalled = new();
+                [IgnoreMember] private int _hidden;
+                internal void Reset() { _open = false; }
+                private void Use(System.Collections.Generic.List<int> list) { }
+            }
+            """;
+        var set = Sources(source);
+        var r = Run(source);
+        var (built, trees, _) = set.AsBuilt(Array.Empty<(string, string)>());
+        var exposed = ScriptSurface.NonPublic(built, trees).Select(e => e.Member.Name).Order(StringComparer.Ordinal);
+        Assert.Equal(new[] { "Reset", "_open" }, exposed);
+
+        var dir = Directory.CreateTempSubdirectory("hide-");
+        try
+        {
+            File.WriteAllText(Path.Combine(dir.FullName, "Source.cs"), set.Compilation.SyntaxTrees.Single(t => t.FilePath.EndsWith("Source.cs", StringComparison.Ordinal)).ToString());
+            var moved = SourceSet.FromSources(new[] { ("addons/x/Attributes.cs", Attributes), ("Source.cs", File.ReadAllText(Path.Combine(dir.FullName, "Source.cs"))) });
+            var (b, t, _) = moved.AsBuilt(Array.Empty<(string, string)>());
+            Migration.HideNonPublic(dir.FullName, r with { ToHide = ScriptSurface.NonPublic(b, t) });
+            string text = File.ReadAllText(Path.Combine(dir.FullName, "Source.cs"));
+            Assert.Contains("    [IgnoreMember]\n    private bool _open;", text);
+            Assert.Contains("    [IgnoreMember]\n    internal void Reset()", text);
+            var after = SourceSet.FromSources(new[] { ("addons/x/Attributes.cs", Attributes), ("Source.cs", text) });
+            var (b2, t2, _) = after.AsBuilt(Array.Empty<(string, string)>());
+            Assert.Empty(ScriptSurface.NonPublic(b2, t2));
+        }
+        finally { dir.Delete(recursive: true); }
     }
 
     // A script member only the editor build has: the export builds would compile other bindings than the committed ones.

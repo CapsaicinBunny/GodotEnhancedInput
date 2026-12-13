@@ -24,6 +24,7 @@ public enum RelativeTo
 [BuiltInStage("Axes and space", "Turns a direction with the camera or a node: forward is away from it.")]
 public partial class ViewRelativeModifier : InputModifier
 {
+    [IgnoreMember]
     private RelativeTo _relativeTo = RelativeTo.View;
 
     /// <summary>What directions are turned with: the view, or a node.</summary>

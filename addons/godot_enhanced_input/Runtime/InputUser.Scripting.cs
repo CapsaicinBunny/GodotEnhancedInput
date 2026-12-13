@@ -30,6 +30,7 @@ public sealed partial class InputUser : IScriptActionReader
     public Godot.Collections.Array<InputRouteConflict> try_set_route(InputRoute route) => TryRoute(route, "try_set_route");
 
     // try_set_route's work, its reports naming the method the script called.
+    [IgnoreMember]
     private Godot.Collections.Array<InputRouteConflict> TryRoute(InputRoute route, string method)
     {
         if (!IsOpen)
@@ -62,6 +63,7 @@ public sealed partial class InputUser : IScriptActionReader
     /// </summary>
     public bool feed_at_stage(InputEvent @event, int stage) => FeedAt(@event, stage, "feed_at_stage");
 
+    [IgnoreMember]
     private bool FeedAt(InputEvent @event, int stage, string method)
     {
         if (!Open(method)) return false;
@@ -83,6 +85,7 @@ public sealed partial class InputUser : IScriptActionReader
     //  Reads (an action is the resource, its id or its name)
     // ------------------------------------------------------------------
 
+    [IgnoreMember]
     private EnhancedInputAction A(Variant action, string method) => ScriptReads.Action(action, FindAction, method);
 
     EnhancedInputAction IScriptActionReader.ScriptAction(Variant action, string method) => A(action, method);
@@ -190,6 +193,7 @@ public sealed partial class InputUser : IScriptActionReader
     //  Changes: on a closed user, an error and a neutral result
     // ------------------------------------------------------------------
 
+    [IgnoreMember]
     private bool Open(string method)
     {
         if (IsOpen) return true;
@@ -230,6 +234,7 @@ public sealed partial class InputUser : IScriptActionReader
     }
 
     // A context given as the resource, its id or its name; throws ArgumentException (reported by the callers) otherwise.
+    [IgnoreMember]
     private EnhancedInputMappingContext Context(Variant context)
     {
         if (context.VariantType == Variant.Type.Object)
@@ -295,6 +300,7 @@ public sealed partial class InputUser : IScriptActionReader
     public ContextHandle switch_context_at(ContextHandle from, Variant to, Variant priority, Variant options)
         => SwitchAt(from, to, priority, options, "switch_context_at");
 
+    [IgnoreMember]
     private ContextHandle SwitchAt(ContextHandle from, Variant to, Variant priority, Variant options, string method)
         => Try(method, () => SwitchContext(from, Context(to), Priority(priority), Options(options)));
 
@@ -305,6 +311,7 @@ public sealed partial class InputUser : IScriptActionReader
     public ContextHandle force_switch_context_at(Variant from, Variant to, Variant priority, Variant options)
         => ForceSwitchAt(from, to, priority, options, "force_switch_context_at");
 
+    [IgnoreMember]
     private ContextHandle ForceSwitchAt(Variant from, Variant to, Variant priority, Variant options, string method)
         => Try(method, () => ForceSwitchContext(Context(from), Context(to), Priority(priority), Options(options)));
 
@@ -378,12 +385,14 @@ public sealed partial class InputUser : IScriptActionReader
     /// <summary>GDScript: calls <paramref name="callable"/> (no arguments) each time the action is canceled or cut off.</summary>
     public ActionSubscription on_canceled(Variant action, Variant callable) => Subscribe(action, ActionEvents.Canceled, callable, "on_canceled");
 
+    [IgnoreMember]
     private ActionSubscription Subscribe(Variant action, ActionEvents events, Variant callable, string method)
     {
         using (callable) return Subscribe(A(action, method), events, callable, withArgs: false, method);
     }
 
     // The caller disposes the callable's Variant: the connection made here keeps the engine's own reference.
+    [IgnoreMember]
     private ActionSubscription Subscribe(EnhancedInputAction action, ActionEvents events, Variant callable, bool withArgs, string method)
     {
         if (action == null || !Open(method)) return null;
@@ -412,6 +421,7 @@ public sealed partial class InputUser : IScriptActionReader
     /// </summary>
     public bool inject(Variant action, Variant value) => Inject(action, value, "inject");
 
+    [IgnoreMember]
     private bool Inject(Variant action, Variant value, string method)
     {
         var a = A(action, method);

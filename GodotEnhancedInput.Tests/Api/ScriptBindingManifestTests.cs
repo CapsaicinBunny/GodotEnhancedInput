@@ -117,9 +117,9 @@ public sealed class ScriptBindingManifestTests
     /// <summary>
     /// Everything Godot lets a script reach on each script-facing type, as the running engine reports it, against the
     /// committed Api/ScriptSurface.txt. Godot exposes every method, property and field of a C# script class whose types it
-    /// can marshal, whatever its C# access: the snake_case methods are the script API (the manifest), and the rest is the
-    /// C# surface a script can also call, read or write, with the access C# gives it. A new nonpublic member a script can
-    /// reach shows up in the diff of that file. Rewrite it on purpose with GEI_WRITE_API=1.
+    /// can marshal, whatever its C# access, unless it is marked [IgnoreMember]: every nonpublic one is (the generator's
+    /// SB052 requires it), so this lists the snake_case methods (the script API, as in the manifest), the public C# members
+    /// and the signals, and fails on any nonpublic member at all. Rewrite it on purpose with GEI_WRITE_API=1.
     /// </summary>
     [Fact]
     public void WhatScriptsCanReach_IsTheCommittedSurface()
@@ -144,6 +144,10 @@ public sealed class ScriptBindingManifestTests
             foreach (var d in script.GetScriptSignalList()) lines.Add($"{name}.{d["name"].AsString()} signal");
         }
 
+        // Nonpublic members are [IgnoreMember] (the generator's SB052): scripts reach only the public API.
+        var nonPublic = lines.Where(l => System.Text.RegularExpressions.Regex.IsMatch(l, @" (private|internal|protected)\b")).ToList();
+        Assert.True(nonPublic.Count == 0, $"{nonPublic.Count} nonpublic members scripts can reach:\n" + string.Join("\n", nonPublic));
+
         string path = Path.Combine(PublicApiTests.SnapshotDirectory, "ScriptSurface.txt");
         string text = "# What scripts can reach on each script-facing type (see ScriptBindingManifestTests). Generated: GEI_WRITE_API=1.\n"
                       + string.Join("\n", lines) + "\n";
@@ -163,7 +167,8 @@ public sealed class ScriptBindingManifestTests
     {
         for (var t = type; t != null; t = t.BaseType)
         {
-            var found = t.GetMember(name, All);
+            // An overload marked [IgnoreMember] is not what Godot registers under the name.
+            var found = t.GetMember(name, All).Where(m => m.GetCustomAttribute<IgnoreMemberAttribute>() == null).ToArray();
             if (found.Length == 0) continue;
             return string.Join(",", found.Select(m => m switch
             {

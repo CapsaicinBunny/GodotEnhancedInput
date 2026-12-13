@@ -31,8 +31,11 @@ public enum RebindCaptureStatus
 [GlobalClass]
 public sealed partial class RebindCapture : RefCounted
 {
+    [IgnoreMember]
     private readonly InputPlayer _runtime;
+    [IgnoreMember]
     private RebindCaptureStatus _status;
+    [IgnoreMember]
     private double _endedElapsed;
 
     /// <summary>Raised once when a press was captured and the rebind made (the rebind may still be refused by the conflict policy: see <see cref="Result"/>).</summary>
@@ -74,11 +77,13 @@ public sealed partial class RebindCapture : RefCounted
     /// <summary>Whether it is still waiting for a press.</summary>
     public bool IsWaiting => Status == RebindCaptureStatus.Waiting;
 
+    [IgnoreMember]
     private bool IsRunning => _runtime != null && IsInstanceValid(_runtime) && _runtime.RunningCapture == this;
 
     /// <summary>The press it captured (a copy of what the slot was given), or null.</summary>
     public InputSource Source => _source == null ? null : (InputSource)_source.Duplicate();
 
+    [IgnoreMember]
     private InputSource _source;
 
     /// <summary>What the rebind of the captured press did (applied or refused, conflicts), or null before a press.</summary>
@@ -101,6 +106,7 @@ public sealed partial class RebindCapture : RefCounted
         return true;
     }
 
+    [IgnoreMember]
     internal void End(RebindCaptureStatus status, double elapsed)
     {
         if (_status != RebindCaptureStatus.Waiting) return;
@@ -109,6 +115,7 @@ public sealed partial class RebindCapture : RefCounted
         EmitSignal(SignalName.Canceled, (int)status);
     }
 
+    [IgnoreMember]
     internal void Capture(InputSource source, double elapsed)
     {
         if (_status != RebindCaptureStatus.Waiting) return;

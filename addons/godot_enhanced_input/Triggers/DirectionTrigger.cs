@@ -23,6 +23,7 @@ public partial class DirectionTrigger : InputTrigger
     [Export] public bool OneShot { get; set; }
 
     /// <summary>Whether a 2D vector lies in the sector (length is not checked).</summary>
+    [IgnoreMember]
     internal bool InSector(Vector2 value) => DirectionSector.Contains(Direction, SectorDegrees, value);
 
     // Inside all along: no entering.

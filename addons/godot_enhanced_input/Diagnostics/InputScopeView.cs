@@ -62,6 +62,7 @@ public partial class InputScopeView : VBoxContainer
         get => _showChannels;
         set { _showChannels = value; ApplyView(); }
     }
+    [IgnoreMember]
     private bool _showChannels = true;
 
     /// <summary>Show the graphs.</summary>
@@ -71,6 +72,7 @@ public partial class InputScopeView : VBoxContainer
         get => _showGraphs;
         set { _showGraphs = value; ApplyView(); }
     }
+    [IgnoreMember]
     private bool _showGraphs = true;
 
     /// <summary>Show the statistics of the selected channel.</summary>
@@ -80,6 +82,7 @@ public partial class InputScopeView : VBoxContainer
         get => _showStatistics;
         set { _showStatistics = value; ApplyView(); }
     }
+    [IgnoreMember]
     private bool _showStatistics = true;
 
     /// <summary>Show the event log expanded (collapsed: only its header).</summary>
@@ -89,6 +92,7 @@ public partial class InputScopeView : VBoxContainer
         get => _showLog;
         set { _showLog = value; ApplyView(); }
     }
+    [IgnoreMember]
     private bool _showLog = true;
 
     /// <summary>Graph presets: name and which channels they graph.</summary>
@@ -151,35 +155,65 @@ public partial class InputScopeView : VBoxContainer
 
     // Where the parts are (node paths: they survive an assembly reload, fields would not).
     private const string BarPath = "BarPanel/Row/Bar/", ToolsPath = "BarPanel/Row/Tools/", StatsPath = "Main/Panels/Right/Stats/Scroll/Box/";
+    [IgnoreMember]
     private MenuButton CaptureMenu => GetNodeOrNull<MenuButton>(ToolsPath + "Capture");
+    [IgnoreMember]
     private MenuButton ViewMenu => GetNodeOrNull<MenuButton>(ToolsPath + "View");
+    [IgnoreMember]
     private Label StateChip => GetNodeOrNull<Label>(BarPath + "State");
+    [IgnoreMember]
     private Button FreezeButton => GetNodeOrNull<Button>(ToolsPath + "Freeze");
+    [IgnoreMember]
     private OptionButton DeviceFilter => GetNodeOrNull<OptionButton>(BarPath + "Devices");
+    [IgnoreMember]
     private OptionButton Window => GetNodeOrNull<OptionButton>(BarPath + "Window");
+    [IgnoreMember]
     private OptionButton ScalePicker => GetNodeOrNull<OptionButton>(BarPath + "Scale");
+    [IgnoreMember]
     private SpinBox ScaleMin => GetNodeOrNull<SpinBox>(BarPath + "ScaleMin");
+    [IgnoreMember]
     private SpinBox ScaleMax => GetNodeOrNull<SpinBox>(BarPath + "ScaleMax");
+    [IgnoreMember]
     private Label Status => GetNodeOrNull<Label>(BarPath + "Status");
+    [IgnoreMember]
     private HBoxContainer Cards => GetNodeOrNull<HBoxContainer>("Cards");
+    [IgnoreMember]
     private Control ChannelPanel => GetNodeOrNull<Control>("Main/Panels/ChannelPanel");
+    [IgnoreMember]
     private LineEdit ChannelFilter => GetNodeOrNull<LineEdit>("Main/Panels/ChannelPanel/Box/Filter");
+    [IgnoreMember]
     private Tree ChannelTree => GetNodeOrNull<Tree>("Main/Panels/ChannelPanel/Box/Channels");
+    [IgnoreMember]
     private Control GraphPanel => GetNodeOrNull<Control>("Main/Panels/Right/Graphs");
+    [IgnoreMember]
     private Control Hint => GetNodeOrNull<Control>("Main/Panels/Right/Graphs/Hint");
+    [IgnoreMember]
     private VBoxContainer LaneBox => GetNodeOrNull<VBoxContainer>("Main/Panels/Right/Graphs/Lanes/Box");
+    [IgnoreMember]
     private Control StatsPanel => GetNodeOrNull<Control>("Main/Panels/Right/Stats");
+    [IgnoreMember]
     private Label StatsTitle => GetNodeOrNull<Label>(StatsPath + "Title");
+    [IgnoreMember]
     private Label StatsKind => GetNodeOrNull<Label>(StatsPath + "Kind");
+    [IgnoreMember]
     private StickVisualizer StatsStick => GetNodeOrNull<StickVisualizer>(StatsPath + "Stick");
+    [IgnoreMember]
     private GridContainer StatsGrid => GetNodeOrNull<GridContainer>(StatsPath + "Grid");
+    [IgnoreMember]
     private Button PinButton => GetNodeOrNull<Button>(StatsPath + "Buttons/Pin");
+    [IgnoreMember]
     private Button GraphButton => GetNodeOrNull<Button>(StatsPath + "Buttons/Graph");
+    [IgnoreMember]
     private Control LogPanel => GetNodeOrNull<Control>("Main/LogPanel");
+    [IgnoreMember]
     private Button LogToggle => GetNodeOrNull<Button>("Main/LogPanel/Box/Head/Toggle");
+    [IgnoreMember]
     private Label LogCount => GetNodeOrNull<Label>("Main/LogPanel/Box/Head/Count");
+    [IgnoreMember]
     private LineEdit Filter => GetNodeOrNull<LineEdit>("Main/LogPanel/Box/Head/Filter");
+    [IgnoreMember]
     private CheckBox Follow => GetNodeOrNull<CheckBox>("Main/LogPanel/Box/Head/Follow");
+    [IgnoreMember]
     private Tree LogTree => GetNodeOrNull<Tree>("Main/LogPanel/Box/Log");
 
     private static readonly double[] Windows = { 0.5, 1, 2, 5, 10, 30, 60 };
@@ -234,12 +268,14 @@ public partial class InputScopeView : VBoxContainer
 
     // The layout this node was built with: a node built by an older version (kept across an assembly reload) is
     // built again, since the parts it lacks would not be found.
+    [IgnoreMember]
     private int _layout;
     private const int LayoutVersion = 2;
 
     // View menu items.
     private const int ViewChannels = 0, ViewStatistics = 1, ViewLog = 2;
 
+    [IgnoreMember]
     private void Build()
     {
         _layout = LayoutVersion;
@@ -454,6 +490,7 @@ public partial class InputScopeView : VBoxContainer
         ApplyView();
     }
 
+    [IgnoreMember]
     private static PanelContainer Card(string name, string title, string tooltip)
     {
         var panel = As(new PanelContainer { Name = name, SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = tooltip }, "stat");
@@ -479,6 +516,7 @@ public partial class InputScopeView : VBoxContainer
         return panel;
     }
 
+    [IgnoreMember]
     private void SetCard(string name, string value, string sub = null)
     {
         var column = Cards?.GetNodeOrNull<PanelContainer>(name)?.GetChild(0);
@@ -495,6 +533,7 @@ public partial class InputScopeView : VBoxContainer
     public void AddToolbarItem(Control control) => GetNodeOrNull<Container>(ToolsPath.TrimEnd('/'))?.AddChild(control);
 
     /// <summary>Shows the parts that are switched on (and keeps the View menu in step).</summary>
+    [IgnoreMember]
     private void ApplyView()
     {
         var channels = ChannelPanel;
@@ -525,8 +564,11 @@ public partial class InputScopeView : VBoxContainer
     // ------------------------------------------------------------------
 
     private DiagnosticsPalette _palette;
+    [IgnoreMember]
     private bool _paletteSet, _styling;
+    [IgnoreMember]
     private Font _fallbackBold;
+    [IgnoreMember]
     private StyleBoxFlat _laneBox, _laneSelectedBox;
 
     /// <summary>
@@ -546,11 +588,14 @@ public partial class InputScopeView : VBoxContainer
 
     private DiagnosticsPalette P => _palette ??= DiagnosticsPalette.FromTheme(this);
 
+    [IgnoreMember]
     private int BaseSize => P.FontSize > 0 ? P.FontSize : GetThemeDefaultFontSize();
 
+    [IgnoreMember]
     private Font Bold => P.BoldFont ?? (_fallbackBold ??= FallbackBold(this));
 
     /// <summary>Styles every part from <see cref="Palette"/> (again after it changes).</summary>
+    [IgnoreMember]
     private void ApplyPalette()
     {
         if (_styling || GetChildCount() == 0) return;
@@ -566,6 +611,7 @@ public partial class InputScopeView : VBoxContainer
         if (_s != null) Refresh();
     }
 
+    [IgnoreMember]
     private void Style(Control c)
     {
         var p = P;
@@ -592,9 +638,11 @@ public partial class InputScopeView : VBoxContainer
     }
 
     // Lanes are named after their channel; Godot names cannot hold "/", ":" or "@".
+    [IgnoreMember]
     private static string LaneName(string id) => id.Replace('/', '|').Replace(':', ';').Replace('@', '#').Replace('.', ',');
 
     // Built by an older version and kept across a reload: build again (the state is made again with it).
+    [IgnoreMember]
     private bool EnsureLayout()
     {
         if (!DiagnosticsUi.ClearStaleLayout(this, _layout, LayoutVersion)) return false;
@@ -609,6 +657,7 @@ public partial class InputScopeView : VBoxContainer
     // ------------------------------------------------------------------
 
     /// <summary>Whether a capture option of the Capture menu is on.</summary>
+    [IgnoreMember]
     private bool Option(int id)
     {
         var popup = CaptureMenu?.GetPopup();
@@ -617,6 +666,7 @@ public partial class InputScopeView : VBoxContainer
         return index < 0 || popup.IsItemChecked(index);
     }
 
+    [IgnoreMember]
     private void OnCaptureOption(long id)
     {
         var popup = CaptureMenu.GetPopup();
@@ -625,12 +675,14 @@ public partial class InputScopeView : VBoxContainer
         if (id == KeysOption) S.Capture.CaptureKeys = Option(KeysOption);
     }
 
+    [IgnoreMember]
     private void OnExport(long id)
     {
         if (id == 0) OnSavePressed();
         else DisplayServer.ClipboardSet(S.Capture.Summary());
     }
 
+    [IgnoreMember]
     private void OnWindowSelected(long index) => S.Group.WindowSeconds = Windows[index];
 
     /// <summary>Freezes the graphs (capturing goes on) or returns them to live.</summary>
@@ -642,6 +694,7 @@ public partial class InputScopeView : VBoxContainer
         if (button != null && button.ButtonPressed != frozen) button.SetPressedNoSignal(frozen);
     }
 
+    [IgnoreMember]
     private void ClearAll()
     {
         var pinned = new List<string>(S.Pinned);
@@ -655,6 +708,7 @@ public partial class InputScopeView : VBoxContainer
         ShowStatisticsOf(null);
     }
 
+    [IgnoreMember]
     private void OnSavePressed()
     {
         if (!SaveToUserFolder)
@@ -677,6 +731,7 @@ public partial class InputScopeView : VBoxContainer
     //  Scale and presets
     // ------------------------------------------------------------------
 
+    [IgnoreMember]
     private void ApplyScale()
     {
         int mode = ScalePicker?.GetSelectedId() ?? NaturalScale;
@@ -730,6 +785,7 @@ public partial class InputScopeView : VBoxContainer
     }
 
     // What a lane's header says about its scale: "±1.0", "0 … 1", "auto".
+    [IgnoreMember]
     private static string RangeText(AxisHistoryPlot plot)
     {
         if (plot.AutoRange) return "auto";
@@ -789,6 +845,7 @@ public partial class InputScopeView : VBoxContainer
         return filter.GetItemMetadata(filter.Selected).AsString() == c.Device;
     }
 
+    [IgnoreMember]
     private void ApplyDeviceFilterToLanes()
     {
         foreach (var (id, lane) in S.Lanes)
@@ -821,6 +878,7 @@ public partial class InputScopeView : VBoxContainer
             ReopenLanes();
         }
     }
+    [IgnoreMember]
     private ScopeValues _values = ScopeValues.Raw;
 
     /// <summary>The device profiles that calibrate pads (the first that matches a pad's name or GUID is used).</summary>
@@ -834,6 +892,7 @@ public partial class InputScopeView : VBoxContainer
             ReopenLanes();
         }
     }
+    [IgnoreMember]
     private Godot.Collections.Array<DeviceProfile> _profiles = new();
     private readonly Dictionary<int, DeviceProfile> _profileCache = new();
 
@@ -881,6 +940,7 @@ public partial class InputScopeView : VBoxContainer
     }
 
     /// <summary>Closes and opens every lane again (after the values shown change).</summary>
+    [IgnoreMember]
     private void ReopenLanes()
     {
         if (_s == null) return;
@@ -962,12 +1022,14 @@ public partial class InputScopeView : VBoxContainer
         s.TreeShape = string.Empty;
     }
 
+    [IgnoreMember]
     private int Offset(string path)
     {
         var split = GetNodeOrNull<SplitContainer>(path);
         return split == null || split.SplitOffsets.Length == 0 ? 0 : split.SplitOffsets[0];
     }
 
+    [IgnoreMember]
     private void SetOffset(string path, int offset)
     {
         var split = GetNodeOrNull<SplitContainer>(path);
@@ -996,6 +1058,7 @@ public partial class InputScopeView : VBoxContainer
         s.Notice = s.TriggerArmed ? $"Trigger armed: {channel} {(rising ? "rises above" : "falls below")} {threshold.ToString("0.###", CultureInfo.InvariantCulture)}" : "Trigger off";
     }
 
+    [IgnoreMember]
     private void ShowTriggerPopup()
     {
         var s = S;
@@ -1193,6 +1256,7 @@ public partial class InputScopeView : VBoxContainer
     }
 
     // A device's short name for a lane's header ("pad0 · DualShock 4").
+    [IgnoreMember]
     private static string ShortDevice(string device)
     {
         if (!TryPad(device, out int pad) || !Input.GetConnectedJoypads().Contains(pad)) return device;
@@ -1203,6 +1267,7 @@ public partial class InputScopeView : VBoxContainer
         return $"{device} · {label}";
     }
 
+    [IgnoreMember]
     private void CloseLane(string id)
     {
         if (!S.Lanes.Remove(id, out var lane)) return;
@@ -1250,11 +1315,13 @@ public partial class InputScopeView : VBoxContainer
         Refresh();
     }
 
+    [IgnoreMember]
     private void SyncChecks()
     {
         foreach (var (id, item) in S.Items) item.SetChecked(0, S.Lanes.ContainsKey(id));
     }
 
+    [IgnoreMember]
     private void OnChannelEdited()
     {
         var item = ChannelTree?.GetEdited();
@@ -1263,6 +1330,7 @@ public partial class InputScopeView : VBoxContainer
         if (!string.IsNullOrEmpty(id)) SetPlotted(id, item.IsChecked(0));
     }
 
+    [IgnoreMember]
     private void OnChannelSelected()
     {
         var item = ChannelTree?.GetSelected();
@@ -1280,12 +1348,14 @@ public partial class InputScopeView : VBoxContainer
     }
 
     // The selected channel's lane is outlined in the accent.
+    [IgnoreMember]
     private void HighlightLanes()
     {
         if (_laneBox == null) return;
         foreach (var (laneId, lane) in S.Lanes) SetBox(lane.Root, laneId == S.Selected ? _laneSelectedBox : _laneBox);
     }
 
+    [IgnoreMember]
     private void OnGroupCollapsed(TreeItem item)
     {
         string device = item.GetMetadata(1).AsString();
@@ -1298,6 +1368,7 @@ public partial class InputScopeView : VBoxContainer
     //  Channel list, statistics, cards and log
     // ------------------------------------------------------------------
 
+    [IgnoreMember]
     private static string DeviceName(string device)
     {
         // Pads by their controller's name ("pad0 — DualShock 4 — PS4 Controller (#0)").
@@ -1407,6 +1478,7 @@ public partial class InputScopeView : VBoxContainer
     }
 
     // A device's row in the channel list: a small muted caption.
+    [IgnoreMember]
     private void Caption(TreeItem item)
     {
         item.SetCustomColor(0, P.Muted);

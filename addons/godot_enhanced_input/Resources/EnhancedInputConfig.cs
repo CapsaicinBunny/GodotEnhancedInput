@@ -18,6 +18,7 @@ namespace GodotEnhancedInput;
 [Icon("res://addons/godot_enhanced_input/Icons/EnhancedInputConfig.svg")]
 public partial class EnhancedInputConfig : EnhancedInputResource
 {
+    [IgnoreMember]
     private string _id = string.Empty;
 
     /// <summary>Stable identifier (falls back to <see cref="Name"/>).</summary>
@@ -69,6 +70,7 @@ public partial class EnhancedInputConfig : EnhancedInputResource
 
     private System.Collections.Generic.Dictionary<InputMode, InputControlScheme> _fromOldScript;
 
+    [IgnoreMember]
     private InputControlScheme FromOldScript(InputControlScheme scheme)
     {
         if (scheme is not InputMode old) return scheme;

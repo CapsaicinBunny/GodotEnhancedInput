@@ -124,6 +124,7 @@ public sealed partial class InputFrameSnapshot : RefCounted
 
     // The user's lookup rules over the capture's own actions: an exact id first, then a former id, then a name (an
     // ambiguous name is an ArgumentException, reported as an error by ScriptReads, as it is for the user).
+    [IgnoreMember]
     private EnhancedInputAction Find(string idOrName)
     {
         var candidates = new List<EnhancedInputAction>(_actions.Count);

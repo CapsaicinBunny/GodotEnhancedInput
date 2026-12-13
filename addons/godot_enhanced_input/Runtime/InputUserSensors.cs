@@ -49,6 +49,7 @@ public sealed partial class InputUserSensors : RefCounted, IUserFeature
     public Quaternion GetOrientation(int device) => _a.Reading?.GetOrientation(device) ?? Quaternion.Identity;
 
     /// <summary>Whether the user may read a joypad (its route gives it).</summary>
+    [IgnoreMember]
     [UserRead]
     internal bool MayUseJoypad(int device) => _a.Reading is { } runtime && runtime.MayUseJoypad(device, _a.State.Host);
 

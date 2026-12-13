@@ -13,6 +13,7 @@ namespace GodotEnhancedInput;
 [BuiltInStage("Scale and sensitivity", "Multiplies each component; can also scale by screen DPI, camera FOV or delta time.")]
 public partial class ScaleModifier : InputModifier
 {
+    [IgnoreMember]
     private bool _byScreenDpi, _byFieldOfView, _byDeltaTime;
 
     /// <summary>Factor per component (rotations: X scales the angle).</summary>
@@ -103,6 +104,7 @@ public partial class ScaleModifier : InputModifier
     };
 
     /// <inheritdoc/>
+    [IgnoreMember]
     protected override ValueField StructuredFields => ValueField.AngularVelocity | ValueField.Delta | ValueField.Direction | ValueField.Origin | ValueField.Position | ValueField.Pressure | ValueField.Velocity;
 
     /// <inheritdoc/>

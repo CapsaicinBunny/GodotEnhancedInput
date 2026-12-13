@@ -11,6 +11,7 @@ namespace GodotEnhancedInput;
 [GlobalClass]
 public partial class InputEnumOption : Resource
 {
+    [IgnoreMember]
     private string _id = string.Empty;
 
     /// <summary>Stable identifier ("reverse", "first"). Empty: the display name in snake case.</summary>

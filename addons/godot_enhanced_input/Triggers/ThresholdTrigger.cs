@@ -45,12 +45,14 @@ public partial class ThresholdTrigger : InputTrigger
     /// Whether a value that is below turns on: at or above the band's top edge (the edge itself counts as above). A
     /// value at rest (zero) never does.
     /// </summary>
+    [IgnoreMember]
     private bool TurnsOn(float magnitude) => magnitude > 0f && magnitude >= Threshold + Band * 0.5f;
 
     /// <summary>
     /// Whether a value that is above turns off: strictly below the band's bottom edge, or back at rest (zero). The edge
     /// itself stays above, so a value resting exactly on a threshold without a band crosses once, not every sample.
     /// </summary>
+    [IgnoreMember]
     private bool TurnsOff(float magnitude) => magnitude < Threshold - Band * 0.5f || magnitude == 0f;
 
     // Above all along: no rising crossing.

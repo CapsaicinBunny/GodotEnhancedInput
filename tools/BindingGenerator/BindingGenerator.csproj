@@ -25,6 +25,13 @@
     <!-- Godot's C# API, only as metadata the analysis compiles the plugin against (never loaded or run). -->
     <PackageReference Include="GodotSharp" Version="$(GodotVersion)" />
     <PackageReference Include="GodotSharpEditor" Version="$(GodotVersion)" />
+    <!-- Godot's own C# source generators, run by the analysis on the plugin (never on this tool): what they register is
+         what scripts can reach. -->
+    <PackageReference Include="Godot.SourceGenerators" Version="$(GodotVersion)" IncludeAssets="none" PrivateAssets="all" GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="$(PkgGodot_SourceGenerators)/analyzers/dotnet/cs/Godot.SourceGenerators.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>

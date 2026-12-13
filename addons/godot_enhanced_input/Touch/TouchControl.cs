@@ -17,6 +17,7 @@ public abstract partial class TouchControl : Control
     /// <summary>Pointer id used for the mouse.</summary>
     public const int MousePointer = -100;
 
+    [IgnoreMember]
     private NodePath _userNode = new();
     private UserRef _user;
     private UserRef _writer;
@@ -71,6 +72,7 @@ public abstract partial class TouchControl : Control
     /// The user a press writes to: the target when the first pointer went down, kept until the last is up, so a press,
     /// its moves and its release reach the same user. Null when that user closed (its input went with it).
     /// </summary>
+    [IgnoreMember]
     protected InputUser Writer => _writer.Get();
 
     /// <summary>The virtual controls this control writes (cut off together); <see cref="ControlName"/> by default.</summary>
@@ -82,6 +84,7 @@ public abstract partial class TouchControl : Control
     // Ends a press that will not be released where it started: its pointers are let go without writing, and what the
     // control held on its user is cut off, never released. A control it holds through a handle is cut off for this
     // control only: another control holding the same name goes on.
+    [IgnoreMember]
     private void CutOff(InputEndReason reason)
     {
         if (Pointers.Count == 0) return;
@@ -98,6 +101,7 @@ public abstract partial class TouchControl : Control
     }
 
     // The virtual controls a press writes, as they were when its first pointer went down.
+    [IgnoreMember]
     private string[] _pressNames;
 
     // This control's holds on virtual controls, by name.
@@ -108,6 +112,7 @@ public abstract partial class TouchControl : Control
     /// (<see cref="InputUser.HoldVirtualControl(string, Vector4)"/>): controls sharing a name each hold it, and one letting go
     /// does not release the others. Changes the value when the control already holds it.
     /// </summary>
+    [IgnoreMember]
     protected void HoldControl(string name, Vector4 value)
     {
         if (string.IsNullOrEmpty(name)) return;
@@ -125,6 +130,7 @@ public abstract partial class TouchControl : Control
     /// Lets go of a virtual control <see cref="HoldControl"/> holds: it gives what other contributors hold, or zero (a
     /// release). While the control is being cut off, this does nothing: the cut-off cancels the hold instead.
     /// </summary>
+    [IgnoreMember]
     protected void LetGoControl(string name)
     {
         if (string.IsNullOrEmpty(name) || Writer == null || !_holds.Remove(name, out var hold)) return;
@@ -148,6 +154,7 @@ public abstract partial class TouchControl : Control
         }
     }
 
+    [IgnoreMember]
     private bool _editing;
 
     /// <summary>Overrides the safe area, in viewport pixels (tests, custom layouts).</summary>
@@ -237,6 +244,7 @@ public abstract partial class TouchControl : Control
         return false;
     }
 
+    [IgnoreMember]
     private bool Pointer(int id, Vector2 viewportPosition, bool down, bool isPress, Vector2 relative)
     {
         var local = GetGlobalTransformWithCanvas().AffineInverse() * viewportPosition;
@@ -282,6 +290,7 @@ public abstract partial class TouchControl : Control
 
     // A contact the system canceled: never a release. The last one held cuts the control off; one of several is let go
     // without a write (the others still hold the control).
+    [IgnoreMember]
     private bool CancelPointer(int id, InputEndReason reason)
     {
         if (!Pointers.Contains(id)) return false;
@@ -315,6 +324,7 @@ public abstract partial class TouchControl : Control
 
     // The press is over: whatever the control still holds is let go (a hold a subclass kept under a name it no longer
     // lets go of, say), so no press stays stuck. During a cut-off this does nothing: the cut-off cancels the holds.
+    [IgnoreMember]
     private void LetGoLeftovers()
     {
         if (_holds.Count == 0 || Writer == null) return;
@@ -323,12 +333,15 @@ public abstract partial class TouchControl : Control
     }
 
     /// <summary>A pointer touched down inside the control. Return false to ignore it.</summary>
+    [IgnoreMember]
     protected abstract bool OnPointerDown(int pointer, Vector2 localPosition);
 
     /// <summary>A followed pointer moved.</summary>
+    [IgnoreMember]
     protected virtual void OnPointerMove(int pointer, Vector2 localPosition, Vector2 relative) { }
 
     /// <summary>A followed pointer was released.</summary>
+    [IgnoreMember]
     protected abstract void OnPointerUp(int pointer);
 
     /// <summary>GDScript: the safe area override, a Rect2, or null when unset (<see cref="SafeAreaOverride"/>).</summary>

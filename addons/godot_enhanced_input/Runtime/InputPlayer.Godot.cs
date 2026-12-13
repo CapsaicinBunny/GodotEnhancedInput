@@ -7,6 +7,7 @@ namespace GodotEnhancedInput;
 internal partial class InputPlayer
 {
     private FrameData _physicsData, _processData;
+    [IgnoreMember]
     private InputFrame _physicsFrame, _processFrame;
 
     /// <summary>
@@ -33,6 +34,7 @@ internal partial class InputPlayer
 
     // A loop's view: its data made on first use (a new view starts with the latest tick's events, so a first read right
     // after it is not empty), its wrapper made again if one was disposed.
+    [IgnoreMember]
     internal InputFrame FrameOf(InputLoop loop)
     {
         bool physics = loop == InputLoop.Physics;
@@ -81,6 +83,7 @@ internal partial class InputPlayer
         => action != null && TryPeekState(action, out var state) ? FactsOf(state) : ActionFacts.None(action);
 
     // Views are made on first use, so players nobody reads this way do no extra work per tick.
+    [IgnoreMember]
     internal void PublishFrameIfUsed(InputLoop loop)
     {
         var data = loop == InputLoop.Physics ? _physicsData : _processData;
@@ -147,10 +150,13 @@ internal partial class InputPlayer
 
     private readonly HashSet<EnhancedInputAction> _mirrored = new();
     private readonly List<(EnhancedInputAction Action, string Target, float Strength)> _contributions = new();
+    [IgnoreMember]
     private int _mirrorPlan = -1;
+    [IgnoreMember]
     private bool _bridgeActive;
 
     private readonly List<ActionState> _frameChanges = new();
+    [IgnoreMember]
     private bool _captureFrameChanges;
 
     private void MarkFrameChange(ActionState state)
@@ -161,6 +167,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>After a tick: hands this tick's events to the loop views and the mirrored actions to the bridge.</summary>
+    [IgnoreMember]
     private void AfterTickOutputs()
     {
         if (_captureFrameChanges)
@@ -188,6 +195,7 @@ internal partial class InputPlayer
     /// Sends this player's mirrored actions to the bridge, replacing what it sent before — so turning
     /// mirroring off, or renaming or removing a target, releases what was pressed.
     /// </summary>
+    [IgnoreMember]
     private void UpdateMirrors()
     {
         if (!MirrorsToInputMap || !InputMapBridge.Enabled)
@@ -214,6 +222,7 @@ internal partial class InputPlayer
         _bridgeActive = _contributions.Count > 0;
     }
 
+    [IgnoreMember]
     internal void ReleaseInputMapOutput()
     {
         if (_mirrorPlan < 0 && !_bridgeActive) return;
@@ -226,6 +235,7 @@ internal partial class InputPlayer
 
     // Rebuild the active mirrors and their feedback links. SetContributions releases any previous
     // contribution omitted from the next update.
+    [IgnoreMember]
     private void FindMirroredActions()
     {
         _mirrorPlan = PlanCompileCount;

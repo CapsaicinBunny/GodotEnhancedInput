@@ -116,13 +116,18 @@ public partial class AxisHistoryPlot : Control
     }
 
     private readonly List<Channel> _channels = new();
+    [IgnoreMember]
     private int _compare, _selected;   // comparing: the components (raw channels first, then the corrected ones)
     private readonly List<(Rect2 Rect, int Component)> _chips = new();
     private readonly List<double> _times = new();
+    [IgnoreMember]
     private float _hoverX = -1f;
+    [IgnoreMember]
     private double _pausedAt = double.NaN;
+    [IgnoreMember]
     private double _window = 5.0;
     private PlotGroup _group;
+    [IgnoreMember]
     private bool _dragging;
     private static readonly Color[] Palette =
     {
@@ -220,6 +225,7 @@ public partial class AxisHistoryPlot : Control
         }
     }
 
+    [IgnoreMember]
     private void OnGroupChanged()
     {
         if (IsInstanceValid(this)) QueueRedraw();
@@ -381,6 +387,7 @@ public partial class AxisHistoryPlot : Control
         return found < 0 ? null : points[found].Value;
     }
 
+    [IgnoreMember]
     private double LatestTime()
     {
         double now = double.MinValue;
@@ -424,9 +431,11 @@ public partial class AxisHistoryPlot : Control
     }
 
     // Comparing several components, only the selected one is drawn.
+    [IgnoreMember]
     private bool Shown(int channel) => _compare == 0 || channel % _compare == _selected;
 
     // The legend's component button under a point, or -1.
+    [IgnoreMember]
     private int ChipAt(Vector2 position)
     {
         foreach (var (rect, component) in _chips)
@@ -435,8 +444,10 @@ public partial class AxisHistoryPlot : Control
     }
 
     // Layout: computed in _Draw and kept for mouse handling.
+    [IgnoreMember]
     private Rect2 _plot;
 
+    [IgnoreMember]
     private double TimeAtX(float x) => Now() - (_plot.End.X - x) / Mathf.Max(1f, _plot.Size.X) * WindowSeconds;
 
     /// <inheritdoc/>
@@ -496,6 +507,7 @@ public partial class AxisHistoryPlot : Control
         }
     }
 
+    [IgnoreMember]
     private static string Seconds(double s)
     {
         double a = Math.Abs(s);
@@ -702,6 +714,7 @@ public partial class AxisHistoryPlot : Control
     }
 
     // Comparing: the component buttons (several components), then raw, corrected and offset now.
+    [IgnoreMember]
     private void DrawComparisonLegend(Font font, int fontSize, float x, float y, float width, double now)
     {
         if (_compare > 1)

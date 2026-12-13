@@ -99,6 +99,7 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
         return runtime != null ? runtime.GetEffectiveActionSettings(action) : InputBindingLayout.ResolveAction(null, action);
     }
 
+    [IgnoreMember]
     private InputPlayer Effective(ActionBinding binding, EnhancedInputMappingContext context)
     {
         ArgumentNullException.ThrowIfNull(binding);

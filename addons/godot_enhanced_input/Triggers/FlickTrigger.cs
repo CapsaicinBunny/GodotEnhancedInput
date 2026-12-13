@@ -31,6 +31,7 @@ public partial class FlickTrigger : InputTrigger
         set { _direction = value; NotifyPropertyListChanged(); }
     }
 
+    [IgnoreMember]
     private Vector2 _direction;
 
     /// <summary>With a <see cref="Direction"/>: how wide the cone of accepted directions is, in degrees.</summary>

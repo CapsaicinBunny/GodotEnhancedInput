@@ -74,22 +74,28 @@ The analysis compiles the plugin with the settings `GodotEnhancedInput.csproj` b
 `Core/SourceSet.cs` holds each configuration's compiler symbols (the editor build, Debug with `TOOLS`; `ExportDebug`;
 `ExportRelease`), the language version, nullable and unsafe settings, and a generator test reads the real values from
 MSBuild and fails when they drift. The bindings come from the editor build; each export build is analyzed too and must
-give the same files (`SB051`: keep script members out of `#if TOOLS`). Each configuration, with the files the
-generator writes, must compile with no error at all (`SB050`): Godot's own source generators do not run here, so
-`Core/GodotGeneratedMembers.cs` stands in for what they add (the `MethodName`/`PropertyName`/`SignalName` tables, each
-signal's event and `backing_` field), and any other error means the analysis read something the build does not compile.
+give the same files (`SB051`: keep script members out of `#if TOOLS`). For the checks, the analysis then runs Godot's
+own C# source generators on each configuration (`Godot.SourceGenerators` of the plugin's Godot version, loaded from
+the tool's output): with them and the files the generator writes, each must compile with no error at all (`SB050`).
 The Godot API it compiles against is the plugin's own version: `BindingGenerator.csproj` reads it from the
 `Godot.NET.Sdk/x.y.z` of `GodotEnhancedInput.csproj`, and a test checks the test engine (2dog) has it too.
 
-Stand-ins only name things; what Godot really binds is checked against the running engine, in the plugin's test suite:
+What Godot's generators register is what scripts can reach. Godot registers every method, property and field of a C#
+script class whose types it can marshal, private ones included: a script could call them, and read and write the
+fields. Scripts use the public API, so every nonpublic member Godot would register on a class the exported game has
+must be marked `[IgnoreMember]` (`SB052`; `--migrate` adds the mark). A private method Godot calls by name
+(`CallDeferred(MethodName.X)`) then fails to compile (`SB050`): call it through a delegate instead
+(`Callable.From(X).CallDeferred()`). Editor-only classes are left out. One consequence in the editor: a `[Tool]`
+script's ignored fields are not saved across a C# rebuild (as no field Godot cannot marshal ever was), so they start
+from their initial values again.
+
+What Godot really binds is also checked against the running engine, in the plugin's test suite:
 
 - `ScriptBindingManifestTests` compares the manifest with each script's method and property lists as Godot reports
   them, signatures included.
 - `WhatScriptsCanReach_IsTheCommittedSurface` writes everything a script can reach on each script-facing type to
-  `GodotEnhancedInput.Tests/Api/ScriptSurface.txt`, with the C# access of each member. Godot exposes every method,
-  property and field of a C# script class whose types it can marshal, private ones included (a script can call them,
-  and read and write the fields); the file makes that surface explicit, and a new member shows up in its diff. Rewrite
-  it on purpose with `GEI_WRITE_API=1`.
+  `GodotEnhancedInput.Tests/Api/ScriptSurface.txt`, with the C# access of each member, and fails on any nonpublic
+  one. A new member shows up in its diff. Rewrite it on purpose with `GEI_WRITE_API=1`.
 - `GdscriptValidationTests` calls every snake_case method from GDScript with hostile arguments, an undefined enum value
   among them, and requires each to be refused with a report.
 

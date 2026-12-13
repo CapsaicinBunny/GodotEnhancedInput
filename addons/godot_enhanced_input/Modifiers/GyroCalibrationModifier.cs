@@ -54,6 +54,7 @@ public partial class GyroCalibrationModifier : InputModifier
         return offset;
     }
 
+    [IgnoreMember]
     private bool Within(Vector3 offset)
         => Mathf.Abs(offset.X) <= StillThreshold && Mathf.Abs(offset.Y) <= StillThreshold && Mathf.Abs(offset.Z) <= StillThreshold;
 }

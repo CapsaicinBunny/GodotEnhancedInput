@@ -24,9 +24,11 @@ internal partial class InputPlayer
     private InputProfile _profile;
     private Action _profileChanged;
     private readonly List<EnhancedInputMappingContext> _rebindContexts = new();
+    [IgnoreMember]
     private string _captureId;
     private CaptureOptions _captureOptions;
     // The controllers the slot's mappings are limited to (none: any): a capture takes only their pads' input.
+    [IgnoreMember]
     private ControllerFamilies _captureControllers;
 
     /// <summary>The player's rebinding choices. Never null; assigning one applies it from the next tick.</summary>
@@ -71,6 +73,7 @@ internal partial class InputPlayer
         profile.Changed += changed;
     }
 
+    [IgnoreMember]
     private void OnProfileChanged()
     {
         _planDirty = true;
@@ -83,6 +86,7 @@ internal partial class InputPlayer
     /// <summary>The default file for this player's profile.</summary>
     public string DefaultProfilePath => $"user://input/{ProfileId}.json";
 
+    [IgnoreMember]
     private string _profileId;
 
     /// <summary>
@@ -96,11 +100,14 @@ internal partial class InputPlayer
     }
 
     /// <summary>The profile id was made from the user's slot (none was given): it is not the same from one run to the next.</summary>
+    [IgnoreMember]
     internal bool ProfileIdGenerated { get; set; }
 
+    [IgnoreMember]
     private bool _warnedGeneratedProfileId;
 
     /// <summary>How the last load went, and what it warned about (entries skipped, why nothing loaded).</summary>
+    [IgnoreMember]
     internal ProfileLoadStatus LastProfileLoadStatus { get; private set; }
 
     internal IReadOnlyList<string> LastProfileLoadWarnings { get; private set; } = System.Array.Empty<string>();
@@ -113,6 +120,7 @@ internal partial class InputPlayer
     }
 
     // Saving under a made-up id stores rebinds a later run will not find: said once per user.
+    [IgnoreMember]
     private void WarnIfProfileIdGenerated()
     {
         if (!ProfileIdGenerated || _warnedGeneratedProfileId) return;
@@ -157,6 +165,7 @@ internal partial class InputPlayer
     /// <see cref="GetEffectiveSource(ActionBinding, EnhancedInputMappingContext)"/>, saying whether the source is the
     /// profile's override (<paramref name="fromProfile"/>; then the binding is rebound, and a null source is a cleared slot).
     /// </summary>
+    [IgnoreMember]
     internal InputSource GetEffectiveSource(ActionBinding binding, EnhancedInputMappingContext context, out bool fromProfile)
     {
         fromProfile = false;
@@ -195,6 +204,7 @@ internal partial class InputPlayer
     /// (<see cref="PromptIconSet.GetIcon(ActionPrompt)"/>). Only a profile's source is copied, so a read that finds no
     /// rebind allocates nothing.
     /// </summary>
+    [IgnoreMember]
     internal static InputSource HandOut(InputSource source, bool fromProfile)
         => fromProfile && source != null ? (InputSource)source.Duplicate(true) : source;
 
@@ -418,6 +428,7 @@ internal partial class InputPlayer
     // What a swap leaves the other slot: the input given back in place of the part of its source that the new input
     // takes (a four-key composite keeps its other keys), or in place of its whole source when that has no parts, no
     // part overlaps, or what is given back has parts of its own.
+    [IgnoreMember]
     private static InputSource SwappedInto(InputSource target, InputSource taken, InputSource givenBack)
     {
         if (target == null || target.Kind is not (SourceKind.KeyAxis1D or SourceKind.KeyAxis2D or SourceKind.Composite)
@@ -446,6 +457,7 @@ internal partial class InputPlayer
         RebindCompleted?.Invoke(result);
     }
 
+    [IgnoreMember]
     private void RaiseCapturedPending()
     {
         if (_capturedPending is not { } captured) return;
@@ -538,6 +550,7 @@ internal partial class InputPlayer
     /// so every name <see cref="ListProfiles"/> gives ("my.backup") loads and deletes. Saving, loading and deleting by
     /// name all check it.
     /// </summary>
+    [IgnoreMember]
     internal static bool IsValidProfileName(string name)
         => !string.IsNullOrWhiteSpace(name) && name.IndexOfAny(NotInProfileNames) < 0;
 
@@ -639,14 +652,19 @@ internal partial class InputPlayer
     /// <summary>Whether the last capture ended because its time ran out.</summary>
     public bool LastCaptureTimedOut { get; private set; }
 
+    [IgnoreMember]
     private int _capturePart = -1;
+    [IgnoreMember]
     private double _captureElapsed;
+    [IgnoreMember]
     private RebindCapture _captureHandle;
 
     /// <summary>The handle of the running capture (null when none is running).</summary>
+    [IgnoreMember]
     internal RebindCapture RunningCapture => _captureId != null ? _captureHandle : null;
 
     /// <summary>Seconds of input time the running capture has waited.</summary>
+    [IgnoreMember]
     internal double CaptureElapsed => _captureElapsed;
     private readonly HashSet<SourceKey> _captureHeld = new();
     private readonly List<Key> _captureModifiers = new();
@@ -703,6 +721,7 @@ internal partial class InputPlayer
     /// <summary>Ends a capture without changing anything.</summary>
     public void CancelCapture() => CancelCapture(RebindCaptureStatus.Canceled);
 
+    [IgnoreMember]
     private void CancelCapture(RebindCaptureStatus reason)
     {
         if (_captureId == null) return;
@@ -714,6 +733,7 @@ internal partial class InputPlayer
         handle?.End(reason, elapsed);
     }
 
+    [IgnoreMember]
     private void EndCapture()
     {
         _captureId = null;
@@ -725,6 +745,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Called at the start of every tick: ends a capture whose time ran out.</summary>
+    [IgnoreMember]
     private void UpdateCapture(double delta)
     {
         // Not "<= 0": a NaN timeout would otherwise end the capture on the first tick. NaN means no limit, like 0.
@@ -736,6 +757,7 @@ internal partial class InputPlayer
         CancelCapture(RebindCaptureStatus.TimedOut);
     }
 
+    [IgnoreMember]
     private static bool IsModifierKey(Key key) => key is Key.Shift or Key.Ctrl or Key.Alt or Key.Meta;
 
     /// <summary>The raw channel an event belongs to (for "held when the capture started").</summary>
@@ -750,6 +772,7 @@ internal partial class InputPlayer
     };
 
     /// <summary>Offers an event to a running capture. Returns true when the capture took it.</summary>
+    [IgnoreMember]
     private bool TryCapture(InputEvent @event, IntakeStage stage)
     {
         if (_captureId == null || stage == IntakeStage.Unhandled) return false;
@@ -846,6 +869,7 @@ internal partial class InputPlayer
         return false;
     }
 
+    [IgnoreMember]
     private bool Finish(InputSource source)
     {
         var id = _captureId;

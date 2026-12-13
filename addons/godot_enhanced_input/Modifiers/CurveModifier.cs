@@ -22,6 +22,7 @@ public enum CurveShape
 [BuiltInStage("Response curves", "A response curve per component or on the length: drawn (Bezier, pieces) or a power curve.")]
 public partial class CurveModifier : InputModifier
 {
+    [IgnoreMember]
     private CurveShape _shape = CurveShape.Custom;
 
     /// <summary>A curve drawn in the Inspector, or a power curve.</summary>
@@ -59,6 +60,7 @@ public partial class CurveModifier : InputModifier
         set { _radial = value; NotifyPropertyListChanged(); }
     }
 
+    [IgnoreMember]
     private bool _radial;
 
     /// <inheritdoc/>
@@ -84,8 +86,10 @@ public partial class CurveModifier : InputModifier
             : new Vector3(Map(CurveX, v.X), Map(CurveY, v.Y), Map(CurveZ, v.Z));
     }
 
+    [IgnoreMember]
     private float ShapeLength(float length) => _shape == CurveShape.Exponent ? Bend(length, Exponent.X) : CurveX == null ? length : CurveX.Sample(length);
 
+    [IgnoreMember]
     private float Map(Curve curve, float v)
     {
         if (curve == null) return v;
@@ -94,6 +98,7 @@ public partial class CurveModifier : InputModifier
         return Mathf.Sign(v) * curve.Sample(Mathf.Abs(v));
     }
 
+    [IgnoreMember]
     private static float Bend(float v, float exponent) => v == 0f ? 0f : Mathf.Sign(v) * Mathf.Pow(Mathf.Abs(v), exponent);
 
     /// <inheritdoc/>

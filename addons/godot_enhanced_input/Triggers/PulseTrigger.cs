@@ -70,6 +70,7 @@ public partial class PulseTrigger : InputTrigger
             : Scaled(context, Interval(memory.Timer2), RepeatTimeScaleSetting);
 
     // The interval after holding for some seconds: IntervalSeconds, shrinking to MinIntervalSeconds over SpeedUpSeconds.
+    [IgnoreMember]
     private double Interval(double held)
     {
         if (!(MinIntervalSeconds > 0f) || MinIntervalSeconds >= IntervalSeconds) return IntervalSeconds;

@@ -54,4 +54,45 @@ internal static class Migration
         }
         return changes;
     }
+
+    /// <summary>
+    /// Marks every member SB052 names [IgnoreMember] (with <c>using Godot;</c> in the file, or qualified): a line above
+    /// the declaration, at its indentation. One mark per declaration (a field declaration with several names has one).
+    /// </summary>
+    public static List<string> HideNonPublic(string root, GeneratorResult result)
+    {
+        var changes = new List<string>();
+        var declarations = result.ToHide
+            .SelectMany(e => e.Member.DeclaringSyntaxReferences.Take(1))
+            .Select(r => (Path: r.SyntaxTree.FilePath, Node: Declaration(r.GetSyntax())))
+            .Where(x => x.Node != null && !string.IsNullOrEmpty(x.Path))
+            .GroupBy(x => x.Path);
+        foreach (var file in declarations)
+        {
+            var full = Path.Combine(root, file.Key);
+            var text = File.ReadAllText(full);
+            var tree = CSharpSyntaxTree.ParseText(text);
+            bool usesGodot = tree.GetCompilationUnitRoot().Usings.Any(u => u.Name?.ToString() == "Godot" && u.Alias == null && u.StaticKeyword == default);
+            string attribute = usesGodot ? "[IgnoreMember]" : "[Godot.IgnoreMember]";
+            var starts = file.Select(x => x.Node!.SpanStart).Distinct().OrderByDescending(p => p).ToList();
+            foreach (var start in starts)
+            {
+                int lineStart = text.LastIndexOf('\n', start - 1) + 1;
+                string indent = text[lineStart..start];
+                if (indent.Trim().Length != 0) indent = new string(' ', indent.Length - indent.TrimStart().Length);
+                text = text[..start] + attribute + "\n" + indent + text[start..];
+            }
+            File.WriteAllText(full, text);
+            changes.Add($"marked {starts.Count} member(s) [IgnoreMember] in {file.Key}");
+        }
+        return changes;
+    }
+
+    // The declaration a member's attributes go on: a field's whole declaration, a property's, a method's.
+    private static MemberDeclarationSyntax? Declaration(SyntaxNode node) => node switch
+    {
+        VariableDeclaratorSyntax v => v.Parent?.Parent as FieldDeclarationSyntax,
+        MemberDeclarationSyntax m => m,
+        _ => null,
+    };
 }

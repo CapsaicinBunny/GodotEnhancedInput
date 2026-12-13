@@ -41,8 +41,9 @@ internal sealed record BuildConfiguration(string Name, IReadOnlyList<string> Sym
 /// The plugin's hand-written C# source, compiled with Roslyn against Godot's C# API (no build, no MSBuild). Generated
 /// binding files are left out: the analysis works from what people wrote and decides what the generated files must be.
 /// Godot's own source generators do not run here, so their members (signal events, MethodName tables) are missing from
-/// <see cref="Compilation"/>; the symbols the analysis reads do not depend on them. <see cref="CompileErrors"/> adds
-/// stand-ins for those members and returns every error that is left, which the check requires to be none.
+/// <see cref="Compilation"/>; the symbols the analysis reads do not depend on them. <see cref="AsBuilt"/> runs Godot's
+/// generators (from the Godot.SourceGenerators package of the plugin's Godot version) for the checks that need them: the
+/// build compiles with no error, and what Godot registers for scripts.
 /// </summary>
 internal sealed class SourceSet
 {
@@ -90,18 +91,65 @@ internal sealed class SourceSet
         => new(BuildConfiguration.Language, preprocessorSymbols: configuration.Symbols);
 
     /// <summary>
-    /// The compilation's errors with the files the generator writes (<paramref name="generated"/>) and stand-ins for Godot's
-    /// generated members added: none, for source the real build compiles. An error here means the analysis read
-    /// something other than what the build compiles, or a generated file does not compile.
+    /// The compilation as the real build sees it: with the files the generator writes (<paramref name="generated"/>) and
+    /// what Godot's own C# source generators (the plugin's Godot version, from Godot.SourceGenerators) add to it: the
+    /// MethodName/PropertyName/SignalName tables, signal events, and the method and property lists Godot registers for
+    /// scripts. Also returns those generators' diagnostics.
     /// </summary>
-    public IReadOnlyList<Microsoft.CodeAnalysis.Diagnostic> CompileErrors(IEnumerable<(string Path, string Text)> generated)
+    public (CSharpCompilation Compilation, IReadOnlyList<SyntaxTree> GodotTrees, IReadOnlyList<Microsoft.CodeAnalysis.Diagnostic> GodotDiagnostics)
+        AsBuilt(IEnumerable<(string Path, string Text)> generated)
     {
         var withGenerated = Compilation.AddSyntaxTrees(generated.Select(g => CSharpSyntaxTree.ParseText(g.Text, ParseOptions(Configuration), g.Path)));
-        return withGenerated.AddSyntaxTrees(GodotGeneratedMembers.For(withGenerated, ParseOptions(Configuration)))
-            .GetDiagnostics()
-            .Where(d => d.Severity == DiagnosticSeverity.Error)
-            .ToList();
+        var options = new BuildOptions(new Dictionary<string, string>
+        {
+            ["build_property.GodotProjectDir"] = string.IsNullOrEmpty(Root) ? Path.GetTempPath() : Root,
+            ["build_property.IsGodotToolsProject"] = "false",
+            ["build_property.GodotDisabledSourceGenerators"] = "",
+        });
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(GodotGenerators().Select(g => g), parseOptions: ParseOptions(Configuration), optionsProvider: options);
+        driver = driver.RunGeneratorsAndUpdateCompilation(withGenerated, out var output, out var diagnostics);
+        var trees = driver.GetRunResult().GeneratedTrees;
+        return ((CSharpCompilation)output, trees, diagnostics);
     }
+
+    private static IReadOnlyList<ISourceGenerator>? _godotGenerators;
+
+    private static IReadOnlyList<ISourceGenerator> GodotGenerators()
+    {
+        if (_godotGenerators != null) return _godotGenerators;
+        var path = Path.Combine(AppContext.BaseDirectory, "Godot.SourceGenerators.dll");
+        if (!File.Exists(path)) throw new FileNotFoundException("Godot.SourceGenerators.dll is missing next to the generator (restore its packages).", path);
+        var assembly = System.Reflection.Assembly.LoadFrom(path);
+        var list = new List<ISourceGenerator>();
+        // Its code fixes need Roslyn's workspaces, which the tool leaves out: only the generators are loaded.
+        Type[] types;
+        try { types = assembly.GetTypes(); }
+        catch (System.Reflection.ReflectionTypeLoadException e) { types = e.Types.Where(t => t != null).ToArray()!; }
+        foreach (var type in types.Where(t => !t.IsAbstract && t.GetCustomAttributes(typeof(GeneratorAttribute), false).Length > 0))
+        {
+            var instance = Activator.CreateInstance(type);
+            if (instance is IIncrementalGenerator incremental) list.Add(incremental.AsSourceGenerator());
+            else if (instance is ISourceGenerator source) list.Add(source);
+        }
+        return _godotGenerators = list;
+    }
+
+    private sealed class BuildOptions(Dictionary<string, string> global) : Microsoft.CodeAnalysis.Diagnostics.AnalyzerConfigOptionsProvider
+    {
+        private static readonly Options Empty = new(new Dictionary<string, string>());
+        public override Microsoft.CodeAnalysis.Diagnostics.AnalyzerConfigOptions GlobalOptions { get; } = new Options(global);
+        public override Microsoft.CodeAnalysis.Diagnostics.AnalyzerConfigOptions GetOptions(SyntaxTree tree) => Empty;
+        public override Microsoft.CodeAnalysis.Diagnostics.AnalyzerConfigOptions GetOptions(AdditionalText textFile) => Empty;
+
+        private sealed class Options(Dictionary<string, string> values) : Microsoft.CodeAnalysis.Diagnostics.AnalyzerConfigOptions
+        {
+            public override bool TryGetValue(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? value) => values.TryGetValue(key, out value);
+        }
+    }
+
+    /// <summary>The errors of the compilation as built (<see cref="AsBuilt"/>): none, for source the real build compiles.</summary>
+    public static IReadOnlyList<Microsoft.CodeAnalysis.Diagnostic> ErrorsOf(CSharpCompilation built, IEnumerable<Microsoft.CodeAnalysis.Diagnostic> godot)
+        => godot.Concat(built.GetDiagnostics()).Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
 
     public static bool IsGenerated(string path)
         => path.EndsWith(GeneratedSuffix, StringComparison.Ordinal)

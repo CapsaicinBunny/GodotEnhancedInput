@@ -130,6 +130,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     }
 
     // An enum value cast from a number it does not name would be taken for some other choice (or for none).
+    [IgnoreMember]
     private static void Defined<T>(T value, string name) where T : struct, Enum
     {
         if (!Enum.IsDefined(value)) throw new ArgumentOutOfRangeException(name, value, $"Not a {typeof(T).Name}.");
@@ -210,6 +211,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     //  are their enum values
     // ------------------------------------------------------------------
 
+    [IgnoreMember]
     private bool Defined(int policy, int scope, string method)
         => _a.Defined(method, policy, out RebindConflictPolicy _) && _a.Defined(method, scope, out ConflictScope _);
 
@@ -439,8 +441,12 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     public bool force_cancel_capture() => _a.Change("force_cancel_capture", ForceCancelCapture);
 
     // The capture state read piece by piece, for the tests (CurrentCapture is the public form).
+    [IgnoreMember]
     internal bool IsCapturing => _a.Reading?.IsCapturing ?? false;
+    [IgnoreMember]
     internal string CaptureId => _a.Reading?.CaptureId;
+    [IgnoreMember]
     internal int CapturePart => _a.Reading?.CapturePart ?? -1;
+    [IgnoreMember]
     internal bool LastCaptureTimedOut => _a.Reading?.LastCaptureTimedOut ?? false;
 }

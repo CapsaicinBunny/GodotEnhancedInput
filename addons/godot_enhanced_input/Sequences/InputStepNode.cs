@@ -26,18 +26,23 @@ public abstract partial class InputStepNode : SequenceNode
     private protected InputStepNode() { }
 
     /// <summary>What the step reads (its exported <c>Source</c>).</summary>
+    [IgnoreMember]
     private protected abstract StepSource GetSource();
 
     /// <summary>The input it reads with <see cref="StepSource.Input"/> (its exported <c>Input</c>).</summary>
+    [IgnoreMember]
     private protected abstract InputSource GetInput();
 
     /// <summary>The action it reads with <see cref="StepSource.Action"/> (its exported <c>Action</c>).</summary>
+    [IgnoreMember]
     private protected abstract EnhancedInputAction GetAction();
 
     /// <summary>Whether what the step reads (its action or its input, by source) has a structured value.</summary>
+    [IgnoreMember]
     private protected bool ReadsStructured => GetSource() == StepSource.Action ? IsStructured(GetAction()) : IsStructured(GetInput());
 
     /// <summary>The name of what the step reads (its action or its input, by source), for its label.</summary>
+    [IgnoreMember]
     private protected string SourceName => GetSource() == StepSource.Action ? NameOf(GetAction()) : NameOf(GetInput());
 
     /// <summary>
@@ -53,6 +58,7 @@ public abstract partial class InputStepNode : SequenceNode
     }
 
     /// <inheritdoc/>
+    [IgnoreMember]
     internal override bool TakesValue => true;
 
     /// <inheritdoc/>

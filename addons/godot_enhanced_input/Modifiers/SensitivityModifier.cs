@@ -79,5 +79,6 @@ public partial class SensitivityModifier : InputModifier
     };
 
     /// <inheritdoc/>
+    [IgnoreMember]
     protected override ValueField StructuredFields => ValueField.AngularVelocity | ValueField.Delta | ValueField.Velocity;
 }

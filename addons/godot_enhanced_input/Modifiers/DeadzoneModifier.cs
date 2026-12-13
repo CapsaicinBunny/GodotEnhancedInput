@@ -33,7 +33,9 @@ public enum DeadzoneShape
 [BuiltInStage("Deadzones and calibration", "Ignores small values and rescales the rest; can learn a drifting stick's rest point.")]
 public partial class DeadzoneModifier : InputModifier
 {
+    [IgnoreMember]
     private bool _adaptive;
+    [IgnoreMember]
     private DeadzoneShape _shape = DeadzoneShape.Radial;
 
     /// <summary>Per component (axial) or on the vector's length (radial, keeps the direction).</summary>
@@ -122,6 +124,7 @@ public partial class DeadzoneModifier : InputModifier
     }
 
     // The fixed (not adaptive) deadzone, axial or radial, on all four components (W stays zero for fewer).
+    [IgnoreMember]
     private Vector4 ApplyFixed(Vector4 value, float lower)
     {
         if (Shape == DeadzoneShape.Axial)
@@ -134,6 +137,7 @@ public partial class DeadzoneModifier : InputModifier
     private float LowerOf(in ModifierContext context)
         => !string.IsNullOrEmpty(LowerSetting) && context.Player != null ? (float)context.Player.GetSetting(LowerSetting, Lower) : Lower;
 
+    [IgnoreMember]
     private float Remap(float v, float lower)
     {
         float magnitude = Mathf.Abs(v);
@@ -190,6 +194,7 @@ public partial class DeadzoneModifier : InputModifier
     };
 
     /// <inheritdoc/>
+    [IgnoreMember]
     protected override ValueField StructuredFields => ValueField.AngularVelocity | ValueField.Delta | ValueField.Pressure | ValueField.Velocity;
 
     /// <inheritdoc/>

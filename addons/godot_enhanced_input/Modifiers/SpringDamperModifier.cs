@@ -96,5 +96,6 @@ public partial class SpringDamperModifier : InputModifier
         d = (r2 * e2 - r1 * e1) / span;
     }
 
+    [IgnoreMember]
     private static bool IsFinite(Vector4 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z) && float.IsFinite(v.W);
 }

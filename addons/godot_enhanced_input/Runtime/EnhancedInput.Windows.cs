@@ -5,16 +5,19 @@ namespace GodotEnhancedInput;
 /// <summary>Input from more windows than the main one (a user's route claims the window: <see cref="InputRoute.ForWindow"/>).</summary>
 public partial class EnhancedInput
 {
+    [IgnoreMember]
     private bool _focusCheckQueued;
 
+    [IgnoreMember]
     internal void QueueFocusCheck()
     {
         if (_focusCheckQueued) return;
         _focusCheckQueued = true;
-        CallDeferred(MethodName.CheckFocus);
+        Callable.From(CheckFocus).CallDeferred();   // a delegate: CheckFocus is not registered with Godot ([IgnoreMember])
     }
 
     // Focus left one of the game's windows: is it gone from all of them?
+    [IgnoreMember]
     private void CheckFocus()
     {
         _focusCheckQueued = false;
@@ -37,6 +40,7 @@ internal partial class WindowInputRelay : Node
     public EnhancedInput System { get; set; }
 
     // The host's own window reaches it directly: a relay there stands back.
+    [IgnoreMember]
     private bool Skips => System.MainWindow == GetWindow();
 
     /// <summary>Creates a relay.</summary>

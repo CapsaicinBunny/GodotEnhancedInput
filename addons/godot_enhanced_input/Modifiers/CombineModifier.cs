@@ -29,6 +29,7 @@ public enum CombineOperation
 [BuiltInStage("Other actions and logic", "With another action: scaled, offset, blended, the stronger, gated or blocked.")]
 public partial class CombineModifier : InputModifier
 {
+    [IgnoreMember]
     private CombineOperation _operation = CombineOperation.Multiply;
 
     /// <summary>The other action.</summary>

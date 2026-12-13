@@ -28,15 +28,20 @@ public sealed partial class InputTester : RefCounted
     private readonly VirtualHardware _hardware = new();
     private readonly List<InputFrameSnapshot> _captures = new();
     private readonly System.Collections.ObjectModel.ReadOnlyCollection<InputFrameSnapshot> _capturesView;
+    [IgnoreMember]
     private EnhancedInput _host;
+    [IgnoreMember]
     private InputUser _user;
+    [IgnoreMember]
     private bool _ticking, _closeAfterTick;
 
     // The user's clock, in microseconds: starts at one second (0 means "no time" to the runtime) and moves on only by
     // the steps ticked. It is the time ticked so far, rounded once, not a sum of rounded steps: 1/60 s steps stay in
     // line with the user's input time however long a test runs.
     private const ulong ClockStartUsec = 1_000_000;
+    [IgnoreMember]
     private ulong _clockUsec = ClockStartUsec;
+    [IgnoreMember]
     private double _tickedSeconds;
 
     // Far beyond any test (about 3,000 years), and well inside what a microsecond clock holds.
@@ -74,6 +79,7 @@ public sealed partial class InputTester : RefCounted
         }
     }
 
+    [IgnoreMember]
     private double _step = 1.0 / 60.0;
 
     /// <summary>When true, each <see cref="Tick"/> keeps an <see cref="InputFrameSnapshot"/> in <see cref="Captures"/>.</summary>
@@ -85,6 +91,7 @@ public sealed partial class InputTester : RefCounted
     /// <summary>Forgets the captures kept so far.</summary>
     public void ClearCaptures() => _captures.Clear();
 
+    [IgnoreMember]
     private InputTester Live => _host != null && IsInstanceValid(_host)
         ? this
         : throw new ObjectDisposedException(nameof(InputTester), "This tester was closed (its host is freed).");
@@ -299,6 +306,7 @@ public sealed partial class InputTester : RefCounted
     }
 
     /// <summary>Closes the tester, then disposes the wrapper (Godot's), so <c>using</c> frees its host.</summary>
+    [IgnoreMember]
     protected override void Dispose(bool disposing)
     {
         try
@@ -313,6 +321,7 @@ public sealed partial class InputTester : RefCounted
     // ------------------------------------------------------------------
 
     // The GDScript forms never throw: a closed tester or a wrong argument reports an error and gives false (or null).
+    [IgnoreMember]
     private bool IsLive => _host != null && IsInstanceValid(_host);
 
     private bool Script(string method, Action work)

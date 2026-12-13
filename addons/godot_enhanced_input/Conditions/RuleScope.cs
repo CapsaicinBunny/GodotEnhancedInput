@@ -12,6 +12,7 @@ namespace GodotEnhancedInput;
 public partial class RuleScope : RefCounted
 {
     /// <summary>The runtime the rule is asked about (set by <see cref="RuleCondition"/> for one evaluation).</summary>
+    [IgnoreMember]
     internal InputPlayer Player { get; set; }
 
     /// <summary>
@@ -20,6 +21,7 @@ public partial class RuleScope : RefCounted
     /// </summary>
     public IReadOnlyList<string> Allowed { get; internal set; }
 
+    [IgnoreMember]
     private bool IsAllowed(string action)
     {
         if (Allowed == null) return true;
@@ -28,6 +30,7 @@ public partial class RuleScope : RefCounted
         return false;
     }
 
+    [IgnoreMember]
     private EnhancedInputAction Find(string action)
     {
         if (!IsAllowed(action)) return null;
@@ -88,6 +91,7 @@ public partial class RuleScope : RefCounted
     /// <summary>One component of a field (0: x … 3: w): <c>field_axis("head", "position", 1)</c> is the head's height.</summary>
     public float field_axis(string action, string name, int index) => index is >= 0 and <= 3 ? FieldOf(action, name, index) : 0f;
 
+    [IgnoreMember]
     private float FieldOf(string action, string name, int component)
     {
         if (Find(action) is not { } a) return 0f;

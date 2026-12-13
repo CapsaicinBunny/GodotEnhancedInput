@@ -117,9 +117,11 @@ public sealed partial class InputDeviceInfo : RefCounted
     public string ModelKey { get; internal set; } = string.Empty;
 
     /// <summary>The internal runtime a pad's record was last owned by (reconnect bookkeeping); users own devices through routes.</summary>
+    [IgnoreMember]
     internal InputPlayer Owner { get; set; }
 
     /// <summary>Order of disconnection (lower: lost earlier).</summary>
+    [IgnoreMember]
     internal long LostOrder;
 
     /// <summary>
@@ -198,6 +200,7 @@ public sealed partial class InputDeviceInfo : RefCounted
     public override string ToString() => $"{Id} ({Kind}, {Role}{(IsDeviceConnected ? "" : ", disconnected")})";
 
     /// <summary>Guesses the role of a joypad from its name.</summary>
+    [IgnoreMember]
     internal static DeviceRole GuessJoypadRole(string name)
     {
         var n = (name ?? string.Empty).ToLowerInvariant();

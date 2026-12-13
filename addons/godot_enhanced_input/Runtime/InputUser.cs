@@ -26,6 +26,7 @@ public sealed partial class InputUser : RefCounted
     internal UserState State => _state;
 
     /// <summary>The runtime of an open user for a read on its behalf, null for null or a closed user (a disposed handle throws).</summary>
+    [IgnoreMember]
     internal static InputPlayer OpenRuntime(InputUser user) => user is { IsOpen: true } ? user._state.Runtime : null;
 
     /// <summary>
@@ -128,6 +129,7 @@ public sealed partial class InputUser : RefCounted
     public void Close() => Live?.Host?.CloseUser(Live);
 
     /// <summary>Rejects a change once the user is closing or closed.</summary>
+    [IgnoreMember]
     internal void ThrowIfNotOpen()
     {
         var state = Live;

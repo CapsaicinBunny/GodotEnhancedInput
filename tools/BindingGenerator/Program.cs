@@ -10,7 +10,8 @@ namespace BindingGenerator;
 ///   --report  also write a Markdown report: every member's classification, every hand-written method and how close the
 ///             generator's version of it is.
 ///   --strict  a hand-written method for a member the generator binds is an error (on once the migration is done).
-///   --migrate delete the hand-written methods the generator writes the same (exact forwarders); then run --write.
+///   --migrate delete the hand-written methods the generator writes the same (exact forwarders) and mark [IgnoreMember]
+///             the nonpublic members Godot would register for scripts (SB052); then run --write.
 /// </summary>
 internal static class Program
 {
@@ -65,12 +66,14 @@ internal static class Program
         int errors = result.Diagnostics.Count(d => d.Severity == Severity.Error);
         if (migrate)
         {
-            if (errors > 0)
+            // SB052 is what --migrate fixes, so it does not block it.
+            if (result.Diagnostics.Count(d => d.Severity == Severity.Error && d.Code != "SB052") is var blocking && blocking > 0)
             {
-                Console.Error.WriteLine($"{errors} error(s): nothing changed. Fix the source first.");
+                Console.Error.WriteLine($"{blocking} error(s): nothing changed. Fix the source first.");
                 return 1;
             }
             foreach (var change in Migration.RemoveExactForwarders(root, result)) Console.WriteLine(change);
+            foreach (var change in Migration.HideNonPublic(root, result)) Console.WriteLine(change);
             Console.WriteLine($"Now run: {CSharpBindingEmitter.Command}");
             return 0;
         }

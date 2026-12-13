@@ -36,7 +36,9 @@ public enum TriggerGroupMode
 public partial class TriggerGroup : InputTrigger
 {
     // The groups being evaluated or walked on this thread (ReentryGuard): meeting one again is a cycle, cut at once.
+    [IgnoreMember]
     private bool _warnedCycle;
+    [IgnoreMember]
     private Array<InputTrigger> _triggers = new();
 
     /// <summary>The triggers combined, each with its own memory.</summary>
@@ -66,6 +68,7 @@ public partial class TriggerGroup : InputTrigger
         }
     }
 
+    [IgnoreMember]
     private TriggerGroupMode _mode = TriggerGroupMode.All;
 
     /// <summary>How the group counts in the set it is in (a binding's or an action's triggers, or an outer group).</summary>
@@ -82,6 +85,7 @@ public partial class TriggerGroup : InputTrigger
         }
     }
 
+    [IgnoreMember]
     private TriggerRole _groupRole = TriggerRole.Explicit;
 
     /// <summary>A group of triggers combined by <paramref name="mode"/>.</summary>
@@ -197,8 +201,10 @@ public partial class TriggerGroup : InputTrigger
         finally { Leave(); }
     }
 
+    [IgnoreMember]
     private bool Enter() => ReentryGuard<TriggerGroup>.Enter(this);
 
+    [IgnoreMember]
     private static void Leave() => ReentryGuard<TriggerGroup>.Leave();
 
     /// <summary>The triggers in a group and their memories as of the group's latest evaluation (false before the first).</summary>

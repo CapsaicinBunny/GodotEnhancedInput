@@ -47,6 +47,7 @@ public partial class PredicateCondition : InputCondition
         finally { scope.Player = null; }
     }
 
+    [IgnoreMember]
     private readonly RuleScope _scope = new();
 
     /// <inheritdoc/>

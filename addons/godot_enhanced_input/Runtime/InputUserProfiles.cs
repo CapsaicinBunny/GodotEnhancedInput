@@ -113,6 +113,7 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     //  GDScript: a path of "" means the default
     // ------------------------------------------------------------------
 
+    [IgnoreMember]
     private static string PathOrDefault(string path) => string.IsNullOrEmpty(path) ? null : path;
 
     /// <summary>GDScript: what the last load warned about (<see cref="LastLoadWarnings"/>).</summary>

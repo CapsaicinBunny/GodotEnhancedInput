@@ -9,6 +9,7 @@ namespace GodotEnhancedInput;
 public partial class EnhancedInput
 {
     private readonly InputWorld _world = new();
+    [IgnoreMember]
     private bool _closingDown;   // the host is being deleted: its users are closing and no new one is made
 
     /// <summary>Raised when a user is created, after it loaded its configuration.</summary>
@@ -206,6 +207,7 @@ public partial class EnhancedInput
             foreach (var signal in ((IUserFeature)feature).Signals) EndScriptConnections(feature, signal);
     }
 
+    [IgnoreMember]
     private static void EndConnections(InputUser user)
     {
         foreach (var signal in UserSignals) EndScriptConnections(user, signal);
@@ -215,6 +217,7 @@ public partial class EnhancedInput
     /// Disconnects every handler of <paramref name="signal"/> on <paramref name="owner"/> but the owner's own bridge to
     /// its C# event handlers, releasing every engine copy made on the way at once (see <see cref="UserSignals"/>).
     /// </summary>
+    [IgnoreMember]
     internal static void EndScriptConnections(GodotObject owner, StringName signal)
     {
         using var list = owner.Call(GodotObject.MethodName.GetSignalConnectionList, signal);
@@ -235,6 +238,7 @@ public partial class EnhancedInput
     // keys and buttons Godot no longer reports as held are let go first, for the users that take Godot's own input.
     // A user whose tick throws (a custom trigger or modifier of its own) does not keep the others from ticking: the
     // failure is thrown once every user has ticked, as it was (several together in an AggregateException).
+    [IgnoreMember]
     private void TickUsers(double delta, bool releaseStuck = false)
     {
         var open = _world.Open;
@@ -284,6 +288,7 @@ public partial class EnhancedInput
     }
 
     // The host is going away: its users close first, each through Closing.
+    [IgnoreMember]
     private void CloseAllUsers()
     {
         _closingDown = true;
@@ -381,6 +386,7 @@ public partial class EnhancedInput
     }
 
     /// <summary>The devices of a GDScript array; anything else in it is an <see cref="ArgumentException"/>.</summary>
+    [IgnoreMember]
     internal static InputDeviceInfo[] DevicesOf(Godot.Collections.Array array)
     {
         if (array == null) throw new ArgumentException("Expected an array of InputDeviceInfo, got null.");

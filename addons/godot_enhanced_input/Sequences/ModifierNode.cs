@@ -20,6 +20,7 @@ public partial class ModifierNode : SequenceNode
     public static ModifierNode Of(InputModifier modifier) => new() { Modifier = modifier };
 
     /// <inheritdoc/>
+    [IgnoreMember]
     internal override bool IsStep => false;
 
     /// <inheritdoc/>

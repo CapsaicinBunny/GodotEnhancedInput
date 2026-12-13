@@ -10,9 +10,11 @@ namespace GodotEnhancedInput;
 public partial class EnhancedInput
 {
     /// <summary>A connected joypad's identity, or null (never asks Godot about a device that is not connected).</summary>
+    [IgnoreMember]
     private static string GuidOf(int device)
         => JoypadFacts.IsConnected(device) ? Input.GetJoyGuid(device) : null;
 
+    [IgnoreMember]
     private void OnJoyConnectionChanged(long device, bool connected)
     {
         if (connected) _godotJoypads.Add((int)device);
@@ -75,6 +77,7 @@ public partial class EnhancedInput
 
     // Whether anything listens to JoypadReconnectAmbiguous: a C# handler, or a script connection (the entry whose
     // target is the host itself is the bridge to C# handlers, not a listener).
+    [IgnoreMember]
     internal bool HasReconnectListener()
     {
         if (backing_JoypadReconnectAmbiguous != null) return true;
@@ -117,6 +120,7 @@ public partial class EnhancedInput
     // FindReturningJoypad.
     private readonly List<(InputDeviceInfo Identity, UserState Claimer, int OldIndex)> _claimed = new();
 
+    [IgnoreMember]
     private long _lostCounter;
 
     /// <summary>
@@ -215,6 +219,7 @@ public partial class EnhancedInput
     }
 
     /// <summary>Internal: whether the pad at a Godot index waits for <see cref="ResolveJoypadReconnect"/>.</summary>
+    [IgnoreMember]
     internal bool IsJoypadReconnectPending(int index)
         => _ambiguous.TryGetValue(index, out var a) && a.Pending != null && a.Pending.IsDeviceConnected;
 
@@ -249,6 +254,7 @@ public partial class EnhancedInput
         return null;
     }
 
+    [IgnoreMember]
     private InputDeviceInfo ConnectedJoypadAt(int index)
     {
         foreach (var d in _devices)
@@ -383,6 +389,7 @@ public partial class EnhancedInput
     }
 
     /// <summary>Marks the pad at an index disconnected. Returns its record.</summary>
+    [IgnoreMember]
     private InputDeviceInfo DisconnectJoypadRecord(int index)
     {
         var gone = ConnectedJoypadAt(index);
@@ -394,6 +401,7 @@ public partial class EnhancedInput
         return gone;
     }
 
+    [IgnoreMember]
     private string NewJoypadId(int index, string guid, string serial)
     {
         if (string.IsNullOrEmpty(guid)) return $"joypad:index{index}";
@@ -412,6 +420,7 @@ public partial class EnhancedInput
     /// </summary>
     public void VerifyConnectedDevices() => VerifyConnectedDevices(onlyEngineReported: false);
 
+    [IgnoreMember]
     private void VerifyConnectedDevices(bool onlyEngineReported)
     {
         EnsureBuiltinDevices();

@@ -13,6 +13,7 @@ internal sealed partial class InputMode : InputControlScheme
     private InputMode() { }
 
     // A plain control scheme with the same stored values.
+    [IgnoreMember]
     internal InputControlScheme ToControlScheme()
     {
         var scheme = new InputControlScheme();

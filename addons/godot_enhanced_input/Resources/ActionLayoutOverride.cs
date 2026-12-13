@@ -49,12 +49,15 @@ public partial class ActionLayoutOverride : Resource
     [Export] public ValueAccumulation Accumulation { get; set; } = ValueAccumulation.Strongest;
 
     /// <summary>Whether it is about an action.</summary>
+    [IgnoreMember]
     internal bool IsFor(EnhancedInputAction action) => action != null && action.Matches(ActionId);
 
     /// <summary>Whether it overrides a setting.</summary>
+    [IgnoreMember]
     internal bool Overrides(ActionOverrideFields field) => (Fields & field) != 0;
 
     /// <summary>Whether it overrides nothing (and can be removed).</summary>
+    [IgnoreMember]
     internal bool IsEmpty => Fields == ActionOverrideFields.None;
 
     /// <inheritdoc/>

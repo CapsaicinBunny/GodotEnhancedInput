@@ -27,6 +27,7 @@ public partial class RemapModifier : InputModifier
                Map(v.Y, InputMin.Y, InputMax.Y, OutputMin.Y, OutputMax.Y),
                Map(v.Z, InputMin.Z, InputMax.Z, OutputMin.Z, OutputMax.Z));
 
+    [IgnoreMember]
     private float Map(float v, float inMin, float inMax, float outMin, float outMax)
     {
         if (inMax == inMin) return outMin;
@@ -44,5 +45,6 @@ public partial class RemapModifier : InputModifier
     };
 
     /// <inheritdoc/>
+    [IgnoreMember]
     protected override ValueField StructuredFields => ValueField.Position | ValueField.Pressure;
 }

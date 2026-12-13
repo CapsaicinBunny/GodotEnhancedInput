@@ -1,8 +1,14 @@
 using BindingGenerator.Targets;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace BindingGenerator.Core;
 
-internal sealed record GeneratorResult(ApiModel Model, IReadOnlyList<Diagnostic> Diagnostics, SortedDictionary<string, string> Files, string AddonRelative);
+internal sealed record GeneratorResult(ApiModel Model, IReadOnlyList<Diagnostic> Diagnostics, SortedDictionary<string, string> Files, string AddonRelative)
+{
+    /// <summary>The nonpublic members Godot registers for scripts that need [IgnoreMember] (SB052), for --migrate.</summary>
+    public IReadOnlyList<ScriptSurface.Exposed> ToHide { get; init; } = Array.Empty<ScriptSurface.Exposed>();
+}
 
 /// <summary>Analysis, then every output (the C# bindings and each target's files), then the comparison with the disk.</summary>
 internal static class Generator
@@ -10,8 +16,9 @@ internal static class Generator
     public const string AddonRelative = "addons/godot_enhanced_input";
 
     /// <summary>
-    /// The plugin in the repository: analyzed as the editor build, then checked as every build configuration (each must
-    /// compile with no error but Godot's generated members, and the export builds must give the same output).
+    /// The plugin in the repository: analyzed as the editor build, then checked as every build configuration, with
+    /// Godot's source generators run on it: each must compile with no error (SB050), the export builds must give the
+    /// same output (SB051), and no nonpublic member of a class a game ships may be registered for scripts (SB052).
     /// </summary>
     public static GeneratorResult Run(string root, AnalyzerOptions options, IEnumerable<IScriptTarget> targets, string addonRelative = AddonRelative)
     {
@@ -21,24 +28,44 @@ internal static class Generator
         // The configurations are independent: checked side by side (Roslyn compilations are safe to read in parallel).
         var checks = BuildConfiguration.All.Select(configuration => Task.Run(() =>
         {
-            if (configuration == BuildConfiguration.Editor) return CheckCompiles(editor, result).ToList();
-            var source = SourceSet.Load(root, addonRelative, configuration);
-            var other = Run(source, options, targetList, addonRelative);
-            return CheckCompiles(source, other).Concat(CheckSameOutput(result, other, configuration)).ToList();
+            var source = configuration == BuildConfiguration.Editor ? editor : SourceSet.Load(root, addonRelative, configuration);
+            var own = configuration == BuildConfiguration.Editor ? result : Run(source, options, targetList, addonRelative);
+            var (built, trees, godot) = source.AsBuilt(CSharpFiles(own));
+            var found = CheckCompiles(source, SourceSet.ErrorsOf(built, godot)).ToList();
+            if (configuration != BuildConfiguration.Editor) found.AddRange(CheckSameOutput(result, own, configuration));
+            return (configuration, found, Exposed: ScriptSurface.NonPublic(built, trees), Built: built);
         })).ToArray();
         var diagnostics = (List<Diagnostic>)result.Diagnostics;
-        foreach (var check in checks) diagnostics.AddRange(check.GetAwaiter().GetResult());
-        return result;
+        var runs = checks.Select(c => c.GetAwaiter().GetResult()).ToList();
+        foreach (var run in runs) diagnostics.AddRange(run.found);
+        var toHide = Shipped(runs.Select(r => r.Exposed), runs.Single(r => r.configuration == BuildConfiguration.ExportRelease).Built);
+        diagnostics.AddRange(toHide.Select(ScriptSurface.ToDiagnostic));
+        return result with { ToHide = toHide };
     }
 
+    private static IEnumerable<(string, string)> CSharpFiles(GeneratorResult result)
+        => result.Files.Where(f => f.Key.EndsWith(SourceSet.GeneratedSuffix, StringComparison.Ordinal)).Select(f => (f.Key, f.Value));
+
     /// <summary>
-    /// SB050: an error in the source, with the C# files <paramref name="result"/> generates, as a build configuration
-    /// compiles it (Godot's generated members stood in for).
+    /// SB052's members, once each over every configuration: nonpublic members Godot registers for scripts, on classes the
+    /// exported game has (<paramref name="shipped"/>; editor-only classes are left out).
     /// </summary>
-    public static IEnumerable<Diagnostic> CheckCompiles(SourceSet source, GeneratorResult result)
+    public static List<ScriptSurface.Exposed> Shipped(IEnumerable<List<ScriptSurface.Exposed>> exposed, CSharpCompilation shipped)
+        => exposed.SelectMany(e => e)
+            .Where(e => shipped.GetTypeByMetadataName(MetadataName(e.Type)) != null)
+            .DistinctBy(e => (MetadataName(e.Type), e.Member.Name, e.Member.Locations.FirstOrDefault()?.GetLineSpan().ToString()))
+            .ToList();
+
+    private static string MetadataName(INamedTypeSymbol type)
     {
-        var errors = source.CompileErrors(result.Files.Where(f => f.Key.EndsWith(SourceSet.GeneratedSuffix, StringComparison.Ordinal))
-            .Select(f => (f.Key, f.Value)));
+        var name = type.MetadataName;
+        for (var t = type.ContainingType; t != null; t = t.ContainingType) name = t.MetadataName + "+" + name;
+        return type.ContainingNamespace is { IsGlobalNamespace: false } ns ? ns.ToDisplayString() + "." + name : name;
+    }
+
+    /// <summary>SB050: an error in the source, with the generated files and Godot's generators, as a build configuration compiles it.</summary>
+    public static IEnumerable<Diagnostic> CheckCompiles(SourceSet source, IReadOnlyList<Microsoft.CodeAnalysis.Diagnostic> errors)
+    {
         foreach (var e in errors.Take(10))
         {
             var span = e.Location.GetLineSpan();
@@ -48,6 +75,13 @@ internal static class Generator
         }
         if (errors.Count > 10)
             yield return new Diagnostic(Severity.Error, "SB050", $"... and {errors.Count - 10} more error(s) in the {source.Configuration.Name} build.");
+    }
+
+    /// <summary>SB050 for <paramref name="result"/>'s source as built (tests).</summary>
+    public static IEnumerable<Diagnostic> CheckCompiles(SourceSet source, GeneratorResult result)
+    {
+        var (built, _, godot) = source.AsBuilt(CSharpFiles(result));
+        return CheckCompiles(source, SourceSet.ErrorsOf(built, godot));
     }
 
     /// <summary>

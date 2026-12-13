@@ -48,6 +48,7 @@ public partial class RotationOffsetModifier : InputModifier
     };
 
     /// <inheritdoc/>
+    [IgnoreMember]
     protected override ValueField StructuredFields => ValueField.Direction | ValueField.Heading | ValueField.Rotation;
 
     /// <inheritdoc/>

@@ -30,8 +30,10 @@ public partial class InputPipelineView : VBoxContainer
         AddThemeConstantOverride("separation", 2);
     }
 
+    [IgnoreMember]
     private static int Components(ActionValueKind kind) => ValueKinds.ComponentCount(kind);
 
+    [IgnoreMember]
     private static string Short(string modifier) => modifier.EndsWith("Modifier", StringComparison.Ordinal) ? modifier[..^"Modifier".Length] : modifier.EndsWith("Trigger", StringComparison.Ordinal) ? modifier[..^"Trigger".Length] : modifier;
 
     /// <summary>The binding that decided the value: the strongest firing one, else the strongest evaluated one.</summary>
@@ -72,6 +74,7 @@ public partial class InputPipelineView : VBoxContainer
         }
     }
 
+    [IgnoreMember]
     private void Stage(string title, string detail, string value, Color valueColor)
     {
         Stages.Add((title, detail, value));
