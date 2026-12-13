@@ -334,6 +334,29 @@ public class InputSourcePathCoverageTests
         InputSourcePath.Format(InputSource.ForKey(Key.B)).Should().Be("key:b", "the depth counter is back to zero after the cut walk");
     }
 
+    [Fact]
+    public void EveryBuiltInLayoutControl_HasItsPathInCanonicalForm_AndIsFoundByAnySpelling()
+    {
+        var layouts = new List<InputDeviceLayout> { InputDeviceLayout.KeyboardMouse, InputDeviceLayout.Touch, InputDeviceLayout.Pen };
+        foreach (JoypadStyle style in Enum.GetValues<JoypadStyle>())
+            layouts.Add(InputDeviceLayout.Gamepad((ControllerFeatures)~0, style));
+        var wrong = new List<string>();
+        foreach (var layout in layouts)
+            foreach (var control in layout.Controls)
+            {
+                string canonical = InputSourcePath.Format(control.CreateSource());
+                if (canonical != control.Path) wrong.Add($"{layout.Name}: {control.Path} (written {canonical})");
+            }
+        wrong.Should().BeEmpty("a layout's paths are compared with formatted sources (DeviceVisualizer, tools)");
+
+        var pad = InputDeviceLayout.Gamepad(ControllerFeatures.BackButtons);
+        pad.FindControl(InputSourcePath.Format(InputSource.ForJoyButton(JoyButton.Paddle1))).Should().NotBeNull("the visualizer looks paddles up as pad:paddle1");
+        pad.FindControl("pad:lt").Should().BeSameAs(pad.FindControl("pad:trigger_left"), "an alias finds the control too");
+        InputDeviceLayout.KeyboardMouse.FindControl("key:f_1").Should().BeSameAs(InputDeviceLayout.KeyboardMouse.FindControl("key:f1"));
+        InputDeviceLayout.KeyboardMouse.FindControl("key:f1").Should().NotBeNull();
+        pad.FindControl("not a path").Should().BeNull();
+    }
+
     // ------------------------------------------------------------------
     //  Overlaps
     // ------------------------------------------------------------------

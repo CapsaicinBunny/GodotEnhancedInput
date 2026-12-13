@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using System.Globalization;
 
 namespace GodotEnhancedInput;
 
@@ -60,7 +61,7 @@ public partial class TimeCondition : InputCondition
     public override string Describe()
     {
         string who = Action == null ? "this action" : NameOf(Action);
-        string range = MaxSeconds > 0f ? $"{MinSeconds:0.###}…{MaxSeconds:0.###} s" : $"≥ {MinSeconds:0.###} s";
+        string range = MaxSeconds > 0f ? string.Create(CultureInfo.InvariantCulture, $"{MinSeconds:0.###}…{MaxSeconds:0.###} s") : string.Create(CultureInfo.InvariantCulture, $"≥ {MinSeconds:0.###} s");
         return Measure switch
         {
             TimeMeasure.Triggered => $"{who} triggered for {range}",

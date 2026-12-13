@@ -1,4 +1,5 @@
 using Godot;
+using System.Globalization;
 
 namespace GodotEnhancedInput;
 
@@ -21,5 +22,5 @@ public partial class WaitNode : SequenceNode
         => run.Elapsed + 1e-6 >= Seconds ? NodeResult.Done : NodeResult.Waiting;
 
     /// <inheritdoc/>
-    public override string Describe() => $"Wait {Seconds:0.##} s";
+    public override string Describe() => string.Create(CultureInfo.InvariantCulture, $"Wait {Seconds:0.##} s");
 }

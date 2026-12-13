@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using System.Globalization;
 
 namespace GodotEnhancedInput;
 
@@ -64,7 +65,7 @@ public readonly struct InputSampleInfo : IEquatable<InputSampleInfo>
     /// <inheritdoc/>
     public override int GetHashCode() => HashCode.Combine(TimestampUsec, Sequence, SourceId);
     /// <inheritdoc/>
-    public override string ToString() => $"t={TimestampSeconds:0.######}s seq={Sequence} src={SourceId}";
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"t={TimestampSeconds:0.######}s seq={Sequence} src={SourceId}");
 }
 
 /// <summary>A tracked 3D pose: an XR controller, the headset, a tracked object.</summary>
@@ -117,7 +118,7 @@ public readonly struct InputPose2D
     public Transform2D Transform => new(Heading, Position);
 
     /// <inheritdoc/>
-    public override string ToString() => $"pose2d {Position} {Mathf.RadToDeg(Heading):0.#}°";
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"pose2d {Position} {Mathf.RadToDeg(Heading):0.#}°");
 }
 
 /// <summary>A ray: an origin and a unit direction. Intersections are left to the game.</summary>
@@ -216,7 +217,7 @@ public readonly struct PenSample
     public ulong TimestampUsec { get; init; }
 
     /// <inheritdoc/>
-    public override string ToString() => $"pen {Position} p={Pressure:0.##}{(Eraser ? " eraser" : "")}";
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"pen {Position} p={Pressure:0.##}{(Eraser ? " eraser" : "")}");
 }
 
 /// <summary>Helpers for <see cref="TrackingFlags"/>.</summary>
