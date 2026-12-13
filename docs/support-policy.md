@@ -60,5 +60,6 @@ When a change fails those tests:
 At each release, capture that release's fixtures (`tools/compat/capture-fixtures.sh v<version>`) and commit them.
 
 Files saved by pre-releases (alphas and betas) are not kept compatible: a pre-release may change any saved format
-without a migration. Until rc.1 is captured, the same tests run on files the current code saves, so a property that
+without a migration, and the plugin does not read files of an earlier pre-release format. The public API is frozen
+from beta.1 (beta.2 at the latest); after that, pre-releases bring only bug fixes and performance work. Until rc.1 is captured, the same tests run on files the current code saves, so a property that
 does not load back, or a JSON format that does not write back the same, still fails.

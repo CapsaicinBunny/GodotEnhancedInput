@@ -196,9 +196,9 @@ internal static class SavedJsonFormats
 
     internal static readonly SavedJsonFormat ProfileJson = new("profile", "an input profile", InputProfile.FormatVersion, oldest: 1, unnumbered: null, requiredKey: null);
 
-    internal static readonly SavedJsonFormat RecordingJson = new("recording", "an input recording", InputRecording.FormatVersion, oldest: 3, unnumbered: 1, requiredKey: "ticks");
+    internal static readonly SavedJsonFormat RecordingJson = new("recording", "an input recording", InputRecording.FormatVersion, oldest: 3, unnumbered: null, requiredKey: "ticks");
 
-    internal static readonly SavedJsonFormat TouchLayoutJson = new("touch_layout", "a touch layout", 1, oldest: 1, unnumbered: 1, requiredKey: null);
+    internal static readonly SavedJsonFormat TouchLayoutJson = new("touch_layout", "a touch layout", 1, oldest: 1, unnumbered: null, requiredKey: null);
 
     internal static readonly SavedJsonFormat ProfilerTraceJson = new("profiler_trace", "a profiler trace", 2, oldest: 2, unnumbered: null, requiredKey: "frames");
 
