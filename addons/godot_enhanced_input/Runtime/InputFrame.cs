@@ -386,10 +386,11 @@ internal sealed class FrameData
         public ulong Step;
     }
 
-    private sealed class RetiredFacts(ActionState state, in ActionFacts facts)
+    // Updated in place when the action retires again (a context switched every tick retires the same actions each time).
+    private sealed class RetiredFacts
     {
-        public readonly ActionState State = state;
-        public readonly ActionFacts Facts = facts;
+        public ActionState State;
+        public ActionFacts Facts;
     }
 
     public FrameData(InputLoop loop) => Loop = loop;
@@ -487,7 +488,9 @@ internal sealed class FrameData
     public void Retire(ActionState state, in ActionFacts facts)
     {
         var action = state.Action;
-        _retired.AddOrUpdate(action, new RetiredFacts(state, facts));
+        if (!_retired.TryGetValue(action, out var retired)) _retired.Add(action, retired = new RetiredFacts());
+        retired.State = state;
+        retired.Facts = facts;
         if (_facts.ContainsKey(action)) _retireAtPublish.Add(action);
     }
 
