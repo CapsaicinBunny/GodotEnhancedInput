@@ -93,5 +93,5 @@ internal partial class InputPlayer
     }
 
     /// <summary>The player's force-feedback strength setting, 0…2.</summary>
-    private float ForceScale => Mathf.Clamp((float)Profile.GetSetting(ForceFeedbackStrengthSetting, 1.0), 0f, 2f);
+    private float ForceScale => Mathf.Clamp((float)GetSetting(ForceFeedbackStrengthSetting, 1.0), 0f, 2f);
 }
