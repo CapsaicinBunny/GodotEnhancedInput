@@ -26,7 +26,7 @@ public class CultureTextTests
     private static void SameInEveryCulture(System.Func<string> make)
     {
         string invariant = In(string.Empty, make);
-        foreach (var culture in new[] { "de-DE", "fr-FR", "en-US" })
+        foreach (var culture in new[] { "de-DE", "fr-FR", "en-US", "tr-TR", "sv-SE" })
             In(culture, make).Should().Be(invariant, $"the text in {culture} is the invariant one");
     }
 
@@ -81,6 +81,34 @@ public class CultureTextTests
         SameInEveryCulture(() => SequenceWorkspace.StepTiming(late));
         SameInEveryCulture(() => SequenceWorkspace.StepSummary(wait));
         SequenceWorkspace.StepSummary(wait).Should().Be("0.5 s");
+    }
+
+    // Turkish lower-cases I to a dotless ı and upper-cases i to a dotted İ; Swedish writes a decimal comma and a minus
+    // sign (U+2212) for negative numbers. Both broke culture-dependent identity text before.
+    [Theory]
+    [InlineData("tr-TR")]
+    [InlineData("sv-SE")]
+    public void SourcePaths_ParseAndFormatTheSameInTurkishAndSwedish(string culture)
+    {
+        string[] paths =
+        {
+            "key:i", "key:I", "key:left_shift", "key:insert", "mouse:wheel_up", "pad:axis1", "pad[2]:left_x+", "pad:rt", "pad:right_stick_press", "pad:button12",
+            "pad:touchpad/position", "touch[1]:drag", "axis1d(key:i, key:k)", "WASD", "ANYOF(key:i | pad:a)", "@ps5[0]:x", "key:ctrl + key:i",
+        };
+        foreach (var path in paths)
+        {
+            string invariant = In(string.Empty, () => InputSourcePath.Format(InputSourcePath.Parse(path)));
+            In(culture, () => InputSourcePath.Format(InputSourcePath.Parse(path))).Should().Be(invariant, $"'{path}' reads the same in {culture}");
+            In(culture, () => InputSourcePath.Format(InputSourcePath.Parse(invariant))).Should().Be(invariant, $"'{invariant}' round-trips in {culture}");
+        }
+    }
+
+    [Fact]
+    public void NegativeValues_UseAPlainMinusAndAPoint_InSwedish()
+    {
+        In("sv-SE", () => new ActionValue(ActionValueKind.Axis1D, new Vector4(-0.5f, 0f, 0f, 0f)).ToString()).Should().Be("-0.5");
+        In("sv-SE", () => new ActionValue(ActionValueKind.Axis2D, new Vector4(0.25f, -1.5f, 0f, 0f)).ToString())
+            .Should().NotContain("\u2212").And.NotContain("0,25");
     }
 
     [Fact]
