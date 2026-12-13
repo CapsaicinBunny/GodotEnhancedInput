@@ -75,19 +75,13 @@ public static class InputGlyphs
     public static List<string> GetGlyphPaths(ActionBinding binding, JoypadStyle style = JoypadStyle.Generic, bool outline = false)
     {
         if (binding == null) return new List<string>();
-        var before = _xr;
-        _xr = binding.Controllers;   // an XR mapping for one controller draws that controller's glyphs
-        try { return GlyphPathsIn(binding, style, outline); }
-        finally { _xr = before; }
+        using (new ForControllers(binding.Controllers)) return GlyphPathsIn(binding, style, outline);   // an XR mapping for one controller draws that controller's glyphs
     }
 
     // A source's glyph files for a mapping limited to some controllers (an XR control draws that controller's glyphs).
     private static List<string> GetGlyphPaths(InputSource source, JoypadStyle style, ControllerFamilies controllers, bool outline)
     {
-        var before = _xr;
-        _xr = controllers;
-        try { return GetGlyphPaths(source, style, outline); }
-        finally { _xr = before; }
+        using (new ForControllers(controllers)) return GetGlyphPaths(source, style, outline);
     }
 
     // A binding's glyph files for the controllers already set in _xr.
@@ -101,25 +95,33 @@ public static class InputGlyphs
     // The XR controllers the glyphs being looked up are for (a mapping's ActionBinding.Controllers); see DeviceControlGlyph.
     [System.ThreadStatic] private static ControllerFamilies _xr;
 
+    // Sets _xr until disposed, then puts back the controllers it had.
+    private readonly ref struct ForControllers
+    {
+        private readonly ControllerFamilies _before;
+
+        public ForControllers(ControllerFamilies controllers)
+        {
+            _before = _xr;
+            _xr = controllers;
+        }
+
+        public void Dispose() => _xr = _before;
+    }
+
     /// <summary>
     /// As <see cref="GetGlyphNames(InputSource, JoypadStyle)"/> for a mapping limited to <paramref name="controllers"/>: an XR
     /// control is drawn with that controller's glyphs (a Valve Index's buttons from the Index family).
     /// </summary>
     public static List<string> GetGlyphNames(InputSource source, JoypadStyle style, ControllerFamilies controllers)
     {
-        var before = _xr;
-        _xr = controllers;
-        try { return GetGlyphNames(source, style); }
-        finally { _xr = before; }
+        using (new ForControllers(controllers)) return GetGlyphNames(source, style);
     }
 
     /// <summary>As <see cref="FamilyOf(InputSource, JoypadStyle)"/> for a mapping limited to <paramref name="controllers"/>.</summary>
     public static string FamilyOf(InputSource source, JoypadStyle style, ControllerFamilies controllers)
     {
-        var before = _xr;
-        _xr = controllers;
-        try { return FamilyOf(source, style); }
-        finally { _xr = before; }
+        using (new ForControllers(controllers)) return FamilyOf(source, style);
     }
 
     /// <summary>Whether a texture is saved as a file of its own (not embedded as a sub-resource, not built in code).</summary>
@@ -324,14 +326,7 @@ public static class InputGlyphs
     // source's glyphs; its tint and flair.
     private static ImageTexture RenderMapping(ActionBinding binding, ControllerFamilies controllers, InputSource reboundTo, JoypadStyle style, int height, GlyphTone tone, Color tint, bool outline)
     {
-        var before = _xr;
-        _xr = controllers;
-        try { return RenderMappingIn(binding, reboundTo, style, height, tone, tint, outline); }
-        finally { _xr = before; }
-    }
-
-    private static ImageTexture RenderMappingIn(ActionBinding binding, InputSource reboundTo, JoypadStyle style, int height, GlyphTone tone, Color tint, bool outline)
-    {
+        using var scope = new ForControllers(controllers);
         List<string> paths;
         if (reboundTo != null) paths = GetGlyphPaths(reboundTo, style, outline);
         else if (binding.PromptGlyphFor(FamilyOf(binding.Source, style)) is { } own && !HasFile(own)) paths = new List<string> { EmbeddedPath(own) };
