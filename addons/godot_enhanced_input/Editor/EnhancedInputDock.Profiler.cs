@@ -64,15 +64,7 @@ public partial class EnhancedInputDock
         left.AddChild(layoutPick);
 
         var cards = _ui.Row(10);
-        T.LiveCards = new Label[4];
-        string[] captions = { "Ticks recorded", "Events / tick", "Evaluation", "Input → action" };
-        for (int i = 0; i < captions.Length; i++)
-        {
-            cards.AddChild(_ui.StatCard(captions[i], out var value, out var sub));
-            value.Name = $"LiveCard{i}";
-            T.LiveCards[i] = value;
-            sub.Name = $"LiveCardSub{i}";
-        }
+        T.LiveCards = AddStatCards(cards, new[] { "Ticks recorded", "Events / tick", "Evaluation", "Input → action" }, "LiveCard", "LiveCardSub");
 
         T.LiveParts = new TimelineParts();
         var body = TimelineWorkspace("Live", T.LiveProfilerView, left, cards, T.LiveParts);

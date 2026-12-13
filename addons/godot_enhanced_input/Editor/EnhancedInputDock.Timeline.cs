@@ -26,6 +26,24 @@ public partial class EnhancedInputDock
     }
 
     /// <summary>
+    /// A stat card per caption, added to <paramref name="row"/>; returns their value labels, named
+    /// <paramref name="valueName"/> and the card's number (their sub-lines likewise <paramref name="subName"/>, when
+    /// given), so a reload finds them again.
+    /// </summary>
+    private Label[] AddStatCards(Container row, string[] captions, string valueName, string subName = null)
+    {
+        var values = new Label[captions.Length];
+        for (int i = 0; i < captions.Length; i++)
+        {
+            row.AddChild(_ui.StatCard(captions[i], out var value, out var sub));
+            value.Name = $"{valueName}{i}";
+            values[i] = value;
+            if (subName != null) sub.Name = $"{subName}{i}";
+        }
+        return values;
+    }
+
+    /// <summary>
     /// Lays out a timeline workspace around <paramref name="view"/>: <paramref name="left"/> on top of the actions list,
     /// <paramref name="cards"/> above the timeline, then the evaluation events; the view's pipeline moves to the right.
     /// </summary>

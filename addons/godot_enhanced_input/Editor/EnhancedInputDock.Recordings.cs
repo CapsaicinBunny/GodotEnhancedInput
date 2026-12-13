@@ -84,14 +84,7 @@ public partial class EnhancedInputDock
         left.AddChild(T.RecordingTicks);
 
         var cards = _ui.Row(10);
-        T.ReplayCards = new Label[4];
-        string[] captions = { "Tick", "Duration", "Ticks with input", "Speed" };
-        for (int i = 0; i < captions.Length; i++)
-        {
-            cards.AddChild(_ui.StatCard(captions[i], out var value, out _));
-            value.Name = $"ReplayCard{i}";
-            T.ReplayCards[i] = value;
-        }
+        T.ReplayCards = AddStatCards(cards, new[] { "Tick", "Duration", "Ticks with input", "Speed" }, "ReplayCard");
 
         T.ReplayParts = new TimelineParts();
         var body = TimelineWorkspace("Replay", T.ReplayView, left, cards, T.ReplayParts);
