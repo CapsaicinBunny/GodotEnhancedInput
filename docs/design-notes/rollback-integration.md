@@ -1,6 +1,6 @@
 # Design note: using Godot Enhanced Input with rollback and networking
 
-**Status:** the pattern below works with 1.0 as it is. `RollbackIntegrationTests` checks what it relies on. Restoring
+**Status:** the pattern below works with 1.0 as it is. `RollbackIntegrationTests` checks what it relies on, and a test there checks that this note names every one of those tests and only tests that exist. Restoring
 the input evaluator itself to an earlier tick is a separate, later step; see
 [full rollback state restoration](rollback-restoration.md).
 
@@ -29,7 +29,8 @@ commands. It covers fighting games, racing and most competitive games. It does n
 | One press, one command | Each press is in exactly one tick's events, a tap inside one tick too. A tick that is read once never loses or repeats a press. | `RollbackIntegrationTests.CommandsReadOncePerTick_HoldEveryPressOnce`, [time](../timing.md) |
 | Fixed-step time | Holds, taps and timers run on the delta passed to `Tick`, not the wall clock. | [time](../timing.md) |
 | The same input gives the same commands | A replay of the same input gives the same commands tick by tick, whatever the live delta, so peers can compare command hashes to find desyncs. Exact on the build that recorded it. | `RollbackIntegrationTests.TheSameInput_GivesTheSameCommands_SoPeersCanCheckForDesyncs` |
-| No side effects from reading | Reads (`IsTriggered`, `Read`, `CaptureTick`) change nothing and allocate nothing, except `CaptureTick`, which allocates a copy. | API docs |
+| No side effects from reading | Reads (`IsTriggered`, `Read`, `CaptureTick`) change nothing and allocate nothing, except `CaptureTick`, which allocates a copy. | `RollbackIntegrationTests.ReadingAgain_ChangesNothing`, `RollbackIntegrationTests.Reads_AllocateNothing` |
+| Remote input as local input | A remote player's command injected on a user for one tick (`BeginInjection`) is one press there. | `RollbackIntegrationTests.ACommandInjectedForOneTick_IsOnePress` |
 | Edits apply at a known tick | A configuration or rebind edit takes effect at the next tick, so both peers can apply it at the same simulation tick. | [ownership](../ownership.md) |
 
 ## What the game owns
@@ -40,8 +41,9 @@ commands. It covers fighting games, racing and most competitive games. It does n
 
 ## Open decisions (for 1.1)
 
-- **Custom stage state and restoration.** This only matters for the later, full-restore architecture. The choice is
-  between an opt-in copy interface and constraining `GetCustom<T>()` to copyable types. See
+- **Custom stage state and restoration.** Decided: opt-in copy support. 1.0 keeps `GetCustom<T>()` as it is; 1.1 adds
+  an optional interface for copyable custom state, and a strict restore refuses state that cannot be copied instead of
+  resetting it. This only matters for the later, full-restore architecture. See
   [full rollback state restoration](rollback-restoration.md#the-extension-question).
 - **A command helper.** A small API could declare which actions form the command and pack them into bytes. It is not
   needed for the pattern above. Add it only if several games ask for it.

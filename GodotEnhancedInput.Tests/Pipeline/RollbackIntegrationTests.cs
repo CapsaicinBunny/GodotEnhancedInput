@@ -82,4 +82,82 @@ public class RollbackIntegrationTests
         }
         replayed.Should().Equal(live);
     }
+
+    [Fact]
+    public void ReadingAgain_ChangesNothing()
+    {
+        string Run(int reads)
+        {
+            var jump = Make.Action("jump");
+            using var rig = new UserRig().Add(Make.Context("game", Make.Bind(jump, Key.Space, new TapTrigger())));
+            var log = new System.Text.StringBuilder();
+            for (int tick = 0; tick < 40; tick++)
+            {
+                if (tick == 3) rig.User.Feed(Rig.KeyEvent(Key.Space, true));
+                if (tick == 6) rig.User.Feed(Rig.KeyEvent(Key.Space, false));
+                rig.Tick();
+                for (int r = 0; r < reads; r++)
+                {
+                    rig.User.WasTriggered(jump);
+                    rig.User.IsTriggered(jump);
+                    rig.User.Read(jump);
+                    rig.User.CaptureTick();
+                }
+                log.Append(rig.User.WasTriggered(jump) ? '1' : '0');
+            }
+            return log.ToString();
+        }
+        Run(10).Should().Be(Run(1)).And.Contain("1", "the tap fires");
+    }
+
+    [Fact]
+    public void Reads_AllocateNothing()
+    {
+        var move = Make.Action("move", ActionValueKind.Axis2D);
+        var jump = Make.Action("jump");
+        using var rig = new UserRig().Add(Make.Context("game", Make.Bind(move, InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D)), Make.Bind(jump, Key.Space)));
+        rig.User.Feed(Rig.KeyEvent(Key.D, true));
+        rig.Tick(3);
+        void Reads()
+        {
+            rig.User.IsTriggered(jump);
+            rig.User.WasTriggered(jump);
+            rig.User.Read(move);
+            rig.User.Read<Vector2>(move);
+        }
+        for (int i = 0; i < 100; i++) Reads();
+        long before = System.GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1000; i++) Reads();
+        (System.GC.GetAllocatedBytesForCurrentThread() - before).Should().Be(0);
+    }
+
+    [Fact]
+    public void ACommandInjectedForOneTick_IsOnePress()
+    {
+        var jump = Make.Action("jump");
+        using var rig = new UserRig().Add(Make.Context("game", Make.Bind(jump, Key.Space, new PressedTrigger())));
+        int triggered = 0;
+        for (int tick = 0; tick < 10; tick++)
+        {
+            var handle = tick == 3 ? rig.User.BeginInjection(jump, true) : null;
+            rig.Tick();
+            if (rig.User.WasTriggered(jump)) triggered++;
+            handle?.Dispose();
+        }
+        triggered.Should().Be(1);
+    }
+
+    [Fact]
+    public void TheNote_NamesEveryRollbackTest_AndOnlyTestsThatExist()
+    {
+        var dir = new System.IO.DirectoryInfo(System.AppContext.BaseDirectory);
+        while (dir != null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "docs", "toc.yml"))) dir = dir.Parent;
+        string note = System.IO.File.ReadAllText(System.IO.Path.Combine(dir!.FullName, "docs", "design-notes", "rollback-integration.md"));
+        var named = System.Text.RegularExpressions.Regex.Matches(note, @"`RollbackIntegrationTests\.(\w+)`").Select(m => m.Groups[1].Value).ToHashSet();
+        var tests = typeof(RollbackIntegrationTests).GetMethods()
+            .Where(m => m.IsDefined(typeof(FactAttribute), true) && m.Name != nameof(TheNote_NamesEveryRollbackTest_AndOnlyTestsThatExist))
+            .Select(m => m.Name).ToHashSet();
+        named.Except(tests).Should().BeEmpty("docs/design-notes/rollback-integration.md names tests that do not exist");
+        tests.Except(named).Should().BeEmpty("every rollback test backs a row of docs/design-notes/rollback-integration.md");
+    }
 }
