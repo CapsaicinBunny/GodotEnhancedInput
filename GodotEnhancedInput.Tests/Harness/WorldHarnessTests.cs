@@ -79,6 +79,97 @@ public sealed class WorldHarnessTests
     }
 
     // ------------------------------------------------------------------
+    //  The invariants catch hand-made violations (no production code involved)
+    // ------------------------------------------------------------------
+
+    public static TheoryData<string> Violations() => new() { "started-twice", "orphan-end", "lost-press", "suppressed-by-lower", "fires-below-blocker", "foreign-user", "stale-publication", "not-finite" };
+
+    [Theory]
+    [MemberData(nameof(Violations))]
+    public void AnInvariant_CatchesAHandMadeViolation(string violation)
+    {
+        var world = new WorldBuilder("violations").Keyboard().User("P1", window: true).Starts("low").Starts("high", 5)
+            .Action("jump").Action("menu")
+            .Context("low").Bind("jump", "key:space", "jump_key")
+            .Context("high", 5, block: violation != "lost-press").Bind("menu", "key:escape", "menu_key")   // the press model leaves blocking worlds out
+            .Spec;
+        var checker = new WorldChecker(world, WorldInvariants.Standard());
+        var log = new WorldLog();
+        int seq = 0;
+        void Add(WorldRecord r)
+        {
+            r.Seq = seq++;
+            log.Records.Add(r);
+            checker.OnRecord(r, log);
+        }
+        WorldRecord Ev(ActionEvents e, TriggerPhase phase, string user = "P1", float x = 1f, InputEndReason? reason = null) => new()
+        {
+            Kind = WorldRecordKind.Event, Tick = 1,
+            Event = new EventRecord { Action = "jump", Event = e, Phase = phase, Kind = ActionValueKind.Digital, Value = new[] { x, 0f, 0f, 0f }, EventUser = user, Reason = reason, Device = "keyboard_mouse" },
+        };
+        WorldRecord Step(TriggerPhase phase, ActionEvents events, string firing = null, string suppressed = null) => new()
+        {
+            Kind = WorldRecordKind.Step, Tick = 1, StepKind = "Event",
+            Actions = new() { new ActionStepRecord { Action = "jump", Phase = phase, Value = new[] { phase == TriggerPhase.Idle ? 0f : 1f, 0f, 0f, 0f }, Events = events, Firing = firing == null ? null : new() { firing }, Suppressed = suppressed == null ? null : new() { suppressed } } },
+        };
+        WorldRecord Pub(TriggerPhase phase, ActionEvents events, int started, int triggered, int presses, bool down, float x = 1f) => new()
+        {
+            Kind = WorldRecordKind.Publication, Tick = 1,
+            Snapshots = new()
+            {
+                new SnapshotRecord { Action = "jump", Phase = phase, Kind = ActionValueKind.Digital, Value = new[] { x, 0f, 0f, 0f }, Events = events, Started = started, Triggered = triggered, Presses = presses, Down = down, Log = new[] { "Started", "Triggered" }.Take(started + triggered).ToList() },
+                new SnapshotRecord { Action = "menu", Kind = ActionValueKind.Digital, Value = new float[4], Log = new() },
+            },
+        };
+        var press = new WorldRecord { Kind = WorldRecordKind.Input, User = 0, Source = "key:space", InputValue = 1f, Device = "kb", OpKind = TraceOpKind.Key, Tick = 1 };
+        string expectedId;
+        switch (violation)
+        {
+            case "started-twice":
+                Add(press); Add(Step(TriggerPhase.Triggered, ActionEvents.Started | ActionEvents.Triggered, "low@0/key:space"));
+                Add(Ev(ActionEvents.Started, TriggerPhase.Triggered)); Add(Ev(ActionEvents.Started, TriggerPhase.Triggered));
+                expectedId = WorldInvariants.Ordering;
+                break;
+            case "orphan-end":
+                Add(Ev(ActionEvents.Completed, TriggerPhase.Idle, reason: InputEndReason.Released));
+                expectedId = WorldInvariants.Ordering;
+                break;
+            case "lost-press":
+                Add(press); Add(Step(TriggerPhase.Triggered, ActionEvents.Started | ActionEvents.Triggered, "low@0/key:space"));
+                Add(Ev(ActionEvents.Started, TriggerPhase.Triggered)); Add(Ev(ActionEvents.Triggered, TriggerPhase.Triggered));
+                Add(Pub(TriggerPhase.Triggered, ActionEvents.Started | ActionEvents.Triggered, 1, 1, presses: 0, down: false));
+                expectedId = WorldInvariants.Presses;
+                break;
+            case "suppressed-by-lower":
+                Add(Step(TriggerPhase.Idle, ActionEvents.None, suppressed: "high@5/key:escape: low"));
+                expectedId = WorldInvariants.ContextOrder;
+                break;
+            case "fires-below-blocker":
+                Add(Step(TriggerPhase.Triggered, ActionEvents.Started | ActionEvents.Triggered, "low@0/key:space"));
+                expectedId = WorldInvariants.Blocking;
+                break;
+            case "foreign-user":
+                Add(Step(TriggerPhase.Triggered, ActionEvents.Started | ActionEvents.Triggered));
+                Add(Ev(ActionEvents.Started, TriggerPhase.Triggered, user: "P2"));
+                expectedId = WorldInvariants.Identity;
+                break;
+            case "stale-publication":
+                Add(press); Add(Step(TriggerPhase.Triggered, ActionEvents.Started | ActionEvents.Triggered));
+                Add(Ev(ActionEvents.Started, TriggerPhase.Triggered)); Add(Ev(ActionEvents.Triggered, TriggerPhase.Triggered));
+                Add(Pub(TriggerPhase.Idle, ActionEvents.Started | ActionEvents.Triggered, 1, 1, presses: 1, down: true, x: 0f));
+                expectedId = WorldInvariants.Publication;
+                break;
+            case "not-finite":
+                Add(Step(TriggerPhase.Triggered, ActionEvents.Started | ActionEvents.Triggered));
+                Add(Ev(ActionEvents.Started, TriggerPhase.Triggered, x: float.NaN));
+                expectedId = WorldInvariants.Values;
+                break;
+            default: throw new ArgumentException(violation);
+        }
+        Assert.Contains(checker.Failures, f => f.Id == expectedId);
+    }
+
+    // ------------------------------------------------------------------
     //  Files: a failure replays from its trace alone
     // ------------------------------------------------------------------
 
