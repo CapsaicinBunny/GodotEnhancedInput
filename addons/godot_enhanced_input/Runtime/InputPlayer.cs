@@ -440,9 +440,10 @@ internal partial class InputPlayer : Node, ISourceReader
     // Why a binding that is still bound but compiled differently (its memory replaced) is cut off: the layout switch
     // that caused the compile, else a binding change (a rebind, an edit). Set when the plan compiles.
     private InputEndReason _replacedReason = InputEndReason.BindingChanged;
-    // Actions a binding giving them input left with the control scheme (its groups are off now): cut off as
-    // ControlSchemeChanged when they are next evaluated, unless another binding still gives them input. Never a
-    // release: the input was not let go. Recorded when the plan compiles, forgotten at the end of the tick.
+    // Actions a binding giving them input left the plan through (its groups are off with the control scheme, or the
+    // layout disables it now): cut off with that reason (ControlSchemeChanged, LayoutChanged, BindingChanged) when they are
+    // next evaluated, unless another binding still gives them input. Never a release: the input was not let go. Recorded
+    // when the plan compiles, forgotten at the end of the tick.
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, InputEndReason> _schemeCuts = new();
     private bool _layoutSwitched;
     private ulong _step;

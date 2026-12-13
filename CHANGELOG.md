@@ -54,6 +54,7 @@ load. Godot 4.8 (.NET edition) is still the minimum.
 - Docs and samples: control scheme wording, links to members that are now internal, ActionValue conversions, event and buffer descriptions, code samples that called internal members, and the controls menu sample's use of the internal `is_capturing()`.
 - Public doc comments no longer link to the internal player type or cite the design proposal's section numbers, and say "user" for the user API's concept: 28 links now point at the user API that does the job (`InputUserSettings.GetValue`, `InputUserView.BasisOverride`, `InputUserLayouts.Set`…).
 - The concepts page no longer says that pushing an active context again changes its priority: it shares the activation and keeps the priority (`SetContextPriority` changes it).
+- Modifier memory: a stateful modifier (smoothing, spring-damper, integrate, differentiate, gyro calibration…) switched off and on again starts from a fresh memory instead of resuming its old history (an exponential smoothing read 0.82 for a centred stick on the first tick back); `InputModifier.Run` clears the memory of a disabled modifier. A `BranchModifier` chain chosen again after another chain ran starts afresh. A binding a layout disables while held is cut off as `LayoutChanged` (`BindingChanged` for a live layout edit), not released, and its modifiers start afresh when it is enabled again.
 
 ## [1.0.0-alpha.5] — Pre-beta API cleanup, audit fixes and new modifiers and triggers
 

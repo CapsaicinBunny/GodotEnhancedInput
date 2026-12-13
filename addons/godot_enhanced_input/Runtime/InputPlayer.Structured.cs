@@ -439,7 +439,12 @@ internal partial class InputPlayer
         for (int i = 0; i < modifiers.Count; i++)
         {
             var modifier = modifiers[i];
-            if (modifier == null || !modifier.Enabled) continue;
+            if (modifier == null) continue;
+            if (!modifier.Enabled)
+            {
+                memories[i]?.Reset();   // starts afresh when enabled again (InputModifier.Enabled)
+                continue;
+            }
             if (modifier is FieldMaskModifier mask)
             {
                 // Works on the whole value: drops fields and their tracking flags.

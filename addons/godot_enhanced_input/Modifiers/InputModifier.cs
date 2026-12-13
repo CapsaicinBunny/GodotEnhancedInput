@@ -14,9 +14,12 @@ namespace GodotEnhancedInput;
 /// <para>
 /// The memory is reset (<see cref="Reset"/>: everything forgotten, its custom state dropped) when its binding's
 /// input is cut off rather than released (a device lost, for one), while the binding is hidden (a blocking context, a
-/// pause, a disabled mapping) and, for an action's own modifiers, when the action is cut off with no input left or all
-/// its bindings are hidden. A binding whose source or stages change gets a new memory. A modifier never needs to clear
-/// it itself on those occasions; it starts again from a fresh memory. An ordinary release does not reset it:
+/// pause, a disabled action, a binding the layout disables or the control scheme leaves out), while the modifier itself
+/// is disabled (<see cref="InputModifier.Enabled"/>), for a <see cref="BranchModifier"/> chain when it is chosen again
+/// after another chain ran, and, for an action's own modifiers, when the action is cut off with no input left or all
+/// its bindings are hidden. A context removed and added again, and a binding whose source or stages change, get a new
+/// memory. A modifier never needs to clear it itself on those occasions; it starts again from a fresh memory. State
+/// seeded into a memory (<see cref="CalibrationSession"/>) is dropped by these resets too. An ordinary release does not reset it:
 /// smoothing, for one, follows the value back to zero.
 /// </para>
 /// </remarks>
@@ -188,7 +191,12 @@ public readonly struct ModifierContext
 [Icon("res://addons/godot_enhanced_input/Icons/InputModifier.svg")]
 public abstract partial class InputModifier : Resource
 {
-    /// <summary>A disabled modifier passes values through unchanged.</summary>
+    /// <summary>
+    /// A disabled modifier passes values through unchanged. Its memory is cleared while it is disabled, so it starts
+    /// afresh when enabled again: a smoothing switched back on follows the value from where it is now, not from where it
+    /// was when it was switched off. It is a setting of the modifier resource, so it applies to every binding and user
+    /// that share the resource.
+    /// </summary>
     [Export] public bool Enabled { get; set; } = true;
 
     /// <summary>
@@ -301,15 +309,26 @@ public abstract partial class InputModifier : Resource
     }
 
     /// <summary>
-    /// Applies this modifier if it is <see cref="Enabled"/> (otherwise the value as it is). Call this, not Apply, to run a
-    /// modifier from code — another modifier's chain, a tool, a test; override Apply, not this, to write one.
+    /// Applies this modifier if it is <see cref="Enabled"/>; otherwise returns the value as it is and clears the
+    /// context's memory (<see cref="ModifierMemory.Reset"/>), so the modifier starts afresh when enabled again. Call this,
+    /// not Apply, to run a modifier from code — another modifier's chain, a tool, a test; override Apply, not this, to
+    /// write one.
     /// </summary>
-    public Vector4 Run(Vector4 value, in ModifierContext context) => Enabled ? Apply(value, context) : value;
+    public Vector4 Run(Vector4 value, in ModifierContext context)
+    {
+        if (Enabled) return Apply(value, context);
+        context.Memory.Reset();
+        return value;
+    }
 
-    /// <summary>Applies this modifier to a three-component value if it is enabled (W is zero going in and dropped coming out).</summary>
+    /// <summary>Applies this modifier to a three-component value if it is enabled (W is zero going in and dropped coming out); as <see cref="Run(Vector4, in ModifierContext)"/> otherwise.</summary>
     public Vector3 Run(Vector3 value, in ModifierContext context)
     {
-        if (!Enabled) return value;
+        if (!Enabled)
+        {
+            context.Memory.Reset();
+            return value;
+        }
         var result = Apply(new Vector4(value.X, value.Y, value.Z, 0f), context);
         return new Vector3(result.X, result.Y, result.Z);
     }

@@ -51,7 +51,8 @@ public enum BranchWeight
 /// triggered, an Enum action on an option, a user setting on, a control scheme active, any <see cref="InputCondition"/>; or one of <see cref="Cases"/> by an
 /// Enum action's option — or blends <see cref="Then"/> and <see cref="Else"/> by a weight (another action's strength, a
 /// fixed number, a setting). An empty chain passes the value through. Each chain keeps its own memory per binding and
-/// user; a chain not chosen is not run.
+/// user; a chain not chosen is not run, and a chain chosen again after another one ran starts from a fresh memory (a
+/// smoothing in it follows the value from where it is now, not from where it was when the chain last ran).
 /// </summary>
 [Tool]
 [BuiltInStage]
@@ -244,6 +245,26 @@ public partial class BranchModifier : InputModifier
         public ModifierMemory[] Then = System.Array.Empty<ModifierMemory>();
         public ModifierMemory[] Else = System.Array.Empty<ModifierMemory>();
         public ModifierMemory[][] Cases = System.Array.Empty<ModifierMemory[]>();
+        public int Chosen = Unchosen;   // the chain run last: ThenChain, ElseChain, a case's index, BlendChains
+    }
+
+    private const int Unchosen = int.MinValue, ThenChain = -1, ElseChain = -2, BlendChains = -3;
+
+    // A chain chosen after another one ran starts from a fresh memory: what it kept from the last time it ran is from
+    // long ago, and a smoothing resuming it would give a value the input no longer has.
+    private static void Choose(Memories memories, int chain)
+    {
+        if (memories.Chosen == chain) return;
+        memories.Chosen = chain;
+        var started = chain switch
+        {
+            ThenChain => memories.Then,
+            ElseChain => memories.Else,
+            >= 0 when chain < memories.Cases.Length => memories.Cases[chain],
+            _ => null,
+        };
+        if (started == null) return;
+        foreach (var memory in started) memory?.Reset();
     }
 
     /// <inheritdoc/>
@@ -265,6 +286,7 @@ public partial class BranchModifier : InputModifier
         var memories = context.Memory.GetCustom<Memories>();
         if (_mix == BranchMix.Blend)
         {
+            Choose(memories, BlendChains);
             float weight = BlendWeight(context.Player);
             var otherwise = Run(Else, ref memories.Else, value, context);
             var then = Run(Then, ref memories.Then, value, context);
@@ -273,16 +295,19 @@ public partial class BranchModifier : InputModifier
         if (_condition == BranchCondition.OptionCases)
         {
             int index = CaseIndex(context.Player);
-            if (index < 0) return Run(Else, ref memories.Else, value, context);
             if (memories.Cases.Length != Cases.Count)
             {
                 var resized = new ModifierMemory[Cases.Count][];
                 for (int i = 0; i < resized.Length; i++) resized[i] = i < memories.Cases.Length ? memories.Cases[i] : System.Array.Empty<ModifierMemory>();
                 memories.Cases = resized;
             }
+            Choose(memories, index < 0 ? ElseChain : index);
+            if (index < 0) return Run(Else, ref memories.Else, value, context);
             return Run(Cases[index].Modifiers, ref memories.Cases[index], value, context);
         }
-        return Holds(context.Player) ? Run(Then, ref memories.Then, value, context) : Run(Else, ref memories.Else, value, context);
+        bool holds = Holds(context.Player);
+        Choose(memories, holds ? ThenChain : ElseChain);
+        return holds ? Run(Then, ref memories.Then, value, context) : Run(Else, ref memories.Else, value, context);
     }
 
     private static Vector4 Run(Godot.Collections.Array<InputModifier> chain, ref ModifierMemory[] memories, Vector4 value, in ModifierContext context)
