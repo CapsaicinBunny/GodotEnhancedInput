@@ -679,7 +679,7 @@ public sealed class InputProfiler
                     TimeInTick = (double?)a["t"] ?? 0, Clock = (double?)a["clock"] ?? 0, ConsumesInput = (bool?)a["consume"] ?? false,
                     Combined = JsonIO.ToVector4(a["comb"]), Injected = (bool?)a["inj"] ?? false, Value = JsonIO.ToVector4(a["v"]), RawValue = JsonIO.ToVector4(a["raw"]),
                     InputValue = JsonIO.ToVector4(a["in"]), Phase = JsonIO.EnumOr(a["p"], TriggerPhase.Idle), Events = (ActionEvents)((int?)a["ev"] ?? 0),
-                    EndReason = a["end"] != null ? JsonIO.EnumOr(a["end"], InputEndReason.Released) : null,
+                    EndReason = a["end"] != null ? JsonIO.EndReasonOr(a["end"], InputEndReason.Released) : null,
                     Sample = SampleFromJson(a["sample"], JsonIO.EnumOr(a["k"], ActionValueKind.Digital)),
                 };
                 ReadStages(a["mods"], action.Modifiers);

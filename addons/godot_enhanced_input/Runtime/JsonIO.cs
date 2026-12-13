@@ -74,6 +74,15 @@ internal static class JsonIO
     internal static T EnumOr<T>(JsonNode node, T fallback) where T : struct, Enum
         => TryEnum(node, out T value) ? value : fallback;
 
+    /// <summary>
+    /// <see cref="EnumOr{T}"/> for an end reason, which also reads "ModeChanged", the name of
+    /// <see cref="InputEndReason.ControlSchemeChanged"/> before 1.0.0-alpha.6 (recordings and profiler traces).
+    /// </summary>
+    internal static InputEndReason EndReasonOr(JsonNode node, InputEndReason fallback)
+        => node is JsonValue value && value.TryGetValue(out string name) && name == "ModeChanged"
+            ? InputEndReason.ControlSchemeChanged
+            : EnumOr(node, fallback);
+
     /// <summary>Lenient, like <see cref="EnumOr{T}"/>: whether the string node names a value of <typeparamref name="T"/>.</summary>
     internal static bool TryEnum<T>(JsonNode node, out T value) where T : struct, Enum
         => Enum.TryParse((string)node, out value);

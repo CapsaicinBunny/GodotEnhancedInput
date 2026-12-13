@@ -36,4 +36,14 @@ public sealed class RenamedSettingsTests
         Assert.NotNull(recording);
         Assert.Equal(InputEndReason.ControlSchemeChanged, Assert.Single(recording.Ticks[0].Inputs).Reason);
     }
+
+    [Fact]
+    public void AProfilerTrace_WithTheOldReasonName_ReadsAsControlSchemeChanged()
+    {
+        const string json = """{"format":2,"frames":[{"tick":1,"actions":[{"a":"jump","k":"Digital","end":"ModeChanged"}]}]}""";
+        var profiler = InputProfiler.FromJson(json);
+        Assert.NotNull(profiler);
+        var action = Assert.Single(Assert.Single(profiler.Frames).Actions);
+        Assert.Equal(InputEndReason.ControlSchemeChanged, action.EndReason);
+    }
 }
