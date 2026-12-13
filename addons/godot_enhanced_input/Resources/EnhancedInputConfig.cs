@@ -8,8 +8,8 @@ namespace GodotEnhancedInput;
 /// in code): its actions, binding contexts and the ones active from the start, control schemes
 /// (<see cref="InputControlScheme"/>s), default settings, haptic effects, touch layouts and prompt icons.
 /// <code>
-/// player.LoadConfiguration(gameInput);     // or EnhancedInput.Configuration for every player
-/// player.ActivateContext("vehicle");
+/// var user = host.CreateUser(route, new InputUserOptions { Configuration = gameInput });   // or EnhancedInput.Configuration for every user
+/// user.PushContext("vehicle");
 /// </code>
 /// Everything is found by stable id or by name, so files can be renamed and moved.
 /// </summary>

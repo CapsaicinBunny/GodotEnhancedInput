@@ -116,11 +116,11 @@ public sealed class LayoutIssue
 /// reads. It does so one property at a time, so whatever it does not override follows its <see cref="Parent"/> (or
 /// the bindings and actions themselves): edit the base, and every layout that inherits the change gets it. The base bindings are
 /// the default layout and need no resource. Layouts belong to an <see cref="EnhancedInputConfig"/>
-/// (<see cref="EnhancedInputConfig.Layouts"/>). Bindings are matched by <see cref="ActionBinding.Id"/>, which
-/// <see cref="ActionBinding.EnsureId"/> pins when a layout first overrides one.
+/// (<see cref="EnhancedInputConfig.Layouts"/>). Bindings are matched by <see cref="ActionBinding.Id"/>, which is
+/// pinned when a layout first overrides one.
 /// <code>
-/// player.SetLayout("southpaw");
-/// player.ResetLayout();          // back to the base bindings
+/// user.Layouts.Set("southpaw");
+/// user.Layouts.UseBase();        // back to the base bindings
 /// </code>
 /// </summary>
 [Tool]
