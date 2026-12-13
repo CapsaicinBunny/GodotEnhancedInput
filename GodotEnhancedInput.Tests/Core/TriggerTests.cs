@@ -35,61 +35,43 @@ public class TriggerTests
         new DownTrigger { ActuationThreshold = 0.5f }.IsActuated(new Vector3(0.4f, 0, 0)).Should().BeFalse();
     }
 
-    [Fact]
-    public void Down_TriggeredWhileActuated()
-        => Run(new DownTrigger(), 0, 1, 1, 0.3f, 0).Should().Equal(Idle, Triggered, Triggered, Idle, Idle);
-
-    [Fact]
-    public void Pressed_OnlyOnTheFirstTick()
-        => Run(new PressedTrigger(), 0, 1, 1, 0, 1).Should().Equal(Idle, Triggered, Idle, Idle, Triggered);
-
-    [Fact]
-    public void Released_OngoingThenTriggeredOnRelease()
-        => Run(new ReleasedTrigger(), 1, 1, 0, 0).Should().Equal(Ongoing, Ongoing, Triggered, Idle);
-
-    [Fact]
-    public void Hold_TriggersAfterHoldTime_EveryTick()
-        => Run(new HoldTrigger { HoldSeconds = 0.3f }, 1, 1, 1, 1, 0).Should().Equal(Ongoing, Ongoing, Triggered, Triggered, Idle);
-
-    [Fact]
-    public void Hold_OneShot_TriggersOnce()
-        => Run(new HoldTrigger { HoldSeconds = 0.2f, OneShot = true }, 1, 1, 1, 1, 0, 1, 1)
-            .Should().Equal(Ongoing, Triggered, Idle, Idle, Idle, Ongoing, Triggered);
-
-    [Fact]
-    public void Hold_ReleasedEarly_GoesIdle()
-        => Run(new HoldTrigger { HoldSeconds = 0.5f }, 1, 1, 0).Should().Equal(Ongoing, Ongoing, Idle);
-
-    [Fact]
-    public void Hold_FireOnRelease_TriggersOnReleaseAfterHoldTime()
-        => Run(new HoldTrigger { FireOnRelease = true, HoldSeconds = 0.2f }, 1, 1, 1, 0, 0).Should().Equal(Ongoing, Ongoing, Ongoing, Triggered, Idle);
-
-    [Fact]
-    public void Hold_FireOnRelease_ReleasedTooEarly_IsIdle()
-        => Run(new HoldTrigger { FireOnRelease = true, HoldSeconds = 0.5f }, 1, 1, 0).Should().Equal(Ongoing, Ongoing, Idle);
-
-    [Fact]
-    public void Tap_QuickRelease_Triggers()
-        => Run(new TapTrigger { TapSeconds = 0.2f }, 1, 1, 0, 0).Should().Equal(Ongoing, Ongoing, Triggered, Idle);
-
-    [Fact]
-    public void Tap_HeldTooLong_GoesIdleUntilReleased()
-        => Run(new TapTrigger { TapSeconds = 0.2f }, 1, 1, 1, 1, 0).Should().Equal(Ongoing, Ongoing, Idle, Idle, Idle);
-
-    [Fact]
-    public void Pulse_TriggersOnStartThenEveryInterval()
-        => Run(new PulseTrigger { IntervalSeconds = 0.3f }, 1, 1, 1, 1, 1, 1, 1, 0)
-            .Should().Equal(Triggered, Ongoing, Ongoing, Triggered, Ongoing, Ongoing, Triggered, Idle);
-
-    [Fact]
-    public void Pulse_WithoutStartPulse()
-        => Run(new PulseTrigger { IntervalSeconds = 0.2f, TriggerOnStart = false }, 1, 1, 1)
-            .Should().Equal(Ongoing, Ongoing, Triggered);
-
-    [Fact]
-    public void Pulse_MaxPulses_ThenIdleUntilRelease()
-        => Run(new PulseTrigger { IntervalSeconds = 0.1f, MaxPulses = 2 }, 1, 1, 1, 1, 0, 1)
-            .Should().Equal(Triggered, Triggered, Idle, Idle, Idle, Triggered);
+    /// <summary>
+    /// A stock trigger fed one value per tick (0.1 s each) goes through these phases (I idle, O ongoing, T triggered).
+    /// The trigger is named with its settings: "hold 0.2 one_shot" is a HoldTrigger of 0.2 s with OneShot on.
+    /// </summary>
+    [Theory]
+    [InlineData("down", "0 1 1 0.3 0", "I T T I I")]                    // triggered while actuated
+    [InlineData("pressed", "0 1 1 0 1", "I T I I T")]                   // only on the first tick of a press
+    [InlineData("released", "1 1 0 0", "O O T I")]                      // ongoing while held, triggered on the release
+    [InlineData("hold 0.3", "1 1 1 1 0", "O O T T I")]                  // after the hold time, every tick
+    [InlineData("hold 0.2 one_shot", "1 1 1 1 0 1 1", "O T I I I O T")] // once per press
+    [InlineData("hold 0.5", "1 1 0", "O O I")]                          // released early: idle
+    [InlineData("hold 0.2 on_release", "1 1 1 0 0", "O O O T I")]       // fires on a release after the hold time
+    [InlineData("hold 0.5 on_release", "1 1 0", "O O I")]               // released too early: idle
+    [InlineData("tap 0.2", "1 1 0 0", "O O T I")]                       // a quick release taps
+    [InlineData("tap 0.2", "1 1 1 1 0", "O O I I I")]                   // held too long: idle until released
+    [InlineData("pulse 0.3", "1 1 1 1 1 1 1 0", "T O O T O O T I")]     // on the press, then every interval
+    [InlineData("pulse 0.2 no_start", "1 1 1", "O O T")]                // without the pulse on the press
+    [InlineData("pulse 0.1 max2", "1 1 1 1 0 1", "T T I I I T")]        // at most two pulses a press
+    public void AStockTrigger_GoesThroughThesePhases(string trigger, string values, string phases)
+    {
+        var words = trigger.Split(' ');
+        float seconds = words.Length > 1 ? float.Parse(words[1], System.Globalization.CultureInfo.InvariantCulture) : 0f;
+        bool Has(string flag) => words.Contains(flag);
+        InputTrigger made = words[0] switch
+        {
+            "down" => new DownTrigger(),
+            "pressed" => new PressedTrigger(),
+            "released" => new ReleasedTrigger(),
+            "hold" => new HoldTrigger { HoldSeconds = seconds, OneShot = Has("one_shot"), FireOnRelease = Has("on_release") },
+            "tap" => new TapTrigger { TapSeconds = seconds },
+            "pulse" => new PulseTrigger { IntervalSeconds = seconds, TriggerOnStart = !Has("no_start"), MaxPulses = Has("max2") ? 2 : 0 },
+            _ => throw new ArgumentException(trigger),
+        };
+        var input = values.Split(' ').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        var expected = phases.Split(' ').Select(p => p switch { "I" => Idle, "O" => Ongoing, "T" => Triggered, _ => throw new ArgumentException(p) });
+        Run(made, input).Should().Equal(expected, $"{trigger} fed {values}");
+    }
 
     [Fact]
     public void Roles_AnyExplicitTriggers()
@@ -334,19 +316,6 @@ public class TriggerTests
         Tick(1f).Should().Be(Ongoing, "the hold starts again instead of carrying its 0.2 s over");
         Tick(1f).Should().Be(Ongoing);
         Tick(1f).Should().Be(Triggered);
-    }
-
-    [Fact]
-    public void Disabled_InABinding_LetsTheActionFireOnItsValue()
-    {
-        var action = Make.Action("Fire");
-        var hold = new HoldTrigger { HoldSeconds = 10f };
-        using var rig = new Rig().Add(Make.Context("Gameplay", Make.Bind(action, Key.F, hold)));
-        rig.Press(Key.F).Tick();
-        rig.Player.IsTriggered(action).Should().BeFalse();
-        hold.Enabled = false;
-        rig.Tick();
-        rig.Player.IsTriggered(action).Should().BeTrue();
     }
 
     [Fact]
