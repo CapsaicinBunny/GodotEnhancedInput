@@ -28,7 +28,7 @@ internal static class SavedSchema
     /// One stored property: its name, Godot type, and for an enum or flags property the names and numbers it is saved as
     /// (<see cref="EnumValues"/>, empty otherwise); for an object or array property the class it holds.
     /// </summary>
-    internal sealed record SavedProperty(string Name, Variant.Type Type, string Holds, bool Flags, SortedDictionary<long, string> EnumValues);
+    internal sealed record SavedProperty(string Name, Variant.Type Type, string Holds, bool Flags, SortedDictionary<long, string> EnumValues, string Default = null);
 
     /// <summary>
     /// Every type a saved file can name: each concrete resource class of the plugin with a script (a sub-resource can be
@@ -97,7 +97,10 @@ internal static class SavedSchema
                 _ => "",
             };
             if (HeldType(type, (string)info["name"]) is { } held) holds = held.Name;   // the C# class, where Godot only says "Resource"
-            props.Add(new SavedProperty((string)info["name"], kind, holds ?? "", flags, values));
+            // The default matters as much as the name: Godot does not write a property that has its default value, so
+            // a file saved with the default reads whatever the default is now.
+            string name = (string)info["name"];
+            props.Add(new SavedProperty(name, kind, holds ?? "", flags, values, SavedValues.Text(obj.Get(name)).Replace("\n", "\\n")));
         }
         props.Sort((a, b) => string.CompareOrdinal(a.Name, b.Name));
         return new SavedType(type.Name, typeof(Node).IsAssignableFrom(type), script, UidOf(script), props);
@@ -188,7 +191,7 @@ internal static class SavedSchema
 
     /// <summary>
     /// The schema as text, one line per type and per property, sorted, so a diff shows exactly what changed:
-    /// <c>resource Name script uid</c>, then <c>  Property Type [holds Class] [enum 0=A 1=B | flags 1=A 2=B]</c>.
+    /// <c>resource Name script uid</c>, then <c>  Property Type [holds Class] [enum 0=A 1=B | flags 1=A 2=B] = default</c>.
     /// </summary>
     internal static string Write(IEnumerable<SavedType> types)
     {
@@ -206,6 +209,7 @@ internal static class SavedSchema
                     text.Append(p.Flags ? " flags" : " enum");
                     foreach (var pair in p.EnumValues) text.Append(' ').Append(pair.Key.ToString(CultureInfo.InvariantCulture)).Append('=').Append(pair.Value);
                 }
+                if (p.Default != null) text.Append(" = ").Append(p.Default);
                 text.Append('\n');
             }
         }
@@ -227,7 +231,14 @@ internal static class SavedSchema
                 types.Add(current);
                 continue;
             }
-            var parts = raw.Trim().Split(' ');
+            string line = raw.Trim(), defaultValue = null;
+            int eqSign = line.IndexOf(" = ", StringComparison.Ordinal);
+            if (eqSign >= 0)
+            {
+                defaultValue = line[(eqSign + 3)..];
+                line = line[..eqSign];
+            }
+            var parts = line.Split(' ');
             string holds = "";
             bool flags = false;
             var values = new SortedDictionary<long, string>();
@@ -241,7 +252,7 @@ internal static class SavedSchema
                     values[long.Parse(parts[i][..eq], CultureInfo.InvariantCulture)] = parts[i][(eq + 1)..];
                 }
             }
-            current.Properties.Add(new SavedProperty(parts[0], Enum.Parse<Variant.Type>(parts[1]), holds, flags, values));
+            current.Properties.Add(new SavedProperty(parts[0], Enum.Parse<Variant.Type>(parts[1]), holds, flags, values, defaultValue));
         }
         return types;
     }

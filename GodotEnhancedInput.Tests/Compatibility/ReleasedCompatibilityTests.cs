@@ -227,6 +227,32 @@ public partial class ReleasedCompatibilityTests
         Assert.True(problems.Count == 0, $"Enum numbers {version} saved that mean something else now:\n" + string.Join("\n", problems));
     }
 
+    /// <summary>
+    /// Every property a release stored keeps its default value. Godot leaves a property with its default out of the
+    /// file, so a file saved with the default reads whatever the default is now: changing one changes every such file
+    /// (and every action, trigger or modifier that was never edited) without a diff in it. A default changed on purpose
+    /// is listed in <see cref="SavedSchemaChanges.ChangedDefaults"/> with why old files may change.
+    /// </summary>
+    [Theory, MemberData(nameof(Versions))]
+    public void Released_defaults_are_unchanged(string version)
+    {
+        var current = CurrentSchema();
+        var problems = new List<string>();
+        foreach (var released in ReleasedSchema(version))
+        {
+            if (!current.TryGetValue(SavedSchemaChanges.CurrentType(released.Name), out var now)) continue;
+            var props = now.Properties.ToDictionary(p => p.Name);
+            foreach (var p in released.Properties)
+            {
+                if (p.Default == null || !props.TryGetValue(SavedSchemaChanges.CurrentProperty(now.Name, p.Name), out var stored)) continue;
+                if (SavedSchemaChanges.ChangedDefaults.ContainsKey((now.Name, stored.Name))) continue;
+                if (RenameTypesIn(stored.Default ?? "") != RenameTypesIn(p.Default))
+                    problems.Add($"{now.Name}.{stored.Name}: default was {p.Default}, now {stored.Default} (files saved with the old default now read the new one)");
+            }
+        }
+        Assert.True(problems.Count == 0, $"Defaults {version} saved files rely on that changed:\n" + string.Join("\n", problems));
+    }
+
     // ---- the files themselves ------------------------------------------------------------------------------------
 
     /// <summary>
