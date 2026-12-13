@@ -147,8 +147,26 @@ public static class ApiTiers
         ArgumentNullException.ThrowIfNull(member);
         if (member is Type type) return Of(type);
         if (member.GetCustomAttribute<ApiTierAttribute>(false) is { } own) return own.Tier;
+        if (member is MethodInfo { IsSpecialName: true } accessor && AccessorOwner(accessor) is { } owner) return Of(owner);
         return Of(member.DeclaringType);
     }
+
+    // The property or event a get, set, add or remove method belongs to, or null for any other method.
+    private static MemberInfo AccessorOwner(MethodInfo method)
+    {
+        const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        var declaring = method.DeclaringType;
+        if (declaring == null) return null;
+        foreach (var property in declaring.GetProperties(all))
+            if (Same(property.GetMethod, method) || Same(property.SetMethod, method)) return property;
+        foreach (var @event in declaring.GetEvents(all))
+            if (Same(@event.AddMethod, method) || Same(@event.RemoveMethod, method) || Same(@event.RaiseMethod, method)) return @event;
+        return null;
+    }
+
+    // The same method however it was reflected (through a derived type, its ReflectedType differs).
+    private static bool Same(MethodInfo a, MethodInfo b)
+        => a != null && a.MetadataToken == b.MetadataToken && a.Module == b.Module;
 
     private static Dictionary<Type, ApiTier> Listed()
     {
