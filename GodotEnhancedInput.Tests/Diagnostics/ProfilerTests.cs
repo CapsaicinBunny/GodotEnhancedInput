@@ -329,4 +329,52 @@ public class ProfilerTests
             finally { view.Free(); }
         }
     }
+    [Theory]
+    [InlineData("{\"frames\":[],\"frames\":[]}")]
+    [InlineData("{\"frames\":[{\"tick\":1,\"tick\":2}]}")]
+    [InlineData("{\"frames\":[{\"actions\":[{\"a\":\"jump\",\"v\":[null,0,0,0]}]}]}")]
+    [InlineData("{\"frames\":[{\"dt\":1e400}]}")]
+    [InlineData("{\"frames\":[{\"actions\":[{\"a\":\"jump\",\"v\":[1e39,0,0,0]}]}]}")]
+    public void ATraceWithARepeatedKeyOrANullComponent_IsRefused_NotThrown(string text)
+    {
+        var act = () => InputProfiler.FromJson(text);
+        act.Should().NotThrow("a hand-edited trace is a damaged file, not a crash");
+        InputProfiler.FromJson(text).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("{\"frames\":[],\"frames\":[]}")]
+    [InlineData("{\"frames\":[{\"tick\":1,\"tick\":2}]}")]
+    [InlineData("{\"frames\":[{\"actions\":[{\"a\":\"jump\",\"v\":[null,0,0,0]}]}]}")]
+    [InlineData("{\"frames\":[],\"dropped\":\"many\"}")]
+    [InlineData("{\"frames\":[],\"arrivals\":[{\"device\":5}]}")]
+    public void TheDebuggerTab_ReportsAMessageItCannotRead_NotThrows(string text)
+    {
+        var tab = new EnhancedInputDebuggerTab();
+        try
+        {
+            tab.Setup(null, 0);
+            var act = () => tab.Receive(EnhancedInput.DebuggerCapture + ":frames", text);
+            act.Should().NotThrow();
+        }
+        finally { tab.Free(); }
+    }
+    [Fact]
+    public void TheDebuggerTab_SavingATraceOfANaN_SaysItCouldNot_NotThrows()
+    {
+        string path = $"user://gei_tests/trace_{System.Guid.NewGuid():N}.json";
+        var tab = new EnhancedInputDebuggerTab();
+        try
+        {
+            tab.Setup(null, 0);
+            var frame = new ProfiledFrame { Tick = 1, Delta = double.NaN };
+            tab.Profiler.AddFrame(frame);
+            var write = typeof(EnhancedInputDebuggerTab).GetMethod("WriteTrace", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            write.Should().NotBeNull();
+            var act = () => write.Invoke(tab, new object[] { path });
+            act.Should().NotThrow();
+            Godot.FileAccess.FileExists(path).Should().BeFalse();
+        }
+        finally { tab.Free(); }
+    }
 }

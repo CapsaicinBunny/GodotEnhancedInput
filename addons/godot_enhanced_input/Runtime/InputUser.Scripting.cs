@@ -422,7 +422,7 @@ public sealed partial class InputUser : IScriptActionReader
         {
             var a = A(action, "on");
             if (a == null) return null;
-            if (ScriptReads.Events(events) is not { } flags || flags == ActionEvents.None || (flags & ~ActionEvents.All) != 0)
+            if (ScriptReads.Events(events) is not { } flags || flags == ActionEvents.None)
             {
                 GD.PushError($"[GodotEnhancedInput] on: events must be a name (started, ongoing, triggered, completed, canceled), an array of names, or flags; got {events}.");
                 return null;
@@ -478,7 +478,8 @@ public sealed partial class InputUser : IScriptActionReader
 
     /// <summary>
     /// GDScript: feeds a value to an action for one tick: a bool, number, Vector2/3/4 or Quaternion, or for a pose, 2D
-    /// pose, ray, touch contact or pen sample a Dictionary with the keys its getter returns (get_pose…).
+    /// pose, ray, touch contact or pen sample a Dictionary with the keys its getter returns (get_pose…). False, with an
+    /// error, for a value the action cannot take (plain numbers for a structured action) or a user that is not open.
     /// </summary>
     public bool inject(Variant action, Variant value) => Inject(action, value, "inject");
 
@@ -486,23 +487,13 @@ public sealed partial class InputUser : IScriptActionReader
     {
         var a = A(action, method);
         if (a == null || !Open(method)) return false;
-        if (value.VariantType == Variant.Type.Dictionary)
+        // The same reading as begin_injection's: plain numbers for a structured action are an error, not ignored.
+        if (!ScriptSamples.TryValue(a, value, out var v, out var why))
         {
-            if (!ScriptSamples.TryFrom(a.ValueKind, value.AsGodotDictionary(), out var sample, out var why))
-            {
-                GD.PushError($"[GodotEnhancedInput] {method}: {why}.");
-                return false;
-            }
-            Inject(a, sample);
-            return true;
-        }
-        if (!ScriptReads.Numbers(value, out var whole, out var numbers))
-        {
-            GD.PushError($"[GodotEnhancedInput] {method}: expected a bool, a number, a Vector2, Vector3, Vector4, a Quaternion or a Dictionary (a structured sample); got {value.VariantType}.");
+            GD.PushError($"[GodotEnhancedInput] {method}: {why}.");
             return false;
         }
-        if (whole is { } w) Inject(a, w);
-        else Inject(a, numbers);
+        Inject(a, v);
         return true;
     }
 

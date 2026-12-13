@@ -646,15 +646,15 @@ public sealed class CalibrationResult
         : !RangeMeasured
             ? Target switch
             {
-                CalibrationTarget.Accelerometer => $"Incomplete: {Mathf.RoundToInt(Coverage * 6)} of the six sides faced down; offset and scale need all six.",
-                CalibrationTarget.Magnetometer => $"Incomplete: the axes were covered to {Coverage:P0} (needs 90 %); turn it every way.",
-                CalibrationTarget.Touchpad => $"Incomplete: the finger reached {Coverage:P0} of the edge (needs 90 %); slide it into every corner.",
-                _ => $"Incomplete: the stick reached its edge in {Coverage:P0} of the directions (needs {MinimumCoverage:P0}); only its centre is corrected.",
+                CalibrationTarget.Accelerometer => string.Create(CultureInfo.InvariantCulture, $"Incomplete: {Mathf.RoundToInt(Coverage * 6)} of the six sides faced down; offset and scale need all six."),
+                CalibrationTarget.Magnetometer => string.Create(CultureInfo.InvariantCulture, $"Incomplete: the axes were covered to {Coverage:P0} (needs 90 %); turn it every way."),
+                CalibrationTarget.Touchpad => string.Create(CultureInfo.InvariantCulture, $"Incomplete: the finger reached {Coverage:P0} of the edge (needs 90 %); slide it into every corner."),
+                _ => string.Create(CultureInfo.InvariantCulture, $"Incomplete: the stick reached its edge in {Coverage:P0} of the directions (needs {MinimumCoverage:P0}); only its centre is corrected."),
             }
             : Target == CalibrationTarget.Gyroscope && EngineCalibrates
                 ? "Godot already calibrates this pad's gyroscope (its automatic calibration is on): what was measured is what remains. Do not add a GyroCalibrationModifier — it would correct the gyroscope twice."
             : Target == CalibrationTarget.Accelerometer && Mathf.Abs(RestMagnitude - CalibrationSession.Gravity) > 1.5f
-                ? $"At rest it read {RestMagnitude:0.##} m/s² rather than about 9.81: it was moving, or its scale is far off."
+                ? string.Create(CultureInfo.InvariantCulture, $"At rest it read {RestMagnitude:0.##} m/s² rather than about 9.81: it was moving, or its scale is far off.")
                 : string.Empty;
 
     /// <summary>For triggers and pedals: pressing moves the reading down from rest (e.g. a pedal resting at 1).</summary>
@@ -842,27 +842,27 @@ public sealed class CalibrationResult
         if (Axes.Length > 0) text.Append(", axes ").Append(string.Join("/", Axes));
         text.Append("): ");
         if (Target == CalibrationTarget.Gyroscope)
-            return text.Append($"bias ({Fmt.Num(Rest.X, Fmt.Brief)}, {Fmt.Num(Rest.Y, Fmt.Brief)}, {Fmt.Num(Rest.Z, Fmt.Brief)}) rad/s, noise {Fmt.Num(MaxNoise, Fmt.Brief)}{(Rejected ? " — rejected: it moved" : "")}{(EngineCalibrates ? " — Godot calibrates it already" : "")}").ToString();
+            return text.Append(CultureInfo.InvariantCulture, $"bias ({Fmt.Num(Rest.X, Fmt.Brief)}, {Fmt.Num(Rest.Y, Fmt.Brief)}, {Fmt.Num(Rest.Z, Fmt.Brief)}) rad/s, noise {Fmt.Num(MaxNoise, Fmt.Brief)}{(Rejected ? " — rejected: it moved" : "")}{(EngineCalibrates ? " — Godot calibrates it already" : "")}").ToString();
         if (Target == CalibrationTarget.Touchpad && Max.X <= Min.X && Max.Y <= Min.Y)
             return text.Append("no touches measured — incomplete").ToString();
         if (Target == CalibrationTarget.Touchpad)
-            return text.Append($"reached x {Fmt.Num(Min.X, Fmt.Brief)}…{Fmt.Num(Max.X, Fmt.Brief)}, y {Fmt.Num(Min.Y, Fmt.Brief)}…{Fmt.Num(Max.Y, Fmt.Brief)}, coverage {Coverage:P0}{(RangeMeasured ? "" : " — incomplete")}").ToString();
+            return text.Append(CultureInfo.InvariantCulture, $"reached x {Fmt.Num(Min.X, Fmt.Brief)}…{Fmt.Num(Max.X, Fmt.Brief)}, y {Fmt.Num(Min.Y, Fmt.Brief)}…{Fmt.Num(Max.Y, Fmt.Brief)}, coverage {Coverage:P0}{(RangeMeasured ? "" : " — incomplete")}").ToString();
         if (Target is CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer)
         {
             var o = SensorOffset;
             var k = SensorScale;
-            text.Append($"offset ({Fmt.Num(o.X, Fmt.Brief)}, {Fmt.Num(o.Y, Fmt.Brief)}, {Fmt.Num(o.Z, Fmt.Brief)}), scale ({Fmt.Num(k.X, Fmt.Brief)}, {Fmt.Num(k.Y, Fmt.Brief)}, {Fmt.Num(k.Z, Fmt.Brief)}), at rest {Fmt.Num(RestMagnitude, Fmt.Brief)}, coverage {Coverage:P0}");
+            text.Append(CultureInfo.InvariantCulture, $"offset ({Fmt.Num(o.X, Fmt.Brief)}, {Fmt.Num(o.Y, Fmt.Brief)}, {Fmt.Num(o.Z, Fmt.Brief)}), scale ({Fmt.Num(k.X, Fmt.Brief)}, {Fmt.Num(k.Y, Fmt.Brief)}, {Fmt.Num(k.Z, Fmt.Brief)}), at rest {Fmt.Num(RestMagnitude, Fmt.Brief)}, coverage {Coverage:P0}");
             if (!RangeMeasured) text.Append(" — incomplete");
             return text.ToString();
         }
         if (Target == CalibrationTarget.PenPressure)
-            return text.Append($"lightest touch {Fmt.Num(LightestPress, Fmt.Brief)}, hardest {Fmt.Num(Max.X, Fmt.Brief)}, activation {Fmt.Num(ActivationPoint, Fmt.Brief)}").ToString();
-        text.Append($"rest {Fmt.Num(Rest.X, Fmt.Brief)}{(Axes.Length > 1 ? $"/{Fmt.Num(Rest.Y, Fmt.Brief)}" : "")}, range {Fmt.Num(Min.X, Fmt.Brief)}…{Fmt.Num(Max.X, Fmt.Brief)}");
-        if (Axes.Length > 1) text.Append($" / {Fmt.Num(Min.Y, Fmt.Brief)}…{Fmt.Num(Max.Y, Fmt.Brief)}");
-        text.Append($", noise {Fmt.Num(MaxNoise, Fmt.Brief)}, coverage {Coverage:P0}");
-        if (Target is CalibrationTarget.Stick or CalibrationTarget.Wheel or CalibrationTarget.Axis) text.Append($", drift {Fmt.Num(Drift, Fmt.Brief)}, suggested deadzone {Fmt.Num(SuggestedDeadzone, Fmt.Brief)}");
-        if (Target is CalibrationTarget.Trigger or CalibrationTarget.Pedal) text.Append($", activation {Fmt.Num(ActivationPoint, Fmt.Brief)}, release hysteresis {Fmt.Num(ReleaseHysteresis, Fmt.Brief)}");
-        if (Target == CalibrationTarget.Wheel) text.Append($", asymmetry {Fmt.Num(Asymmetry, Fmt.Brief)}");
+            return text.Append(CultureInfo.InvariantCulture, $"lightest touch {Fmt.Num(LightestPress, Fmt.Brief)}, hardest {Fmt.Num(Max.X, Fmt.Brief)}, activation {Fmt.Num(ActivationPoint, Fmt.Brief)}").ToString();
+        text.Append(CultureInfo.InvariantCulture, $"rest {Fmt.Num(Rest.X, Fmt.Brief)}{(Axes.Length > 1 ? $"/{Fmt.Num(Rest.Y, Fmt.Brief)}" : "")}, range {Fmt.Num(Min.X, Fmt.Brief)}…{Fmt.Num(Max.X, Fmt.Brief)}");
+        if (Axes.Length > 1) text.Append(CultureInfo.InvariantCulture, $" / {Fmt.Num(Min.Y, Fmt.Brief)}…{Fmt.Num(Max.Y, Fmt.Brief)}");
+        text.Append(CultureInfo.InvariantCulture, $", noise {Fmt.Num(MaxNoise, Fmt.Brief)}, coverage {Coverage:P0}");
+        if (Target is CalibrationTarget.Stick or CalibrationTarget.Wheel or CalibrationTarget.Axis) text.Append(CultureInfo.InvariantCulture, $", drift {Fmt.Num(Drift, Fmt.Brief)}, suggested deadzone {Fmt.Num(SuggestedDeadzone, Fmt.Brief)}");
+        if (Target is CalibrationTarget.Trigger or CalibrationTarget.Pedal) text.Append(CultureInfo.InvariantCulture, $", activation {Fmt.Num(ActivationPoint, Fmt.Brief)}, release hysteresis {Fmt.Num(ReleaseHysteresis, Fmt.Brief)}");
+        if (Target == CalibrationTarget.Wheel) text.Append(CultureInfo.InvariantCulture, $", asymmetry {Fmt.Num(Asymmetry, Fmt.Brief)}");
         if (Inverted) text.Append(", reads downwards when pressed");
         if (!RangeMeasured) text.Append(" — incomplete: centre only");
         return text.ToString();

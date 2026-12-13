@@ -1387,7 +1387,7 @@ public partial class InputScopeView : VBoxContainer
         SetCard("Channels", channels.Count.ToString(CultureInfo.InvariantCulture));
         double fill = s.Capture.LogCapacity == 0 ? 0 : 100.0 * s.Capture.LogCount / s.Capture.LogCapacity;
         SetCard("Samples", s.Capture.LogTotal.ToString("N0", CultureInfo.InvariantCulture),
-            string.Create(CultureInfo.InvariantCulture, $"{fill:0}% of the log{(s.Capture.Overwritten > 0 ? $" · {s.Capture.Overwritten:N0} overwritten" : "")}"));
+            string.Create(CultureInfo.InvariantCulture, $"{fill:0}% of the log{(s.Capture.Overwritten > 0 ? " · " + s.Capture.Overwritten.ToString("N0", CultureInfo.InvariantCulture) + " overwritten" : "")}"));
         double span = s.Capture.StartUsec == 0 ? 0 : clock - s.Capture.StartUsec / 1_000_000.0;
         SetCard("Time", span.ToString("0.0", CultureInfo.InvariantCulture) + " s");
 

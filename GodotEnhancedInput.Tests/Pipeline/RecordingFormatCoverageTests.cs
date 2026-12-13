@@ -328,6 +328,47 @@ public class RecordingFormatCoverageTests
         ((InputEventMouseMotion)loaded.Ticks[0].Inputs[1].Event).Position.Should().Be(Vector2.Zero, "a position needs two");
     }
 
+    [Theory]
+    [InlineData("{\"format\":3,\"format\":3,\"ticks\":[]}")]
+    [InlineData("{\"format\":3,\"ticks\":[{\"dt\":0.1,\"dt\":0.2}]}")]
+    [InlineData("{\"format\":3,\"ticks\":[],\"pads\":{\"0\":\"Xbox\",\"0\":\"Xbox\"}}")]
+    public void ARepeatedKey_OutsideAnEntry_IsReported_NotThrown(string text)
+    {
+        var act = () => InputRecording.FromJson(text);
+        act.Should().NotThrow("a hand-edited file with a repeated key is a damaged file, not a crash");
+    }
+
+    [Fact]
+    public void AnEntryWithARepeatedKeyOrANullComponent_IsSkipped_AndTheRestLoads()
+    {
+        var loaded = InputRecording.FromJson(Json(string.Join(",",
+            "{\"t\":\"virtual\",\"name\":\"a\",\"name\":\"b\"}",
+            "{\"t\":\"virtual\",\"name\":\"a\",\"v\":[null,0,0]}",
+            "{\"t\":\"virtual\",\"name\":\"kept\",\"v\":[1,2,3]}")));
+        loaded.Should().NotBeNull();
+        loaded.Ticks[0].Inputs.Should().ContainSingle().Which.Name.Should().Be("kept");
+    }
+
+    [Fact]
+    public void ANumberTooLargeForItsType_SkipsItsEntry_SoTheRecordingStillSaves()
+    {
+        var loaded = InputRecording.FromJson(Json(string.Join(",",
+            "{\"t\":\"virtual\",\"name\":\"a\",\"v\":[1e400,0,0]}",
+            "{\"t\":\"pad_axis\",\"axis\":0,\"value\":1e39}",
+            "{\"t\":\"virtual\",\"name\":\"kept\",\"v\":[1,2,3]}")));
+        loaded.Should().NotBeNull();
+        loaded.Ticks[0].Inputs.Should().ContainSingle().Which.Name.Should().Be("kept");
+        loaded.Invoking(r => r.ToJson()).Should().NotThrow("JSON has no infinity: an infinite value could never be saved again");
+    }
+
+    [Fact]
+    public void ATickTimeTooLargeForADouble_IsReported_NotLoaded()
+    {
+        var act = () => InputRecording.FromJson($"{{\"format\":{InputRecording.FormatVersion},\"ticks\":[{{\"dt\":1e400}}]}}");
+        act.Should().NotThrow();
+        act().Should().BeNull("an infinite time step could never be saved again");
+    }
+
     [Fact]
     public void TicksThatAreNotObjects_AreLeftOut()
     {
@@ -338,6 +379,35 @@ public class RecordingFormatCoverageTests
     // ------------------------------------------------------------------
     //  Files
     // ------------------------------------------------------------------
+
+    [Fact]
+    public void ARecordingOfANaN_IsNotSaved_AndSaveSaysSo_InsteadOfThrowing()
+    {
+        string path = $"user://gei_tests/recording_{System.Guid.NewGuid():N}.json";
+        var steer = Make.Action("steer", ActionValueKind.Axis1D);
+        using var rig = new UserRig().Add(Make.Context("C", Make.Bind(steer, InputSource.ForVirtual("stick"))));
+        rig.User.Recording.Start();
+        rig.User.SetVirtualControl("stick", float.NaN);
+        rig.Tick();
+        var recording = rig.User.Recording.Stop();
+        recording.Invoking(r => r.Save(path)).Should().NotThrow();
+        recording.Save(path).Should().Be(Error.InvalidData);
+        Godot.FileAccess.FileExists(path).Should().BeFalse();
+
+        rig.User.Recording.Start();
+        rig.User.SetVirtualControl("stick", float.PositiveInfinity);
+        rig.Tick();
+        rig.User.Recording.Call("stop", path).AsInt32().Should().Be((int)Error.InvalidData, "GDScript's stop gives the error code");
+        Godot.FileAccess.FileExists(path).Should().BeFalse();
+
+        rig.User.Diagnostics.StartProfiling(4);
+        rig.User.Inject(steer, float.NaN);
+        rig.Tick();
+        var answer = rig.User.Diagnostics.Call("stop_profiling", path);
+        answer.VariantType.Should().Be(Variant.Type.Int, "nothing throws into GDScript");
+        answer.AsInt32().Should().Be((int)Error.InvalidData, "the trace kept the injected NaN");
+        if (Godot.FileAccess.FileExists(path)) DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(path));
+    }
 
     [Fact]
     public void Save_MakesItsFolder_AndLoad_ReadsItBack()

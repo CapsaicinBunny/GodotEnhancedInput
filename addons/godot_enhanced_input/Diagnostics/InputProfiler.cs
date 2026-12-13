@@ -657,15 +657,15 @@ public sealed class InputProfiler
     {
         var frame = new ProfiledFrame
         {
-            User = (string)node["user"] ?? string.Empty, UserName = (string)node["user_name"] ?? string.Empty, Tick = JsonIO.ULong(node["tick"]) ?? 0, Delta = (double?)node["dt"] ?? 0,
-            InputTime = (double?)node["time"] ?? 0, StartUsec = JsonIO.ULong(node["start"]) ?? 0, EndUsec = JsonIO.ULong(node["end"]) ?? 0,
-            Steps = JsonIO.Int(node["steps"]) ?? 0, ProcessUsec = (double?)node["process_us"] ?? 0,
+            User = (string)node["user"] ?? string.Empty, UserName = (string)node["user_name"] ?? string.Empty, Tick = JsonIO.ULong(node["tick"]) ?? 0, Delta = JsonIO.FiniteDouble(node["dt"]) ?? 0,
+            InputTime = JsonIO.FiniteDouble(node["time"]) ?? 0, StartUsec = JsonIO.ULong(node["start"]) ?? 0, EndUsec = JsonIO.ULong(node["end"]) ?? 0,
+            Steps = JsonIO.Int(node["steps"]) ?? 0, ProcessUsec = JsonIO.FiniteDouble(node["process_us"]) ?? 0,
         };
         if (node["events"] is JsonArray events)
             foreach (var en in events)
             {
                 if (en is not JsonObject e) continue;
-                var step = new ProfiledEventStep { ArrivalUsec = JsonIO.ULong(e["usec"]) ?? 0, Fraction = (double?)e["f"] ?? 0, TimeInTick = (double?)e["t"] ?? 0 };
+                var step = new ProfiledEventStep { ArrivalUsec = JsonIO.ULong(e["usec"]) ?? 0, Fraction = JsonIO.FiniteDouble(e["f"]) ?? 0, TimeInTick = JsonIO.FiniteDouble(e["t"]) ?? 0 };
                 if (e["ch"] is JsonArray ch) foreach (var c in ch) step.Channels.Add((string)c);
                 frame.Events.Add(step);
             }
@@ -676,7 +676,7 @@ public sealed class InputProfiler
                 var action = new ProfiledAction
                 {
                     Action = (string)a["a"] ?? string.Empty, Kind = JsonIO.EnumOr(a["k"], ActionValueKind.Digital), Step = JsonIO.EnumOr(a["s"], ProfiledStepKind.Frame),
-                    TimeInTick = (double?)a["t"] ?? 0, Clock = (double?)a["clock"] ?? 0, ConsumesInput = (bool?)a["consume"] ?? false,
+                    TimeInTick = JsonIO.FiniteDouble(a["t"]) ?? 0, Clock = JsonIO.FiniteDouble(a["clock"]) ?? 0, ConsumesInput = (bool?)a["consume"] ?? false,
                     Combined = JsonIO.ToVector4(a["comb"]), Injected = (bool?)a["inj"] ?? false, Value = JsonIO.ToVector4(a["v"]), RawValue = JsonIO.ToVector4(a["raw"]),
                     InputValue = JsonIO.ToVector4(a["in"]), Phase = JsonIO.EnumOr(a["p"], TriggerPhase.Idle), Events = (ActionEvents)(JsonIO.Int(a["ev"]) ?? 0),
                     EndReason = a["end"] != null ? JsonIO.EndReasonOr(a["end"], InputEndReason.Released) : null,
@@ -771,7 +771,8 @@ public sealed class InputProfiler
                 if (f is JsonObject o) profiler.AddFrame(FrameFromJson(o));
             return profiler;
         }
-        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException)
+        // ArgumentException: an object that repeats a key throws it when first read, not when the text is parsed.
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or ArgumentException)
         {
             return null;
         }

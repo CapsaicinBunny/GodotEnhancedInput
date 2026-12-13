@@ -35,15 +35,40 @@ internal static class JsonIO
 
     /// <summary>A vector written by <see cref="ToArray(Vector2)"/>; zero unless the node is an array of at least two numbers.</summary>
     internal static Vector2 ToVector2(JsonNode node)
-        => node is JsonArray a && a.Count >= 2 ? new Vector2((float)a[0], (float)a[1]) : Vector2.Zero;
+        => node is JsonArray a && a.Count >= 2 ? new Vector2(Component(a[0]), Component(a[1])) : Vector2.Zero;
 
     /// <summary>A vector written by <see cref="ToArray(Vector4)"/>; zero unless the node is an array of at least four numbers.</summary>
     internal static Vector4 ToVector4(JsonNode node)
-        => node is JsonArray a && a.Count >= 4 ? new Vector4((float)a[0], (float)a[1], (float)a[2], (float)a[3]) : Vector4.Zero;
+        => node is JsonArray a && a.Count >= 4 ? new Vector4(Component(a[0]), Component(a[1]), Component(a[2]), Component(a[3])) : Vector4.Zero;
 
     /// <summary>A vector written by <see cref="ToArrayTrimW"/>; zero unless the node is an array of at least three numbers (w is 0 when left out).</summary>
     internal static Vector4 ToVector4TrimW(JsonNode node)
-        => node is JsonArray a && a.Count >= 3 ? new Vector4((float)a[0], (float)a[1], (float)a[2], a.Count >= 4 ? (float)a[3] : 0f) : Vector4.Zero;
+        => node is JsonArray a && a.Count >= 3 ? new Vector4(Component(a[0]), Component(a[1]), Component(a[2]), a.Count >= 4 ? Component(a[3]) : 0f) : Vector4.Zero;
+
+    // A vector's component: a finite number (FiniteFloat). A null one (JSON null) is malformed, as a string is.
+    private static float Component(JsonNode node) => FiniteFloat(node) ?? throw new InvalidOperationException("a vector component is null");
+
+    // ---- finite numbers --------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A number that is finite, or null for a missing node. A number too large for a double (1e400) reads as infinity,
+    /// which JSON cannot hold, so what was read could never be written again: it is malformed, as a string is
+    /// (InvalidOperationException, which the readers report).
+    /// </summary>
+    internal static double? FiniteDouble(JsonNode node)
+    {
+        if (node is null) return null;
+        double value = (double)node;
+        return double.IsFinite(value) ? value : throw new InvalidOperationException($"{node.ToJsonString()} is out of range");
+    }
+
+    /// <summary>As <see cref="FiniteDouble"/>, for a float: a number past a float's range (1e39) is malformed too.</summary>
+    internal static float? FiniteFloat(JsonNode node)
+    {
+        if (node is null) return null;
+        float value = (float)node;
+        return float.IsFinite(value) ? value : throw new InvalidOperationException($"{node.ToJsonString()} is out of range");
+    }
 
     // ---- whole numbers ---------------------------------------------------------------------------------------------
 

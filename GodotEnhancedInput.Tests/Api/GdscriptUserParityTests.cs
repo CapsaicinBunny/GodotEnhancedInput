@@ -79,6 +79,21 @@ public sealed class GdscriptUserParityTests
             out["hold_value_after"] = hold.get_value()
             return out
 
+        func event_flags(user, action, effect) -> Dictionary:
+            return {
+                "on_unknown": user.on(action, 1 << 9, func(_e): pass),
+                "on_unknown_and_started": user.on(action, (1 << 9) | 1, func(_e): pass),
+                "on_past_32_bits": user.on(action, (1 << 32) | 1, func(_e): pass),
+                "on_negative": user.on(action, -1, func(_e): pass),
+                "bind_unknown": user.haptics.bind(action, 1 << 9, effect, 1.0),
+                "bind_unknown_and_started": user.haptics.bind(action, (1 << 9) | 1, effect, 1.0),
+                "bind_past_32_bits": user.haptics.bind(action, (1 << 32) | 1, effect, 1.0),
+                "bind_negative": user.haptics.bind(action, -1, effect, 1.0),
+                "on_started": user.on(action, 1, func(_e): pass),
+                "bind_started": user.haptics.bind(action, 1, effect, 1.0),
+                "bind_all": user.haptics.bind(action, 31, effect, 1.0),
+            }
+
         func keeps(scope, items: Array) -> Dictionary:
             var out := {}
             var kept := []
@@ -470,5 +485,23 @@ public sealed class GdscriptUserParityTests
             Assert.Throws<ObjectDisposedException>(() => tester.Tick());   // C# still throws
         }
         finally { tester.Close(); }
+    }
+    [Fact]
+    public void EventFlags_TheSameForOnAndHapticsBind_UnknownBitsAreAnError()
+    {
+        var jump = Make.Action("jump");
+        var host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
+        try
+        {
+            var user = host.CreateUser(InputRoute.Manual());
+            user.PushContext(Make.Context("game", Make.Bind(jump, Key.Space)));
+            var result = Script().Call("event_flags", user, jump, new HapticEffect()).AsGodotDictionary();
+            foreach (var bad in new[] { "on_unknown", "on_unknown_and_started", "on_past_32_bits", "on_negative",
+                                         "bind_unknown", "bind_unknown_and_started", "bind_past_32_bits", "bind_negative" })
+                IsNull(result, bad);
+            foreach (var good in new[] { "on_started", "bind_started", "bind_all" })
+                Assert.IsType<ActionSubscription>(result[good].AsGodotObject());
+        }
+        finally { host.Free(); }
     }
 }

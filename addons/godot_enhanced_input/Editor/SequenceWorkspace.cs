@@ -438,7 +438,7 @@ public partial class SequenceWorkspace : VBoxContainer
             graphNode.AddThemeConstantOverride("separation", 6);
             graphNode.AddChild(InfoRow(node.Describe(), colour));
             if (node.HasWindow && (node.MinSeconds > 0f || node.MaxSeconds > 0f))
-                graphNode.AddChild(InfoRow(node.MaxSeconds > 0f ? "within" : "after", ui.Muted, node.MaxSeconds > 0f ? $"{node.MinSeconds:0.##}–{node.MaxSeconds:0.##} s" : $"{node.MinSeconds:0.##} s", faint: true));
+                graphNode.AddChild(InfoRow(node.MaxSeconds > 0f ? "within" : "after", ui.Muted, node.MaxSeconds > 0f ? $"{Fmt.Num(node.MinSeconds, Fmt.Brief2)}–{Fmt.Num(node.MaxSeconds, Fmt.Brief2)} s" : $"{Fmt.Num(node.MinSeconds, Fmt.Brief2)} s", faint: true));
             if (node.Only != null) graphNode.AddChild(InfoRow("only if", ui.Condition, node.Only.Describe(), faint: true));
             if (node is ModifierNode)
                 graphNode.SetSlot(0, true, ValuePort, ui.Modifier, true, ValuePort, ui.Modifier);   // value in, value out

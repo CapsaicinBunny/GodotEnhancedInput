@@ -653,8 +653,7 @@ public partial class SequenceWorkspace
                 var step = stages[st][a];
                 var item = new GraphItem($"s{key}|{sequenceItem.Index}|{st}|{a}", GraphKind.Step, sequenceItem.Path, sequenceItem.Binding, sequenceItem.Index, step, st, a);
                 string prefix = a == 0 ? $"{st + 1}." : "or";
-                string timing = !step.HasWindow || (step.MinSeconds <= 0f && step.MaxSeconds <= 0f) ? string.Empty
-                    : step.MaxSeconds > 0f ? $" · within {step.MinSeconds:0.##}–{step.MaxSeconds:0.##} s" : $" · after {step.MinSeconds:0.##} s";
+                string timing = StepTiming(step);
                 void Remove() => EditStages(sequenceItem, trigger, list => list[item.Stage].RemoveAt(item.Alt), "Remove step");
                 Control row = step.TakesValue
                     ? StepBox(item, sequence, step, prefix, timing, Remove)
@@ -665,9 +664,15 @@ public partial class SequenceWorkspace
             }
     }
 
-    private static string StepSummary(SequenceNode step) => step switch
+    // A step's timing window as a suffix (" · within 0.1–0.5 s"), or empty; invariant, as every read-out of the dock.
+    internal static string StepTiming(SequenceNode step)
+        => !step.HasWindow || (step.MinSeconds <= 0f && step.MaxSeconds <= 0f) ? string.Empty
+            : step.MaxSeconds > 0f ? $" · within {Fmt.Num(step.MinSeconds, Fmt.Brief2)}–{Fmt.Num(step.MaxSeconds, Fmt.Brief2)} s"
+            : $" · after {Fmt.Num(step.MinSeconds, Fmt.Brief2)} s";
+
+    internal static string StepSummary(SequenceNode step) => step switch
     {
-        WaitNode wait => $"{wait.Seconds:0.##} s",
+        WaitNode wait => $"{Fmt.Num(wait.Seconds, Fmt.Brief2)} s",
         ConditionNode condition => condition.Condition?.Describe() ?? "(no condition)",
         EventNode marker => marker.Describe().TrimStart('⚡', ' '),
         _ => step.Describe(),
