@@ -47,6 +47,48 @@ public class SequenceCoverageTests
     }
 
     // ------------------------------------------------------------------
+    //  A custom node on the public Extension API
+    // ------------------------------------------------------------------
+
+    private sealed class Presses
+    {
+        public bool WasDown;
+        public int Count;
+    }
+
+    /// <summary>Done at the second press of an action: its state is its own, in <see cref="NodeRun.GetCustom{T}"/>.</summary>
+    public partial class SecondPressNode : SequenceNode
+    {
+        public EnhancedInputAction Action { get; set; }
+        public override bool ReadsOtherActions => true;
+        public override void CollectActions(List<EnhancedInputAction> into) { base.CollectActions(into); into.Add(Action); }
+        public override string Describe() => "second press of " + NameOf(Action);
+
+        public override NodeResult Update(in SequenceContext context, NodeRun run)
+        {
+            var presses = run.GetCustom<Presses>();
+            bool down = context.IsInputDown(Action);
+            if (down && !presses.WasDown) presses.Count++;
+            presses.WasDown = down;
+            return presses.Count >= 2 ? NodeResult.Done : NodeResult.Waiting;
+        }
+    }
+
+    [Fact]
+    public void ACustomNode_KeepsItsOwnStateInItsRun_AndCompletesTheSequence()
+    {
+        var jump = Make.Action("jump");
+        var node = new SecondPressNode { Action = jump };
+        using var macro = new Macro(InputSequence.Chain(node), Make.Bind(jump, Key(Godot.Key.J)));
+        macro.Press(Godot.Key.J).Step().Release(Godot.Key.J).Step();
+        macro.Fired.Should().BeFalse("one press");
+        macro.Run.Nodes[macro.Sequence.Nodes.IndexOf(node)].TryGetCustom<Presses>(out var state).Should().BeTrue();
+        state.Count.Should().Be(1);
+        macro.Press(Godot.Key.J).Step();
+        macro.Fired.Should().BeTrue("the second press");
+    }
+
+    // ------------------------------------------------------------------
     //  Windows at their ends
     // ------------------------------------------------------------------
 
