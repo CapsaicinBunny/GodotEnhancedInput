@@ -336,7 +336,7 @@ public sealed partial class InputTester : RefCounted
             work();
             return true;
         }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        catch (Exception e) when (UserChanges.IsCallerError(e))
         {
             GD.PushError($"[GodotEnhancedInput] tester.{method}: {e.Message}");
             return false;
