@@ -224,21 +224,23 @@ public static class BindingValidator
         {
             void Add(IssueSeverity severity, string rule, string message, string subject = "")
                 => issues.Add(new BindingIssue { Severity = severity, Action = action, Rule = rule, Message = message, Subject = subject });
+            // An issue within the action: its message starts with the action's name.
+            AddIssue within = (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject);
 
             if (string.IsNullOrEmpty(action.Name)) Add(IssueSeverity.Warning, IssueRules.UnnamedAction, "An action has no name (lookups by name, recordings and saved settings need one).");
             else if (names.TryGetValue(action.Name, out var other) && other != action) Add(IssueSeverity.Warning, IssueRules.DuplicateActionName, $"Two different actions are named \"{action.Name}\".");
             else names[action.Name] = action;
 
-            CheckLists(action.Modifiers, action.Triggers, action, bound, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
-            CheckStructuredAction(action, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
+            CheckLists(action.Modifiers, action.Triggers, action, bound, within);
+            CheckStructuredAction(action, within);
             if (action.Events != null)
                 for (int e = 0; e < action.Events.Count; e++)
                     if (action.Events[e] is { Kind: SequenceEventKind.SetVariable } set && !float.IsFinite(set.Value))
-                        Add(IssueSeverity.Error, IssueRules.SettingOutOfRange, string.Create(CultureInfo.InvariantCulture, $"{action.Name}: event {e + 1} sets {set.Variable} to {set.Value}, which a setting cannot hold: it is never set."), string.Create(CultureInfo.InvariantCulture, $"event {e + 1}"));
+                        within(IssueSeverity.Error, IssueRules.SettingOutOfRange, string.Create(CultureInfo.InvariantCulture, $"event {e + 1} sets {set.Variable} to {set.Value}, which a setting cannot hold: it is never set."), string.Create(CultureInfo.InvariantCulture, $"event {e + 1}"));
             if (EventLoopsOf(action, a => a.Events) is { Count: > 0 } loops)
-                Add(IssueSeverity.Error, IssueRules.ActionEventLoop, $"{action.Name}: its events fire it again ({loops[0].Path}) when it starts, triggers, completes or is canceled: it would fire on every frame without end (players skip the event that closes the loop).");
+                within(IssueSeverity.Error, IssueRules.ActionEventLoop, $"its events fire it again ({loops[0].Path}) when it starts, triggers, completes or is canceled: it would fire on every frame without end (players skip the event that closes the loop).");
             if (inputs.TryGetValue(action, out var mixed) && mixed.Delta != null && mixed.Other != null)
-                CheckDeltaTime(action, mixed.Delta, mixed.Other, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
+                CheckDeltaTime(action, mixed.Delta, mixed.Other, within);
         }
     }
 
