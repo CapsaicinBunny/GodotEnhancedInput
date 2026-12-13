@@ -43,7 +43,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     /// </summary>
     [Signal] public delegate void RebindCapturedEventHandler(string rebindId, InputSource source);
 
-    /// <summary>Raised when a capture was canceled (a cancel key, a timeout, <see cref="ForceCancelCapture"/>).</summary>
+    /// <summary>Raised when a capture was canceled (a cancel key, a timeout, its handle's <see cref="RebindCapture.Cancel"/>, another capture replacing it, or <see cref="ForceCancelCapture"/>).</summary>
     [Signal] public delegate void RebindCaptureCanceledEventHandler(string rebindId);
 
     /// <summary>Raised after every rebind, applied or not, with its result. Kept with the user; let go when it closes.</summary>
