@@ -4,12 +4,12 @@ namespace GodotEnhancedInput.Tests.Rebinding;
 
 /// <summary>
 /// 1.0.0-alpha.6 made <see cref="RebindConflictPolicy.Reject"/> the default conflict policy (it was Allow), everywhere a
-/// default can come from: <see cref="InputUserRebinding.Rebind"/> and <see cref="InputUserRebinding.RebindPart"/>
-/// without a policy, a new <see cref="CaptureOptions"/>, <see cref="InputUserRebinding.BeginCapture"/> without
-/// options, and GDScript <c>begin_capture</c> with no options or options that leave the policy out. (No resource saves
-/// a conflict policy, and GDScript <c>rebind</c> and <c>rebind_part</c> take the policy as a required argument, so there
-/// is no default to load or to leave out there.) Each test checks that the conflicting source is not bound, the slot
-/// keeps its source, the profile is unchanged, and the result names the conflict.
+/// default can come from. Here, the captures: <see cref="InputUserRebinding.BeginCapture"/> without options or with a
+/// new <see cref="CaptureOptions"/>, and GDScript <c>begin_capture</c> with no options or options that leave the policy
+/// out. <see cref="InputUserRebinding.Rebind"/> and <see cref="InputUserRebinding.RebindPart"/> without a policy are
+/// UserRebindingCoverageTests.Reject_FailsWithTheConflicts_AndChangesNothing. (No resource or node saves a conflict
+/// policy, and GDScript <c>rebind</c> and <c>rebind_part</c> take the policy as a required argument, so there is no
+/// default to load or to leave out there.)
 /// </summary>
 [Collection("Godot")]
 public sealed class RejectByDefaultTests
@@ -19,14 +19,12 @@ public sealed class RejectByDefaultTests
         public UserRig Rig { get; } = new();
         public EnhancedInputAction Jump { get; } = Make.Action("rd_jump");
         public EnhancedInputAction Fire { get; } = Make.Action("rd_fire");
-        public EnhancedInputAction Move { get; } = Make.Action("rd_move", ActionValueKind.Axis2D);
 
         public Setup()
         {
             var context = Make.Context("rd_game");
             context.Add(Jump, InputSource.ForKey(Key.Space)).Rebindable("jump_key");
             context.Add(Fire, InputSource.ForKey(Key.F)).Rebindable("fire_key");
-            context.Add(Move, InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D)).Rebindable("move_keys");
             Rig.Add(context).Tick();
         }
 
@@ -50,44 +48,6 @@ public sealed class RejectByDefaultTests
         Assert.False(string.IsNullOrEmpty(result.FailureReason));
         Assert.Contains(result.Conflicts, c => c.RebindId == conflictingSlot);
         Assert.Empty(result.ChangedSlots);
-    }
-
-    [Fact]
-    public void Rebind_WithoutAPolicy_RejectsASourceAnotherSlotUses()
-    {
-        using var s = new Setup();
-        int changed = 0;
-        s.User.Rebinding.BindingsChanged += () => changed++;
-        AssertRejected(s.User.Rebinding.Rebind("jump_key", InputSource.ForKey(Key.F)), "fire_key");
-        s.AssertUnchanged();
-        Assert.Equal(0, changed);
-
-        // A source nobody uses is still bound, and Allow still binds a conflicting one (both slots keep it).
-        Assert.True(s.User.Rebinding.Rebind("jump_key", InputSource.ForKey(Key.J)).Applied);
-        var allowed = s.User.Rebinding.Rebind("jump_key", InputSource.ForKey(Key.F), RebindConflictPolicy.Allow);
-        Assert.True(allowed.Applied);
-        Assert.Contains(allowed.Conflicts, c => c.RebindId == "fire_key");
-        Assert.Equal(Key.F, s.User.Rebinding.GetSlot("jump_key").CurrentSource.Key);
-        Assert.Equal(Key.F, s.User.Rebinding.GetSlot("fire_key").CurrentSource.Key);
-
-        // Clearing (a null source) has nothing to conflict with: Reject does not stop it.
-        var cleared = s.User.Rebinding.Rebind("jump_key", null);
-        Assert.True(cleared.Applied);
-        Assert.Empty(cleared.Conflicts);
-        Assert.True(s.User.Rebinding.GetSlot("jump_key").IsOverridden);
-        Assert.Null(s.User.Rebinding.GetSlot("jump_key").CurrentSource);
-    }
-
-    [Fact]
-    public void RebindPart_WithoutAPolicy_RejectsAPartAnotherSlotUses()
-    {
-        using var s = new Setup();
-        var before = s.User.Rebinding.GetSlot("move_keys").CurrentSource.GetParts();
-        AssertRejected(s.User.Rebinding.RebindPart("move_keys", 0, InputSource.ForKey(Key.Space)), "jump_key");
-        s.AssertUnchanged();
-        Assert.Equal(before[0].Key, s.User.Rebinding.GetSlot("move_keys").CurrentSource.GetParts()[0].Key);
-
-        Assert.True(s.User.Rebinding.RebindPart("move_keys", 0, InputSource.ForKey(Key.Space), RebindConflictPolicy.Allow).Applied);
     }
 
     [Theory]

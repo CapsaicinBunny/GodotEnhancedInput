@@ -183,23 +183,39 @@ public sealed class UserRebindingCoverageTests
     //  Conflict policies
     // ------------------------------------------------------------------
 
-    [Fact]
-    public void Reject_FailsWithTheConflicts_AndChangesNothing()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]   // no policy: Reject is the default (since 1.0.0-alpha.6; it was Allow)
+    public void Reject_FailsWithTheConflicts_AndChangesNothing(bool passPolicy)
     {
         using var s = new Setup();
-        var result = s.Rebinding.Rebind("jump_key", InputSource.ForKey(Key.F), RebindConflictPolicy.Reject);
+        RebindResult Rebind(string id, InputSource source)
+            => passPolicy ? s.Rebinding.Rebind(id, source, RebindConflictPolicy.Reject) : s.Rebinding.Rebind(id, source);
+        var result = Rebind("jump_key", InputSource.ForKey(Key.F));
         result.Applied.Should().BeFalse();
         result.FailureReason.Should().Be("the input is already used");
         result.Conflicts.Should().ContainSingle().Which.RebindId.Should().Be("fire_key");
+        result.ChangedSlots.Should().BeEmpty();
         result.PreviousSource.Key.Should().Be(Key.Space);
         s.Current("jump_key").Key.Should().Be(Key.Space);
+        s.Current("fire_key").Key.Should().Be(Key.F);
         s.Changes.Should().Be(0);
+        s.User.Profiles.Current.Count.Should().Be(0);
         s.Results.Should().Equal(result);
 
-        s.Rebinding.Rebind("jump_key", InputSource.ForKey(Key.Escape), RebindConflictPolicy.Reject).Applied
-            .Should().BeFalse("a fixed binding is a conflict too");
-        s.Rebinding.Rebind("jump_key", InputSource.ForKey(Key.J), RebindConflictPolicy.Reject).Applied
-            .Should().BeTrue("no conflict, nothing to reject");
+        var part = passPolicy
+            ? s.Rebinding.RebindPart("move_keys", 0, InputSource.ForKey(Key.Space), RebindConflictPolicy.Reject)
+            : s.Rebinding.RebindPart("move_keys", 0, InputSource.ForKey(Key.Space));
+        part.Applied.Should().BeFalse();
+        part.Conflicts.Should().ContainSingle().Which.RebindId.Should().Be("jump_key");
+        s.Current("move_keys").UpKey.Should().Be(Key.W);
+        s.Changes.Should().Be(0);
+
+        Rebind("jump_key", InputSource.ForKey(Key.Escape)).Applied.Should().BeFalse("a fixed binding is a conflict too");
+        Rebind("jump_key", InputSource.ForKey(Key.J)).Applied.Should().BeTrue("no conflict, nothing to reject");
+        var cleared = Rebind("jump_key", null);
+        cleared.Applied.Should().BeTrue("clearing has nothing to conflict with");
+        s.Current("jump_key").Should().BeNull();
     }
 
     [Fact]
