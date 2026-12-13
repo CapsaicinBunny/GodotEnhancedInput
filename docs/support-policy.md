@@ -21,7 +21,10 @@ platforms = linux, windows, macos
 - **.NET**: the target framework is the one that Godot version's GodotSharp requires. The SDK version is the one CI
   pins (`.github/actions/setup-dotnet`); a later SDK of the same major version builds the add-on too.
 - **Platforms**: every test runs on the platforms listed, in CI (macOS on every push to a ready pull request).
-  Mobile and web export are not tested in CI; see [platforms and hardware](platforms-and-hardware.md).
+- **Exported games**: each release, and main every week, installs the packaged add-on in a fresh project, exports it
+  as a Linux release game and runs the C# and GDScript smoke tests in the exported game, loading the resources the
+  last captured release saved (`.github/consumer-smoke/run.sh`). Mobile and web exports are not tested in CI; see
+  [platforms and hardware](platforms-and-hardware.md).
 - **Changing the supported Godot version** is a minor release of the add-on at least, listed in the changelog. Before
   1.0 it may happen in any alpha or beta.
 
