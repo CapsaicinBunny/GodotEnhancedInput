@@ -26,6 +26,12 @@ public sealed class TriggerMemory
     /// <summary>A general-purpose flag.</summary>
     internal bool Flag;
 
+    /// <summary>
+    /// A one-shot that fired in this pause of input (<see cref="IdleTrigger"/>): kept when the binding is hidden or cut
+    /// off and its memory starts over (<see cref="ResetKeepingSpent"/>), so it does not fire again before new input.
+    /// </summary>
+    internal bool Spent;
+
     /// <summary>Whether the value was actuated last tick (kept up to date by <see cref="InputTrigger.Evaluate"/>).</summary>
     internal bool WasActuated;
 
@@ -70,6 +76,7 @@ public sealed class TriggerMemory
         Timer2 = other.Timer2;
         Count = other.Count;
         Flag = other.Flag;
+        Spent = other.Spent;
         WasActuated = other.WasActuated;
         LastPhase = other.LastPhase;
         PreviousValue = other.PreviousValue;
@@ -86,11 +93,21 @@ public sealed class TriggerMemory
         Timer2 = 0;
         Count = 0;
         Flag = false;
+        Spent = false;
         WasActuated = false;
         LastPhase = TriggerPhase.Idle;
         PreviousValue = Vector3.Zero;
         PreviousValue4 = Vector4.Zero;
         Custom = null;
+    }
+
+    // Starts over when the binding is hidden or its input cut off, all but Spent: hiding a binding is no input, so a
+    // one-shot that fired in the pause stays spent until input comes. Disabling the trigger resets it fully.
+    internal void ResetKeepingSpent()
+    {
+        bool spent = Spent;
+        Reset();
+        Spent = spent;
     }
 }
 

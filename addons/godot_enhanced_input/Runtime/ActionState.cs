@@ -424,14 +424,21 @@ internal sealed class ActionState
         ConsumedActivation = TriggerCount;   // nothing from before the reset can be consumed
         Injected = false;
         TriggersHidden = false;
-        ResetMemories();
+        ResetMemories(full: true);
     }
 
-    /// <summary>Forgets the action-level modifier and trigger memories (when the action loses all its input).</summary>
-    internal void ResetMemories()
+    /// <summary>
+    /// Forgets the action-level modifier and trigger memories (when the action loses all its input). An idle one-shot
+    /// that fired stays spent (<see cref="TriggerMemory.Spent"/>) unless <paramref name="full"/>.
+    /// </summary>
+    internal void ResetMemories(bool full = false)
     {
         foreach (var m in ModifierMemories) m?.Reset();
-        foreach (var m in TriggerMemories) m?.Reset();
+        foreach (var m in TriggerMemories)
+        {
+            if (full) m?.Reset();
+            else m?.ResetKeepingSpent();
+        }
     }
 
     /// <inheritdoc/>
