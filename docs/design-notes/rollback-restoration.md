@@ -36,14 +36,34 @@ Re-simulating must not repeat what the player already felt or the game already d
 ## The extension question
 
 A custom trigger's or modifier's state is one object of its own (`GetCustom<T>()`). To restore it, the snapshot must
-copy it. Two choices:
+copy it.
 
-1. **Opt-in copy (recommended).** 1.1 adds an interface (for example `IStageState { object Copy(); }`; `ICloneable`
-   already works for modifier memory). A stage whose state does not implement it is restored by **resetting** its
-   memory, and diagnostics name it, so a game sees which custom stages are not rollback-safe. Adding an interface is
-   additive: no extension written for 1.0 breaks.
-2. **Required copy.** 1.0 constrains `GetCustom<T>()` to copyable types. Every custom stage is rollback-safe, but every
-   custom stage must change now, and the constraint can never be relaxed in 1.x.
+**Decided (2026-12-13): opt-in copy support.** 1.0 keeps `GetCustom<T>()` exactly as it is, with no new constraint:
+extension authors whose games never roll back owe nothing. Rollback must never silently produce wrong results, so a
+stage whose state cannot be copied is rejected, not quietly reset:
+
+| Custom stage state | Rollback behavior |
+| --- | --- |
+| Stateless | Fully supported |
+| Built-in stateful stage | Fully supported |
+| Custom state implementing copy support | Fully supported |
+| Custom state without copy support | Strict rollback (the default) refuses it, and diagnostics name the stage |
+| Explicit best-effort rollback | May reset the unsupported state; the game asked for that mode by name |
+
+1.1 adds an optional interface, along the lines of:
+
+```csharp
+public interface IInputRollbackState
+{
+    IInputRollbackState CaptureState();
+    void RestoreState(IInputRollbackState snapshot);
+}
+```
+
+The exact shape is designed when rollback is built, including how nested mutable objects and external side effects
+are handled. Adding it is additive: no extension written for 1.0 breaks. Requiring copyable state in 1.0 was rejected:
+it would force every custom stage to change now for a feature most games never use, and the constraint could never be
+relaxed in 1.x.
 
 What 1.0 must already guarantee either way, and does: state lives in memory, never in the stage resource
 ([the extension contract](../extensions.md#rules-an-extension-keeps)). A stage that keeps state in resource fields can
