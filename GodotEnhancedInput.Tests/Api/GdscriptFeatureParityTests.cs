@@ -341,7 +341,7 @@ public sealed class GdscriptFeatureParityTests
         var closed = user.Layouts.Resolve(context, binding);
         Assert.Same(binding, closed.Binding);
         Assert.Same(binding.Source, closed.Source);
-        Assert.Same(jump.Modifiers, user.Layouts.ResolveAction(jump).Modifiers);
+        Assert.Equal(jump.Modifiers, user.Layouts.ResolveAction(jump).Modifiers);   // the action's own (a read-only copy)
         var reads = Run(runner, "closed_reads", user, jump, context, binding);
         Assert.Same(binding.Source, reads["resolve_source"].AsGodotObject());
     }

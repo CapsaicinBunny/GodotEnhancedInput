@@ -69,14 +69,12 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
     /// base binding (§2.7), then the user's profile. A rebound binding has <see cref="ResolvedBinding.IsRebound"/>, the
     /// profile's override as its <see cref="ResolvedBinding.Source"/> (a copy: change the profile through
     /// <see cref="InputUserRebinding"/>), the layout's own source as <see cref="ResolvedBinding.LayoutSource"/> (what a
-    /// reset goes back to) and no prompt glyph. The base binding's own once closed.
+    /// reset goes back to) and no prompt glyph. The base binding's own once closed. Its lists (modifiers, triggers,
+    /// groups) are read-only copies taken now; the modifiers and triggers in them are the authored resources (see
+    /// <see cref="ResolvedBinding.Modifiers"/>).
     /// </summary>
     [UserRead]
-    public ResolvedBinding Resolve(EnhancedInputMappingContext context, ActionBinding binding)
-    {
-        var runtime = Effective(binding, context);
-        return runtime != null ? runtime.ResolveEffectiveBinding(binding, context) : InputBindingLayout.Resolve(null, context, binding);
-    }
+    public ResolvedBinding Resolve(EnhancedInputMappingContext context, ActionBinding binding) => Live(context, binding).Snapshot();
 
     /// <summary>A context's bindings as the user's layout has them (overrides applied, bindings it adds included); the base ones once closed.</summary>
     [UserRead]
@@ -90,13 +88,25 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
         return bindings;
     }
 
-    /// <summary>An action's settings as the user's layout has them (modifiers, triggers, events, accumulation); the action's own once closed.</summary>
+    /// <summary>An action's settings as the user's layout has them (modifiers, triggers, events, accumulation); the action's own once closed. Its lists are read-only copies taken now (see <see cref="ResolvedAction.Modifiers"/>).</summary>
     [UserRead]
     public ResolvedAction ResolveAction(EnhancedInputAction action)
     {
         ArgumentNullException.ThrowIfNull(action);
-        var runtime = _a.Reading;
-        return runtime != null ? runtime.GetEffectiveActionSettings(action) : InputBindingLayout.ResolveAction(null, action);
+        return Live(action).Snapshot();
+    }
+
+    // The settings with the authored lists, never handed out as they are: ResolveAction snapshots them, resolve_action
+    // copies them into arrays of its own. Resolved from the layout as it is now, as Resolve does for a binding: the
+    // runtime's own cache holds what its plan was compiled with, until the next tick (a layout switched or edited since
+    // would read as it was).
+    private ResolvedAction Live(EnhancedInputAction action) => InputBindingLayout.ResolveActionLive(_a.Reading?.Layout, action);
+
+    // The same for a binding (Resolve, resolve).
+    private ResolvedBinding Live(EnhancedInputMappingContext context, ActionBinding binding)
+    {
+        var runtime = Effective(binding, context);
+        return runtime != null ? runtime.ResolveEffectiveBinding(binding, context) : InputBindingLayout.ResolveLive(null, context, binding);
     }
 
     private InputPlayer Effective(ActionBinding binding, EnhancedInputMappingContext context)
@@ -160,16 +170,17 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
     /// <summary>
     /// GDScript: a binding as the user reads it in a context (the layout, then the profile), as a Dictionary: binding,
     /// source, layout_source, modifiers, triggers, enabled, prompt_glyph, groups, controllers, rebind_id, is_rebindable,
-    /// is_rebound, overridden, inherited, added_by, is_changed.
+    /// is_rebound, overridden, inherited, added_by, is_changed. Its modifiers and triggers are arrays of its own (editing
+    /// them changes nothing) holding the authored resources, as <see cref="Resolve"/>'s lists do.
     /// </summary>
     [UserRead]
     public Godot.Collections.Dictionary resolve(Variant context, ActionBinding binding)
-        => _a.Binding(binding, context, "resolve", out var c) ? BindingData(Resolve(c, binding)) : null;
+        => _a.Binding(binding, context, "resolve", out var c) ? BindingData(Live(c, binding)) : null;
 
-    private static Godot.Collections.Dictionary BindingData(ResolvedBinding r) => new()
+    private static Godot.Collections.Dictionary BindingData(in ResolvedBinding r) => new()
     {
-        ["binding"] = r.Binding, ["source"] = r.Source, ["layout_source"] = r.LayoutSource, ["modifiers"] = r.Modifiers, ["triggers"] = r.Triggers,
-        ["enabled"] = r.Enabled, ["prompt_glyph"] = r.PromptGlyph, ["groups"] = r.Groups ?? Array.Empty<string>(),
+        ["binding"] = r.Binding, ["source"] = r.Source, ["layout_source"] = r.LayoutSource, ["modifiers"] = r.ModifierList.Duplicate(), ["triggers"] = r.TriggerList.Duplicate(),
+        ["enabled"] = r.Enabled, ["prompt_glyph"] = r.PromptGlyph, ["groups"] = (string[])(r.GroupList ?? Array.Empty<string>()).Clone(),
         ["controllers"] = (long)r.Controllers, ["rebind_id"] = r.RebindId ?? string.Empty, ["is_rebindable"] = r.IsRebindable,
         ["is_rebound"] = r.IsRebound, ["overridden"] = (long)r.Overridden, ["inherited"] = (long)r.Inherited,
         ["added_by"] = r.AddedBy, ["is_changed"] = r.IsChanged,
@@ -180,16 +191,16 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
     public Godot.Collections.Array<ActionBinding> get_bindings(Variant context)
         => _a.Context(context, "get_bindings") is { } c ? new(GetBindings(c)) : new();
 
-    /// <summary>GDScript: an action's settings as the layout has them, as a Dictionary (action, modifiers, triggers, events, accumulation, overridden, inherited, is_changed).</summary>
+    /// <summary>GDScript: an action's settings as the layout has them, as a Dictionary (action, modifiers, triggers, events, accumulation, overridden, inherited, is_changed). Its arrays are its own, holding the authored resources, as <see cref="ResolveAction"/>'s lists do.</summary>
     [UserRead]
     public Godot.Collections.Dictionary resolve_action(Variant action)
     {
         if (_a.Action(action, "resolve_action") is not { } a) return null;
-        var r = ResolveAction(a);
+        var r = Live(a);
         return new Godot.Collections.Dictionary
         {
-            ["action"] = a, ["modifiers"] = r.Modifiers ?? a.Modifiers, ["triggers"] = r.Triggers ?? a.Triggers,
-            ["events"] = r.Events ?? a.Events, ["accumulation"] = (int)r.Accumulation, ["overridden"] = (long)r.Overridden,
+            ["action"] = a, ["modifiers"] = r.ModifierList.Duplicate(), ["triggers"] = r.TriggerList.Duplicate(),
+            ["events"] = r.EventList.Duplicate(), ["accumulation"] = (int)r.Accumulation, ["overridden"] = (long)r.Overridden,
             ["inherited"] = (long)r.Inherited, ["is_changed"] = r.IsChanged,
         };
     }

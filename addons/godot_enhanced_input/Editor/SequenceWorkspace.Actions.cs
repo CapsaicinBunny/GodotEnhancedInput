@@ -425,8 +425,8 @@ public partial class SequenceWorkspace
     {
         var ui = Ui;
         string key = $"{path}|{bindingIndex}";
-        var triggers = binding.Triggers ?? new Godot.Collections.Array<InputTrigger>();
-        var modifiers = binding.Modifiers ?? new Godot.Collections.Array<InputModifier>();
+        IReadOnlyList<InputTrigger> triggers = binding.Triggers ?? new Godot.Collections.Array<InputTrigger>();
+        IReadOnlyList<InputModifier> modifiers = binding.Modifiers ?? new Godot.Collections.Array<InputModifier>();
         if (Host?.EditingLayout is { } shownIn && context != null)
         {
             // The layout's own copies when it overrides them: what the blocks edit.

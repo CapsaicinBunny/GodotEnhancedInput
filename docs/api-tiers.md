@@ -51,3 +51,28 @@ The public API reports a failure the same way for the same kind of failure:
 For example: `user.SetRoute(route)` throws on a conflict and `user.TrySetRoute(route, out conflicts)` returns them;
 `user.Layouts.Set("southpaw")` throws for a layout the configuration does not have and `TrySet` returns false;
 `user.Profiles.Save()` returns an `Error` and `user.Profiles.Load()` a `ProfileLoadStatus`.
+
+## What a read hands out
+
+A read never gives a caller a way to change authored data by accident. Three rules:
+
+- **Collections are copies, taken at the call.** A C# read returns an `IReadOnlyList<T>` of its own (results such as
+  `ResolvedBinding.Modifiers`, `Triggers` and `Groups` and `ResolvedAction.Modifiers`, `Triggers` and `Events` are
+  read-only wrappers, so a cast cannot change them either). A GDScript read returns a new `Array` or
+  `PackedStringArray`: changing it changes nothing else. A copy does not follow later edits: read again to see them.
+- **A profile's sources are deep copies.** A rebind lives in the user's profile and changes only through
+  `user.Rebinding` or the profile, so every read that can carry one (slots, conflicts, prompts, effective sources,
+  `user.Layouts.Resolve`) hands out a copy.
+- **Authored resources are shared.** The elements of those collections, and the sources, actions, contexts and layouts
+  a read names, are the game's own resources, not copies. Change them where they are authored: the binding's or
+  action's own lists and properties, or the layout's `Set…` methods (seen from the next tick); after changing an
+  authored list or source in place, call `user.RefreshBindings()`. They are shared rather than deep-copied because
+  the game already holds them, prompts recognise an authored source by reference, and the runtime matches a trigger's
+  or modifier's state to its resource by identity; a copy on every read would allocate a resource per element and
+  break the last two.
+
+Some objects are live on purpose: `user.Profiles.Current` (the profile; its changes raise `Changed`), a layout's
+overrides (`FindOverride`, `FindActionOverride`), and `user.Process` and `user.Physics`, reusable views of the latest
+publication; `user.CaptureTick()` gives a snapshot to keep.
+
+Internally the runtime resolves without copying: only the public reads copy, so evaluation does not allocate for them.
