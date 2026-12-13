@@ -118,6 +118,7 @@ public partial class EnhancedInputConfig : EnhancedInputResource
     /// <summary>A control scheme by id or name, or null.</summary>
     public InputControlScheme FindControlScheme(string idOrName)
     {
+        if (string.IsNullOrEmpty(idOrName)) return null;   // as for actions and contexts: a blank name names nothing
         foreach (var mode in ControlSchemes) if (mode != null && (mode.Id == idOrName || mode.Name == idOrName)) return mode;
         return null;
     }
@@ -125,6 +126,7 @@ public partial class EnhancedInputConfig : EnhancedInputResource
     /// <summary>A haptic effect by resource name or file name, or null.</summary>
     public HapticEffect FindHapticEffect(string name)
     {
+        if (string.IsNullOrEmpty(name)) return null;
         foreach (var effect in HapticEffects)
         {
             if (effect == null) continue;
@@ -136,6 +138,7 @@ public partial class EnhancedInputConfig : EnhancedInputResource
     /// <summary>A touch layout by resource name or file name, or null.</summary>
     public TouchLayout FindTouchLayout(string name)
     {
+        if (string.IsNullOrEmpty(name)) return null;
         foreach (var layout in TouchLayouts)
         {
             if (layout == null) continue;
