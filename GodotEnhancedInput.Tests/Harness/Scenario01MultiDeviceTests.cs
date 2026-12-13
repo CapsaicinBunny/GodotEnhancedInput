@@ -10,8 +10,8 @@ namespace GodotEnhancedInput.Tests.Harness;
 /// actions is the one an independent model of the timeline gives; actions are independent (no override or
 /// suppression, a release never resets another action, each has its own value, phase, elapsed time and device); the
 /// arrival order is kept; no event is lost or duplicated; there is no cap on active actions. Run with plain Down
-/// triggers and with timed triggers (tap, hold), at the cadences of the timing matrix, and with 1 … 256 (and, opt-in,
-/// 1024) unrelated extra actions, which must not change any of it, and with 1 … 256 more actions active at once.
+/// triggers and with timed triggers (tap, hold), at the cadences of the timing matrix, and with 1 … 256 and 1024
+/// unrelated extra actions, which must not change any of it, and with 1 … 256 more actions active at once.
 /// </summary>
 [Collection("Godot")]
 public sealed class Scenario01MultiDeviceTests
