@@ -7,7 +7,8 @@
 # Each platform folder (benchmark-raw-<os>, as runtime-benchmarks.yml uploads it) holds:
 #   machine.txt, measured.txt     key=value lines: the runner, and the measured revision (sha, tree, ref, fixtures hash)
 #   candidate/                    this run's gates alone (results.json, isolated-latency/, tiering-disabled/)
-#   vs-main/, vs-release/         baseline.txt (name, ref, sha; skipped=<reason>; missing=true and command=<how to measure
+#   vs-main/, vs-release/         baseline.txt (name, ref, sha; skipped=<reason>; incompatible=<what differs> and
+#                                 incompatible-keys=<keys> when the stored run is not comparable; missing=true and command=<how to measure
 #                                 it> when no stored results exist; run, artifact, exact=true|false when found),
 #                                 stored/measured.txt (the stored measurement's revision and runner) and the results.
 # A platform folder that holds results.json itself (an older layout) is read as one comparison.
@@ -103,6 +104,7 @@ foreach ($platform in $platforms) {
 function Get-ComparisonState([string] $platform, [string] $key) {
     $c = $data[$platform].Comparisons[$key]
     if (!$c) { return 'absent' }
+    if ($c.Info['incompatible']) { return 'not-comparable' }
     if ($c.Info['skipped']) { return 'skipped' }
     if ($c.Info['missing']) { return 'not-stored' }
     return 'compared'
@@ -142,6 +144,7 @@ function Get-StoredRunText([string] $platform, [string] $key, [switch] $Markdown
     $c = $data[$platform].Comparisons[$key]
     switch (Get-ComparisonState $platform $key) {
         'skipped' { return "not compared: $($c.Info['skipped'])" }
+        'not-comparable' { return "not comparable: $($c.Info['incompatible'])" }
         'not-stored' { return 'no stored results' }
         'absent' { return '—' }
     }
@@ -299,7 +302,19 @@ function Get-Squares($stat) {
     switch ($stat.Status) { 'slower' { '🟥' * $n } 'faster' { '🟩' * $n } default { '⬜' } }
 }
 $StatusText = @{ slower = '▲ slower'; faster = '▼ faster'; noise = '≈ within noise'; failed = '✖ failed'; na = '— not comparable' }
-$StateText = @{ passed = '✅ passed'; warned = '⚠️ timing warnings'; failed = '❌ failed'; missing = '❌ no results' }
+$StateText = @{ passed = '✅ passed'; warned = '⚠️ performance warning'; failed = '❌ failed'; missing = '❌ no results' }
+# How one comparison went on one platform, in the words the summary and the report share.
+function Get-ComparisonCell([string] $platform, [string] $key) {
+    $c = $state[$platform].Counts[$key]
+    switch ($c.State) {
+        'compared' { return "$($c.Slower) / $($c.Faster) / $($c.Noise)" }
+        'not-comparable' { return "≠ not comparable ($($data[$platform].Comparisons[$key].Info['incompatible-keys']))" }
+        'not-stored' { return '∅ missing baseline' }
+        'skipped' { return 'same code' }
+        default { return '—' }
+    }
+}
+$StatusLegend = 'Result: ✅ passed (this revision''s correctness and allocation gates passed) · ⚠️ performance warning (gates passed; a timing regressed by over 10 % against a comparable baseline) · ❌ failed (a gate failed, or this revision''s results are missing). Comparisons: slower / faster / noise counts, ≠ not comparable (the stored baseline ran on a different CPU, SDK or measurement code: timings are not compared, gates still are), ∅ missing baseline (no stored measurement yet), same code (nothing to compare).'
 function Short([string] $sha) { if ($sha) { $sha.Substring(0, [math]::Min(7, $sha.Length)) } else { '?' } }
 function Enc([string] $s) { [System.Net.WebUtility]::HtmlEncode($s) }
 function Format-MdCell([string] $s) { $s -replace '\|', '\|' }
@@ -333,9 +348,11 @@ $md.Add("| --- | --- |$(' ---: |' * $measured.Count) --- |")
 foreach ($platform in $platforms) {
     $s = $state[$platform]; $m = $data[$platform].Machine
     $runner = @($m['cpu'], $m['arch'], $(if ($m['cores']) { "$($m['cores']) cores" })) | Where-Object { $_ }
-    $counts = ($measured | ForEach-Object { $c = $s.Counts[$_]; if ($c.State -eq 'compared') { "$($c.Slower) / $($c.Faster) / $($c.Noise)" } else { '—' } }) -join ' | '
+    $counts = ($measured | ForEach-Object { Format-MdCell (Get-ComparisonCell $platform $_) }) -join ' | '
     $md.Add("| $platform | $($StateText[$s.State]) |$(if ($measured.Count) { " $counts |" }) $(Format-MdCell ($runner -join ', ')) |")
 }
+$md.Add('')
+$md.Add($StatusLegend)
 if ($measured.Count) {
     $md.Add('')
     $md.Add('| Platform | Against | Stored measurement | Notes |')
@@ -690,7 +707,7 @@ foreach ($platform in $platforms) {
     Add-Html "<div class='card'><h3>$(Enc $platform)</h3><div class='state'>$($StateText[$s.State])</div><dl>"
     foreach ($key in $measured) {
         $c = $s.Counts[$key]
-        $text = if ($c.State -eq 'compared') { "<span class='slower'>▲ $($c.Slower)</span> · <span class='faster'>▼ $($c.Faster)</span> · ≈ $($c.Noise)" } elseif ($c.State -eq 'not-stored') { 'no stored results' } else { '—' }
+        $text = if ($c.State -eq 'compared') { "<span class='slower'>▲ $($c.Slower)</span> · <span class='faster'>▼ $($c.Faster)</span> · ≈ $($c.Noise)" } else { Enc (Get-ComparisonCell $platform $key) }
         Add-Html "<dt>vs $(Enc (Get-ComparisonLabel $key))</dt><dd>$text</dd>"
     }
     Add-Html "<dt>Correctness failures</dt><dd>$($s.Failures.Count)</dd></dl>"
@@ -699,6 +716,7 @@ foreach ($platform in $platforms) {
     Add-Html '</div>'
 }
 Add-Html '</div>'
+Add-Html "<p class='muted'>$(Enc $StatusLegend)</p>"
 if ($problems) { Add-Html "<div class='alert'><b>Failures</b><ul>$(($problems | ForEach-Object { "<li>$(Enc ($_ -replace '^- ', '' -replace '\*\*', ''))</li>" }) -join '')</ul></div>" }
 
 if ($measured.Count) {
@@ -789,3 +807,5 @@ foreach ($platform in $platforms) {
 Add-Html "</main><footer class='muted' style='padding:0 28px 24px;font-size:12px'>Raw outputs, logs and per-platform results.json are in the workflow's benchmark-raw-* artifacts; this run's measurements are stored as benchmark-runs-&lt;os&gt;-&lt;tree&gt; for later comparisons.</footer></body></html>"
 $h.ToString() | Set-Content -LiteralPath $Html -Encoding utf8
 Write-Output "Wrote $Html and $Summary ($overall)."
+# For the workflow: a failed report fails its job, so it never sits behind a green run.
+if ($env:GITHUB_OUTPUT) { "overall=$overall" | Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 }

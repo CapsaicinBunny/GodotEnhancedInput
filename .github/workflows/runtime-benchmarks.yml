@@ -310,7 +310,10 @@ jobs:
       - name: Arrange the comparisons
         shell: bash
         run: |
-          raw="$GITHUB_WORKSPACE/benchmark-raw"
+          # Forward slashes: on Windows the workspace is D:\a\..., and a backslash in a glob pattern escapes the next
+          # character, so the pattern would match nothing.
+          raw="${GITHUB_WORKSPACE//\\//}/benchmark-raw"
+          has_runs() { compgen -G "$1/candidate-*.txt" > /dev/null; }
           for dir in "$raw"/vs-*; do
             [[ -f "$dir/stored/measured.txt" ]] || continue
             for key in schema configuration engine os arch cpu cores dotnet godot-sdk fixtures; do
@@ -321,21 +324,25 @@ jobs:
               fi
             done
             if [[ -f "$dir/incompatible.txt" ]]; then
-              echo "skipped=stored environment or measurement schema is incompatible; use controlled benchmarks" >> "$dir/baseline.txt"
+              {
+                echo "skipped=stored environment or measurement schema is incompatible; use controlled benchmarks"
+                echo "incompatible=$(paste -sd ';' "$dir/incompatible.txt" | sed 's/;/; /g')"
+                echo "incompatible-keys=$(cut -d: -f1 "$dir/incompatible.txt" | paste -sd ',' | sed 's/,/, /g')"
+              } >> "$dir/baseline.txt"
               cat "$dir/incompatible.txt"
             fi
           done
           for mode in shared isolated-latency tiering-disabled; do
             sub=""; [[ "$mode" != shared ]] && sub="/$mode"
             # A mode this run's suite does not measure is left out everywhere.
-            compgen -G "$raw/runs/$mode/candidate-*.txt" > /dev/null || continue
+            has_runs "$raw/runs/$mode" || continue
             mkdir -p "$raw/candidate$sub"
             cp "$raw/runs/$mode"/candidate-*.txt "$raw/candidate$sub/"
             printf 'none\n%s\n' "$TARGET_SHA" > "$raw/candidate$sub/environment.txt"
             for dir in "$raw"/vs-*; do
               [[ -d "$dir/stored" ]] || continue
               if [[ -f "$dir/incompatible.txt" ]]; then continue; fi
-              if ! compgen -G "$dir/stored/runs/$mode/candidate-*.txt" > /dev/null; then
+              if ! has_runs "$dir/stored/runs/$mode"; then
                 mkdir -p "$dir$sub"
                 echo "the stored measurement ran the $(sed -n 's/^suite=//p' "$dir/stored/measured.txt" | grep . || echo fast) suite, without this mode" > "$dir$sub/not-measured.txt"
                 continue
@@ -362,6 +369,11 @@ jobs:
             if (Test-Path (Join-Path $vs.FullName 'stored')) { $targets += @{ Dir = $vs.FullName } }
           }
           $failed = 0
+          # This run's own gates must always be checked, whatever the baselines.
+          if (!(Test-Path 'benchmark-raw/candidate/environment.txt')) {
+            Write-Output '::error::No measurements of this run were arranged for its gates (benchmark-raw/candidate).'
+            $failed++
+          }
           foreach ($target in $targets) {
             foreach ($mode in $modes) {
               $dir = Join-Path $target.Dir $mode.Dir
@@ -417,6 +429,7 @@ jobs:
           path: benchmark-raw
 
       - name: Build the summary and the HTML report
+        id: report
         shell: pwsh
         run: >-
           ./GodotEnhancedInput.Tests/Harness/New-BenchmarkReport.ps1 -Root benchmark-raw
@@ -445,3 +458,9 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           # Also in the log, for reading the results without the web page.
           cat summary.md
+
+      - name: Fail when a gate failed or results are missing
+        if: steps.report.outputs.overall == 'failed'
+        run: |
+          echo "::error::The benchmark report failed: a correctness or allocation gate failed, or a platform's results are missing (see the summary)."
+          exit 1
