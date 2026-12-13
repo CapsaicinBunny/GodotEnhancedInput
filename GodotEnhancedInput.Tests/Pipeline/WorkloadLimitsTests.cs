@@ -1,0 +1,81 @@
+using System.Reflection;
+using System.Text.RegularExpressions;
+using FluentAssertions;
+using Godot;
+using Xunit;
+
+namespace GodotEnhancedInput.Tests.Pipeline;
+
+/// <summary>
+/// The workload limits (docs/limits.md): what happens past each limit, and a check that the page states every limit
+/// with the value the code uses.
+/// </summary>
+[Collection("Godot")]
+public class WorkloadLimitsTests
+{
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AFloodOfChanges_DrainsWithinAFewTicks_AndEndsInTheLastState(bool endsDown)
+    {
+        var jump = Make.Action("jump");
+        using var rig = new Rig().Add(Make.Context("C", Make.Bind(jump, Key.Space)));
+        for (int i = 0; i < 10_000; i++) rig.Press(Key.Space).Release(Key.Space);
+        if (endsDown) rig.Press(Key.Space);
+        rig.Tick(3);   // 256 waiting changes at most, 128 steps a tick
+        rig.Player.IsTriggered(jump).Should().Be(endsDown, "the flood ends with the key " + (endsDown ? "down" : "up"));
+        rig.Player.Raw.CoalescedChanges.Should().BeGreaterThan(0);
+        rig.Tick();
+        rig.Player.IsTriggered(jump).Should().Be(endsDown, "nothing is left waiting");
+    }
+
+    [Fact]
+    public void AStreamFasterThanTheTickRate_FallsBehindByABoundedAmount()
+    {
+        // 8 kHz at 60 ticks a second: 133 on/off changes a tick, more steps than one tick evaluates. Without a bound the
+        // backlog grows every tick (3,000 changes after ten seconds); with it the newest state is read within a few ticks.
+        var fire = Make.Action("fire");
+        using var rig = new Rig().Add(Make.Context("C", Make.Bind(fire, InputSource.ForJoyButton(JoyButton.A))));
+        bool down = false;
+        for (int tick = 0; tick < 600; tick++)
+        {
+            for (int i = 0; i < 133; i++)
+            {
+                down = !down;
+                rig.Player.FeedEvent(new InputEventJoypadButton { Device = 0, ButtonIndex = JoyButton.A, Pressed = down, Pressure = down ? 1f : 0f });
+            }
+            rig.Tick();
+        }
+        rig.Tick(3);
+        rig.Player.Raw.HasPendingChanges.Should().BeFalse("the backlog is bounded: a few ticks drain it");
+        rig.Player.IsTriggered(fire).Should().Be(down, "the newest state is read");
+    }
+
+    [Fact]
+    public void ThePage_StatesEveryLimit_WithTheValueTheCodeUses()
+    {
+        string page = System.IO.File.ReadAllText(System.IO.Path.Combine(RepoRoot(), "docs", "limits.md"));
+        var stated = Regex.Matches(page, @"`(\w+)\.(\w+)` \| (\d[\d,]*)")
+            .ToDictionary(m => $"{m.Groups[1].Value}.{m.Groups[2].Value}", m => long.Parse(m.Groups[3].Value.Replace(",", "")));
+        var expected = new Dictionary<string, long>();
+        foreach (var type in typeof(InputPlayer).Assembly.GetTypes())
+            foreach (var field in type.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                if (field.IsLiteral && !field.IsPrivate && field.Name.StartsWith("Max", System.StringComparison.Ordinal) && field.FieldType == typeof(int)
+                    && type.Namespace == "GodotEnhancedInput" && !type.Name.Contains('<'))
+                    expected[$"{type.Name}.{field.Name}"] = (int)field.GetRawConstantValue();
+        expected["InputBackend.MaxPendingPosts"] = 65_536;   // a virtual property, not a constant: its default
+        foreach (var (name, value) in expected)
+        {
+            stated.Should().ContainKey(name, $"docs/limits.md must state {name} and what happens past it");
+            stated[name].Should().Be(value, $"docs/limits.md states {name}");
+        }
+        stated.Keys.Except(expected.Keys).Should().BeEmpty("docs/limits.md states limits the code no longer has");
+    }
+
+    private static string RepoRoot()
+    {
+        var dir = new System.IO.DirectoryInfo(System.AppContext.BaseDirectory);
+        while (dir != null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "docs", "toc.yml"))) dir = dir.Parent;
+        return dir?.FullName ?? throw new System.InvalidOperationException("repository root not found");
+    }
+}

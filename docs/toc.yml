@@ -43,6 +43,8 @@
           href: ownership.md
         - name: Time and determinism
           href: timing.md
+        - name: Workload limits
+          href: limits.md
     - name: Player input
       href: manual.md#player-input
       items:

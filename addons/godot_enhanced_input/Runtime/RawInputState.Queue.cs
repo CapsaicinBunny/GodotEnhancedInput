@@ -8,6 +8,16 @@ namespace GodotEnhancedInput;
 /// </summary>
 internal sealed partial class RawInputState
 {
+    /// <summary>
+    /// How many changes one channel keeps waiting for evaluation. A tick evaluates at most
+    /// <see cref="InputPlayer.MaxStepsPerTick"/> steps and leaves the rest for the next, so a channel changing faster than
+    /// that (an 8 kHz stream, a flood) would otherwise queue without end and fall further behind every tick.
+    /// </summary>
+    internal const int MaxQueuedChanges = 256;
+
+    /// <summary>Changes folded into a channel's newest one because <see cref="MaxQueuedChanges"/> were waiting (diagnostics).</summary>
+    internal long CoalescedChanges { get; private set; }
+
     /// <summary>A channel's queued on/off changes (a small ring buffer).</summary>
     private sealed class ChannelQueue
     {
@@ -50,8 +60,23 @@ internal sealed partial class RawInputState
 
         public void ReplaceLast(Vector4 value) => At(Count - 1).Value = value;
 
-        public void Push(Vector4 value, long seq, long group, ulong stamp, double fraction, int cancel, bool present, object payload)
+        /// <summary>
+        /// Queues a change, or, once <see cref="MaxQueuedChanges"/> wait, folds it into the newest one (false): the channel
+        /// keeps its latest value, so overload loses changes in between, never the last state (nothing stays held).
+        /// A cut-off is never folded, and nothing is folded into one.
+        /// </summary>
+        public bool Push(Vector4 value, long seq, long group, ulong stamp, double fraction, int cancel, bool present, object payload)
         {
+            if (Count >= MaxQueuedChanges && cancel < 0 && At(Count - 1).Cancel < 0)
+            {
+                ref var last = ref At(Count - 1);
+                last.Value = value;
+                last.Stamp = stamp;
+                last.Fraction = fraction;
+                last.Present = present;
+                last.Payload = payload;
+                return false;
+            }
             if (Count == _entries.Length)
             {
                 var entries = new Entry[_entries.Length * 2];
@@ -64,6 +89,7 @@ internal sealed partial class RawInputState
                 Value = value, Seq = seq, Group = group, Stamp = stamp, Fraction = fraction, Cancel = cancel, Present = present, Payload = payload,
             };
             Count++;
+            return true;
         }
 
         public void PopFirst()
@@ -186,7 +212,8 @@ internal sealed partial class RawInputState
             queue.BasePayload = payloadBefore;
         }
         queue.BaseRun = 0;
-        queue.Push(value, ++_sequence, NextGroup(), ArrivalOverride != 0 ? ArrivalOverride : Clock(), FractionOverride, cancel, present, payload);
+        if (!queue.Push(value, ++_sequence, NextGroup(), ArrivalOverride != 0 ? ArrivalOverride : Clock(), FractionOverride, cancel, present, payload))
+            CoalescedChanges++;
         if (!queue.Active) { queue.Active = true; _active.Add(queue); }
     }
 
