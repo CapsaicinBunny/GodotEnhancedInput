@@ -212,6 +212,7 @@ public partial class StickVisualizer : Control
     }
 
     // One segment per direction just outside the circle: covered or not.
+    [IgnoreMember]
     private void DrawCoverageRing(Vector2 c, float radius, float width)
     {
         var a = Analyzer;
@@ -226,6 +227,7 @@ public partial class StickVisualizer : Control
     }
 
     // The furthest the stick went in each direction, joined where it went there at all.
+    [IgnoreMember]
     private void DrawTracedOutline(Vector2 c, float r, float width)
     {
         var a = Analyzer;
@@ -239,6 +241,7 @@ public partial class StickVisualizer : Control
         }
     }
 
+    [IgnoreMember]
     private void DrawDashedCircle(Vector2 c, float radius, Color colour, float width)
     {
         const int dashes = 10;
@@ -246,5 +249,6 @@ public partial class StickVisualizer : Control
         for (int i = 0; i < dashes; i++) DrawArc(c, radius, i * step, i * step + step * 0.55f, 6, colour, width, true);
     }
 
+    [IgnoreMember]
     private static Vector2 Clamp(Vector2 v) => v.Length() > 1.2f ? v.Normalized() * 1.2f : v;
 }

@@ -106,6 +106,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>A cut-off: a buffered activation of the action is not used later (unless the action keeps it).</summary>
+    [IgnoreMember]
     private void ForgetBuffered(EnhancedInputAction action)
     {
         if (action == null || action.KeepBufferedWhenCanceled || !TryPeekState(action, out var state)) return;
@@ -164,6 +165,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Changes an active context's priority (every holder's); false when it is not active.</summary>
+    [IgnoreMember]
     internal bool SetContextPriority(EnhancedInputMappingContext context, int priority)
     {
         var entry = FindEntry(context);
@@ -236,5 +238,6 @@ internal partial class InputPlayer
     /// <summary>Whether an action is enabled (see <see cref="SetActionEnabled"/>).</summary>
     public bool IsActionEnabled(EnhancedInputAction action) => action != null && !_disabled.Contains(action);
 
+    [IgnoreMember]
     private bool IsDisabled(EnhancedInputAction action) => _disabled.Count > 0 && _disabled.Contains(action);
 }

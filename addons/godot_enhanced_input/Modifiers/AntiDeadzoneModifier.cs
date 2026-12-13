@@ -10,7 +10,7 @@ namespace GodotEnhancedInput;
 /// <see cref="ActionValueKind.Quaternion"/> value it lifts X, Y and Z and leaves W as it is.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Deadzones and calibration", "Lifts small values, to cancel a deadzone applied later.")]
 public partial class AntiDeadzoneModifier : InputModifier
 {
     /// <summary>Per component (axial) or on the vector's length (radial).</summary>
@@ -35,5 +35,6 @@ public partial class AntiDeadzoneModifier : InputModifier
         return length == 0f ? Vector3.Zero : value / length * Lift(length);
     }
 
+    [IgnoreMember]
     private float Lift(float v) => v == 0f ? 0f : Mathf.Sign(v) * (Minimum + (1f - Minimum) * Mathf.Min(Mathf.Abs(v), 1f));
 }

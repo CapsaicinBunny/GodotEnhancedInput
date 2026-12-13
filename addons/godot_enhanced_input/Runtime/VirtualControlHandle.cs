@@ -17,10 +17,14 @@ namespace GodotEnhancedInput;
 [GlobalClass]
 public sealed partial class VirtualControlHandle : RefCounted
 {
+    [IgnoreMember]
     private readonly InputPlayer _runtime;
     private readonly UserState _owner;
+    [IgnoreMember]
     private readonly string _name;
+    [IgnoreMember]
     internal Vector4 HeldValue;
+    [IgnoreMember]
     internal bool Ended;
 
     /// <summary>For Godot only: a handle made this way holds nothing.</summary>
@@ -35,6 +39,7 @@ public sealed partial class VirtualControlHandle : RefCounted
     }
 
     /// <summary>The handle, checked: a disposed one is no way to the hold (every member throws).</summary>
+    [IgnoreMember]
     private VirtualControlHandle Live => IsInstanceValid(this)
         ? this
         : throw new ObjectDisposedException(nameof(VirtualControlHandle), "This virtual control handle was disposed (which released it).");
@@ -45,6 +50,7 @@ public sealed partial class VirtualControlHandle : RefCounted
     /// <summary>The virtual control's name.</summary>
     public string ControlName => Live._name;
 
+    [IgnoreMember]
     internal string ControlKey => _name;
 
     /// <summary>The value this handle gives (the last one set, also once it has ended).</summary>
@@ -56,6 +62,7 @@ public sealed partial class VirtualControlHandle : RefCounted
     /// </summary>
     public bool IsActive => Live.Holds;
 
+    [IgnoreMember]
     private bool Holds => !Ended && (_owner == null || _owner.IsOpen) && IsInstanceValid(_runtime);
 
     /// <summary>Changes the value this handle gives. False (and nothing changes) when the handle is not active.</summary>
@@ -98,6 +105,7 @@ public sealed partial class VirtualControlHandle : RefCounted
     }
 
     /// <summary>Releases the handle, then disposes the wrapper (Godot's) whatever happens, so <c>using</c> releases it.</summary>
+    [IgnoreMember]
     protected override void Dispose(bool disposing)
     {
         try
@@ -119,9 +127,6 @@ public sealed partial class VirtualControlHandle : RefCounted
         return SetValue(rotation is { } r ? Lanes.Of(r) : numbers);
     }
 
-    /// <summary>GDScript: lets go (<see cref="Release"/>).</summary>
-    public void release() => Release();
-
     /// <summary>GDScript: lets go, cut off (<see cref="Cancel"/> with <see cref="InputEndReason.Cleared"/>).</summary>
     public void cancel() => Cancel();
 
@@ -136,18 +141,6 @@ public sealed partial class VirtualControlHandle : RefCounted
         Cancel(why);
         return true;
     }
-
-    /// <summary>GDScript: whether the handle still holds the control.</summary>
-    public bool is_active() => IsActive;
-
-    /// <summary>GDScript: the virtual control's name.</summary>
-    public string get_control_name() => ControlName;
-
-    /// <summary>GDScript: the value the handle holds (<see cref="Value"/>, also once it ended).</summary>
-    public Vector4 get_value() => Value;
-
-    /// <summary>GDScript: the user (null for a user's handle).</summary>
-    public InputUser get_user() => User;
 
     public override string ToString()
         => $"hold on virtual control \"{_name}\"{(!IsInstanceValid(this) ? " (disposed handle)" : Holds ? "" : " (ended)")}";

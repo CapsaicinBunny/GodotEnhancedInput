@@ -20,7 +20,7 @@ namespace GodotEnhancedInput;
 /// and kept, so no level overwrites another's.</para>
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Rules and code", "A logic rule typed as an expression: held(\"aim\") and value(\"brake\") > 0.5.")]
 public partial class RuleCondition : InputCondition
 {
     // The functions whose first argument names an action.
@@ -34,13 +34,17 @@ public partial class RuleCondition : InputCondition
     /// <summary>How deeply a rule may be asked inside itself (through other actions) before it answers false.</summary>
     internal const int MaxNesting = 8;
 
+    [IgnoreMember]
     private string _rule = "held(\"aim\")";
+    [IgnoreMember]
     private Expression _expression;
+    [IgnoreMember]
     private string _error;
     private List<string> _actionNames;
     // One expression and one scope per nesting level; [0] is the outermost ask.
     private readonly List<Expression> _expressions = new();
     private readonly List<RuleScope> _scopes = new();
+    [IgnoreMember]
     private int _running;
 
     /// <summary>The rule: an expression that is true or false.</summary>
@@ -92,6 +96,7 @@ public partial class RuleCondition : InputCondition
     [ApiTier(ApiTier.Tooling)]
     public bool HasDynamicActionNames => DynamicCall.IsMatch(_rule);
 
+    [IgnoreMember]
     private void Parse()
     {
         if (_expression != null || _error != null) return;

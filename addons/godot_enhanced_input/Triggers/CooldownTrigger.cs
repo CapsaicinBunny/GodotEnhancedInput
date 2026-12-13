@@ -10,7 +10,7 @@ namespace GodotEnhancedInput;
 /// fires whenever its value is non-zero and the cooldown allows.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Timing", "Cannot fire again for a while after it fired.")]
 public partial class CooldownTrigger : InputTrigger
 {
     /// <summary>How long the action cannot fire again after it fired.</summary>
@@ -34,8 +34,10 @@ public partial class CooldownTrigger : InputTrigger
 
     /// <summary>Seconds left before the action can fire again for a user (0 when ready, for null or a closed user).</summary>
     /// <exception cref="System.ObjectDisposedException">The user's handle was disposed.</exception>
+    [IgnoreMember]
     internal double Remaining(InputUser user, EnhancedInputAction action) => Remaining(InputUser.OpenRuntime(user), action);
 
+    [IgnoreMember]
     internal double Remaining(InputPlayer player, EnhancedInputAction action)
     {
         if (player == null || action == null) return 0;

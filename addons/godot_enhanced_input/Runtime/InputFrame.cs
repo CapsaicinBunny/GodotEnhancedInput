@@ -27,6 +27,7 @@ public enum InputLoop
 public sealed partial class InputFrame : RefCounted, IScriptActionReader
 {
     private readonly FrameData _data;
+    [IgnoreMember]
     private readonly InputPlayer _runtime;
     private readonly UserState _owner;
 
@@ -48,11 +49,13 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
 
     // A closed user's frame reads as empty: its last publication is not an answer about the user any more. While it is
     // closing it reads as before, like the user's other reads (api-proposal.md §2.3 rule 2).
+    [IgnoreMember]
     private bool Reads => _owner == null || _owner.Lifecycle != UserLifecycle.Closed;
 
     /// <summary>The user this frame reads (null only for an internal runtime's frame).</summary>
     public InputUser User => Live != null && _owner != null ? _owner.View() : null;
 
+    [IgnoreMember]
     internal InputPlayer Player => Live != null && _owner == null ? _runtime : null;
 
     /// <summary>The loop this frame is for.</summary>
@@ -68,8 +71,10 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
         return Reads ? data.Find(action) : null;
     }
 
+    [IgnoreMember]
     private ActionEvents Events(EnhancedInputAction action) => Entry(action)?.Events ?? ActionEvents.None;
 
+    [IgnoreMember]
     private InputEdges Edges(EnhancedInputAction action) => Entry(action)?.Edges ?? InputEdges.None;
 
     /// <summary>The action's input went down at least once since the previous publication, whatever its triggers do.</summary>
@@ -201,45 +206,6 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
 
     ActionFacts IScriptActionReader.ScriptFacts(EnhancedInputAction action) => Facts(action);
 
-    /// <summary>GDScript: the action was triggered at the publication.</summary>
-    public bool is_triggered(Variant action) => ScriptActionReads.IsTriggered(this, action);
-
-    /// <summary>GDScript: the action's input was down at the publication.</summary>
-    public bool is_input_down(Variant action) => ScriptActionReads.IsInputDown(this, action);
-
-    /// <summary>GDScript: the input went down since the previous publication.</summary>
-    public bool was_pressed(Variant action) => ScriptActionReads.WasPressed(this, action);
-
-    /// <summary>GDScript: the input was let go since the previous publication.</summary>
-    public bool was_released(Variant action) => ScriptActionReads.WasReleased(this, action);
-
-    /// <summary>GDScript: the action started since the previous publication.</summary>
-    public bool was_started(Variant action) => ScriptActionReads.WasStarted(this, action);
-
-    /// <summary>GDScript: the action triggered since the previous publication.</summary>
-    public bool was_triggered(Variant action) => ScriptActionReads.WasTriggered(this, action);
-
-    /// <summary>GDScript: the action completed since the previous publication.</summary>
-    public bool was_completed(Variant action) => ScriptActionReads.WasCompleted(this, action);
-
-    /// <summary>GDScript: the action was canceled or cut off since the previous publication.</summary>
-    public bool was_canceled(Variant action) => ScriptActionReads.WasCanceled(this, action);
-
-    /// <summary>GDScript: input buffering as of the publication (<see cref="HasBufferedTrigger"/>).</summary>
-    public bool has_buffered_trigger(Variant action, double within_seconds) => ScriptActionReads.HasBufferedTrigger(this, action, within_seconds);
-
-    /// <summary>GDScript: input buffering, once per activation, as of the publication (<see cref="TryConsumeBufferedTrigger"/>).</summary>
-    public bool try_consume_buffered_trigger(Variant action, double within_seconds) => ScriptActionReads.TryConsumeBufferedTrigger(this, action, within_seconds);
-
-    /// <summary>GDScript: the action's phase at the publication (0 idle, 1 ongoing, 2 triggered).</summary>
-    public int get_phase(Variant action) => ScriptActionReads.Phase(this, action);
-
-    /// <summary>GDScript: the action's state at the publication, with the frame's counts and event log, as a Dictionary.</summary>
-    public Godot.Collections.Dictionary get_state(Variant action) => ScriptActionReads.State(this, action);
-
-    /// <summary>GDScript: an immutable copy of this loop's latest publication (<see cref="Capture"/>).</summary>
-    public InputFrameSnapshot capture() => Capture();
-
     /// <summary>GDScript: <c>Read&lt;bool&gt;</c> at the publication.</summary>
     public bool get_bool(Variant action) => ScriptActionReads.Get<bool>(this, action);
 
@@ -299,12 +265,6 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
 
     /// <summary>GDScript: the whole value at the publication, as a Dictionary.</summary>
     public Godot.Collections.Dictionary read(Variant action) => ScriptActionReads.Value(this, action);
-
-    /// <summary>GDScript: the user this frame reads (null for a user's frame).</summary>
-    public InputUser get_user() => User;
-
-    /// <summary>GDScript: the loop (0 physics, 1 process).</summary>
-    public int get_loop() => (int)Loop;
 
     /// <summary>GDScript: how many publications there have been.</summary>
     public long get_epoch() => (long)Epoch;

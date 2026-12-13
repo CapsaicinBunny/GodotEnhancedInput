@@ -11,6 +11,7 @@ namespace GodotEnhancedInput;
 /// does not fire a press.
 /// </summary>
 [Tool]
+[BuiltInStage("Inputs", "Any trigger as a step: hold, tap, double-tap, pulse, threshold, flick…")]
 public partial class TriggerNode : InputStepNode
 {
     /// <summary>What is read.</summary>
@@ -26,12 +27,15 @@ public partial class TriggerNode : InputStepNode
     [Export] public EnhancedInputAction Action { get; set; }
 
     /// <inheritdoc/>
+    [IgnoreMember]
     private protected override StepSource GetSource() => Source;
 
     /// <inheritdoc/>
+    [IgnoreMember]
     private protected override InputSource GetInput() => Input;
 
     /// <inheritdoc/>
+    [IgnoreMember]
     private protected override EnhancedInputAction GetAction() => Action;
 
     /// <summary>
@@ -50,16 +54,19 @@ public partial class TriggerNode : InputStepNode
     }
 
     /// <inheritdoc/>
+    [IgnoreMember]
     internal override bool ReadsUnsupportedValue => ReadsStructured;
 
     /// <inheritdoc/>
     internal override ActionValueKind? StepValueKind => Source == StepSource.Action ? Action?.ValueKind : Input == null ? null : KindOf(Input);
 
     /// <inheritdoc/>
+    [IgnoreMember]
     internal override bool StepKindFromSamples => Source != StepSource.Action && Input != null && Input.Axes == null;
 
     // Whether the step has a trigger at all: a step without one (or with only disabled ones) is never done, and the
     // validator reports it.
+    [IgnoreMember]
     internal bool HasTrigger()
     {
         if (Triggers == null) return false;

@@ -17,18 +17,28 @@ namespace GodotEnhancedInput;
 [GlobalClass]
 public partial class InputProfilerView : VBoxContainer
 {
+    [IgnoreMember]
     private OptionButton _actionPicker;
+    [IgnoreMember]
     private CheckBox _follow;
+    [IgnoreMember]
     private Label _header, _footer, _phase;
+    [IgnoreMember]
     private VBoxContainer _bars;
+    [IgnoreMember]
     private InputPipelineView _pipeline;
+    [IgnoreMember]
     private RichTextLabel _detail;
+    [IgnoreMember]
     private InputProfilerTimeline _timeline;
     private List<ProfilerSample> _samples = new();
     private readonly List<string> _actionNames = new();
+    [IgnoreMember]
     private string _action;
     private InputProfiler _profiler;
+    [IgnoreMember]
     private bool _dirty = true;
+    [IgnoreMember]
     private double _sinceRefresh;
 
     /// <summary>The profiler shown.</summary>
@@ -100,6 +110,7 @@ public partial class InputProfilerView : VBoxContainer
         Build();
     }
 
+    [IgnoreMember]
     private void Build()
     {
         var bar = new HBoxContainer();
@@ -142,6 +153,7 @@ public partial class InputProfilerView : VBoxContainer
 
     private void OnFrame(ProfiledFrame frame) => _dirty = true;
 
+    [IgnoreMember]
     private void OnCursorMoved(int index)
     {
         FollowLatest = false;
@@ -255,10 +267,13 @@ public partial class InputProfilerView : VBoxContainer
         _detail.Text = InputProfiler.Describe(a);
     }
 
+    [IgnoreMember]
     private static float Primary(Vector4 v, int components) => components == 1 ? v.X : (Mathf.Abs(v.X) >= Mathf.Abs(v.Y) && v.X < 0f ? -v.Length() : v.Length());
 
+    [IgnoreMember]
     private static string Short(string modifier) => modifier.EndsWith("Modifier", StringComparison.Ordinal) ? modifier[..^"Modifier".Length].ToLowerInvariant() : modifier;
 
+    [IgnoreMember]
     private void AddBar(string label, float value)
     {
         var row = new HBoxContainer();

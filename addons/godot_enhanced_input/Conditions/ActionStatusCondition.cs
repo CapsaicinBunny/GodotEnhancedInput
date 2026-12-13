@@ -39,9 +39,10 @@ public enum ActionStatus
 /// Touchscreen/Fingers, compared the same way.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Other actions", "Another action's reading: present, tracked, a pen hovering, a skeleton's joint tracked.")]
 public partial class ActionStatusCondition : InputCondition
 {
+    [IgnoreMember]
     private ActionStatus _status = ActionStatus.Present;
 
     /// <summary>The action whose reading is asked about.</summary>
@@ -97,6 +98,7 @@ public partial class ActionStatusCondition : InputCondition
         => Enum.TryParse((name ?? string.Empty).Replace("_", string.Empty), ignoreCase: true, out status) && Enum.IsDefined(status);
 
     /// <summary>Whether a status can ever hold for a kind (the validator warns when it cannot).</summary>
+    [IgnoreMember]
     internal static bool AppliesTo(ActionStatus status, ActionValueKind kind) => status switch
     {
         ActionStatus.Present or ActionStatus.Valid or ActionStatus.Actuated => true,
@@ -119,6 +121,7 @@ public partial class ActionStatusCondition : InputCondition
     public override string Describe() => $"{NameOf(Action)} {StatusWords}";
 
     /// <summary>The status in words: "hovering", "rotation tracked", "joint index_tip tracked".</summary>
+    [IgnoreMember]
     internal string StatusWords => _status switch
     {
         ActionStatus.PositionTracked => "position tracked",

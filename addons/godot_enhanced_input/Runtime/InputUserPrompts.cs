@@ -151,6 +151,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     }
 
     /// <summary>Whether the user owns or reads a connected joypad other than <paramref name="except"/>.</summary>
+    [IgnoreMember]
     [UserRead]
     internal bool HasOtherJoypad(int except) => _a.Reading?.HasOtherJoypad(except) ?? false;
 
@@ -200,10 +201,6 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
         ["device_kind"] = (int)p.DeviceKind, ["style"] = (int)p.Style, ["binding"] = p.Binding, ["context"] = p.Context,
     };
 
-    /// <summary>GDScript: the user.</summary>
-    [UserRead]
-    public InputUser get_user() => User;
-
     /// <summary>GDScript: the action's prompts for a device kind (−1: the last used), as Dictionaries (text, source_text, chord_text, icon_key, device_kind, style, binding, context).</summary>
     [UserRead]
     public Godot.Collections.Array<Godot.Collections.Dictionary> list(Variant action, int kind) => Listed("list", action, kind, -1);
@@ -212,6 +209,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     [UserRead]
     public Godot.Collections.Array<Godot.Collections.Dictionary> list_for(Variant action, int kind, int style) => Listed("list_for", action, kind, style);
 
+    [IgnoreMember]
     private Godot.Collections.Array<Godot.Collections.Dictionary> Listed(string method, Variant action, int kind, int style)
     {
         var all = new Godot.Collections.Array<Godot.Collections.Dictionary>();
@@ -255,29 +253,9 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     [UserChange]
     public bool refresh() => _a.Change("refresh", Refresh);
 
-    /// <summary>GDScript: the icon set.</summary>
-    [UserRead]
-    public PromptIconSet get_icon_set() => IconSet;
-
     /// <summary>GDScript: sets the icon set (null: none). False, with an error, on a closed user.</summary>
     [UserChange]
     public bool set_icon_set(PromptIconSet icons) => _a.Change("set_icon_set", () => IconSet = icons);
-
-    /// <summary>GDScript: the kind of device last used (as <see cref="DeviceKind"/>).</summary>
-    [UserRead]
-    public int get_last_device_kind() => (int)LastDeviceKind;
-
-    /// <summary>GDScript: the joypad last used, or −1.</summary>
-    [UserRead]
-    public int get_last_joypad() => LastJoypad;
-
-    /// <summary>GDScript: the device in use, or null.</summary>
-    [UserRead]
-    public InputDeviceInfo get_current_device() => CurrentDevice;
-
-    /// <summary>GDScript: the joypad style in use (as <see cref="GodotEnhancedInput.JoypadStyle"/>).</summary>
-    [UserRead]
-    public int get_joypad_style() => (int)JoypadStyle;
 
     /// <summary>GDScript: the forced joypad style, or null.</summary>
     [UserRead]
@@ -305,17 +283,9 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
         return _a.Change("set_joypad_style_override", () => JoypadStyleOverride = value);
     }
 
-    /// <summary>GDScript: the mouse motion threshold, in pixels.</summary>
-    [UserRead]
-    public float get_mouse_motion_threshold() => MouseMotionThreshold;
-
     /// <summary>GDScript: sets the mouse motion threshold. False, with an error, on a closed user.</summary>
     [UserChange]
     public bool set_mouse_motion_threshold(float pixels) => _a.Change("set_mouse_motion_threshold", () => MouseMotionThreshold = pixels);
-
-    /// <summary>GDScript: the stick motion threshold.</summary>
-    [UserRead]
-    public float get_joy_axis_threshold() => JoyAxisThreshold;
 
     /// <summary>GDScript: sets the stick motion threshold. False, with an error, on a closed user.</summary>
     [UserChange]

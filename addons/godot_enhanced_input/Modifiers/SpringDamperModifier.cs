@@ -11,7 +11,7 @@ namespace GodotEnhancedInput;
 /// towards the input of that step. All four components follow their own spring.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Smoothing", "Follows the input like a mass on a spring.")]
 public partial class SpringDamperModifier : InputModifier
 {
     /// <summary>The spring's natural frequency in hertz: higher follows faster.</summary>
@@ -96,5 +96,6 @@ public partial class SpringDamperModifier : InputModifier
         d = (r2 * e2 - r1 * e1) / span;
     }
 
+    [IgnoreMember]
     private static bool IsFinite(Vector4 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z) && float.IsFinite(v.W);
 }

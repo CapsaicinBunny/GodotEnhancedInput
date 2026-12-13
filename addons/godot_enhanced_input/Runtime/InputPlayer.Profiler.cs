@@ -9,6 +9,7 @@ internal partial class InputPlayer
 {
     private InputProfiler _profiler;
     private ProfiledFrame _profileFrame;
+    [IgnoreMember]
     private ProfiledStepKind _profileStep;
     // Held in a plain class: an enum array field on a node would be saved by Godot when the editor
     // reloads the assembly.
@@ -144,6 +145,7 @@ internal partial class InputPlayer
         return null;
     }
 
+    [IgnoreMember]
     private void TraceEventStep(double fraction, double at)
     {
         var step = new ProfiledEventStep { ArrivalUsec = Raw.StepArrivalUsec, Fraction = fraction, TimeInTick = at };

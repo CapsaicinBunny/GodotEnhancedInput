@@ -40,8 +40,8 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
             user.PushContext(plain, 1);
             var asked = user.PushContext(plain, 1, ignoring);
             asked.Conflict.Should().Be(ContextConflict.Options, "the priority matches: only the options were not applied");
-            asked.get_conflict().Should().Be((int)ContextConflict.Options);
-            user.PushContext(plain, 2, ignoring).get_conflict().Should().Be((int)(ContextConflict.Priority | ContextConflict.Options));
+            asked.get_conflict().Should().Be(ContextConflict.Options);
+            user.PushContext(plain, 2, ignoring).get_conflict().Should().Be(ContextConflict.Priority | ContextConflict.Options);
             user.GetContextPriority(plain).Should().Be(1);
         }
         finally { host.Free(); }

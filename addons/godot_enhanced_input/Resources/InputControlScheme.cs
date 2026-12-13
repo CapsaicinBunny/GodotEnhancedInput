@@ -24,6 +24,7 @@ public partial class InputControlScheme : Resource
         set => _id = value ?? string.Empty;
     }
 
+    [IgnoreMember]
     private string _id = string.Empty;
 
     /// <summary>Device kinds the scheme cannot work without (it is only chosen automatically when they are available).</summary>

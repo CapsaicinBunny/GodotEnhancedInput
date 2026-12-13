@@ -141,6 +141,7 @@ public partial class InputSource
     //  One source alone: fill what it can
     // ------------------------------------------------------------------
 
+    [IgnoreMember]
     private bool IsOrientationSource
         => (Kind == SourceKind.Motion && MotionSensor == MotionSensor.Orientation)
            || (Kind == SourceKind.DeviceControl && ControlName != null && ControlName.EndsWith("orientation", System.StringComparison.Ordinal));

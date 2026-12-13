@@ -18,7 +18,9 @@ public partial class InputSequence : Resource
 {
     private const double Epsilon = 1e-6;
 
+    [IgnoreMember]
     private Array<SequenceNode> _nodes = new();
+    [IgnoreMember]
     private Array<SequenceLink> _links = new();
 
     /// <summary>The steps. After changing nodes' ids in place, call <see cref="Invalidate"/>.</summary>
@@ -37,6 +39,7 @@ public partial class InputSequence : Resource
         set { _links = value ?? new(); _indexed = false; }
     }
 
+    [IgnoreMember]
     private Array<SequenceLink> _valueLinks = new();
 
     /// <summary>
@@ -95,10 +98,13 @@ public partial class InputSequence : Resource
     // The graph, indexed: rebuilt when its shape (ids and links) changes.
     private readonly System.Collections.Generic.Dictionary<int, int> _indexById = new();
     private readonly List<List<int>> _next = new();
+    [IgnoreMember]
     private SequenceNode[] _nodeList = System.Array.Empty<SequenceNode>();
     private ModifierNode[][] _chains = System.Array.Empty<ModifierNode[]>();
     private bool[][] _reach;   // what each node leads to by links; null until needed
+    [IgnoreMember]
     private int _start = -1, _nodeCount, _linkCount, _valueLinkCount, _shapeVersion;
+    [IgnoreMember]
     private bool _indexed;
 
     /// <summary>A sequence: start, the steps in order, end.</summary>
@@ -332,6 +338,7 @@ public partial class InputSequence : Resource
     public void Invalidate() => _indexed = false;
 
     // Checked each step without allocating: nodes or links added, removed or replaced (in place: Invalidate).
+    [IgnoreMember]
     private void EnsureIndexed()
     {
         if (_indexed && _nodes.Count == _nodeCount && _links.Count == _linkCount && _valueLinks.Count == _valueLinkCount) return;

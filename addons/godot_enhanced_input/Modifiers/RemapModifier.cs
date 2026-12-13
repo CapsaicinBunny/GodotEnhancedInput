@@ -7,7 +7,7 @@ namespace GodotEnhancedInput;
 /// −1 and reads +1 pressed onto 0…1, or a throttle to 0…100. Optionally clamps to the output range.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Response curves", "Maps each component from one range to another.")]
 public partial class RemapModifier : InputModifier
 {
     /// <summary>Input that maps to <see cref="OutputMin"/>.</summary>
@@ -27,6 +27,7 @@ public partial class RemapModifier : InputModifier
                Map(v.Y, InputMin.Y, InputMax.Y, OutputMin.Y, OutputMax.Y),
                Map(v.Z, InputMin.Z, InputMax.Z, OutputMin.Z, OutputMax.Z));
 
+    [IgnoreMember]
     private float Map(float v, float inMin, float inMax, float outMin, float outMax)
     {
         if (inMax == inMin) return outMin;
@@ -44,5 +45,6 @@ public partial class RemapModifier : InputModifier
     };
 
     /// <inheritdoc/>
+    [IgnoreMember]
     protected override ValueField StructuredFields => ValueField.Position | ValueField.Pressure;
 }

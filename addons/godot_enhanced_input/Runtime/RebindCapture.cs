@@ -53,8 +53,11 @@ public enum RebindCaptureCancelReason
 [GlobalClass]
 public sealed partial class RebindCapture : RefCounted
 {
+    [IgnoreMember]
     private readonly InputPlayer _runtime;
+    [IgnoreMember]
     private RebindCaptureStatus _status;
+    [IgnoreMember]
     private double _endedElapsed;
 
     /// <summary>
@@ -104,11 +107,13 @@ public sealed partial class RebindCapture : RefCounted
     /// <summary>Whether it is still waiting for a press.</summary>
     public bool IsWaiting => Status == RebindCaptureStatus.Waiting;
 
+    [IgnoreMember]
     private bool IsRunning => _runtime != null && IsInstanceValid(_runtime) && _runtime.RunningCapture == this;
 
     /// <summary>The press it captured (a copy of what the slot was given), or null.</summary>
     public InputSource Source => _source == null ? null : (InputSource)_source.Duplicate();
 
+    [IgnoreMember]
     private InputSource _source;
 
     /// <summary>What the rebind of the captured press did (applied or refused, conflicts), or null before a press.</summary>
@@ -132,6 +137,7 @@ public sealed partial class RebindCapture : RefCounted
     }
 
     /// <summary>The status a capture ended for this reason reads as.</summary>
+    [IgnoreMember]
     internal static RebindCaptureStatus StatusOf(RebindCaptureCancelReason reason) => reason switch
     {
         RebindCaptureCancelReason.TimedOut => RebindCaptureStatus.TimedOut,
@@ -140,6 +146,7 @@ public sealed partial class RebindCapture : RefCounted
     };
 
     // Ending is two steps, so the status is final before anyone hears of it: End (no signal), then RaiseCanceled.
+    [IgnoreMember]
     internal bool End(RebindCaptureCancelReason reason, double elapsed)
     {
         if (_status != RebindCaptureStatus.Waiting) return false;
@@ -148,8 +155,10 @@ public sealed partial class RebindCapture : RefCounted
         return true;
     }
 
+    [IgnoreMember]
     internal void RaiseCanceled(RebindCaptureCancelReason reason) => EmitSignal(SignalName.Canceled, (int)reason);
 
+    [IgnoreMember]
     internal void Capture(InputSource source, double elapsed)
     {
         if (_status != RebindCaptureStatus.Waiting) return;
@@ -161,42 +170,12 @@ public sealed partial class RebindCapture : RefCounted
     // Set as soon as the rebind is made, before the user's RebindCaptured and RebindCompleted.
     internal void SetResult(RebindResult result) => Result = result;
 
+    [IgnoreMember]
     internal void RaiseCompleted() => EmitSignal(SignalName.Completed, Source);
 
     /// <inheritdoc/>
     public override string ToString() => Part >= 0 ? $"RebindCapture({Id} part {Part}: {Status})" : $"RebindCapture({Id}: {Status})";
 
-    // ------------------------------------------------------------------
-    //  GDScript
-    // ------------------------------------------------------------------
-
-    /// <summary>GDScript: the slot.</summary>
-    public string get_id() => Id;
-
-    /// <summary>GDScript: the part, or −1.</summary>
-    public int get_part() => Part;
-
-    /// <summary>GDScript: <see cref="Status"/> (0 waiting, 1 captured, 2 canceled, 3 timed out, 4 replaced).</summary>
-    public int get_status() => (int)Status;
-
-    /// <summary>GDScript: whether it still waits for a press.</summary>
-    public bool is_waiting() => IsWaiting;
-
-    /// <summary>GDScript: the captured press, or null.</summary>
-    public InputSource get_source() => Source;
-
     /// <summary>GDScript: whether the captured press was applied to the slot (false before a press, or when the conflict policy refused it).</summary>
     public bool is_applied() => Result?.Applied ?? false;
-
-    /// <summary>GDScript: <see cref="TimeoutSeconds"/>.</summary>
-    public double get_timeout_seconds() => TimeoutSeconds;
-
-    /// <summary>GDScript: <see cref="Elapsed"/>.</summary>
-    public double get_elapsed() => Elapsed;
-
-    /// <summary>GDScript: <see cref="Remaining"/>.</summary>
-    public double get_remaining() => Remaining;
-
-    /// <summary>GDScript: <see cref="Cancel"/>.</summary>
-    public bool cancel() => Cancel();
 }

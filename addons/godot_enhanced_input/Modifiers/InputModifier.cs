@@ -257,6 +257,7 @@ public abstract partial class InputModifier : Resource
     /// field is handed over as one (<see cref="TreatsAsRotation"/>), else the axis kind of the field's size. The runtime
     /// and <see cref="BindingValidator"/> both read it, so they agree on what a Branch's chains receive.
     /// </summary>
+    [IgnoreMember]
     internal ActionValueKind ContextKindFor(ActionValueKind kind, ValueField field)
     {
         if (!ValueFields.IsStructured(kind)) return kind;
@@ -276,6 +277,7 @@ public abstract partial class InputModifier : Resource
     public virtual bool ReadsOtherActions => BuiltInTypes.MayReadOtherActions(this);
 
     /// <summary>The structured fields this modifier type can ever change (used to show <see cref="Field"/> in the Inspector).</summary>
+    [IgnoreMember]
     protected virtual ValueField StructuredFields => ValueField.None;
 
     /// <inheritdoc/>

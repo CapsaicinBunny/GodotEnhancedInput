@@ -13,6 +13,7 @@ namespace GodotEnhancedInput;
 [Icon("res://addons/godot_enhanced_input/Icons/EnhancedInputMappingContext.svg")]
 public partial class EnhancedInputMappingContext : EnhancedInputResource
 {
+    [IgnoreMember]
     private string _name = string.Empty;
 
     /// <summary>Name for logs and debug views. Falls back to the resource file name.</summary>
@@ -35,6 +36,7 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
         set => _id = value ?? string.Empty;
     }
 
+    [IgnoreMember]
     private string _id = string.Empty;
 
     /// <summary>Ids this context had before.</summary>
@@ -74,6 +76,7 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     }
 
     /// <summary>Goes up whenever the bindings are known to have changed.</summary>
+    [IgnoreMember]
     internal int Version { get; private set; }
 
     /// <summary>Tells users using this context that its bindings changed in place.</summary>
@@ -109,6 +112,7 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     }
 
     // Adds a binding that tells this context when its shortcuts change it.
+    [IgnoreMember]
     private void Adopt(ActionBinding binding)
     {
         binding.BelongsTo(this);

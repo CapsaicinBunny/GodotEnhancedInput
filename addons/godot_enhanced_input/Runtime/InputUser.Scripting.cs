@@ -7,23 +7,8 @@ namespace GodotEnhancedInput;
 // nothing, where C# throws.
 public sealed partial class InputUser : IScriptActionReader
 {
-    /// <summary>GDScript: whether the user is open.</summary>
-    public bool is_open() => IsOpen;
-
     /// <summary>GDScript: the user's id in its short form ("user 0.1@1"); equal for the same user, kept after close.</summary>
     public string get_id() => Id.ToString();
-
-    /// <summary>GDScript: the user's label.</summary>
-    public string get_name() => Name;
-
-    /// <summary>GDScript: sets the user's label.</summary>
-    public void set_name(string name) => Name = name;
-
-    /// <summary>GDScript: the host, or null once closed.</summary>
-    public EnhancedInput get_host() => Host;
-
-    /// <summary>GDScript: how events reach the user.</summary>
-    public InputRoute get_route() => Route;
 
     /// <summary>
     /// GDScript: takes a new route (<see cref="SetRoute"/>). False, with an error, on a conflict (nothing changes) or
@@ -45,11 +30,12 @@ public sealed partial class InputUser : IScriptActionReader
     public Godot.Collections.Array<InputRouteConflict> try_set_route(InputRoute route) => TryRoute(route, "try_set_route");
 
     // try_set_route's work, its reports naming the method the script called.
+    [IgnoreMember]
     private Godot.Collections.Array<InputRouteConflict> TryRoute(InputRoute route, string method)
     {
         if (!IsOpen)
         {
-            GD.PushError($"[GodotEnhancedInput] {method} on {this}: the user is not open.");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.Closed, $"{method} on {this}", "the user is not open.", this);
             return null;
         }
         try
@@ -64,18 +50,6 @@ public sealed partial class InputUser : IScriptActionReader
         }
     }
 
-    /// <summary>GDScript: whether anything gives the user input from Godot (<see cref="HasDevices"/>).</summary>
-    public bool has_devices() => HasDevices;
-
-    /// <summary>GDScript: the devices the user owns now (<see cref="GetOwnedDevices"/>).</summary>
-    public Godot.Collections.Array<InputDeviceInfo> get_owned_devices() => new(GetOwnedDevices());
-
-    /// <summary>GDScript: the connected devices the user may read now (<see cref="GetUsableDevices"/>).</summary>
-    public Godot.Collections.Array<InputDeviceInfo> get_usable_devices() => new(GetUsableDevices());
-
-    /// <summary>GDScript: ends the user (idempotent).</summary>
-    public void close() => Close();
-
     /// <summary>
     /// GDScript: gives the user an event at the direct intake stage (<see cref="Feed"/>). True when it was given (unlike
     /// C#, not whether a rebinding capture took it); false, with an error, on a closed user or without an event.
@@ -89,6 +63,7 @@ public sealed partial class InputUser : IScriptActionReader
     /// </summary>
     public bool feed_at_stage(InputEvent @event, int stage) => FeedAt(@event, stage, "feed_at_stage");
 
+    [IgnoreMember]
     private bool FeedAt(InputEvent @event, int stage, string method)
     {
         if (!Open(method)) return false;
@@ -110,47 +85,12 @@ public sealed partial class InputUser : IScriptActionReader
     //  Reads (an action is the resource, its id or its name)
     // ------------------------------------------------------------------
 
+    [IgnoreMember]
     private EnhancedInputAction A(Variant action, string method) => ScriptReads.Action(action, FindAction, method);
 
     EnhancedInputAction IScriptActionReader.ScriptAction(Variant action, string method) => A(action, method);
 
     ActionFacts IScriptActionReader.ScriptFacts(EnhancedInputAction action) => ValueFacts(action);
-
-    /// <summary>GDScript: whether the action is triggered now.</summary>
-    public bool is_triggered(Variant action) => ScriptActionReads.IsTriggered(this, action);
-
-    /// <summary>GDScript: whether the action's input is down now.</summary>
-    public bool is_input_down(Variant action) => ScriptActionReads.IsInputDown(this, action);
-
-    /// <summary>GDScript: the action's input went down on the latest tick.</summary>
-    public bool was_pressed(Variant action) => ScriptActionReads.WasPressed(this, action);
-
-    /// <summary>GDScript: the action's input was let go on the latest tick.</summary>
-    public bool was_released(Variant action) => ScriptActionReads.WasReleased(this, action);
-
-    /// <summary>GDScript: the action started on the latest tick.</summary>
-    public bool was_started(Variant action) => ScriptActionReads.WasStarted(this, action);
-
-    /// <summary>GDScript: the action triggered on the latest tick.</summary>
-    public bool was_triggered(Variant action) => ScriptActionReads.WasTriggered(this, action);
-
-    /// <summary>GDScript: the action completed on the latest tick.</summary>
-    public bool was_completed(Variant action) => ScriptActionReads.WasCompleted(this, action);
-
-    /// <summary>GDScript: the action was canceled or cut off on the latest tick.</summary>
-    public bool was_canceled(Variant action) => ScriptActionReads.WasCanceled(this, action);
-
-    /// <summary>GDScript: the action became triggered within the last <paramref name="within_seconds"/> and was not consumed.</summary>
-    public bool has_buffered_trigger(Variant action, double within_seconds) => ScriptActionReads.HasBufferedTrigger(this, action, within_seconds);
-
-    /// <summary>GDScript: input buffering, once per activation (<see cref="TryConsumeBufferedTrigger"/>).</summary>
-    public bool try_consume_buffered_trigger(Variant action, double within_seconds) => ScriptActionReads.TryConsumeBufferedTrigger(this, action, within_seconds);
-
-    /// <summary>GDScript: the action's phase (0 idle, 1 ongoing, 2 triggered).</summary>
-    public int get_phase(Variant action) => ScriptActionReads.Phase(this, action);
-
-    /// <summary>GDScript: a copy of the action's state with the latest tick's counts and event log, as a Dictionary.</summary>
-    public Godot.Collections.Dictionary get_state(Variant action) => ScriptActionReads.State(this, action);
 
     /// <summary>GDScript: an immutable copy of the whole frame (<see cref="CaptureTick"/>). Null, with an error, from a callback during a tick.</summary>
     public InputFrameSnapshot capture_tick()
@@ -253,10 +193,11 @@ public sealed partial class InputUser : IScriptActionReader
     //  Changes: on a closed user, an error and a neutral result
     // ------------------------------------------------------------------
 
+    [IgnoreMember]
     private bool Open(string method)
     {
         if (IsOpen) return true;
-        GD.PushError($"[GodotEnhancedInput] {method} on {this}: the user is not open.");
+        InputDiagnosticCodes.Error(InputDiagnosticCode.Closed, $"{method} on {this}", "the user is not open.", this);
         return false;
     }
 
@@ -268,7 +209,8 @@ public sealed partial class InputUser : IScriptActionReader
         try { return work(); }
         catch (Exception e) when (UserChanges.IsCallerError(e))
         {
-            GD.PushError($"[GodotEnhancedInput] {method} on {this}: {e.Message}");
+            InputDiagnosticCodes.Error(e is ArgumentException ? InputDiagnosticCode.InvalidArgument : InputDiagnosticCode.InvalidState,
+                $"{method} on {this}", e.Message, this);
             return failed;
         }
     }
@@ -276,9 +218,6 @@ public sealed partial class InputUser : IScriptActionReader
     /// <summary>GDScript: loads a configuration (<see cref="LoadConfiguration"/>). False, with an error, on a closed user.</summary>
     public bool load_configuration(EnhancedInputConfig config, bool activate_startup_contexts)
         => Change("load_configuration", () => LoadConfiguration(config, activate_startup_contexts));
-
-    /// <summary>GDScript: the configuration.</summary>
-    public EnhancedInputConfig get_configuration() => Configuration;
 
     /// <summary>GDScript: an action by id or name (null, with an error, for a name that matches several).</summary>
     public EnhancedInputAction find_action(string id_or_name)
@@ -295,6 +234,7 @@ public sealed partial class InputUser : IScriptActionReader
     }
 
     // A context given as the resource, its id or its name; throws ArgumentException (reported by the callers) otherwise.
+    [IgnoreMember]
     private EnhancedInputMappingContext Context(Variant context)
     {
         if (context.VariantType == Variant.Type.Object)
@@ -360,6 +300,7 @@ public sealed partial class InputUser : IScriptActionReader
     public ContextHandle switch_context_at(ContextHandle from, Variant to, Variant priority, Variant options)
         => SwitchAt(from, to, priority, options, "switch_context_at");
 
+    [IgnoreMember]
     private ContextHandle SwitchAt(ContextHandle from, Variant to, Variant priority, Variant options, string method)
         => Try(method, () => SwitchContext(from, Context(to), Priority(priority), Options(options)));
 
@@ -370,6 +311,7 @@ public sealed partial class InputUser : IScriptActionReader
     public ContextHandle force_switch_context_at(Variant from, Variant to, Variant priority, Variant options)
         => ForceSwitchAt(from, to, priority, options, "force_switch_context_at");
 
+    [IgnoreMember]
     private ContextHandle ForceSwitchAt(Variant from, Variant to, Variant priority, Variant options, string method)
         => Try(method, () => ForceSwitchContext(Context(from), Context(to), Priority(priority), Options(options)));
 
@@ -382,9 +324,6 @@ public sealed partial class InputUser : IScriptActionReader
     /// <summary>GDScript: changes an active context's shared priority, for every holder (<see cref="SetContextPriority"/>). False when it is not active.</summary>
     public bool set_context_priority(Variant context, Variant priority)
         => Try("set_context_priority", () => SetContextPriority(Context(context), Priority(priority) ?? throw new ArgumentException("the priority is an int; got null.")));
-
-    /// <summary>GDScript: the active contexts, highest priority first.</summary>
-    public Godot.Collections.Array<EnhancedInputMappingContext> get_contexts() => new(Contexts);
 
     /// <summary>GDScript: an active context's priority, or null.</summary>
     public Variant get_context_priority(Variant context)
@@ -446,12 +385,14 @@ public sealed partial class InputUser : IScriptActionReader
     /// <summary>GDScript: calls <paramref name="callable"/> (no arguments) each time the action is canceled or cut off.</summary>
     public ActionSubscription on_canceled(Variant action, Variant callable) => Subscribe(action, ActionEvents.Canceled, callable, "on_canceled");
 
+    [IgnoreMember]
     private ActionSubscription Subscribe(Variant action, ActionEvents events, Variant callable, string method)
     {
         using (callable) return Subscribe(A(action, method), events, callable, withArgs: false, method);
     }
 
     // The caller disposes the callable's Variant: the connection made here keeps the engine's own reference.
+    [IgnoreMember]
     private ActionSubscription Subscribe(EnhancedInputAction action, ActionEvents events, Variant callable, bool withArgs, string method)
     {
         if (action == null || !Open(method)) return null;
@@ -465,9 +406,6 @@ public sealed partial class InputUser : IScriptActionReader
 
     /// <summary>GDScript: ends every subscription to one action, whoever made it (forceful: release your own subscription or scope to end only yours).</summary>
     public bool force_unbind_all(Variant action) => A(action, "force_unbind_all") is { } a && Change("force_unbind_all", () => ForceUnbindAll(a));
-
-    /// <summary>GDScript: whether the action signals are emitted.</summary>
-    public bool get_emit_action_signals() => EmitActionSignals;
 
     /// <summary>GDScript: emit the action signals or not.</summary>
     public bool set_emit_action_signals(bool emit) => Change("set_emit_action_signals", () => EmitActionSignals = emit);
@@ -483,6 +421,7 @@ public sealed partial class InputUser : IScriptActionReader
     /// </summary>
     public bool inject(Variant action, Variant value) => Inject(action, value, "inject");
 
+    [IgnoreMember]
     private bool Inject(Variant action, Variant value, string method)
     {
         var a = A(action, method);

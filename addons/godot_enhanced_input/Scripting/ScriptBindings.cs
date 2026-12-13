@@ -1,0 +1,148 @@
+// The script API: which types scripts use, and how members that the naming rules do not cover reach scripts (see
+// ScriptBindingAttributes.cs and tools/BindingGenerator/README.md). Read by tools/BindingGenerator, never compiled into the
+// plugin. Any other public member of these types is bound by the rules: a method M as m, a property P as get_p (is_p,
+// has_p, can_p), plus set_p with a public setter.
+
+using GodotEnhancedInput;
+
+// The types scripts use.
+[assembly: ScriptApi(
+    typeof(EnhancedInput), typeof(InputUser), typeof(InputFrame), typeof(InputFrameSnapshot), typeof(InputTester),
+    typeof(ContextHandle), typeof(HapticHandle), typeof(InputScope), typeof(ActionSubscription), typeof(InjectionHandle), typeof(VirtualControlHandle),
+    typeof(InputRoute), typeof(InputDeviceInfo), typeof(InputRouteConflict),
+    typeof(InputUserLayouts), typeof(InputUserPrompts), typeof(InputUserControlSchemes), typeof(InputUserView), typeof(InputUserSensors),
+    typeof(InputUserRebinding), typeof(InputRebindSession), typeof(InputUserProfiles), typeof(InputUserOwnership),
+    typeof(InputUserHaptics), typeof(InputUserRecording), typeof(InputUserDiagnostics),
+    typeof(InputUserNode), typeof(InputJoinAdapter), typeof(InputUIAdapter), typeof(EnhancedInputContextNode),
+    typeof(TouchControl), typeof(VirtualButton), typeof(VirtualJoystick), typeof(TouchZone), typeof(InputDebugOverlay),
+    typeof(InputUserSettings), typeof(RebindCapture), typeof(RuleScope))]
+
+// Members whose script methods are written by hand, under other names than the rules give or doing more than forwarding.
+[assembly: ScriptManual(typeof(InputUserLayouts), nameof(InputUserLayouts.Set), "set_layout")]          // a script method named set hides Object.set
+[assembly: ScriptManual(typeof(InputUserLayouts), nameof(InputUserLayouts.TrySet), "set_layout")]       // set_layout answers false where TrySet does
+[assembly: ScriptManual(typeof(InputUserOwnership), nameof(InputUserOwnership.Get), "get_owner")]       // a script method named get hides Object.get
+[assembly: ScriptManual(typeof(InputUserPrompts), nameof(InputUserPrompts.BBCode), "bbcode", "bbcode_for")]
+[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.TrySetRoute), "try_set_route")]
+[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.Id), "get_id")]                             // the id's string form
+[assembly: ScriptManual(typeof(InputTester), nameof(InputTester.Press), "press_key", "press_mouse", "press_button")]
+[assembly: ScriptManual(typeof(InputTester), nameof(InputTester.Release), "release_key", "release_mouse", "release_button")]
+[assembly: ScriptManual(typeof(InputTester), nameof(InputTester.Tap), "tap_key")]
+[assembly: ScriptManual(typeof(InputScope), nameof(InputScope.Keep), "keep")]
+[assembly: ScriptManual(typeof(HapticHandle), nameof(HapticHandle.IsLooping), "is_looping")]
+[assembly: ScriptManual(typeof(EnhancedInput), nameof(EnhancedInput.GetUser), "get_user")]              // by the id's string form
+[assembly: ScriptManual(typeof(EnhancedInput), nameof(EnhancedInput.FeedEvent), "feed_event")]
+[assembly: ScriptManual(typeof(InputRoute), nameof(InputRoute.ForDevices), "device_route", On = typeof(EnhancedInput))]   // scripts call no C# statics
+[assembly: ScriptManual(typeof(InputRoute), nameof(InputRoute.ForWindow), "window_route", On = typeof(EnhancedInput))]
+[assembly: ScriptManual(typeof(InputRoute), nameof(InputRoute.Manual), "manual_route", On = typeof(EnhancedInput))]
+[assembly: ScriptManual(typeof(InputRoute), nameof(InputRoute.PollsInputMap), "polls_input_map")]
+[assembly: ScriptManual(typeof(TouchControl), nameof(TouchControl.Editing), "is_editing", "set_editing")]
+[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.GetTriggerProgress), "get_trigger_progress")]   // the List overload fills a C# list
+[assembly: ScriptManual(typeof(InputRoute), nameof(InputRoute.Filter), "get_filter", "with_filter")]   // the filter by name
+[assembly: ScriptManual(typeof(InputRouteConflict), nameof(InputRouteConflict.Filter), "get_filter")]
+[assembly: ScriptManual(typeof(InputTester), nameof(InputTester.Captures), "get_captures")]
+[assembly: ScriptManual(typeof(RebindCapture), nameof(RebindCapture.Result), "is_applied")]   // RebindResult is a C# struct: scripts read whether it applied
+
+// Typed reads: scripts have one getter per value type where C# has Read<T>, and has_value and get_read_status for TryRead.
+[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.Read), "get_bool", "get_float", "get_int", "get_option_id", "get_vector2", "get_vector3",
+    "get_vector4", "get_rotation", "get_pose", "get_pose2d", "get_ray", "get_touch", "get_pen", "get_skeleton", "get_custom", "get_sample", "read")]
+[assembly: ScriptManual(typeof(InputFrame), nameof(InputFrame.Read), "get_bool", "get_float", "get_int", "get_option_id", "get_vector2", "get_vector3",
+    "get_vector4", "get_rotation", "get_pose", "get_pose2d", "get_ray", "get_touch", "get_pen", "get_skeleton", "get_custom", "get_sample", "read")]
+[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.TryRead), "has_value", "get_read_status")]
+[assembly: ScriptManual(typeof(InputFrame), nameof(InputFrame.TryRead), "has_value", "get_read_status")]
+
+// Optional C# arguments: scripts have no default values, so the full form is a second method.
+[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.Feed), "feed", "feed_at_stage")]
+[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.PushContext), "push_context", "push_context_at")]
+[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.SwitchContext), "switch_context", "switch_context_at")]
+[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.ForceSwitchContext), "force_switch_context", "force_switch_context_at")]
+[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.CancelVirtualControl), "cancel_virtual_control", "cancel_virtual_control_with_reason")]
+[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.ClearInput), "clear_input", "clear_input_with_reason")]
+[assembly: ScriptManual(typeof(InputScope), nameof(InputScope.PushContext), "push_context", "push_context_at")]
+[assembly: ScriptManual(typeof(InjectionHandle), nameof(InjectionHandle.Cancel), "cancel", "cancel_with_reason")]
+[assembly: ScriptManual(typeof(VirtualControlHandle), nameof(VirtualControlHandle.Cancel), "cancel", "cancel_with_reason")]
+[assembly: ScriptManual(typeof(InputUserPrompts), nameof(InputUserPrompts.List), "list", "list_for")]
+[assembly: ScriptManual(typeof(InputUserPrompts), nameof(InputUserPrompts.Text), "text", "text_for")]
+[assembly: ScriptManual(typeof(InputUserPrompts), nameof(InputUserPrompts.Icon), "icon", "icon_for")]
+
+// One device rather than all the user's: the _on form, with the script failure contract for a device the user cannot use.
+[assembly: ScriptManual(typeof(InputScope), nameof(InputScope.PlayHaptic), "play_haptic", "play_haptic_on")]
+[assembly: ScriptManual(typeof(InputUserHaptics), nameof(InputUserHaptics.Play), "play", "play_on")]
+[assembly: ScriptManual(typeof(InputUserHaptics), nameof(InputUserHaptics.Rumble), "rumble", "rumble_on")]
+[assembly: ScriptManual(typeof(InputUserHaptics), nameof(InputUserHaptics.StopRumble), "stop_rumble", "stop_rumble_on")]
+[assembly: ScriptManual(typeof(InputUserHaptics), nameof(InputUserHaptics.SetLight), "set_light", "set_light_on")]
+[assembly: ScriptManual(typeof(InputUserHaptics), nameof(InputUserHaptics.SetTriggerResistance), "set_trigger_resistance", "set_trigger_resistance_on")]
+[assembly: ScriptManual(typeof(InputUserHaptics), nameof(InputUserHaptics.SetForceFeedback), "set_force_feedback", "set_force_feedback_on")]
+
+// C# members whose script form takes another kind of argument.
+[assembly: ScriptManual(typeof(InputScope), nameof(InputScope.On), "on")]                               // a Callable where C# takes a delegate
+[assembly: ScriptManual(typeof(InputUserRecording), nameof(InputUserRecording.StartReplay), "replay_file")]   // a file where C# takes an InputRecording
+
+// Script methods with no C# member of their own.
+[assembly: ScriptOnly(typeof(InputRouteConflict), "get_message", "the conflict as text (ToString in C#)")]
+[assembly: ScriptOnly(typeof(RuleScope), "*", "the functions a RuleCondition's rule calls (held(\"aim\"), value(\"brake\")); no C# API of its own")]
+[assembly: ScriptOnly(typeof(InputTester), "load_configuration", "loads a configuration on the tester's user (C# calls the user's LoadConfiguration)")]
+
+// C# only, each with why: scripts reach the same through another method, or the type cannot cross into a script.
+[assembly: ScriptIgnore(typeof(InputUser), nameof(InputUser.ActionEvent), "a C# event; scripts have the Action* signals and on(…)")]
+[assembly: ScriptIgnore(typeof(InputUser), nameof(InputUser.SequenceEventRaised), "a C# event; scripts have the SequenceEvent signal")]
+[assembly: ScriptIgnore(typeof(EnhancedInput), nameof(EnhancedInput.Instance), "static; scripts use the autoload by name")]
+[assembly: ScriptIgnore(typeof(EnhancedInput), nameof(EnhancedInput.AddBackend), "InputBackend is a plain C# class")]
+[assembly: ScriptIgnore(typeof(EnhancedInput), nameof(EnhancedInput.RemoveBackend), "InputBackend is a plain C# class")]
+[assembly: ScriptIgnore(typeof(EnhancedInput), nameof(EnhancedInput.Backends), "InputBackend is a plain C# class")]
+[assembly: ScriptIgnore(typeof(EnhancedInput), nameof(EnhancedInput.SetDeviceSkeleton), "skeletons come from C#, as for inject")]
+[assembly: ScriptIgnore(typeof(EnhancedInput), nameof(EnhancedInput.SetDeviceCustom), "custom payloads come from C#, as for inject")]
+[assembly: ScriptIgnore(typeof(InputDeviceInfo), nameof(InputDeviceInfo.Backend), "InputBackend is a plain C# class")]
+[assembly: ScriptIgnore(typeof(InputDeviceInfo), nameof(InputDeviceInfo.Layout), "InputDeviceLayout is a plain C# class")]
+[assembly: ScriptIgnore(typeof(InputUserView), nameof(InputUserView.PointerRayProjector), "a C# delegate; scripts set the camera (set_camera) or the overrides")]
+[assembly: ScriptIgnore(typeof(InputUserProfiles), nameof(InputUserProfiles.Current), "InputProfile is a plain C# object; scripts save, load and apply profiles by path or name")]
+[assembly: ScriptIgnore(typeof(InputUserHaptics), nameof(InputUserHaptics.Output), "IHapticsOutput is a C# interface (tests and tools capture output in C#)")]
+[assembly: ScriptIgnore(typeof(InputUserDiagnostics), nameof(InputUserDiagnostics.GetModifierMemory), "ModifierMemory is a plain C# object")]
+[assembly: ScriptIgnore(typeof(InputUserDiagnostics), nameof(InputUserDiagnostics.HardwareMonitor), "InputChannelMonitor is a plain C# object; scripts start and stop it")]
+[assembly: ScriptIgnore(typeof(InputUserDiagnostics), nameof(InputUserDiagnostics.Profiler), "InputProfiler is a plain C# object; scripts save its profile (stop_profiling(path))")]
+[assembly: ScriptIgnore(typeof(InputUserDiagnostics), nameof(InputUserDiagnostics.ReadRaw), "SourceKey is a C# struct")]
+[assembly: ScriptIgnore(typeof(InputUserPrompts), nameof(InputUserPrompts.DeviceSwitched), "a C# event; scripts have the InputDeviceChanged signal")]
+[assembly: ScriptIgnore(typeof(InputUserRebinding), nameof(InputUserRebinding.RebindCompleted), "a C# event; scripts get each result from its call")]
+[assembly: ScriptIgnore(typeof(RuleScope), nameof(RuleScope.Allowed), "the actions a rule may read, set by its condition before the rule runs")]
+[assembly: ScriptIgnore(typeof(TouchControl), nameof(TouchControl.MousePointer), "a constant (-100); scripts compare pointer ids with it by value")]
+
+// The enums scripts pass as ints, by their names in gei.gd (class GEI): GEI.ConflictPolicy.SWAP rather than 2. Short names
+// where the C# one is long only because C# has no namespaces of its own for them.
+[assembly: ScriptEnum(typeof(ActionEvents), "ActionEvents")]
+[assembly: ScriptEnum(typeof(ActionOverrideFields), "ActionOverrideFields")]
+[assembly: ScriptEnum(typeof(ActionValueFlags), "ActionValueFlags")]
+[assembly: ScriptEnum(typeof(ActionValueKind), "ActionValueKind")]
+[assembly: ScriptEnum(typeof(BindingOverrideFields), "BindingOverrideFields")]
+[assembly: ScriptEnum(typeof(CalibrationTarget), "CalibrationTarget")]
+[assembly: ScriptEnum(typeof(RebindConflictPolicy), "ConflictPolicy")]
+[assembly: ScriptEnum(typeof(ConflictScope), "ConflictScope")]
+[assembly: ScriptEnum(typeof(ContactPhase), "ContactPhase")]
+[assembly: ScriptEnum(typeof(ContextConflict), "ContextConflict")]
+[assembly: ScriptEnum(typeof(ControllerFamily), "ControllerFamily")]
+[assembly: ScriptEnum(typeof(ControllerFeatures), "ControllerFeatures")]
+[assembly: ScriptEnum(typeof(ControllerFamilies), "ControllerFamilies")]
+[assembly: ScriptEnum(typeof(DeviceKind), "DeviceKind")]
+[assembly: ScriptEnum(typeof(DeviceRole), "DeviceRole")]
+[assembly: ScriptEnum(typeof(InputEndReason), "EndReason")]
+[assembly: ScriptEnum(typeof(InputEdges), "InputEdges")]
+[assembly: ScriptEnum(typeof(InputLoop), "InputLoop")]
+[assembly: ScriptEnum(typeof(IntakeStage), "IntakeStage")]
+[assembly: ScriptEnum(typeof(JoypadStyle), "JoypadStyle")]
+[assembly: ScriptEnum(typeof(KeyMatch), "KeyMatch")]
+[assembly: ScriptEnum(typeof(ProfileLoadStatus), "ProfileLoadStatus")]
+[assembly: ScriptEnum(typeof(ReadStatus), "ReadStatus")]
+[assembly: ScriptEnum(typeof(RebindCaptureCancelReason), "RebindCaptureCancelReason")]
+[assembly: ScriptEnum(typeof(RebindCaptureStatus), "RebindCaptureStatus")]
+[assembly: ScriptEnum(typeof(InputRouteConflictReason), "RouteConflictReason")]
+[assembly: ScriptEnum(typeof(TickMode), "TickMode")]
+[assembly: ScriptEnum(typeof(TrackingFlags), "TrackingFlags")]
+[assembly: ScriptEnum(typeof(TrackingState), "TrackingState")]
+[assembly: ScriptEnum(typeof(TriggerPhase), "TriggerPhase")]
+[assembly: ScriptEnum(typeof(TriggerResistanceMode), "TriggerResistanceMode")]
+[assembly: ScriptEnum(typeof(TriggerSide), "TriggerSide")]
+[assembly: ScriptEnum(typeof(InputUserNodeRoute), "UserNodeRoute")]
+[assembly: ScriptEnum(typeof(ValueAccumulation), "ValueAccumulation")]
+
+// Adapters: an action parameter is a Variant in scripts (the resource, its id or its name), resolved by the reader's
+// ScriptAction, which reports an unknown one; a snapshot reaches scripts as its dictionary.
+[assembly: ScriptParameter(typeof(EnhancedInputAction), "ScriptAction")]
+[assembly: ScriptReturn(typeof(ActionSnapshot), "ScriptValues.SnapshotData")]

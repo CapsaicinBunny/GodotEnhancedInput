@@ -141,6 +141,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     }
 
     // An enum value cast from a number it does not name would be taken for some other choice (or for none).
+    [IgnoreMember]
     private static void Defined<T>(T value, string name) where T : struct, Enum
     {
         if (!Enum.IsDefined(value)) throw new ArgumentOutOfRangeException(name, value, $"Not a {typeof(T).Name}.");
@@ -221,6 +222,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     //  are their enum values
     // ------------------------------------------------------------------
 
+    [IgnoreMember]
     private bool Defined(int policy, int scope, string method)
         => _a.Defined(method, policy, out RebindConflictPolicy _) && _a.Defined(method, scope, out ConflictScope _);
 
@@ -266,10 +268,6 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
         };
     }
 
-    /// <summary>GDScript: the user.</summary>
-    [UserRead]
-    public InputUser get_user() => User;
-
     /// <summary>GDScript: begins a rebinding session (<paramref name="close_with"/>: a node whose leaving the tree cancels it, or null). Null, with an error, while one is open (the user's, or another user's on a profile they share).</summary>
     [UserChange]
     public InputRebindSession begin_session(Node close_with)
@@ -282,10 +280,6 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
         }
         return _a.Answer("begin_session", () => BeginSession(close_with), null);
     }
-
-    /// <summary>GDScript: the open rebinding session, or null.</summary>
-    [UserRead]
-    public InputRebindSession get_session() => Session;
 
     /// <summary>GDScript: the slots, as Dictionaries (id, display_name, category, action, default_source, current_source, is_overridden).</summary>
     [UserRead]
@@ -351,10 +345,6 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     [UserChange]
     public bool unregister_context(Variant context)
         => _a.ChangeContext("unregister_context", context, UnregisterContext);
-
-    /// <summary>GDScript: the contexts whose slots are listed.</summary>
-    [UserRead]
-    public Godot.Collections.Array<EnhancedInputMappingContext> get_known_contexts() => new(GetKnownContexts());
 
     /// <summary>
     /// GDScript: <see cref="BeginCapture"/>: captures the next press for a slot (<paramref name="part"/> −1: the whole slot) and returns the capture's handle. Options: null (the
@@ -461,17 +451,13 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     [UserChange]
     public bool force_cancel_capture() => _a.Change("force_cancel_capture", ForceCancelCapture);
 
-    /// <summary>GDScript: the capture running now, or null.</summary>
-    [UserRead]
-    public RebindCapture get_current_capture() => CurrentCapture;
-
     // The capture state read piece by piece, for the tests (CurrentCapture is the public form).
+    [IgnoreMember]
     internal bool IsCapturing => _a.Reading?.IsCapturing ?? false;
+    [IgnoreMember]
     internal string CaptureId => _a.Reading?.CaptureId;
+    [IgnoreMember]
     internal int CapturePart => _a.Reading?.CapturePart ?? -1;
+    [IgnoreMember]
     internal bool LastCaptureTimedOut => _a.Reading?.LastCaptureTimedOut ?? false;
-    internal bool is_capturing() => IsCapturing;
-    internal string get_capture_id() => CaptureId ?? string.Empty;
-    internal int get_capture_part() => CapturePart;
-    internal bool get_last_capture_timed_out() => LastCaptureTimedOut;
 }

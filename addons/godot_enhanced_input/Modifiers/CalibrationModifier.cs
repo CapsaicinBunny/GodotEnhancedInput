@@ -9,7 +9,7 @@ namespace GodotEnhancedInput;
 /// (e.g. in a calibration screen) and store them, or let a <see cref="DeviceProfile"/> provide them.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Deadzones and calibration", "Corrects an axis that does not read −1…1 around its centre.")]
 public partial class CalibrationModifier : InputModifier
 {
     /// <summary>Measured reading at full negative travel, per component.</summary>
@@ -24,6 +24,7 @@ public partial class CalibrationModifier : InputModifier
         => new(Map(v.X, Min.X, Center.X, Max.X), Map(v.Y, Min.Y, Center.Y, Max.Y), Map(v.Z, Min.Z, Center.Z, Max.Z));
 
     /// <summary>Maps one value with a min/centre/max calibration.</summary>
+    [IgnoreMember]
     internal static float Map(float v, float min, float center, float max)
     {
         if (v >= center) return max > center ? Mathf.Clamp((v - center) / (max - center), 0f, 1f) : 0f;

@@ -11,7 +11,7 @@ namespace GodotEnhancedInput;
 /// long, the charge fizzles and the trigger goes idle until released).</para>
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Timing", "After being held for a time, once or every tick; or on release, a charge.")]
 public partial class HoldTrigger : InputTrigger
 {
     /// <summary>How long the value must stay actuated.</summary>

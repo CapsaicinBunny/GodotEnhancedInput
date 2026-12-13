@@ -27,7 +27,7 @@ using Godot;
     // Device catalogues for device views, and a recording's entries (read by the recording tools).
     typeof(GodotEnhancedInput.DeviceModel), typeof(GodotEnhancedInput.DeviceCatalog), typeof(GodotEnhancedInput.DeviceGroup), typeof(GodotEnhancedInput.RecordedInput), typeof(GodotEnhancedInput.RecordedTick), typeof(GodotEnhancedInput.RecordedInputKind),
     typeof(GodotEnhancedInput.BindingValidator), typeof(GodotEnhancedInput.BindingIssue), typeof(GodotEnhancedInput.LayoutIssue),
-    typeof(GodotEnhancedInput.IssueSeverity), typeof(GodotEnhancedInput.InputCodeGenerator), typeof(GodotEnhancedInput.InputMapImporter),
+    typeof(GodotEnhancedInput.IssueSeverity), typeof(GodotEnhancedInput.InputDiagnosticCode), typeof(GodotEnhancedInput.InputDiagnosticCodes), typeof(GodotEnhancedInput.InputDiagnostic), typeof(GodotEnhancedInput.InputCodeGenerator), typeof(GodotEnhancedInput.InputMapImporter),
     typeof(GodotEnhancedInput.ImportedInputMap), typeof(GodotEnhancedInput.HelpAttribute), typeof(GodotEnhancedInput.StackEntryInfo),
     typeof(GodotEnhancedInput.InputControlCatalog), typeof(GodotEnhancedInput.InputControlEntry), typeof(GodotEnhancedInput.BindingEditing),
     typeof(GodotEnhancedInput.ConditionGraph),

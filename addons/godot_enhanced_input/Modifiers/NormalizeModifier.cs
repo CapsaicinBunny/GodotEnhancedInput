@@ -23,9 +23,10 @@ public enum NormalizeMode
 /// to a square, or a square one to a circle.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Response curves", "Scales to length 1 (diagonals not faster), or turns a round stick gate square or back.")]
 public partial class NormalizeModifier : InputModifier
 {
+    [IgnoreMember]
     private NormalizeMode _mode = NormalizeMode.Unit;
 
     /// <summary>Unit length, or a stick's gate shape.</summary>
@@ -64,6 +65,7 @@ public partial class NormalizeModifier : InputModifier
     }
 
     // Unit mode (a three-component value comes with W zero, which stays zero).
+    [IgnoreMember]
     private Vector4 Unit(Vector4 value)
     {
         float length = value.Length();
@@ -73,6 +75,7 @@ public partial class NormalizeModifier : InputModifier
     }
 
     // A round gate to a square or back, on X and Y (Z passes through).
+    [IgnoreMember]
     private Vector3 Gate(Vector3 value)
     {
         var flat = new Vector2(value.X, value.Y);
@@ -91,6 +94,7 @@ public partial class NormalizeModifier : InputModifier
     };
 
     /// <inheritdoc/>
+    [IgnoreMember]
     protected override ValueField StructuredFields => ValueField.Direction;
 
     /// <inheritdoc/>

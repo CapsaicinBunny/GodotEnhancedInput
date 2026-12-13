@@ -8,7 +8,7 @@ namespace GodotEnhancedInput;
 /// "sensitivity at least 1.5". See <see cref="InputUserSettings.GetValue"/>.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Player", "A player setting or flag (precision mode on).")]
 public partial class SettingCondition : InputCondition
 {
     /// <summary>The setting's name.</summary>

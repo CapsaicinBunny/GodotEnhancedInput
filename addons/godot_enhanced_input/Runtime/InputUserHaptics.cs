@@ -201,10 +201,12 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
             ? device.Index : null;
 
     // Whether the device is a connected backend device of the user's host that the user owns.
+    [IgnoreMember]
     private bool IsBackendOf(InputPlayer runtime, InputDeviceInfo device)
         => device.Backend != null && device.IsDeviceConnected && IsOfHost(device) && runtime.OwnedCustomDevices.Contains(device.Id);
 
     // A device object of another host can carry the same index or id as one of this host's: it is never this host's.
+    [IgnoreMember]
     private bool IsOfHost(InputDeviceInfo device) => _a.State.Host is not { } host || host.IsOwnDevice(device);
 
     /// <summary>Where effects are sent (Godot's joypad vibration by default; tests and tools can capture them). C# only.</summary>
@@ -238,14 +240,6 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// <summary>The backend devices the user's effects can reach (its route's).</summary>
     internal IReadOnlyCollection<string> OwnedCustomDevices => _a.Reading is { } runtime ? new List<string>(runtime.OwnedCustomDevices) : new List<string>();
 
-    // ------------------------------------------------------------------
-    //  GDScript: a command reaches every device of the user's; its _on form, one InputDeviceInfo (null is an error)
-    // ------------------------------------------------------------------
-
-    /// <summary>GDScript: the user.</summary>
-    [UserRead]
-    public InputUser get_user() => User;
-
     /// <summary>
     /// GDScript: plays an effect on every device of the user's. Returns the playing instance (a <see cref="HapticHandle"/>
     /// to stop or adjust), or null, with an error, on a closed user or without an effect.
@@ -272,6 +266,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
         return _a.Answer("bind", () => Bind(a, flags, effect, strength), null);
     }
 
+    [IgnoreMember]
     private bool Effect(HapticEffect effect, string method) => _a.Present(method, effect, "effect");
 
     /// <summary>GDScript: stops one playing effect (the same as the handle's <c>stop()</c>).</summary>
@@ -285,10 +280,6 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// <summary>GDScript: stops every effect.</summary>
     [UserChange]
     public bool stop_all() => _a.Change("stop_all", StopAll);
-
-    /// <summary>GDScript: the playing effects, as <see cref="HapticHandle"/>s.</summary>
-    [UserRead]
-    public Godot.Collections.Array<HapticHandle> get_playing() => new(Playing);
 
     /// <summary>GDScript: rumbles every device of the user's for <paramref name="seconds"/>; the playing instance, or null.</summary>
     [UserChange]
@@ -380,6 +371,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     // not reach every pad (the commands without _on do that). A closed or disposed handle is reported first.
     // The result says whether the request was accepted for the device: a connected device of the user's host that the
     // user may use. It does not confirm the hardware output (a pad without a light, or one another user drives).
+    [IgnoreMember]
     private bool DeviceArg(InputDeviceInfo device, string method)
     {
         if (!_a.Open(method)) return false;
@@ -392,31 +384,15 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     private T OnDevice<T>(string method, InputDeviceInfo device, Func<T> work, T refused)
         => DeviceArg(device, method) ? _a.Answer(method, work, refused) : refused;
 
-    /// <summary>GDScript: the vibration strength setting's name.</summary>
-    [UserRead]
-    public string get_vibration_strength_setting() => VibrationStrengthSetting;
-
     /// <summary>GDScript: sets the vibration strength setting's name.</summary>
     [UserChange]
     public bool set_vibration_strength_setting(string name) => _a.Change("set_vibration_strength_setting", () => VibrationStrengthSetting = name);
-
-    /// <summary>GDScript: the force feedback strength setting's name.</summary>
-    [UserRead]
-    public string get_force_feedback_strength_setting() => ForceFeedbackStrengthSetting;
 
     /// <summary>GDScript: sets the force feedback strength setting's name.</summary>
     [UserChange]
     public bool set_force_feedback_strength_setting(string name) => _a.Change("set_force_feedback_strength_setting", () => ForceFeedbackStrengthSetting = name);
 
-    /// <summary>GDScript: the refresh period of slow effects, in seconds.</summary>
-    [UserRead]
-    public float get_refresh_seconds() => RefreshSeconds;
-
     /// <summary>GDScript: sets the refresh period of slow effects.</summary>
     [UserChange]
     public bool set_refresh_seconds(float seconds) => _a.Change("set_refresh_seconds", () => RefreshSeconds = seconds);
-
-    /// <summary>GDScript: the backend devices the user's effects can reach.</summary>
-    [UserRead]
-    internal string[] get_owned_custom_devices() => new List<string>(OwnedCustomDevices).ToArray();
 }

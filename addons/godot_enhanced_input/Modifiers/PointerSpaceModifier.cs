@@ -22,9 +22,10 @@ public enum PointerSpace
 /// <see cref="InputUserView.PointerViewport"/> (by default its own).
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Axes and space", "A pointer position in another space: normalized, a rect, the 2D world.")]
 public partial class PointerSpaceModifier : InputModifier
 {
+    [IgnoreMember]
     private PointerSpace _space = PointerSpace.ViewportNormalized;
 
     /// <summary>The coordinate space to convert to.</summary>
@@ -62,6 +63,7 @@ public partial class PointerSpaceModifier : InputModifier
         return new Vector3(result.X, result.Y, value.Z);
     }
 
+    [IgnoreMember]
     private static Vector2 Normalize(Vector2 position, Vector2 size)
         => new(size.X != 0f ? position.X / size.X : 0f, size.Y != 0f ? position.Y / size.Y : 0f);
 

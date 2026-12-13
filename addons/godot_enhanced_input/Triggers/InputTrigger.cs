@@ -274,6 +274,7 @@ public abstract partial class InputTrigger : Resource
         }
     }
 
+    [IgnoreMember]
     private bool _enabled = true;
 
     /// <summary>

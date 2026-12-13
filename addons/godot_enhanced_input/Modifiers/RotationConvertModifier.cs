@@ -23,7 +23,7 @@ public enum RotationConversion
 /// degrees from a custom device into radians. Uses Godot's YXZ Euler order.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Rotation", "Converts between Euler angles, quaternions and rotation vectors.")]
 public partial class RotationConvertModifier : InputModifier
 {
     /// <summary>What to convert into what.</summary>

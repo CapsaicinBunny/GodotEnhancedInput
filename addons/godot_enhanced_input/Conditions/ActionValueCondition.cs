@@ -9,7 +9,7 @@ namespace GodotEnhancedInput;
 /// magnitude of a field (for numeric actions: of the whole value), or one component of it.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Other actions", "Another action's value, or one field of it, is above, below or between levels (Brake above 50 %, touch pressure above 0.75).")]
 public partial class ActionValueCondition : InputCondition
 {
     /// <summary>The action whose value is compared.</summary>

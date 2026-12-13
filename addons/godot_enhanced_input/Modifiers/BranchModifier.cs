@@ -55,11 +55,14 @@ public enum BranchWeight
 /// smoothing in it follows the value from where it is now, not from where it was when the chain last ran).
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Other actions and logic", "Runs a chain by a condition or an option (one per case), or blends two by a weight.")]
 public partial class BranchModifier : InputModifier
 {
+    [IgnoreMember]
     private BranchCondition _condition = BranchCondition.ActionTriggered;
+    [IgnoreMember]
     private BranchMix _mix = BranchMix.Switch;
+    [IgnoreMember]
     private BranchWeight _weightFrom = BranchWeight.Action;
 
     /// <summary>What is asked.</summary>
@@ -118,6 +121,7 @@ public partial class BranchModifier : InputModifier
     [Export] public Godot.Collections.Array<InputModifier> Else { get; set; } = new();
 
     /// <summary>True when the action is read: to choose a chain or as the blend weight.</summary>
+    [IgnoreMember]
     internal bool UsesAction => _mix == BranchMix.Blend
         ? _weightFrom == BranchWeight.Action
         : _condition is BranchCondition.ActionTriggered or BranchCondition.ActionOption or BranchCondition.OptionCases;
@@ -127,8 +131,10 @@ public partial class BranchModifier : InputModifier
     // chains is not inside itself, so it runs in both.
     [System.ThreadStatic] private static bool _warnedCycle;
 
+    [IgnoreMember]
     private bool Enter() => ReentryGuard<BranchModifier>.Enter(this);
 
+    [IgnoreMember]
     private static void Leave() => ReentryGuard<BranchModifier>.Leave();
 
     /// <inheritdoc/>
@@ -152,6 +158,7 @@ public partial class BranchModifier : InputModifier
         }
     }
 
+    [IgnoreMember]
     private static bool ChainReadsOtherActions(Godot.Collections.Array<InputModifier> chain)
     {
         if (chain == null) return false;
@@ -197,16 +204,20 @@ public partial class BranchModifier : InputModifier
     /// case is for the option).
     /// </summary>
     /// <exception cref="ObjectDisposedException">The user's handle was disposed.</exception>
+    [IgnoreMember]
     internal bool Holds(InputUser user) => Holds(InputUser.OpenRuntime(user));
 
     /// <summary>The case for the Enum action's option for a user now (OptionCases), or −1.</summary>
     /// <exception cref="ObjectDisposedException">The user's handle was disposed.</exception>
+    [IgnoreMember]
     internal int CaseIndex(InputUser user) => CaseIndex(InputUser.OpenRuntime(user));
 
     /// <summary>The blend weight for a user now, 0…1 (Blend).</summary>
     /// <exception cref="ObjectDisposedException">The user's handle was disposed.</exception>
+    [IgnoreMember]
     internal float BlendWeight(InputUser user) => BlendWeight(InputUser.OpenRuntime(user));
 
+    [IgnoreMember]
     internal bool Holds(InputPlayer player)
     {
         if (player == null) return false;
@@ -222,6 +233,7 @@ public partial class BranchModifier : InputModifier
         };
     }
 
+    [IgnoreMember]
     internal int CaseIndex(InputPlayer player)
     {
         if (player == null || Action == null || Cases == null) return -1;
@@ -232,6 +244,7 @@ public partial class BranchModifier : InputModifier
         return -1;
     }
 
+    [IgnoreMember]
     internal float BlendWeight(InputPlayer player) => Mathf.Clamp(_weightFrom switch
     {
         BranchWeight.Fixed => Weight,

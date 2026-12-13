@@ -4,7 +4,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>Clamps each component to a range. A component whose Min is above its Max uses the two the other way round.</summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Response curves", "Keeps each component between a lowest and a highest value.")]
 public partial class ClampModifier : InputModifier
 {
     /// <summary>Lowest value per component.</summary>

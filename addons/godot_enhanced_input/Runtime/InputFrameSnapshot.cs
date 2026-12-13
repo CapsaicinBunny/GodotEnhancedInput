@@ -100,30 +100,11 @@ public sealed partial class InputFrameSnapshot : RefCounted
         ? $"InputFrameSnapshot({Loop} publication {Epoch}, tick {Tick}, {_actions.Count} actions)"
         : $"InputFrameSnapshot(tick {Tick}, {_actions.Count} actions)";
 
-    // ------------------------------------------------------------------
-    //  GDScript
-    // ------------------------------------------------------------------
-
-    /// <summary>GDScript: the user captured.</summary>
-    public InputUser get_user() => User;
-
-    /// <summary>GDScript: <see cref="IsPublication"/>.</summary>
-    public bool is_publication() => IsPublication;
-
-    /// <summary>GDScript: <see cref="Loop"/> (0 physics, 1 process).</summary>
-    public int get_loop() => (int)Loop;
-
     /// <summary>GDScript: <see cref="Epoch"/>.</summary>
     public long get_epoch() => (long)Epoch;
 
     /// <summary>GDScript: the tick it was captured at.</summary>
     public long get_tick() => (long)Tick;
-
-    /// <summary>GDScript: the input time it was captured at.</summary>
-    public double get_input_time() => InputTime;
-
-    /// <summary>GDScript: the latest tick's delta.</summary>
-    public double get_delta() => Delta;
 
     /// <summary>
     /// GDScript: an action's state (an action, its id or its name) as <c>user.get_state</c> gives it, or null. A string
@@ -141,11 +122,9 @@ public sealed partial class InputFrameSnapshot : RefCounted
         return all;
     }
 
-    /// <summary>GDScript: <see cref="ToText"/>.</summary>
-    public string to_text() => ToText();
-
     // The user's lookup rules over the capture's own actions: an exact id first, then a former id, then a name (an
     // ambiguous name is an ArgumentException, reported as an error by ScriptReads, as it is for the user).
+    [IgnoreMember]
     private EnhancedInputAction Find(string idOrName)
     {
         var candidates = new List<EnhancedInputAction>(_actions.Count);

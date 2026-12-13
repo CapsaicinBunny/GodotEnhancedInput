@@ -10,7 +10,7 @@ namespace GodotEnhancedInput;
 /// opened while the stick was held) must come back to rest first. A macro's Flick step recognizes flicks the same way.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Motion and pointing", "A stick pushed from rest to full travel quickly.")]
 public partial class FlickTrigger : InputTrigger
 {
     /// <summary>Below this magnitude the value is at rest.</summary>
@@ -31,6 +31,7 @@ public partial class FlickTrigger : InputTrigger
         set { _direction = value; NotifyPropertyListChanged(); }
     }
 
+    [IgnoreMember]
     private Vector2 _direction;
 
     /// <summary>With a <see cref="Direction"/>: how wide the cone of accepted directions is, in degrees.</summary>

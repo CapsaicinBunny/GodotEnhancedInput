@@ -13,7 +13,9 @@ namespace GodotEnhancedInput;
 [Icon("res://addons/godot_enhanced_input/Icons/InputSource.svg")]
 public partial class InputSource : Resource
 {
+    [IgnoreMember]
     private SourceKind _kind = SourceKind.Key;
+    [IgnoreMember]
     private string _inputMapAction = string.Empty;
 
     /// <summary>What this source reads. The Inspector only shows the fields that apply.</summary>
@@ -42,6 +44,7 @@ public partial class InputSource : Resource
         }
     }
 
+    [IgnoreMember]
     private Key _key = Key.None;
     private KeySettings _keySettings = new();
 
@@ -141,6 +144,7 @@ public partial class InputSource : Resource
         set => _virtualName = value ?? string.Empty;
     }
 
+    [IgnoreMember]
     private string _virtualName = string.Empty;
 
     /// <summary>What a <see cref="SourceKind.Touch"/> source reads.</summary>
@@ -185,6 +189,7 @@ public partial class InputSource : Resource
     // until the garbage collector runs, so one made for every source left the editor reporting the script still in use
     // when it closed. An empty list is not saved (_ValidateProperty), so saving reads no list from an ordinary source and
     // files keep the form they had.
+    [IgnoreMember]
     private Godot.Collections.Array<InputSource> _parts;
 
     /// <summary>Whether putting <paramref name="child"/> among <paramref name="parent"/>'s parts would make it hold itself.</summary>
@@ -209,6 +214,7 @@ public partial class InputSource : Resource
     [ApiTier(ApiTier.Tooling)]
     public int? CompositeDepth => FindPartCycle() != null ? null : DepthOf(this);
 
+    [IgnoreMember]
     private static int DepthOf(InputSource source)
     {
         if (source == null || source._kind != SourceKind.Composite || source.Parts == null) return 0;
@@ -218,6 +224,7 @@ public partial class InputSource : Resource
     }
 
     /// <summary>Why a source cannot be saved or used whole (it holds itself, or nests too deep), or null when it can.</summary>
+    [IgnoreMember]
     internal static string WhyUnsaveable(InputSource source)
     {
         if (source?.FindPartCycle() is { } cycle) return $"it contains itself through its parts ({cycle.Count} deep)";
@@ -233,8 +240,10 @@ public partial class InputSource : Resource
     /// or 2). Such a source has no path (<see cref="InputSourcePath.Format"/>) and the validator reports it
     /// (<c>invalid-source</c>). Cycles and depth are <see cref="WhyUnsaveable"/>'s.
     /// </summary>
+    [IgnoreMember]
     internal static string WhyInvalid(InputSource source) => WhyInvalid(source, 0);
 
+    [IgnoreMember]
     private static string WhyInvalid(InputSource s, int depth)
     {
         if (s == null) return null;
@@ -310,6 +319,7 @@ public partial class InputSource : Resource
     /// False beyond <see cref="MaxCompositeDepth"/> — only a composite holding itself goes there — and then the walk
     /// must stop there (without <see cref="LeaveParts"/>). Otherwise pair it with <see cref="LeaveParts"/> in a finally.
     /// </summary>
+    [IgnoreMember]
     internal static bool EnterParts()
     {
         if (_partWalkDepth >= MaxCompositeDepth) return false;
@@ -318,6 +328,7 @@ public partial class InputSource : Resource
     }
 
     /// <summary>Leaves a level entered with <see cref="EnterParts"/>.</summary>
+    [IgnoreMember]
     internal static void LeaveParts() => _partWalkDepth--;
 
     /// <summary>
@@ -337,6 +348,7 @@ public partial class InputSource : Resource
         set => _deviceType = value ?? string.Empty;
     }
 
+    [IgnoreMember]
     private string _deviceType = string.Empty;
 
     /// <summary>What a <see cref="SourceKind.Gesture"/> source reads.</summary>
@@ -350,14 +362,18 @@ public partial class InputSource : Resource
         set => _controlName = value ?? string.Empty;
     }
 
+    [IgnoreMember]
     private string _controlName = string.Empty;
 
     /// <summary>The joypad button read, honouring <see cref="RawIndex"/>.</summary>
+    [IgnoreMember]
     internal JoyButton EffectiveJoyButton => RawIndex >= 0 ? (JoyButton)RawIndex : JoyButton;
 
     /// <summary>The joypad axis read, honouring <see cref="RawIndex"/>.</summary>
+    [IgnoreMember]
     internal JoyAxis EffectiveJoyAxis => RawIndex >= 0 ? (JoyAxis)RawIndex : JoyAxis;
 
+    [IgnoreMember]
     private int MotionDevice => MotionOfHandheld ? SourceKey.Handheld : Device;
 
     // ------------------------------------------------------------------
@@ -381,6 +397,7 @@ public partial class InputSource : Resource
     }
 
     /// <summary>A key from an event: the event's side for Shift, Ctrl, Alt and Meta, none for other keys.</summary>
+    [IgnoreMember]
     internal static InputSource ForKeyEvent(Key key, KeyLocation side, KeyMatch match)
         => ForKey(key, IsSidedKey(key) && System.Enum.IsDefined(side) ? side : KeyLocation.Unspecified, match);
 
@@ -422,14 +439,18 @@ public partial class InputSource : Resource
             : throw new System.ArgumentOutOfRangeException(nameof(axis), axis, "not a named joypad axis (an axis by number is ForJoyAxisIndex)");
 
     // The named buttons and axes: A … Touchpad, LeftX … TriggerRight (below Godot's SdlMax sentinel).
+    [IgnoreMember]
     internal static bool IsNamedJoyButton(JoyButton button) => button >= JoyButton.A && button < JoyButton.SdlMax;
+    [IgnoreMember]
     internal static bool IsNamedJoyAxis(JoyAxis axis) => axis >= JoyAxis.LeftX && axis < JoyAxis.SdlMax;
 
     /// <summary>A joypad button from an event: by name when it has one, else by number; null for none (Invalid).</summary>
+    [IgnoreMember]
     internal static InputSource ForJoyButtonEvent(JoyButton button, int device)
         => IsNamedJoyButton(button) ? ForJoyButton(button, device) : button >= 0 ? ForJoyButtonIndex((int)button, device) : null;
 
     /// <summary>A joypad axis (or half) from an event: by name when it has one, else by number; null for none (Invalid).</summary>
+    [IgnoreMember]
     internal static InputSource ForJoyAxisEvent(JoyAxis axis, int device, JoyAxisRange range)
         => IsNamedJoyAxis(axis) ? ForJoyAxis(axis, device, range) : axis >= 0 ? ForJoyAxisIndex((int)axis, device, range) : null;
 
@@ -447,6 +468,7 @@ public partial class InputSource : Resource
     /// <summary>What kind of quantity this source produces.</summary>
     public ValueNature Nature => NatureAt(0);
 
+    [IgnoreMember]
     private ValueNature NatureAt(int depth) => _kind switch
     {
         SourceKind.MouseMotion or SourceKind.MouseScreenMotion or SourceKind.MouseWheel or SourceKind.Gesture => ValueNature.Delta,
@@ -588,6 +610,7 @@ public partial class InputSource : Resource
     // ------------------------------------------------------------------
 
     /// <summary>Reads this source's value through a reader (normally the user's masked raw state).</summary>
+    [IgnoreMember]
     private static Vector4 V4(float x, float y, float z) => new(x, y, z, 0f);
 
     /// <summary>Reads the source's value (up to four components) through a reader.</summary>
@@ -907,6 +930,7 @@ public partial class InputSource : Resource
     /// <see cref="Overlaps(InputSource)"/> for two sources whose channels were collected already (<see cref="CollectKeys"/>),
     /// so checking many pairs reads each source once.
     /// </summary>
+    [IgnoreMember]
     internal static bool Overlaps(InputSource a, List<SourceKey> aKeys, InputSource b, List<SourceKey> bKeys)
     {
         if (a == null || b == null || aKeys == null || bKeys == null) return false;
@@ -933,8 +957,10 @@ public partial class InputSource : Resource
     /// (Ctrl + S and Shift + S). Any other composite conflicts where one of its parts does. Across contexts a consuming higher-priority context still hides every input its
     /// bindings read from the contexts below, modifiers included.
     /// </summary>
+    [IgnoreMember]
     internal static bool Conflicts(InputSource a, InputSource b) => Conflicts(a, b, 0);
 
+    [IgnoreMember]
     private static bool Conflicts(InputSource a, InputSource b, int depth)
     {
         if (a == null || b == null || a._kind == SourceKind.None || b._kind == SourceKind.None || depth >= MaxCompositeDepth) return false;
@@ -970,6 +996,7 @@ public partial class InputSource : Resource
         }
     }
 
+    [IgnoreMember]
     private static bool IsCompositeOfParts(InputSource source) => source._kind == SourceKind.Composite && source.CompositeMode != CompositeMode.WithModifiers;
 
     // A chord's main input (its last part, through nested chords) and its modifiers (every other part; empty parts read
@@ -1062,6 +1089,7 @@ public partial class InputSource : Resource
     /// <summary>A short human-readable description, e.g. "Key Space" or "Joy LeftX".</summary>
     public string Describe() => Describe(0);
 
+    [IgnoreMember]
     private string Describe(int depth) => _kind switch
     {
         SourceKind.None => "None",
@@ -1184,6 +1212,7 @@ public partial class InputSource : Resource
         }
     }
 
+    [IgnoreMember]
     private string DescribeComposite(int depth)
     {
         if (depth >= MaxCompositeDepth) return "…";   // a composite holding itself (see FindPartCycle)

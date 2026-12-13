@@ -27,9 +27,10 @@ public enum LatchMode
 /// had when another action began (held while it is triggered). Memory is kept per binding and user.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Other actions and logic", "Keeps the last non-zero value, the recent peak, or a sample while held.")]
 public partial class LatchModifier : InputModifier
 {
+    [IgnoreMember]
     private LatchMode _mode = LatchMode.LastNonZero;
 
     /// <summary>What is kept.</summary>
@@ -114,6 +115,7 @@ public partial class LatchModifier : InputModifier
         }
     }
 
+    [IgnoreMember]
     private static Vector4 MoveToward(Vector4 from, Vector4 to, float step)
     {
         var gap = to - from;

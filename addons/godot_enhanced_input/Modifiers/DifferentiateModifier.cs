@@ -11,7 +11,7 @@ namespace GodotEnhancedInput;
 /// evaluation outputs zero (it sets the baseline).
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Position and movement", "Absolute to relative: how much the value changed since the last tick.")]
 public partial class DifferentiateModifier : InputModifier
 {
     /// <summary>Divide the change by the time it took (a rate per second).</summary>

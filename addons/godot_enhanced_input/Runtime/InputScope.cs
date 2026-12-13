@@ -14,8 +14,10 @@ namespace GodotEnhancedInput;
 public sealed partial class InputScope : RefCounted
 {
     private readonly List<object> _items = new();
+    [IgnoreMember]
     private readonly InputPlayer _runtime;
     private readonly UserState _user;
+    [IgnoreMember]
     private readonly Node _owner;
 
     /// <summary>For Godot only: a scope made this way holds nothing and is not active.</summary>
@@ -30,6 +32,7 @@ public sealed partial class InputScope : RefCounted
     }
 
     /// <summary>The handle, checked: a disposed one is no way to the scope (every member throws).</summary>
+    [IgnoreMember]
     private InputScope Live => IsInstanceValid(this)
         ? this
         : throw new ObjectDisposedException(nameof(InputScope), "This scope handle was disposed (which released it).");
@@ -37,14 +40,17 @@ public sealed partial class InputScope : RefCounted
     /// <summary>The user the scope belongs to (null only for an internal runtime's scope).</summary>
     public InputUser User => Live._user?.View();
 
+    [IgnoreMember]
     internal InputPlayer Player => Live._user == null ? _runtime : null;
 
     /// <summary>How many items the scope keeps (for tests).</summary>
+    [IgnoreMember]
     internal int KeptCount => _items.Count;
 
     /// <summary>False once released.</summary>
     public bool IsActive => Live._active;
 
+    [IgnoreMember]
     private bool _active = true;
 
     /// <summary>Calls <paramref name="callback"/> for the given events of an action until the scope ends.</summary>
@@ -155,6 +161,7 @@ public sealed partial class InputScope : RefCounted
 
     // Keeps a haptic handle, first dropping the ones that finished: a scope that plays a one-shot per footstep or shot
     // would otherwise keep every handle it ever played until it ends.
+    [IgnoreMember]
     private HapticHandle KeepHaptic(HapticHandle handle)
     {
         if (_active && handle != null) _items.RemoveAll(static item => item is HapticHandle { Playing: false });
@@ -188,6 +195,7 @@ public sealed partial class InputScope : RefCounted
         ReleaseCore();
     }
 
+    [IgnoreMember]
     private void ReleaseCore()
     {
         if (!_active) return;
@@ -207,6 +215,7 @@ public sealed partial class InputScope : RefCounted
     }
 
     // The owner node left the tree. Errors are reported here: a signal handler has no caller to throw to.
+    [IgnoreMember]
     private void OwnerExiting()
     {
         try { ReleaseCore(); }
@@ -214,6 +223,7 @@ public sealed partial class InputScope : RefCounted
     }
 
     /// <summary>Releases everything a closing user's scope holds, without throwing (the user's close reports nothing).</summary>
+    [IgnoreMember]
     internal void ReleaseForClose()
     {
         try { ReleaseCore(); }
@@ -237,6 +247,7 @@ public sealed partial class InputScope : RefCounted
     }
 
     /// <summary>Releases the scope, then disposes the wrapper (Godot's) whatever happens, so <c>using</c> releases it.</summary>
+    [IgnoreMember]
     protected override void Dispose(bool disposing)
     {
         try
@@ -278,6 +289,7 @@ public sealed partial class InputScope : RefCounted
 
     // The user the scope's GDScript forms go through (it disposes the callable's Variant). A player's scope has none:
     // an error, and the callable is released here.
+    [IgnoreMember]
     private InputUser ForUser(string method, Variant callable)
     {
         if (!IsInstanceValid(this)) callable.Dispose();   // released before the disposed handle throws
@@ -342,12 +354,6 @@ public sealed partial class InputScope : RefCounted
         try { Release(); }
         catch (AggregateException e) { GD.PushError($"[GodotEnhancedInput] scope.release: {e.Message}"); }
     }
-
-    /// <summary>GDScript: whether the scope is still active.</summary>
-    public bool is_active() => IsActive;
-
-    /// <summary>GDScript: the user (null for a user's scope).</summary>
-    public InputUser get_user() => User;
 
     public override string ToString() => $"scope of {(_user != null ? _user.Id.ToString() : "a player")}{(!IsInstanceValid(this) ? " (disposed handle)" : _active ? "" : " (released)")}";
 }

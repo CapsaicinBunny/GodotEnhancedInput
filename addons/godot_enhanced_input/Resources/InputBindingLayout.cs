@@ -175,6 +175,7 @@ public partial class InputBindingLayout : Resource
     [Export] public Array<ActionLayoutOverride> Actions { get; set; } = new();
 
     /// <summary>Goes up whenever the layout is changed through its methods (users compile it again).</summary>
+    [IgnoreMember]
     internal int Version { get; private set; }
 
     /// <summary>Tells users using this layout (or one inheriting from it) that it was changed in place.</summary>
@@ -199,6 +200,7 @@ public partial class InputBindingLayout : Resource
     }
 
     /// <summary>Whether following the parents comes back to a layout already passed (however long the way).</summary>
+    [IgnoreMember]
     internal bool HasCycle
     {
         get
@@ -214,6 +216,7 @@ public partial class InputBindingLayout : Resource
     /// Whether the parents, without a cycle, go further than <see cref="MaxDepth"/> layouts: inheritance stops there, so
     /// the layouts beyond it are not used.
     /// </summary>
+    [IgnoreMember]
     internal bool IsTooDeep
     {
         get
@@ -239,6 +242,7 @@ public partial class InputBindingLayout : Resource
     /// Changes whenever this layout or one it inherits from changes (its version, its parent, how many
     /// overrides it has): what a user compares to know its bindings must be compiled again.
     /// </summary>
+    [IgnoreMember]
     internal long Signature
     {
         get
@@ -266,6 +270,7 @@ public partial class InputBindingLayout : Resource
     // ------------------------------------------------------------------
 
     /// <summary>The overrides of a context (null when the layout does not change it).</summary>
+    [IgnoreMember]
     internal ContextLayoutOverride ForContext(EnhancedInputMappingContext context)
     {
         if (context == null) return null;
@@ -449,6 +454,7 @@ public partial class InputBindingLayout : Resource
     // ------------------------------------------------------------------
 
     /// <summary>The overrides of a context, made when <paramref name="create"/> and missing.</summary>
+    [IgnoreMember]
     internal ContextLayoutOverride ContextOverride(EnhancedInputMappingContext context, bool create)
     {
         var found = ForContext(context);
@@ -464,6 +470,7 @@ public partial class InputBindingLayout : Resource
     /// may pin the binding's id. If that would change a shared id, call <see cref="PinId"/> with the full layout scope first.
     /// </summary>
     /// <exception cref="InvalidOperationException">Creating the override would change a shared binding id.</exception>
+    [IgnoreMember]
     internal BindingLayoutOverride GetOverride(EnhancedInputMappingContext context, ActionBinding binding, bool create)
     {
         if (binding == null) return null;
@@ -555,6 +562,7 @@ public partial class InputBindingLayout : Resource
     /// The override a setter edits (made when missing), already marked as overriding <paramref name="field"/> and
     /// counted as a change; null when the binding cannot be overridden.
     /// </summary>
+    [IgnoreMember]
     private BindingLayoutOverride EditOverride(EnhancedInputMappingContext context, ActionBinding binding, BindingOverrideFields field)
     {
         var o = GetOverride(context, binding, true);
@@ -616,6 +624,7 @@ public partial class InputBindingLayout : Resource
     }
 
     /// <summary>This layout's override of an action, made when <paramref name="create"/> and missing.</summary>
+    [IgnoreMember]
     internal ActionLayoutOverride GetActionOverride(EnhancedInputAction action, bool create)
     {
         var found = FindActionOverride(action);
@@ -630,6 +639,7 @@ public partial class InputBindingLayout : Resource
     /// The action override a setter edits (made when missing), already marked as overriding <paramref name="field"/>
     /// and counted as a change; null without an action.
     /// </summary>
+    [IgnoreMember]
     private ActionLayoutOverride EditActionOverride(EnhancedInputAction action, ActionOverrideFields field)
     {
         var o = GetActionOverride(action, true);
@@ -688,6 +698,7 @@ public partial class InputBindingLayout : Resource
         return true;
     }
 
+    [IgnoreMember]
     private void RemoveOverride(BindingLayoutOverride o)
     {
         for (int i = Overrides.Count - 1; i >= 0; i--)
@@ -712,6 +723,7 @@ public partial class InputBindingLayout : Resource
         return binding;
     }
 
+    [IgnoreMember]
     internal bool ContainsAddedBinding(ActionBinding binding)
     {
         foreach (var entry in Overrides)
@@ -1012,6 +1024,7 @@ public partial class InputBindingLayout : Resource
     /// A copy of an override for <paramref name="bindingId"/>: with <paramref name="deep"/>, its source, modifiers
     /// and triggers are copies too (<see cref="LayoutCopy"/>); without, the copy shares them in lists of its own.
     /// </summary>
+    [IgnoreMember]
     private static BindingLayoutOverride CopyOverride(BindingLayoutOverride o, string bindingId, bool deep)
     {
         Array<InputModifier> modifiers;

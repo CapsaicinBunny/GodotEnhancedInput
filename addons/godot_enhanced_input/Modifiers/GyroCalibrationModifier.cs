@@ -15,7 +15,7 @@ namespace GodotEnhancedInput;
 /// </para>
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Deadzones and calibration", "Removes gyroscope drift while the device is still.")]
 public partial class GyroCalibrationModifier : InputModifier
 {
     /// <summary>Readings within this distance of the bias (per component) count as still.</summary>
@@ -54,6 +54,7 @@ public partial class GyroCalibrationModifier : InputModifier
         return offset;
     }
 
+    [IgnoreMember]
     private bool Within(Vector3 offset)
         => Mathf.Abs(offset.X) <= StillThreshold && Mathf.Abs(offset.Y) <= StillThreshold && Mathf.Abs(offset.Z) <= StillThreshold;
 }

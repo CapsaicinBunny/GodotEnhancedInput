@@ -120,14 +120,6 @@ public sealed partial class InputUserView : RefCounted, IUserFeature
         return true;
     }
 
-    /// <summary>GDScript: the user.</summary>
-    [UserRead]
-    public InputUser get_user() => User;
-
-    /// <summary>GDScript: the camera set for the user, or null.</summary>
-    [UserRead]
-    public Camera3D get_camera() => Camera;
-
     /// <summary>GDScript: sets the camera (null: the viewport's).</summary>
     [UserChange]
     public bool set_camera(Camera3D camera) => _a.Change("set_camera", () => Camera = camera);
@@ -156,10 +148,6 @@ public sealed partial class InputUserView : RefCounted, IUserFeature
     [UserChange]
     public bool set_screen_dpi_override(Variant dpi) => Override("set_screen_dpi_override", dpi, Variant.Type.Float, () => ScreenDpiOverride = null, () => ScreenDpiOverride = (float)dpi.AsDouble());
 
-    /// <summary>GDScript: the viewport pointer positions are read in, or null.</summary>
-    [UserRead]
-    public Viewport get_pointer_viewport() => PointerViewport;
-
     /// <summary>GDScript: sets the viewport pointer positions are read in.</summary>
     [UserChange]
     public bool set_pointer_viewport(Viewport viewport) => _a.Change("set_pointer_viewport", () => PointerViewport = viewport);
@@ -181,23 +169,7 @@ public sealed partial class InputUserView : RefCounted, IUserFeature
     public bool set_canvas_transform_override(Variant transform)
         => Override("set_canvas_transform_override", transform, Variant.Type.Transform2D, () => CanvasTransformOverride = null, () => CanvasTransformOverride = transform.AsTransform2D());
 
-    /// <summary>GDScript: the camera in use, or null.</summary>
-    [UserRead]
-    public Camera3D resolve_camera() => ResolveCamera();
-
-    /// <summary>GDScript: the view basis in use.</summary>
-    [UserRead]
-    public Basis resolve_basis() => ResolveBasis();
-
     /// <summary>GDScript: the field of view in use, or null.</summary>
     [UserRead]
     public Variant resolve_fov() => ResolveFov() is { } f ? (Variant)f : default(Variant);
-
-    /// <summary>GDScript: the viewport size in use.</summary>
-    [UserRead]
-    public Vector2 resolve_viewport_size() => ResolveViewportSize();
-
-    /// <summary>GDScript: the canvas transform in use.</summary>
-    [UserRead]
-    public Transform2D resolve_canvas_transform() => ResolveCanvasTransform();
 }

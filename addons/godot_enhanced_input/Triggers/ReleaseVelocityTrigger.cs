@@ -21,7 +21,7 @@ public enum VelocityMeasure
 /// longer than <see cref="ReleaseGraceSeconds"/> (it is reported then), and the window is the time before it stopped.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Motion and pointing", "On release, if it was moving fast (a throw, a fling).")]
 public partial class ReleaseVelocityTrigger : InputTrigger
 {
     /// <summary>The slowest release that counts, in value units per second (stick: 1 = full travel in a second; pointer: pixels per second).</summary>

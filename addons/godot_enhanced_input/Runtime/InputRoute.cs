@@ -28,7 +28,9 @@ public enum DeviceFilter
 public sealed partial class InputRoute : RefCounted
 {
     private static readonly InputDeviceInfo[] NoDevices = Array.Empty<InputDeviceInfo>();
+    [IgnoreMember]
     private InputDeviceInfo[] _devices = NoDevices;
+    [IgnoreMember]
     private bool _built;   // made by a factory below, not by Godot's parameterless constructor
 
     /// <summary>A route that receives nothing from Godot: only what is fed or injected through the user.</summary>
@@ -68,6 +70,7 @@ public sealed partial class InputRoute : RefCounted
     public DeviceFilter? Filter { get; private init; }
 
     /// <summary>Whether <see cref="Filter"/> yields to every other route's filter (<see cref="WithYieldingFilter"/>).</summary>
+    [IgnoreMember]
     internal bool FilterYields { get; private init; }
 
     /// <summary>Whether the route's claims may overlap other shared claims (sharing is mutual, §2.2 rule 2).</summary>
@@ -140,6 +143,7 @@ public sealed partial class InputRoute : RefCounted
     /// route claims them and no other route's filter (<see cref="DeviceFilter.UnclaimedJoypads"/> included) selects them,
     /// and it conflicts with no filter. The <see cref="InputUserNodeRoute.SinglePlayer"/> preset's pads.
     /// </summary>
+    [IgnoreMember]
     internal InputRoute WithYieldingFilter() => new()
     {
         IsManual = IsManual, Window = Window, _devices = _devices, Filter = Filter, FilterYields = Filter != null, IsShared = IsShared,
@@ -175,11 +179,14 @@ public sealed partial class InputRoute : RefCounted
     };
 
     /// <summary>Whether the route was made by one of its factories (Godot's parameterless constructor makes an empty one).</summary>
+    [IgnoreMember]
     internal bool IsBuilt => _built;
 
+    [IgnoreMember]
     internal bool ClaimsDevice(InputDeviceInfo device) => Array.IndexOf(_devices, device) >= 0;
 
     /// <summary>Whether the filter selects this device at all, before claims and other filters are considered.</summary>
+    [IgnoreMember]
     internal static bool FilterMatches(DeviceFilter filter, InputDeviceInfo device) => filter switch
     {
         DeviceFilter.AnyJoypad or DeviceFilter.UnclaimedJoypads => device.Kind == DeviceKind.Joypad,
@@ -192,6 +199,7 @@ public sealed partial class InputRoute : RefCounted
     /// Whether two filters can select the same device. UnclaimedJoypads yields to every other filter, so it overlaps
     /// only another UnclaimedJoypads route: those share the leftover pads only when both are shared, like any claim.
     /// </summary>
+    [IgnoreMember]
     internal static bool FiltersOverlap(DeviceFilter a, DeviceFilter b)
     {
         if (a == b) return true;
@@ -199,12 +207,14 @@ public sealed partial class InputRoute : RefCounted
         return (a, b) is (DeviceFilter.AnyXR, DeviceFilter.AnyBackendDevice) or (DeviceFilter.AnyBackendDevice, DeviceFilter.AnyXR);
     }
 
+    [IgnoreMember]
     private InputRoute Copy(InputDeviceInfo[] devices, Control region, bool pollsInputMap) => new()
     {
         IsManual = IsManual, Window = Window, _devices = devices, Filter = Filter, FilterYields = FilterYields, IsShared = IsShared, _built = _built,
         PointerRegion = region, PollsInputMap = pollsInputMap,
     };
 
+    [IgnoreMember]
     private static InputDeviceInfo[] Checked(InputDeviceInfo[] devices)
     {
         if (devices == null || devices.Length == 0) return NoDevices;
@@ -253,23 +263,8 @@ public sealed partial class InputRoute : RefCounted
     /// <summary>GDScript: this route plus Godot's InputMap, polled (<see cref="WithInputMap"/>).</summary>
     public InputRoute with_input_map() => Scripted(WithInputMap, "with_input_map");
 
-    /// <summary>GDScript: the pointer region, or null.</summary>
-    public Control get_pointer_region() => PointerRegion;
-
     /// <summary>GDScript: whether the route polls Godot's InputMap.</summary>
     public bool polls_input_map() => PollsInputMap;
-
-    /// <summary>GDScript: this route, shared (<see cref="Shared"/>).</summary>
-    public InputRoute shared() => Shared();
-
-    /// <summary>GDScript: whether the route takes nothing from Godot.</summary>
-    public bool is_manual() => IsManual;
-
-    /// <summary>GDScript: whether the route is shared.</summary>
-    public bool is_shared() => IsShared;
-
-    /// <summary>GDScript: the claimed window, or null.</summary>
-    public Window get_window() => Window;
 
     /// <summary>GDScript: the devices claimed explicitly.</summary>
     public Godot.Collections.Array<InputDeviceInfo> get_devices() => new(_devices);

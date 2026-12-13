@@ -14,6 +14,7 @@ namespace GodotEnhancedInput;
 [Icon("res://addons/godot_enhanced_input/Icons/EnhancedInputAction.svg")]
 public partial class EnhancedInputAction : EnhancedInputResource
 {
+    [IgnoreMember]
     private string _name = string.Empty;
 
     /// <summary>
@@ -39,6 +40,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
         set => _id = value ?? string.Empty;
     }
 
+    [IgnoreMember]
     private string _id = string.Empty;
 
     /// <summary>Ids this action had before; recordings and saves that use them still find it.</summary>
@@ -83,6 +85,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
         }
     }
 
+    [IgnoreMember]
     private ActionValueKind _valueKind = ActionValueKind.Digital;
 
     /// <summary>How the values of several bindings that drive this action at once are combined.</summary>
@@ -102,9 +105,11 @@ public partial class EnhancedInputAction : EnhancedInputResource
     /// yields to one that aims), <see cref="BindingOwnership.WhilePresent"/> for the others, so a contact, a stroke or a
     /// tracked pose never changes hands half-way.
     /// </summary>
+    [IgnoreMember]
     internal static BindingOwnership DefaultOwnershipFor(ActionValueKind kind)
         => kind == ActionValueKind.Ray3D ? BindingOwnership.WhileActuated : BindingOwnership.WhilePresent;
 
+    [IgnoreMember]
     private bool _consumeInput = true;
     private static int _consumptionVersion;
 
@@ -204,6 +209,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
         }
     }
 
+    [IgnoreMember]
     private bool _clampInteger;
 
     /// <summary>Smallest value when <see cref="ClampInteger"/> is on.</summary>
@@ -216,6 +222,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
     public const int IntegerLimit = 16_777_216;
 
     /// <summary>The index of an option id, or −1.</summary>
+    [IgnoreMember]
     internal int IndexOfOption(string id)
     {
         if (string.IsNullOrEmpty(id) || Options == null) return -1;
@@ -225,6 +232,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
     }
 
     /// <summary>The index of the default option (the first when none or an unknown one is set; −1 without options).</summary>
+    [IgnoreMember]
     internal int DefaultOptionIndex
     {
         get
@@ -235,9 +243,11 @@ public partial class EnhancedInputAction : EnhancedInputResource
     }
 
     /// <summary>The option at an index, or null.</summary>
+    [IgnoreMember]
     internal InputEnumOption GetOption(int index) => Options != null && index >= 0 && index < Options.Count ? Options[index] : null;
 
     /// <summary>Rounds and limits a value the way this integer action does.</summary>
+    [IgnoreMember]
     internal float ToInteger(float value)
     {
         if (float.IsNaN(value)) return 0f;

@@ -54,7 +54,9 @@ public partial class InputDebugOverlay : CanvasLayer
     private readonly List<string> _history = new();
     private readonly Dictionary<InputUserId, (UserRef User, Action<ActionEventArgs> Handler)> _handlers = new();
     private readonly List<InputUser> _targets = new();
+    [IgnoreMember]
     private PanelContainer _panel;
+    [IgnoreMember]
     private Label _label;
 
     /// <summary>Creates the overlay (it draws above the game, on canvas layer 100).</summary>
@@ -123,6 +125,7 @@ public partial class InputDebugOverlay : CanvasLayer
     }
 
     // Watched by id: the user's events reach the overlay whatever becomes of the handle it was found through.
+    [IgnoreMember]
     private void Watch(InputUser user)
     {
         if (_handlers.ContainsKey(user.Id)) return;
@@ -156,28 +159,6 @@ public partial class InputDebugOverlay : CanvasLayer
         _history.Add($"{user?.Name} t{user?.Diagnostics.TickCount} {e.Action?.Name} {e.Event} {e.Value}");
         while (_history.Count > HistoryLength) _history.RemoveAt(0);
     }
-
-    // ------------------------------------------------------------------
-    //  GDScript
-    // ------------------------------------------------------------------
-
-    /// <summary>GDScript: the user set in code, or null.</summary>
-    public InputUser get_user() => User;
-
-    /// <summary>GDScript: shows one user (null: the <see cref="UserNode"/>'s, else every user of the host).</summary>
-    public void set_user(InputUser user) => User = user;
-
-    /// <summary>GDScript: the host set in code, or null (the autoload).</summary>
-    public EnhancedInput get_host() => Host;
-
-    /// <summary>GDScript: the host whose users are shown when no user is set (null: the autoload).</summary>
-    public void set_host(EnhancedInput host) => Host = host;
-
-    /// <summary>GDScript: rebuilds the text from the current state (<see cref="Refresh"/>), also while hidden.</summary>
-    public void refresh() => Refresh();
-
-    /// <summary>GDScript: the text shown, as of the last refresh (<see cref="Text"/>).</summary>
-    public string get_text() => Text;
 
     /// <summary>GDScript: the recent events, oldest first (<see cref="History"/>), a copy.</summary>
     public string[] get_history() => _history.ToArray();

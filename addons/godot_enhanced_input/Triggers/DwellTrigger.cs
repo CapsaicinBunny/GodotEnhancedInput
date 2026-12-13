@@ -13,7 +13,7 @@ namespace GodotEnhancedInput;
 /// counts as no position, and so does one that is not a finite number. Dwell time scales with the user's "hold_time_scale" setting.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Motion and pointing", "Holding still on a spot selects it (eye gaze, head pointers).")]
 public partial class DwellTrigger : InputTrigger
 {
     /// <summary>How far the position may wander while dwelling (in the value's units: 0…1 screen, pixels…).</summary>

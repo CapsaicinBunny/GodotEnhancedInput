@@ -126,7 +126,7 @@ public sealed class GdscriptFeatureParityTests
             out["bad_policy"] = r.begin_capture(id, {"conflict_policy": 9}, -1) != null
             out["bad_codes"] = r.begin_capture(id, {"cancel_keys": ["Q"]}, -1) != null
             out["not_a_dictionary"] = r.begin_capture(id, 5, -1) != null
-            out["capturing_after_bad"] = r.is_capturing()
+            out["capturing_after_bad"] = r.get_current_capture() != null
             out["unknown_slot"] = r.begin_capture("no_such_slot", null, -1) != null
             r.RebindCaptureCanceled.connect(func(rebind_id, reason): cancel_log.append("user %s %d" % [rebind_id, reason]))
             var handle = r.begin_capture(id, {
@@ -137,8 +137,8 @@ public sealed class GdscriptFeatureParityTests
             }, -1)
             out["started"] = handle != null
             handle.Canceled.connect(func(reason): cancel_log.append("handle %d %d" % [reason, handle.get_status()]))
-            out["capturing"] = r.is_capturing()
-            out["capture_id"] = r.get_capture_id()
+            out["capturing"] = r.get_current_capture() != null
+            out["capture_id"] = r.get_current_capture().get_id()
             return out
 
         func haptics(user) -> Dictionary:
@@ -220,7 +220,7 @@ public sealed class GdscriptFeatureParityTests
                 "style_override": user.prompts.get_joypad_style_override(), "version": user.prompts.get_version(),
                 "active": user.control_schemes.get_active(), "setting": user.settings.get_value("s", 4.0),
                 "fov": user.view.get_fov_override(), "poll": user.sensors.get_poll(), "slots": user.rebinding.get_slots().size(),
-                "capturing": user.rebinding.is_capturing(), "profile_list": user.profiles.list().size(),
+                "capturing": user.rebinding.get_current_capture() != null, "profile_list": user.profiles.list().size(),
                 "owner": user.ownership.get_owner(action)["kind"], "playing": user.haptics.get_playing().size(),
                 "recording": user.recording.is_recording(), "ticks": user.diagnostics.get_tick_count(),
             }

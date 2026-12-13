@@ -38,19 +38,33 @@ namespace GodotEnhancedInput;
 public partial class InputUIAdapter : Node
 {
     private readonly UserTarget _target;
+    [IgnoreMember]
     private Control _root, _watchedRoot;
+    [IgnoreMember]
     private bool _active = true;
+    [IgnoreMember]
     private InputUser _bound;
+    [IgnoreMember]
     private ActionSubscription _onNavigate, _onSubmit, _onCancel;
+    [IgnoreMember]
     private ContextHandle _hold;
+    [IgnoreMember]
     private int _heldPriority;
+    [IgnoreMember]
     private Control _focused;
+    [IgnoreMember]
     private Viewport _watchedViewport;
+    [IgnoreMember]
     private EnhancedInputAction _navigate, _submit, _cancel, _scroll;
+    [IgnoreMember]
     private NodePath _focusRootPath = new();
+    [IgnoreMember]
     private int _contextPriority = 100;
+    [IgnoreMember]
     private bool _rememberFocus = true;
+    [IgnoreMember]
     private Vector2 _scrollCarry;
+    [IgnoreMember]
     private ScrollContainer _scrolling;
 
     /// <summary>An adapter with no actions and no user.</summary>
@@ -108,6 +122,7 @@ public partial class InputUIAdapter : Node
         }
     }
 
+    [IgnoreMember]
     private EnhancedInputMappingContext _context;
 
     /// <summary>The priority <see cref="Context"/> is held at (above gameplay's). A change applies to a held context at once.</summary>
@@ -176,6 +191,7 @@ public partial class InputUIAdapter : Node
         }
     }
 
+    [IgnoreMember]
     private Control _highlight;
 
     /// <summary>The <see cref="InputUserNode"/> whose user drives the UI (when <see cref="User"/> is not set).</summary>
@@ -326,6 +342,7 @@ public partial class InputUIAdapter : Node
         UpdateProcessing();
     }
 
+    [IgnoreMember]
     private void Subscribe()
     {
         var user = _bound;
@@ -334,6 +351,7 @@ public partial class InputUIAdapter : Node
         if (_cancel != null) _onCancel = user.On(_cancel, ActionEvents.Triggered, OnCancel);
     }
 
+    [IgnoreMember]
     private void Unsubscribe()
     {
         _onNavigate?.Dispose();
@@ -356,6 +374,7 @@ public partial class InputUIAdapter : Node
     }
 
     // Navigate needs a vector, Scroll a value with a size: another kind is refused, once per assignment, with an error.
+    [IgnoreMember]
     private bool Accepts(EnhancedInputAction action, string role)
     {
         if (action == null) return false;
@@ -371,8 +390,10 @@ public partial class InputUIAdapter : Node
         return ok;
     }
 
+    [IgnoreMember]
     private EnhancedInputAction _refused;
 
+    [IgnoreMember]
     private void Unbind()
     {
         Unsubscribe();
@@ -387,6 +408,7 @@ public partial class InputUIAdapter : Node
     // Listening again (the menu reopened): the remembered focus comes back, drawn and, by default, with GUI focus.
     // The root's visibility_changed comes before its children see themselves visible: a control not visible yet is
     // given its focus back when it is (later in the same change).
+    [IgnoreMember]
     private void Reopened()
     {
         var kept = _focused;
@@ -402,9 +424,12 @@ public partial class InputUIAdapter : Node
         }
     }
 
+    [IgnoreMember]
     private Control _waitingToShow;
+    [IgnoreMember]
     private Callable _onWaitingShown;
 
+    [IgnoreMember]
     private void OnWaitingShown()
     {
         var kept = _waitingToShow;
@@ -412,6 +437,7 @@ public partial class InputUIAdapter : Node
         if (kept != null) GiveBack(kept);
     }
 
+    [IgnoreMember]
     private void StopWaiting()
     {
         if (_waitingToShow != null && IsInstanceValid(_waitingToShow) && _waitingToShow.IsConnected(CanvasItem.SignalName.VisibilityChanged, _onWaitingShown))
@@ -419,6 +445,7 @@ public partial class InputUIAdapter : Node
         _waitingToShow = null;
     }
 
+    [IgnoreMember]
     private void GiveBack(Control kept)
     {
         if (!IsInstanceValid(this) || _bound == null || _focused != kept || !CanFocus(kept)) return;
@@ -427,16 +454,20 @@ public partial class InputUIAdapter : Node
     }
 
     // _Process runs while there is a scroll action to apply or a highlight to keep over a moving control.
+    [IgnoreMember]
     private void UpdateProcessing() => SetProcess(_bound != null && (_scroll != null || Highlight != null));
 
+    [IgnoreMember]
     private void ReleaseContext()
     {
         _hold?.Dispose();
         _hold = null;
     }
 
+    [IgnoreMember]
     private void OnUserCreated(InputUser user) => Refresh();
 
+    [IgnoreMember]
     private void WatchRoot(bool stop = false)
     {
         var root = stop ? null : (_focusRootPath != null && !_focusRootPath.IsEmpty ? GetNodeOrNull<Control>(_focusRootPath) : GetParent() as Control);
@@ -456,6 +487,7 @@ public partial class InputUIAdapter : Node
     }
 
     // A click (or Godot's own navigation) moved GUI focus inside the root: the adapter follows it.
+    [IgnoreMember]
     private void OnGuiFocusChanged(Control control)
     {
         if (!GrabGuiFocus || control == null || control == _focused || !InRoot(control)) return;
@@ -498,6 +530,7 @@ public partial class InputUIAdapter : Node
     // rest of its group, raises the group's pressed and then toggled (the ButtonPressed setter does all three). A pressed
     // button of a group that does not allow unpressing stays pressed, and still raises the group's pressed and
     // toggled(true). Then the button's _pressed and pressed.
+    [IgnoreMember]
     private static void Activate(BaseButton button)
     {
         if (button.ToggleMode)
@@ -535,6 +568,7 @@ public partial class InputUIAdapter : Node
 
     // Once per rendered frame, while the action is triggered (as its triggers decide: a hold, a chord, a blocker gate
     // it): its value as it is now, for the frame's time. Fractions of a pixel carry over.
+    [IgnoreMember]
     private void ScrollBy(double delta)
     {
         if (!Accepts(_scroll, nameof(Scroll))) return;
@@ -584,6 +618,7 @@ public partial class InputUIAdapter : Node
         return true;
     }
 
+    [IgnoreMember]
     private void SetFocus(Control control, bool grab)
     {
         _focused = control;
@@ -592,6 +627,7 @@ public partial class InputUIAdapter : Node
         EmitSignal(SignalName.FocusChanged, control);
     }
 
+    [IgnoreMember]
     private void ShowHighlight(Control control)
     {
         if (Highlight == null || !IsInstanceValid(Highlight)) return;
@@ -600,6 +636,7 @@ public partial class InputUIAdapter : Node
     }
 
     // Over the control as it is now: also after it moved, was resized or scrolled (checked every frame).
+    [IgnoreMember]
     private void PlaceHighlight(Control control)
     {
         if (!IsInstanceValid(Highlight)) return;
@@ -607,16 +644,20 @@ public partial class InputUIAdapter : Node
         if (Highlight.Size != control.Size) Highlight.Size = control.Size;
     }
 
+    [IgnoreMember]
     private bool InRoot(Control control) => _root != null && IsInstanceValid(_root) && control != null && IsInstanceValid(control) && (control == _root || _root.IsAncestorOf(control));
 
     // Can hold the adapter's focus: one of the root's, visible, taking keyboard focus.
+    [IgnoreMember]
     private bool CanFocus(Control control)
         => control != null && IsInstanceValid(control) && InRoot(control) && control.IsVisibleInTree() && control.FocusMode == Control.FocusModeEnum.All;
 
     // Navigation lands only where a press would do something: not on a disabled button.
+    [IgnoreMember]
     private bool CanLand(Control control) => CanFocus(control) && control is not BaseButton { Disabled: true };
 
     // Godot's neighbor toward the side; past controls navigation skips, at most once each (neighbors can loop).
+    [IgnoreMember]
     private Control NextFocusable(Control from, Side side)
     {
         var seen = new System.Collections.Generic.HashSet<Control> { from };
@@ -625,6 +666,7 @@ public partial class InputUIAdapter : Node
         return null;
     }
 
+    [IgnoreMember]
     private Control FirstFocusable(Node node)
     {
         foreach (var child in node.GetChildren())
@@ -635,6 +677,7 @@ public partial class InputUIAdapter : Node
         return null;
     }
 
+    [IgnoreMember]
     private ScrollContainer ScrollContainerFor(Control focused)
     {
         for (Node n = focused; n != null && (n == _root || InRootNode(n)); n = n.GetParent())
@@ -642,8 +685,10 @@ public partial class InputUIAdapter : Node
         return _root == null ? null : FirstScrollContainer(_root);
     }
 
+    [IgnoreMember]
     private bool InRootNode(Node n) => _root != null && _root.IsAncestorOf(n);
 
+    [IgnoreMember]
     private static ScrollContainer FirstScrollContainer(Node node)
     {
         if (node is ScrollContainer s) return s;
@@ -652,38 +697,7 @@ public partial class InputUIAdapter : Node
         return null;
     }
 
-    // ------------------------------------------------------------------
-    //  GDScript
-    // ------------------------------------------------------------------
-
-    /// <summary>GDScript: the user set in code (<see cref="User"/>), or null.</summary>
-    public InputUser get_user() => User;
-
-    /// <summary>GDScript: the open user the node uses now (<see cref="TargetUser"/>: <see cref="User"/>, else the user node's), or null.</summary>
-    public InputUser get_target_user() => TargetUser;
-
-    /// <summary>GDScript: sets the user whose input drives the UI (null: the <see cref="UserNode"/>'s).</summary>
-    public void set_user(InputUser user) => User = user;
-
-    /// <summary>GDScript: whether the adapter listens now.</summary>
-    public bool is_listening() => IsListening;
-
-    /// <summary>GDScript: the control the adapter has focused, or null.</summary>
-    public Control get_focused() => Focused;
-
-    /// <summary>GDScript: the control focus moves within, or null.</summary>
-    public Control get_focus_root() => FocusRoot;
-
-    /// <summary>GDScript: moves focus one step toward a side (<c>SIDE_TOP</c>…).</summary>
-    public bool move_focus(Side side) => MoveFocus(side);
-
-    /// <summary>GDScript: focuses a control of the root (null: none).</summary>
-    public bool focus_control(Control control) => FocusControl(control);
-
     /// <summary>GDScript: a UI context for the actions (see <see cref="CreateContext"/>; each may be null).</summary>
     public EnhancedInputMappingContext create_context(EnhancedInputAction navigate, EnhancedInputAction submit, EnhancedInputAction cancel, EnhancedInputAction scroll)
         => CreateContext(navigate, submit, cancel, scroll);
-
-    /// <summary>GDScript: starts or stops listening to match the adapter's state now (<see cref="Refresh"/>).</summary>
-    public void refresh() => Refresh();
 }

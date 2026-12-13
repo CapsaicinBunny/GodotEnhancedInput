@@ -16,16 +16,16 @@ internal static class ScriptReads
         if (action.VariantType == Variant.Type.Object)
         {
             if (action.AsGodotObject() is EnhancedInputAction resource) return resource;
-            GD.PushError($"[GodotEnhancedInput] {method}: expected an EnhancedInputAction, its id or its name.");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.InvalidArgument, method, "expected an EnhancedInputAction, its id or its name.");
             return null;
         }
         var key = action.AsString();
         try
         {
             if (!string.IsNullOrEmpty(key) && find?.Invoke(key) is { } found) return found;
-            GD.PushError($"[GodotEnhancedInput] {method}: no action \"{key}\".");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.UnknownAction, method, $"no action \"{key}\".", action: key);
         }
-        catch (ArgumentException e) { GD.PushError($"[GodotEnhancedInput] {method}: {e.Message}"); }
+        catch (ArgumentException e) { InputDiagnosticCodes.Error(InputDiagnosticCode.UnknownAction, method, e.Message, action: key); }
         return null;
     }
 

@@ -17,11 +17,15 @@ namespace GodotEnhancedInput;
 [GlobalClass]
 public sealed partial class InjectionHandle : RefCounted
 {
+    [IgnoreMember]
     private readonly InputPlayer _runtime;
     private readonly UserState _owner;
+    [IgnoreMember]
     private readonly EnhancedInputAction _action;
     internal ActionValue HeldValue;
+    [IgnoreMember]
     internal long Sequence;   // when its value was last set, among the action's continuous contributors
+    [IgnoreMember]
     internal bool Ended;
 
     /// <summary>For Godot only: a handle made this way injects nothing.</summary>
@@ -36,6 +40,7 @@ public sealed partial class InjectionHandle : RefCounted
     }
 
     /// <summary>The handle, checked: a disposed one is no way to the injection (every member throws).</summary>
+    [IgnoreMember]
     private InjectionHandle Live => IsInstanceValid(this)
         ? this
         : throw new ObjectDisposedException(nameof(InjectionHandle), "This injection handle was disposed (which released it).");
@@ -46,6 +51,7 @@ public sealed partial class InjectionHandle : RefCounted
     /// <summary>The action injected.</summary>
     public EnhancedInputAction Action => Live._action;
 
+    [IgnoreMember]
     internal EnhancedInputAction InjectedAction => _action;
 
     /// <summary>The value this handle gives (the last one set, also once it has ended).</summary>
@@ -57,6 +63,7 @@ public sealed partial class InjectionHandle : RefCounted
     /// </summary>
     public bool IsActive => Live.Injects;
 
+    [IgnoreMember]
     private bool Injects => !Ended && (_owner == null || _owner.IsOpen) && IsInstanceValid(_runtime);
 
     /// <summary>Changes the value given from the next tick on. False (and nothing changes) when the handle is not active.</summary>
@@ -110,6 +117,7 @@ public sealed partial class InjectionHandle : RefCounted
     }
 
     /// <summary>Releases the handle, then disposes the wrapper (Godot's) whatever happens, so <c>using</c> releases it.</summary>
+    [IgnoreMember]
     protected override void Dispose(bool disposing)
     {
         try
@@ -150,9 +158,6 @@ public sealed partial class InjectionHandle : RefCounted
         return Update(v);
     }
 
-    /// <summary>GDScript: stops injecting (<see cref="Release"/>).</summary>
-    public void release() => Release();
-
     /// <summary>GDScript: stops injecting, cut off (<see cref="Cancel"/> with <see cref="InputEndReason.Cleared"/>).</summary>
     public void cancel() => Cancel();
 
@@ -168,17 +173,8 @@ public sealed partial class InjectionHandle : RefCounted
         return true;
     }
 
-    /// <summary>GDScript: whether the handle still injects.</summary>
-    public bool is_active() => IsActive;
-
-    /// <summary>GDScript: the action.</summary>
-    public EnhancedInputAction get_action() => Action;
-
     /// <summary>GDScript: the value the handle gives (<see cref="Value"/>, also once it ended), as <c>user.read</c> gives a value.</summary>
     public Godot.Collections.Dictionary get_value() => ScriptValues.ValueData(Value);
-
-    /// <summary>GDScript: the user (null for a user's handle).</summary>
-    public InputUser get_user() => User;
 
     public override string ToString()
         => $"injection into {_action?.Id ?? "(no action)"}{(!IsInstanceValid(this) ? " (disposed handle)" : Injects ? "" : " (ended)")}";

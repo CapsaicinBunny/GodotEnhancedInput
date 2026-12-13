@@ -21,6 +21,7 @@ public enum SequenceEventKind
 /// or plays a haptic effect, and the sequence moves straight on. Markers run after the step that reached them.
 /// </summary>
 [Tool]
+[BuiltInStage("Events", "Raise a named event, fire an action, or play a haptic effect.")]
 public partial class EventNode : SequenceNode, IEventEffect
 {
     /// <summary>What the marker does.</summary>
@@ -55,6 +56,7 @@ public partial class EventNode : SequenceNode, IEventEffect
     public static EventNode Named(string name) => new() { EventName = new StringName(name) };
 
     /// <inheritdoc/>
+    [IgnoreMember]
     internal override bool IsInstant => true;
 
     /// <inheritdoc/>

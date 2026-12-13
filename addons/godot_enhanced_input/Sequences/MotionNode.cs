@@ -35,6 +35,7 @@ public enum TurnSense
 /// (0, −1), right is (1, 0). Letting the stick go back to the middle starts a turn over.
 /// </summary>
 [Tool]
+[BuiltInStage("Motion", "A stick motion: direction, quarter or half circle, rotation, flick, charge.")]
 public partial class MotionNode : InputStepNode
 {
     /// <summary>What is read.</summary>
@@ -50,12 +51,15 @@ public partial class MotionNode : InputStepNode
     [Export] public EnhancedInputAction Action { get; set; }
 
     /// <inheritdoc/>
+    [IgnoreMember]
     private protected override StepSource GetSource() => Source;
 
     /// <inheritdoc/>
+    [IgnoreMember]
     private protected override InputSource GetInput() => Input;
 
     /// <inheritdoc/>
+    [IgnoreMember]
     private protected override EnhancedInputAction GetAction() => Action;
 
     /// <summary>The motion.</summary>
@@ -115,6 +119,7 @@ public partial class MotionNode : InputStepNode
         set { _flickTowardsDirection = value; NotifyPropertyListChanged(); }
     }
 
+    [IgnoreMember]
     private bool _flickTowardsDirection;
 
     /// <summary>A rotation of a stick.</summary>
@@ -126,6 +131,7 @@ public partial class MotionNode : InputStepNode
         => new() { Input = stick, Kind = kind, Direction = direction, Sense = sense };
 
     /// <inheritdoc/>
+    [IgnoreMember]
     internal override bool ReadsUnsupportedValue => ReadsStructured;
 
     /// <inheritdoc/>
@@ -148,8 +154,10 @@ public partial class MotionNode : InputStepNode
         return new Vector2(v.X, v.Y);
     }
 
+    [IgnoreMember]
     private bool InSector(Vector2 value) => DirectionSector.Contains(Direction, SectorDegrees, value);
 
+    [IgnoreMember]
     private float Needed => Kind switch
     {
         MotionKind.QuarterCircle => 90f,
@@ -237,6 +245,7 @@ public partial class MotionNode : InputStepNode
     }
 
     /// <summary>"up", "down-right"… for a direction on screen.</summary>
+    [IgnoreMember]
     internal static string DirectionName(Vector2 direction)
     {
         if (direction == Vector2.Zero) return "(none)";

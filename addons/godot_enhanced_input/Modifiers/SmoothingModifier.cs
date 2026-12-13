@@ -35,9 +35,10 @@ public enum SmoothingMode
 /// estimated velocity, making up for the lag smoothing adds (values, not rotations). Memory is kept per binding and user.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Smoothing", "Average, median, low-pass, rate limit, high-pass or adaptive (1€); rotations too; can predict.")]
 public partial class SmoothingModifier : InputModifier
 {
+    [IgnoreMember]
     private SmoothingMode _mode = SmoothingMode.Average;
 
     /// <summary>How it smooths.</summary>
@@ -201,6 +202,7 @@ public partial class SmoothingModifier : InputModifier
         return memory.Previous;
     }
 
+    [IgnoreMember]
     private static float Alpha(float cutoff, float dt) => 1f / (1f + 1f / (Mathf.Tau * cutoff * dt));
 
     /// <inheritdoc/>
@@ -241,6 +243,7 @@ public partial class SmoothingModifier : InputModifier
 
     // RateLimit: towards the target at MaxRate, or at ReturnRate while heading back to the centre (crossing it: back to the
     // centre first, then out on the other side with the time left).
+    [IgnoreMember]
     private Vector3 Slew(Vector3 current, Vector3 target, float dt)
     {
         float rise = Mathf.Max(0f, MaxRate);
@@ -270,6 +273,7 @@ public partial class SmoothingModifier : InputModifier
     };
 
     /// <inheritdoc/>
+    [IgnoreMember]
     protected override ValueField StructuredFields => ValueField.Position | ValueField.Rotation | ValueField.Heading | ValueField.Direction
         | ValueField.Origin | ValueField.Velocity | ValueField.AngularVelocity | ValueField.Pressure;
 

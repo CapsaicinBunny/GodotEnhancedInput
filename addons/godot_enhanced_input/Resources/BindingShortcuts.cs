@@ -60,6 +60,7 @@ public partial class ActionBinding
     }
 
     // Puts modifiers and triggers on the binding in order, once every one is known to be one.
+    [IgnoreMember]
     internal void AddExtras(Resource[] extras, string parameter)
     {
         if (extras == null || extras.Length == 0) return;
@@ -85,6 +86,7 @@ public partial class ActionBinding
     private System.Collections.Generic.List<ulong> _ownerIds;
 
     /// <summary>Notes a context that holds this binding (a binding resource may be shared by several).</summary>
+    [IgnoreMember]
     internal void BelongsTo(Resource owner)
     {
         if (owner == null) return;
@@ -94,6 +96,7 @@ public partial class ActionBinding
     }
 
     /// <summary>Invalidates the plans of users using a context or layout that still holds the binding.</summary>
+    [IgnoreMember]
     internal void Edited()
     {
         if (_ownerIds == null) return;

@@ -10,7 +10,7 @@ namespace GodotEnhancedInput;
 /// (0, −1), right is (1, 0).
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Motion and pointing", "While a 2D value points into a sector (up-attack, 8-way).")]
 public partial class DirectionTrigger : InputTrigger
 {
     /// <summary>The sector's centre direction (need not be normalized).</summary>
@@ -23,6 +23,7 @@ public partial class DirectionTrigger : InputTrigger
     [Export] public bool OneShot { get; set; }
 
     /// <summary>Whether a 2D vector lies in the sector (length is not checked).</summary>
+    [IgnoreMember]
     internal bool InSector(Vector2 value) => DirectionSector.Contains(Direction, SectorDegrees, value);
 
     // Inside all along: no entering.

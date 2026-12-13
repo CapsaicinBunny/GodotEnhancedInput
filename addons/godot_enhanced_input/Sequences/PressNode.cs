@@ -54,6 +54,7 @@ public enum ActionStepMoment
 /// away (its context removed, its device lost, the control scheme changed) is not a release.
 /// </summary>
 [Tool]
+[BuiltInStage("Inputs", "A key, button or action: pressed, let go, or held for a time.")]
 public partial class PressNode : InputStepNode
 {
     /// <summary>What is read.</summary>
@@ -69,12 +70,15 @@ public partial class PressNode : InputStepNode
     [Export] public EnhancedInputAction Action { get; set; }
 
     /// <inheritdoc/>
+    [IgnoreMember]
     private protected override StepSource GetSource() => Source;
 
     /// <inheritdoc/>
+    [IgnoreMember]
     private protected override InputSource GetInput() => Input;
 
     /// <inheritdoc/>
+    [IgnoreMember]
     private protected override EnhancedInputAction GetAction() => Action;
 
     /// <summary>Which moment of the input counts (<see cref="StepSource.Input"/>).</summary>
@@ -108,6 +112,7 @@ public partial class PressNode : InputStepNode
     /// The action's events this step waits for: one for the event moments (Started, Triggered, Completed, Canceled),
     /// <see cref="AnyOfEvents"/> for Any Of; none for a step on an input or on an action's input.
     /// </summary>
+    [IgnoreMember]
     internal ActionEvents WaitsForEvents => Source != StepSource.Action ? ActionEvents.None : ActionMoment switch
     {
         ActionStepMoment.Started => ActionEvents.Started,
@@ -122,20 +127,24 @@ public partial class PressNode : InputStepNode
     /// True for a step that waits for one or more of an action's events (not its input): what a sequence's
     /// <see cref="InputSequence.StrictOrder"/> and <see cref="InputSequence.ToleranceSeconds"/> look at.
     /// </summary>
+    [IgnoreMember]
     internal bool IsEventStep => Source == StepSource.Action && Action != null
         && ActionMoment is ActionStepMoment.Started or ActionStepMoment.Triggered or ActionStepMoment.Completed or ActionStepMoment.Canceled or ActionStepMoment.AnyOf;
 
     /// <summary>Whether one of the events this step waits for happened in the step being evaluated (whether it is waited for or not).</summary>
+    [IgnoreMember]
     internal bool EventThisStep(InputPlayer player)
         => IsEventStep && (player.GetEventsThisTick(Action) & WaitsForEvents) != 0;
 
     /// <inheritdoc/>
+    [IgnoreMember]
     internal override bool ReadsUnsupportedValue => Source == StepSource.Input && IsStructured(Input);
 
     /// <inheritdoc/>
     internal override ActionValueKind? StepValueKind => Source == StepSource.Input && Input != null ? KindOf(Input) : null;
 
     /// <inheritdoc/>
+    [IgnoreMember]
     internal override bool StepKindFromSamples => Source == StepSource.Input && Input != null && Input.Axes == null;
 
     // What "down" is: the input pushed, the action's input held (actuated, for structured actions), or the action triggered.
@@ -229,6 +238,7 @@ public partial class PressNode : InputStepNode
     }
 
     // "started or completed", in the events' order.
+    [IgnoreMember]
     private static string EventWords(ActionEvents events)
     {
         var words = new System.Collections.Generic.List<string>(5);

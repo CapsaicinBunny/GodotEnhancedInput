@@ -92,37 +92,13 @@ public sealed partial class InputUserControlSchemes : RefCounted, IUserFeature
         return _a.Reading?.RequiredDevicesAvailable(scheme) ?? false;
     }
 
-    // ------------------------------------------------------------------
-    //  GDScript
-    // ------------------------------------------------------------------
-
-    /// <summary>GDScript: the user.</summary>
-    [UserRead]
-    public InputUser get_user() => User;
-
-    /// <summary>GDScript: the control schemes the user can be in.</summary>
-    [UserRead]
-    public Godot.Collections.Array<InputControlScheme> get_available() => new(Available);
-
-    /// <summary>GDScript: the active control scheme, or null.</summary>
-    [UserRead]
-    public InputControlScheme get_active() => Active;
-
     /// <summary>GDScript: activates a control scheme (null: none). False, with an error, on a closed user.</summary>
     [UserChange]
     public bool set_active(InputControlScheme scheme) => _a.Change("set_active", () => Active = scheme);
 
-    /// <summary>GDScript: whether the control scheme follows the device used.</summary>
-    [UserRead]
-    public bool get_auto_switch() => AutoSwitch;
-
     /// <summary>GDScript: lets the control scheme follow the device used, or not.</summary>
     [UserChange]
     public bool set_auto_switch(bool on) => _a.Change("set_auto_switch", () => AutoSwitch = on);
-
-    /// <summary>GDScript: whether the control scheme is locked.</summary>
-    [UserRead]
-    public bool is_locked() => IsLocked;
 
     /// <summary>GDScript: activates a control scheme (null: none) and keeps it.</summary>
     [UserChange]
@@ -136,18 +112,6 @@ public sealed partial class InputUserControlSchemes : RefCounted, IUserFeature
     [UserRead]
     public bool is_binding_active(Variant context, ActionBinding binding)
         => _a.Binding(binding, context, "is_binding_active", out var c) && IsBindingActive(c, binding);
-
-    /// <summary>GDScript: the devices the user owns.</summary>
-    [UserRead]
-    internal Godot.Collections.Array<InputDeviceInfo> get_owned_devices() => new(GetOwnedDevices());
-
-    /// <summary>GDScript: the ids of the devices the user owns.</summary>
-    [UserRead]
-    internal string[] get_owned_device_ids() => new List<string>(OwnedDeviceIds).ToArray();
-
-    /// <summary>GDScript: the connected devices the user can use.</summary>
-    [UserRead]
-    internal Godot.Collections.Array<InputDeviceInfo> get_usable_devices() => new(GetUsableDevices());
 
     /// <summary>GDScript: whether a control scheme's required devices are there. False, with an error, without one.</summary>
     [UserRead]

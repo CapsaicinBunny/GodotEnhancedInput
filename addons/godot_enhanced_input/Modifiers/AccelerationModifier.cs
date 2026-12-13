@@ -24,9 +24,10 @@ public enum AccelerationMode
 /// while the stick is held at its edge (<see cref="AccelerationMode.EdgeRamp"/>).
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Scale and sensitivity", "Faster movement amplified more, or turning speeds up while a stick is held at its edge.")]
 public partial class AccelerationModifier : InputModifier
 {
+    [IgnoreMember]
     private AccelerationMode _mode = AccelerationMode.Speed;
 
     /// <summary>What makes it amplify: speed, or holding at the edge.</summary>

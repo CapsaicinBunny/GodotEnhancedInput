@@ -4,7 +4,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>Triggered only on the tick the value becomes actuated; idle while it stays held.</summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Press and release", "Once, when pressed.")]
 public partial class PressedTrigger : InputTrigger
 {
     /// <inheritdoc/>

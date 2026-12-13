@@ -10,6 +10,7 @@ namespace GodotEnhancedInput;
 public sealed partial class InputUser
 {
     /// <summary>The runtime to read an action through: null once the user is closed (reads then answer idle).</summary>
+    [IgnoreMember]
     private InputPlayer Reading(EnhancedInputAction action)
     {
         ArgumentNullException.ThrowIfNull(action);
@@ -17,6 +18,7 @@ public sealed partial class InputUser
     }
 
     /// <summary>The runtime to change, once the user is checked to be open.</summary>
+    [IgnoreMember]
     private InputPlayer Changing()
     {
         ThrowIfNotOpen();
@@ -307,24 +309,31 @@ public sealed partial class InputUser
     // The shared continuous slot: one per action, which StopInjecting ends for everyone. Internal since alpha 6: replays and
     // tests use it; games own their continuous input through BeginInjection handles.
     /// <summary>Feeds a value to an action on every tick until <see cref="StopInjecting"/>.</summary>
+    [IgnoreMember]
     internal void StartInjecting(EnhancedInputAction action, ActionValue value) => Injecting(action).StartInjecting(action, value);
 
     /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
+    [IgnoreMember]
     internal void StartInjecting(EnhancedInputAction action, bool value) => Injecting(action).StartInjecting(action, Lanes.Of(value));
 
     /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
+    [IgnoreMember]
     internal void StartInjecting(EnhancedInputAction action, float value) => Injecting(action).StartInjecting(action, Lanes.Of(value));
 
     /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
+    [IgnoreMember]
     internal void StartInjecting(EnhancedInputAction action, Vector2 value) => Injecting(action).StartInjecting(action, Lanes.Of(value));
 
     /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
+    [IgnoreMember]
     internal void StartInjecting(EnhancedInputAction action, Vector3 value) => Injecting(action).StartInjecting(action, value);
 
     /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
+    [IgnoreMember]
     internal void StartInjecting(EnhancedInputAction action, Vector4 value) => Injecting(action).StartInjecting(action, value);
 
     /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
+    [IgnoreMember]
     internal void StartInjecting(EnhancedInputAction action, Quaternion value) => Injecting(action).StartInjecting(action, value);
 
     /// <summary>
@@ -332,6 +341,7 @@ public sealed partial class InputUser
     /// (<see cref="BeginInjection(EnhancedInputAction, ActionValue)"/>) go on injecting. A press that started this tick is
     /// still seen once.
     /// </summary>
+    [IgnoreMember]
     internal void StopInjecting(EnhancedInputAction action) => Injecting(action).StopInjecting(action);
 
     /// <summary>
@@ -366,6 +376,7 @@ public sealed partial class InputUser
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
     public InjectionHandle BeginInjection(EnhancedInputAction action, Quaternion value) => BeginInjection(action, Lanes.Of(value));
 
+    [IgnoreMember]
     private InputPlayer Injecting(EnhancedInputAction action)
     {
         ArgumentNullException.ThrowIfNull(action);

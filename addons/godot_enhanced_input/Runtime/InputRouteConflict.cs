@@ -62,25 +62,8 @@ public sealed partial class InputRouteConflict : RefCounted
         _ => $"{What} of {Holder} selects the same devices",
     };
 
-    // GDScript (api-proposal.md §5)
-
-    /// <summary>GDScript: why the claim cannot be made (<see cref="InputRouteConflictReason"/>).</summary>
-    public InputRouteConflictReason get_reason() => Reason;
-
-    /// <summary>GDScript: the user holding the claim.</summary>
-    public InputUser get_holder() => Holder;
-
-    /// <summary>GDScript: the device in conflict, or null.</summary>
-    public InputDeviceInfo get_device() => Device;
-
-    /// <summary>GDScript: the window in conflict, or null.</summary>
-    public Window get_window() => Window;
-
     /// <summary>GDScript: the holder's filter name for an overlap ("any_joypad"…), or "".</summary>
     public string get_filter() => InputRoute.FilterName(Filter);
-
-    /// <summary>GDScript: what is in conflict, for messages (<see cref="What"/>): a device id, a window name or a filter.</summary>
-    public string get_what() => What;
 
     /// <summary>GDScript: a sentence saying what conflicts with what.</summary>
     public string get_message() => ToString();

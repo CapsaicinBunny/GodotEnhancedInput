@@ -8,7 +8,7 @@ namespace GodotEnhancedInput;
 /// it works on the whole value, so its <see cref="InputModifier.Field"/> does not matter.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Axes and space", "Drops fields of a pose, ray, touch or pen sample (rotation, pressure…).")]
 public partial class FieldMaskModifier : InputModifier
 {
     /// <summary>The fields dropped.</summary>
@@ -33,6 +33,7 @@ public partial class FieldMaskModifier : InputModifier
         return flags == value.Flags ? value : value.WithFlags(flags);
     }
 
+    [IgnoreMember]
     private static ActionValueFlags TrackedFlagOf(ValueField field) => field switch
     {
         ValueField.Position or ValueField.Origin => ActionValueFlags.PositionTracked,

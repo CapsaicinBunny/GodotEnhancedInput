@@ -92,22 +92,6 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
     /// <summary>Whether the scene tree is paused for the user's runtime.</summary>
     public bool IsTreePaused => _a.Reading?.IsTreePaused ?? false;
 
-    // ------------------------------------------------------------------
-    //  GDScript: the profiler and monitor are C# objects; the counters and the text are not
-    // ------------------------------------------------------------------
-
-    /// <summary>GDScript: the user.</summary>
-    [UserRead]
-    public InputUser get_user() => User;
-
-    /// <summary>GDScript: the user's state as text.</summary>
-    [UserRead]
-    public string describe_state(bool only_active) => DescribeState(only_active);
-
-    /// <summary>GDScript: whether profiling runs.</summary>
-    [UserRead]
-    public bool is_profiling() => IsProfiling;
-
     /// <summary>GDScript: starts profiling. False, with an error, on a closed user.</summary>
     [UserChange]
     public bool start_profiling(int capacity) => _a.Change("start_profiling", () => StartProfiling(capacity));
@@ -142,28 +126,4 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
     /// <summary>GDScript: how many ticks the user has run.</summary>
     [UserRead]
     public long get_tick_count() => (long)TickCount;
-
-    /// <summary>GDScript: the last tick's delta.</summary>
-    [UserRead]
-    public double get_last_delta() => LastDelta;
-
-    /// <summary>GDScript: the steps the last tick ran.</summary>
-    [UserRead]
-    public int get_last_tick_steps() => LastTickSteps;
-
-    /// <summary>GDScript: how many times the bindings were compiled.</summary>
-    [UserRead]
-    public int get_plan_compile_count() => PlanCompileCount;
-
-    /// <summary>GDScript: how many nested ticks were ignored.</summary>
-    [UserRead]
-    public int get_reentrant_ticks_ignored() => ReentrantTicksIgnored;
-
-    /// <summary>GDScript: the user's input time.</summary>
-    [UserRead]
-    public double get_input_time() => InputTime;
-
-    /// <summary>GDScript: whether the tree is paused for the user's runtime.</summary>
-    [UserRead]
-    public bool is_tree_paused() => IsTreePaused;
 }

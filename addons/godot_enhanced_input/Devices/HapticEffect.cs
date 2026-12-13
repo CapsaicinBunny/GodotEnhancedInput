@@ -73,9 +73,11 @@ public partial class HapticEffect : Resource
 
     // Durations are finite. NaN fails every comparison, so it would play until stopped, and an infinite one never ends:
     // playing until stopped is asked for with Loop (or a Duration of 0), never by a duration that is not a number.
+    [IgnoreMember]
     internal bool HasFiniteDurations => float.IsFinite(Duration) && float.IsFinite(Attack) && float.IsFinite(Release) && float.IsFinite(Gap);
 
     /// <summary>Throws <see cref="ArgumentOutOfRangeException"/> for an effect whose durations are not all finite.</summary>
+    [IgnoreMember]
     internal void ThrowIfDurationsNotFinite(string paramName)
     {
         if (!HasFiniteDurations)
@@ -84,6 +86,7 @@ public partial class HapticEffect : Resource
     }
 
     /// <summary>A rumble's length: finite seconds, a negative one as 0 (until stopped). NaN and ±∞ throw <see cref="ArgumentOutOfRangeException"/>.</summary>
+    [IgnoreMember]
     internal static float RumbleSeconds(float seconds, string paramName)
         => float.IsFinite(seconds) ? Mathf.Max(0f, seconds)
             : throw new ArgumentOutOfRangeException(paramName, seconds, "A rumble lasts finite seconds (0: until stopped); NaN and infinity are not lengths.");

@@ -22,7 +22,7 @@ public enum MissedPulses
 /// <see cref="MinIntervalSeconds"/> the repeats speed up the longer it is held.</para>
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Timing", "In pulses while held; with a first delay, repeats like a key in a text field.")]
 public partial class PulseTrigger : InputTrigger
 {
     /// <summary>Time between pulses (scaled by <see cref="InputTrigger.RepeatTimeScaleSetting"/>).</summary>
@@ -70,6 +70,7 @@ public partial class PulseTrigger : InputTrigger
             : Scaled(context, Interval(memory.Timer2), RepeatTimeScaleSetting);
 
     // The interval after holding for some seconds: IntervalSeconds, shrinking to MinIntervalSeconds over SpeedUpSeconds.
+    [IgnoreMember]
     private double Interval(double held)
     {
         if (!(MinIntervalSeconds > 0f) || MinIntervalSeconds >= IntervalSeconds) return IntervalSeconds;

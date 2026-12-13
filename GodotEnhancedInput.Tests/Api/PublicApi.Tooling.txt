@@ -96,10 +96,12 @@ sealed class GodotEnhancedInput.BindingIssue
   public GodotEnhancedInput.ActionBinding Binding { get; init; }
   public GodotEnhancedInput.EnhancedInputAction Action { get; init; }
   public GodotEnhancedInput.EnhancedInputMappingContext Context { get; init; }
+  public GodotEnhancedInput.InputDiagnosticCode Code { get; }
   public GodotEnhancedInput.IssueSeverity Severity { get; init; }
   public bool IsIntentional { get; }
   public int BindingIndex { get; init; }
   public override string ToString()
+  public string CodeText { get; }
   public string Key { get; }
   public string Message { get; init; }
   public string Rule { get; init; }
@@ -659,6 +661,97 @@ class GodotEnhancedInput.InputDebugOverlay : Godot.CanvasLayer
   public void refresh()
   public void set_host(GodotEnhancedInput.EnhancedInput host)
   public void set_user(GodotEnhancedInput.InputUser user)
+sealed class GodotEnhancedInput.InputDiagnostic
+  public GodotEnhancedInput.InputDiagnosticCode Code { get; }
+  public GodotEnhancedInput.InputUser User { get; }
+  public GodotEnhancedInput.IssueSeverity Severity { get; }
+  public override string ToString()
+  public string Action { get; }
+  public string CodeText { get; }
+  public string Message { get; }
+  public string Method { get; }
+enum GodotEnhancedInput.InputDiagnosticCode : int
+  None = 0
+  EmptyContext = 1001
+  EmptySlot = 1002
+  NoAction = 1003
+  NoInput = 1004
+  FewerAxes = 1005
+  SharedRebindId = 1006
+  DuplicateInput = 1007
+  InputDrivesTwoActions = 1008
+  UnnamedAction = 1009
+  DuplicateActionName = 1010
+  WrongSource = 1011
+  NoRecord = 1012
+  PositionOnly = 1013
+  NoOption = 1014
+  UnknownOption = 1015
+  MixedDevices = 1016
+  AccumulationIgnored = 1017
+  NoOptions = 1018
+  OptionWithoutId = 1019
+  DuplicateOptionId = 1020
+  UnknownDefaultOption = 1021
+  IntegerRangeSwapped = 1022
+  UnsupportedModifier = 1023
+  MissingTriggerField = 1024
+  UnboundTriggerAction = 1025
+  ControllersWithoutPad = 1026
+  MissingModifierAction = 1027
+  UnboundModifierAction = 1028
+  DeltaTimeOnMixedInputs = 1029
+  MissingCondition = 1030
+  IncompleteCondition = 1031
+  UnboundConditionAction = 1032
+  SelfCondition = 1033
+  ReleaseWindowTooShort = 1034
+  TapOfAnyLength = 1035
+  InvalidRule = 1036
+  MissingSequence = 1037
+  SequenceNoEnd = 1038
+  SequenceUnreachableNode = 1039
+  SequenceMissingInput = 1040
+  SequenceEmptyEvent = 1041
+  SequenceWindowSwapped = 1042
+  SequenceDuplicateId = 1043
+  SequenceDanglingLink = 1044
+  SequenceInstantCycle = 1045
+  SequenceValueCycle = 1046
+  SequenceStructuredValue = 1047
+  ActionEventLoop = 1048
+  SequenceDeadEnd = 1049
+  SequenceModifierKind = 1050
+  SequenceChordDuplicate = 1051
+  SequenceAmbiguousAlternatives = 1052
+  SequenceNoSteps = 1053
+  SequenceNoEvents = 1054
+  ConditionNoEvents = 1055
+  ConditionCycle = 1056
+  TriggerGroupCycle = 1057
+  EmptyTriggerGroup = 1058
+  DynamicRuleAction = 1059
+  StatusKindMismatch = 1060
+  SourceCycle = 1061
+  SourceTooDeep = 1062
+  ModifierCycle = 1063
+  SequenceNestedCycle = 1064
+  ActionReadCycle = 1065
+  SettingOutOfRange = 1066
+  Layout = 1067
+  InvalidSource = 1068
+  UnknownAction = 2001
+  UnknownContext = 2002
+  Closed = 2003
+  InvalidArgument = 2004
+  InvalidState = 2005
+static class GodotEnhancedInput.InputDiagnosticCodes
+  public static GodotEnhancedInput.InputDiagnosticCode OfRule(string rule)
+  public static System.Collections.Generic.IEnumerable<GodotEnhancedInput.InputDiagnosticCode> Validation { get; }
+  public static event System.Action<GodotEnhancedInput.InputDiagnostic> Reported
+  public static string Rule(GodotEnhancedInput.InputDiagnosticCode code)
+  public static string Text(GodotEnhancedInput.InputDiagnosticCode code)
+  public static string Title(GodotEnhancedInput.InputDiagnosticCode code)
 static class GodotEnhancedInput.InputGlyphs  // members only
   public static System.Collections.Generic.List<string> GetFamilies()
   public static System.Collections.Generic.List<string> GetFlairs()

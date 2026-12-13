@@ -24,6 +24,7 @@ public partial class ActionBinding : Resource
         set => _id = value ?? string.Empty;
     }
 
+    [IgnoreMember]
     private string _id = string.Empty;
 
     /// <summary>
@@ -32,6 +33,7 @@ public partial class ActionBinding : Resource
     /// bindings by this id, so it is pinned the first time a layout overrides the binding and never follows a later
     /// change of the rebind id.
     /// </summary>
+    [IgnoreMember]
     internal string EnsureId() => EnsureId(null);
 
     /// <summary>
@@ -40,6 +42,7 @@ public partial class ActionBinding : Resource
     /// get ids of their own, so a layout can change each alone. Bindings in different contexts may keep one id: a layout
     /// override names its context too, so it changes only the binding of that context.
     /// </summary>
+    [IgnoreMember]
     internal string EnsureId(EnhancedInputMappingContext context)
     {
         if (!string.IsNullOrEmpty(_id)) return _id;
@@ -50,6 +53,7 @@ public partial class ActionBinding : Resource
     }
 
     // Whether another binding of the context goes by an id (its own, or its rebind id when it has none).
+    [IgnoreMember]
     internal bool SharesIdIn(EnhancedInputMappingContext context)
     {
         string id = Id;
@@ -60,6 +64,7 @@ public partial class ActionBinding : Resource
     }
 
     /// <summary>Whether the binding has an id of its own (not only its rebind id).</summary>
+    [IgnoreMember]
     internal bool HasOwnId => !string.IsNullOrEmpty(_id);
 
     /// <summary>A new unique binding id ("b_3f9c2a71").</summary>
@@ -70,6 +75,7 @@ public partial class ActionBinding : Resource
     /// A copy of the binding with lists of its own (the sources, modifiers and triggers in them are shared until
     /// replaced); it keeps the id.
     /// </summary>
+    [IgnoreMember]
     internal ActionBinding CopyBinding() => new()
     {
         Action = Action, _id = _id, Source = Source,
@@ -149,6 +155,7 @@ public partial class ActionBinding : Resource
     public static readonly Color NoTint = new(1f, 1f, 1f, 0f);
 
     /// <summary>Whether the binding has a tint of its own.</summary>
+    [IgnoreMember]
     internal bool HasPromptTint => PromptTint.A > 0f;
 
     /// <summary>

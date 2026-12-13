@@ -55,6 +55,7 @@ internal partial class InputPlayer
     }
 
     // Whether the triggers evaluated are still the ones the list holds now.
+    [IgnoreMember]
     private static bool SameTriggers(InputTrigger[] evaluated, Godot.Collections.Array<InputTrigger> now)
     {
         int count = now?.Count ?? 0;

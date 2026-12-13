@@ -217,13 +217,13 @@ sealed class GodotEnhancedInput.ActionSubscription : Godot.RefCounted
   protected override void Dispose(bool disposing)
   public .ctor()
   public GodotEnhancedInput.ActionEvents Events { get; }
+  public GodotEnhancedInput.ActionEvents get_events()
   public GodotEnhancedInput.EnhancedInputAction Action { get; }
   public GodotEnhancedInput.EnhancedInputAction get_action()
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
   public bool IsActive { get; }
   public bool is_active()
-  public int get_events()
   public override string ToString()
   public void Release()
   public void release()
@@ -592,13 +592,13 @@ sealed class GodotEnhancedInput.ContextHandle : Godot.RefCounted
   protected override void Dispose(bool disposing)
   public .ctor()
   public GodotEnhancedInput.ContextConflict Conflict { get; }
+  public GodotEnhancedInput.ContextConflict get_conflict()
   public GodotEnhancedInput.EnhancedInputMappingContext Context { get; }
   public GodotEnhancedInput.EnhancedInputMappingContext get_context()
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
   public bool IsActive { get; }
   public bool is_active()
-  public int get_conflict()
   public override string ToString()
   public void Release()
   public void release()
@@ -1393,9 +1393,11 @@ sealed class GodotEnhancedInput.InputFrame : Godot.RefCounted
   public GodotEnhancedInput.InputFrameSnapshot Capture()
   public GodotEnhancedInput.InputFrameSnapshot capture()
   public GodotEnhancedInput.InputLoop Loop { get; }
+  public GodotEnhancedInput.InputLoop get_loop()
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
   public GodotEnhancedInput.TriggerPhase GetPhase(GodotEnhancedInput.EnhancedInputAction action)
+  public GodotEnhancedInput.TriggerPhase get_phase(Godot.Variant action)
   public T Read<T>(GodotEnhancedInput.EnhancedInputAction action)
   public bool HasBufferedTrigger(GodotEnhancedInput.EnhancedInputAction action, double withinSeconds = 0)
   public bool IsInputDown(GodotEnhancedInput.EnhancedInputAction action)
@@ -1423,8 +1425,6 @@ sealed class GodotEnhancedInput.InputFrame : Godot.RefCounted
   public bool was_triggered(Godot.Variant action)
   public float get_float(Godot.Variant action)
   public int get_int(Godot.Variant action)
-  public int get_loop()
-  public int get_phase(Godot.Variant action)
   public int get_read_status(Godot.Variant action)
   public long get_epoch()
   public override string ToString()
@@ -1436,6 +1436,7 @@ sealed class GodotEnhancedInput.InputFrameSnapshot : Godot.RefCounted
   public Godot.Collections.Dictionary get_state(Godot.Variant action)
   public GodotEnhancedInput.ActionSnapshot GetState(GodotEnhancedInput.EnhancedInputAction action)
   public GodotEnhancedInput.InputLoop Loop { get; }
+  public GodotEnhancedInput.InputLoop get_loop()
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.ActionSnapshot> Actions { get; }
@@ -1445,7 +1446,6 @@ sealed class GodotEnhancedInput.InputFrameSnapshot : Godot.RefCounted
   public double InputTime { get; }
   public double get_delta()
   public double get_input_time()
-  public int get_loop()
   public long get_epoch()
   public long get_tick()
   public override string ToString()
@@ -1910,7 +1910,7 @@ sealed class GodotEnhancedInput.InputTester : Godot.RefCounted
   public void Close()
   public void clear_captures()
   public void close()
-  public void set_capture_every_tick(bool capture)
+  public void set_capture_every_tick(bool capture_every_tick)
 class GodotEnhancedInput.InputUIAdapter : Godot.Node
   protected void EmitSignalCanceled()
   protected void EmitSignalFocusChanged(Godot.Control control)
@@ -2060,6 +2060,7 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public GodotEnhancedInput.InputUserView View { get; }
   public GodotEnhancedInput.InputUserView view { get; }
   public GodotEnhancedInput.TriggerPhase GetPhase(GodotEnhancedInput.EnhancedInputAction action)
+  public GodotEnhancedInput.TriggerPhase get_phase(Godot.Variant action)
   public GodotEnhancedInput.VirtualControlHandle HoldVirtualControl(string name, Godot.Quaternion value)
   public GodotEnhancedInput.VirtualControlHandle HoldVirtualControl(string name, Godot.Vector2 value)
   public GodotEnhancedInput.VirtualControlHandle HoldVirtualControl(string name, Godot.Vector3 value)
@@ -2143,7 +2144,6 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public float get_float(Godot.Variant action)
   public int GetTriggerProgress(GodotEnhancedInput.EnhancedInputAction action, System.Collections.Generic.List<GodotEnhancedInput.TriggerProgress> into)
   public int get_int(Godot.Variant action)
-  public int get_phase(Godot.Variant action)
   public int get_read_status(Godot.Variant action)
   public int? GetContextPriority(GodotEnhancedInput.EnhancedInputMappingContext context)
   public override string ToString()
@@ -2373,6 +2373,7 @@ sealed class GodotEnhancedInput.InputUserProfiles : Godot.RefCounted
   public GodotEnhancedInput.ProfileLoadStatus LastLoadStatus { get; }
   public GodotEnhancedInput.ProfileLoadStatus Load(string path = null)
   public GodotEnhancedInput.ProfileLoadStatus LoadNamed(string name)
+  public GodotEnhancedInput.ProfileLoadStatus get_last_load_status()
   public System.Collections.Generic.IReadOnlyList<string> GetPresets()
   public System.Collections.Generic.IReadOnlyList<string> LastLoadWarnings { get; }
   public System.Collections.Generic.IReadOnlyList<string> List()
@@ -2380,7 +2381,6 @@ sealed class GodotEnhancedInput.InputUserProfiles : Godot.RefCounted
   public bool is_id_persistent()
   public int apply_preset(string name_or_path, bool replace)
   public int delete(string name)
-  public int get_last_load_status()
   public int load(string path)
   public int load_named(string name)
   public int save(string path)
@@ -2403,11 +2403,13 @@ sealed class GodotEnhancedInput.InputUserPrompts : Godot.RefCounted
   public Godot.Texture2D icon_for(Godot.Variant action, int kind)
   public Godot.Variant get_joypad_style_override()
   public GodotEnhancedInput.DeviceKind LastDeviceKind { get; }
+  public GodotEnhancedInput.DeviceKind get_last_device_kind()
   public GodotEnhancedInput.InputDeviceInfo CurrentDevice { get; }
   public GodotEnhancedInput.InputDeviceInfo get_current_device()
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
   public GodotEnhancedInput.JoypadStyle JoypadStyle { get; }
+  public GodotEnhancedInput.JoypadStyle get_joypad_style()
   public GodotEnhancedInput.JoypadStyle? JoypadStyleOverride { get; set; }
   public GodotEnhancedInput.PromptIconSet IconSet { get; set; }
   public GodotEnhancedInput.PromptIconSet get_icon_set()
@@ -2425,8 +2427,6 @@ sealed class GodotEnhancedInput.InputUserPrompts : Godot.RefCounted
   public float get_joy_axis_threshold()
   public float get_mouse_motion_threshold()
   public int LastJoypad { get; }
-  public int get_joypad_style()
-  public int get_last_device_kind()
   public int get_last_joypad()
   public long get_version()
   public string BBCode(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.DeviceKind? kind = null, string separator = " / ", int height = 0)
@@ -2877,6 +2877,7 @@ sealed class GodotEnhancedInput.RebindCapture : Godot.RefCounted
   public GodotEnhancedInput.InputSource Source { get; }
   public GodotEnhancedInput.InputSource get_source()
   public GodotEnhancedInput.RebindCaptureStatus Status { get; }
+  public GodotEnhancedInput.RebindCaptureStatus get_status()
   public GodotEnhancedInput.RebindResult Result { get; }
   public bool Cancel()
   public bool IsWaiting { get; }
@@ -2893,7 +2894,6 @@ sealed class GodotEnhancedInput.RebindCapture : Godot.RefCounted
   public event GodotEnhancedInput.RebindCapture.CompletedEventHandler Completed
   public int Part { get; }
   public int get_part()
-  public int get_status()
   public override string ToString()
   public string Id { get; }
   public string get_id()

@@ -1,0 +1,109 @@
+using BindingGenerator.Core;
+using BindingGenerator.Targets;
+
+namespace BindingGenerator;
+
+/// <summary>
+/// dotnet run --project tools/BindingGenerator -- [--check | --write] [--report FILE] [--strict] [--target NAME] [--root DIR]
+///   --check   (default) fail when the source breaks a binding rule or a generated file is missing, stale or extra.
+///   --write   rewrite every generated file (and delete stale ones); refuses while the source breaks a rule.
+///   --report  also write a Markdown report: every member's classification, every hand-written method and how close the
+///             generator's version of it is.
+///   --strict  a hand-written method for a member the generator binds is an error (on once the migration is done).
+///   --migrate delete the hand-written methods the generator writes the same (exact forwarders) and mark [IgnoreMember]
+///             the nonpublic members Godot would register for scripts (SB052); then run --write.
+/// </summary>
+internal static class Program
+{
+    private static readonly IScriptTarget[] AllTargets = { new GDScriptTarget() };
+
+    public static int Main(string[] args)
+    {
+        bool write = false, strict = false, migrate = false;
+        string? report = null, root = null, targetName = null;
+        for (int i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--check": break;
+                case "--write": write = true; break;
+                case "--strict": strict = true; break;
+                case "--migrate": migrate = true; break;
+                case "--report" when i + 1 < args.Length: report = args[++i]; break;
+                case "--root" when i + 1 < args.Length: root = args[++i]; break;
+                case "--target" when i + 1 < args.Length: targetName = args[++i]; break;
+                case "-h" or "--help":
+                    Console.WriteLine("usage: BindingGenerator [--check | --write | --migrate] [--report FILE] [--strict] [--target gdscript] [--root DIR]");
+                    return 0;
+                default:
+                    Console.Error.WriteLine($"Unknown argument {args[i]} (see --help).");
+                    return 2;
+            }
+        }
+
+        root ??= FindRoot(Directory.GetCurrentDirectory());
+        if (root == null)
+        {
+            Console.Error.WriteLine("No repository root (a folder with GodotEnhancedInput.csproj) above the current folder; pass --root.");
+            return 2;
+        }
+        var targets = AllTargets.Where(t => targetName == null || t.Name == targetName).ToList();
+        if (targets.Count == 0)
+        {
+            Console.Error.WriteLine($"No target {targetName}; known: {string.Join(", ", AllTargets.Select(t => t.Name))}.");
+            return 2;
+        }
+
+        var result = Generator.Run(root, new AnalyzerOptions { Strict = strict }, targets);
+        foreach (var d in result.Diagnostics.OrderBy(d => d.Severity).ThenBy(d => d.Location, StringComparer.Ordinal)) Console.WriteLine(d);
+        Console.WriteLine(Report.Summary(result.Model));
+        if (report != null)
+        {
+            File.WriteAllText(report, Report.Markdown(result.Model, result.Diagnostics));
+            Console.WriteLine($"Report: {report}");
+        }
+
+        int errors = result.Diagnostics.Count(d => d.Severity == Severity.Error);
+        if (migrate)
+        {
+            // SB052 is what --migrate fixes, so it does not block it.
+            if (result.Diagnostics.Count(d => d.Severity == Severity.Error && d.Code != "SB052") is var blocking && blocking > 0)
+            {
+                Console.Error.WriteLine($"{blocking} error(s): nothing changed. Fix the source first.");
+                return 1;
+            }
+            foreach (var change in Migration.RemoveExactForwarders(root, result)) Console.WriteLine(change);
+            foreach (var change in Migration.HideNonPublic(root, result)) Console.WriteLine(change);
+            Console.WriteLine($"Now run: {CSharpBindingEmitter.Command}");
+            return 0;
+        }
+        if (write)
+        {
+            if (errors > 0)
+            {
+                Console.Error.WriteLine($"{errors} error(s): nothing written. Fix the source first.");
+                return 1;
+            }
+            var changes = Generator.Write(root, result);
+            Console.WriteLine(changes.Count == 0 ? "Generated files are current." : string.Join("\n", changes));
+            return 0;
+        }
+
+        var stale = Generator.Compare(root, result);
+        foreach (var s in stale) Console.WriteLine($"error SB100: {s} (run: {CSharpBindingEmitter.Command})");
+        if (errors + stale.Count > 0)
+        {
+            Console.Error.WriteLine($"Binding check failed: {errors} error(s), {stale.Count} generated file(s) out of date.");
+            return 1;
+        }
+        Console.WriteLine("Binding check passed.");
+        return 0;
+    }
+
+    private static string? FindRoot(string from)
+    {
+        for (var dir = new DirectoryInfo(from); dir != null; dir = dir.Parent)
+            if (File.Exists(Path.Combine(dir.FullName, "GodotEnhancedInput.csproj"))) return dir.FullName;
+        return null;
+    }
+}
