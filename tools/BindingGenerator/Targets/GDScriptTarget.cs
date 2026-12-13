@@ -86,6 +86,7 @@ internal sealed class GDScriptTarget : IScriptTarget
                 json.WriteStartObject();
                 json.WriteString("name", type.Name);
                 json.WriteString("extends", type.BaseType);
+                json.WriteString("tier", type.Tier);
                 json.WriteStartArray("methods");
                 foreach (var m in type.Methods)
                 {
@@ -113,6 +114,7 @@ internal sealed class GDScriptTarget : IScriptTarget
                         FormOrigin.NotPublic => "not-public",
                         _ => "hand-written",
                     });
+                    if (m.Tier != null) json.WriteString("tier", m.Tier);
                     if (m.Member != null) json.WriteString("member", m.Member);
                     if (m.Reason != null) json.WriteString("reason", m.Reason);
                     json.WriteEndObject();

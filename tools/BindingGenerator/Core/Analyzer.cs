@@ -169,9 +169,15 @@ internal sealed class Analyzer
                     "(C# access does not hide a method from Godot): make it public script API, or give it a C# name (PascalCase) or remove it.", Where(m)));
             }
 
-        var entries = types.Select(t => new TypeEntry(t.Name, t.BaseType?.Name ?? "", BaseChain(t),
-                members[t].Select(m => m.Entry).OrderBy(m => m.Member, StringComparer.Ordinal).ToList(),
-                Merge(methods.GetValueOrDefault(t) ?? new List<ScriptMethod>())))
+        var tiers = TypeTiers();
+        var entries = types.Select(t =>
+            {
+                string tier = tiers.GetValueOrDefault(t) ?? "Unsupported";
+                var list = Merge(methods.GetValueOrDefault(t) ?? new List<ScriptMethod>())
+                    .Select(m => MemberTier(t, m) is { } own && own != tier ? m with { Tier = own } : m).ToList();
+                return new TypeEntry(t.Name, t.BaseType?.Name ?? "", BaseChain(t),
+                    members[t].Select(m => m.Entry).OrderBy(m => m.Member, StringComparer.Ordinal).ToList(), list) { Tier = tier };
+            })
             .OrderBy(t => t.Name, StringComparer.Ordinal)
             .ToList();
 
@@ -503,6 +509,40 @@ internal sealed class Analyzer
             if (t.GetMembers(name).OfType<IMethodSymbol>().Any(Fits)) return name;
         foreach (var i in type.AllInterfaces)
             if (i.GetMembers(name).OfType<IMethodSymbol>().Any(Fits)) return $"(({i.Name})this).{name}";
+        return null;
+    }
+
+    // ------------------------------------------------------------------
+    //  Compatibility tiers (ApiTier): the assembly's lists, and [ApiTier] on a member
+    // ------------------------------------------------------------------
+
+    private Dictionary<INamedTypeSymbol, string> TypeTiers()
+    {
+        var map = new Dictionary<INamedTypeSymbol, string>(SymbolEqualityComparer.Default);
+        var attribute = _source.Compilation.GetTypeByMetadataName(Ns + "ApiTierAttribute");
+        foreach (var a in AssemblyAttributes(attribute))
+            if (a.ConstructorArguments is [var tier, { Kind: TypedConstantKind.Array } list] && TierName(tier) is { } name)
+                foreach (var t in list.Values)
+                    if (t.Value is INamedTypeSymbol type) map[type.OriginalDefinition] = name;
+        return map;
+    }
+
+    private static string? TierName(TypedConstant tier)
+        => tier.Type is INamedTypeSymbol e
+            ? e.GetMembers().OfType<IFieldSymbol>().FirstOrDefault(f => f.HasConstantValue && Equals(f.ConstantValue, tier.Value))?.Name
+            : null;
+
+    private static string? OwnTier(ISymbol? symbol)
+        => symbol?.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == Ns + "ApiTierAttribute")
+            is { ConstructorArguments: [var tier, ..] } ? TierName(tier) : null;
+
+    // A script method's own tier: [ApiTier] on its hand-written form, else on its C# member.
+    private static string? MemberTier(INamedTypeSymbol type, ScriptMethod method)
+    {
+        if (method.Origin != FormOrigin.Generated && OwnTier(type.GetMembers(method.Name).FirstOrDefault()) is { } own) return own;
+        if (method.Member == null) return null;
+        foreach (var name in method.Member.Split(", "))
+            if (OwnTier(type.GetMembers(name).FirstOrDefault()) is { } tier) return tier;
         return null;
     }
 

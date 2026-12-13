@@ -80,6 +80,9 @@ internal sealed record ScriptMethod(
     /// <summary>A script property (read as <c>object.name</c>) rather than a method.</summary>
     public bool IsProperty { get; init; }
 
+    /// <summary>The method's tier when [ApiTier] on it or on its C# member puts it apart from its type; else null.</summary>
+    public string? Tier { get; init; }
+
     /// <summary>For a script property: whether scripts can assign it.</summary>
     public bool Writable { get; init; }
 
@@ -112,7 +115,11 @@ internal sealed record MemberEntry(string Type, string Member, string MemberKind
 
 internal sealed record EnumEntry(string ScriptName, string CSharpName, bool Flags, IReadOnlyList<(string Name, long Value)> Members);
 
-internal sealed record TypeEntry(string Name, string BaseType, IReadOnlyList<string> BaseChain, IReadOnlyList<MemberEntry> Members, IReadOnlyList<ScriptMethod> Methods);
+internal sealed record TypeEntry(string Name, string BaseType, IReadOnlyList<string> BaseChain, IReadOnlyList<MemberEntry> Members, IReadOnlyList<ScriptMethod> Methods)
+{
+    /// <summary>The type's compatibility tier (ApiTier: Gameplay, Extension, Tooling, Unsupported), from the assembly's lists.</summary>
+    public string Tier { get; init; } = "Unsupported";
+}
 
 internal sealed record ApiModel(IReadOnlyList<TypeEntry> Types, IReadOnlyList<EnumEntry> Enums);
 

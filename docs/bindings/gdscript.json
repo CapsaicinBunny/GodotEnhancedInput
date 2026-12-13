@@ -5,6 +5,7 @@
     {
       "name": "ActionSubscription",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "get_action",
@@ -48,6 +49,7 @@
     {
       "name": "ContextHandle",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "get_conflict",
@@ -91,6 +93,7 @@
     {
       "name": "EnhancedInput",
       "extends": "Node",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "create_user",
@@ -118,6 +121,7 @@
           ],
           "returns": "String",
           "binding": "generated",
+          "tier": "Tooling",
           "member": "DescribeState"
         },
         {
@@ -239,6 +243,7 @@
           "parameters": [],
           "returns": "int",
           "binding": "generated",
+          "tier": "Tooling",
           "member": "StuckInputReleased"
         },
         {
@@ -317,6 +322,7 @@
           ],
           "returns": "bool",
           "binding": "hand-written",
+          "tier": "Extension",
           "member": "NotifyJoypadConnection"
         },
         {
@@ -382,6 +388,7 @@
           ],
           "returns": "bool",
           "binding": "hand-written",
+          "tier": "Extension",
           "member": "SetDeviceControl"
         },
         {
@@ -406,6 +413,7 @@
           ],
           "returns": "bool",
           "binding": "hand-written",
+          "tier": "Extension",
           "member": "SetDevicePose"
         },
         {
@@ -486,6 +494,7 @@
     {
       "name": "EnhancedInputContextNode",
       "extends": "Node",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "get_target_user",
@@ -533,6 +542,7 @@
     {
       "name": "HapticHandle",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "get_device",
@@ -601,6 +611,7 @@
     {
       "name": "InjectionHandle",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "cancel",
@@ -674,6 +685,7 @@
     {
       "name": "InputDebugOverlay",
       "extends": "CanvasLayer",
+      "tier": "Tooling",
       "methods": [
         {
           "name": "get_history",
@@ -740,6 +752,7 @@
     {
       "name": "InputDeviceInfo",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "can_vibrate",
@@ -937,6 +950,7 @@
     {
       "name": "InputFrame",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "capture",
@@ -1366,6 +1380,7 @@
     {
       "name": "InputFrameSnapshot",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "get_actions",
@@ -1449,6 +1464,7 @@
     {
       "name": "InputJoinAdapter",
       "extends": "Node",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "get_host",
@@ -1482,6 +1498,7 @@
     {
       "name": "InputRebindSession",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "cancel",
@@ -1545,6 +1562,7 @@
     {
       "name": "InputRoute",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "get_devices",
@@ -1679,6 +1697,7 @@
     {
       "name": "InputRouteConflict",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "get_device",
@@ -1736,6 +1755,7 @@
     {
       "name": "InputScope",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "begin_injection",
@@ -1984,6 +2004,7 @@
     {
       "name": "InputTester",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "add_device",
@@ -2296,6 +2317,7 @@
     {
       "name": "InputUIAdapter",
       "extends": "Node",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "create_context",
@@ -2406,6 +2428,7 @@
     {
       "name": "InputUser",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "add_to_virtual_control",
@@ -2533,6 +2556,7 @@
           "parameters": [],
           "returns": "InputUserDiagnostics",
           "binding": "hand-written",
+          "tier": "Tooling",
           "member": "Diagnostics"
         },
         {
@@ -3598,6 +3622,7 @@
     {
       "name": "InputUserControlSchemes",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "get_active",
@@ -3732,6 +3757,7 @@
     {
       "name": "InputUserDiagnostics",
       "extends": "RefCounted",
+      "tier": "Tooling",
       "methods": [
         {
           "name": "describe_state",
@@ -3869,6 +3895,7 @@
     {
       "name": "InputUserHaptics",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "bind",
@@ -4229,6 +4256,7 @@
     {
       "name": "InputUserLayouts",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "get_available",
@@ -4323,6 +4351,7 @@
     {
       "name": "InputUserNode",
       "extends": "Node",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "get_host",
@@ -4344,6 +4373,7 @@
     {
       "name": "InputUserOwnership",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "clear",
@@ -4414,6 +4444,7 @@
     {
       "name": "InputUserProfiles",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "apply_preset",
@@ -4566,6 +4597,7 @@
     {
       "name": "InputUserPrompts",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "bbcode",
@@ -4841,6 +4873,7 @@
     {
       "name": "InputUserRebinding",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "begin_capture",
@@ -5094,6 +5127,7 @@
     {
       "name": "InputUserRecording",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "get_replay_position",
@@ -5172,6 +5206,7 @@
     {
       "name": "InputUserSensors",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "get_orientation",
@@ -5260,6 +5295,7 @@
     {
       "name": "InputUserSettings",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "get_flag",
@@ -5378,6 +5414,7 @@
     {
       "name": "InputUserView",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "get_basis_override",
@@ -5565,6 +5602,7 @@
     {
       "name": "RebindCapture",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "cancel",
@@ -5643,6 +5681,7 @@
     {
       "name": "RuleScope",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "axis",
@@ -5894,6 +5933,7 @@
     {
       "name": "TouchControl",
       "extends": "Control",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "fit_to_safe_area",
@@ -6003,12 +6043,14 @@
     {
       "name": "TouchZone",
       "extends": "TouchControl",
+      "tier": "Gameplay",
       "methods": [],
       "csharpOnly": []
     },
     {
       "name": "VirtualButton",
       "extends": "TouchControl",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "is_pressed",
@@ -6023,6 +6065,7 @@
     {
       "name": "VirtualControlHandle",
       "extends": "RefCounted",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "cancel",
@@ -6096,6 +6139,7 @@
     {
       "name": "VirtualJoystick",
       "extends": "TouchControl",
+      "tier": "Gameplay",
       "methods": [
         {
           "name": "get_value",
