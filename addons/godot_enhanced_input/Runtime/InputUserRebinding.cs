@@ -38,8 +38,9 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     [Signal] public delegate void BindingsChangedEventHandler();
 
     /// <summary>
-    /// Raised when a capture turned a press into a slot's source: after the rebind was made (the slot reads it and an
-    /// open session already has it as a step) and before <see cref="RebindCompleted"/>.
+    /// Raised when a capture took a press for a slot: after the rebind was tried (the slot reads the press and an open
+    /// session already has it as a step, unless the conflict policy refused it) and before <see cref="RebindCompleted"/>,
+    /// whose result says whether it was applied. A refused press still ends the capture.
     /// </summary>
     [Signal] public delegate void RebindCapturedEventHandler(string rebindId, InputSource source);
 

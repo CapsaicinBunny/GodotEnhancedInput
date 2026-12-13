@@ -7,7 +7,10 @@ public enum RebindCaptureStatus
 {
     /// <summary>Waiting for a press.</summary>
     Waiting,
-    /// <summary>A press was captured and given to the slot (<see cref="RebindCapture.Source"/>, <see cref="RebindCapture.Result"/>).</summary>
+    /// <summary>
+    /// A press was captured and the slot's rebind tried (<see cref="RebindCapture.Source"/>; <see cref="RebindCapture.Result"/>
+    /// says whether it was applied or refused by the conflict policy).
+    /// </summary>
     Captured,
     /// <summary>Canceled: a cancel key or button, <see cref="RebindCapture.Cancel"/>, the session or the user ending.</summary>
     Canceled,
