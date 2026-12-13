@@ -150,6 +150,25 @@ public class CalibrationTypeTests
     }
 
     [Fact]
+    public void DeviceProfile_WithListsSetToNullInCode_MatchesAndAdjustsWithoutThrowing()
+    {
+        var profile = new DeviceProfile { NameContains = null, Guids = null, InvertedAxes = null, Serials = null, AxisCalibration = null };
+        profile.Matches("Pad", "guid1").Should().BeFalse("a null list is an empty one");
+        profile.Matches("Pad", "guid1", "abc").Should().BeFalse();
+        DeviceProfile.Find(new[] { profile }, "Pad", "guid1", "abc").Should().BeNull();
+        profile.AdjustAxis(0, 0.5f).Should().Be(0.5f);
+        new DeviceProfile { Guids = null, NameContains = new[] { "pad" } }.Matches("Pad", "guid1").Should().BeTrue();
+        new DeviceProfile { ButtonNames = null, AxisNames = null }.ButtonName(1).Should().BeNull();
+        new DeviceProfile { AxisNames = null }.AxisName(1).Should().BeNull();
+    }
+
+    [Fact]
+    public void PromptName_OfADeviceControlWithNoControlName_IsEmpty()
+    {
+        InputPrompts.GetName(new InputSource { Kind = SourceKind.DeviceControl, ControlName = null }).Should().BeEmpty();
+    }
+
+    [Fact]
     public void ScopeView_RemembersItsView_AndOpensRememberedChannelsWhenTheyAppear()
     {
         var first = new InputScopeView { AutoPlotLimit = 0 };

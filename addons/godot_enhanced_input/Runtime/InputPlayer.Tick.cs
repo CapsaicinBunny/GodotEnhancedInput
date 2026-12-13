@@ -97,6 +97,7 @@ internal partial class InputPlayer
                     ReplanIfChanged();
                     if (CallbacksSuspended) break;   // closed before the event: it stays unevaluated
                 }
+                CommitPendingClaims();   // the event happens: what it starts using above is hidden below from now on
 
                 // The event happens.
                 _step++;
@@ -117,6 +118,7 @@ internal partial class InputPlayer
             _finalStep = true;
             Raw.BeginFinalStep();
             UpdateIgnoredAll();
+            if (_claimants.Count != 0 || _consumedBy.Count != 0) UpdateClaims(ClaimMoment.Frame);   // the frame's per-frame amounts, and changes no event shows
             ResolveFinalPrograms();
             for (int i = 0; i < _extraTickActions.Count; i++) Resolve(GetOrCreateState(_extraTickActions[i]), scheduled: true);
             Dispatch(final: true);
@@ -128,6 +130,7 @@ internal partial class InputPlayer
         finally
         {
             _ticking = false;
+            _planCuts.Clear();
         }
         if (_profileFrame != null)
         {
@@ -206,6 +209,7 @@ internal partial class InputPlayer
             AddAffected(key);
             if (key.Device != SourceKey.AnyDevice) AddAffected(key with { Device = SourceKey.AnyDevice });
         }
+        ClaimsAtEvent();
         for (int i = 0; i < _alwaysEvaluate.Count; i++) AddAffected(_alwaysEvaluate[i]);
         // An action evaluated at this step can change what the actions reading it see: they are evaluated here too.
         if (_readers.Count == 0) return;
@@ -342,8 +346,11 @@ internal partial class InputPlayer
     private void CompilePlan()
     {
         _planDirty = false;
+        _unboundBuffers.Clear();   // the context changes take effect: what they left unbound stays forgotten
         InvalidatePrompts();   // also edits to active contexts and layouts, which are seen only here
         _replacedReason = _layoutSwitched ? InputEndReason.LayoutChanged : InputEndReason.BindingChanged;
+        foreach (var (action, reason) in _removedCuts) _planCuts.TryAdd(action, reason);
+        _removedCuts.Clear();
         _layoutSwitched = false;
         _layoutSignature = _layout?.Signature ?? 0;
         _actionSettings.Clear();
@@ -384,6 +391,7 @@ internal partial class InputPlayer
         }
 
         PairPointerTaps();
+        CollectClaimants();
         ResetFinalWork();
 
         // Which actions each channel drives, and which actions look at other actions.
@@ -555,11 +563,12 @@ internal partial class InputPlayer
             slot = null;
             return;
         }
-        var resolved = InputBindingLayout.Resolve(_layout, entry.Context, binding);
+        var resolved = InputBindingLayout.ResolveLive(_layout, entry.Context, binding);
         binding.BelongsTo(resolved.AddedBy);   // also covers layout resources loaded from disk
-        if (!resolved.Enabled || (_activeMode != null && !_activeMode.Allows(resolved.Groups)))
+        if (!resolved.Enabled || (_activeMode != null && !_activeMode.Allows(resolved.GroupList)))
         {
             slot = null;
+            LeavePlan(entry, binding, index, action, resolved.Enabled ? InputEndReason.ControlSchemeChanged : _replacedReason);
             return;
         }
 
@@ -580,11 +589,10 @@ internal partial class InputPlayer
         compiled.Source = source;
         if (!CollectionsMarshal.AsSpan(_keyScratch).SequenceEqual(compiled.Keys)) compiled.Keys = _keyScratch.ToArray();
         compiled.Controllers = resolved.Controllers;
-        compiled.Modifiers = Snapshot(resolved.Modifiers, compiled.Modifiers);
-        compiled.Triggers = Snapshot(resolved.Triggers, compiled.Triggers);
+        compiled.Modifiers = Snapshot(resolved.ModifierList, compiled.Modifiers);
+        compiled.Triggers = Snapshot(resolved.TriggerList, compiled.Triggers);
         compiled.HasTriggers = HasTriggers(compiled.Triggers);
         compiled.PairedTapDistance = 0;
-        compiled.MaskVersion = 0;
         if (source != null && UsesSensors(source)) _sensorSources.Add(source);
         int ray = PointerRayOf(action, source);
         _pollMouseRay |= ray == 1;
@@ -607,6 +615,31 @@ internal partial class InputPlayer
         program.Bindings.Add(compiled);
         for (int k = 0; k < compiled.Keys.Length; k++) AddKeyAction(compiled.Keys[k], program);
         _plan.Add(compiled);
+    }
+
+    // A binding the active control scheme leaves out, or the layout disables: if it was giving its action input, the
+    // action is cut off with the reason (ControlSchemeChanged; LayoutChanged or BindingChanged) — not released: the key is
+    // still down — and its memory is kept as hidden, so input still held when the binding comes back was held all along
+    // (InputPlayer.PrimeResumed), not a new press, and its modifiers start afresh.
+    private void LeavePlan(ContextEntry entry, ActionBinding binding, int index, EnhancedInputAction action, InputEndReason reason)
+    {
+        var memory = entry.Memories[index];
+        if (memory == null || memory.Suppressed || !ReferenceEquals(memory.Binding, binding)) return;
+        if (GivesInput(memory, action)) _planCuts.TryAdd(action, reason);
+        memory.Held = false;
+        memory.Reset();
+        memory.Structured?.Reset();
+        memory.ActuatedSince = 0;
+        memory.Suppressed = true;
+    }
+
+    // Whether a binding (its memory) gives its active action input: a numeric binding read non-zero, a structured one
+    // owning the action's sample.
+    private bool GivesInput(BindingMemory memory, EnhancedInputAction action)
+    {
+        if (action == null || !_states.TryGetValue(action, out var state) || state.Phase == TriggerPhase.Idle) return false;
+        if (!ValueFields.IsStructured(action.ValueKind)) return memory.Held;
+        return memory.Binding != null && (ReferenceEquals(state.Owner, memory.Binding) || ReferenceEquals(state.ExplicitOwner, memory.Binding));
     }
 
     private static T[] Snapshot<[MustBeVariant] T>(Godot.Collections.Array<T> array, T[] previous) where T : GodotObject
@@ -696,11 +729,11 @@ internal partial class InputPlayer
 
         _extraTickActions.Clear();
         _extraTickActionSet.Clear();
-        RefreshConsumption();
         _blockRank = int.MaxValue;
 
         foreach (var entry in _ordered)
             if (entry.Context.BlockLowerPriority && _blockRank == int.MaxValue) _blockRank = entry.Rank;
+        RefreshConsumption();   // after the block: a blocked context claims nothing
 
         foreach (var pair in _injections)
             if (pair.Value.IsHeld || pair.Value.HasPeak) AddTickAction(pair.Key);
@@ -728,36 +761,346 @@ internal partial class InputPlayer
 
     private bool _consumptionDirty = true;
     private ulong _maskVersion = 1;
-    private int _seenConsumptionVersion, _seenPhysicalKeyVersion;
 
+    // Consuming bindings that can hide input from a context below theirs (not in the lowest context), in plan order:
+    // the highest priority first, each with the channels it claims. Which of them claims what is decided at each
+    // evaluation step: again only for those whose input (or the claims above them on it) changed (ComputeClaims).
+    private readonly List<Claimant> _claimants = new();
+    // Claimants by the physical channel (any device) of each channel they read: who an event, or a claim, can concern.
+    private readonly Dictionary<SourceKey, List<int>> _claimantsByChannel = new();
+    private readonly Stack<List<int>> _claimantLists = new();
+    private int _claimantsPhysicalKeys = -1;
+    private bool _anyFrameClaimant;
+    private ulong[] _claimDirty = Array.Empty<ulong>();
+    // The claims being worked out for the step about to be evaluated, the channels whose claim that changes, and scratch.
+    private Dictionary<SourceKey, Claim> _pendingClaims = new();
+    private readonly List<SourceKey> _claimChanges = new();
+    private readonly List<int> _claimChangeRanks = new();   // per change: the highest-priority rank claiming it before or after
+    private readonly List<SourceKey> _inUseScratch = new();
+    private bool _claimsPending;
+
+    private sealed class Claimant
+    {
+        public CompiledBinding Binding;
+        public List<SourceKey> Claimed = new();   // physical channels, as last put in place
+        public List<SourceKey> Next = new();      // as worked out for the step about to be evaluated
+        public bool HasNext;
+        public bool Frame;   // reads input that can change without an event (per-frame amounts, polled or tracked input)
+        public ClaimNode[] Shape;   // what it claims, compiled with the plan (InputSource.CompileInUse)
+    }
+
+    private readonly List<ClaimNode> _shapeScratch = new();
+
+    // At the start of a tick (and after a mid-tick replan): the claims again when something they depend on besides the
+    // input changed — the plan, an action's ConsumeInput, enabled actions, pause, blocking, the keyboard's physical keys.
     private void RefreshConsumption()
     {
-        int consumptionVersion = EnhancedInputAction.ConsumptionVersion;
-        int physicalKeyVersion = Raw.PhysicalKeyVersion;
-        if (!_consumptionDirty && _seenConsumptionVersion == consumptionVersion && _seenPhysicalKeyVersion == physicalKeyVersion)
-            return;
+        if (!ClaimSettingsChanged()) return;
+        // As the input is settled: a change still queued is claimed (or not) at its own event.
+        long view = Raw.ObserveSettled();
+        try { UpdateClaims(ClaimMoment.Settled); }
+        finally { Raw.RestoreView(view); }
+    }
 
+    private (int Consumption, int PhysicalKeys, int Enabled, bool Paused, int BlockRank) _claimVersion;
+
+    // Whether anything a claim depends on besides the input changed since the claims were last worked out in full.
+    private bool ClaimSettingsChanged()
+    {
+        var version = (EnhancedInputAction.ConsumptionVersion, Raw.PhysicalKeyVersion, _actionEnableVersion,
+            _claimants.Count != 0 && IsTreePaused, _blockRank);
+        if (!_consumptionDirty && version == _claimVersion) return false;
         _consumptionDirty = false;
-        _maskVersion++;
-        _seenConsumptionVersion = consumptionVersion;
-        _seenPhysicalKeyVersion = physicalKeyVersion;
-        _consumedBy.Clear();
-        _limitedConsumption.Clear();
+        _claimVersion = version;
+        return true;
+    }
 
-        // The compiled order puts the highest-priority consumer first. Keep device-specific and
-        // controller-limited channels separate so a binding can mask only the inputs it reads.
+    private void CollectClaimants()
+    {
+        int lowest = _ordered.Count - 1;
+        var previous = _claimants.Count;
+        int count = 0;
+        _anyFrameClaimant = false;
         foreach (var binding in _plan)
         {
-            if (!binding.Action.ConsumeInput) continue;
-            foreach (var channel in binding.Keys)
+            if (binding.Entry.Rank >= lowest || binding.Source == null || binding.Source.Kind == SourceKind.None || binding.Keys.Length == 0) continue;
+            Claimant claimant;
+            if (count < _claimants.Count) claimant = _claimants[count];
+            else _claimants.Add(claimant = new Claimant());
+            count++;
+            claimant.Binding = binding;
+            claimant.Claimed.Clear();   // worked out afresh: the plan changed (_consumptionDirty)
+            claimant.Next.Clear();
+            claimant.HasNext = false;
+            claimant.Frame = false;
+            _shapeScratch.Clear();
+            binding.Source.CompileInUse(_shapeScratch);
+            claimant.Shape = _shapeScratch.ToArray();
+            _shapeScratch.Clear();
+            foreach (var key in binding.Keys)
+                if (key.Kind is not (RawKind.PhysicalKey or RawKind.LogicalKey or RawKind.KeyLabel or RawKind.MouseButton or RawKind.JoyButton
+                    or RawKind.JoyAxis or RawKind.TouchPressed or RawKind.TouchPosition or RawKind.TouchPressure or RawKind.TouchVelocity))
+                    claimant.Frame = true;
+            _anyFrameClaimant |= claimant.Frame;
+        }
+        if (count < previous) _claimants.RemoveRange(count, previous - count);
+        int words = (count + 63) / 64;
+        if (_claimDirty.Length < words) _claimDirty = new ulong[words];
+        _claimantsPhysicalKeys = -1;   // indexed again when next needed
+    }
+
+    private void IndexClaimants()
+    {
+        if (_claimantsPhysicalKeys == Raw.PhysicalKeyVersion) return;
+        _claimantsPhysicalKeys = Raw.PhysicalKeyVersion;
+        foreach (var list in _claimantsByChannel.Values)
+        {
+            list.Clear();
+            _claimantLists.Push(list);
+        }
+        _claimantsByChannel.Clear();
+        for (int i = 0; i < _claimants.Count; i++)
+            foreach (var key in _claimants[i].Binding.Keys)
             {
-                var key = Raw.PhysicalOf(channel);
-                if (binding.Controllers != ControllerFamilies.None && IsControllerKey(key))
-                    _limitedConsumption.Add(new LimitedConsumption(key, binding.Entry.Rank, binding.Controllers));
-                else
-                    _consumedBy.TryAdd(key, binding.Entry.Rank);
+                var channel = Raw.PhysicalOf(key).WithoutDevice();
+                if (!_claimantsByChannel.TryGetValue(channel, out var list))
+                    _claimantsByChannel[channel] = list = _claimantLists.TryPop(out var reuse) ? reuse : new List<int>(2);
+                if (list.Count == 0 || list[^1] != i) list.Add(i);
+            }
+    }
+
+    // A channel changed: the claimants reading it after <paramref name="after"/> work their claims out again. A finger
+    // going down or up concerns every channel of that finger (they are in use while it is down).
+    private void MarkClaimants(in SourceKey physical, int after)
+    {
+        var channel = physical.WithoutDevice();
+        if (channel.Kind == RawKind.TouchPressed)
+        {
+            MarkClaimants(SourceKey.ForTouch(TouchChannel.Pressed), after, exact: true);
+            MarkClaimants(SourceKey.ForTouch(TouchChannel.Position), after, exact: true);
+            MarkClaimants(SourceKey.ForTouch(TouchChannel.Drag), after, exact: true);
+            MarkClaimants(SourceKey.ForTouch(TouchChannel.Pressure), after, exact: true);
+            MarkClaimants(SourceKey.ForTouch(TouchChannel.Velocity), after, exact: true);
+            return;
+        }
+        MarkClaimants(channel, after, exact: true);
+    }
+
+    private void MarkClaimants(in SourceKey channel, int after, bool exact)
+    {
+        if (!_claimantsByChannel.TryGetValue(channel, out var list)) return;
+        for (int i = 0; i < list.Count; i++)
+            if (list[i] > after) _claimDirty[list[i] >> 6] |= 1UL << (list[i] & 63);
+    }
+
+    /// <summary>
+    /// Works the claims out for the input as it is now and puts them in place; true when they changed. A consuming
+    /// binding claims the channels it has in use (<see cref="InputSource.CompileInUse"/>) while its action runs (enabled,
+    /// not paused) and its context is not blocked: those channels are hidden from every lower-priority context. Each
+    /// binding reads through the claims made above it, so a channel goes to the highest-priority binding using it.
+    /// </summary>
+    private bool UpdateClaims(ClaimMoment moment)
+    {
+        if (!ComputeClaims(moment)) return false;
+        CommitClaims();
+        return true;
+    }
+
+    // When claims are worked out: in full (settled), for an input event (the claimants it concerns), or at the frame's
+    // final step (those reading input that changes without an event). It also tells a claim that took a held input from
+    // one that began with its press.
+    private enum ClaimMoment { Settled, Event, Frame }
+
+    /// <summary>
+    /// Works the claims out into <see cref="_pendingClaims"/>, each claimant's into its <c>Next</c>, with the channels
+    /// whose claim changes in <see cref="_claimChanges"/>. True when anything is to be put in place.
+    /// </summary>
+    private bool ComputeClaims(ClaimMoment moment)
+    {
+        _claimsPending = false;
+        _claimChanges.Clear();
+        _claimChangeRanks.Clear();
+        var pending = _pendingClaims;
+        pending.Clear();
+        bool any = false;
+        if (_claimants.Count != 0)
+        {
+            IndexClaimants();
+            int words = (_claimants.Count + 63) / 64;
+            bool full = moment == ClaimMoment.Settled || ClaimSettingsChanged();
+            if (full) _claimDirty.AsSpan(0, words).Fill(ulong.MaxValue);
+            else
+            {
+                _claimDirty.AsSpan(0, words).Clear();
+                if (moment == ClaimMoment.Event)
+                    for (int i = 0; i < _stepKeys.Count; i++) MarkClaimants(Raw.PhysicalOf(_stepKeys[i]), -1);
+                else if (_anyFrameClaimant)
+                    for (int i = 0; i < _claimants.Count; i++)
+                        if (_claimants[i].Frame) _claimDirty[i >> 6] |= 1UL << (i & 63);
+            }
+
+            bool paused = IsTreePaused;
+            var live = _consumedBy;
+            var outerEntry = _readEntry;
+            var outerControllers = _readControllers;
+            var outerKeys = _readKeys;
+            _consumedBy = pending;   // each claimant reads through what the ones above it claim
+            try
+            {
+                for (int i = 0; i < _claimants.Count; i++)
+                {
+                    var claimant = _claimants[i];
+                    var claimed = claimant.Claimed;
+                    claimant.HasNext = false;
+                    if ((_claimDirty[i >> 6] & (1UL << (i & 63))) != 0)
+                    {
+                        var next = claimant.Next;
+                        next.Clear();
+                        var binding = claimant.Binding;
+                        var action = binding.Action;
+                        if (action.ConsumeInput && binding.Entry.Rank <= _blockRank && !IsDisabled(action) && (!paused || action.TriggerWhenPaused))
+                        {
+                            BeginBindingRead(binding);
+                            _inUseScratch.Clear();
+                            if (ClaimShape.CollectInUse(claimant.Shape, this, _inUseScratch))
+                                for (int k = 0; k < _inUseScratch.Count; k++) next.Add(Raw.PhysicalOf(_inUseScratch[k]));
+                            _inUseScratch.Clear();
+                        }
+                        if (!CollectionsMarshal.AsSpan(next).SequenceEqual(CollectionsMarshal.AsSpan(claimed)))
+                        {
+                            claimant.HasNext = any = true;
+                            // The claimants below reading what this one stops or starts claiming see it differently now.
+                            for (int k = 0; k < claimed.Count; k++) MarkClaimants(claimed[k], i);
+                            for (int k = 0; k < next.Count; k++) MarkClaimants(next[k], i);
+                            claimed = next;
+                        }
+                    }
+                    for (int k = 0; k < claimed.Count; k++)
+                    {
+                        var channel = claimed[k];
+                        if (pending.ContainsKey(channel)) continue;
+                        bool taken = live.TryGetValue(channel, out var was) ? was.Taken : !BeganNow(channel, moment);
+                        pending.Add(channel, new Claim(claimant.Binding.Entry.Rank, taken));
+                    }
+                }
+            }
+            finally
+            {
+                _consumedBy = live;
+                _readEntry = outerEntry;
+                _readControllers = outerControllers;
+                _readKeys = outerKeys;
             }
         }
+        foreach (var (key, claim) in pending)
+        {
+            bool had = _consumedBy.TryGetValue(key, out var was);
+            if (had && was.Rank == claim.Rank) continue;
+            _claimChanges.Add(key);
+            _claimChangeRanks.Add(had ? Math.Min(was.Rank, claim.Rank) : claim.Rank);
+        }
+        foreach (var (key, was) in _consumedBy)
+        {
+            if (pending.ContainsKey(key)) continue;
+            _claimChanges.Add(key);
+            _claimChangeRanks.Add(was.Rank);
+        }
+        return any || _claimChanges.Count != 0;
+    }
+
+    // Whether a channel's input began at this moment: pressed (or its finger put down) at this event; a per-frame amount
+    // (motion, scrolling, a drag, a gesture) always. A claim that begins with its input takes it from nobody below.
+    private bool BeganNow(in SourceKey channel, ClaimMoment moment)
+    {
+        if (channel.Kind is RawKind.MouseMotion or RawKind.MouseScreenMotion or RawKind.MouseWheel or RawKind.Gesture or RawKind.TouchDrag)
+            return true;   // never held: each frame's amount is new
+        if (moment != ClaimMoment.Event) return false;
+        for (int i = 0; i < _stepKeys.Count; i++)
+        {
+            var changed = _stepKeys[i];
+            if (channel.IsTouch && channel.Device >= 0 ? changed.Kind == RawKind.TouchPressed && changed.Device == channel.Device
+                : Raw.PhysicalOf(changed) == channel) return true;
+        }
+        return false;
+    }
+
+    // Puts the claims worked out in place. The actions reading a channel whose claim changed are evaluated at the frame
+    // again even when they had settled (an event evaluates them anyway: ClaimsAtEvent).
+    private void CommitClaims()
+    {
+        (_consumedBy, _pendingClaims) = (_pendingClaims, _consumedBy);
+        _pendingClaims.Clear();
+        for (int i = 0; i < _claimants.Count; i++)
+        {
+            var claimant = _claimants[i];
+            if (!claimant.HasNext) continue;
+            (claimant.Claimed, claimant.Next) = (claimant.Next, claimant.Claimed);
+            claimant.HasNext = false;
+        }
+        if (_claimChanges.Count == 0) return;
+        if (_sleepingPrograms != 0)
+            foreach (var (key, programs) in _actionsByKey)
+            {
+                int rank = ClaimChangeRank(Raw.PhysicalOf(key));
+                if (rank == int.MaxValue) continue;
+                for (int i = 0; i < programs.Count; i++)
+                    if (ReadsBelow(programs[i], rank)) WakeFinalProgram(programs[i]);
+            }
+        _claimChanges.Clear();
+        _claimChangeRanks.Clear();
+    }
+
+    /// <summary>
+    /// At an input event, before it is evaluated: the claims it brings. When they change, the actions reading a channel
+    /// whose claim changes are evaluated at this event too, so the context below loses (or gets back) the input at the
+    /// very event the binding above starts (or stops) using it: no step where both, or neither, have it. The claims are
+    /// put in place once time has passed up to the event under the input as it was (<see cref="CommitPendingClaims"/>).
+    /// </summary>
+    private void ClaimsAtEvent()
+    {
+        _claimsPending = false;
+        if (_claimants.Count == 0 || !ComputeClaims(ClaimMoment.Event)) return;
+        _claimsPending = true;
+        if (_claimChanges.Count == 0) return;
+        foreach (var (key, programs) in _actionsByKey)
+        {
+            int rank = ClaimChangeRank(Raw.PhysicalOf(key));
+            if (rank == int.MaxValue) continue;
+            for (int i = 0; i < programs.Count; i++)
+                if (ReadsBelow(programs[i], rank)) AddAffected(programs[i]);
+        }
+    }
+
+    // Whether an action has a binding in a context ranked below <paramref name="rank"/>: a claim made (or ended) there
+    // hides nothing from the contexts at or above it. An action without bindings (a macro's steps) is always concerned.
+    private static bool ReadsBelow(ActionProgram program, int rank)
+    {
+        var bindings = program.Bindings;
+        if (bindings.Count == 0) return true;
+        for (int i = 0; i < bindings.Count; i++)
+            if (bindings[i].Entry.Rank > rank) return true;
+        return false;
+    }
+
+    private void CommitPendingClaims()
+    {
+        if (!_claimsPending) return;
+        _claimsPending = false;
+        CommitClaims();
+    }
+
+    // When the claim on a channel a binding reads (on any device: on one of them) changes: the highest-priority rank
+    // that claimed it before or claims it now (the contexts below it see the change), or int.MaxValue.
+    private int ClaimChangeRank(in SourceKey channel)
+    {
+        int rank = int.MaxValue;
+        for (int i = 0; i < _claimChanges.Count; i++)
+        {
+            var changed = _claimChanges[i];
+            if (changed == channel || (channel.Device == SourceKey.AnyDevice && changed.Device != SourceKey.AnyDevice && changed with { Device = SourceKey.AnyDevice } == channel))
+                rank = Math.Min(rank, _claimChangeRanks[i]);
+        }
+        return rank;
     }
 
     // The bit set is indexed by plan order. A slot stays scheduled until its settled result can

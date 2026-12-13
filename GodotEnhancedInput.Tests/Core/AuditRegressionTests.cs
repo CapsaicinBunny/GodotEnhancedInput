@@ -82,10 +82,12 @@ public class AuditRegressionTests
         context.Add(jump, InputSource.ForKey(Key.Space)).Rebindable("jump_key");
         using var rig = new Rig().Add(context);
         bool? timedOutInHandler = null;
-        rig.Player.RebindCaptureCanceled += _ => timedOutInHandler = rig.Player.LastCaptureTimedOut;
+        RebindCaptureCancelReason? reason = null;
+        rig.Player.RebindCaptureCanceled += (_, why) => (timedOutInHandler, reason) = (rig.Player.LastCaptureTimedOut, why);
         rig.Player.StartCapture("jump_key", new CaptureOptions { TimeoutSeconds = 0.05 });
         rig.Tick(6);
         timedOutInHandler.Should().BeTrue();
+        reason.Should().Be(RebindCaptureCancelReason.TimedOut);
     }
 
     [Fact]
@@ -102,9 +104,9 @@ public class AuditRegressionTests
     [Fact]
     public void SourcePath_DeviceIndexTooBig_IsAFormatError()
     {
-        InputSourcePath.ParseOrNull("pad99999999999:a").Should().BeNull();
-        FluentActions.Invoking(() => InputSourcePath.Parse("pad99999999999:a")).Should().Throw<System.FormatException>();
-        InputSourcePath.Parse("pad1:a").Device.Should().Be(1);
+        InputSourcePath.ParseOrNull("pad[99999999999]:a").Should().BeNull();
+        FluentActions.Invoking(() => InputSourcePath.Parse("pad[99999999999]:a")).Should().Throw<System.FormatException>();
+        InputSourcePath.Parse("pad[1]:a").Device.Should().Be(1);
     }
 
     [Fact]

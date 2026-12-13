@@ -82,6 +82,56 @@ public class ModeTests
     }
 
     [Fact]
+    public void SwitchingScheme_WhileABindingIsHeld_EndsItAsSchemeChanged_NotAsARelease()
+    {
+        // The held key's binding leaves with the scheme while the action keeps other bindings (pad A, an ungrouped
+        // virtual control): the key was not let go, so the action ends as cut off and a release trigger stays quiet.
+        var jump = Make.Action("jump");
+        var grenade = Make.Action("grenade");
+        var context = Make.Context("C");
+        context.Add(jump, InputSource.ForKey(Key.Space)).InGroups("kbm");
+        context.Add(jump, InputSource.ForJoyButton(JoyButton.A)).InGroups("pad");
+        context.Add(jump, InputSource.ForVirtual("touch_jump"));
+        context.Add(grenade, InputSource.ForKey(Key.G)).InGroups("kbm").Triggers.Add(new ReleasedTrigger());
+        context.Add(grenade, InputSource.ForJoyButton(JoyButton.B)).InGroups("pad").Triggers.Add(new ReleasedTrigger());
+        var drop = Make.Action("drop");   // its release trigger on the action, after every binding
+        drop.Triggers.Add(new ReleasedTrigger());
+        context.Add(drop, InputSource.ForKey(Key.H)).InGroups("kbm");
+        context.Add(drop, InputSource.ForJoyButton(JoyButton.X)).InGroups("pad");
+        using var rig = new Rig().Add(context);
+        rig.Player.ControlSchemes.Add(KeyboardMode);
+        rig.Player.ControlSchemes.Add(PadMode);
+        rig.Player.LockMode(KeyboardMode);
+        rig.Press(Key.Space).Press(Key.G).Press(Key.H).Tick();
+        rig.Player.IsTriggered(jump).Should().BeTrue();
+        rig.Player.GetPhase(drop).Should().Be(TriggerPhase.Ongoing);
+        rig.Player.GetPhase(grenade).Should().Be(TriggerPhase.Ongoing);
+
+        rig.Player.LockMode(PadMode);   // both keys still held
+        rig.Tick();
+        rig.Player.IsTriggered(jump).Should().BeFalse("the key's binding is off in the gamepad scheme");
+        rig.Player.GetState(jump).EndReason.Should().Be(InputEndReason.ControlSchemeChanged);
+        rig.Player.WasTriggered(grenade).Should().BeFalse("the key was never released");
+        rig.Player.GetState(grenade).EndReason.Should().Be(InputEndReason.ControlSchemeChanged);
+        rig.Player.WasTriggered(drop).Should().BeFalse("the action's release trigger sees no release either");
+        rig.Player.GetState(drop).EndReason.Should().Be(InputEndReason.ControlSchemeChanged);
+
+        // Back to the keyboard with G held all along: its release is one, released in the gamepad scheme it is none.
+        rig.Player.LockMode(KeyboardMode);
+        rig.Tick();
+        rig.Player.WasTriggered(grenade).Should().BeFalse();
+        rig.Release(Key.G).Tick();
+        rig.Player.WasTriggered(grenade).Should().BeTrue("G was held since the scheme came back");
+        rig.Press(Key.G).Tick();
+        rig.Player.LockMode(PadMode);
+        rig.Tick();
+        rig.Release(Key.G).Tick();
+        rig.Player.LockMode(KeyboardMode);
+        rig.Tick(2);
+        rig.Player.GetEvents(grenade).Should().Be(ActionEvents.None, "G was let go while its binding was off");
+    }
+
+    [Fact]
     public void Modes_NeedTheirRequiredDevices()
     {
         using var rig = new Rig();

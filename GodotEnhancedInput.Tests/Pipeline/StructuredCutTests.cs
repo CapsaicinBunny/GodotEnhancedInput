@@ -97,8 +97,8 @@ public sealed class StructuredCutTests(EngineFixture fixture)
     public void HidingABindingThatDoesNotOwnTheAction_ChangesNothing()
     {
         var grip = EnhancedInputAction.Custom("grip");
-        var left = Make.Bind(grip, InputSourcePath.Parse("@glove0:bends"));
-        var right = Make.Bind(grip, InputSourcePath.Parse("@glove1:bends"));
+        var left = Make.Bind(grip, InputSourcePath.Parse("@glove[0]:bends"));
+        var right = Make.Bind(grip, InputSourcePath.Parse("@glove[1]:bends"));
         using var s = new Setup();
         var gloves = new GloveRig();
         s.Player.AddContext(Make.Context("game", left, right));
@@ -125,8 +125,8 @@ public sealed class StructuredCutTests(EngineFixture fixture)
     public void HidingTheOwner_HandsAValueOverWithoutABreak_WhenAnotherBindingCanTakeIt()
     {
         var grip = EnhancedInputAction.Custom("grip");
-        var left = Make.Bind(grip, InputSourcePath.Parse("@glove0:bends"));
-        var right = Make.Bind(grip, InputSourcePath.Parse("@glove1:bends"));
+        var left = Make.Bind(grip, InputSourcePath.Parse("@glove[0]:bends"));
+        var right = Make.Bind(grip, InputSourcePath.Parse("@glove[1]:bends"));
         using var s = new Setup();
         var gloves = new GloveRig();
         s.Player.AddContext(Make.Context("game", left, right));
@@ -163,7 +163,7 @@ public sealed class StructuredCutTests(EngineFixture fixture)
     {
         // A rotation-only tracker owns the pose (present, partial). A menu takes its source: cut off as Blocked.
         var head = EnhancedInputAction.Pose("head");
-        var binding = Make.Bind(head, InputSourcePath.Parse("pose(@ctl1:aim)"));
+        var binding = Make.Bind(head, InputSourcePath.Parse("pose(@ctl[1]:aim/*)"));
         using var s = new Setup();
         var poses = new PoseRig();
         s.Player.AddContext(Make.Context("game", binding));
@@ -289,8 +289,8 @@ public sealed class StructuredCutTests(EngineFixture fixture)
         // the other glove, though actuated, does not take over.
         var grip = EnhancedInputAction.Custom("grip");
         grip.Ownership = BindingOwnership.Explicit;
-        var left = Make.Bind(grip, InputSourcePath.Parse("@glove0:bends"));
-        var right = Make.Bind(grip, InputSourcePath.Parse("@glove1:bends"));
+        var left = Make.Bind(grip, InputSourcePath.Parse("@glove[0]:bends"));
+        var right = Make.Bind(grip, InputSourcePath.Parse("@glove[1]:bends"));
         using var s = new Setup();
         var gloves = new GloveRig();
         s.Player.AddContext(Make.Context("game", left, right));
@@ -315,8 +315,8 @@ public sealed class StructuredCutTests(EngineFixture fixture)
     public void HidingTheOwnerOfAPose_HandsOverWithoutABreak_ToAnotherTrackedBinding()
     {
         var hand = EnhancedInputAction.Pose("hand");
-        var left = Make.Bind(hand, InputSourcePath.Parse("pose(@ctl0:aim)"));
-        var right = Make.Bind(hand, InputSourcePath.Parse("pose(@ctl1:aim)"));
+        var left = Make.Bind(hand, InputSourcePath.Parse("pose(@ctl[0]:aim/*)"));
+        var right = Make.Bind(hand, InputSourcePath.Parse("pose(@ctl[1]:aim/*)"));
         using var s = new Setup();
         var poses = new PoseRig();
         s.Player.AddContext(Make.Context("game", left, right));
@@ -364,8 +364,8 @@ public sealed class StructuredCutTests(EngineFixture fixture)
         // the stroke ends as cut off, naming the first pen, never as a release. The other pen, still in contact, starts a
         // stroke of its own on the next step: a stroke never goes on with another pen.
         var pen = EnhancedInputAction.Pen("pen");
-        var left = Make.Bind(pen, InputSourcePath.Parse("@tablet0:pen"));
-        var right = Make.Bind(pen, InputSourcePath.Parse("@tablet1:pen"));
+        var left = Make.Bind(pen, InputSourcePath.Parse("@tablet[0]:pen"));
+        var right = Make.Bind(pen, InputSourcePath.Parse("@tablet[1]:pen"));
         using var s = new Setup();
         var tablets = new TabletRig();
         s.Player.AddContext(Make.Context("game", left, right));

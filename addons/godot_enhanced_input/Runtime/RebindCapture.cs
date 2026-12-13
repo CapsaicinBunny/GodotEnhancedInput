@@ -7,7 +7,10 @@ public enum RebindCaptureStatus
 {
     /// <summary>Waiting for a press.</summary>
     Waiting,
-    /// <summary>A press was captured and given to the slot (<see cref="RebindCapture.Source"/>, <see cref="RebindCapture.Result"/>).</summary>
+    /// <summary>
+    /// A press was captured and the slot's rebind tried (<see cref="RebindCapture.Source"/>; <see cref="RebindCapture.Result"/>
+    /// says whether it was applied or refused by the conflict policy).
+    /// </summary>
     Captured,
     /// <summary>Canceled: a cancel key or button, <see cref="RebindCapture.Cancel"/>, the session or the user ending.</summary>
     Canceled,
@@ -15,6 +18,28 @@ public enum RebindCaptureStatus
     TimedOut,
     /// <summary>Another capture started on the same user before this one ended.</summary>
     Replaced,
+}
+
+/// <summary>
+/// Why a capture ended without a press: what <see cref="RebindCapture.Canceled"/> and
+/// <see cref="InputUserRebinding.RebindCaptureCanceled"/> carry. <see cref="TimedOut"/> and <see cref="Replaced"/> leave the
+/// handle's <see cref="RebindCapture.Status"/> at <see cref="RebindCaptureStatus.TimedOut"/> and
+/// <see cref="RebindCaptureStatus.Replaced"/>; every other reason at <see cref="RebindCaptureStatus.Canceled"/>.
+/// </summary>
+public enum RebindCaptureCancelReason
+{
+    /// <summary>The player pressed one of <see cref="CaptureOptions.CancelKeys"/> or <see cref="CaptureOptions.CancelJoyButtons"/>.</summary>
+    CancelInput,
+    /// <summary>Code canceled it: <see cref="RebindCapture.Cancel"/> or <see cref="InputUserRebinding.ForceCancelCapture"/>.</summary>
+    CanceledByCode,
+    /// <summary>Its <see cref="CaptureOptions.TimeoutSeconds"/> ran out.</summary>
+    TimedOut,
+    /// <summary>Another capture started on the same user before this one ended.</summary>
+    Replaced,
+    /// <summary>The rebinding session it ran in ended (a commit, a cancel, another profile replacing the session's).</summary>
+    SessionEnded,
+    /// <summary>Its user closed (the user's own signal is not raised then: only the handle's).</summary>
+    UserClosed,
 }
 
 /// <summary>
@@ -32,11 +57,19 @@ public sealed partial class RebindCapture : RefCounted
     private RebindCaptureStatus _status;
     private double _endedElapsed;
 
-    /// <summary>Raised once when a press was captured and the rebind made (the rebind may still be refused by the conflict policy: see <see cref="Result"/>).</summary>
+    /// <summary>
+    /// Raised once when a press was captured and the rebind made (the rebind may still be refused by the conflict policy:
+    /// see <see cref="Result"/>), after the user's <see cref="InputUserRebinding.RebindCaptured"/> and
+    /// <see cref="InputUserRebinding.RebindCompleted"/>. <see cref="Status"/>, <see cref="Source"/> and <see cref="Result"/>
+    /// are final before any of the three.
+    /// </summary>
     [Signal] public delegate void CompletedEventHandler(InputSource source);
 
-    /// <summary>Raised once when the capture ended without a press: canceled, timed out or replaced (the reason).</summary>
-    [Signal] public delegate void CanceledEventHandler(RebindCaptureStatus reason);
+    /// <summary>
+    /// Raised once when the capture ended without a press, with the reason. <see cref="Status"/> already reads how it
+    /// ended, and the user's <see cref="InputUserRebinding.RebindCaptureCanceled"/> was raised just before (unless its user closed).
+    /// </summary>
+    [Signal] public delegate void CanceledEventHandler(RebindCaptureCancelReason reason);
 
     /// <summary>For Godot only: a capture that never ran (<see cref="RebindCaptureStatus.Canceled"/>).</summary>
     public RebindCapture()
@@ -62,8 +95,8 @@ public sealed partial class RebindCapture : RefCounted
     public int Part { get; }
 
     /// <summary>
-    /// How it stands. A capture whose user closed while it waited reads as <see cref="RebindCaptureStatus.Canceled"/>
-    /// (no signal: the user is gone).
+    /// How it stands. It changes before any signal of its end is raised, so a listener of the handle's or the user's
+    /// signals reads how it ended. A capture whose runtime went without ending it reads as <see cref="RebindCaptureStatus.Canceled"/>.
     /// </summary>
     public RebindCaptureStatus Status
         => _status == RebindCaptureStatus.Waiting && !IsRunning ? RebindCaptureStatus.Canceled : _status;
@@ -94,17 +127,28 @@ public sealed partial class RebindCapture : RefCounted
     public bool Cancel()
     {
         if (!IsRunning) return false;
-        _runtime.CancelCapture();
+        _runtime.CancelCapture(RebindCaptureCancelReason.CanceledByCode);
         return true;
     }
 
-    internal void End(RebindCaptureStatus status, double elapsed)
+    /// <summary>The status a capture ended for this reason reads as.</summary>
+    internal static RebindCaptureStatus StatusOf(RebindCaptureCancelReason reason) => reason switch
     {
-        if (_status != RebindCaptureStatus.Waiting) return;
-        _status = status;
+        RebindCaptureCancelReason.TimedOut => RebindCaptureStatus.TimedOut,
+        RebindCaptureCancelReason.Replaced => RebindCaptureStatus.Replaced,
+        _ => RebindCaptureStatus.Canceled,
+    };
+
+    // Ending is two steps, so the status is final before anyone hears of it: End (no signal), then RaiseCanceled.
+    internal bool End(RebindCaptureCancelReason reason, double elapsed)
+    {
+        if (_status != RebindCaptureStatus.Waiting) return false;
+        _status = StatusOf(reason);
         _endedElapsed = elapsed;
-        EmitSignal(SignalName.Canceled, (int)status);
+        return true;
     }
+
+    internal void RaiseCanceled(RebindCaptureCancelReason reason) => EmitSignal(SignalName.Canceled, (int)reason);
 
     internal void Capture(InputSource source, double elapsed)
     {
@@ -114,11 +158,10 @@ public sealed partial class RebindCapture : RefCounted
         _source = source;
     }
 
-    internal void Complete(RebindResult result)
-    {
-        Result = result;
-        EmitSignal(SignalName.Completed, Source);
-    }
+    // Set as soon as the rebind is made, before the user's RebindCaptured and RebindCompleted.
+    internal void SetResult(RebindResult result) => Result = result;
+
+    internal void RaiseCompleted() => EmitSignal(SignalName.Completed, Source);
 
     /// <inheritdoc/>
     public override string ToString() => Part >= 0 ? $"RebindCapture({Id} part {Part}: {Status})" : $"RebindCapture({Id}: {Status})";

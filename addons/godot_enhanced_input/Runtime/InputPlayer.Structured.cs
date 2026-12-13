@@ -24,6 +24,7 @@ internal partial class InputPlayer
         var ownerBinding = policy == BindingOwnership.Explicit ? state.ExplicitOwner : state.Owner;
         bool ownerIsInjection = policy == BindingOwnership.Explicit ? state.ExplicitOwnerIsInjection : state.OwnerIsInjection;
         bool anyEvaluated = false;
+        bool resumedHeld = false;   // a binding shown again with its input actuated (held all along: see PrimeResumed)
 
         // Candidates: the current owner, the actuated one the policy prefers and the first present one. Injected input
         // is one more candidate, after the bound ones in priority order.
@@ -55,7 +56,10 @@ internal partial class InputPlayer
                 // Only the owner's cut-offs end the action's activation: another binding's disconnect is not its business.
                 if (isOwner) ownerCut ??= bindingCut;
 
-                if (silenced || entry.Rank > _blockRank || IsFullySuppressed(compiled))
+                // Hidden: blocked, paused, or every channel it has in use hidden by a context above (or ignored until
+                // released) — unless its owner let go of what it had and the rest never was its own: a release, evaluated.
+                if (silenced || entry.Rank > _blockRank || (ChannelUse(compiled) is var use && (use & HiddenInUse) != 0 && (use & VisibleInUse) == 0
+                    && ((use & HiddenTaken) != 0 || memory.Suppressed || !(isOwner && state.Phase != TriggerPhase.Idle))))
                 {
                     // The owner hidden: its activation is taken away, never let go (RTV-8, judged by ownership, not by a
                     // non-zero value). Hiding a binding that does not own the action changes nothing.
@@ -82,7 +86,13 @@ internal partial class InputPlayer
                     bindingTrace.Sample = input;
                     trace.Bindings.Add(bindingTrace);
                 }
-                if (memory.Suppressed) memory.Resume(held: input.IsActuated);
+                if (memory.Suppressed)
+                {
+                    // Shown again: input held now was held all along (see PrimeResumed).
+                    memory.Suppressed = false;
+                    resumedHeld |= input.IsActuated;
+                    if (compiled.HasTriggers) PrimeResumed(compiled.Triggers, memory.Triggers, input.IsActuated);
+                }
                 bool bindingTracked = false;
                 for (int k = 0; k < compiled.Keys.Length && !bindingTracked; k++)
                     bindingTracked = Raw.IsTracked(compiled.Keys[k]);
@@ -141,6 +151,10 @@ internal partial class InputPlayer
             }
         }
         EndBindingRead();
+        // The owner's binding left the plan while it owned the action (the control scheme leaves it out, the layout
+        // disables it, its context was removed): taken away like a hidden owner, never a release.
+        if (_planCuts.Count > 0 && _planCuts.Remove(action, out var planCut) && !owner.Exists && state.Phase != TriggerPhase.Idle)
+            hiddenOwnerCut ??= planCut;
 
         // Injected input: one more candidate under the same policy, after the bound ones in priority order. Its cut-off
         // (StopInjecting with a reason) ends the activation only when it is the owner.
@@ -259,6 +273,12 @@ internal partial class InputPlayer
                 trace != null && (actionModifiers?.Count ?? 0) != 0 ? trace.Modifiers : null);
 
             TriggerPhase finalPhase;
+            if (state.TriggersHidden)
+            {
+                // Only input that was hidden counts as held all along: a press injected now is a press.
+                state.TriggersHidden = false;
+                if (resumedHeld) PrimeResumed(actionTriggers, state.TriggerMemories, value.IsActuated);
+            }
             if (HasEnabledTriggers(actionTriggers))
             {
                 var phases = trace == null ? null : TracePhases(actionTriggers.Count);
@@ -275,7 +295,7 @@ internal partial class InputPlayer
             }
             if (action.Evaluation == ActionEvaluation.Tracked) finalPhase = tracked ? TriggerPhase.Triggered : TriggerPhase.Idle;
 
-            bool latched = LatchToFrameEnd(state, ref finalPhase, cut, evaluatedThisFrame);
+            bool latched = LatchToFrameEnd(state, list, ref finalPhase, cut, evaluatedThisFrame);
             if (latched) value = state.Value;
             state.InputValue = chosenInput;
             if (!state.ValueContentEquals(value)) state.LastChangeTime = StepClock;
@@ -426,7 +446,12 @@ internal partial class InputPlayer
         for (int i = 0; i < modifiers.Count; i++)
         {
             var modifier = modifiers[i];
-            if (modifier == null || !modifier.Enabled) continue;
+            if (modifier == null) continue;
+            if (!modifier.Enabled)
+            {
+                memories[i]?.Reset();   // starts afresh when enabled again (InputModifier.Enabled)
+                continue;
+            }
             if (modifier is FieldMaskModifier mask)
             {
                 // Works on the whole value: drops fields and their tracking flags.

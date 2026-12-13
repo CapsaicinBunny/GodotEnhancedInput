@@ -1,4 +1,5 @@
 using Godot;
+using System.Globalization;
 
 namespace GodotEnhancedInput;
 
@@ -125,7 +126,7 @@ public partial class ActionEventEffect : Resource, IEventEffect
         {
             SequenceEventKind.FireAction => $"fires {Action?.GetDisplayName() ?? "(no action)"}",
             SequenceEventKind.Haptic => "rumble",
-            SequenceEventKind.SetVariable => $"{(string.IsNullOrEmpty(Variable) ? "(no variable)" : Variable)} = {Value:0.##}",
+            SequenceEventKind.SetVariable => string.Create(CultureInfo.InvariantCulture, $"{(string.IsNullOrEmpty(Variable) ? "(no variable)" : Variable)} = {Value:0.##}"),
             _ => "event",
         };
         return $"{when} · {what}";

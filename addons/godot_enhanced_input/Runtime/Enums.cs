@@ -568,7 +568,7 @@ public enum InputEndReason
     DeviceReassigned,
     /// <summary>The binding was rebound or its modifiers or triggers changed.</summary>
     BindingChanged,
-    /// <summary>The user's input mode changed and the binding's group is no longer active.</summary>
+    /// <summary>The user's control scheme changed and the binding's group is no longer active.</summary>
     ControlSchemeChanged,
     /// <summary>Blocked by a higher context, consumed, or ignored until released.</summary>
     Blocked,
@@ -584,7 +584,7 @@ public enum InputEndReason
     SystemCanceled,
     /// <summary>A newer input took over (a touch contact with <see cref="ContactSelection.Latest"/> moving to a newer finger).</summary>
     TakenOver,
-    /// <summary>The user switched binding layouts and the binding changed in the new one (<see cref="InputUserLayouts.Set(string)"/>).</summary>
+    /// <summary>The user switched binding layouts and the binding changed or is disabled in the new one (<see cref="InputUserLayouts.Set(string)"/>).</summary>
     LayoutChanged,
 }
 
@@ -687,7 +687,7 @@ public enum ValueField
 public enum BindingOwnership
 {
     /// <summary>
-    /// The kind's own default (<see cref="EnhancedInputAction.DefaultOwnershipFor"/>): <see cref="WhilePresent"/> for
+    /// The kind's own default: <see cref="WhilePresent"/> for
     /// poses, touch contacts, pens, skeletons and custom values; <see cref="WhileActuated"/> for rays.
     /// </summary>
     Default,

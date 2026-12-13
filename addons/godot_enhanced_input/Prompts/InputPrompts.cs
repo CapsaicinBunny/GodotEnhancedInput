@@ -107,7 +107,7 @@ public static class InputPrompts
                     _ => "Touchpad",
                 };
             case SourceKind.DeviceControl:
-                return source.DeviceType == MidiInputBackend.DeviceType ? MidiInputBackend.NameOf(source.ControlName) : source.ControlName.Replace('_', ' ');
+                return source.DeviceType == MidiInputBackend.DeviceType ? MidiInputBackend.NameOf(source.ControlName) : (source.ControlName ?? string.Empty).Replace('_', ' ');
             case SourceKind.Composite:
             {
                 var names = new List<string>();
@@ -376,7 +376,7 @@ public readonly struct ActionPrompt
     /// <summary>The source's own name, without a chord.</summary>
     public string SourceText { get; }
 
-    /// <summary>The prompt of the action the binding is chorded with (see <see cref="ConditionTrigger.RequiredAction"/>), or empty.</summary>
+    /// <summary>The prompt of the action the binding is chorded with (an implicit <see cref="ConditionTrigger"/>'s action), or empty.</summary>
     public string ChordText { get; }
 
     /// <summary>The action the prompt is for.</summary>
@@ -403,8 +403,7 @@ public readonly struct ActionPrompt
 
     /// <summary>
     /// The controllers the binding is limited to, as the user's layout has them in <see cref="Context"/>
-    /// (<see cref="InputUserLayouts.Resolve"/>); an XR mapping's glyphs are drawn for them. A prompt built by
-    /// hand starts with the binding's own <see cref="ActionBinding.Controllers"/>.
+    /// (<see cref="ResolvedBinding.Controllers"/> of <see cref="InputUserLayouts.Resolve"/>); an XR mapping's glyphs are drawn for them.
     /// </summary>
     public ControllerFamilies Controllers { get; internal init; }
 

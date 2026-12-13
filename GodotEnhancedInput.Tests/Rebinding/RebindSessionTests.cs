@@ -34,6 +34,19 @@ public sealed class RebindSessionTests
     }
 
     [Fact]
+    public void BeginCapture_ForAPartOfASlotWithNoSource_IsNull()
+    {
+        using var s = new Setup();
+        var empty = Make.Context("session_empty");
+        empty.Add(Make.Action("session_empty_action"), (InputSource)null).Rebindable("empty_slot");
+        s.Rebinding.RegisterContext(empty);
+        s.Rebinding.GetSlot("empty_slot").Should().NotBeNull();
+        s.Rebinding.BeginCapture("empty_slot", part: 0).Should().BeNull("a slot without a source has no parts");
+        s.Rebinding.IsCapturing.Should().BeFalse();
+        s.Rebinding.BeginCapture("empty_slot").Should().NotBeNull("the whole slot can still be captured");
+    }
+
+    [Fact]
     public void ChangesApplyAtOnce_AndCancel_PutsBackWhatWasThere()
     {
         using var s = new Setup();
@@ -105,7 +118,7 @@ public sealed class RebindSessionTests
         s.Rebinding.BeginCapture("jump_key", part: 3).Should().BeNull();
 
         var first = s.Rebinding.BeginCapture("jump_key");
-        var firstEnded = new List<RebindCaptureStatus>();
+        var firstEnded = new List<RebindCaptureCancelReason>();
         first.Canceled += reason => firstEnded.Add(reason);
         first.IsWaiting.Should().BeTrue();
         first.Id.Should().Be("jump_key");
@@ -113,7 +126,7 @@ public sealed class RebindSessionTests
 
         var second = s.Rebinding.BeginCapture("fire_key");   // another screen's capture: the first one is replaced
         first.Status.Should().Be(RebindCaptureStatus.Replaced);
-        firstEnded.Should().Equal(RebindCaptureStatus.Replaced);
+        firstEnded.Should().Equal(RebindCaptureCancelReason.Replaced);
         first.Cancel().Should().BeFalse("it already ended, and must not cancel the second");
         second.IsWaiting.Should().BeTrue();
 
@@ -161,6 +174,68 @@ public sealed class RebindSessionTests
         s.User.Close();
         open.Status.Should().Be(RebindCaptureStatus.Canceled, "its user is gone");
         open.IsWaiting.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ACaptureCancelListener_ReadsTheHandlesFinalStatus()
+    {
+        using var s = new Setup();
+        var seen = new List<string>();
+        RebindCapture handle = null;
+        s.Rebinding.RebindCaptureCanceled += (id, reason)
+            => seen.Add($"user {reason} {handle.Status} {handle.IsWaiting} {s.Rebinding.CurrentCapture == null}");
+        void Begin(CaptureOptions options = null)
+        {
+            handle = s.Rebinding.BeginCapture("jump_key", options);
+            var mine = handle;
+            mine.Canceled += reason => seen.Add($"handle {reason} {mine.Status} {mine.IsWaiting}");
+        }
+
+        Begin(new CaptureOptions { TimeoutSeconds = 0.05 });
+        s.Rig.Tick(5, 0.1);
+        Begin();
+        s.User.Feed(Rig.KeyEvent(Key.Escape, true)).Should().BeTrue();
+        Begin();
+        handle.Cancel().Should().BeTrue();
+        Begin();
+        s.Rebinding.ForceCancelCapture();
+        Begin();
+        var first = handle;
+        s.Rebinding.BeginCapture("fire_key").Should().NotBeNull();
+        handle = first;   // the user's listener reads the one replaced
+        s.Rebinding.ForceCancelCapture();
+        seen.Should().Equal(
+            "user TimedOut TimedOut False True", "handle TimedOut TimedOut False",
+            "user CancelInput Canceled False True", "handle CancelInput Canceled False",
+            "user CanceledByCode Canceled False True", "handle CanceledByCode Canceled False",
+            "user CanceledByCode Canceled False True", "handle CanceledByCode Canceled False",
+            "user Replaced Replaced False True", "handle Replaced Replaced False",
+            "user CanceledByCode Replaced False True");   // fire_key's capture, forced: it has no handle listener here
+        s.Rebinding.LastCaptureTimedOut.Should().BeFalse();
+        seen.Clear();
+        var session = s.Rebinding.BeginSession();
+        Begin();
+        session.Cancel();
+        Begin();
+        s.User.Close();   // the user is closing: only the handle hears of it
+
+        seen.Should().Equal(
+            "user SessionEnded Canceled False True", "handle SessionEnded Canceled False",
+            "handle UserClosed Canceled False");
+    }
+
+    [Fact]
+    public void ACaptureCompletionListener_ReadsTheHandlesFinalResult()
+    {
+        using var s = new Setup();
+        var seen = new List<string>();
+        RebindCapture handle = null;
+        s.Rebinding.RebindCaptured += (id, source) => seen.Add($"captured {handle.Status} {handle.Result?.Applied} {handle.Source?.Key}");
+        s.Rebinding.RebindCompleted += result => seen.Add($"completed {handle.Status} {handle.Result?.Applied}");
+        handle = s.Rebinding.BeginCapture("jump_key");
+        handle.Completed += source => seen.Add($"handle {handle.Status} {handle.Result?.Applied}");
+        s.User.Feed(Rig.KeyEvent(Key.K, true)).Should().BeTrue();
+        seen.Should().Equal("captured Captured True K", "completed Captured True", "handle Captured True");
     }
 
     [Fact]
@@ -266,7 +341,7 @@ public sealed class RebindSessionTests
             using var s = new Setup();
             var session = s.Rebinding.BeginSession();
             var canceled = new List<string>();
-            s.Rebinding.RebindCaptureCanceled += id => canceled.Add(id);
+            s.Rebinding.RebindCaptureCanceled += (id, reason) => { reason.Should().Be(RebindCaptureCancelReason.SessionEnded); canceled.Add(id); };
             s.Rebinding.StartCapture("jump_key").Should().BeTrue();
             if (commit) session.Commit();
             else session.Cancel();
@@ -285,7 +360,7 @@ public sealed class RebindSessionTests
         using var s = new Setup();
         s.Rebinding.BeginSession();
         var canceled = new List<string>();
-        s.Rebinding.RebindCaptureCanceled += id => canceled.Add(id);
+        s.Rebinding.RebindCaptureCanceled += (id, reason) => { reason.Should().Be(RebindCaptureCancelReason.SessionEnded); canceled.Add(id); };
         s.Rebinding.StartCapture("jump_key").Should().BeTrue();
         s.User.Profiles.Current = new InputProfile();   // a load: the runtime goes on, with the new profile
         s.Rebinding.IsCapturing.Should().BeFalse();

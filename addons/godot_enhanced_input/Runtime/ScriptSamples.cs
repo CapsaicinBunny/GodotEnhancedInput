@@ -13,9 +13,19 @@ internal static class ScriptSamples
 {
     /// <summary>
     /// A whole value for <paramref name="action"/> from what GDScript gives: a Dictionary (a structured sample), or a bool,
-    /// number, vector or Quaternion (numbers; for a structured kind other than an option, an error).
+    /// number, vector or Quaternion (numbers; for a structured kind other than an option, an error). A number that is NaN
+    /// or an infinity is an error too.
     /// </summary>
     public static bool TryValue(EnhancedInputAction action, Variant value, out ActionValue result, out string error)
+    {
+        if (!TryValueOf(action, value, out result, out error)) return false;
+        if (FiniteInput.IsFinite(result)) return true;
+        error = $"the value {FiniteInput.Problem}";   // as C# refuses it (ArgumentException)
+        result = default;
+        return false;
+    }
+
+    private static bool TryValueOf(EnhancedInputAction action, Variant value, out ActionValue result, out string error)
     {
         result = default;
         error = null;
@@ -164,8 +174,8 @@ internal static class ScriptSamples
         public int Integer(string key, int fallback)
         {
             if (!Has(key, out var v)) return fallback;
-            if (v.VariantType == Variant.Type.Int) return v.AsInt32();
-            Fail($"\"{key}\" must be an int, not {v.VariantType}");
+            if (v.VariantType == Variant.Type.Int && v.AsInt64() is >= int.MinValue and <= int.MaxValue) return v.AsInt32();
+            Fail($"\"{key}\" must be an int, not {(v.VariantType == Variant.Type.Int ? v.AsInt64().ToString(System.Globalization.CultureInfo.InvariantCulture) : v.VariantType.ToString())}");
             return fallback;
         }
 
@@ -192,7 +202,7 @@ internal static class ScriptSamples
         public ContactPhase Phase()
         {
             if (!Has("phase", out var p)) return ContactPhase.Stationary;
-            if (p.VariantType == Variant.Type.Int && Enum.IsDefined(typeof(ContactPhase), p.AsInt32())) return (ContactPhase)p.AsInt32();
+            if (p.VariantType == Variant.Type.Int && p.AsInt64() is >= int.MinValue and <= int.MaxValue && Enum.IsDefined(typeof(ContactPhase), p.AsInt32())) return (ContactPhase)p.AsInt32();
             if (p.VariantType is Variant.Type.String or Variant.Type.StringName)
             {
                 string name = p.AsString();

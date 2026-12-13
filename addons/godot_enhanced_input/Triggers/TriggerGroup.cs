@@ -16,7 +16,7 @@ public enum TriggerGroupMode
 }
 
 /// <summary>
-/// A set of triggers inside a set: its triggers combine as a binding's do (see <see cref="TriggerSet"/>: a triggered
+/// A set of triggers inside a set: its triggers combine as a binding's do (a triggered
 /// blocker makes it idle, every implicit trigger must be triggered), except that with <see cref="TriggerGroupMode.All"/>
 /// the explicit side needs every explicit trigger, not one. A binding's own set fires on any of its explicit triggers,
 /// so a Hold and a Direction there fire on either; in an All group they need both. The group's result then counts in
@@ -181,6 +181,18 @@ public partial class TriggerGroup : InputTrigger
             // A blocker group with nothing enabled has nothing to block on: it never blocks.
             if (!reduction.Any && GroupRole == TriggerRole.Blocker) return TriggerPhase.Idle;
             return reduction.Result(nonZero, everyExplicit: Mode == TriggerGroupMode.All);
+        }
+        finally { Leave(); }
+    }
+
+    // The triggers in the group primed as held all along (TriggerSet.Prime), their memories made as an evaluation makes them.
+    internal void Prime(TriggerMemory memory, Vector4 value, float magnitude, bool? sampleActuated)
+    {
+        if (!Enter()) return;
+        try
+        {
+            var triggers = Triggers;
+            TriggerSet.Prime(triggers, GroupMemory.Of(memory).For(triggers, triggers?.Count ?? 0), value, magnitude, sampleActuated);
         }
         finally { Leave(); }
     }

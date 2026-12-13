@@ -65,7 +65,7 @@ public sealed class UserReportEntry
     public string Route { get; set; } = string.Empty;
     /// <summary>Active contexts with their priorities, highest first.</summary>
     public List<(string Context, int Priority)> Contexts { get; } = new();
-    /// <summary>The active input mode, if any.</summary>
+    /// <summary>The active control scheme, if any.</summary>
     public string Mode { get; set; } = string.Empty;
     /// <summary>The kind of device used last.</summary>
     public DeviceKind LastDeviceKind { get; set; }

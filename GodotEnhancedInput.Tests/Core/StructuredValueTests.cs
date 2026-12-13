@@ -1,3 +1,4 @@
+using System.Linq;
 using FluentAssertions;
 using Godot;
 
@@ -140,7 +141,7 @@ public class StructuredValueTests
         try
         {
             var player = Hosted.Backends(system);
-            player.AddContext(Make.Context("C", Make.Bind(hand, InputSourcePath.Parse("pose(@ctl:aim)"))));
+            player.AddContext(Make.Context("C", Make.Bind(hand, InputSourcePath.Parse("pose(@ctl:aim/*)"))));
             system.AddBackend(backend);
 
             // The left controller only knows its rotation; the right one is fully tracked. The pose must be the
@@ -177,9 +178,9 @@ public class StructuredValueTests
         {
             var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C",
-                Make.Bind(whole, InputSourcePath.Parse("pose(@ctl0:aim)")),
+                Make.Bind(whole, InputSourcePath.Parse("pose(@ctl[0]:aim/*)")),
                 // Position of one committed pose, rotation of another: two different measurements.
-                Make.Bind(torn, InputSourcePath.Parse("pose(@ctl0:aim/position, @ctl0:grip/orientation)"))));
+                Make.Bind(torn, InputSourcePath.Parse("pose(@ctl[0]:aim/position, @ctl[0]:grip/orientation)"))));
             system.AddBackend(backend);
             backend.Pose(0, "aim", Tracked(Vector3.One, Quaternion.Identity));
             backend.Pose(0, "grip", Tracked(Vector3.Zero, Quaternion.FromEuler(new Vector3(0, 0.5f, 0))));
@@ -376,7 +377,7 @@ public class StructuredValueTests
         try
         {
             var player = Hosted.Backends(system);
-            player.AddContext(Make.Context("C", Make.Bind(aim, InputSourcePath.Parse("ray(@ctl:aim)"))));
+            player.AddContext(Make.Context("C", Make.Bind(aim, InputSourcePath.Parse("ray(@ctl:aim/*)"))));
             system.AddBackend(backend);
             var turned = Quaternion.FromEuler(new Vector3(0, Mathf.Pi / 2, 0));   // forward (−Z) turned to −X
             backend.Pose(0, "aim", Tracked(new Vector3(0, 1.5f, 0), turned));
@@ -787,7 +788,7 @@ public class StructuredValueTests
         var empty = EnhancedInputAction.Enum("empty");
         var context = Make.Context("C",
             Make.Bind(hand, Key.Space),                                                                         // a key cannot be a pose
-            Make.Bind(hand, InputSourcePath.Parse("pose(@ctl0:aim/position, @ctl1:aim/orientation)")),          // two devices
+            Make.Bind(hand, InputSourcePath.Parse("pose(@ctl[0]:aim/position, @ctl[1]:aim/orientation)")),          // two devices
             Make.Bind(gear, Key.A),                                                                             // selects nothing
             Make.Bind(gear, Key.B).Selects("zzz"),                                                              // unknown option
             Make.Bind(empty, Key.C).Selects("x"));
@@ -809,7 +810,7 @@ public class StructuredValueTests
 
     [Theory]
     [InlineData("touch:contact")]
-    [InlineData("touch2:contact")]
+    [InlineData("touch[2]:contact")]
     [InlineData("touch:count")]
     [InlineData("pen:sample")]
     [InlineData("ray(mouse:position)")]
@@ -820,10 +821,12 @@ public class StructuredValueTests
     [Fact]
     public void PoseShorthand_ExpandsToTheParts()
     {
-        var pose = InputSourcePath.Parse("pose(@xr:aim)");
+        var pose = InputSourcePath.Parse("pose(@xr:aim/*)");
         pose.CompositeMode.Should().Be(CompositeMode.Pose);
-        InputSourcePath.Format(pose).Should().Be("pose(@xr:aim/position, @xr:aim/orientation, @xr:aim/linear_velocity, @xr:aim/angular_velocity)");
-        InputSourcePath.Format(InputSourcePath.Parse("ray(@xr:aim)")).Should().Be("ray(@xr:aim/position, @xr:aim/orientation)");
+        pose.Parts.Select(p => p.ControlName).Should().Equal("aim/position", "aim/orientation", "aim/linear_velocity", "aim/angular_velocity");
+        InputSourcePath.Format(pose).Should().Be("pose(@xr:aim/*)");
+        InputSourcePath.Parse("ray(@xr:aim/*)").Parts.Select(p => p.ControlName).Should().Equal("aim/position", "aim/orientation");
+        InputSourcePath.Format(InputSourcePath.Parse("ray(@xr:aim/position, @xr:aim/orientation)")).Should().Be("ray(@xr:aim/*)");
     }
 
     // ------------------------------------------------------------------

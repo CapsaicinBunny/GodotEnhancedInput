@@ -26,11 +26,37 @@ public readonly struct ResolvedBinding
 
     internal InputSource AuthoredSource { get; init; }
 
-    /// <summary>Its modifier chain.</summary>
-    public Array<InputModifier> Modifiers { get; init; }
+    /// <summary>
+    /// Its modifier chain: a read-only copy of the list, taken when it was resolved, so changing what it holds is not
+    /// possible and later edits do not show in it. The modifiers in it are the authored resources themselves, not
+    /// copies: edit those through the binding or the layout's override, then refresh the user's bindings (see "What a read
+    /// hands out" in the API tiers guide).
+    /// </summary>
+    public IReadOnlyList<InputModifier> Modifiers { get => _modifiers ?? ReadOnlyCopy.Of(ModifierList); private init => _modifiers = value; }
 
-    /// <summary>Its triggers.</summary>
-    public Array<InputTrigger> Triggers { get; init; }
+    /// <summary>Its triggers: a read-only copy of the list (its triggers are the authored resources, as for <see cref="Modifiers"/>).</summary>
+    public IReadOnlyList<InputTrigger> Triggers { get => _triggers ?? ReadOnlyCopy.Of(TriggerList); private init => _triggers = value; }
+
+    // The authored lists themselves (the binding's or an override's), for the runtime: it compiles from them and
+    // follows their entries by identity, with no copy. They never leave the assembly; a public read gets the copies.
+    internal Array<InputModifier> ModifierList { get; init; }
+
+    internal Array<InputTrigger> TriggerList { get; init; }
+
+    internal string[] GroupList { get; init; }
+
+    private readonly IReadOnlyList<InputModifier> _modifiers;
+    private readonly IReadOnlyList<InputTrigger> _triggers;
+    private readonly IReadOnlyList<string> _groups;
+
+    // This resolution as a public read hands it out: each list copied once, now, so it does not follow later edits
+    // and cannot change the authored one.
+    internal ResolvedBinding Snapshot() => this with
+    {
+        Modifiers = ReadOnlyCopy.Of(ModifierList),
+        Triggers = ReadOnlyCopy.Of(TriggerList),
+        Groups = ReadOnlyCopy.Of(GroupList),
+    };
 
     /// <summary>Whether it is used.</summary>
     public bool Enabled { get; init; }
@@ -38,8 +64,8 @@ public readonly struct ResolvedBinding
     /// <summary>The glyph its prompts show (null: automatic).</summary>
     public Texture2D PromptGlyph { get; init; }
 
-    /// <summary>The input modes it belongs to (empty: every mode).</summary>
-    public string[] Groups { get; init; }
+    /// <summary>The binding groups it belongs to (empty: every control scheme): a read-only copy.</summary>
+    public IReadOnlyList<string> Groups { get => _groups ?? ReadOnlyCopy.Of(GroupList); private init => _groups = value; }
 
     /// <summary>The controllers it works on (none: every controller).</summary>
     public ControllerFamilies Controllers { get; init; }
@@ -111,16 +137,16 @@ public sealed class LayoutIssue
 /// configuration's bindings, and bindings of its own, that a user switches to with
 /// <see cref="InputUserLayouts.Set(string)"/>. Actions and contexts are shared by every layout; a layout changes
 /// bindings — what they read, their modifiers and triggers (sequences included), whether they are used, their
-/// glyph, input modes, controllers and rebind slot — and the actions' own settings (their modifiers, triggers,
+/// glyph, binding groups, controllers and rebind slot — and the actions' own settings (their modifiers, triggers,
 /// events and how their bindings add up, <see cref="Actions"/>), never what an action is or what gameplay code
 /// reads. It does so one property at a time, so whatever it does not override follows its <see cref="Parent"/> (or
 /// the bindings and actions themselves): edit the base, and every layout that inherits the change gets it. The base bindings are
 /// the default layout and need no resource. Layouts belong to an <see cref="EnhancedInputConfig"/>
-/// (<see cref="EnhancedInputConfig.Layouts"/>). Bindings are matched by <see cref="ActionBinding.Id"/>, which
-/// <see cref="ActionBinding.EnsureId"/> pins when a layout first overrides one.
+/// (<see cref="EnhancedInputConfig.Layouts"/>). Bindings are matched by <see cref="ActionBinding.Id"/>, which is
+/// pinned when a layout first overrides one.
 /// <code>
-/// user.SetLayout("southpaw");
-/// user.ResetLayout();          // back to the base bindings
+/// user.Layouts.Set("southpaw");
+/// user.Layouts.UseBase();        // back to the base bindings
 /// </code>
 /// </summary>
 [Tool]
@@ -264,12 +290,16 @@ public partial class InputBindingLayout : Resource
     /// A binding as this layout resolves it in <paramref name="context"/>: each property from the nearest layout of
     /// the chain (this one, then its parents) whose override for that context and binding id sets it, else from the
     /// binding. Overrides for other contexts never apply. A null <paramref name="context"/> resolves the binding as
-    /// it is authored (no layout override applies).
+    /// it is authored (no layout override applies). Its lists are read-only copies (see <see cref="ResolvedBinding.Modifiers"/>).
     /// </summary>
     public ResolvedBinding Resolve(EnhancedInputMappingContext context, ActionBinding binding) => Resolve(this, context, binding);
 
-    /// <summary>A binding as a layout resolves it; a null layout resolves it as it is (the base bindings).</summary>
+    /// <summary>A binding as a layout resolves it; a null layout resolves it as it is (the base bindings). Its lists are read-only copies.</summary>
     public static ResolvedBinding Resolve(InputBindingLayout layout, EnhancedInputMappingContext context, ActionBinding binding)
+        => ResolveLive(layout, context, binding).Snapshot();
+
+    // The one resolver, for the runtime: the lists are the authored ones (no copy). Only Snapshot() lets one out.
+    internal static ResolvedBinding ResolveLive(InputBindingLayout layout, EnhancedInputMappingContext context, ActionBinding binding)
     {
         if (binding == null) return default;
         InputSource source = binding.Source;
@@ -308,8 +338,8 @@ public partial class InputBindingLayout : Resource
         }
         return new ResolvedBinding
         {
-            Binding = binding, Source = source, Modifiers = modifiers ?? new Array<InputModifier>(), Triggers = triggers ?? new Array<InputTrigger>(),
-            Enabled = enabled, PromptGlyph = glyph, Groups = groups, Controllers = controllers, RebindId = rebindId,
+            Binding = binding, Source = source, ModifierList = modifiers ?? new Array<InputModifier>(), TriggerList = triggers ?? new Array<InputTrigger>(),
+            Enabled = enabled, PromptGlyph = glyph, GroupList = groups, Controllers = controllers, RebindId = rebindId,
             Overridden = overridden, Inherited = inherited, AddedBy = addedBy,
         };
     }
@@ -323,11 +353,15 @@ public partial class InputBindingLayout : Resource
         return null;
     }
 
-    /// <summary>An action's own settings as this layout resolves them (each from the nearest layout that overrides it).</summary>
+    /// <summary>An action's own settings as this layout resolves them (each from the nearest layout that overrides it). Its lists are read-only copies (see <see cref="ResolvedAction.Modifiers"/>).</summary>
     public ResolvedAction ResolveAction(EnhancedInputAction action) => ResolveAction(this, action);
 
-    /// <summary>An action's own settings as a layout resolves them; a null layout gives the action's own.</summary>
+    /// <summary>An action's own settings as a layout resolves them; a null layout gives the action's own. Its lists are read-only copies.</summary>
     public static ResolvedAction ResolveAction(InputBindingLayout layout, EnhancedInputAction action)
+        => ResolveActionLive(layout, action).Snapshot();
+
+    // The one resolver of an action's settings, for the runtime: the authored lists (no copy). Only Snapshot() lets one out.
+    internal static ResolvedAction ResolveActionLive(InputBindingLayout layout, EnhancedInputAction action)
     {
         if (action == null) return default;
         var modifiers = action.Modifiers;
@@ -352,8 +386,8 @@ public partial class InputBindingLayout : Resource
         }
         return new ResolvedAction
         {
-            Action = action, Modifiers = modifiers ?? new Array<InputModifier>(), Triggers = triggers ?? new Array<InputTrigger>(),
-            Events = events ?? new Array<ActionEventEffect>(), Accumulation = accumulation, Overridden = overridden, Inherited = inherited,
+            Action = action, ModifierList = modifiers ?? new Array<InputModifier>(), TriggerList = triggers ?? new Array<InputTrigger>(),
+            EventList = events ?? new Array<ActionEventEffect>(), Accumulation = accumulation, Overridden = overridden, Inherited = inherited,
         };
     }
 
@@ -560,7 +594,7 @@ public partial class InputBindingLayout : Resource
         if (EditOverride(context, binding, BindingOverrideFields.Glyph) is { } o) o.PromptGlyph = glyph;
     }
 
-    /// <summary>Overrides the input modes a binding belongs to in this layout (empty: every mode).</summary>
+    /// <summary>Overrides the binding groups a binding belongs to in this layout (empty: every control scheme).</summary>
     public void SetGroups(EnhancedInputMappingContext context, ActionBinding binding, string[] groups)
     {
         if (EditOverride(context, binding, BindingOverrideFields.Groups) is { } o) o.Groups = groups ?? System.Array.Empty<string>();
@@ -823,11 +857,11 @@ public partial class InputBindingLayout : Resource
         foreach (var context in contexts)
             foreach (var binding in BindingsOf(layout, context))
             {
-                var resolved = Resolve(layout, context, binding);
+                var resolved = ResolveLive(layout, context, binding);
                 if (!resolved.Enabled || binding.Action == null) continue;
                 bool own = resolved.AddedBy == layout || (resolved.Overridden & BindingOverrideFields.Source) != 0;
                 bool readsNothing = resolved.Source == null || resolved.Source.Kind == SourceKind.None;
-                if (own && readsNothing && !BindingValidator.FiresWithoutInput(resolved.Triggers))
+                if (own && readsNothing && !BindingValidator.FiresWithoutInput(resolved.TriggerList))
                     issues.Add(new LayoutIssue(layout, false, $"In '{layout.Name}', a binding of '{binding.Action.Name}' in '{context.Name}' reads no input.", context.Id, binding.Id));
                 if (!resolved.IsRebindable) continue;
                 if (!slots.TryGetValue(resolved.RebindId, out var list)) slots[resolved.RebindId] = list = new();
@@ -870,12 +904,12 @@ public partial class InputBindingLayout : Resource
             var copy = new EnhancedInputMappingContext { Name = context.Name, Id = context.Id, IntentionalIssues = context.IntentionalIssues };
             foreach (var binding in BindingsOf(layout, context))
             {
-                var resolved = Resolve(layout, context, binding);
+                var resolved = ResolveLive(layout, context, binding);
                 if (!resolved.Enabled) continue;
                 var shown = new ActionBinding
                 {
-                    Action = binding.Action, Id = binding.Id, Source = resolved.Source, Modifiers = resolved.Modifiers, Triggers = resolved.Triggers,
-                    Groups = resolved.Groups, Controllers = resolved.Controllers, RebindId = resolved.RebindId,
+                    Action = binding.Action, Id = binding.Id, Source = resolved.Source, Modifiers = resolved.ModifierList, Triggers = resolved.TriggerList,
+                    Groups = resolved.GroupList, Controllers = resolved.Controllers, RebindId = resolved.RebindId,
                 };
                 copy.Bindings.Add(shown);
                 originals[shown] = binding;
@@ -909,7 +943,7 @@ public partial class InputBindingLayout : Resource
 
         foreach (var action in actions)
         {
-            var loops = BindingValidator.EventLoopsOf(action, a => ResolveAction(layout, a).Events);
+            var loops = BindingValidator.EventLoopsOf(action, a => ResolveActionLive(layout, a).EventList);
             if (loops.Count == 0 || BindingValidator.EventLoopsOf(action, a => a.Events).Count > 0) continue;
             issues.Add(new LayoutIssue(layout, true,
                 $"In '{layout.Name}', the events of '{action.Name}' fire it again ({loops[0].Path}) when it starts, triggers, completes or is canceled: it would fire on every frame without end (players skip the event that closes the loop)."));
@@ -1070,4 +1104,18 @@ internal static class LayoutCopy
         return copy;
     }
 
+}
+
+// A public read's copy of a list: read-only (a cast gives no way to change it) and the read's own, so it neither
+// changes the authored list nor follows it. The elements are the same objects.
+internal static class ReadOnlyCopy
+{
+    public static IReadOnlyList<T> Of<T>(IList<T> list)
+    {
+        int count = list?.Count ?? 0;
+        if (count == 0) return System.Collections.ObjectModel.ReadOnlyCollection<T>.Empty;
+        var copy = new T[count];
+        list.CopyTo(copy, 0);
+        return System.Array.AsReadOnly(copy);
+    }
 }

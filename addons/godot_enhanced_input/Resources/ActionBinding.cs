@@ -93,7 +93,7 @@ public partial class ActionBinding : Resource
     /// <summary>
     /// Binding groups this binding belongs to ("keyboard_mouse", "gamepad", "touch", "left_handed"…).
     /// When the user has an active <see cref="InputControlScheme"/>, a binding with groups is evaluated only if
-    /// the mode turns one of them on. Empty: always evaluated.
+    /// the scheme turns one of them on. Empty: always evaluated.
     /// </summary>
     [Export] public string[] Groups { get; set; } = System.Array.Empty<string>();
 

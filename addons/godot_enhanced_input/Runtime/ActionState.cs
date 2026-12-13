@@ -1,4 +1,5 @@
 using Godot;
+using System.Globalization;
 
 namespace GodotEnhancedInput;
 
@@ -159,6 +160,10 @@ internal sealed class ActionState
     internal ulong ResolvedTick;
     internal ulong StepId;
     internal bool HadBindings;
+
+    // Every binding of the action was hidden (blocked, consumed, paused, the action disabled), so its own trigger
+    // memories were reset: when it is evaluated again they start as a resumed binding's do (InputPlayer.PrimeResumed).
+    internal bool TriggersHidden;
     internal double EvalTime;            // seconds into the current tick of the last evaluation
     internal ulong EvalTick;
     internal ActionEvents FrameDispatched;
@@ -203,13 +208,14 @@ internal sealed class ActionState
 
     /// <summary>
     /// How many times the action has become triggered (entered <see cref="TriggerPhase.Triggered"/> from
-    /// another phase). Each is one activation; <see cref="InputUser.TryConsumeBufferedTrigger"/> uses each once.
+    /// another phase, or taken a new press while it stays triggered: a <see cref="BufferTrigger"/> restarting its window).
+    /// Each is one activation; <see cref="InputUser.TryConsumeBufferedTrigger"/> uses each once.
     /// </summary>
     public ulong TriggerCount { get => _facts.ActivationCount; internal set => _facts.ActivationCount = value; }
 
     /// <summary>
-    /// When the action last became triggered, in the user's input time (<see cref="InputUserDiagnostics.InputTime"/>);
-    /// negative infinity if it never was.
+    /// When the action's last activation (<see cref="TriggerCount"/>) came, in the user's input time
+    /// (<see cref="InputUserDiagnostics.InputTime"/>); negative infinity if it never was.
     /// </summary>
     public double LastTriggeredTime { get => _facts.LastTriggeredTime; internal set => _facts.LastTriggeredTime = value; }
 
@@ -249,6 +255,13 @@ internal sealed class ActionState
 
     // The activation (TriggerCount) last used by TryConsumeBufferedTrigger.
     internal ulong ConsumedActivation;
+
+    // A trigger took a new press while the action stays triggered (a BufferTrigger restarting its window): counted as a
+    // new activation when the action is advanced (InputPlayer.AfterAdvance), forgotten after it.
+    internal bool Rearmed;
+
+    // The player tick the action last became triggered on (a one-shot of this frame stays triggered to its end).
+    internal ulong TriggeredTick;
     internal bool ToggleOn;
     internal bool TogglePressed;
     internal Vector4 ToggleValue;
@@ -305,8 +318,8 @@ internal sealed class ActionState
     }
 
     /// <summary>
-    /// Why the action's input was taken away in the latest evaluation step (a context removed, a device lost, a mode
-    /// change…), or null when it was not. A value that drops to nothing with a cut is not a release.
+    /// Why the action's input was taken away in the latest evaluation step (a context removed, a device lost, a control
+    /// scheme change…), or null when it was not. A value that drops to nothing with a cut is not a release.
     /// </summary>
     public InputEndReason? InputCut { get; private set; }
 
@@ -410,18 +423,26 @@ internal sealed class ActionState
         _facts.NumericValue = _rawRaw = _inputRaw = Vector4.Zero;
         ConsumedActivation = TriggerCount;   // nothing from before the reset can be consumed
         Injected = false;
-        ResetMemories();
+        TriggersHidden = false;
+        ResetMemories(full: true);
     }
 
-    /// <summary>Forgets the action-level modifier and trigger memories (when the action loses all its input).</summary>
-    internal void ResetMemories()
+    /// <summary>
+    /// Forgets the action-level modifier and trigger memories (when the action loses all its input). An idle one-shot
+    /// that fired stays spent (<see cref="TriggerMemory.Spent"/>) unless <paramref name="full"/>.
+    /// </summary>
+    internal void ResetMemories(bool full = false)
     {
         foreach (var m in ModifierMemories) m?.Reset();
-        foreach (var m in TriggerMemories) m?.Reset();
+        foreach (var m in TriggerMemories)
+        {
+            if (full) m?.Reset();
+            else m?.ResetKeepingSpent();
+        }
     }
 
     /// <inheritdoc/>
-    public override string ToString() => $"{Action}: {Phase} {Value} [{Events}] {ElapsedSeconds:0.###}s/{TriggeredSeconds:0.###}s";
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{Action}: {Phase} {Value} [{Events}] {ElapsedSeconds:0.###}s/{TriggeredSeconds:0.###}s");
 }
 
 /// <summary>
@@ -453,7 +474,7 @@ public readonly struct InputSample
     public double Timestamp { get; }
 
     /// <inheritdoc/>
-    public override string ToString() => IsValid ? $"{Value}{(IsTracked ? " (tracked)" : "")} @ {Timestamp:0.###}s" : "no reading";
+    public override string ToString() => IsValid ? string.Create(CultureInfo.InvariantCulture, $"{Value}{(IsTracked ? " (tracked)" : "")} @ {Timestamp:0.###}s") : "no reading";
 }
 
 /// <summary>

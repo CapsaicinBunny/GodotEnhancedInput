@@ -1,4 +1,5 @@
 using Godot;
+using System.Globalization;
 
 namespace GodotEnhancedInput;
 
@@ -27,7 +28,7 @@ public enum ActionStepMoment
 {
     /// <summary>The action's input goes down (before its triggers: a fresh press).</summary>
     InputPressed,
-    /// <summary>The action's input is genuinely let go (not taken away by a context, a device or a mode change).</summary>
+    /// <summary>The action's input is genuinely let go (not taken away by a context, a device or a control scheme change).</summary>
     InputReleased,
     /// <summary>The action's input is held for <see cref="PressNode.HoldSeconds"/>.</summary>
     InputHeld,
@@ -50,7 +51,7 @@ public enum ActionStepMoment
 /// Waits for an input: a key, a button or an axis pushed past half (<see cref="StepSource.Input"/>) — pressed, let go,
 /// or held — or another action (<see cref="StepSource.Action"/>): its input pressed, let go or held, or one of its
 /// trigger events (started, triggered, completed, canceled). A release counts only when the input is let go: one taken
-/// away (its context removed, its device lost, the mode changed) is not a release.
+/// away (its context removed, its device lost, the control scheme changed) is not a release.
 /// </summary>
 [Tool]
 public partial class PressNode : InputStepNode
@@ -210,7 +211,7 @@ public partial class PressNode : InputStepNode
             {
                 ActionStepMoment.InputPressed => $"Press {name}",
                 ActionStepMoment.InputReleased => $"Release {name}",
-                ActionStepMoment.InputHeld => $"Hold {name} {HoldSeconds:0.##} s",
+                ActionStepMoment.InputHeld => string.Create(CultureInfo.InvariantCulture, $"Hold {name} {HoldSeconds:0.##} s"),
                 ActionStepMoment.Started => $"{name} started",
                 ActionStepMoment.Completed => $"{name} completed",
                 ActionStepMoment.Canceled => $"{name} canceled",
@@ -222,7 +223,7 @@ public partial class PressNode : InputStepNode
         return Moment switch
         {
             PressMoment.Release => $"Release {what}",
-            PressMoment.Hold => $"Hold {what} {HoldSeconds:0.##} s",
+            PressMoment.Hold => string.Create(CultureInfo.InvariantCulture, $"Hold {what} {HoldSeconds:0.##} s"),
             _ => $"Press {what}",
         };
     }

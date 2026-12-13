@@ -149,7 +149,7 @@ public class ProcessingTests
     public void Orientation_Source_IsFusedFromFedSensors()
     {
         var aim = Make.Action("aim", ActionValueKind.Quaternion);
-        using var rig = new Rig().Add(Make.Context("C", Make.Bind(aim, InputSourcePath.Parse("pad0:orientation"))));
+        using var rig = new Rig().Add(Make.Context("C", Make.Bind(aim, InputSourcePath.Parse("pad[0]:orientation"))));
         rig.Player.PollMotionSensors = false;
         rig.Player.Raw.Set(SourceKey.ForMotion(MotionSensor.Accelerometer, 0), new Vector4(0, -9.81f, 0, 0));
         rig.Player.Raw.Set(SourceKey.ForMotion(MotionSensor.Gyroscope, 0), new Vector4(0, Mathf.Pi / 2f, 0, 0));

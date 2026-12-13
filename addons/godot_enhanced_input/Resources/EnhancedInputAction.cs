@@ -52,13 +52,13 @@ public partial class EnhancedInputAction : EnhancedInputResource
 
     /// <summary>
     /// The name of a Godot InputMap action to press while this action is triggered (with its strength), so
-    /// addons and code that read <c>Input.IsActionPressed</c> keep working; empty: none. See <see cref="InputMapBridge"/>.
+    /// addons and code that read <c>Input.IsActionPressed</c> keep working; empty: none.
     /// </summary>
     [Export] public string MirrorToInputMap { get; set; } = string.Empty;
 
     /// <summary>
     /// Input buffering (<see cref="InputUser.TryConsumeBufferedTrigger"/>): keep a buffered press when the action is
-    /// cut off (its context removed, the action disabled, focus lost…). Off by default: a cut-off forgets it.
+    /// cut off (the last active context binding it removed, the action disabled, focus lost…). Off by default: a cut-off forgets it.
     /// </summary>
     [Export] public bool KeepBufferedWhenCanceled { get; set; }
 
@@ -90,7 +90,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
 
     /// <summary>
     /// Structured kinds (not enums): which binding gives the value when several have one (<see cref="BindingOwnership"/>).
-    /// <see cref="BindingOwnership.Default"/> follows the kind (<see cref="DefaultOwnershipFor"/>).
+    /// <see cref="BindingOwnership.Default"/> follows the kind.
     /// </summary>
     [Export] public BindingOwnership Ownership { get; set; } = BindingOwnership.Default;
 
@@ -112,8 +112,9 @@ public partial class EnhancedInputAction : EnhancedInputResource
     internal static int ConsumptionVersion => System.Threading.Volatile.Read(ref _consumptionVersion);
 
     /// <summary>
-    /// When on, the sources bound to this action in a context are hidden from all lower-priority
-    /// contexts while that context is active.
+    /// When on, a binding of this action takes the input it is using from all lower-priority contexts, while it uses
+    /// it: a key while pressed, a chord while every key of it is held, an axis part while it gives input. Input no
+    /// binding is using reaches the contexts below.
     /// </summary>
     [Export]
     public bool ConsumeInput

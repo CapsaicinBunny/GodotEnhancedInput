@@ -55,8 +55,8 @@ public class OwnershipAndConversionTests
     private static void WithGloves(Action<EnhancedInput, GloveRig, InputPlayer, EnhancedInputAction, ActionBinding, ActionBinding> test)
     {
         var grip = EnhancedInputAction.Custom("grip");
-        var left = Make.Bind(grip, InputSourcePath.Parse("@glove0:bends"));
-        var right = Make.Bind(grip, InputSourcePath.Parse("@glove1:bends"));
+        var left = Make.Bind(grip, InputSourcePath.Parse("@glove[0]:bends"));
+        var right = Make.Bind(grip, InputSourcePath.Parse("@glove[1]:bends"));
         var system = new EnhancedInput { TickMode = TickMode.Manual };
         var backend = new GloveRig();
         try
@@ -261,7 +261,7 @@ public class OwnershipAndConversionTests
         try
         {
             var player = Hosted.Backends(system);
-            player.AddContext(Make.Context("C", Make.Bind(head, InputSourcePath.Parse("pose(@ctl:aim)"))));
+            player.AddContext(Make.Context("C", Make.Bind(head, InputSourcePath.Parse("pose(@ctl:aim/*)"))));
             system.AddBackend(backend);
 
             var turn = Quaternion.FromEuler(new Vector3(0, 0.7f, 0));
@@ -457,7 +457,7 @@ public class OwnershipAndConversionTests
         try
         {
             var player = Hosted.Backends(system);
-            player.AddContext(Make.Context("C", Make.Bind(aim, InputSourcePath.Parse("ray(@glove:aim)"))));
+            player.AddContext(Make.Context("C", Make.Bind(aim, InputSourcePath.Parse("ray(@glove:aim/*)"))));
             system.AddBackend(backend);
 
             var turn = Quaternion.FromEuler(new Vector3(0, 0.5f, 0));

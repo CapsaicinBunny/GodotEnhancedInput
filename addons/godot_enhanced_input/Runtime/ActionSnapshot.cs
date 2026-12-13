@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace GodotEnhancedInput;
 
@@ -26,7 +27,7 @@ public readonly struct ActionEventRecord
     /// <summary>Where the input came from.</summary>
     public InputProvenance Provenance { get; }
 
-    public override string ToString() => EndReason is { } reason ? $"{Event} ({reason}) @ {Time:0.####}s" : $"{Event} @ {Time:0.####}s";
+    public override string ToString() => EndReason is { } reason ? string.Create(CultureInfo.InvariantCulture, $"{Event} ({reason}) @ {Time:0.####}s") : string.Create(CultureInfo.InvariantCulture, $"{Event} @ {Time:0.####}s");
 }
 
 /// <summary>
@@ -144,10 +145,13 @@ public sealed class ActionSnapshot
     /// <summary>Seconds it has been triggered in this activation.</summary>
     public double TriggeredSeconds { get; }
 
-    /// <summary>When it last became triggered, on the user's input clock (negative infinity: never).</summary>
+    /// <summary>When its last activation came, on the user's input clock (negative infinity: never).</summary>
     public double LastTriggeredTime { get; }
 
-    /// <summary>How many times it has become triggered since the user was created.</summary>
+    /// <summary>
+    /// How many times it has become triggered since the user was created (a press a <see cref="BufferTrigger"/> takes
+    /// while the action stays triggered counts too): its activations, each consumable once.
+    /// </summary>
     public ulong ActivationCount { get; }
 
     /// <summary>Where its input came from: the binding (with its context), the channel and the device.</summary>

@@ -92,9 +92,9 @@ public class CompoundLayoutTests
             .Should().Be("key:a key:d key:q key:e key:w key:s", "pitch, yaw and roll are X, Y and Z");
 
         var pose = CompoundLayout.For(ActionValueKind.Pose3D);
-        Paths(pose.Place(InputSourcePath.Parse("pose(@xr:aim)"), out _))
+        Paths(pose.Place(InputSourcePath.Parse("pose(@xr:aim/*)"), out _))
             .Should().Be("@xr:aim/position @xr:aim/orientation @xr:aim/linear_velocity @xr:aim/angular_velocity");
-        Paths(pose.Place(InputSourcePath.Parse("ray(@xr:aim)"), out left)).Should().Be("- - - -");
+        Paths(pose.Place(InputSourcePath.Parse("ray(@xr:aim/*)"), out left)).Should().Be("- - - -");
         left.Should().Be(2, "a ray's fields are not a pose's");
         Paths(CompoundLayout.For(ActionValueKind.Ray3D).Place(InputSourcePath.Parse("ray(mouse:position)"), out _)).Should().Be("mouse:position -");
     }

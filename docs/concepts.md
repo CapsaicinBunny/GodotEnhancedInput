@@ -18,8 +18,10 @@ more fields, and all but `Integer` carry flags, a contact phase and sample infor
 numbers).
 
 - `AsBool()`, `AsFloat()`, `AsVector2()`, `AsVector3()`, `AsVector4()`, `AsQuaternion()`,
-  `AsEuler()` and `AsBasis()` read it; implicit conversions exist too. The rotation readers read only the
-  kinds that hold a rotation (`Quaternion`, `Euler`, `Pose3D`) and throw for the others — a 3D vector is not
+  `AsEuler()` and `AsBasis()` read it; there are no implicit conversions. Each reader follows the value's kind
+  and throws `InvalidOperationException` for a kind that does not fit (a 3D value read as a `Vector2`, a rotation
+  read as a float); `Raw` is the four components unchecked. The rotation readers read only the
+  kinds that hold a rotation (`Quaternion`, `Euler`, `Pose3D`) — a 3D vector is not
   Euler angles; `TryAsQuaternion` and `TryAsEuler` check instead
   ([reading a value as what it holds](structured-values.md#reading-a-value-as-what-it-holds)).
 - **Rotations.** A `Quaternion` value holds (x, y, z, w), reads normalized, and the identity (no
@@ -42,9 +44,9 @@ action-level **modifiers** and **triggers**, which apply to the combined value.
 
 ## Ids and configurations
 
-Actions, contexts, bindings, modes and configurations have a stable **`Id`** (empty: the name). Saved
+Actions, contexts, bindings, control schemes and configurations have a stable **`Id`** (empty: the name). Saved
 settings, recordings and tools refer to ids, so renaming or moving a resource breaks nothing;
-`FormerIds` keeps old ids working. `user.FindAction(idOrName)` and `FindContext(idOrName)` look them up.
+`FormerIds` on actions and contexts keeps old ids working. `user.FindAction(idOrName)` and `FindContext(idOrName)` look them up.
 
 An **`EnhancedInputConfig`** groups a game's input in one resource: actions, contexts, the contexts
 active from the start, control schemes (`InputControlScheme`s) with the default one, default settings, haptic
@@ -98,13 +100,21 @@ menu_handle.release()
   active context again shares it and keeps its priority and options (the handle's `Conflict` says
   what it asked for differently); `user.SetContextPriority` changes the priority on purpose (see
   [scopes and lifetimes](#scopes-and-lifetimes)).
-- **Consumption.** When an action has *Consume input* on (the default), the sources its bindings
-  read are hidden from every *lower-priority* context while this context is active — pressed or
-  not. Bindings in the same context all see the source. Consumption is per channel: a context that
-  binds W hides W from the WASD composite below it, but not A, S or D. A mapping limited to some
-  controllers (*Controllers*: PlayStation only…) consumes a pad's button only on those controllers, so an
-  Xbox pad's press still reaches lower contexts. A macro's steps read their keys and sticks through their
-  mapping's context too: a key consumed above, or held when the context opened, is not seen by them.
+- **Consumption.** When an action has *Consume input* on (the default), a binding of it claims the input it is
+  actually using, and only while it uses it: that input is hidden from every *lower-priority* context. A key is
+  claimed while it is pressed, a chord (Ctrl + S) while every one of its keys is held, an axis or a composite part by
+  part while that part gives input, a stick while it is off centre, a finger while it is down. Input nobody's
+  binding is using reaches the contexts below: a Ctrl + S above leaves S alone and Ctrl alone to the context
+  below, and takes both only while both are held. A hold in progress claims its key before it triggers: claiming is
+  about the input being in use, not about the action having fired. A binding that cannot run (its action disabled,
+  left out by the control scheme or the layout, not running while paused) claims nothing. An action below that loses
+  its input to a claim ends as **canceled** (`Blocked`), and gets it back as held all along when the claim ends, so
+  it does not fire again as a fresh press. Bindings in the same context all see the input. Claims are per channel
+  and per device: a context that binds W takes W from the WASD composite below it, but not A, S or D, and a button
+  on one pad is claimed on that pad only. A mapping limited to some controllers (*Controllers*: PlayStation only…)
+  claims a pad's button only on those controllers. A macro's steps read their keys and sticks through their
+  mapping's context too: a key claimed above, or held when the context opened, is not seen by them. A key no
+  binding reads does nothing.
 - **Blocking.** A context with *Block lower priority* hides *all* sources from lower contexts.
 - **Ignore held sources until released.** Sources that are down when the context is added read as
   zero in it until released once — the key that opened a menu does not also act inside it.

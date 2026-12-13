@@ -60,13 +60,14 @@ public sealed partial class InjectionHandle : RefCounted
     private bool Injects => !Ended && (_owner == null || _owner.IsOpen) && IsInstanceValid(_runtime);
 
     /// <summary>Changes the value given from the next tick on. False (and nothing changes) when the handle is not active.</summary>
+    /// <exception cref="ArgumentException">A number of the value is NaN or an infinity (checked once the handle is active): nothing changes.</exception>
     public bool Update(ActionValue value) => Live.Injects && _runtime.UpdateInjection(this, value);
 
     /// <summary>
     /// Changes the value given from the next tick on (numbers as in <see cref="InputUser.Inject(EnhancedInputAction, Vector4)"/>).
     /// False when the handle is not active (checked first). A structured action other than an option takes a whole <see cref="ActionValue"/>.
     /// </summary>
-    /// <exception cref="ArgumentException">The action is a structured kind numbers cannot make.</exception>
+    /// <exception cref="ArgumentException">The action is a structured kind numbers cannot make, or a number is NaN or an infinity.</exception>
     public bool Update(Vector4 value) => Live.Injects && Update(FromNumbers(_action, value));
 
     /// <inheritdoc cref="Update(Vector4)"/>
@@ -181,4 +182,32 @@ public sealed partial class InjectionHandle : RefCounted
 
     public override string ToString()
         => $"injection into {_action?.Id ?? "(no action)"}{(!IsInstanceValid(this) ? " (disposed handle)" : Injects ? "" : " (ended)")}";
+}
+
+/// <summary>
+/// Values given from code (injections, virtual controls) must be finite numbers: NaN or an infinity is an error there,
+/// refused before it reaches an action or a recording. Device samples are not refused (a device cannot be told no):
+/// the stateful modifiers and the triggers that keep history take a broken sample as no input.
+/// </summary>
+internal static class FiniteInput
+{
+    public static bool IsFinite(Vector4 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z) && float.IsFinite(v.W);
+
+    /// <summary>Every number of the value (its four lanes) is finite. A custom payload is not looked into.</summary>
+    public static bool IsFinite(in ActionValue value)
+        => IsFinite(value.Raw) && IsFinite(value.Lane1) && IsFinite(value.Lane2) && IsFinite(value.Lane3);
+
+    public const string Problem = "is not a finite number (NaN or an infinity): values given from code must be finite";
+
+    /// <exception cref="ArgumentException">A number of the value is NaN or an infinity.</exception>
+    public static void Check(Vector4 value, string parameter)
+    {
+        if (!IsFinite(value)) throw new ArgumentException($"{value} {Problem}.", parameter);
+    }
+
+    /// <exception cref="ArgumentException">A number of the value is NaN or an infinity.</exception>
+    public static void Check(in ActionValue value, string parameter)
+    {
+        if (!IsFinite(value)) throw new ArgumentException($"The {value.Kind} value {Problem}.", parameter);
+    }
 }

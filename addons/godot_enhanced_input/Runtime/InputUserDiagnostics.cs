@@ -56,7 +56,7 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
 
     /// <summary>
     /// A copy of a modifier's memory for one binding (smoothing histories and the like), or null: changing it changes
-    /// nothing (diagnostics observe, never steer). A custom modifier's own <see cref="ModifierMemory.Custom"/> object is
+    /// nothing (diagnostics observe, never steer). A custom modifier's own custom state (<see cref="ModifierMemory.GetCustom{T}"/>) is
     /// cloned when it implements <see cref="ICloneable"/>, and otherwise shared: change it and the modifier sees it.
     /// </summary>
     [UserRead]
@@ -120,8 +120,15 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
         var profiler = StopProfiling();
         if (profiler == null) return (int)Error.DoesNotExist;
         if (string.IsNullOrEmpty(path)) return (int)Error.Ok;
+        string json;
+        try { json = profiler.ToJson(); }
+        catch (System.ArgumentException e)   // a NaN or infinity it kept: System.Text.Json refuses them
+        {
+            _a.Error("stop_profiling", $"the trace could not be written: {e.Message}");
+            return (int)Error.InvalidData;
+        }
         // Written beside the target, then renamed over it: a crash mid-write never leaves a half-written profile.
-        return (int)TextFiles.Write(path, profiler.ToJson(), atomic: true);
+        return (int)TextFiles.Write(path, json, atomic: true);
     }
 
     /// <summary>GDScript: starts the hardware monitor.</summary>

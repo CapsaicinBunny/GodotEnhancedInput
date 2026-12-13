@@ -37,7 +37,7 @@ func _ready() -> void:
 		add_child(button)
 	# Deferred: while these signals run for a capture, the session has not counted the capture yet.
 	user.rebinding.RebindCaptured.connect(func(_id, _source): refresh.call_deferred())
-	user.rebinding.RebindCaptureCanceled.connect(func(_id): refresh.call_deferred())
+	user.rebinding.RebindCaptureCanceled.connect(func(_id, _reason): refresh.call_deferred())
 	user.rebinding.BindingsChanged.connect(refresh.call_deferred)
 	refresh()
 
@@ -49,7 +49,8 @@ func capture(id: String) -> void:
 
 
 func slot_text(id: String) -> String:
-	if user.rebinding.is_capturing() and user.rebinding.get_capture_id() == id:
+	var running := user.rebinding.get_current_capture()
+	if running != null and running.get_id() == id:
 		return "press a key… (Esc cancels)"
 	# A slot has no text of its own: find its binding among the action's keyboard prompts.
 	var slot := user.rebinding.get_slot(id)

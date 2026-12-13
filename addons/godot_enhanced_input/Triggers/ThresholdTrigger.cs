@@ -53,6 +53,9 @@ public partial class ThresholdTrigger : InputTrigger
     /// </summary>
     private bool TurnsOff(float magnitude) => magnitude < Threshold - Band * 0.5f || magnitude == 0f;
 
+    // Above all along: no rising crossing.
+    internal override void PrimeHeld(TriggerMemory memory, Vector4 value, float magnitude) => memory.Flag = TurnsOn(magnitude);
+
     /// <inheritdoc/>
     protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
     {

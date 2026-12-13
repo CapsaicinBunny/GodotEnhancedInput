@@ -26,6 +26,12 @@ public sealed class TriggerMemory
     /// <summary>A general-purpose flag.</summary>
     internal bool Flag;
 
+    /// <summary>
+    /// A one-shot that fired in this pause of input (<see cref="IdleTrigger"/>): kept when the binding is hidden or cut
+    /// off and its memory starts over (<see cref="ResetKeepingSpent"/>), so it does not fire again before new input.
+    /// </summary>
+    internal bool Spent;
+
     /// <summary>Whether the value was actuated last tick (kept up to date by <see cref="InputTrigger.Evaluate"/>).</summary>
     internal bool WasActuated;
 
@@ -47,7 +53,7 @@ public sealed class TriggerMemory
     /// modifier does with <see cref="ModifierMemory.GetCustom{T}"/>.
     /// </summary>
     /// <remarks>
-    /// A <see cref="Custom"/> of another type is replaced: one trigger owns its memory. A dropped or replaced state is
+    /// Custom state of another type is replaced: one trigger owns its memory. A dropped or replaced state is
     /// not disposed; hold nothing in it that needs releasing.
     /// </remarks>
     public T GetCustom<T>() where T : class, new() => CustomSlot.Get<T>(ref Custom);
@@ -70,6 +76,7 @@ public sealed class TriggerMemory
         Timer2 = other.Timer2;
         Count = other.Count;
         Flag = other.Flag;
+        Spent = other.Spent;
         WasActuated = other.WasActuated;
         LastPhase = other.LastPhase;
         PreviousValue = other.PreviousValue;
@@ -86,11 +93,21 @@ public sealed class TriggerMemory
         Timer2 = 0;
         Count = 0;
         Flag = false;
+        Spent = false;
         WasActuated = false;
         LastPhase = TriggerPhase.Idle;
         PreviousValue = Vector3.Zero;
         PreviousValue4 = Vector4.Zero;
         Custom = null;
+    }
+
+    // Starts over when the binding is hidden or its input cut off, all but Spent: hiding a binding is no input, so a
+    // one-shot that fired in the pause stays spent until input comes. Disabling the trigger resets it fully.
+    internal void ResetKeepingSpent()
+    {
+        bool spent = Spent;
+        Reset();
+        Spent = spent;
     }
 }
 
@@ -220,7 +237,7 @@ public readonly struct TriggerContext
     /// <exception cref="ArgumentNullException">No action.</exception>
     public bool IsInputDown(EnhancedInputAction action) => StepReads.InputDown(Player, action);
 
-    /// <summary>One of the user's settings (<see cref="InputUserControlSchemes.SetSetting"/>), or <paramref name="fallback"/>.</summary>
+    /// <summary>One of the user's settings (<see cref="InputUserSettings.SetValue"/>), or <paramref name="fallback"/>.</summary>
     public double GetSetting(string name, double fallback = 0) => StepReads.Setting(Player, name, fallback);
 
 }
@@ -326,7 +343,7 @@ public abstract partial class InputTrigger : Resource
     internal virtual void CollectInputs(System.Collections.Generic.List<InputSource> into, System.Collections.Generic.HashSet<InputSequence> visiting) { }
 
     /// <summary>
-    /// Evaluates this trigger for one tick. Keeps <see cref="TriggerMemory.WasActuated"/> and
+    /// Evaluates this trigger for one tick. Keeps the memory's record of whether the value was actuated and
     /// <see cref="TriggerMemory.LastPhase"/> up to date around <see cref="Update"/>.
     /// </summary>
     public TriggerPhase Evaluate(in TriggerContext context)
@@ -339,6 +356,13 @@ public abstract partial class InputTrigger : Resource
         return phase;
     }
 
+    /// <summary>
+    /// After <see cref="TriggerMemory.WasActuated"/> is primed for input held all along while the binding was hidden (its
+    /// memory reset): a trigger that keeps an edge of its own in its memory sets it as if the value had been there all
+    /// along, so it reports no fresh edge. <paramref name="value"/> and <paramref name="magnitude"/> are what it sees now.
+    /// </summary>
+    internal virtual void PrimeHeld(TriggerMemory memory, Vector4 value, float magnitude) { }
+
     /// <summary>The trigger's logic for one tick.</summary>
     /// <param name="context">Value, timing, user and memory.</param>
     /// <param name="actuated">Whether the value is actuated this tick.</param>
@@ -350,7 +374,7 @@ public abstract partial class InputTrigger : Resource
     /// are zero): override it in a trigger with a timer or a count to show. False (the default) for a trigger with
     /// nothing to show; it is then left out of <see cref="InputUser.GetTriggerProgress(EnhancedInputAction)"/>.
     /// The memory is a copy of the trigger's own, so writing to its fields changes nothing the evaluator keeps; its
-    /// <see cref="TriggerMemory.Custom"/> state is the trigger's own object, though, shared by reference: read it with
+    /// custom state (<see cref="TriggerMemory.GetCustom{T}"/>) is the trigger's own object, though, shared by reference: read it with
     /// <see cref="TriggerMemory.TryGetCustom{T}"/> and change nothing in it. Reading progress again from here (of
     /// any action) works and leaves the outer read alone; an exception reaches the caller of
     /// <see cref="InputUser.GetTriggerProgress(EnhancedInputAction)"/>.

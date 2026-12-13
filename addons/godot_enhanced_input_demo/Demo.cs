@@ -219,7 +219,7 @@ public partial class Demo : Node2D
         UpdateHelp();
     }
 
-    private void OnCaptureCanceled(string id) => RefreshMenu();
+    private void OnCaptureCanceled(string id, RebindCaptureCancelReason reason) => RefreshMenu();
 
     private void RefreshMenu()
     {

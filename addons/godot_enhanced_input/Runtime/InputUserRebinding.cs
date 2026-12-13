@@ -30,7 +30,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     {
         runtime.BindingsChanged += () => FeatureAccess.Signaled<InputUserRebinding>(state)?.EmitSignal(SignalName.BindingsChanged);
         runtime.RebindCaptured += (id, source) => FeatureAccess.Signaled<InputUserRebinding>(state)?.EmitSignal(SignalName.RebindCaptured, id, source);
-        runtime.RebindCaptureCanceled += id => FeatureAccess.Signaled<InputUserRebinding>(state)?.EmitSignal(SignalName.RebindCaptureCanceled, id);
+        runtime.RebindCaptureCanceled += (id, reason) => FeatureAccess.Signaled<InputUserRebinding>(state)?.EmitSignal(SignalName.RebindCaptureCanceled, id, (int)reason);
         runtime.RebindCompleted += result => { if (state.IsOpen) state.RebindCompleted?.Invoke(result); };
     }
 
@@ -38,13 +38,20 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     [Signal] public delegate void BindingsChangedEventHandler();
 
     /// <summary>
-    /// Raised when a capture turned a press into a slot's source: after the rebind was made (the slot reads it and an
-    /// open session already has it as a step) and before <see cref="RebindCompleted"/>.
+    /// Raised when a capture took a press for a slot: after the rebind was tried (the slot reads the press and an open
+    /// session already has it as a step, unless the conflict policy refused it) and before <see cref="RebindCompleted"/>,
+    /// whose result says whether it was applied. A refused press still ends the capture.
     /// </summary>
     [Signal] public delegate void RebindCapturedEventHandler(string rebindId, InputSource source);
 
-    /// <summary>Raised when a capture was canceled (a cancel key, a timeout, <see cref="ForceCancelCapture"/>).</summary>
-    [Signal] public delegate void RebindCaptureCanceledEventHandler(string rebindId);
+    /// <summary>
+    /// Raised when a capture ended without a press, with the reason: a cancel key or button, a timeout, its handle's
+    /// <see cref="RebindCapture.Cancel"/> or <see cref="ForceCancelCapture"/>, another capture replacing it, or the session
+    /// it ran in ending. The capture is already over (<see cref="CurrentCapture"/> is null, also when another capture replaces
+    /// it) and its handle's <see cref="RebindCapture.Status"/> reads how it ended; the handle's own
+    /// <see cref="RebindCapture.Canceled"/> follows. Not raised when the user closes (the handle's signal still is).
+    /// </summary>
+    [Signal] public delegate void RebindCaptureCanceledEventHandler(string rebindId, RebindCaptureCancelReason reason);
 
     /// <summary>Raised after every rebind, applied or not, with its result. Kept with the user; let go when it closes.</summary>
     public event Action<RebindResult> RebindCompleted
@@ -93,7 +100,12 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     [UserRead]
     public RebindSlot GetSlot(string id) => _a.Reading?.GetRebindSlot(id);
 
-    /// <summary>The bindings a source would conflict with in a slot (within its contexts, or every known context).</summary>
+    /// <summary>
+    /// The bindings a source would conflict with in a slot (within its contexts, or every known context): those whose
+    /// source is the same input, or that one press would fire together with it. A chord's main input is its last part:
+    /// S and Ctrl + S conflict (pressing Ctrl + S fires S too), Ctrl alone and Ctrl + S do not, nor do Ctrl + S and
+    /// Shift + S. <see cref="Rebind"/>, <see cref="RebindPart"/> and captures judge conflicts the same way.
+    /// </summary>
     [UserRead]
     public IReadOnlyList<RebindConflict> FindConflicts(string id, InputSource source, ConflictScope scope = ConflictScope.SameContext)
     {
@@ -114,7 +126,11 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
         return runtime.Rebind(id, source, policy, scope);
     }
 
-    /// <summary>Gives one part of a composite slot a source (an undefined policy or scope throws, as for <see cref="Rebind"/>).</summary>
+    /// <summary>
+    /// Gives one part of a composite slot a source (an undefined policy or scope throws, as for <see cref="Rebind"/>). The
+    /// policy applies to the new part's conflicts, not to those the slot's other parts already had; a swap gives the other
+    /// slot the part this one had.
+    /// </summary>
     [UserChange]
     public RebindResult RebindPart(string id, int part, InputSource source, RebindConflictPolicy policy = RebindConflictPolicy.Reject, ConflictScope scope = ConflictScope.SameContext)
     {
@@ -192,7 +208,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     /// <see cref="RebindCapture.Cancel"/> on the handle <see cref="BeginCapture"/> gave it, which never ends a newer one.
     /// </summary>
     [UserChange]
-    public void ForceCancelCapture() => _a.Changing().CancelCapture();
+    public void ForceCancelCapture() => _a.Changing().CancelCapture(RebindCaptureCancelReason.CanceledByCode);
 
     /// <summary>
     /// The capture running now (its slot, part, countdown and status), or null when none is: the same handle

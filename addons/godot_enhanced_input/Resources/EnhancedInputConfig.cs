@@ -9,7 +9,7 @@ namespace GodotEnhancedInput;
 /// (<see cref="InputControlScheme"/>s), default settings, haptic effects, touch layouts and prompt icons.
 /// <code>
 /// user.LoadConfiguration(gameInput);     // or EnhancedInput.Configuration for every user
-/// user.ActivateContext("vehicle");
+/// user.PushContext("vehicle");
 /// </code>
 /// Everything is found by stable id or by name, so files can be renamed and moved.
 /// </summary>
@@ -47,20 +47,34 @@ public partial class EnhancedInputConfig : EnhancedInputResource
     [Export] public InputControlScheme DefaultControlScheme { get; set; }
 
     // A configuration saved before 1.0.0-alpha.6 names these "Modes" and "DefaultMode": it loads into the new names.
+    // Its schemes may also have loaded through the old script file (InputMode.cs): they become plain control schemes,
+    // the same one for both names, so the configuration saves again under the new script.
     /// <inheritdoc/>
     public override bool _Set(StringName property, Variant value)
     {
         if (property == "Modes" && value.VariantType == Variant.Type.Array)
         {
-            ControlSchemes = new Array<InputControlScheme>(value.AsGodotArray<InputControlScheme>());
+            var schemes = new Array<InputControlScheme>();
+            foreach (var scheme in value.AsGodotArray<InputControlScheme>()) schemes.Add(FromOldScript(scheme));
+            ControlSchemes = schemes;
             return true;
         }
         if (property == "DefaultMode")
         {
-            DefaultControlScheme = value.As<InputControlScheme>();
+            DefaultControlScheme = FromOldScript(value.As<InputControlScheme>());
             return true;
         }
         return base._Set(property, value);
+    }
+
+    private System.Collections.Generic.Dictionary<InputMode, InputControlScheme> _fromOldScript;
+
+    private InputControlScheme FromOldScript(InputControlScheme scheme)
+    {
+        if (scheme is not InputMode old) return scheme;
+        _fromOldScript ??= new();
+        if (!_fromOldScript.TryGetValue(old, out var converted)) _fromOldScript[old] = converted = old.ToControlScheme();
+        return converted;
     }
 
     /// <summary>Setting values used when neither the user's profile nor the active control scheme sets them.</summary>
@@ -118,6 +132,7 @@ public partial class EnhancedInputConfig : EnhancedInputResource
     /// <summary>A control scheme by id or name, or null.</summary>
     public InputControlScheme FindControlScheme(string idOrName)
     {
+        if (string.IsNullOrEmpty(idOrName)) return null;   // as for actions and contexts: a blank name names nothing
         foreach (var mode in ControlSchemes) if (mode != null && (mode.Id == idOrName || mode.Name == idOrName)) return mode;
         return null;
     }
@@ -125,6 +140,7 @@ public partial class EnhancedInputConfig : EnhancedInputResource
     /// <summary>A haptic effect by resource name or file name, or null.</summary>
     public HapticEffect FindHapticEffect(string name)
     {
+        if (string.IsNullOrEmpty(name)) return null;
         foreach (var effect in HapticEffects)
         {
             if (effect == null) continue;
@@ -136,6 +152,7 @@ public partial class EnhancedInputConfig : EnhancedInputResource
     /// <summary>A touch layout by resource name or file name, or null.</summary>
     public TouchLayout FindTouchLayout(string name)
     {
+        if (string.IsNullOrEmpty(name)) return null;
         foreach (var layout in TouchLayouts)
         {
             if (layout == null) continue;

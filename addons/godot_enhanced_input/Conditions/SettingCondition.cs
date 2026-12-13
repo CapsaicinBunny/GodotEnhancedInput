@@ -1,4 +1,5 @@
 using Godot;
+using System.Globalization;
 
 namespace GodotEnhancedInput;
 
@@ -35,5 +36,5 @@ public partial class SettingCondition : InputCondition
     }
 
     /// <inheritdoc/>
-    public override string Describe() => string.IsNullOrEmpty(Setting) ? "(no setting)" : Comparison == ValueComparison.Above && Level == 1f ? $"{Setting} on" : $"{Setting} {Comparison} {Level:0.###}";
+    public override string Describe() => string.IsNullOrEmpty(Setting) ? "(no setting)" : Comparison == ValueComparison.Above && Level == 1f ? $"{Setting} on" : string.Create(CultureInfo.InvariantCulture, $"{Setting} {Comparison} {Level:0.###}");
 }

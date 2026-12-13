@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using System.Globalization;
 
 namespace GodotEnhancedInput;
 
@@ -731,21 +732,21 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     /// <inheritdoc/>
     public override string ToString() => Kind switch
     {
-        ActionValueKind.Digital => $"{AsBool()} ({Raw.X:0.###})",
-        ActionValueKind.Axis1D => $"{Raw.X:0.###}",
-        ActionValueKind.Axis2D => $"({Raw.X:0.###}, {Raw.Y:0.###})",
-        ActionValueKind.Axis3D => $"({Raw.X:0.###}, {Raw.Y:0.###}, {Raw.Z:0.###})",
-        ActionValueKind.Euler => $"euler ({Mathf.RadToDeg(Raw.X):0.#}°, {Mathf.RadToDeg(Raw.Y):0.#}°, {Mathf.RadToDeg(Raw.Z):0.#}°)",
-        ActionValueKind.Quaternion => $"quat ({AsQuaternion().X:0.###}, {AsQuaternion().Y:0.###}, {AsQuaternion().Z:0.###}, {AsQuaternion().W:0.###})",
-        ActionValueKind.Integer => $"{AsInt()}",
-        ActionValueKind.Enum => IsPresent ? $"option {AsOptionIndex()}{(Has(ActionValueFlags.Latched) ? " (latched)" : "")}" : "no option",
+        ActionValueKind.Digital => string.Create(CultureInfo.InvariantCulture, $"{AsBool()} ({Raw.X:0.###})"),
+        ActionValueKind.Axis1D => string.Create(CultureInfo.InvariantCulture, $"{Raw.X:0.###}"),
+        ActionValueKind.Axis2D => string.Create(CultureInfo.InvariantCulture, $"({Raw.X:0.###}, {Raw.Y:0.###})"),
+        ActionValueKind.Axis3D => string.Create(CultureInfo.InvariantCulture, $"({Raw.X:0.###}, {Raw.Y:0.###}, {Raw.Z:0.###})"),
+        ActionValueKind.Euler => string.Create(CultureInfo.InvariantCulture, $"euler ({Mathf.RadToDeg(Raw.X):0.#}°, {Mathf.RadToDeg(Raw.Y):0.#}°, {Mathf.RadToDeg(Raw.Z):0.#}°)"),
+        ActionValueKind.Quaternion => string.Create(CultureInfo.InvariantCulture, $"quat ({AsQuaternion().X:0.###}, {AsQuaternion().Y:0.###}, {AsQuaternion().Z:0.###}, {AsQuaternion().W:0.###})"),
+        ActionValueKind.Integer => string.Create(CultureInfo.InvariantCulture, $"{AsInt()}"),
+        ActionValueKind.Enum => IsPresent ? string.Create(CultureInfo.InvariantCulture, $"option {AsOptionIndex()}{(Has(ActionValueFlags.Latched) ? " (latched)" : "")}") : "no option",
         ActionValueKind.Pose3D => IsPresent ? AsPose().ToString() : "no pose",
         ActionValueKind.Pose2D => IsPresent ? AsPose2D().ToString() : "no pose",
         ActionValueKind.Ray3D => IsPresent ? AsRay().ToString() : "no ray",
         ActionValueKind.TouchContact => IsPresent ? AsTouch().ToString() : "no contact",
         ActionValueKind.PenSample => IsPresent ? AsPen().ToString() : "no pen",
         ActionValueKind.Skeleton => AsSkeleton()?.ToString() ?? "no skeleton",
-        ActionValueKind.Custom => IsPresent ? $"custom {(Payload as ICustomInputPayload)?.TypeId ?? Payload?.GetType().Name ?? "-"} ({Raw.X:0.###}, {Raw.Y:0.###}, {Raw.Z:0.###}, {Raw.W:0.###})" : "no reading",
-        _ => $"({Raw.X:0.###}, {Raw.Y:0.###}, {Raw.Z:0.###}, {Raw.W:0.###})",
+        ActionValueKind.Custom => IsPresent ? string.Create(CultureInfo.InvariantCulture, $"custom {(Payload as ICustomInputPayload)?.TypeId ?? Payload?.GetType().Name ?? "-"} ({Raw.X:0.###}, {Raw.Y:0.###}, {Raw.Z:0.###}, {Raw.W:0.###})") : "no reading",
+        _ => string.Create(CultureInfo.InvariantCulture, $"({Raw.X:0.###}, {Raw.Y:0.###}, {Raw.Z:0.###}, {Raw.W:0.###})"),
     };
 }
