@@ -84,11 +84,11 @@ public class ProfileTests
         var slot = rig.User.Rebinding.GetSlot("jump_key");
         slot.IsOverridden.Should().BeTrue();
         slot.CurrentSource.Key = Key.H;
-        var effective = rig.User.Rebinding.GetEffectiveSource(context.Bindings[0], context);
+        var effective = rig.User.Layouts.Resolve(context, context.Bindings[0]).Source;
         effective.Key.Should().Be(Key.G, "a slot's source is a copy");
         effective.Key = Key.H;
         rig.User.Rebinding.GetSlot("jump_key").CurrentSource.Key.Should().Be(Key.G, "so is the effective source");
-        rig.User.Rebinding.GetEffectiveSource(context.Bindings[0], context).Should().NotBeSameAs(effective);
+        rig.User.Layouts.Resolve(context, context.Bindings[0]).Source.Should().NotBeSameAs(effective);
     }
 
     [Fact]

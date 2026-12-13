@@ -2273,34 +2273,22 @@ sealed class GodotEnhancedInput.InputUserLayouts : Godot.RefCounted
   public .ctor()
   public Godot.Collections.Array<GodotEnhancedInput.ActionBinding> get_bindings(Godot.Variant context)
   public Godot.Collections.Array<GodotEnhancedInput.InputBindingLayout> get_available()
-  public Godot.Collections.Array<GodotEnhancedInput.InputTrigger> GetEffectiveTriggers(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context)
-  public Godot.Collections.Array<GodotEnhancedInput.InputTrigger> get_effective_triggers(GodotEnhancedInput.ActionBinding binding, Godot.Variant context)
-  public Godot.Collections.Dictionary get_effective_action_settings(Godot.Variant action)
-  public Godot.Collections.Dictionary resolve_binding(GodotEnhancedInput.ActionBinding binding, Godot.Variant context)
-  public Godot.Collections.Dictionary resolve_effective_binding(GodotEnhancedInput.ActionBinding binding, Godot.Variant context)
-  public Godot.Texture2D GetEffectivePromptGlyph(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context)
-  public Godot.Texture2D get_effective_prompt_glyph(GodotEnhancedInput.ActionBinding binding, Godot.Variant context)
-  public GodotEnhancedInput.ControllerTypes GetEffectiveControllers(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context)
+  public Godot.Collections.Dictionary resolve(Godot.Variant context, GodotEnhancedInput.ActionBinding binding)
+  public Godot.Collections.Dictionary resolve_action(Godot.Variant action)
   public GodotEnhancedInput.InputBindingLayout Layout { get; }
   public GodotEnhancedInput.InputBindingLayout get_layout()
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
-  public GodotEnhancedInput.ResolvedAction GetEffectiveActionSettings(GodotEnhancedInput.EnhancedInputAction action)
-  public GodotEnhancedInput.ResolvedBinding ResolveBinding(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context)
-  public GodotEnhancedInput.ResolvedBinding ResolveEffectiveBinding(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context)
+  public GodotEnhancedInput.ResolvedAction ResolveAction(GodotEnhancedInput.EnhancedInputAction action)
+  public GodotEnhancedInput.ResolvedBinding Resolve(GodotEnhancedInput.EnhancedInputMappingContext context, GodotEnhancedInput.ActionBinding binding)
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.ActionBinding> GetBindings(GodotEnhancedInput.EnhancedInputMappingContext context)
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputBindingLayout> Available { get; }
   public bool TrySet(string idOrName)
   public bool set_layout(Godot.Variant layout)
   public bool use_base()
   public event GodotEnhancedInput.InputUserLayouts.LayoutChangedEventHandler LayoutChanged
-  public long get_effective_controllers(GodotEnhancedInput.ActionBinding binding, Godot.Variant context)
-  public string GetEffectiveRebindId(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context)
   public string Id { get; }
-  public string get_effective_rebind_id(GodotEnhancedInput.ActionBinding binding, Godot.Variant context)
   public string get_id()
-  public string[] GetEffectiveGroups(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context)
-  public string[] get_effective_groups(GodotEnhancedInput.ActionBinding binding, Godot.Variant context)
   public void Set(GodotEnhancedInput.InputBindingLayout layout)
   public void Set(string idOrName)
   public void UseBase()
@@ -2374,14 +2362,12 @@ sealed class GodotEnhancedInput.InputUserOwnership : Godot.RefCounted
 sealed class GodotEnhancedInput.InputUserProfiles : Godot.RefCounted
   public .ctor()
   public Godot.Error Delete(string name)
-  public Godot.Error Export(string path)
   public Godot.Error Save(string path = null)
   public Godot.Error SaveAs(string name)
   public GodotEnhancedInput.InputProfile Current { get; set; }
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
   public GodotEnhancedInput.ProfileLoadStatus ApplyPreset(string nameOrPath, bool replace = false)
-  public GodotEnhancedInput.ProfileLoadStatus ImportPreset(string path, bool replace = false)
   public GodotEnhancedInput.ProfileLoadStatus LastLoadStatus { get; }
   public GodotEnhancedInput.ProfileLoadStatus Load(string path = null)
   public GodotEnhancedInput.ProfileLoadStatus LoadNamed(string name)
@@ -2392,9 +2378,7 @@ sealed class GodotEnhancedInput.InputUserProfiles : Godot.RefCounted
   public bool is_id_persistent()
   public int apply_preset(string name_or_path, bool replace)
   public int delete(string name)
-  public int export(string path)
   public int get_last_load_status()
-  public int import_preset(string path, bool replace)
   public int load(string path)
   public int load_named(string name)
   public int save(string path)
@@ -2466,12 +2450,12 @@ sealed class GodotEnhancedInput.InputUserRebinding : Godot.RefCounted
   public GodotEnhancedInput.InputRebindSession Session { get; }
   public GodotEnhancedInput.InputRebindSession begin_session(Godot.Node close_with)
   public GodotEnhancedInput.InputRebindSession get_session()
-  public GodotEnhancedInput.InputSource GetEffectiveSource(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context)
-  public GodotEnhancedInput.InputSource get_effective_source(GodotEnhancedInput.ActionBinding binding, Godot.Variant context)
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
   public GodotEnhancedInput.RebindCapture BeginCapture(string id, GodotEnhancedInput.CaptureOptions options = null, int part = -1)
+  public GodotEnhancedInput.RebindCapture CurrentCapture { get; }
   public GodotEnhancedInput.RebindCapture begin_capture(string id, Godot.Variant options, int part)
+  public GodotEnhancedInput.RebindCapture get_current_capture()
   public GodotEnhancedInput.RebindResult Clear(string id)
   public GodotEnhancedInput.RebindResult Rebind(string id, GodotEnhancedInput.InputSource source, GodotEnhancedInput.RebindConflictPolicy policy = 1, GodotEnhancedInput.ConflictScope scope = 0)
   public GodotEnhancedInput.RebindResult RebindPart(string id, int part, GodotEnhancedInput.InputSource source, GodotEnhancedInput.RebindConflictPolicy policy = 1, GodotEnhancedInput.ConflictScope scope = 0)
@@ -2479,12 +2463,8 @@ sealed class GodotEnhancedInput.InputUserRebinding : Godot.RefCounted
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.EnhancedInputMappingContext> GetKnownContexts()
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.RebindConflict> FindConflicts(string id, GodotEnhancedInput.InputSource source, GodotEnhancedInput.ConflictScope scope = 0)
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.RebindSlot> GetSlots()
-  public bool IsCapturing { get; }
-  public bool LastCaptureTimedOut { get; }
   public bool Reset(string id)
   public bool force_cancel_capture()
-  public bool get_last_capture_timed_out()
-  public bool is_capturing()
   public bool register_context(Godot.Variant context)
   public bool reset(string id)
   public bool reset_all()
@@ -2493,10 +2473,6 @@ sealed class GodotEnhancedInput.InputUserRebinding : Godot.RefCounted
   public event GodotEnhancedInput.InputUserRebinding.RebindCaptureCanceledEventHandler RebindCaptureCanceled
   public event GodotEnhancedInput.InputUserRebinding.RebindCapturedEventHandler RebindCaptured
   public event System.Action<GodotEnhancedInput.RebindResult> RebindCompleted
-  public int CapturePart { get; }
-  public int get_capture_part()
-  public string CaptureId { get; }
-  public string get_capture_id()
   public void ForceCancelCapture()
   public void RegisterContext(GodotEnhancedInput.EnhancedInputMappingContext context)
   public void ResetAll()
@@ -3008,6 +2984,7 @@ readonly struct GodotEnhancedInput.ResolvedBinding
   public GodotEnhancedInput.BindingOverrideFields Overridden { get; init; }
   public GodotEnhancedInput.ControllerTypes Controllers { get; init; }
   public GodotEnhancedInput.InputBindingLayout AddedBy { get; init; }
+  public GodotEnhancedInput.InputSource LayoutSource { get; }
   public GodotEnhancedInput.InputSource Source { get; init; }
   public bool Enabled { get; init; }
   public bool IsChanged { get; }

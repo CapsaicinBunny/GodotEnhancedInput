@@ -126,9 +126,10 @@ to the player, switches back to it once the configuration has that layout.
 Switching compiles the bindings once, before the next tick. A binding whose input, modifiers and triggers
 are the same in both layouts keeps its state (a hold under way goes on); one that changed starts afresh and
 ends as `InputEndReason.LayoutChanged`. Prompts, rebind slots, conflicts and modes all follow the layout:
-`user.Layouts.GetBindings(context)`, `ResolveBinding`, `GetEffectiveRebindId`, `GetEffectiveGroups`,
-`GetEffectiveControllers` and `GetEffectiveActionSettings` give what the player's layout makes of them, before the
-player's own rebinds; `ResolveEffectiveBinding` applies the rebind too (`IsRebound`, the profile's source as a copy).
+`user.Layouts.GetBindings(context)` lists a context's bindings as the player's layout has them,
+`user.Layouts.Resolve(context, binding)` gives one binding as the player reads it (every field the layout sets, then
+the player's own rebind: `IsRebound`, the profile's source as a copy, and `LayoutSource`, what a reset goes back to),
+and `user.Layouts.ResolveAction(action)` an action's settings under the layout.
 
 What a binding reads, in order: the player's own rebind, then the nearest layout that overrides it, then
 the binding.

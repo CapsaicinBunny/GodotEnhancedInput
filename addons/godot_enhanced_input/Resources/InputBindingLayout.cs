@@ -15,8 +15,16 @@ public readonly struct ResolvedBinding
     /// <summary>The binding.</summary>
     public ActionBinding Binding { get; init; }
 
-    /// <summary>What it reads.</summary>
+    /// <summary>What it reads (for a rebound binding, the profile's override).</summary>
     public InputSource Source { get; init; }
+
+    /// <summary>
+    /// What the layout (or the base binding) gives it to read, before the profile: the source a reset goes back to. The
+    /// same as <see cref="Source"/> unless the binding is rebound.
+    /// </summary>
+    public InputSource LayoutSource => IsRebound ? AuthoredSource : Source;
+
+    internal InputSource AuthoredSource { get; init; }
 
     /// <summary>Its modifier chain.</summary>
     public Array<InputModifier> Modifiers { get; init; }
@@ -54,8 +62,8 @@ public readonly struct ResolvedBinding
     /// <summary>
     /// Whether the user's profile rebinds it: <see cref="Source"/> is then the profile's override (a copy; null for a
     /// cleared slot) and <see cref="PromptGlyph"/> null (a rebound input shows its own glyph). Only a fully resolved
-    /// binding (<see cref="InputUserLayouts.ResolveEffectiveBinding"/>) can be rebound; a layout's resolution
-    /// (<see cref="InputUserLayouts.ResolveBinding"/>) comes before the profile and never is.
+    /// binding (<see cref="InputUserLayouts.Resolve"/>) can be rebound; a layout's own resolution
+    /// (<see cref="InputBindingLayout.Resolve(EnhancedInputMappingContext, ActionBinding)"/>) comes before the profile and never is.
     /// </summary>
     public bool IsRebound { get; init; }
 

@@ -65,24 +65,14 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
     public void UseBase() => _a.Changing().ResetLayout();
 
     /// <summary>
-    /// The binding as the user's layout authors it, before the user's profile: every field from the layout, its parents
-    /// or the base binding (§2.7); the base binding's own once closed. A rebind is not applied (the source is the one a
-    /// reset goes back to): <see cref="ResolveEffectiveBinding"/> gives the binding as the user reads it.
+    /// A binding as the user reads it in <paramref name="context"/>: every field from the user's layout, its parents or the
+    /// base binding (§2.7), then the user's profile. A rebound binding has <see cref="ResolvedBinding.IsRebound"/>, the
+    /// profile's override as its <see cref="ResolvedBinding.Source"/> (a copy: change the profile through
+    /// <see cref="InputUserRebinding"/>), the layout's own source as <see cref="ResolvedBinding.LayoutSource"/> (what a
+    /// reset goes back to) and no prompt glyph. The base binding's own once closed.
     /// </summary>
     [UserRead]
-    public ResolvedBinding ResolveBinding(ActionBinding binding, EnhancedInputMappingContext context)
-    {
-        var runtime = Effective(binding, context);
-        return runtime != null ? runtime.ResolveBinding(binding, context) : InputBindingLayout.Resolve(null, context, binding);
-    }
-
-    /// <summary>
-    /// The binding fully resolved, as the user reads it: <see cref="ResolveBinding"/>, then the user's profile. A rebound
-    /// binding has <see cref="ResolvedBinding.IsRebound"/>, the profile's override as its source (a copy: change the
-    /// profile through <see cref="InputUserRebinding"/>) and no prompt glyph. The base binding's own once closed.
-    /// </summary>
-    [UserRead]
-    public ResolvedBinding ResolveEffectiveBinding(ActionBinding binding, EnhancedInputMappingContext context)
+    public ResolvedBinding Resolve(EnhancedInputMappingContext context, ActionBinding binding)
     {
         var runtime = Effective(binding, context);
         return runtime != null ? runtime.ResolveEffectiveBinding(binding, context) : InputBindingLayout.Resolve(null, context, binding);
@@ -100,40 +90,9 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
         return bindings;
     }
 
-    /// <summary>The binding's triggers as the user's layout has them in <paramref name="context"/> (a copy).</summary>
+    /// <summary>An action's settings as the user's layout has them (modifiers, triggers, events, accumulation); the action's own once closed.</summary>
     [UserRead]
-    public Godot.Collections.Array<InputTrigger> GetEffectiveTriggers(ActionBinding binding, EnhancedInputMappingContext context)
-        => new(Effective(binding, context)?.GetEffectiveTriggers(binding, context) ?? binding.Triggers);
-
-    /// <summary>The binding's own prompt glyph as the user's layout has it in <paramref name="context"/>, or null.</summary>
-    [UserRead]
-    public Texture2D GetEffectivePromptGlyph(ActionBinding binding, EnhancedInputMappingContext context)
-    {
-        var runtime = Effective(binding, context);
-        return runtime != null ? runtime.GetEffectivePromptGlyph(binding, context) : binding.PromptGlyph;
-    }
-
-    /// <summary>The binding's rebind id as the user's layout has it in <paramref name="context"/>.</summary>
-    [UserRead]
-    public string GetEffectiveRebindId(ActionBinding binding, EnhancedInputMappingContext context)
-        => Effective(binding, context)?.GetEffectiveRebindId(binding, context) ?? binding.RebindId;
-
-    /// <summary>The binding's groups as the user's layout has them in <paramref name="context"/> (a copy).</summary>
-    [UserRead]
-    public string[] GetEffectiveGroups(ActionBinding binding, EnhancedInputMappingContext context)
-        => (string[])(Effective(binding, context)?.GetEffectiveGroups(binding, context) ?? binding.Groups ?? Array.Empty<string>()).Clone();
-
-    /// <summary>The controllers the binding is limited to as the user's layout has it in <paramref name="context"/>.</summary>
-    [UserRead]
-    public ControllerTypes GetEffectiveControllers(ActionBinding binding, EnhancedInputMappingContext context)
-    {
-        var runtime = Effective(binding, context);
-        return runtime != null ? runtime.GetEffectiveControllers(binding, context) : binding.Controllers;
-    }
-
-    /// <summary>An action's settings as the user's layout has them (the action's own once closed).</summary>
-    [UserRead]
-    public ResolvedAction GetEffectiveActionSettings(EnhancedInputAction action)
+    public ResolvedAction ResolveAction(EnhancedInputAction action)
     {
         ArgumentNullException.ThrowIfNull(action);
         var runtime = _a.Reading;
@@ -198,21 +157,22 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
     [UserChange]
     public bool use_base() => _a.Change("use_base", UseBase);
 
-    /// <summary>GDScript: the binding as the layout authors it in a context, before the profile, as a Dictionary (binding, source, modifiers, triggers, enabled, prompt_glyph, groups, controllers, rebind_id, rebound).</summary>
+    /// <summary>
+    /// GDScript: a binding as the user reads it in a context (the layout, then the profile), as a Dictionary: binding,
+    /// source, layout_source, modifiers, triggers, enabled, prompt_glyph, groups, controllers, rebind_id, is_rebindable,
+    /// is_rebound, overridden, inherited, added_by, is_changed.
+    /// </summary>
     [UserRead]
-    public Godot.Collections.Dictionary resolve_binding(ActionBinding binding, Variant context)
-        => _a.Binding(binding, context, "resolve_binding", out var c) ? BindingData(ResolveBinding(binding, c)) : null;
-
-    /// <summary>GDScript: the binding fully resolved in a context (the layout, then the profile), as <see cref="resolve_binding"/>'s Dictionary.</summary>
-    [UserRead]
-    public Godot.Collections.Dictionary resolve_effective_binding(ActionBinding binding, Variant context)
-        => _a.Binding(binding, context, "resolve_effective_binding", out var c) ? BindingData(ResolveEffectiveBinding(binding, c)) : null;
+    public Godot.Collections.Dictionary resolve(Variant context, ActionBinding binding)
+        => _a.Binding(binding, context, "resolve", out var c) ? BindingData(Resolve(c, binding)) : null;
 
     private static Godot.Collections.Dictionary BindingData(ResolvedBinding r) => new()
     {
-        ["binding"] = r.Binding, ["source"] = r.Source, ["modifiers"] = r.Modifiers, ["triggers"] = r.Triggers, ["enabled"] = r.Enabled,
-        ["prompt_glyph"] = r.PromptGlyph, ["groups"] = r.Groups ?? Array.Empty<string>(), ["controllers"] = (long)r.Controllers,
-        ["rebind_id"] = r.RebindId ?? string.Empty, ["rebound"] = r.IsRebound,
+        ["binding"] = r.Binding, ["source"] = r.Source, ["layout_source"] = r.LayoutSource, ["modifiers"] = r.Modifiers, ["triggers"] = r.Triggers,
+        ["enabled"] = r.Enabled, ["prompt_glyph"] = r.PromptGlyph, ["groups"] = r.Groups ?? Array.Empty<string>(),
+        ["controllers"] = (long)r.Controllers, ["rebind_id"] = r.RebindId ?? string.Empty, ["is_rebindable"] = r.IsRebindable,
+        ["is_rebound"] = r.IsRebound, ["overridden"] = (long)r.Overridden, ["inherited"] = (long)r.Inherited,
+        ["added_by"] = r.AddedBy, ["is_changed"] = r.IsChanged,
     };
 
     /// <summary>GDScript: a context's bindings as the layout has them.</summary>
@@ -220,40 +180,17 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
     public Godot.Collections.Array<ActionBinding> get_bindings(Variant context)
         => _a.Context(context, "get_bindings") is { } c ? new(GetBindings(c)) : new();
 
-    /// <summary>GDScript: the binding's triggers in a context (a copy).</summary>
+    /// <summary>GDScript: an action's settings as the layout has them, as a Dictionary (action, modifiers, triggers, events, accumulation, overridden, inherited, is_changed).</summary>
     [UserRead]
-    public Godot.Collections.Array<InputTrigger> get_effective_triggers(ActionBinding binding, Variant context)
-        => _a.Binding(binding, context, "get_effective_triggers", out var c) ? GetEffectiveTriggers(binding, c) : new();
-
-    /// <summary>GDScript: the binding's own prompt glyph in a context, or null.</summary>
-    [UserRead]
-    public Texture2D get_effective_prompt_glyph(ActionBinding binding, Variant context)
-        => _a.Binding(binding, context, "get_effective_prompt_glyph", out var c) ? GetEffectivePromptGlyph(binding, c) : null;
-
-    /// <summary>GDScript: the binding's rebind id in a context.</summary>
-    [UserRead]
-    public string get_effective_rebind_id(ActionBinding binding, Variant context)
-        => _a.Binding(binding, context, "get_effective_rebind_id", out var c) ? GetEffectiveRebindId(binding, c) ?? string.Empty : string.Empty;
-
-    /// <summary>GDScript: the binding's groups in a context.</summary>
-    [UserRead]
-    public string[] get_effective_groups(ActionBinding binding, Variant context)
-        => _a.Binding(binding, context, "get_effective_groups", out var c) ? GetEffectiveGroups(binding, c) : Array.Empty<string>();
-
-    /// <summary>GDScript: the controllers the binding is limited to in a context (<see cref="ControllerTypes"/> flags).</summary>
-    [UserRead]
-    public long get_effective_controllers(ActionBinding binding, Variant context)
-        => _a.Binding(binding, context, "get_effective_controllers", out var c) ? (long)GetEffectiveControllers(binding, c) : 0;
-
-    /// <summary>GDScript: an action's settings as the layout has them, as a Dictionary (modifiers, triggers, accumulation).</summary>
-    [UserRead]
-    public Godot.Collections.Dictionary get_effective_action_settings(Variant action)
+    public Godot.Collections.Dictionary resolve_action(Variant action)
     {
-        if (_a.Action(action, "get_effective_action_settings") is not { } a) return null;
-        var r = GetEffectiveActionSettings(a);
+        if (_a.Action(action, "resolve_action") is not { } a) return null;
+        var r = ResolveAction(a);
         return new Godot.Collections.Dictionary
         {
-            ["modifiers"] = r.Modifiers ?? a.Modifiers, ["triggers"] = r.Triggers ?? a.Triggers, ["accumulation"] = (int)r.Accumulation,
+            ["action"] = a, ["modifiers"] = r.Modifiers ?? a.Modifiers, ["triggers"] = r.Triggers ?? a.Triggers,
+            ["events"] = r.Events ?? a.Events, ["accumulation"] = (int)r.Accumulation, ["overridden"] = (long)r.Overridden,
+            ["inherited"] = (long)r.Inherited, ["is_changed"] = r.IsChanged,
         };
     }
 }

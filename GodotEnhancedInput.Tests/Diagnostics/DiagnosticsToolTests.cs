@@ -416,8 +416,8 @@ public class DiagnosticsToolTests
         // The layout view (as used by the editor) shows the authored input before user overrides.
         Assert.Equal(Key.J, layout.Resolve(foot, binding).Source.Key);
         Assert.Equal(Key.V, layout.Resolve(vehicle, binding).Source.Key);
-        Assert.Equal(Key.K, rig.User.Rebinding.GetEffectiveSource(binding, foot).Key);
-        Assert.Equal(Key.V, rig.User.Rebinding.GetEffectiveSource(binding, vehicle).Key);
+        Assert.Equal(Key.K, rig.User.Layouts.Resolve(foot, binding).Source.Key);
+        Assert.Equal(Key.V, rig.User.Layouts.Resolve(vehicle, binding).Source.Key);
         var prompts = rig.User.Prompts.List(action, InputDeviceKind.KeyboardMouse);
         Assert.Contains(prompts, prompt => prompt.Source.Key == Key.K);
         Assert.Contains(prompts, prompt => prompt.Source.Key == Key.V);
