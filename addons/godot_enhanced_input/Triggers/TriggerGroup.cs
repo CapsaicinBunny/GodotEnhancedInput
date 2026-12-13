@@ -16,7 +16,7 @@ public enum TriggerGroupMode
 }
 
 /// <summary>
-/// A set of triggers inside a set: its triggers combine as a binding's do (see <see cref="TriggerSet"/>: a triggered
+/// A set of triggers inside a set: its triggers combine as a binding's do (a triggered
 /// blocker makes it idle, every implicit trigger must be triggered), except that with <see cref="TriggerGroupMode.All"/>
 /// the explicit side needs every explicit trigger, not one. A binding's own set fires on any of its explicit triggers,
 /// so a Hold and a Direction there fire on either; in an All group they need both. The group's result then counts in
