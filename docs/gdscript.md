@@ -103,7 +103,8 @@ scopes and subscriptions end when it closes.
 **Named values.** Methods that take or return an enum use its number. The `GEI` class
 (`addons/godot_enhanced_input/Scripting/gei.gd`) names every one of them, written from the C# enums so they never
 drift: pass `GEI.ConflictPolicy.SWAP` to `rebind`, compare `get_phase(action)` with `GEI.TriggerPhase.TRIGGERED`, read
-`GEI.ActionValueKind.AXIS_2D`. Flags enums (`GEI.ActionEvents`) combine with `|`.
+`GEI.ActionValueKind.AXIS_2D`, test a pose's `"tracking"` with `GEI.TrackingFlags.POSITION`. Flags enums (`GEI.ActionEvents`)
+combine with `|`. That covers the numbers in dictionaries too (`flags`, `input_edges`, `controllers`, `overridden`).
 
 ```gdscript
 user.rebinding.rebind("jump_key", "key:j", GEI.ConflictPolicy.SWAP, GEI.ConflictScope.SAME_CONTEXT)
