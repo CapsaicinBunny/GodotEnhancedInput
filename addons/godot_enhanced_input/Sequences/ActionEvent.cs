@@ -65,7 +65,7 @@ internal static class EventEffects
 /// <summary>
 /// An event of an action, shared by all its bindings: it runs at a moment of the action (started, triggered, completed,
 /// canceled), of one of its macros (a step done, performed to the end, broken), or when a macro step raises it by name.
-/// It raises a named event the game listens to (<see cref="InputPlayer.SequenceEventRaised"/>, with why and where), fires
+/// It raises a named event the game listens to (<see cref="InputUser.SequenceEventRaised"/>, with why and where), fires
 /// another action, plays a haptic effect, or sets a variable (a player setting).
 /// </summary>
 [Tool]

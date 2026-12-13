@@ -101,7 +101,7 @@ public sealed class LayoutIssue
 /// <summary>
 /// An alternate binding layout ("Southpaw", "Bumper jumper", an accessibility layout): sparse overrides of the
 /// configuration's bindings, and bindings of its own, that a player switches to with
-/// <see cref="InputPlayer.SetLayout(string)"/>. Actions and contexts are shared by every layout; a layout changes
+/// <see cref="InputUserLayouts.Set(string)"/>. Actions and contexts are shared by every layout; a layout changes
 /// bindings — what they read, their modifiers and triggers (sequences included), whether they are used, their
 /// glyph, input modes, controllers and rebind slot — and the actions' own settings (their modifiers, triggers,
 /// events and how their bindings add up, <see cref="Actions"/>), never what an action is or what gameplay code
@@ -122,7 +122,7 @@ public partial class InputBindingLayout : Resource
     /// <summary>The longest chain of parents followed (a cycle stops there).</summary>
     public const int MaxDepth = 32;
 
-    /// <summary>Stable identifier ("southpaw"): what <see cref="InputPlayer.SetLayout(string)"/> and saved settings use.</summary>
+    /// <summary>Stable identifier ("southpaw"): what <see cref="InputUserLayouts.Set(string)"/> and saved settings use.</summary>
     [Export] public string Id { get; set; } = string.Empty;
 
     /// <summary>The name shown in menus (falls back to <see cref="Id"/>).</summary>

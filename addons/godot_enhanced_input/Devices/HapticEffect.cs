@@ -17,7 +17,7 @@ public enum HapticBlend
 /// <summary>
 /// A vibration pattern: motor strengths, a length, an attack and release, an optional intensity
 /// <see cref="Envelope"/>, repeats, a frequency for XR controllers, trigger motors for outputs that
-/// drive them, and a buzz on phones. Play it with <see cref="InputPlayer.PlayHaptic"/>; several
+/// drive them, and a buzz on phones. Play it with <see cref="InputUserHaptics.Play"/>; several
 /// effects playing at once mix (the strongest wins per motor), scaled by the player's vibration
 /// strength setting. Ready-made patterns: <see cref="Tap"/>, <see cref="Click"/>, <see cref="Bump"/>,
 /// <see cref="Thud"/>, <see cref="Heartbeat"/>, <see cref="Explosion"/>, <see cref="Engine"/>,

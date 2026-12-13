@@ -5,7 +5,7 @@ namespace GodotEnhancedInput;
 /// <summary>What an <see cref="EventNode"/> does when the sequence reaches it.</summary>
 public enum SequenceEventKind
 {
-    /// <summary>Raises a named event the game listens to (<see cref="InputPlayer.SequenceEventRaised"/>, the <c>SequenceEvent</c> signal).</summary>
+    /// <summary>Raises a named event the game listens to (<see cref="InputUser.SequenceEventRaised"/>, the <c>SequenceEvent</c> signal).</summary>
     Event,
     /// <summary>Fires another action (as if pressed for one step; it is seen on the next frame).</summary>
     FireAction,

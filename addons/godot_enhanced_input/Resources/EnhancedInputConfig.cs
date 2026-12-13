@@ -77,7 +77,7 @@ public partial class EnhancedInputConfig : EnhancedInputResource
 
     /// <summary>
     /// Alternate binding layouts ("Southpaw", "Bumper jumper"…): sparse overrides of the contexts' bindings that a
-    /// player switches to with <see cref="InputPlayer.SetLayout(string)"/>. The bindings themselves are the default
+    /// player switches to with <see cref="InputUserLayouts.Set(string)"/>. The bindings themselves are the default
     /// layout. See <see cref="InputBindingLayout"/>.
     /// </summary>
     [Export] public Array<InputBindingLayout> Layouts { get; set; } = new();
