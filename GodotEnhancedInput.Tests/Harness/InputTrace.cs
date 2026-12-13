@@ -50,6 +50,21 @@ public enum TraceOpKind
     OnEvent,
     /// <summary>The host ticks every user: the clock reaches <see cref="TraceOp.At"/> and <see cref="TraceOp.Delta"/> passes.</summary>
     Tick,
+
+    // World traces only (WorldRunner; TraceRunner ignores them).
+
+    /// <summary>A synthetic backend device's control (<see cref="TraceOp.Text"/>: device id, <see cref="TraceOp.Name"/>: control) is written, stamped with <see cref="TraceOp.At"/>.</summary>
+    BackendControl,
+    /// <summary>Joypad <see cref="TraceOp.Device"/> connects again (<see cref="TraceOp.Text"/>: its serial; empty: the original one).</summary>
+    Connect,
+    /// <summary>Sets a context's priority for the user.</summary>
+    SetContextPriority,
+    /// <summary>The user rumbles a device (<see cref="TraceOp.Text"/>: device id; X weak, Y strong, Z seconds).</summary>
+    Rumble,
+    /// <summary>Turns an action on or off for the user (<see cref="TraceOp.Pressed"/>: enabled).</summary>
+    SetActionEnabled,
+    /// <summary>Closes the user.</summary>
+    CloseUser,
 }
 
 /// <summary>
@@ -109,6 +124,10 @@ public sealed class TraceOp
         TraceOpKind.JoyButton => $"{At} µs: pad {Device} button {Code} {(Pressed ? "down" : "up")}",
         TraceOpKind.JoyAxis => $"{At} µs: pad {Device} axis {Code} = {X}",
         TraceOpKind.OnEvent => $"user {User}: on {Name} {Text} → {Then}",
+        TraceOpKind.BackendControl => $"{At} µs: {Text} {Name} = ({X}, {Y}, {Z}, {W})",
+        TraceOpKind.Connect => $"{At} µs: pad {Device} connects{(string.IsNullOrEmpty(Text) ? "" : " as " + Text)}",
+        TraceOpKind.Disconnect => $"{At} µs: pad {Device} disconnects",
+        TraceOpKind.TransferDevice => $"{At} µs: pad {Device} goes to user {User}",
         _ => $"{At} µs: user {User} {Kind} {Name} {Text} ({X}, {Y}, {Z}, {W})",
     };
 }
@@ -125,6 +144,13 @@ public sealed class InputTrace
     public int Users { get; set; } = 1;
     public int Seed { get; set; }
     public string Note { get; set; }
+
+    /// <summary>The world a world trace plays against (<see cref="WorldRunner"/>); null for the named scenarios of <see cref="TraceScenarios"/>.</summary>
+    public WorldSpec World { get; set; }
+
+    /// <summary>The frame schedule a world trace was compiled with (<see cref="WorldTimeline.Compile"/>), for reports.</summary>
+    public ScheduleSpec Schedule { get; set; }
+
     public List<TraceOp> Ops { get; set; } = new();
 
     internal static readonly JsonSerializerOptions Json = new()
@@ -141,7 +167,7 @@ public sealed class InputTrace
     /// <summary>A copy with the same header and the operations <paramref name="keep"/> accepts.</summary>
     public InputTrace Where(Func<TraceOp, int, bool> keep)
     {
-        var copy = new InputTrace { Version = Version, Scenario = Scenario, Users = Users, Seed = Seed, Note = Note };
+        var copy = new InputTrace { Version = Version, Scenario = Scenario, Users = Users, Seed = Seed, Note = Note, World = World?.Clone(), Schedule = Schedule };
         for (int i = 0; i < Ops.Count; i++)
             if (keep(Ops[i], i)) copy.Ops.Add(Ops[i].Clone());
         return copy;

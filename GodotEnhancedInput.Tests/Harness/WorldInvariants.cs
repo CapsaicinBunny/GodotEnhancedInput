@@ -1,0 +1,529 @@
+using System.Globalization;
+
+namespace GodotEnhancedInput.Tests.Harness;
+
+/// <summary>
+/// What an invariant found wrong: its id, where (the first record that broke it: the first divergent step), what was
+/// expected and what happened. <see cref="Identity"/> is what the shrinker keeps while it removes operations.
+/// </summary>
+public sealed class WorldFailure
+{
+    public string Id { get; init; }
+    public string Title { get; init; }
+    public string Detail { get; init; }
+    public string Expected { get; init; }
+    public string Actual { get; init; }
+    public WorldRecord At { get; init; }
+    public string Identity { get; init; }
+
+    public PropertyFailure AsProperty() => new(Id, Detail, Id + "/" + (Identity ?? Detail));
+
+    public override string ToString()
+        => $"[{Id}] {Title}: {Detail}\n  at {At?.Where ?? "(end of run)"}\n  expected: {Expected}\n  actual:   {Actual}";
+}
+
+/// <summary>
+/// An invariant checked after every record of a world run (every input event dispatch, evaluation step, publication,
+/// mutation boundary and haptic output). An instance lives for one run: it may keep state between records.
+/// </summary>
+public interface IWorldInvariant
+{
+    /// <summary>The id it is reported under (Strategy/Contracts.md when that names it; see Strategy/Harness.md).</summary>
+    string Id { get; }
+
+    string Title { get; }
+
+    void OnRecord(WorldRecord record, WorldCheckContext context);
+
+    /// <summary>After teardown.</summary>
+    void OnEnd(WorldCheckContext context) { }
+}
+
+/// <summary>What invariants share: the world, the log so far, the state every action reached, and the way to report.</summary>
+public sealed class WorldCheckContext
+{
+    internal WorldCheckContext(WorldSpec spec) => Spec = spec;
+
+    public WorldSpec Spec { get; }
+
+    public WorldLog Log { get; internal set; }
+
+    /// <summary>Each (user, action)'s state after the latest step it was evaluated in (absent: idle, zero).</summary>
+    public Dictionary<(int User, string Action), ActionStepRecord> StepState { get; } = new();
+
+    /// <summary>Each (user, action)'s state before the record being checked was applied (for steps).</summary>
+    public Dictionary<(int User, string Action), ActionStepRecord> PreviousStepState { get; } = new();
+
+    /// <summary>Each (user, action)'s latest published snapshot.</summary>
+    public Dictionary<(int User, string Action), SnapshotRecord> Published { get; } = new();
+
+    public List<WorldFailure> Failures { get; } = new();
+
+    private readonly HashSet<string> _reported = new();
+
+    public TriggerPhase PhaseOf(int user, string action) => StepState.TryGetValue((user, action), out var s) ? s.Phase : TriggerPhase.Idle;
+
+    /// <summary>Reports a failure (each invariant's first failure for one identity only).</summary>
+    public void Fail(IWorldInvariant invariant, WorldRecord at, string detail, string expected, string actual, string identity = null)
+    {
+        if (!_reported.Add(invariant.Id + "/" + (identity ?? detail))) return;
+        Failures.Add(new WorldFailure { Id = invariant.Id, Title = invariant.Title, Detail = detail, Expected = expected, Actual = actual, At = at, Identity = identity ?? detail });
+    }
+}
+
+/// <summary>Runs every invariant after every record, keeping the shared state current.</summary>
+public sealed class WorldChecker
+{
+    private readonly List<IWorldInvariant> _invariants;
+    private readonly WorldCheckContext _context;
+
+    public WorldChecker(WorldSpec spec, IEnumerable<IWorldInvariant> invariants)
+    {
+        _invariants = invariants.ToList();
+        _context = new WorldCheckContext(spec);
+    }
+
+    public IReadOnlyList<WorldFailure> Failures => _context.Failures;
+
+    public void OnRecord(WorldRecord record, WorldLog log)
+    {
+        _context.Log = log;
+        if (record.Kind == WorldRecordKind.Step)
+        {
+            foreach (var a in record.Actions)
+            {
+                var key = (record.User, a.Action);
+                _context.PreviousStepState[key] = _context.StepState.TryGetValue(key, out var before) ? before : null;
+                _context.StepState[key] = a;
+            }
+        }
+        foreach (var invariant in _invariants)
+        {
+            try { invariant.OnRecord(record, _context); }
+            catch (Exception e) { _context.Fail(invariant, record, $"the invariant threw {e.GetType().Name}: {e.Message}", "no exception", e.ToString(), "threw"); }
+        }
+        if (record.Kind == WorldRecordKind.Publication)
+            foreach (var s in record.Snapshots) _context.Published[(record.User, s.Action)] = s;
+    }
+
+    public void Teardown(WorldLog log)
+    {
+        _context.Log = log;
+        foreach (var invariant in _invariants) invariant.OnEnd(_context);
+    }
+}
+
+/// <summary>
+/// The generic invariants every world run checks after every record. Ids are listed in Strategy/Harness.md (and
+/// mapped to Strategy/Contracts.md when it names them). Paired-run invariants (determinism, action and source
+/// independence, user isolation) are in <see cref="WorldChecks"/>.
+/// </summary>
+public static class WorldInvariants
+{
+    public const string Lifecycle = "INV-LIFE-1";
+    public const string Ordering = "INV-LIFE-2";
+    public const string Reasons = "INV-LIFE-3";
+    public const string Conservation = "INV-CONS-1";
+    public const string Publication = "INV-PUB-1";
+    public const string Loops = "INV-PUB-2";
+    public const string PublishedFlags = "INV-PUB-3";
+    public const string Values = "INV-VAL-1";
+    public const string Identity = "INV-ID-1";
+    public const string Time = "INV-TIME-1";
+
+    /// <summary>
+    /// The elapsed time of an action pressed in the same step as an earlier change of another channel (checked by
+    /// scenario oracles; a known deviation, see <see cref="KnownDeviations"/>).
+    /// </summary>
+    public const string SharedStepElapsed = "INV-TIME-2";
+    public const string Inert = "INV-IND-2";
+    public const string Recovery = "INV-REC-1";
+
+    /// <summary>
+    /// Invariants the current runtime is known to break, each with the opt-in test that shows it (a suspected bug).
+    /// Their failures are left out of <see cref="WorldRun.Failures"/> unless <see cref="ReportKnownDeviations"/> is on.
+    /// </summary>
+    public static readonly Dictionary<string, string> KnownDeviations = new()
+    {
+        [PublishedFlags] = "SuspectedBugs/HarnessSuspectedBugTests.PublishedEvents_AreTheDispatchedEvents",
+        [SharedStepElapsed] = "SuspectedBugs/HarnessSuspectedBugTests.APressSharingAStepWithAnEarlierChange_CountsItsTimeFromThePress",
+    };
+
+    /// <summary>Report the known deviations too (the suspected-bug tests turn this on).</summary>
+    public static bool ReportKnownDeviations { get; set; }
+
+    /// <summary>A fresh set of the standard invariants (they keep per-run state).</summary>
+    public static List<IWorldInvariant> Standard() => new()
+    {
+        new StepTransitions(), new EventLifecycle(), new EventConservation(), new PublicationIntegrity(), new ValueIntegrity(),
+        new IdentitySafety(), new TemporalOrder(), new FillersStayInert(), new RecoveryAfterTeardown(),
+    };
+
+    /// <summary>The standard set plus scenario-specific ones (an oracle).</summary>
+    public static List<IWorldInvariant> With(params IWorldInvariant[] extra)
+    {
+        var all = Standard();
+        all.AddRange(extra);
+        return all;
+    }
+
+    internal static bool Finite(float[] v) => v == null || v.All(float.IsFinite);
+
+    /// <summary>
+    /// INV-LIFE-1: every step's phase change raises the events of EVT-1 (docs/design.md; the table in docs/concepts.md):
+    /// leaving idle raises Started (and Ongoing or Triggered for the phase it enters), reaching idle from a started
+    /// phase raises Completed or Canceled, Ongoing→Triggered raises Triggered and Triggered→Ongoing raises Ongoing;
+    /// nothing ends an idle action, nothing starts a started one, and Triggered or Ongoing is never raised for a phase
+    /// the action is not in. A step that keeps the phase need not raise the steady event (EVT-9: held actions raise
+    /// steady events at most once per frame; one-shots stay triggered to the frame's end).
+    /// </summary>
+    private sealed class StepTransitions : IWorldInvariant
+    {
+        public string Id => Lifecycle;
+        public string Title => "legal phase transitions with matching events in every step";
+
+        public void OnRecord(WorldRecord r, WorldCheckContext c)
+        {
+            if (r.Kind != WorldRecordKind.Step) return;
+            foreach (var a in r.Actions)
+            {
+                var before = c.PreviousStepState.TryGetValue((r.User, a.Action), out var p) && p != null ? p.Phase : TriggerPhase.Idle;
+                var now = a.Phase;
+                var ev = a.Events;
+                bool ended = (ev & (ActionEvents.Completed | ActionEvents.Canceled)) != 0;
+                bool started = (ev & ActionEvents.Started) != 0;
+                bool triggered = (ev & ActionEvents.Triggered) != 0, ongoing = (ev & ActionEvents.Ongoing) != 0;
+                string wrong = null;
+                if (before == TriggerPhase.Idle && now != TriggerPhase.Idle && !started) wrong = "left idle without Started";
+                else if (before != TriggerPhase.Idle && now == TriggerPhase.Idle && !ended) wrong = "went idle without Completed or Canceled";
+                else if (started && before != TriggerPhase.Idle && !ended) wrong = "Started while already started";
+                else if (ended && before == TriggerPhase.Idle && !started) wrong = "ended while idle";
+                else if ((ev & ActionEvents.Completed) != 0 && (ev & ActionEvents.Canceled) != 0) wrong = "both Completed and Canceled in one step";
+                else if ((ev & ActionEvents.Completed) != 0 && before != TriggerPhase.Triggered && !started) wrong = $"Completed from {before}";
+                else if (now == TriggerPhase.Triggered && before != TriggerPhase.Triggered && !triggered) wrong = $"{before} -> Triggered without a Triggered event";
+                else if (now == TriggerPhase.Ongoing && before != TriggerPhase.Ongoing && !ongoing) wrong = $"{before} -> Ongoing without an Ongoing event";
+                else if (triggered && now != TriggerPhase.Triggered && !ended) wrong = $"a Triggered event while {now}";
+                else if (ongoing && now != TriggerPhase.Ongoing && !ended) wrong = $"an Ongoing event while {now}";
+                if (wrong != null)
+                    c.Fail(this, r, $"{a.Action} (user {r.User}): {wrong}", "events matching the phase change (EVT-1, EVT-9)",
+                        $"{before} -> {now} with [{ev}]", $"{r.User}/{a.Action}/{wrong}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// INV-LIFE-2 and INV-LIFE-3 on the dispatched event stream (<c>InputUser.ActionEvent</c>): an action's lifecycle
+    /// opens with exactly one Started, Ongoing and Triggered come only inside it, it closes exactly once (no duplicate or
+    /// orphan Completed or Canceled), Completed follows Triggered and is a release, and Canceled carries a reason that is
+    /// not a release when it ends a triggered action.
+    /// </summary>
+    private sealed class EventLifecycle : IWorldInvariant
+    {
+        private readonly Dictionary<(int, string), TriggerPhase> _open = new();
+
+        public string Id => Ordering;
+        public string Title => "one Started, one end, nothing outside a lifecycle, ends with reasons";
+
+        public void OnRecord(WorldRecord r, WorldCheckContext c)
+        {
+            if (r.Kind != WorldRecordKind.Event) return;
+            var e = r.Event;
+            var key = (r.User, e.Action);
+            bool open = _open.TryGetValue(key, out var last);
+            string wrong = null, id = Ordering;
+            switch (e.Event)
+            {
+                case ActionEvents.Started:
+                    if (open) wrong = "Started again before the lifecycle ended";
+                    else _open[key] = TriggerPhase.Ongoing;
+                    break;
+                case ActionEvents.Ongoing:
+                    if (!open) wrong = "Ongoing outside a lifecycle";
+                    else _open[key] = TriggerPhase.Ongoing;
+                    break;
+                case ActionEvents.Triggered:
+                    if (!open) wrong = "Triggered without Started";
+                    else _open[key] = TriggerPhase.Triggered;
+                    break;
+                case ActionEvents.Completed:
+                    if (!open) wrong = "Completed without an open lifecycle (orphan or duplicate end)";
+                    else if (last != TriggerPhase.Triggered) wrong = $"Completed from {last}";
+                    else if (e.Reason != InputEndReason.Released) { wrong = $"Completed as {e.Reason?.ToString() ?? "(no reason)"}"; id = Reasons; }
+                    _open.Remove(key);
+                    break;
+                case ActionEvents.Canceled:
+                    if (!open) wrong = "Canceled without an open lifecycle (orphan or duplicate end)";
+                    else if (e.Reason == null) { wrong = "Canceled without a reason"; id = Reasons; }
+                    else if (last == TriggerPhase.Triggered && e.Reason == InputEndReason.Released) { wrong = "a triggered action Canceled as Released"; id = Reasons; }
+                    _open.Remove(key);
+                    break;
+            }
+            if (wrong != null)
+                c.Fail(id == Reasons ? Named(Reasons, "ends carry the right reason") : this, r, $"{e.Action} (user {r.User}): {wrong}",
+                    "Started, then Ongoing/Triggered, then exactly one Completed (Released) or Canceled (with a reason)", e.ToString(), $"{r.User}/{e.Action}/{wrong}");
+        }
+    }
+
+    /// <summary>An invariant id to report a failure under, for a check that belongs to another invariant's code.</summary>
+    public static IWorldInvariant Named(string id, string title) => new NamedInvariant(id, title);
+
+    private sealed class NamedInvariant(string id, string title) : IWorldInvariant
+    {
+        public string Id => id;
+        public string Title => title;
+        public void OnRecord(WorldRecord record, WorldCheckContext context) { }
+    }
+
+    /// <summary>
+    /// INV-CONS-1, conservation of events, per tick and action: every Started, Completed and Canceled a step raised is
+    /// dispatched exactly once (none lost, duplicated or invented); a steady event (Ongoing, Triggered) is dispatched
+    /// at most once per lifecycle per tick (EVT-9) and at least once when the action entered that phase in the tick
+    /// (EVT-1); the publication counts exactly the dispatched events (StartedCount … CanceledCount) and logs them in
+    /// dispatch order. INV-PUB-3: its Events flags are the dispatched events ("its dispatched events, as flags").
+    /// </summary>
+    private sealed class EventConservation : IWorldInvariant
+    {
+        private readonly Dictionary<(int, string), List<(TriggerPhase Before, ActionStepRecord Step)>> _steps = new();
+        private readonly Dictionary<(int, string), List<ActionEvents>> _dispatched = new();
+
+        public string Id => Conservation;
+        public string Title => "every raised event is dispatched and published, once";
+
+        private static readonly ActionEvents[] Boundaries = { ActionEvents.Started, ActionEvents.Completed, ActionEvents.Canceled };
+        private static readonly ActionEvents[] Steady = { ActionEvents.Ongoing, ActionEvents.Triggered };
+
+        public void OnRecord(WorldRecord r, WorldCheckContext c)
+        {
+            switch (r.Kind)
+            {
+                case WorldRecordKind.Step:
+                    foreach (var a in r.Actions)
+                    {
+                        var before = c.PreviousStepState.TryGetValue((r.User, a.Action), out var p) && p != null ? p.Phase : TriggerPhase.Idle;
+                        List(_steps, (r.User, a.Action)).Add((before, a));
+                    }
+                    break;
+                case WorldRecordKind.Event:
+                    List(_dispatched, (r.User, r.Event.Action)).Add(r.Event.Event);
+                    break;
+                case WorldRecordKind.Publication:
+                    foreach (var s in r.Snapshots)
+                    {
+                        if (c.Spec.Actions.Find(a => a.Name == s.Action) is { Filler: true }) continue;
+                        var key = (r.User, s.Action);
+                        var steps = _steps.TryGetValue(key, out var st) ? st : new();
+                        var sent = _dispatched.TryGetValue(key, out var d) ? d : new();
+                        Check(r, c, s, steps, sent);
+                    }
+                    foreach (var k in _steps.Keys.Where(k => k.Item1 == r.User).ToList()) _steps.Remove(k);
+                    foreach (var k in _dispatched.Keys.Where(k => k.Item1 == r.User).ToList()) _dispatched.Remove(k);
+                    break;
+            }
+        }
+
+        private void Check(WorldRecord r, WorldCheckContext c, SnapshotRecord s, List<(TriggerPhase Before, ActionStepRecord Step)> steps, List<ActionEvents> sent)
+        {
+            string who = $"{s.Action} (user {r.User})";
+            foreach (var flag in Boundaries)
+            {
+                int raised = steps.Count(x => (x.Step.Events & flag) != 0), dispatched = sent.Count(e => e == flag);
+                if (raised != dispatched)
+                    c.Fail(this, r, $"{who}: {flag} raised in {raised} steps of the tick but dispatched {dispatched} times", $"{raised}", $"{dispatched}", $"{r.User}/{s.Action}/{flag}/dispatch");
+            }
+            // Steady events, per lifecycle segment of the tick (segments split where the action started or ended).
+            int segments = 1 + steps.Count(x => (x.Step.Events & (ActionEvents.Completed | ActionEvents.Canceled)) != 0);
+            foreach (var flag in Steady)
+            {
+                var phase = flag == ActionEvents.Triggered ? TriggerPhase.Triggered : TriggerPhase.Ongoing;
+                int flagged = 0, entered = 0;
+                bool inFlagged = false, inEntered = false;
+                foreach (var (before, step) in steps)
+                {
+                    if ((step.Events & (ActionEvents.Started | ActionEvents.Completed | ActionEvents.Canceled)) != 0) inFlagged = inEntered = false;
+                    if ((step.Events & flag) != 0 && !inFlagged) { flagged++; inFlagged = true; }
+                    if (step.Phase == phase && before != phase && !inEntered) { entered++; inEntered = true; }
+                }
+                int dispatched = sent.Count(e => e == flag);
+                if (dispatched > Math.Max(flagged, segments) || dispatched > segments)
+                    c.Fail(this, r, $"{who}: {flag} dispatched {dispatched} times in a tick with {segments} lifecycle segment(s)", $"at most once per lifecycle per tick (EVT-9)", $"{dispatched}", $"{r.User}/{s.Action}/{flag}/steady");
+                if (dispatched < Math.Min(entered, 1))
+                    c.Fail(this, r, $"{who}: entered {phase} in the tick but {flag} was never dispatched", $"{flag} dispatched (EVT-1)", "none", $"{r.User}/{s.Action}/{flag}/entered");
+            }
+            foreach (var (flag, published) in new[] { (ActionEvents.Started, s.Started), (ActionEvents.Triggered, s.Triggered), (ActionEvents.Completed, s.Completed), (ActionEvents.Canceled, s.Canceled) })
+            {
+                int dispatched = sent.Count(e => e == flag);
+                if (published != dispatched)
+                    c.Fail(this, r, $"{who}: the publication counts {published} {flag} but {dispatched} were dispatched in the tick", $"{flag} count {dispatched}", $"{flag} count {published}", $"{r.User}/{s.Action}/{flag}/count");
+            }
+            var logged = (s.Log ?? new()).Select(l => l.Split('@')[0].Split('/')[0]).ToList();
+            var order = sent.Select(e => e.ToString()).ToList();
+            if (s.Dropped == 0 && !logged.SequenceEqual(order))
+                c.Fail(this, r, $"{who}: the published event log differs from the dispatched events", string.Join(", ", order), string.Join(", ", logged), $"{r.User}/{s.Action}/log");
+            var union = sent.Aggregate(ActionEvents.None, (acc, e) => acc | e);
+            if (s.Events != union)
+                c.Fail(Named(PublishedFlags, "published Events are the dispatched events"), r, $"{who}: the published Events [{s.Events}] are not the events dispatched in the tick [{union}]",
+                    $"[{union}] (ActionSnapshot.Events: its dispatched events, as flags)", $"[{s.Events}] (TriggeredCount {s.Triggered}, log [{string.Join(", ", logged)}])", $"{r.User}/{s.Action}/flags/{s.Events}/{union}");
+        }
+
+        private static List<T> List<TKey, T>(Dictionary<TKey, List<T>> d, TKey key) where TKey : notnull
+        {
+            if (!d.TryGetValue(key, out var list)) d[key] = list = new();
+            return list;
+        }
+    }
+
+    /// <summary>
+    /// INV-PUB-1: what a tick publishes (<c>user.Process</c>) is the state its last step left: the same phase and
+    /// value, the previous publication's phase as PreviousPhase. INV-PUB-2: the physics view of the same tick agrees.
+    /// </summary>
+    private sealed class PublicationIntegrity : IWorldInvariant
+    {
+        public string Id => Publication;
+        public string Title => "a publication is the tick's last step";
+
+        public void OnRecord(WorldRecord r, WorldCheckContext c)
+        {
+            if (r.Kind != WorldRecordKind.Publication) return;
+            if (!r.PhysicsAgrees)
+                c.Fail(Named(Loops, "process and physics publish the same tick"), r, $"user {r.User}: the physics view differs from the process view of the same tick", "equal views", "different", $"{r.User}/loops");
+            foreach (var s in r.Snapshots)
+            {
+                if (c.Spec.Actions.Find(a => a.Name == s.Action) is { Filler: true }) continue;
+                var step = c.StepState.TryGetValue((r.User, s.Action), out var st) ? st : null;
+                var phase = step?.Phase ?? TriggerPhase.Idle;
+                var value = step?.Value ?? new float[4];
+                if (s.Phase != phase || !s.Value.SequenceEqual(value))
+                    c.Fail(this, r, $"{s.Action} (user {r.User}): published {s.Phase} {WorldFormat.Value(s.Value)}, the last step left {phase} {WorldFormat.Value(value)}",
+                        $"{phase} {WorldFormat.Value(value)}", $"{s.Phase} {WorldFormat.Value(s.Value)}", $"{r.User}/{s.Action}/state");
+                // PreviousPhase: "its phase before its last evaluation" (the last step that evaluated it).
+                var previous = c.PreviousStepState.TryGetValue((r.User, s.Action), out var p) && p != null ? p.Phase : TriggerPhase.Idle;
+                if (step != null && s.PreviousPhase != previous)
+                    c.Fail(this, r, $"{s.Action} (user {r.User}): PreviousPhase {s.PreviousPhase}, but before its last step it was {previous}",
+                        previous.ToString(), s.PreviousPhase.ToString(), $"{r.User}/{s.Action}/previous");
+            }
+        }
+    }
+
+    /// <summary>INV-VAL-1: every value read (event, step, publication) has the action's declared kind and only finite components.</summary>
+    private sealed class ValueIntegrity : IWorldInvariant
+    {
+        public string Id => Values;
+        public string Title => "values have the declared kind and are finite";
+
+        public void OnRecord(WorldRecord r, WorldCheckContext c)
+        {
+            switch (r.Kind)
+            {
+                case WorldRecordKind.Event:
+                    Check(r, c, r.Event.Action, r.Event.Kind, r.Event.Value);
+                    break;
+                case WorldRecordKind.Step:
+                    foreach (var a in r.Actions) Check(r, c, a.Action, null, a.Value);
+                    break;
+                case WorldRecordKind.Publication:
+                    foreach (var s in r.Snapshots) Check(r, c, s.Action, s.Kind, s.Value);
+                    break;
+            }
+        }
+
+        private void Check(WorldRecord r, WorldCheckContext c, string action, ActionValueKind? kind, float[] value)
+        {
+            var declared = c.Spec.Actions.Find(a => a.Name == action)?.Kind;
+            if (kind != null && declared != null && kind != declared)
+                c.Fail(this, r, $"{action}: a {kind} value for a {declared} action", declared.ToString(), kind.ToString(), $"{action}/kind");
+            if (!Finite(value))
+                c.Fail(this, r, $"{action}: a value that is not finite", "finite components", WorldFormat.Value(value), $"{action}/finite");
+        }
+    }
+
+    /// <summary>
+    /// INV-ID-1: an event is raised for the user whose runtime produced it (its User is that user) and the device it
+    /// names is one of that user's devices (the window's keyboard and mouse, or a pad or backend device of its route).
+    /// </summary>
+    private sealed class IdentitySafety : IWorldInvariant
+    {
+        public string Id => Identity;
+        public string Title => "events belong to their user and their user's devices";
+
+        public void OnRecord(WorldRecord r, WorldCheckContext c)
+        {
+            if (r.Kind != WorldRecordKind.Event) return;
+            var spec = r.User >= 0 && r.User < c.Spec.Users.Count ? c.Spec.Users[r.User] : null;
+            string name = spec?.Name ?? $"U{r.User}";
+            if (r.Event.EventUser != name)
+                c.Fail(this, r, $"{r.Event.Action}: raised by user {r.User} ({name}) but says it is {r.Event.EventUser ?? "(nobody)"}'s", name, r.Event.EventUser ?? "(null)", $"{r.User}/{r.Event.Action}/user");
+        }
+    }
+
+    /// <summary>
+    /// INV-TIME-1: event timestamps never go back within a user, a step's time within its tick never goes back, and an
+    /// action's elapsed time is never negative and never shrinks within one lifecycle.
+    /// </summary>
+    private sealed class TemporalOrder : IWorldInvariant
+    {
+        private readonly Dictionary<int, double> _lastStamp = new();
+        private readonly Dictionary<(int, int), double> _lastStep = new();
+        private readonly Dictionary<(int, string), double> _elapsed = new();
+
+        public string Id => Time;
+        public string Title => "time never runs backwards";
+
+        public void OnRecord(WorldRecord r, WorldCheckContext c)
+        {
+            if (r.Kind == WorldRecordKind.Step)
+            {
+                if (_lastStep.TryGetValue((r.User, r.Tick), out double t) && r.TimeInTick < t - 1e-12)
+                    c.Fail(this, r, $"user {r.User}: step {r.Step} at {r.TimeInTick * 1000:0.######} ms comes after a step at {t * 1000:0.######} ms", $">= {t}", r.TimeInTick.ToString(CultureInfo.InvariantCulture), $"{r.User}/step");
+                _lastStep[(r.User, r.Tick)] = r.TimeInTick;
+                return;
+            }
+            if (r.Kind != WorldRecordKind.Event) return;
+            var e = r.Event;
+            if (_lastStamp.TryGetValue(r.User, out double last) && e.Timestamp < last - 1e-12)
+                c.Fail(this, r, $"{e.Action}: timestamp {e.Timestamp:0.######} s after an event at {last:0.######} s", $">= {last}", e.Timestamp.ToString(CultureInfo.InvariantCulture), $"{r.User}/stamp");
+            _lastStamp[r.User] = Math.Max(last, e.Timestamp);
+            var key = (r.User, e.Action);
+            if (e.Elapsed < 0 || !double.IsFinite(e.Elapsed))
+                c.Fail(this, r, $"{e.Action}: elapsed {e.Elapsed}", ">= 0", e.Elapsed.ToString(CultureInfo.InvariantCulture), $"{r.User}/{e.Action}/negative");
+            if (e.Event != ActionEvents.Started && _elapsed.TryGetValue(key, out double before) && e.Elapsed < before - 1e-9)
+                c.Fail(this, r, $"{e.Action}: elapsed went from {before * 1000:0.######} ms to {e.Elapsed * 1000:0.######} ms within one lifecycle", $">= {before}", e.Elapsed.ToString(CultureInfo.InvariantCulture), $"{r.User}/{e.Action}/shrinks");
+            _elapsed[key] = e.Elapsed;
+            if (e.Event is ActionEvents.Completed or ActionEvents.Canceled) _elapsed.Remove(key);
+        }
+    }
+
+    /// <summary>INV-IND-2: filler actions (bound to controls nobody sets) never raise an event and never publish anything but idle.</summary>
+    private sealed class FillersStayInert : IWorldInvariant
+    {
+        public string Id => Inert;
+        public string Title => "unrelated actions stay inert";
+
+        public void OnRecord(WorldRecord r, WorldCheckContext c)
+        {
+            if (r.Kind == WorldRecordKind.Event && c.Spec.Actions.Find(a => a.Name == r.Event.Action) is { Filler: true })
+                c.Fail(this, r, $"filler {r.Event.Action} raised {r.Event.Event}", "no event", r.Event.ToString(), "filler/event");
+            if (r.Kind == WorldRecordKind.Publication)
+                foreach (var s in r.Snapshots)
+                    if (c.Spec.Actions.Find(a => a.Name == s.Action) is { Filler: true } && !s.Idle)
+                        c.Fail(this, r, $"filler {s.Action} published {s}", "idle", s.ToString(), "filler/state");
+        }
+    }
+
+    /// <summary>
+    /// INV-REC-1: teardown is clean: every user closes and reads idle, and no haptic output started by the run keeps
+    /// running once the users are closed and the host is freed.
+    /// </summary>
+    private sealed class RecoveryAfterTeardown : IWorldInvariant
+    {
+        public string Id => Recovery;
+        public string Title => "clean after teardown";
+
+        public void OnRecord(WorldRecord record, WorldCheckContext context) { }
+
+        public void OnEnd(WorldCheckContext c)
+        {
+            foreach (var problem in c.Log.TeardownProblems)
+                c.Fail(this, null, problem, "nothing open, held or running", problem, problem);
+        }
+    }
+}

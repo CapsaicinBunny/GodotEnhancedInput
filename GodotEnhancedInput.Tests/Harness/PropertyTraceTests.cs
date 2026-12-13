@@ -91,7 +91,7 @@ public sealed class PropertyTraceTests
             }
         }
         foreach (var kind in Enum.GetValues<TraceOpKind>())
-            if (kind is not (TraceOpKind.OnEvent or TraceOpKind.MouseButton or TraceOpKind.TransferDevice or TraceOpKind.SelectBinding)) Assert.Contains(kind, kinds);
+            if (kind is not (TraceOpKind.OnEvent or TraceOpKind.MouseButton or TraceOpKind.TransferDevice or TraceOpKind.SelectBinding) && !WorldRunner.WorldOnlyOps.Contains(kind)) Assert.Contains(kind, kinds);
         Assert.True(burst, "a burst past the step limit");
         Assert.True(zeroTick, "a zero-length tick");
         Assert.True(longTick, "a long frame");
