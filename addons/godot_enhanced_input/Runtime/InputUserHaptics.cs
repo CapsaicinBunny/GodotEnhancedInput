@@ -30,20 +30,38 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// <summary>The user (its tombstone once closed).</summary>
     public InputUser User => _a.User;
 
-    /// <summary>Plays an effect on the user's pads (or one of them), scaled by the user's vibration strength.</summary>
+    // Every command has two forms: without a device it reaches every device of the user's (its route's pads and backend
+    // devices); with an InputDeviceInfo, as the device API gives it, only that device. A pad is addressed by its current
+    // index (it can come back under another one), a backend device by its id; neither is part of this API. A device that
+    // is disconnected, not the user's to use, or another host's is skipped: never sent to whatever now has its old index,
+    // nor to every device. The device forms return whether the request was accepted for the device, not whether the
+    // hardware applied it (a pad without a light, or one another user drives, takes the request and shows nothing).
+
+    /// <summary>
+    /// Plays an effect on every device of the user's, scaled by the user's vibration strength. Returns the playing
+    /// instance: stop it (<see cref="HapticHandle.Stop"/>) or change its strength while it plays.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">No effect.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">An effect whose Duration, Attack, Release or Gap is NaN or infinite (<see cref="HapticEffect.Loop"/> plays until stopped).</exception>
     [UserChange]
-    public HapticHandle Play(HapticEffect effect, float strength = 1f, int device = SourceKey.AnyDevice, bool loop = false)
+    public HapticHandle Play(HapticEffect effect, float strength = 1f, bool loop = false)
     {
         ArgumentNullException.ThrowIfNull(effect);
-        return _a.Changing().PlayHaptic(effect, strength, device, loop);
+        return _a.Changing().PlayHaptic(effect, strength, SourceKey.AnyDevice, loop);
     }
 
-    /// <summary>Plays an effect on one backend device of the user's, by its id (null when the user has no such device).</summary>
+    /// <summary>
+    /// Plays an effect on one of the user's devices: a pad, or a backend device. Null when the device is disconnected,
+    /// is not the user's to use, belongs to another host, or is neither a pad nor a backend device.
+    /// </summary>
     [UserChange]
-    public HapticHandle PlayOn(string deviceId, HapticEffect effect, float strength = 1f, bool loop = false)
+    public HapticHandle Play(HapticEffect effect, InputDeviceInfo device, float strength = 1f, bool loop = false)
     {
+        var runtime = OnDevice(device, out var pad);
         ArgumentNullException.ThrowIfNull(effect);
-        return _a.Changing().PlayHapticOn(deviceId, effect, strength, loop);
+        effect.ThrowIfDurationsNotFinite(nameof(effect));   // refused whatever the device
+        if (pad is { } index) return runtime.PlayHaptic(effect, strength, index, loop);
+        return IsBackendOf(runtime, device) ? runtime.PlayHapticOn(device.Id, effect, strength, loop) : null;
     }
 
     /// <summary>Plays an effect each time an action raises one of <paramref name="events"/>, until the subscription is released.</summary>
@@ -55,69 +73,28 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
         return _a.Changing().BindHaptic(action, events, effect, strength);
     }
 
-    /// <summary>Stops one playing effect.</summary>
+    /// <summary>Stops one playing effect (the same as <see cref="HapticHandle.Stop"/>).</summary>
     [UserChange]
     public void Stop(HapticHandle handle) => _a.Changing().StopHaptic(handle);
 
-    /// <summary>Stops every playing instance of an effect.</summary>
+    /// <summary>Stops every playing instance of an effect, whoever played it.</summary>
     [UserChange]
-    public void Stop(HapticEffect effect) => _a.Changing().StopHaptic(effect);
+    public void StopEffect(HapticEffect effect) => _a.Changing().StopHaptic(effect);
 
     /// <summary>Stops every effect.</summary>
     [UserChange]
     public void StopAll() => _a.Changing().StopAllHaptics();
 
-    /// <summary>The effects playing now (empty once closed).</summary>
-    public IReadOnlyList<HapticHandle> Playing => _a.Reading?.PlayingHaptics ?? Array.Empty<HapticHandle>();
-
-    /// <summary>Rumbles the user's pads (or one) for <paramref name="seconds"/>.</summary>
-    [UserChange]
-    public HapticHandle Rumble(float weak, float strong, float seconds, int device = SourceKey.AnyDevice) => _a.Changing().Rumble(weak, strong, seconds, device);
-
-    /// <summary>Stops rumbling the user's pads (or one).</summary>
-    [UserChange]
-    public void StopRumble(int device = SourceKey.AnyDevice) => _a.Changing().StopRumble(device);
-
-    /// <summary>Stops rumbling one backend device of the user's.</summary>
-    [UserChange]
-    public void StopRumbleOn(string deviceId) => _a.Changing().StopRumbleOn(deviceId);
-
-    /// <summary>Sets the light of the user's pads that have one (or one pad).</summary>
-    [UserChange]
-    public void SetLight(Color color, int device = SourceKey.AnyDevice) => _a.Changing().SetJoypadLight(color, device);
-
-    /// <summary>Sets the adaptive resistance of a trigger on the user's pads that have one (or one pad).</summary>
-    [UserChange]
-    public void SetTriggerResistance(TriggerSide side, TriggerResistance resistance, int device = SourceKey.AnyDevice)
-        => _a.Changing().SetTriggerResistance(side, resistance, device);
-
-    /// <summary>Vibrates the handheld device the game runs on (a phone), if the user has the touchscreen.</summary>
-    [UserChange]
-    public void VibrateHandheld(int milliseconds = 200, float amplitude = -1f) => _a.Changing().VibrateHandheld(milliseconds, amplitude);
-
-    /// <summary>Sets the force feedback of the user's wheels (or one), scaled by the user's force feedback strength.</summary>
-    [UserChange]
-    public void SetForceFeedback(ForceFeedback force, int device = SourceKey.AnyDevice) => _a.Changing().SetForceFeedback(force, device);
-
-    // Device overloads: a device as the routing API gives it, in the place the joypad index takes in the overloads above.
-    // A pad is addressed by its current index (it can come back under another one), a backend device by its id. A device
-    // that is disconnected, not the user's to use, or another host's is skipped: never sent to whatever now has its old
-    // index, nor to every pad. The commands return whether the request was accepted for the device, not whether the
-    // hardware applied it (a pad without a light, or one another user drives, takes the request and shows nothing).
-
     /// <summary>
-    /// Plays an effect on one of the user's devices: a pad, or a backend device. Null when the device is disconnected,
-    /// is not the user's to use, belongs to another host, or is neither a pad nor a backend device.
+    /// The effects playing now (empty once closed): a copy, so stopping handles while walking it is safe.
     /// </summary>
+    public IReadOnlyList<HapticHandle> Playing
+        => _a.Reading is { } runtime && runtime.PlayingHaptics.Count > 0 ? new List<HapticHandle>(runtime.PlayingHaptics) : Array.Empty<HapticHandle>();
+
+    /// <summary>Rumbles every device of the user's for <paramref name="seconds"/> (0: until stopped).</summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="seconds"/> is NaN or infinite.</exception>
     [UserChange]
-    public HapticHandle Play(HapticEffect effect, InputDeviceInfo device, float strength = 1f, bool loop = false)
-    {
-        var runtime = _a.Changing();   // a closed user rejects the change before its arguments are looked at
-        ArgumentNullException.ThrowIfNull(device);
-        ArgumentNullException.ThrowIfNull(effect);
-        if (PadOf(runtime, device) is { } pad) return runtime.PlayHaptic(effect, strength, pad, loop);
-        return IsBackendOf(runtime, device) ? runtime.PlayHapticOn(device.Id, effect, strength, loop) : null;
-    }
+    public HapticHandle Rumble(float weak, float strong, float seconds) => _a.Changing().Rumble(weak, strong, seconds, SourceKey.AnyDevice);
 
     /// <summary>
     /// Rumbles one of the user's devices (a pad, or a backend device) for <paramref name="seconds"/>. Null when the
@@ -126,57 +103,76 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     [UserChange]
     public HapticHandle Rumble(float weak, float strong, float seconds, InputDeviceInfo device)
     {
-        var runtime = _a.Changing();
-        ArgumentNullException.ThrowIfNull(device);
-        if (PadOf(runtime, device) is { } pad) return runtime.Rumble(weak, strong, seconds, pad);
-        return IsBackendOf(runtime, device) ? runtime.PlayHapticOn(device.Id, HapticEffect.Constant(weak, strong, seconds)) : null;
+        var runtime = OnDevice(device, out var pad);
+        float length = HapticEffect.RumbleSeconds(seconds, nameof(seconds));   // refused whatever the device
+        if (pad is { } index) return runtime.Rumble(weak, strong, seconds, index);
+        return IsBackendOf(runtime, device) ? runtime.PlayHapticOn(device.Id, HapticEffect.Constant(HapticHandle.ClampStrength(weak), HapticHandle.ClampStrength(strong), length)) : null;   // clamped as on a pad
     }
+
+    /// <summary>Stops rumbling every device of the user's.</summary>
+    [UserChange]
+    public void StopRumble() => _a.Changing().StopRumble(SourceKey.AnyDevice);
 
     /// <summary>Stops rumbling one of the user's devices (a pad, or a backend device). False when the device is skipped.</summary>
     [UserChange]
     public bool StopRumble(InputDeviceInfo device)
     {
-        var runtime = _a.Changing();
-        ArgumentNullException.ThrowIfNull(device);
-        if (PadOf(runtime, device) is { } pad) runtime.StopRumble(pad);
+        var runtime = OnDevice(device, out var pad);
+        if (pad is { } index) runtime.StopRumble(index);
         else if (IsBackendOf(runtime, device)) runtime.StopRumbleOn(device.Id);
         else return false;
         return true;
     }
 
+    /// <summary>Sets the light of every pad of the user's that has one.</summary>
+    [UserChange]
+    public void SetLight(Color color) => _a.Changing().SetJoypadLight(color, SourceKey.AnyDevice);
+
     /// <summary>Sets the light of one of the user's pads. False when it is not a connected pad of the user's.</summary>
     [UserChange]
-    public bool SetLight(Color color, InputDeviceInfo device)
-    {
-        var runtime = _a.Changing();
-        ArgumentNullException.ThrowIfNull(device);
-        if (PadOf(runtime, device) is not { } pad) return false;
-        runtime.SetJoypadLight(color, pad);
-        return true;
-    }
+    public bool SetLight(Color color, InputDeviceInfo device) => OnPad(device, (runtime, pad) => runtime.SetJoypadLight(color, pad));
+
+    /// <summary>Sets the adaptive resistance of a trigger on every pad of the user's that has one.</summary>
+    [UserChange]
+    public void SetTriggerResistance(TriggerSide side, TriggerResistance resistance)
+        => _a.Changing().SetTriggerResistance(side, resistance, SourceKey.AnyDevice);
 
     /// <summary>Sets the adaptive resistance of a trigger on one of the user's pads. False when it is not a connected pad of the user's.</summary>
     [UserChange]
     public bool SetTriggerResistance(TriggerSide side, TriggerResistance resistance, InputDeviceInfo device)
-    {
-        var runtime = _a.Changing();
-        ArgumentNullException.ThrowIfNull(device);
-        if (PadOf(runtime, device) is not { } pad) return false;
-        runtime.SetTriggerResistance(side, resistance, pad);
-        return true;
-    }
+        => OnPad(device, (runtime, pad) => runtime.SetTriggerResistance(side, resistance, pad));
+
+    /// <summary>Vibrates the handheld device the game runs on (a phone), if the user has the touchscreen.</summary>
+    [UserChange]
+    public void VibrateHandheld(int milliseconds = 200, float amplitude = -1f) => _a.Changing().VibrateHandheld(milliseconds, amplitude);
+
+    /// <summary>Sets the force feedback of every wheel of the user's, scaled by the user's force feedback strength.</summary>
+    [UserChange]
+    public void SetForceFeedback(ForceFeedback force) => _a.Changing().SetForceFeedback(force, SourceKey.AnyDevice);
 
     /// <summary>
     /// Sets the force feedback of one of the user's wheels, which Godot sees as joypads. False when it is not a connected
     /// joypad of the user's.
     /// </summary>
     [UserChange]
-    public bool SetForceFeedback(ForceFeedback force, InputDeviceInfo device)
+    public bool SetForceFeedback(ForceFeedback force, InputDeviceInfo device) => OnPad(device, (runtime, pad) => runtime.SetForceFeedback(force, pad));
+
+    // The runtime a command for one device goes through, with the device's pad index when it is a pad the user may use
+    // (null otherwise). A closed user rejects the change before its arguments are looked at.
+    private InputPlayer OnDevice(InputDeviceInfo device, out int? pad)
     {
         var runtime = _a.Changing();
         ArgumentNullException.ThrowIfNull(device);
-        if (PadOf(runtime, device) is not { } pad) return false;
-        runtime.SetForceFeedback(force, pad);
+        pad = PadOf(runtime, device);
+        return runtime;
+    }
+
+    // A command only a pad takes: sent when the device is one the user may use, else false.
+    private bool OnPad(InputDeviceInfo device, Action<InputPlayer, int> send)
+    {
+        var runtime = OnDevice(device, out var pad);
+        if (pad is not { } index) return false;
+        send(runtime, index);
         return true;
     }
 
@@ -224,34 +220,25 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     public IReadOnlyCollection<string> OwnedCustomDevices => _a.Reading is { } runtime ? new List<string>(runtime.OwnedCustomDevices) : new List<string>();
 
     // ------------------------------------------------------------------
-    //  GDScript: −1 for every device of the user's
+    //  GDScript: a command reaches every device of the user's; its _on form, one InputDeviceInfo (null is an error)
     // ------------------------------------------------------------------
-
-    private bool Change(string method, Action work)
-    {
-        if (!_a.Open(method)) return false;
-        work();
-        return true;
-    }
 
     /// <summary>GDScript: the user.</summary>
     [UserRead]
     public InputUser get_user() => User;
 
     /// <summary>
-    /// GDScript: plays an effect. False, with an error, on a closed user or without an effect. A playing instance is a
-    /// C# <see cref="HapticHandle"/>: GDScript stops an effect's instances together (<see cref="stop"/>) or everything.
+    /// GDScript: plays an effect on every device of the user's. Returns the playing instance (a <see cref="HapticHandle"/>
+    /// to stop or adjust), or null, with an error, on a closed user or without an effect.
     /// </summary>
     [UserChange]
-    public bool play(HapticEffect effect, float strength, Variant device, bool loop)
-        => Effect(effect, "play") && DeviceArg(device, "play", out var index, out var info)
-           && (info != null ? Play(effect, info, strength, loop) != null
-                            : Change("play", () => Play(effect, strength, index, loop)));
+    public HapticHandle play(HapticEffect effect, float strength, bool loop)
+        => Effect(effect, "play") ? _a.Answer("play", () => Play(effect, strength, loop), null) : null;
 
-    /// <summary>GDScript: plays an effect on one backend device; false when the user has no such device.</summary>
+    /// <summary>GDScript: plays an effect on one device of the user's; null when the device is skipped.</summary>
     [UserChange]
-    public bool play_on(string device_id, HapticEffect effect, float strength, bool loop)
-        => Effect(effect, "play_on") && _a.Open("play_on") && PlayOn(device_id, effect, strength, loop) != null;
+    public HapticHandle play_on(InputDeviceInfo device, HapticEffect effect, float strength, bool loop)
+        => Effect(effect, "play_on") ? OnDevice("play_on", device, () => Play(effect, device, strength, loop), null) : null;
 
     /// <summary>GDScript: plays an effect on an action's events (a name, an array of names, or flags) until the subscription is released.</summary>
     [UserChange]
@@ -260,141 +247,131 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
         if (!Effect(effect, "bind") || !_a.Open("bind") || _a.Action(action, "bind") is not { } a) return null;
         if (ScriptReads.Events(events) is not { } flags || flags == ActionEvents.None)
         {
-            GD.PushError("[GodotEnhancedInput] haptics.bind: events must be a name, an array of names, or flags.");
+            _a.Error("bind", "events must be a name, an array of names, or flags.");
             return null;
         }
-        return Bind(a, flags, effect, strength);
+        return _a.Answer("bind", () => Bind(a, flags, effect, strength), null);
     }
 
-    private bool Effect(HapticEffect effect, string method)
-    {
-        _ = _a.Live;
-        if (effect != null) return true;
-        GD.PushError($"[GodotEnhancedInput] haptics.{method}: no effect.");
-        return false;
-    }
+    private bool Effect(HapticEffect effect, string method) => _a.Present(method, effect, "effect");
 
-    /// <summary>GDScript: stops every playing instance of an effect.</summary>
+    /// <summary>GDScript: stops one playing effect (the same as the handle's <c>stop()</c>).</summary>
     [UserChange]
-    public bool stop(HapticEffect effect) => Effect(effect, "stop") && Change("stop", () => Stop(effect));
+    public bool stop(HapticHandle handle) => _a.Present("stop", handle, "handle") && _a.Change("stop", () => Stop(handle));
+
+    /// <summary>GDScript: stops every playing instance of an effect, whoever played it.</summary>
+    [UserChange]
+    public bool stop_effect(HapticEffect effect) => Effect(effect, "stop_effect") && _a.Change("stop_effect", () => StopEffect(effect));
 
     /// <summary>GDScript: stops every effect.</summary>
     [UserChange]
-    public bool stop_all() => Change("stop_all", StopAll);
+    public bool stop_all() => _a.Change("stop_all", StopAll);
 
-    /// <summary>GDScript: the playing effects, as Dictionaries (effect, device, device_id, strength, loop, time).</summary>
+    /// <summary>GDScript: the playing effects, as <see cref="HapticHandle"/>s.</summary>
     [UserRead]
-    public Godot.Collections.Array<Godot.Collections.Dictionary> get_playing()
-    {
-        var all = new Godot.Collections.Array<Godot.Collections.Dictionary>();
-        foreach (var h in Playing)
-            all.Add(new Godot.Collections.Dictionary
-            {
-                ["effect"] = h.Effect, ["device"] = h.Device, ["device_id"] = h.DeviceId ?? string.Empty, ["strength"] = h.Strength,
-                ["loop"] = h.Loop, ["time"] = h.Time,
-            });
-        return all;
-    }
+    public Godot.Collections.Array<HapticHandle> get_playing() => new(Playing);
 
-    /// <summary>GDScript: rumbles for <paramref name="seconds"/>.</summary>
+    /// <summary>GDScript: rumbles every device of the user's for <paramref name="seconds"/>; the playing instance, or null.</summary>
     [UserChange]
-    public bool rumble(float weak, float strong, float seconds, Variant device)
-        => DeviceArg(device, "rumble", out var index, out var info)
-           && (info != null ? Rumble(weak, strong, seconds, info) != null
-                            : Change("rumble", () => Rumble(weak, strong, seconds, index)));
+    public HapticHandle rumble(float weak, float strong, float seconds)
+        => _a.Answer("rumble", () => Rumble(weak, strong, seconds), null);
 
-    /// <summary>GDScript: stops rumbling.</summary>
+    /// <summary>GDScript: rumbles one device of the user's; null when the device is skipped.</summary>
     [UserChange]
-    public bool stop_rumble(Variant device)
-        => DeviceArg(device, "stop_rumble", out var index, out var info)
-           && (info != null ? StopRumble(info) : Change("stop_rumble", () => StopRumble(index)));
+    public HapticHandle rumble_on(InputDeviceInfo device, float weak, float strong, float seconds)
+        => OnDevice("rumble_on", device, () => Rumble(weak, strong, seconds, device), null);
 
-    /// <summary>GDScript: stops rumbling one backend device.</summary>
+    /// <summary>GDScript: stops rumbling every device of the user's.</summary>
     [UserChange]
-    public bool stop_rumble_on(string device_id) => Change("stop_rumble_on", () => StopRumbleOn(device_id));
+    public bool stop_rumble() => _a.Change("stop_rumble", StopRumble);
 
-    /// <summary>GDScript: sets the pads' light.</summary>
+    /// <summary>GDScript: stops rumbling one device of the user's; false when the device is skipped.</summary>
     [UserChange]
-    public bool set_light(Color color, Variant device)
-        => DeviceArg(device, "set_light", out var index, out var info)
-           && (info != null ? SetLight(color, info) : Change("set_light", () => SetLight(color, index)));
+    public bool stop_rumble_on(InputDeviceInfo device) => OnDevice("stop_rumble_on", device, () => StopRumble(device), false);
+
+    /// <summary>GDScript: sets the light of every pad of the user's.</summary>
+    [UserChange]
+    public bool set_light(Color color) => _a.Change("set_light", () => SetLight(color));
+
+    /// <summary>GDScript: sets one pad's light; false when it is not a connected pad of the user's.</summary>
+    [UserChange]
+    public bool set_light_on(InputDeviceInfo device, Color color) => OnDevice("set_light_on", device, () => SetLight(color, device), false);
 
     /// <summary>
-    /// GDScript: sets a trigger's resistance (<paramref name="side"/>: 0 left, 1 right) from a Dictionary with mode (a
-    /// <see cref="TriggerResistanceMode"/>), start, end, strength and frequency; null turns it off.
+    /// GDScript: sets a trigger's resistance on every pad of the user's (<paramref name="side"/>: 0 left, 1 right) from a
+    /// Dictionary with mode (a <see cref="TriggerResistanceMode"/> as an int, Feedback when missing), start, end, strength
+    /// and frequency (numbers); null turns it off. False, with an error, for another key or a value of the wrong type.
     /// </summary>
     [UserChange]
-    public bool set_trigger_resistance(int side, Variant resistance, Variant device)
+    public bool set_trigger_resistance(int side, Variant resistance)
+        => _a.Open("set_trigger_resistance") && Resistance(side, resistance, "set_trigger_resistance", out var s, out var r)
+           && _a.Change("set_trigger_resistance", () => SetTriggerResistance(s, r));
+
+    /// <summary>GDScript: sets a trigger's resistance on one pad (as <see cref="set_trigger_resistance"/>); false when it is not a connected pad of the user's.</summary>
+    [UserChange]
+    public bool set_trigger_resistance_on(InputDeviceInfo device, int side, Variant resistance)
+        => DeviceArg(device, "set_trigger_resistance_on") && Resistance(side, resistance, "set_trigger_resistance_on", out var s, out var r)
+           && _a.Answer("set_trigger_resistance_on", () => SetTriggerResistance(s, r, device), false);
+
+    private bool Resistance(int side, Variant resistance, string method, out TriggerSide trigger, out TriggerResistance r)
     {
-        _ = _a.Live;
-        if (!DeviceArg(device, "set_trigger_resistance", out var index, out var info)) return false;
-        if (!Enum.IsDefined(typeof(TriggerSide), side))
+        r = TriggerResistance.Off;
+        if (!_a.Defined(method, side, out trigger)) return false;
+        if (!_a.Options(method, resistance, ResistanceKeys, out var d)) return false;
+        if (d == null) return true;
+        int mode = d.Integer("mode", (int)TriggerResistanceMode.Feedback);
+        r = new TriggerResistance
         {
-            GD.PushError($"[GodotEnhancedInput] haptics.set_trigger_resistance: no trigger side {side} (0 left, 1 right).");
-            return false;
-        }
-        var r = TriggerResistance.Off;
-        if (resistance.VariantType == Variant.Type.Dictionary)
-        {
-            var d = resistance.AsGodotDictionary();
-            r = new TriggerResistance
-            {
-                Mode = d.TryGetValue("mode", out var m) && Enum.IsDefined(typeof(TriggerResistanceMode), m.AsInt32())
-                    ? (TriggerResistanceMode)m.AsInt32() : TriggerResistanceMode.Feedback,
-                Start = d.TryGetValue("start", out var s) ? (float)s.AsDouble() : 0f,
-                End = d.TryGetValue("end", out var e) ? (float)e.AsDouble() : 1f,
-                Strength = d.TryGetValue("strength", out var st) ? (float)st.AsDouble() : 0f,
-                Frequency = d.TryGetValue("frequency", out var f) ? (float)f.AsDouble() : 0f,
-            };
-        }
-        return info != null ? SetTriggerResistance((TriggerSide)side, r, info) : Change("set_trigger_resistance", () => SetTriggerResistance((TriggerSide)side, r, index));
+            Start = (float)d.Number("start", 0.0), End = (float)d.Number("end", 1.0),
+            Strength = (float)d.Number("strength", 0.0), Frequency = (float)d.Number("frequency", 0.0),
+        };
+        return _a.Done(method, d) && _a.Defined(method, mode, out r.Mode);
     }
+
+    private static readonly string[] ResistanceKeys = { "mode", "start", "end", "strength", "frequency" };
 
     /// <summary>GDScript: vibrates the handheld device (amplitude −1: the default).</summary>
     [UserChange]
-    public bool vibrate_handheld(int milliseconds, float amplitude) => Change("vibrate_handheld", () => VibrateHandheld(milliseconds, amplitude));
+    public bool vibrate_handheld(int milliseconds, float amplitude) => _a.Change("vibrate_handheld", () => VibrateHandheld(milliseconds, amplitude));
 
-    /// <summary>GDScript: sets force feedback from a Dictionary with constant, spring, damper, friction, center and jolt (null: none).</summary>
+    /// <summary>GDScript: sets the force feedback of every wheel of the user's from a Dictionary with constant, spring, damper, friction, center and jolt (numbers; null: none). False, with an error, for another key or a value of the wrong type.</summary>
     [UserChange]
-    public bool set_force_feedback(Variant force, Variant device)
+    public bool set_force_feedback(Variant force)
+        => _a.Open("set_force_feedback") && Force(force, "set_force_feedback", out var f) && _a.Change("set_force_feedback", () => SetForceFeedback(f));
+
+    /// <summary>GDScript: sets one wheel's force feedback (as <see cref="set_force_feedback"/>); false when it is not a connected joypad of the user's.</summary>
+    [UserChange]
+    public bool set_force_feedback_on(InputDeviceInfo device, Variant force)
+        => DeviceArg(device, "set_force_feedback_on") && Force(force, "set_force_feedback_on", out var f)
+           && _a.Answer("set_force_feedback_on", () => SetForceFeedback(f, device), false);
+
+    private bool Force(Variant force, string method, out ForceFeedback f)
     {
-        if (!DeviceArg(device, "set_force_feedback", out var index, out var info)) return false;
-        var f = ForceFeedback.None;
-        if (force.VariantType == Variant.Type.Dictionary)
-        {
-            var d = force.AsGodotDictionary();
-            float Get(string key) => d.TryGetValue(key, out var v) ? (float)v.AsDouble() : 0f;
-            f = new ForceFeedback { Constant = Get("constant"), Spring = Get("spring"), Damper = Get("damper"), Friction = Get("friction"), Center = Get("center"), Jolt = Get("jolt") };
-        }
-        return info != null ? SetForceFeedback(f, info) : Change("set_force_feedback", () => SetForceFeedback(f, index));
+        f = ForceFeedback.None;
+        if (!_a.Options(method, force, ForceKeys, out var d)) return false;
+        if (d == null) return true;
+        float Get(string key) => (float)d.Number(key, 0.0);
+        f = new ForceFeedback { Constant = Get("constant"), Spring = Get("spring"), Damper = Get("damper"), Friction = Get("friction"), Center = Get("center"), Jolt = Get("jolt") };
+        return _a.Done(method, d);
     }
 
-    // A GDScript device argument: a joypad index (−1: every device of the user's; for lights, trigger resistance and force
-    // feedback, every pad) or an InputDeviceInfo; null is an error.
-    // With a device the result says whether the request was accepted for it: a connected device of the user's host that
-    // the user may use. It does not confirm the hardware output (a pad without a light, or one another user drives).
-    private bool DeviceArg(Variant device, string method, out int index, out InputDeviceInfo info)
+    private static readonly string[] ForceKeys = { "constant", "spring", "damper", "friction", "center", "jolt" };
+
+    // A GDScript device argument: an InputDeviceInfo. Null is an error, never "every device": a failed device lookup must
+    // not reach every pad (the commands without _on do that). A closed or disposed handle is reported first.
+    // The result says whether the request was accepted for the device: a connected device of the user's host that the
+    // user may use. It does not confirm the hardware output (a pad without a light, or one another user drives).
+    private bool DeviceArg(InputDeviceInfo device, string method)
     {
-        index = SourceKey.AnyDevice;
-        info = null;
-        if (!_a.Open(method)) return false;   // a closed or disposed handle is reported first, whatever the device
-        switch (device.VariantType)
-        {
-            case Variant.Type.Int:
-                index = device.AsInt32();
-                return true;
-            case Variant.Type.Nil:
-                // A failed device lookup must not turn into "every pad": that takes an explicit -1.
-                GD.PushError($"[GodotEnhancedInput] haptics.{method}: no device (null); pass -1 for every device of the user's.");
-                return false;
-            case Variant.Type.Object when device.AsGodotObject() is InputDeviceInfo d:
-                info = d;
-                return true;
-            default:
-                GD.PushError($"[GodotEnhancedInput] haptics.{method}: expected a joypad index or an InputDeviceInfo; got {device.VariantType}.");
-                return false;
-        }
+        if (!_a.Open(method)) return false;
+        if (device != null) return true;
+        _a.Error(method, "no device (null); the command without _on reaches every device of the user's.");
+        return false;
     }
+
+    // An _on command with nothing else to check: the device argument, then the change.
+    private T OnDevice<T>(string method, InputDeviceInfo device, Func<T> work, T refused)
+        => DeviceArg(device, method) ? _a.Answer(method, work, refused) : refused;
 
     /// <summary>GDScript: the vibration strength setting's name.</summary>
     [UserRead]
@@ -402,7 +379,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
 
     /// <summary>GDScript: sets the vibration strength setting's name.</summary>
     [UserChange]
-    public bool set_vibration_strength_setting(string name) => Change("set_vibration_strength_setting", () => VibrationStrengthSetting = name);
+    public bool set_vibration_strength_setting(string name) => _a.Change("set_vibration_strength_setting", () => VibrationStrengthSetting = name);
 
     /// <summary>GDScript: the force feedback strength setting's name.</summary>
     [UserRead]
@@ -410,7 +387,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
 
     /// <summary>GDScript: sets the force feedback strength setting's name.</summary>
     [UserChange]
-    public bool set_force_feedback_strength_setting(string name) => Change("set_force_feedback_strength_setting", () => ForceFeedbackStrengthSetting = name);
+    public bool set_force_feedback_strength_setting(string name) => _a.Change("set_force_feedback_strength_setting", () => ForceFeedbackStrengthSetting = name);
 
     /// <summary>GDScript: the refresh period of slow effects, in seconds.</summary>
     [UserRead]
@@ -418,7 +395,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
 
     /// <summary>GDScript: sets the refresh period of slow effects.</summary>
     [UserChange]
-    public bool set_refresh_seconds(float seconds) => Change("set_refresh_seconds", () => RefreshSeconds = seconds);
+    public bool set_refresh_seconds(float seconds) => _a.Change("set_refresh_seconds", () => RefreshSeconds = seconds);
 
     /// <summary>GDScript: the backend devices the user's effects can reach.</summary>
     [UserRead]

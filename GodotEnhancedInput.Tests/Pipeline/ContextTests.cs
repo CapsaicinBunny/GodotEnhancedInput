@@ -21,11 +21,11 @@ public class ContextTests
         rig.Player.IsTriggered(jump).Should().BeTrue();
         rig.Player.HasContext(context).Should().BeTrue();
 
-        rig.Player.RemoveContext(context).Should().BeTrue();
+        rig.Player.ForceRemoveContext(context).Should().BeTrue();
         rig.Tick();
         rig.Player.IsTriggered(jump).Should().BeFalse();
         rig.Player.HasContext(context).Should().BeFalse();
-        rig.Player.RemoveContext(context).Should().BeFalse();
+        rig.Player.ForceRemoveContext(context).Should().BeFalse();
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public class ContextTests
         using var rig = new Rig().Add(first).Add(second);
 
         rig.Player.GetContexts().Should().HaveCount(2);
-        rig.Player.RemoveContext(second);
+        rig.Player.ForceRemoveContext(second);
         rig.Player.HasContext(first).Should().BeTrue();
     }
 
@@ -470,7 +470,7 @@ public class ContextTests
     {
         var stages = typeof(InputTrigger).Assembly.GetTypes().Where(t => !t.IsAbstract && t.Namespace == "GodotEnhancedInput" &&
             (typeof(InputTrigger).IsAssignableFrom(t) || typeof(InputModifier).IsAssignableFrom(t) || typeof(InputCondition).IsAssignableFrom(t))).ToList();
-        Assert.Equal(63, stages.Count);   // 19 triggers, 28 modifiers, 16 conditions: update when one is added
+        Assert.Equal(66, stages.Count);   // 21 triggers, 29 modifiers, 16 conditions: update when one is added
         foreach (var type in stages) Assert.True(BuiltInTypes.Contains(type), $"{type.FullName} lacks [BuiltInStage]");
         Assert.False(BuiltInTypes.Contains(typeof(GodotEnhancedInput.ProjectTriggerInPluginNamespace)), "a project's stage in the plugin's namespace is the project's");
         Assert.True(new GodotEnhancedInput.ProjectTriggerInPluginNamespace().ReadsOtherActions);
@@ -543,7 +543,7 @@ public class ContextTests
         Assert.False(rig.Player.GetState(action).IsInputDown);
         Assert.False(rig.Player.WasTriggered(action));
         rig.Release(Key.K).Tick();
-        rig.Player.RemoveContext(overlay);
+        rig.Player.ForceRemoveContext(overlay);
 
         var replacement = Make.Bind(action, Key.L, trigger);
         gameplay.Bindings[0] = replacement;
@@ -620,7 +620,7 @@ public class ContextTests
         rig.Press(Key.Space).Tick();
         rig.Player.IsTriggered(jump).Should().BeFalse();
 
-        rig.Player.RemoveContext(pause);
+        rig.Player.ForceRemoveContext(pause);
         rig.Tick();
         rig.Player.IsTriggered(jump).Should().BeTrue();
     }
@@ -653,7 +653,7 @@ public class ContextTests
         rig.Player.Bind(jump, ActionEvents.Canceled, _ => canceled++);
 
         rig.Press(Key.Space).Tick();
-        rig.Player.RemoveContext(context);
+        rig.Player.ForceRemoveContext(context);
         rig.Tick();
 
         completed.Should().Be(0, "the key was not released");
@@ -671,7 +671,7 @@ public class ContextTests
 
         rig.Press(Key.F).Tick();
         rig.Player.GetPhase(charge).Should().Be(TriggerPhase.Ongoing);
-        rig.Player.RemoveContext(context);
+        rig.Player.ForceRemoveContext(context);
         rig.Tick();
         rig.Player.WasCanceled(charge).Should().BeTrue();
     }
@@ -687,7 +687,7 @@ public class ContextTests
         rig.Player.ContextRemoved += c => removed = c;
 
         rig.Add(context, 7);
-        rig.Player.RemoveContext(context);
+        rig.Player.ForceRemoveContext(context);
 
         added.Should().BeSameAs(context);
         addedPriority.Should().Be(7);

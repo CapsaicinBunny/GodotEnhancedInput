@@ -88,7 +88,7 @@ internal partial class InputPlayer
     /// <paramref name="withinSeconds"/> of input time (or it is triggered now) and it has not been consumed
     /// yet. A press of Jump just before landing is kept until the character can jump:
     /// <code>
-    /// if (IsOnFloor() &amp;&amp; player.ConsumeTriggered(jump, 0.15)) Jump();
+    /// if (IsOnFloor() &amp;&amp; player.TryConsumeBufferedTrigger(jump, 0.15)) Jump();
     /// </code>
     /// Phases and events are not changed (a release still completes the action), so other code reading the
     /// action is unaffected. With a <see cref="BufferTrigger"/> on the binding, the action itself stays
@@ -97,9 +97,9 @@ internal partial class InputPlayer
     /// once), which suits jump and attack buffering; it is not a queue. A cut-off (the context removed, the
     /// action disabled, focus lost…) forgets it unless <see cref="EnhancedInputAction.KeepBufferedWhenCanceled"/>.</para>
     /// </summary>
-    public bool ConsumeTriggered(EnhancedInputAction action, double withinSeconds = 0.0)
+    public bool TryConsumeBufferedTrigger(EnhancedInputAction action, double withinSeconds = 0.0)
     {
-        if (!WasTriggeredWithin(action, withinSeconds)) return false;
+        if (!HasBufferedTrigger(action, withinSeconds)) return false;
         var state = GetState(action);
         state.ConsumedActivation = state.TriggerCount;
         return true;
@@ -114,9 +114,9 @@ internal partial class InputPlayer
 
     /// <summary>
     /// Whether the action became triggered within the last <paramref name="withinSeconds"/> of input time,
-    /// or is triggered now, and that activation was not consumed by <see cref="ConsumeTriggered"/>.
+    /// or is triggered now, and that activation was not consumed by <see cref="TryConsumeBufferedTrigger"/>.
     /// </summary>
-    public bool WasTriggeredWithin(EnhancedInputAction action, double withinSeconds)
+    public bool HasBufferedTrigger(EnhancedInputAction action, double withinSeconds)
     {
         if (action == null) return false;
         var state = GetState(action);
@@ -138,21 +138,41 @@ internal partial class InputPlayer
     /// _driving.Dispose();   // back on foot
     /// </code>
     /// Handles are counted: when several scopes push the same context, it stays active until the last
-    /// handle is disposed (and while <see cref="AddContext(EnhancedInputMappingContext, int?, ContextOptions)"/> also holds it). Pushing a context that is
-    /// already active shares it and keeps its priority and options. <see cref="RemoveContext"/>,
-    /// <see cref="SwitchContext(EnhancedInputMappingContext, EnhancedInputMappingContext, int?, ContextOptions)"/> and
-    /// <see cref="ClearContexts"/> still remove it at once, for every holder. Without a priority the context's
+    /// handle is disposed (and while <see cref="AddContext(EnhancedInputMappingContext, int?, ContextOptions?)"/> also holds it). Pushing a context that is
+    /// already active shares it and keeps its priority and options (the handle's <see cref="ContextHandle.Conflict"/>
+    /// reports a priority or options asked for and not applied; options left out, null, ask for nothing, and options given
+    /// ask for exactly those, defaults included). <see cref="ForceRemoveContext"/>,
+    /// <see cref="ForceSwitchContext(EnhancedInputMappingContext, EnhancedInputMappingContext, int?, ContextOptions?)"/> and
+    /// <see cref="ClearAllContexts"/> still remove it at once, for every holder. Without a priority the context's
     /// <see cref="EnhancedInputMappingContext.DefaultPriority"/> is used, as by name (an explicit 0 stays 0).
     /// </summary>
-    public ContextHandle PushContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions options = default)
-        => PushContextCore(context, PriorityOf(context, priority), options);
-
-    private ContextHandle PushContextCore(EnhancedInputMappingContext context, int priority, ContextOptions options)
+    public ContextHandle PushContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions? options = null)
     {
-        var entry = FindEntry(context) ?? AddContextCore(context, priority, options, direct: false);
+        // Joining an activation keeps its priority and options: what the caller asked for explicitly and did not get
+        // is reported on the handle. A priority or options left out (null) ask for nothing; options given, even the
+        // defaults, ask for exactly those.
+        var conflict = ContextConflict.None;
+        if (FindEntry(context) is { } existing)
+        {
+            if (priority is { } asked && asked != existing.Priority) conflict |= ContextConflict.Priority;
+            if (options is { } wanted && !wanted.Equals(existing.Options)) conflict |= ContextConflict.Options;
+        }
+        var entry = FindEntry(context) ?? AddContextCore(context, PriorityOf(context, priority), options ?? default, direct: false);
         if (entry == null) return new ContextHandle(this, context, null);
         entry.Handles++;
-        return new ContextHandle(this, context, entry);
+        return new ContextHandle(this, context, entry, conflict);
+    }
+
+    /// <summary>Changes an active context's priority (every holder's); false when it is not active.</summary>
+    internal bool SetContextPriority(EnhancedInputMappingContext context, int priority)
+    {
+        var entry = FindEntry(context);
+        if (entry == null) return false;
+        if (entry.Priority == priority) return true;
+        entry.Priority = priority;
+        _planDirty = true;
+        InvalidatePrompts();
+        return true;
     }
 
     /// <summary>Whether a handle's activation is still in place (its context was not removed another way).</summary>
@@ -163,17 +183,18 @@ internal partial class InputPlayer
     {
         if (activation is not ContextEntry entry || entry.Removed) return;
         if (--entry.Handles > 0 || entry.Direct) return;
-        RemoveContext(entry.Context);
+        ForceRemoveContext(entry.Context);
     }
 
     /// <summary>
     /// Replaces one active context by another in a single change (no frame with both or neither).
-    /// <paramref name="from"/> is removed whoever holds it, like <see cref="RemoveContext"/>. Without a priority,
-    /// <paramref name="to"/> gets its <see cref="EnhancedInputMappingContext.DefaultPriority"/>.
+    /// <paramref name="from"/> is removed whoever holds it, like <see cref="ForceRemoveContext"/>. Without a priority,
+    /// <paramref name="to"/> gets its <see cref="EnhancedInputMappingContext.DefaultPriority"/>. With <paramref name="from"/>
+    /// and <paramref name="to"/> the same context, the activation is ended for every holder and a new one is added.
     /// </summary>
-    public void SwitchContext(EnhancedInputMappingContext from, EnhancedInputMappingContext to, int? priority = null, ContextOptions options = default)
+    public void ForceSwitchContext(EnhancedInputMappingContext from, EnhancedInputMappingContext to, int? priority = null, ContextOptions? options = null)
     {
-        if (from != null) RemoveContext(from);
+        if (from != null) ForceRemoveContext(from);
         if (to != null) AddContext(to, priority, options);
     }
 

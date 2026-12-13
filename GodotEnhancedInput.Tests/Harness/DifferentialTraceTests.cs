@@ -6,7 +6,7 @@ namespace GodotEnhancedInput.Tests.Harness;
 [Collection("Godot")]
 public sealed class DifferentialTraceTests
 {
-    private const string ArchiveName = "phase3-afedfe5-v1.zip";
+    private const string ArchiveName = "phase7-329e567-v2.zip";
     private const int SeedCount = 24;
     private static readonly string[] MigrationNames =
         ["structured-pose", "ownership-and-handoff", "timers-sequence-layout-and-callback"];

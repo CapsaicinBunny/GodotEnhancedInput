@@ -26,7 +26,7 @@ public partial class DifferentiateModifier : InputModifier
     }
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 value, in ModifierContext context)
+    internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context)
     {
         // The same differentiation as for four components (called directly, the three-component form must not skip it).
         var result = Apply(new Vector4(value.X, value.Y, value.Z, 0f), context);
@@ -37,6 +37,8 @@ public partial class DifferentiateModifier : InputModifier
     public override Vector4 Apply(Vector4 value, in ModifierContext context)
     {
         var m = context.Memory;
+        // A broken sample (NaN, an infinity) is skipped: no change, and the baseline stays (as zero it would be a jump).
+        if (ModifierMath.Finite(value) != value) return Vector4.Zero;
         if (!m.HasPrevious)
         {
             m.Previous4 = value;
@@ -48,7 +50,7 @@ public partial class DifferentiateModifier : InputModifier
         m.Previous4 = value;
         if (!PerSecond) return change;
 
-        if (m.Custom is not Pending pending) m.Custom = pending = new Pending();
+        var pending = m.GetCustom<Pending>();
         pending.Change += change;
         pending.Seconds += System.Math.Max(0.0, context.Delta);
         if (pending.Seconds <= 0) return pending.Rate;   // no time has passed yet: the change waits for it

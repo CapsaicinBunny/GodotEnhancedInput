@@ -53,17 +53,17 @@ public sealed partial class InputUser
 
     /// <summary>
     /// Whether the action became triggered within the last <paramref name="seconds"/> of input time, or is triggered
-    /// now, and that activation was not consumed by <see cref="ConsumeTriggered"/>.
+    /// now, and that activation was not consumed by <see cref="TryConsumeBufferedTrigger"/>.
     /// </summary>
-    public bool WasTriggeredWithin(EnhancedInputAction action, double seconds) => Reading(action)?.WasTriggeredWithin(action, seconds) ?? false;
+    public bool HasBufferedTrigger(EnhancedInputAction action, double seconds) => Reading(action)?.HasBufferedTrigger(action, seconds) ?? false;
 
     /// <summary>
     /// Input buffering: true once for each activation of the action within the last <paramref name="withinSeconds"/>
     /// (or now) that was not consumed yet. The buffer belongs to the user, not to a loop: an activation consumed in
     /// physics is gone for process too. False on a closed user.
     /// </summary>
-    public bool ConsumeTriggered(EnhancedInputAction action, double withinSeconds = 0.0)
-        => Reading(action) is { } runtime && IsOpen && runtime.ConsumeTriggered(action, withinSeconds);
+    public bool TryConsumeBufferedTrigger(EnhancedInputAction action, double withinSeconds = 0.0)
+        => Reading(action) is { } runtime && IsOpen && runtime.TryConsumeBufferedTrigger(action, withinSeconds);
 
     /// <summary>The action's phase now.</summary>
     public TriggerPhase GetPhase(EnhancedInputAction action) => Reading(action)?.GetPhase(action) ?? TriggerPhase.Idle;
@@ -82,11 +82,7 @@ public sealed partial class InputUser
     /// <exception cref="ArgumentNullException">No action.</exception>
     /// <exception cref="NotSupportedException"><typeparamref name="T"/> is not a type actions read as.</exception>
     /// <exception cref="InvalidCastException">The action's kind does not read as <typeparamref name="T"/>.</exception>
-    public T Read<T>(EnhancedInputAction action)
-    {
-        if (!ValueReads.TryConvert(action, ValueFacts(action), out T value, out var error) && error != null) throw error;
-        return value;
-    }
+    public T Read<T>(EnhancedInputAction action) => FactReads.Read<T>(action, ValueFacts(action));
 
     /// <summary>Like <see cref="Read{T}"/>, but never throws for a conversion: false when there is no usable value.</summary>
     /// <exception cref="ArgumentNullException">No action.</exception>
@@ -310,13 +306,13 @@ public sealed partial class InputUser
     public void StartInjecting(EnhancedInputAction action, ActionValue value) => Injecting(action).StartInjecting(action, value);
 
     /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
-    public void StartInjecting(EnhancedInputAction action, bool value) => Injecting(action).StartInjecting(action, new Vector4(value ? 1f : 0f, 0f, 0f, 0f));
+    public void StartInjecting(EnhancedInputAction action, bool value) => Injecting(action).StartInjecting(action, Lanes.Of(value));
 
     /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
-    public void StartInjecting(EnhancedInputAction action, float value) => Injecting(action).StartInjecting(action, new Vector4(value, 0f, 0f, 0f));
+    public void StartInjecting(EnhancedInputAction action, float value) => Injecting(action).StartInjecting(action, Lanes.Of(value));
 
     /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
-    public void StartInjecting(EnhancedInputAction action, Vector2 value) => Injecting(action).StartInjecting(action, new Vector4(value.X, value.Y, 0f, 0f));
+    public void StartInjecting(EnhancedInputAction action, Vector2 value) => Injecting(action).StartInjecting(action, Lanes.Of(value));
 
     /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
     public void StartInjecting(EnhancedInputAction action, Vector3 value) => Injecting(action).StartInjecting(action, value);
@@ -352,19 +348,19 @@ public sealed partial class InputUser
     }
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
-    public InjectionHandle BeginInjection(EnhancedInputAction action, bool value) => BeginInjection(action, new Vector4(value ? 1f : 0f, 0f, 0f, 0f));
+    public InjectionHandle BeginInjection(EnhancedInputAction action, bool value) => BeginInjection(action, Lanes.Of(value));
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
-    public InjectionHandle BeginInjection(EnhancedInputAction action, float value) => BeginInjection(action, new Vector4(value, 0f, 0f, 0f));
+    public InjectionHandle BeginInjection(EnhancedInputAction action, float value) => BeginInjection(action, Lanes.Of(value));
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
-    public InjectionHandle BeginInjection(EnhancedInputAction action, Vector2 value) => BeginInjection(action, new Vector4(value.X, value.Y, 0f, 0f));
+    public InjectionHandle BeginInjection(EnhancedInputAction action, Vector2 value) => BeginInjection(action, Lanes.Of(value));
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
-    public InjectionHandle BeginInjection(EnhancedInputAction action, Vector3 value) => BeginInjection(action, new Vector4(value.X, value.Y, value.Z, 0f));
+    public InjectionHandle BeginInjection(EnhancedInputAction action, Vector3 value) => BeginInjection(action, Lanes.Of(value));
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
-    public InjectionHandle BeginInjection(EnhancedInputAction action, Quaternion value) => BeginInjection(action, ActionValue.FromQuaternion(value));
+    public InjectionHandle BeginInjection(EnhancedInputAction action, Quaternion value) => BeginInjection(action, Lanes.Of(value));
 
     private InputPlayer Injecting(EnhancedInputAction action)
     {
@@ -411,16 +407,16 @@ public sealed partial class InputUser
     public VirtualControlHandle HoldVirtualControl(string name, Vector4 value) => Changing().HoldVirtualControl(name, value);
 
     /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
-    public VirtualControlHandle HoldVirtualControl(string name, float value) => HoldVirtualControl(name, new Vector4(value, 0f, 0f, 0f));
+    public VirtualControlHandle HoldVirtualControl(string name, float value) => HoldVirtualControl(name, Lanes.Of(value));
 
     /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
-    public VirtualControlHandle HoldVirtualControl(string name, Vector2 value) => HoldVirtualControl(name, new Vector4(value.X, value.Y, 0f, 0f));
+    public VirtualControlHandle HoldVirtualControl(string name, Vector2 value) => HoldVirtualControl(name, Lanes.Of(value));
 
     /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
-    public VirtualControlHandle HoldVirtualControl(string name, Vector3 value) => HoldVirtualControl(name, new Vector4(value.X, value.Y, value.Z, 0f));
+    public VirtualControlHandle HoldVirtualControl(string name, Vector3 value) => HoldVirtualControl(name, Lanes.Of(value));
 
     /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
-    public VirtualControlHandle HoldVirtualControl(string name, Quaternion value) => HoldVirtualControl(name, ActionValue.FromQuaternion(value));
+    public VirtualControlHandle HoldVirtualControl(string name, Quaternion value) => HoldVirtualControl(name, Lanes.Of(value));
 
     /// <summary>Cuts off everything the user holds (raw input, injections, virtual controls): actions end canceled with <paramref name="reason"/>.</summary>
     public void ClearInput(InputEndReason reason = InputEndReason.Cleared) => Changing().ClearRawInput(reason);

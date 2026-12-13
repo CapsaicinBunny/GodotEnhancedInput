@@ -12,10 +12,18 @@ public partial class EnhancedInput
 {
     /// <summary>A connected joypad's identity, or null (never asks Godot about a device that is not connected).</summary>
     private static string GuidOf(int device)
-        => device >= 0 && Input.GetConnectedJoypads().Contains(device) ? Input.GetJoyGuid(device) : null;
+        => JoypadFacts.IsConnected(device) ? Input.GetJoyGuid(device) : null;
 
     private void OnJoyConnectionChanged(long device, bool connected)
-        => NotifyJoypadConnection((int)device, connected, connected ? GuidOf((int)device) : null);
+    {
+        if (connected) _godotJoypads.Add((int)device);
+        else _godotJoypads.Remove((int)device);
+        NotifyJoypadConnection((int)device, connected, connected ? GuidOf((int)device) : null);
+    }
+
+    // The pad indices Godot itself has reported connected. A pad only the game reported (NotifyJoypadConnection: tests,
+    // a custom backend) is not in Godot's list, so the periodic check must not unplug it.
+    private readonly HashSet<int> _godotJoypads = new();
 
     /// <summary>
     /// Handles a joypad connecting or disconnecting (called from Godot's signal; public for tests and custom
@@ -249,17 +257,14 @@ public partial class EnhancedInput
 
     private JoypadReading ReadJoypad(int index, string guid, string serial, string name)
     {
-        bool known = Input.GetConnectedJoypads().Contains(index);
+        bool known = JoypadFacts.IsConnected(index);
         var r = new JoypadReading { Known = known, Guid = guid ?? string.Empty };
         r.Name = name ?? (known ? Input.GetJoyName(index) : $"Joypad {index}");
         if (known)
         {
-            if (serial == null)
-            {
-                var info = Input.GetJoyInfo(index);
-                serial = info.TryGetValue("serial_number", out var s) ? s.AsString() : string.Empty;
-            }
-            (r.Vendor, r.Product) = ControllerDetection.ReadIds(index);
+            var facts = JoypadFacts.Read(index);
+            serial ??= facts.Serial;
+            (r.Vendor, r.Product) = (facts.Vendor, facts.Product);
         }
         if (r.Vendor == 0 && ControllerDetection.TryParseGuid(r.Guid, out _, out var vendor, out var product))
         {
@@ -399,20 +404,28 @@ public partial class EnhancedInput
 
     /// <summary>
     /// Compares the registry with the joypads Godot reports and fixes any connection change that was
-    /// missed (live only; done every few seconds while ticking).
+    /// missed. A pad Godot does not report is disconnected, including one only the game reported with
+    /// <see cref="NotifyJoypadConnection(int, bool, string)"/>. The periodic check while ticking (live only, every
+    /// <see cref="DeviceCheckSeconds"/>) is gentler: it disconnects only pads Godot itself had reported, so a pad a
+    /// test or a backend connected stays until the game reports it gone.
     /// </summary>
-    public void VerifyConnectedDevices()
+    public void VerifyConnectedDevices() => VerifyConnectedDevices(onlyEngineReported: false);
+
+    private void VerifyConnectedDevices(bool onlyEngineReported)
     {
         EnsureBuiltinDevices();
         var connected = Input.GetConnectedJoypads();
         foreach (var index in connected)
         {
+            _godotJoypads.Add(index);
             var device = GetJoypadDevice(index);
             if (device == null || !device.IsDeviceConnected) NotifyJoypadConnection(index, true, Input.GetJoyGuid(index));
         }
         foreach (var device in _devices.ToArray())
-            if (device.Kind == InputDeviceKind.Joypad && device.IsDeviceConnected && !connected.Contains(device.Index))
-                NotifyJoypadConnection(device.Index, false);
+        {
+            if (device.Kind != InputDeviceKind.Joypad || !device.IsDeviceConnected || connected.Contains(device.Index)) continue;
+            if (_godotJoypads.Remove(device.Index) || !onlyEngineReported) NotifyJoypadConnection(device.Index, false);
+        }
         var touch = GetDevice("touch");
         if (touch != null) touch.IsDeviceConnected = DisplayServer.IsTouchscreenAvailable();
         _connectedJoypadsValid = false;

@@ -134,7 +134,7 @@ public static class TraceRunner
                     user?.PushContext(_scenario.Contexts[op.Name], op.Priority);
                     break;
                 case TraceOpKind.RemoveContext:
-                    user?.RemoveContext(_scenario.Contexts[op.Name]);
+                    user?.ForceRemoveContext(_scenario.Contexts[op.Name]);
                     break;
                 case TraceOpKind.SetLayout:
                     user?.Layouts.Set(string.IsNullOrEmpty(op.Name) ? null : _scenario.Layouts[op.Name]);

@@ -82,7 +82,10 @@ public partial class EnhancedInput : Node
     [Export] public double DeviceCheckSeconds { get; set; } = 2.0;
 
     private bool _tickedThisFrame;
-    private ulong _lastTickUsec;
+    // TickMode.Auto's game clock: the sum of the frames' process deltas (scaled by Engine.TimeScale, fixed under
+    // --fixed-fps and Movie Maker), and where it stood at the last tick. NaN: no tick yet.
+    private double _autoClock;
+    private double _autoClockAtTick = double.NaN;
 
     /// <summary>How event intake shares input with the GUI.</summary>
     [Export] public GuiPolicy GuiPolicy { get; set; } = GuiPolicy.RespectGui;
@@ -267,25 +270,32 @@ public partial class EnhancedInput : Node
     public void Tick(double delta)
     {
         PollBackends(delta);
+        // A backend, or a handler of what it reported, may free the host: the tick ends there (its users closed with it).
+        if (!IsInstanceValid(this)) return;
         bool live = IsInsideTree() && !Engine.IsEditorHint();
         if (live)
         {
             _joypadCheckTimer += delta;
-            if (_joypadCheckTimer >= DeviceCheckSeconds) { _joypadCheckTimer = 0; VerifyConnectedDevices(); }
+            if (_joypadCheckTimer >= DeviceCheckSeconds)
+            {
+                _joypadCheckTimer = 0;
+                VerifyConnectedDevices(onlyEngineReported: true);
+                if (!IsInstanceValid(this)) return;   // a connection handler freed it
+            }
         }
         TickUsers(delta, live && ReleaseStuckInput);
     }
 
+    // Ticks once per frame, by the game time since the last tick (not the wall clock: a stepped or fixed-fps run, a
+    // movie render or a hitch must not run holds and taps on real time). A frame's own process delta is known only in
+    // _Process, so a tick in the first physics step uses the time up to the previous frame; the sum stays exact.
     private void AutoTick(double fallbackDelta)
     {
         if (_tickedThisFrame) return;
         _tickedThisFrame = true;
-        ulong now = Time.GetTicksUsec();
-        double delta = _lastTickUsec == 0 || now <= _lastTickUsec
-            ? fallbackDelta
-            : System.Math.Min(1.0, (now - _lastTickUsec) / 1_000_000.0) * Engine.TimeScale;
-        _lastTickUsec = now;
-        Tick(delta);
+        double delta = double.IsNaN(_autoClockAtTick) ? fallbackDelta : _autoClock - _autoClockAtTick;
+        _autoClockAtTick = _autoClock;
+        Tick(System.Math.Clamp(delta, 0.0, System.Math.Max(1.0, Engine.TimeScale)));   // at most a second of game time
     }
 
     /// <inheritdoc/>
@@ -310,9 +320,12 @@ public partial class EnhancedInput : Node
         if (TickMode == TickMode.Process) Tick(delta);
         else if (TickMode == TickMode.Auto)
         {
+            if (double.IsFinite(delta) && delta > 0) _autoClock += delta;   // this frame's game time
             AutoTick(delta);
+            if (!IsInstanceValid(this)) return;
             _tickedThisFrame = false;   // this node processes first; the next frame ticks again
         }
+        if (!IsInstanceValid(this)) return;   // freed by something the tick ran
         PublishFrames(InputLoop.Process);
         StreamProfilerFrames(delta);
     }
@@ -322,6 +335,7 @@ public partial class EnhancedInput : Node
     {
         if (TickMode == TickMode.Physics) Tick(delta);
         else if (TickMode == TickMode.Auto) AutoTick(delta);
+        if (!IsInstanceValid(this)) return;   // freed by something the tick ran
         PublishFrames(InputLoop.Physics);
     }
 
@@ -330,8 +344,11 @@ public partial class EnhancedInput : Node
     /// <see cref="InputUser.Process"/>). The host calls it at the start of each physics step and each rendered frame,
     /// after any tick in that loop, whatever the <see cref="TickMode"/>.
     /// </summary>
+    /// <exception cref="System.ArgumentOutOfRangeException">Not a loop (<see cref="InputLoop.Process"/> or <see cref="InputLoop.Physics"/>).</exception>
     public void PublishFrames(InputLoop loop)
     {
+        if (loop is not (InputLoop.Process or InputLoop.Physics))
+            throw new System.ArgumentOutOfRangeException(nameof(loop), loop, "Not an InputLoop.");
         // Every frame, so by index and without a copy: publishing allocates nothing in steady state.
         var open = _world.Open;
         for (int i = 0; i < open.Count; i++)

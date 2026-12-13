@@ -20,7 +20,7 @@ public partial class CalibrationModifier : InputModifier
     [Export] public Vector3 Max { get; set; } = new(1f, 1f, 1f);
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 v, in ModifierContext context)
+    internal override Vector3 ApplyXyz(Vector3 v, in ModifierContext context)
         => new(Map(v.X, Min.X, Center.X, Max.X), Map(v.Y, Min.Y, Center.Y, Max.Y), Map(v.Z, Min.Z, Center.Z, Max.Z));
 
     /// <summary>Maps one value with a min/centre/max calibration.</summary>

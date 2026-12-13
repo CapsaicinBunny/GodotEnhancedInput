@@ -278,7 +278,7 @@ public class AnalogAndGestureTests
         {
             rig.Press(Key.Space).Tick(3).Release(Key.Space).Tick();
             second.Press(Key.Space).Tick(3).Release(Key.Space).Tick();
-            rig.Player.RemoveContext(context);
+            rig.Player.ForceRemoveContext(context);
             Count(rig, select, open, 30).Should().Be((0, 0), "the context went before the window ended");
             Count(second, select, open, 30).Should().Be((1, 0), "the other player's tap is its own");
         }
@@ -349,12 +349,12 @@ public class AnalogAndGestureTests
         var differentiate = new DifferentiateModifier();
         var memory = new ModifierMemory();
         var context = new ModifierContext(ActionValueKind.Axis3D, 0.02, null, memory);
-        differentiate.Apply(new Vector3(1, 2, 3), context).Should().Be(Vector3.Zero, "the baseline");
-        differentiate.Apply(new Vector3(1.5f, 2, 2), context).Should().Be(new Vector3(0.5f, 0, -1));
+        differentiate.Run(new Vector3(1, 2, 3), context).Should().Be(Vector3.Zero, "the baseline");
+        differentiate.Run(new Vector3(1.5f, 2, 2), context).Should().Be(new Vector3(0.5f, 0, -1));
         var perSecond = new DifferentiateModifier { PerSecond = true };
         var rates = new ModifierMemory();
-        perSecond.Apply(Vector3.Zero, new ModifierContext(ActionValueKind.Axis3D, 0.02, null, rates));
-        perSecond.Apply(new Vector3(0.5f, 0, 0), new ModifierContext(ActionValueKind.Axis3D, 0.02, null, rates)).X.Should().BeApproximately(25f, 1e-3f);
+        perSecond.Run(Vector3.Zero, new ModifierContext(ActionValueKind.Axis3D, 0.02, null, rates));
+        perSecond.Run(new Vector3(0.5f, 0, 0), new ModifierContext(ActionValueKind.Axis3D, 0.02, null, rates)).X.Should().BeApproximately(25f, 1e-3f);
     }
 
     [Theory]

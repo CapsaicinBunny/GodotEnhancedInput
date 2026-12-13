@@ -40,12 +40,14 @@ internal partial class InputPlayer
             return;
         }
 
+        // A NaN or infinite delta would leave the input time NaN or infinite for good (Math.Max passes NaN through).
+        if (!double.IsFinite(delta)) delta = 0.0;
         ulong now = Raw.Clock();
         if (_lastFrameUsec == 0 || now < _lastFrameUsec) _lastFrameUsec = now;
         if (_replay == null) PollSensorsForTick(delta);   // before the recorded frame closes, so replays see them in the same frame
         delta = BeginTickRecording(delta, now);
         _tick++;
-        double frameDelta = Math.Max(0.0, delta);
+        double frameDelta = double.IsFinite(delta) ? Math.Max(0.0, delta) : 0.0;   // a replayed tick's too
         UpdateCapture(frameDelta);
         Raw.SetFrameWindow(_lastFrameUsec, now, UseEventTimes || _replay != null);
         _frameStartSeconds = _lastFrameUsec / 1_000_000.0;
@@ -292,8 +294,8 @@ internal partial class InputPlayer
         Raw.BeginSample(++_poseSequence);
         try
         {
-            ReceiveChannel(originKey, new Vector4(ray.Value.Origin.X, ray.Value.Origin.Y, ray.Value.Origin.Z, 0f));
-            ReceiveChannel(directionKey, new Vector4(ray.Value.Direction.X, ray.Value.Direction.Y, ray.Value.Direction.Z, 0f));
+            ReceiveChannel(originKey, Lanes.Of(ray.Value.Origin));
+            ReceiveChannel(directionKey, Lanes.Of(ray.Value.Direction));
         }
         finally
         {
@@ -561,7 +563,7 @@ internal partial class InputPlayer
             return;
         }
 
-        var source = EffectiveSource(resolved);
+        var source = EffectiveSource(resolved, out _);
         if (source != null && source.Kind == SourceKind.Composite && source.FindPartCycle() is { } cycle)
         {
             // A composite holding itself would never finish reading: the binding reads nothing (the validator reports it).
@@ -718,6 +720,7 @@ internal partial class InputPlayer
             if (_states.Remove(action, out var state))
             {
                 _dormantStates.Add(action, state);
+                StateSetVersion++;
                 RetireIntoFrames(action, state);
             }
         _retiredActions.Clear();
@@ -1025,14 +1028,7 @@ internal partial class InputPlayer
             catch (Exception e) { GD.PushError($"[GodotEnhancedInput] ActionEventRaised handler threw: {e}"); }
         }
 
-        var signal = flag switch
-        {
-            ActionEvents.Started => SignalName.ActionStarted,
-            ActionEvents.Ongoing => SignalName.ActionOngoing,
-            ActionEvents.Triggered => SignalName.ActionTriggered,
-            ActionEvents.Completed => SignalName.ActionCompleted,
-            _ => SignalName.ActionCanceled,
-        };
+        var signal = ActionSignals.Of(flag) ?? SignalName.ActionCanceled;
         if (MomentOf(flag) is { } moment && ActionEventsOf(action) is { Count: > 0 }) QueueActionMoment(action, moment);
         if (!EmitActionSignals || CallbacksSuspended) return;
         // A user's signals are its handle's: the one a script connects to (skipped when no handle is held).
@@ -1041,7 +1037,6 @@ internal partial class InputPlayer
         {
             if (OwningUser.ExistingView is not { } view) return;
             target = view;
-            signal = UserSignalOf(flag);
         }
         if (!target.HasConnections(signal)) return;
         // The argument list and the action's variant are reused, so emitting does not allocate.
@@ -1054,15 +1049,6 @@ internal partial class InputPlayer
         target.EmitSignal(signal, _signalArgs);
         _signalArgs[0] = default;
     }
-
-    private static StringName UserSignalOf(ActionEvents flag) => flag switch
-    {
-        ActionEvents.Started => InputUser.SignalName.ActionStarted,
-        ActionEvents.Ongoing => InputUser.SignalName.ActionOngoing,
-        ActionEvents.Triggered => InputUser.SignalName.ActionTriggered,
-        ActionEvents.Completed => InputUser.SignalName.ActionCompleted,
-        _ => InputUser.SignalName.ActionCanceled,
-    };
 
     private readonly Variant[] _signalArgs = new Variant[1];
 
@@ -1175,6 +1161,7 @@ internal sealed class ReadCollector
         var type = modifier.GetType();
         if (type == typeof(CombineModifier)) Actions.Add(((CombineModifier)modifier).Action);
         else if (type == typeof(LatchModifier)) Actions.Add(((LatchModifier)modifier).Action);
+        else if (type == typeof(GyroSpaceModifier)) Actions.Add(((GyroSpaceModifier)modifier).Gravity);
         else if (type == typeof(BranchModifier))
         {
             var branch = (BranchModifier)modifier;

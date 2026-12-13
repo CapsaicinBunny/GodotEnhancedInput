@@ -60,7 +60,7 @@ public class ApiBoundaryTests
         var context = Make.Context("C", Make.Bind(jump, Key.Space));
         using var rig = new Rig().Add(context);
         rig.Press(Key.Space).Tick();
-        rig.Player.RemoveContext(context);
+        rig.Player.ForceRemoveContext(context);
         rig.Tick();
         rig.Player.WasReleased(jump).Should().BeFalse("the context was removed: nobody let go");
         rig.Player.WasCanceled(jump).Should().BeTrue();
@@ -107,11 +107,11 @@ public class ApiBoundaryTests
         rig.Player.GetContextPriority(menu).Should().Be(100);
         rig.Player.AddContext(menu, 0);
         rig.Player.GetContextPriority(menu).Should().Be(0, "an explicit 0 stays 0");
-        rig.Player.RemoveContext(menu);
+        rig.Player.ForceRemoveContext(menu);
 
         var gameplay = Make.Context("gameplay");
         rig.Player.AddContext(gameplay);
-        rig.Player.SwitchContext(gameplay, menu);
+        rig.Player.ForceSwitchContext(gameplay, menu);
         rig.Player.GetContextPriority(menu).Should().Be(100);
         var scope = rig.Player.CreateScope();
         scope.PushContext(gameplay);
@@ -253,6 +253,8 @@ public class ApiBoundaryTests
             "create_user", "get_users", "get_device_users", "transfer_device", "window_route", "device_route", "manual_route",
             "get_devices", "get_device", "find_action", "feed_event", "tick",
             "get_reconnect_candidates", "is_joypad_reconnect_pending", "is_joypad_reconnect_correctable", "resolve_joypad_reconnect",
+            "get_user", "get_joypad_device", "get_custom_device", "get_connected_joypads", "get_stuck_input_released", "describe_state",
+            "publish_frames", "reset_all_input", "verify_connected_devices", "notify_joypad_connection", "set_device_control", "set_device_pose",
         });
     }
 

@@ -9,7 +9,10 @@ internal partial class InputPlayer
     /// <summary>Raised when the profile changes what a rebindable binding reads.</summary>
     [Signal] public delegate void BindingsChangedEventHandler();
 
-    /// <summary>Raised when a capture bound a press to a slot (the source may be refused by the conflict policy; see <see cref="RebindCompleted"/>).</summary>
+    /// <summary>
+    /// Raised when a capture bound a press to a slot: after the rebind was tried (the slot already reads it, unless the
+    /// conflict policy refused it) and just before <see cref="RebindCompleted"/>.
+    /// </summary>
     [Signal] public delegate void RebindCapturedEventHandler(string rebindId, InputSource source);
 
     /// <summary>Raised when a capture was canceled.</summary>
@@ -119,16 +122,19 @@ internal partial class InputPlayer
                        + "(InputUserNode.ProfileId) to keep their rebinds.");
     }
 
-    /// <summary>Loads a profile and uses it. Returns false (and keeps the current one) if the file is missing or unreadable.</summary>
-    public bool LoadProfile(string path = null)
+    /// <summary>
+    /// Loads a profile (null: <see cref="DefaultProfilePath"/>) and uses it. Anything but <see cref="ProfileLoadStatus.Loaded"/>
+    /// keeps the current one; a blank path (empty or only white space) is <see cref="ProfileLoadStatus.InvalidName"/>, as
+    /// saving to one is <see cref="Error.InvalidParameter"/>.
+    /// </summary>
+    public ProfileLoadStatus LoadProfile(string path = null)
     {
         var warnings = new List<string>();
         var loaded = InputProfile.Load(path ?? DefaultProfilePath, warnings, out var status);
         LastProfileLoadStatus = status;
         LastProfileLoadWarnings = warnings.AsReadOnly();   // this load's, kept as they were (a later load does not change them)
-        if (loaded == null) return false;
-        Profile = loaded;
-        return true;
+        if (loaded != null) Profile = loaded;
+        return status;
     }
 
     /// <summary>
@@ -139,27 +145,69 @@ internal partial class InputPlayer
     /// registered for rebinding, or its layout selected), and the profile raises <see cref="InputProfile.Changed"/> then.
     /// <paramref name="context"/> is the context the binding is read in; only the layout's overrides for that context apply. A null context means the first of the player's known contexts (<see cref="GetKnownContexts"/>) that holds the binding.
     /// </summary>
+    /// <remarks>
+    /// The source as the runtime holds it, read without allocating: when it is the profile's override it is the stored
+    /// object itself, so it never leaves the runtime as it is. A public read goes through
+    /// <see cref="GetEffectiveSource(ActionBinding, EnhancedInputMappingContext, out bool)"/> and <see cref="HandOut"/>.
+    /// </remarks>
     public InputSource GetEffectiveSource(ActionBinding binding, EnhancedInputMappingContext context = null)
-        => binding == null ? null : EffectiveSource(ResolveBinding(binding, context));
+        => GetEffectiveSource(binding, context, out _);
 
-    // The profile's override for the binding's slot (as the layout has it in the binding's context), else the source the
-    // layout gives the binding there.
-    private InputSource EffectiveSource(in ResolvedBinding binding)
+    /// <summary>
+    /// <see cref="GetEffectiveSource(ActionBinding, EnhancedInputMappingContext)"/>, saying whether the source is the
+    /// profile's override (<paramref name="fromProfile"/>; then the binding is rebound, and a null source is a cleared slot).
+    /// </summary>
+    internal InputSource GetEffectiveSource(ActionBinding binding, EnhancedInputMappingContext context, out bool fromProfile)
     {
-        if (string.IsNullOrEmpty(binding.RebindId)) return binding.Source;
-        return TryGetProfileOverride(binding.Binding, binding.RebindId, out var source) ? source : binding.Source;
+        fromProfile = false;
+        return binding == null ? null : EffectiveSource(ResolveBinding(binding, context), out fromProfile);
     }
+
+    // The one resolver of what a binding reads: the profile's override for the binding's slot (as the layout has it in
+    // the binding's context), else the source the layout gives the binding there. The reference itself, for the runtime:
+    // fromProfile marks the profile's stored override, which leaves the runtime only through HandOut.
+    private InputSource EffectiveSource(in ResolvedBinding binding, out bool fromProfile)
+    {
+        InputSource source = null;
+        fromProfile = !string.IsNullOrEmpty(binding.RebindId) && TryGetProfileOverride(binding.Binding, binding.RebindId, out source);
+        return fromProfile ? source : binding.Source;
+    }
+
+    /// <summary>
+    /// A binding fully resolved for this player: <see cref="ResolveBinding"/> (the layout, its parents, the binding), then
+    /// the profile's override for its slot. A rebound binding has <see cref="ResolvedBinding.IsRebound"/>, the override as
+    /// its source (a copy, see <see cref="HandOut"/>) and no prompt glyph (prompts show the rebound input's own).
+    /// </summary>
+    public ResolvedBinding ResolveEffectiveBinding(ActionBinding binding, EnhancedInputMappingContext context = null)
+    {
+        var resolved = ResolveBinding(binding, context);
+        if (binding == null) return resolved;
+        var source = EffectiveSource(resolved, out bool rebound);
+        return rebound ? resolved with { Source = HandOut(source, true), PromptGlyph = null, IsRebound = true } : resolved;
+    }
+
+    /// <summary>
+    /// The one boundary for a source leaving the runtime through a public API (a slot, a conflict, a prompt, an effective
+    /// source or binding): a profile's override is handed out as a deep copy, so game code changes it only through the
+    /// profile (or a rebind), which raises <see cref="InputProfile.Changed"/> and rebuilds the bindings. A source the game
+    /// authored (a binding's, a layout's) is its own resource and is handed out as it is: game code already holds it,
+    /// edits it in place by design (then <see cref="InputUser.RefreshBindings"/>), and prompts recognise it by reference
+    /// (<see cref="PromptIconSet.GetIcon(ActionPrompt)"/>). Only a profile's source is copied, so a read that finds no
+    /// rebind allocates nothing.
+    /// </summary>
+    internal static InputSource HandOut(InputSource source, bool fromProfile)
+        => fromProfile && source != null ? (InputSource)source.Duplicate(true) : source;
 
     // The profile's override for the binding's slot, or for one of its former ids (they belong to the binding's own
     // slot, not to one a layout gives it), read as it is.
     private bool TryGetProfileOverride(ActionBinding binding, string rebindId, out InputSource source)
     {
         var profile = Profile;
-        if (profile.TryGetOverride(rebindId, out source)) return true;
+        if (profile.TryPeekOverride(rebindId, out source)) return true;
         var former = binding.RebindFormerIds;
         if (former != null && former.Length > 0 && rebindId == binding.RebindId)
             foreach (var old in former)
-                if (profile.TryGetOverride(old, out source)) return true;
+                if (profile.TryPeekOverride(old, out source)) return true;
         source = null;
         return false;
     }
@@ -223,31 +271,37 @@ internal partial class InputPlayer
     {
         var slots = new List<RebindSlot>();
         var byId = new System.Collections.Generic.Dictionary<string, RebindSlot>(StringComparer.Ordinal);
-        foreach (var context in GetKnownContexts())
+        foreach (var (context, binding, rebindId) in BindingsOf(GetKnownContexts()))
         {
-            foreach (var binding in GetBindings(context))
+            if (string.IsNullOrEmpty(rebindId)) continue;
+            if (!byId.TryGetValue(rebindId, out var slot))
             {
-                string rebindId = GetEffectiveRebindId(binding, context);
-                if (binding == null || string.IsNullOrEmpty(rebindId)) continue;
-                if (!byId.TryGetValue(rebindId, out var slot))
+                // A slot shows the profile's override as a copy: game code changes it through a rebind, never in place.
+                var current = HandOut(GetEffectiveSource(binding, context, out bool overridden), overridden);
+                slot = new RebindSlot(rebindId)
                 {
-                    var current = GetEffectiveSource(binding, context);
-                    slot = new RebindSlot(rebindId)
-                    {
-                        DisplayName = string.IsNullOrEmpty(binding.RebindDisplayName) ? binding.Action?.GetDisplayName() ?? rebindId : binding.RebindDisplayName,
-                        Category = binding.RebindCategory ?? string.Empty,
-                        Action = binding.Action,
-                        DefaultSource = LayoutSource(binding, context),   // the layout's input: resetting a rebind goes back to it
-                        CurrentSource = current,
-                        IsOverridden = TryGetProfileOverride(binding, rebindId, out _),
-                    };
-                    byId[rebindId] = slot;
-                    slots.Add(slot);
-                }
-                slot._bindings.Add((context, binding));
+                    DisplayName = string.IsNullOrEmpty(binding.RebindDisplayName) ? binding.Action?.GetDisplayName() ?? rebindId : binding.RebindDisplayName,
+                    Category = binding.RebindCategory ?? string.Empty,
+                    Action = binding.Action,
+                    DefaultSource = LayoutSource(binding, context),   // the layout's input: resetting a rebind goes back to it
+                    CurrentSource = current,
+                    IsOverridden = overridden,
+                };
+                byId[rebindId] = slot;
+                slots.Add(slot);
             }
+            slot._bindings.Add((context, binding));
         }
         return slots;
+    }
+
+    // The bindings of the contexts as GetBindings gives them (null ones skipped), in order, with their effective rebind ids
+    // (empty: not rebindable).
+    private IEnumerable<(EnhancedInputMappingContext Context, ActionBinding Binding, string RebindId)> BindingsOf(List<EnhancedInputMappingContext> contexts)
+    {
+        foreach (var context in contexts)
+            foreach (var binding in GetBindings(context))
+                if (binding != null) yield return (context, binding, GetEffectiveRebindId(binding, context));
     }
 
     /// <summary>The slot with an id, or null.</summary>
@@ -276,25 +330,21 @@ internal partial class InputPlayer
         if (scope == ConflictScope.SameContext)
         {
             contexts = new List<EnhancedInputMappingContext>();
-            foreach (var context in known)
-                foreach (var binding in GetBindings(context))
-                    if (binding != null && GetEffectiveRebindId(binding, context) == id) { contexts.Add(context); break; }
+            foreach (var (context, _, rebindId) in BindingsOf(known))
+                if (rebindId == id && !contexts.Contains(context)) contexts.Add(context);
         }
 
         var reportedIds = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var context in contexts)
+        foreach (var (context, binding, rebindId) in BindingsOf(contexts))
         {
-            foreach (var binding in GetBindings(context))
-            {
-                if (binding == null || binding.Action == null) continue;
-                string rebindId = GetEffectiveRebindId(binding, context);
-                bool rebindable = !string.IsNullOrEmpty(rebindId);
-                if (rebindable && (rebindId == id || reportedIds.Contains(rebindId))) continue;
-                var current = GetEffectiveSource(binding, context);
-                if (current == null || !current.Overlaps(source)) continue;
-                if (rebindable) reportedIds.Add(rebindId);
-                conflicts.Add(new RebindConflict(context, binding, current, rebindId));
-            }
+            if (binding.Action == null) continue;
+            bool rebindable = !string.IsNullOrEmpty(rebindId);
+            if (rebindable && (rebindId == id || reportedIds.Contains(rebindId))) continue;
+            var current = GetEffectiveSource(binding, context, out bool fromProfile);
+            if (current == null || !current.Overlaps(source)) continue;
+            if (rebindable) reportedIds.Add(rebindId);
+            // A conflict leaves the runtime (FindConflicts, RebindResult.Conflicts): a profile's override as a copy.
+            conflicts.Add(new RebindConflict(context, binding, HandOut(current, fromProfile), rebindId));
         }
         return conflicts;
     }
@@ -348,15 +398,32 @@ internal partial class InputPlayer
         });
 
         result.Applied = true;
-        RebindCompleted?.Invoke(result);
+        RaiseRebindCompleted(result);
         return result;
     }
 
     private RebindResult FailRebind(RebindResult result, string reason)
     {
         result.FailureReason = reason;
-        RebindCompleted?.Invoke(result);
+        RaiseRebindCompleted(result);
         return result;
+    }
+
+    // The capture whose rebind is running: reported as captured once the rebind is made (or refused), before it
+    // completes, so a RebindCaptured handler reads the slot as it is now and an open session already has the step.
+    private (string Id, InputSource Source)? _capturedPending;
+
+    private void RaiseRebindCompleted(RebindResult result)
+    {
+        RaiseCapturedPending();
+        RebindCompleted?.Invoke(result);
+    }
+
+    private void RaiseCapturedPending()
+    {
+        if (_capturedPending is not { } captured) return;
+        _capturedPending = null;
+        EmitSignal(SignalName.RebindCaptured, captured.Id, captured.Source);
     }
 
     /// <summary>
@@ -370,7 +437,7 @@ internal partial class InputPlayer
         if (current == null || part < 0 || part >= current.GetParts().Count)
         {
             var failed = new RebindResult(id) { Source = source, FailureReason = $"slot '{id}' has no part {part}" };
-            RebindCompleted?.Invoke(failed);
+            RaiseRebindCompleted(failed);
             return failed;
         }
         return Rebind(id, current.WithPart(part, source), policy, scope);
@@ -463,32 +530,39 @@ internal partial class InputPlayer
     }
 
     /// <summary>
-    /// Loads a named profile. Returns false (keeping the current one) if it is missing or unreadable, or if the name is not
-    /// one a profile can have (<see cref="ProfileLoadStatus.InvalidName"/>).
+    /// Loads a named profile. Anything but <see cref="ProfileLoadStatus.Loaded"/> keeps the current one; a name no profile
+    /// can have is <see cref="ProfileLoadStatus.InvalidName"/>.
     /// </summary>
-    public bool LoadProfileNamed(string name)
+    public ProfileLoadStatus LoadProfileNamed(string name)
     {
         if (IsValidProfileName(name)) return LoadProfile($"{ProfileFolder}/{name}.json");
         LastProfileLoadStatus = ProfileLoadStatus.InvalidName;   // the last load's report is not this one's
         LastProfileLoadWarnings = System.Array.Empty<string>();
-        return false;
+        return ProfileLoadStatus.InvalidName;
     }
 
-    /// <summary>Deletes a named profile file. False when there is none, or the name is not one a profile can have.</summary>
-    public bool DeleteProfile(string name)
+    /// <summary>
+    /// Deletes a named profile file: <see cref="Error.Ok"/>, <see cref="Error.FileNotFound"/> when there is none,
+    /// <see cref="Error.InvalidParameter"/> for a name no profile can have, or the file system's error.
+    /// </summary>
+    public Error DeleteProfile(string name)
     {
-        if (!IsValidProfileName(name)) return false;
+        if (!IsValidProfileName(name)) return Error.InvalidParameter;
         var absolute = ProjectSettings.GlobalizePath($"{ProfileFolder}/{name}.json");
-        return FileAccess.FileExists(absolute) && DirAccess.RemoveAbsolute(absolute) == Error.Ok;
+        return FileAccess.FileExists(absolute) ? DirAccess.RemoveAbsolute(absolute) : Error.FileNotFound;
     }
 
-    /// <summary>Applies a preset file (overrides and settings) on top of the current profile, or replacing it.</summary>
-    public bool ImportPreset(string path, bool replace = false)
+    /// <summary>
+    /// Applies a preset file (overrides and settings) on top of the current profile, or replacing it. Anything but Loaded
+    /// changes nothing; a blank path (empty or only white space) is <see cref="ProfileLoadStatus.InvalidName"/>, as for
+    /// <see cref="ApplyPreset"/> and a named profile.
+    /// </summary>
+    public ProfileLoadStatus ImportPreset(string path, bool replace = false)
     {
-        var preset = InputProfile.Load(path);
-        if (preset == null) return false;
-        Profile.Apply(preset, replace);
-        return true;
+        if (string.IsNullOrWhiteSpace(path)) return ProfileLoadStatus.InvalidName;   // no file can have it: nothing to look for
+        var preset = InputProfile.Load(path, null, out var status);
+        if (preset != null) Profile.Apply(preset, replace);
+        return status;
     }
 
     /// <summary>
@@ -506,11 +580,12 @@ internal partial class InputPlayer
 
     /// <summary>
     /// Applies one of the configuration's presets by name (see <see cref="GetPresets"/>), or a preset file by path, on top
-    /// of the current profile or replacing it. False when there is no such preset or it does not load.
+    /// of the current profile or replacing it. <see cref="ProfileLoadStatus.Missing"/> when there is no such preset,
+    /// <see cref="ProfileLoadStatus.InvalidName"/> for a blank one (empty or only white space); anything but Loaded changes nothing.
     /// </summary>
-    public bool ApplyPreset(string nameOrPath, bool replace = false)
+    public ProfileLoadStatus ApplyPreset(string nameOrPath, bool replace = false)
     {
-        if (string.IsNullOrEmpty(nameOrPath)) return false;
+        if (string.IsNullOrWhiteSpace(nameOrPath)) return ProfileLoadStatus.InvalidName;
         if (Configuration?.ProfilePresets != null)
             foreach (var path in Configuration.ProfilePresets)
                 if (!string.IsNullOrEmpty(path) && (path == nameOrPath || path.GetFile().GetBaseName() == nameOrPath))
@@ -539,6 +614,13 @@ internal partial class InputPlayer
 
     private int _capturePart = -1;
     private double _captureElapsed;
+    private RebindCapture _captureHandle;
+
+    /// <summary>The handle of the running capture (null when none is running).</summary>
+    internal RebindCapture RunningCapture => _captureId != null ? _captureHandle : null;
+
+    /// <summary>Seconds of input time the running capture has waited.</summary>
+    internal double CaptureElapsed => _captureElapsed;
     private readonly HashSet<SourceKey> _captureHeld = new();
     private readonly List<Key> _captureModifiers = new();
     private readonly List<SourceKey> _captureScratch = new();
@@ -549,12 +631,15 @@ internal partial class InputPlayer
     /// ends the capture without a change; so does <see cref="CaptureOptions.TimeoutSeconds"/>. Inputs already
     /// held, and sticks not at rest, are ignored until released (with <see cref="CaptureOptions.WaitForRelease"/>).
     /// </summary>
-    public bool StartCapture(string id, CaptureOptions options = null, int part = -1)
+    public bool StartCapture(string id, CaptureOptions options = null, int part = -1) => BeginCapture(id, options, part) != null;
+
+    /// <summary>Like <see cref="StartCapture"/>, returning the capture's handle, or null when the slot or part is unknown.</summary>
+    public RebindCapture BeginCapture(string id, CaptureOptions options = null, int part = -1)
     {
         var slot = GetRebindSlot(id);
-        if (slot == null) return false;
-        if (part >= 0 && part >= (slot.CurrentSource ?? slot.DefaultSource)?.GetParts().Count) return false;
-        if (_captureId != null) CancelCapture();
+        if (slot == null) return null;
+        if (part < -1 || part >= 0 && part >= (slot.CurrentSource ?? slot.DefaultSource)?.GetParts().Count) return null;
+        if (_captureId != null) CancelCapture(RebindCaptureStatus.Replaced);
         _captureId = id;
         _capturePart = part;
         _captureOptions = options ?? new CaptureOptions();
@@ -569,7 +654,8 @@ internal partial class InputPlayer
             Raw.CollectActiveChannels(_captureScratch, _captureOptions.AxisThreshold * 0.5f);
             foreach (var key in _captureScratch) _captureHeld.Add(key);
         }
-        return true;
+        _captureHandle = new RebindCapture(this, id, part, _captureOptions.TimeoutSeconds);
+        return _captureHandle;
     }
 
     /// <summary>The controllers a slot's mappings are limited to together (none when one of them takes any controller).</summary>
@@ -587,12 +673,17 @@ internal partial class InputPlayer
     }
 
     /// <summary>Ends a capture without changing anything.</summary>
-    public void CancelCapture()
+    public void CancelCapture() => CancelCapture(RebindCaptureStatus.Canceled);
+
+    private void CancelCapture(RebindCaptureStatus reason)
     {
         if (_captureId == null) return;
         var id = _captureId;
+        var handle = _captureHandle;
+        double elapsed = _captureElapsed;
         EndCapture();
         EmitSignal(SignalName.RebindCaptureCanceled, id);
+        handle?.End(reason, elapsed);
     }
 
     private void EndCapture()
@@ -602,16 +693,19 @@ internal partial class InputPlayer
         _capturePart = -1;
         _captureModifiers.Clear();
         _captureHeld.Clear();
+        _captureHandle = null;
     }
 
     /// <summary>Called at the start of every tick: ends a capture whose time ran out.</summary>
     private void UpdateCapture(double delta)
     {
-        if (_captureId == null || _captureOptions == null || _captureOptions.TimeoutSeconds <= 0) return;
+        // Not "<= 0": a NaN timeout would otherwise end the capture on the first tick. NaN means no limit, like 0.
+        if (_captureId == null || _captureOptions == null || !(_captureOptions.TimeoutSeconds > 0)) return;
         _captureElapsed += delta;
         if (_captureElapsed < _captureOptions.TimeoutSeconds) return;
-        CancelCapture();
+        // Set before canceling, so RebindCaptureCanceled handlers can tell a timeout from a cancel.
         LastCaptureTimedOut = true;
+        CancelCapture(RebindCaptureStatus.TimedOut);
     }
 
     private static bool IsModifierKey(Key key) => key is Key.Shift or Key.Ctrl or Key.Alt or Key.Meta;
@@ -685,25 +779,37 @@ internal partial class InputPlayer
                     return true;
                 }
                 if (_captureModifiers.Contains(code))
-                    return Finish(InputSource.ForKey(code, options.KeyMatch));
+                {
+                    // Released alone: the modifier binds itself, unless it is excluded or filtered out.
+                    var alone = InputSource.ForKey(code, options.KeyMatch);
+                    if (!Accepted(alone, options)) { _captureModifiers.Remove(code); return true; }
+                    return Finish(alone);
+                }
                 return false;
             }
             if (chordKey.Pressed && _captureModifiers.Count > 0)
             {
                 var chord = InputSource.FromEvent(@event, options.KeyMatch);
                 if (chord == null) return false;
+                // An excluded key is not captured with modifiers held either.
+                if (IsExcluded(chord, options)) return true;
                 var parts = new InputSource[_captureModifiers.Count + 1];
                 for (int i = 0; i < _captureModifiers.Count; i++) parts[i] = InputSource.ForKey(_captureModifiers[i], options.KeyMatch);
                 parts[^1] = chord;
-                return Finish(InputSource.Composite(CompositeMode.WithModifiers, parts));
+                var combined = InputSource.Composite(CompositeMode.WithModifiers, parts);
+                if (options.Filter != null && !options.Filter(combined)) return true;
+                return Finish(combined);
             }
         }
 
         var source = InputSource.FromEvent(@event, options.KeyMatch, options.AxisThreshold, options.AnyJoypad);
         if (source == null) return false;
-        if (IsExcluded(source, options) || options.Filter != null && !options.Filter(source)) return true;
+        if (!Accepted(source, options)) return true;
         return Finish(source);
     }
+
+    private static bool Accepted(InputSource source, CaptureOptions options)
+        => !IsExcluded(source, options) && (options.Filter == null || options.Filter(source));
 
     private static bool IsExcluded(InputSource source, CaptureOptions options)
     {
@@ -717,10 +823,19 @@ internal partial class InputPlayer
         var id = _captureId;
         var options = _captureOptions;
         int part = _capturePart;
+        var handle = _captureHandle;
+        handle?.Capture(source, _captureElapsed);
         EndCapture();
-        EmitSignal(SignalName.RebindCaptured, id, source);
-        if (part >= 0) RebindPart(id, part, source, options.ConflictPolicy, options.ConflictScope);
-        else Rebind(id, source, options.ConflictPolicy, options.ConflictScope);
+        _capturedPending = (id, source);   // raised by the rebind, between its change and RebindCompleted
+        RebindResult result;
+        try
+        {
+            result = part >= 0
+                ? RebindPart(id, part, source, options.ConflictPolicy, options.ConflictScope)
+                : Rebind(id, source, options.ConflictPolicy, options.ConflictScope);
+        }
+        finally { RaiseCapturedPending(); }
+        handle?.Complete(result);
         return true;
     }
 }

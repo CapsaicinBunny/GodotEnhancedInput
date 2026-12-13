@@ -57,7 +57,7 @@ public sealed partial class InputRebindSession : RefCounted
         _runtime = state.Runtime;
         _profile = _runtime.Profile;
         _begin = _last = Take(_profile);
-        _profile.Changed += OnProfileChanged;
+        _profile.ChangedFirst += OnProfileChanged;   // before the runtime's BindingsChanged and other Changed handlers
         _runtime.ProfileReplaced += OnProfileReplaced;
         OpenOnProfile.AddOrUpdate(_profile, this);
         if (closeWith != null && IsInstanceValid(closeWith))
@@ -199,7 +199,7 @@ public sealed partial class InputRebindSession : RefCounted
                 foreach (var id in new List<string>(profile.OverriddenIds))
                     if (!to.ContainsKey(id)) profile.RemoveOverride(id);
                 foreach (var (id, entry) in to)
-                    if (!profile.TryGetOverride(id, out var current) || Saved(current) != entry.Saved) profile.SetOverride(id, entry.Source);
+                    if (!profile.TryPeekOverride(id, out var current) || Saved(current) != entry.Saved) profile.SetOverride(id, entry.Source);
             });
         }
         finally { _restoring = false; }
@@ -215,7 +215,7 @@ public sealed partial class InputRebindSession : RefCounted
         CancelPendingCapture();
         if (_profile != null)
         {
-            _profile.Changed -= OnProfileChanged;
+            _profile.ChangedFirst -= OnProfileChanged;
             if (OpenOnProfile.TryGetValue(_profile, out var open) && open == this) OpenOnProfile.Remove(_profile);
         }
         if (IsInstanceValid(_runtime)) _runtime.ProfileReplaced -= OnProfileReplaced;
@@ -237,7 +237,7 @@ public sealed partial class InputRebindSession : RefCounted
         var all = new Dictionary<string, Entry>(StringComparer.Ordinal);
         foreach (var id in profile.OverriddenIds)
         {
-            profile.TryGetOverride(id, out var source);
+            profile.TryPeekOverride(id, out var source);
             all[id] = new Entry(source == null ? null : (InputSource)source.Duplicate(true), Saved(source));
         }
         return all;
@@ -282,12 +282,20 @@ public sealed partial class InputRebindSession : RefCounted
     /// <summary>GDScript: the rebind ids changed since it began.</summary>
     public string[] get_changed_slots() => new List<string>(GetChangedSlots()).ToArray();
 
-    /// <summary>GDScript: takes back the latest change.</summary>
-    public bool undo() => Undo();
+    /// <summary>GDScript: takes back the latest change. False when there is none (and, with an error, while rebinds are being put back).</summary>
+    public bool undo() => NotRestoring("undo") && Undo();
 
-    /// <summary>GDScript: ends the session, keeping the rebinds.</summary>
-    public bool commit() => Commit();
+    /// <summary>GDScript: ends the session, keeping the rebinds. False when it had ended (and, with an error, while rebinds are being put back).</summary>
+    public bool commit() => NotRestoring("commit") && Commit();
 
-    /// <summary>GDScript: ends the session, putting the rebinds back.</summary>
-    public bool cancel() => Cancel();
+    /// <summary>GDScript: ends the session, putting the rebinds back. False when it had ended (and, with an error, while rebinds are being put back).</summary>
+    public bool cancel() => NotRestoring("cancel") && Cancel();
+
+    // C# throws from a profile Changed handler while rebinds are put back; GDScript is told instead.
+    private bool NotRestoring(string method)
+    {
+        if (!_restoring) return true;
+        GD.PushError($"[GodotEnhancedInput] rebinding session.{method}: the session is putting rebinds back; call it after the profile's Changed handlers return.");
+        return false;
+    }
 }

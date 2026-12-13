@@ -79,6 +79,7 @@ public static class StackEntryInfo
         [nameof(DifferentiateModifier)] = ("Position and movement", "Absolute to relative: how much the value changed since the last tick."),
         [nameof(RotationConvertModifier)] = ("Rotation", "Converts between Euler angles, quaternions and rotation vectors."),
         [nameof(RotationOffsetModifier)] = ("Rotation", "Turns a rotation by a fixed offset (a grip angle, recentring)."),
+        [nameof(GyroSpaceModifier)] = ("Rotation", "Gyro aiming: a gyroscope's turning as yaw and pitch, in the pad's, the player's or the world's space."),
 
         // Triggers
         [nameof(DownTrigger)] = ("Press and release", "While actuated."),
@@ -100,6 +101,8 @@ public static class StackEntryInfo
         [nameof(DistanceTrigger)] = ("Motion and pointing", "Once movement adds up to a distance (drag 20 px first)."),
         [nameof(ReleaseVelocityTrigger)] = ("Motion and pointing", "On release, if it was moving fast (a throw, a fling)."),
         [nameof(DwellTrigger)] = ("Motion and pointing", "Holding still on a spot selects it (eye gaze, head pointers)."),
+        [nameof(ShakeTrigger)] = ("Motion and pointing", "A value swung back and forth a few times quickly: a shaken pad, a waggled stick."),
+        [nameof(IdleTrigger)] = ("Timing", "After no input for a time: away from keyboard, attract mode, recentring."),
 
         // Sequence steps
         [nameof(PressNode)] = ("Inputs", "A key, button or action: pressed, let go, or held for a time."),

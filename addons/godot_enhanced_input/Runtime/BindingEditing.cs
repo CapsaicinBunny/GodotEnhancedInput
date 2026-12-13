@@ -102,7 +102,8 @@ public static class BindingEditing
     /// <summary>What kind of macro a binding is, from its steps: "Chord macro", "Motion macro", "Charge macro", "Sequence macro".</summary>
     public static string MacroType(ActionBinding binding)
     {
-        var sequence = binding?.Triggers?.OfType<SequenceTrigger>().FirstOrDefault()?.Sequence;
+        // Like IsMacro: a Sequence trigger inside a trigger group counts too.
+        var sequence = binding?.Triggers == null ? null : TriggerGroup.Leaves(binding.Triggers).OfType<SequenceTrigger>().FirstOrDefault()?.Sequence;
         var steps = sequence?.Nodes.Where(n => n is { IsStep: true } and not StartNode and not EndNode).ToList() ?? new List<SequenceNode>();
         var inputs = steps.Where(n => n.TakesValue || n is ChordNode).ToList();
         if (inputs.Count == 1 && inputs[0] is ChordNode) return "Chord macro";
@@ -163,9 +164,13 @@ public static class BindingEditing
     public static List<EnhancedInputAction> ActionsIn(IEnumerable<EnhancedInputMappingContext> contexts)
     {
         var list = new List<EnhancedInputAction>();
+        if (contexts == null) return list;
         foreach (var context in contexts)
+        {
+            if (context?.Bindings == null) continue;
             foreach (var binding in context.Bindings)
                 if (binding?.Action != null && !list.Contains(binding.Action)) list.Add(binding.Action);
+        }
         list.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
         return list;
     }

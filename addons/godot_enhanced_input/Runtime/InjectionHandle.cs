@@ -71,19 +71,19 @@ public sealed partial class InjectionHandle : RefCounted
     public bool Update(Vector4 value) => Live.Injects && Update(FromNumbers(_action, value));
 
     /// <inheritdoc cref="Update(Vector4)"/>
-    public bool Update(bool value) => Update(new Vector4(value ? 1f : 0f, 0f, 0f, 0f));
+    public bool Update(bool value) => Update(Lanes.Of(value));
 
     /// <inheritdoc cref="Update(Vector4)"/>
-    public bool Update(float value) => Update(new Vector4(value, 0f, 0f, 0f));
+    public bool Update(float value) => Update(Lanes.Of(value));
 
     /// <inheritdoc cref="Update(Vector4)"/>
-    public bool Update(Vector2 value) => Update(new Vector4(value.X, value.Y, 0f, 0f));
+    public bool Update(Vector2 value) => Update(Lanes.Of(value));
 
     /// <inheritdoc cref="Update(Vector4)"/>
-    public bool Update(Vector3 value) => Update(new Vector4(value.X, value.Y, value.Z, 0f));
+    public bool Update(Vector3 value) => Update(Lanes.Of(value));
 
     /// <inheritdoc cref="Update(Vector4)"/>
-    public bool Update(Quaternion value) => Update(ActionValue.FromQuaternion(value));
+    public bool Update(Quaternion value) => Update(Lanes.Of(value));
 
     /// <summary>
     /// Stops injecting (once): the action ends as when its input is let go, unless another contributor still holds it.
@@ -163,33 +163,9 @@ public sealed partial class InjectionHandle : RefCounted
     public bool cancel_with_reason(Variant reason)
     {
         _ = Live;
-        if (!TryReason(reason, out var why))
-        {
-            GD.PushError($"[GodotEnhancedInput] cancel_with_reason: no end reason \"{reason}\".");
-            return false;
-        }
+        if (ScriptReads.EndReason(reason, "cancel_with_reason") is not { } why) return false;
         Cancel(why);
         return true;
-    }
-
-    /// <summary>An end reason from GDScript: its int, or its name in any case (a number written as a string is no name).</summary>
-    internal static bool TryReason(Variant value, out InputEndReason reason)
-    {
-        reason = InputEndReason.Cleared;
-        if (value.VariantType == Variant.Type.Int)
-        {
-            reason = (InputEndReason)value.AsInt32();
-            return Enum.IsDefined(reason);
-        }
-        if (value.VariantType is not (Variant.Type.String or Variant.Type.StringName)) return false;
-        string name = value.AsString();
-        foreach (var defined in Enum.GetNames<InputEndReason>())
-        {
-            if (!string.Equals(defined, name, StringComparison.OrdinalIgnoreCase)) continue;
-            reason = Enum.Parse<InputEndReason>(defined);
-            return true;
-        }
-        return false;
     }
 
     /// <summary>GDScript: whether the handle still injects.</summary>
@@ -197,6 +173,9 @@ public sealed partial class InjectionHandle : RefCounted
 
     /// <summary>GDScript: the action.</summary>
     public EnhancedInputAction get_action() => Action;
+
+    /// <summary>GDScript: the value the handle gives (<see cref="Value"/>, also once it ended), as <c>user.read</c> gives a value.</summary>
+    public Godot.Collections.Dictionary get_value() => ScriptValues.ValueData(Value);
 
     /// <summary>GDScript: the user (null for a player's handle).</summary>
     public InputUser get_user() => User;

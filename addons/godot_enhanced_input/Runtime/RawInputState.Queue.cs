@@ -6,7 +6,7 @@ namespace GodotEnhancedInput;
 /// <summary>
 /// The queue of on/off changes, the steps a tick evaluates it in, cut-offs and tracked presence.
 /// </summary>
-public sealed partial class RawInputState
+internal sealed partial class RawInputState
 {
     /// <summary>A channel's queued on/off changes (a small ring buffer).</summary>
     private sealed class ChannelQueue

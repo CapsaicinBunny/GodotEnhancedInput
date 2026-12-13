@@ -2,7 +2,7 @@
    32. SEARCH PAGE
    scripts/search/search-page.js, in DocFX's #search-results,
    which DocFX shows in place of the page while body has
-   data-search. Modelled on Unity's documentation search.
+   data-search.
    ============================================================ */
 
 body[data-search] > .search-results {
@@ -214,7 +214,7 @@ body[data-search] > .search-results {
   font-weight: 700;
 }
 
-/* Titles stay one link color, like Unity's; only passages show the matches. */
+/* Titles stay one link color; only passages show the matches. */
 .gei-search-page .gei-result-title mark {
   color: inherit;
   font-weight: inherit;

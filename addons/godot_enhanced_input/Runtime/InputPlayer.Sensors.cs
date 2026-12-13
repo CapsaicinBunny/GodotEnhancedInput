@@ -54,14 +54,7 @@ internal partial class InputPlayer
             if (!AcceptTouch) return;
             var key = SourceKey.ForMotion(sensor, SourceKey.Handheld);
             if (!_polledSensors.Add(key)) return;
-            var v = sensor switch
-            {
-                MotionSensor.Accelerometer => Input.GetAccelerometer(),
-                MotionSensor.Gyroscope => Input.GetGyroscope(),
-                MotionSensor.Gravity => Input.GetGravity(),
-                _ => Input.GetMagnetometer(),
-            };
-            ReceiveSensor(sensor, SourceKey.Handheld, new Vector4(v.X, v.Y, v.Z, 0f));
+            ReceiveSensor(sensor, SourceKey.Handheld, MotionSensorReads.Lane(MotionSensorReads.Handheld(sensor)));
             return;
         }
 
@@ -71,14 +64,8 @@ internal partial class InputPlayer
             var key = SourceKey.ForMotion(sensor, pad);
             if (!_polledSensors.Add(key)) continue;
             if (!Input.HasJoyMotionSensors(pad)) continue;
-            if (!Input.IsJoyMotionSensorsEnabled(pad)) Input.SetJoyMotionSensorsEnabled(pad, true);
-            var v = sensor switch
-            {
-                MotionSensor.Accelerometer => Input.GetJoyAccelerometer(pad),
-                MotionSensor.Gravity => Input.GetJoyGravity(pad),
-                _ => Input.GetJoyGyroscope(pad),
-            };
-            ReceiveSensor(sensor, pad, new Vector4(v.X, v.Y, v.Z, 0f));
+            MotionSensorReads.Enable(pad);
+            ReceiveSensor(sensor, pad, MotionSensorReads.Lane(MotionSensorReads.Joypad(pad, sensor)));
         }
     }
 
@@ -169,7 +156,9 @@ internal partial class InputPlayer
     private static string OrientationIdentity(int device, EnhancedInput system)
     {
         if (device < 0) return "handheld";
-        return system?.GetJoypadDevice(device)?.Id ?? $"{Input.GetJoyGuid(device)}|{Input.GetJoyName(device)}";
+        if (system?.GetJoypadDevice(device)?.Id is { } id) return id;
+        // A pad Godot does not list (one only the game reported) has no GUID or name to ask for.
+        return JoypadFacts.IsConnected(device) ? $"{Input.GetJoyGuid(device)}|{Input.GetJoyName(device)}" : $"joypad {device}";
     }
 
     /// <summary>Forgets a device's fused orientation and ends its input as tracking lost.</summary>

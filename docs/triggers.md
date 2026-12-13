@@ -30,17 +30,19 @@ trigger resource: every binding and user sharing it sees the change.
 | `ReleasedTrigger` | explicit | Ongoing while actuated; triggered on the tick it is released. | — |
 | `HoldTrigger` | explicit | Ongoing until held for `HoldSeconds`, then triggered (every tick, or once with `OneShot`). Released early → idle → the action is canceled. With `FireOnRelease` it is a charge: ongoing while held, triggered for one tick on release if held at least `HoldSeconds` — and, with `MaxSeconds`, no longer than that (held too long, the charge fizzles: idle until released). | `HoldSeconds`, `OneShot`, `FireOnRelease`, `MaxSeconds` |
 | `TapTrigger` | explicit | Ongoing while held; triggered on release if released within `TapSeconds`; held longer → canceled. With `Taps` above 1, triggered on the release that completes that many taps (2: a double tap); each press must be released within `TapSeconds` and the next must start within `GapSeconds`, otherwise it starts over; with `MaxDistance`, every tap must land within that many pixels of the first (a double-click on one spot), measured at the pointer that made it: a touch binding's finger, the mouse for a mouse button or an input without a pointer. `TapSeconds` 0 accepts presses of any length: with several taps, that counts mashing. With **`Exclusive`** it fires only for exactly `Taps` taps: after the last release it waits `GapSeconds` for another (see [single and double tap](#single-and-double-tap-on-one-key)). | `TapSeconds`, `Taps`, `GapSeconds`, `MaxDistance`, `Exclusive` |
-| `PulseTrigger` | explicit | While held: triggered on the first tick (`TriggerOnStart`), then every `IntervalSeconds`, ongoing in between; after `MaxPulses` (0 = unlimited, the start pulse counts) idle until released. With `InitialDelaySeconds` (−1: the interval) the first delayed pulse uses that delay, and later pulses use the interval. With `TriggerOnStart`, the delay follows the immediate pulse. At most one pulse per evaluation: after a long frame, `MissedPulses` **CatchUp** fires the missed ones on the following steps, **Skip** drops them (see [repeats after a long frame](#repeats-after-a-long-frame)). | `IntervalSeconds`, `TriggerOnStart`, `InitialDelaySeconds`, `MaxPulses`, `MissedPulses` |
+| `PulseTrigger` | explicit | While held: triggered on the first tick (`TriggerOnStart`), then every `IntervalSeconds`, ongoing in between; after `MaxPulses` (0 = unlimited, the start pulse counts) idle until released. With `InitialDelaySeconds` (−1: the interval) the first delayed pulse uses that delay, and later pulses use the interval. With `TriggerOnStart`, the delay follows the immediate pulse. At most one pulse per evaluation: after a long frame, `MissedPulses` **CatchUp** fires the missed ones on the following steps, **Skip** drops them (see [repeats after a long frame](#repeats-after-a-long-frame)). With `MinIntervalSeconds` the repeats speed up the longer it is held: the interval shrinks to it over `SpeedUpSeconds` from the press (scrolling a long list). | `IntervalSeconds`, `TriggerOnStart`, `InitialDelaySeconds`, `MaxPulses`, `MissedPulses`, `MinIntervalSeconds`, `SpeedUpSeconds` |
+| `IdleTrigger` | explicit | Triggered once the value has stayed at rest for `IdleSeconds` (scaled by `hold_time_scale`): away from keyboard, an attract mode, recentring a camera after the stick is let go. Bind every input that counts as activity to the action. Idle while counting; any input starts it over. `OneShot` (default) fires once per pause; off, it stays triggered while the pause lasts. | `IdleSeconds`, `OneShot` |
 | `TriggerGroup` | by `GroupRole` | A set inside a set: its triggers combine as a binding's do (blockers block, implicit triggers are required), except that with `Mode` **All** every explicit trigger must fire (held long enough *and* pointing up); **Any** needs one. The group counts in its own set as `GroupRole`. See [combining triggers](#combining-triggers). | `Triggers`, `Mode`, `GroupRole` |
 | `ConditionTrigger` | by `Mode` | Asks an [`InputCondition`](conditions.md): **Require** (implicit) — the binding fires only while it holds (chords: "requires Sprint triggered"); **Block** (blocker) — quiet while it holds ("not while aiming"); **Fire** (explicit) — fires while it holds, whatever its own input. `CheckAt` **AtPress** asks once, when the binding's input goes down, and keeps the answer until release: modifier-first chords. | `Condition`, `Mode`, `CheckAt` |
-| `BufferTrigger` | explicit | Input buffering in data: a press stays triggered for `BufferSeconds`, held or not; a new press restarts it. Read it with `ConsumeTriggered` so one press is used once (see [buffering](#input-buffering)). | `BufferSeconds` |
+| `BufferTrigger` | explicit | Input buffering in data: a press stays triggered for `BufferSeconds`, held or not; a new press restarts it. Read it with `TryConsumeBufferedTrigger` so one press is used once (see [buffering](#input-buffering)). | `BufferSeconds` |
 | `CooldownTrigger` | blocker | After the action fired, it cannot fire again for `CooldownSeconds`. Shared by all the action's bindings; never cuts an activation short. `Remaining(user, action)` or [trigger progress](#trigger-progress) for a cooldown display. | `CooldownSeconds` |
 | `DirectionTrigger` | explicit | Triggered while a 2D value points into a sector (`Direction` ± `SectorDegrees`/2) and is actuated — directional attacks, 4/8-way gestures, radial menus. `Once` fires on entering the sector. Up is (0, −1). | `Direction`, `SectorDegrees`, `Once` |
-| `ReleaseVelocityTrigger` | explicit | Ongoing while actuated; on release, triggered for one tick if the value moved at least `MinSpeed` per second during the last `WindowSeconds` — throws, flings, quick swipes. The window is time, whatever the input rate: a fast move inside it counts at 60 and at 240 samples a second. `Measure`: a position (stick, pointer) or per-tick motion (mouse motion, drags). | `MinSpeed`, `WindowSeconds`, `Measure` |
+| `ReleaseVelocityTrigger` | explicit | Ongoing while actuated; on release, triggered for one tick if the value moved at least `MinSpeed` per second during the last `WindowSeconds` — throws, flings, quick swipes. The window is time, whatever the input rate: a fast move inside it counts at 60 and at 240 samples a second. `Measure`: a position (stick, pointer) or per-tick motion (mouse motion, drags). Measuring motion, the release is the motion stopping for longer than `ReleaseGraceSeconds` (a mouse or touch screen reports less often than a fast frame rate, so a drag has frames without motion), and the window is the time before it stopped. | `MinSpeed`, `WindowSeconds`, `Measure`, `ReleaseGraceSeconds` |
 | `ToggleTrigger` | explicit | Each press flips it on or off; triggered while on (toggle crouch, toggle aim). Starts off again when the binding is suppressed. | — |
 | `ThresholdTrigger` | explicit | Triggered for one tick when the magnitude crosses `Threshold` rising, falling or either way; or, with **WhileAbove**, for as long as it is above — on at `Threshold + Band/2` (the edge counts as above), off only below `Threshold − Band/2` or at zero, for analog triggers resting near a threshold; a value resting exactly on a threshold without a band crosses once. A value at rest (zero) never crosses up. `Band` stops a noisy value from flickering across. | `Threshold`, `Band`, `Direction` |
 | `FlickTrigger` | explicit | Triggered for one tick when a stick goes from rest to nearly full travel within `MaxSeconds`; with a `Direction`, only a flick that way, within `SectorDegrees` (flick right to dodge). Read the direction from the value on that tick. A stick already pushed when the trigger starts watching must come back to rest first. A macro's Flick step recognizes flicks the same way. | `RestRadius`, `FlickRadius`, `MaxSeconds`, `Direction`, `SectorDegrees` |
-| `DistanceTrigger` | explicit | For movement (mouse motion, drags): triggered once the movement since it started adds up to `Distance` — "drag 20 px before it counts". | `Distance`, `ResetSeconds`, `OneShot` |
+| `DistanceTrigger` | explicit | For movement (mouse motion, drags): triggered once the movement since it started adds up to `Distance` — "drag 20 px before it counts". A pause shorter than `ResetSeconds` is part of the same movement: past the distance it stays triggered through frames with no motion, at any frame rate (with `OneShot`, it fires once per movement). | `Distance`, `ResetSeconds`, `OneShot` |
+| `ShakeTrigger` | explicit | Triggered when the value swings back and forth `Swings` times (each actuated and pointing more than a right angle from the last) within `WindowSeconds`: a shaken pad, a waggled stick to break free, a mashed left-right. Ongoing while swings add up. | `Swings`, `WindowSeconds` |
 | `DwellTrigger` | explicit | Look (or point) and hold still to select: ongoing while a position stays within `Radius` of where it settled, triggered once after `DwellSeconds` (again only after it moves away, or every `DwellSeconds` with `Repeat`). A structured value (a touch contact, a pose) says itself whether it is there, so a finger down dwells at the origin too and lifting it starts over; for a plain number, zero counts as "no gaze". For eye trackers, head pointers, accessibility. | `Radius`, `DwellSeconds`, `Repeat` |
 
 On [structured actions](structured-values.md), actuation comes from the value's flags, not from a
@@ -71,6 +73,8 @@ cooldown on an ability icon.
 | `TapTrigger` | the press, of `TapSeconds`; with several taps, between them, the pause, of `GapSeconds` | taps made, of `Taps` (1 for a single tap) |
 | `PulseTrigger` | since the last pulse (or the press), of the wait for the next (`InitialDelaySeconds`, then `IntervalSeconds`) | pulses fired, of `MaxPulses` (0: no limit) |
 | `DwellTrigger` | settled, of `DwellSeconds` | — |
+| `IdleTrigger` | at rest, of `IdleSeconds` | — |
+| `ShakeTrigger` | — | swings so far, of `Swings` |
 | `BufferTrigger` | since the buffered press, of `BufferSeconds` (0 while none is buffered) | — |
 | `CooldownTrigger` | since the action last fired, of `CooldownSeconds` (full when ready) | — |
 
@@ -197,7 +201,7 @@ it when a step's action fires out of turn (off, a stray step action is ignored).
 
 A press that comes a little early should not be lost: Jump pressed just before landing, an attack
 pressed during the previous one's recovery. Every time an action becomes triggered counts as one
-activation; `ConsumeTriggered` uses each activation once, if it happened within a window of
+activation; `TryConsumeBufferedTrigger` uses each activation once, if it happened within a window of
 **input time** (`user.Diagnostics.InputTime`, the sum of tick deltas — it pauses with the game and replays exactly):
 
 Consume a buffered Jump once and separately check whether Attack has triggered recently. The latter leaves the buffered event available.
@@ -205,30 +209,35 @@ Consume a buffered Jump once and separately check whether Attack has triggered r
 # [C#](#tab/csharp)
 
 ```csharp
-if (IsOnFloor() && user.ConsumeTriggered(jumpAction, 0.15))
+if (IsOnFloor() && user.TryConsumeBufferedTrigger(jumpAction, 0.15))
     Jump();
-if (user.WasTriggeredWithin(attack, 0.2))
+if (user.HasBufferedTrigger(attack, 0.2))
     QueueNextAttack();
 ```
 
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-if is_on_floor() and user.consume_triggered(jump_action, 0.15):
+if is_on_floor() and user.try_consume_buffered_trigger(jump_action, 0.15):
     jump()
-if user.was_triggered_within(attack, 0.2):
+if user.has_buffered_trigger(attack, 0.2):
     queue_next_attack()
 ```
 
 ---
 
+`WasTriggered` is an observation of the latest tick. `HasBufferedTrigger` asks whether an unconsumed activation is
+available for buffering: the action is triggered now, or became triggered within the window, and no one consumed that
+activation; it changes nothing. `TryConsumeBufferedTrigger` changes state: it uses the activation up for the user,
+in both loops' frames.
+
 Phases and events are not changed — the release still completes the action, so a variable jump height
 read from the release keeps working. To buffer in data instead, put a `BufferTrigger` on the binding:
-the action then stays triggered for the window and `jump.ConsumeTriggered()` needs no window.
+the action then stays triggered for the window and `jump.TryConsumeBufferedTrigger()` needs no window.
 `ActionSnapshot.ActivationCount` and `LastTriggeredTime` hold the activation count and time.
 
-In `_PhysicsProcess`, read the buffer through the loop's frame: `user.Physics.ConsumeTriggered(jumpAction, 0.15)` (GDScript
-`user.physics.consume_triggered(jump_action, 0.15)`) uses only what that frame published, so a press that arrived after
+In `_PhysicsProcess`, read the buffer through the loop's frame: `user.Physics.TryConsumeBufferedTrigger(jumpAction, 0.15)` (GDScript
+`user.physics.try_consume_buffered_trigger(jump_action, 0.15)`) uses only what that frame published, so a press that arrived after
 the publication waits for the next physics step instead of being taken early. Consumption is shared: an activation
 used through a frame is used for the user and the other loop too.
 
@@ -260,7 +269,8 @@ then triggered — or reads the binding's value is a trigger of your own, as abo
 (value, magnitude, delta, player, memory) and returns any phase.
 
 Keep a trigger's state in `context.Memory`, never in fields of the resource (one resource can sit in several slots).
-Besides its timers, counters and flag, a `TriggerMemory` holds a state of your own:
+A `TriggerMemory` holds a state of your own, and that is its whole extension contract (with `LastPhase`, the phase the
+trigger reported last tick; the timers and counters the built-in triggers use are internal):
 `context.Memory.GetCustom<MyState>()` creates it the first time and keeps it per binding and per player, and
 `TryGetCustom<MyState>(out var state)` reads it without creating it. It is dropped when the memory resets (the trigger
 disabled, the binding cut off or hidden), as on a modifier's memory ([modifiers](modifiers.md#writing-your-own)).
@@ -268,5 +278,5 @@ disabled, the binding cut off or hidden), as on a modifier's memory ([modifiers]
 To show [progress](#trigger-progress), override `TryGetProgress(in TriggerContext context, out TriggerProgress progress)`:
 read the memory (`context.Memory`; the context's value and delta are zero) and return
 `new TriggerProgress(elapsed, duration, count, target)` and true. It is read between ticks from a copy of the
-memory, so a write to its fields is thrown away; state kept in `Memory.Custom` is your trigger's own object, shared, so
+memory, so a write to its fields is thrown away; your custom state is your trigger's own object, shared, so
 read it with `TryGetCustom` and change nothing in it.

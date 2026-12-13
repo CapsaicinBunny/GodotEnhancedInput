@@ -16,6 +16,8 @@ public partial class EnhancedInput
         public readonly Dictionary<Window, List<UserState>> Windows = new();
         public readonly Dictionary<InputDeviceInfo, List<UserState>> Claims = new();
         public readonly List<UserState> Joypads = new(), UnclaimedJoypads = new(), XR = new(), OtherBackends = new();
+        // Routes whose filter yields to every other filter (the Single Player preset's pads): reached only when none selects.
+        public readonly List<UserState> YieldingJoypads = new(), YieldingXR = new(), YieldingOtherBackends = new();
 
         public static RouteRecipients Compile(IReadOnlyList<UserState> users)
         {
@@ -27,6 +29,19 @@ public partial class EnhancedInput
                 if (route.Window is { } window) AddRecipient(next.Windows, window, state);
                 var devices = route.Devices;
                 for (int i = 0; i < devices.Count; i++) AddRecipient(next.Claims, devices[i], state);
+                if (route.FilterYields)
+                {
+                    switch (route.Filter)
+                    {
+                        case DeviceFilter.AnyJoypad or DeviceFilter.UnclaimedJoypads: next.YieldingJoypads.Add(state); break;
+                        case DeviceFilter.AnyXR: next.YieldingXR.Add(state); break;
+                        case DeviceFilter.AnyBackendDevice:
+                            next.YieldingXR.Add(state);
+                            next.YieldingOtherBackends.Add(state);
+                            break;
+                    }
+                    continue;
+                }
                 switch (route.Filter)
                 {
                     case DeviceFilter.AnyJoypad: next.Joypads.Add(state); break;
@@ -89,7 +104,8 @@ public partial class EnhancedInput
             foreach (var device in route.Devices)
                 if (theirs.ClaimsDevice(device) && !bothShared)
                     conflicts.Add(new InputRouteConflict(reason, other.View(), device, null, null));
-            if (route.Filter is { } mine && theirs.Filter is { } their && InputRoute.FiltersOverlap(mine, their) && !bothShared)
+            if (route.Filter is { } mine && theirs.Filter is { } their && !route.FilterYields && !theirs.FilterYields
+                && InputRoute.FiltersOverlap(mine, their) && !bothShared)
                 conflicts.Add(new InputRouteConflict(InputRouteConflictReason.FiltersOverlap, other.View(), null, null, their));
             if (route.PollsInputMap && theirs.PollsInputMap)   // one at a time, shared or not (design ROB-2)
                 conflicts.Add(new InputRouteConflict(InputRouteConflictReason.InputMapPolled, other.View(), null, null, null));
@@ -103,7 +119,8 @@ public partial class EnhancedInput
 
     /// <summary>
     /// The open users a joypad or backend device reaches: the users claiming it explicitly; else the users whose
-    /// filter selects it (AnyJoypad, AnyXR, AnyBackendDevice); else, for a joypad, the UnclaimedJoypads users.
+    /// filter selects it (AnyJoypad, AnyXR, AnyBackendDevice); else, for a joypad, the UnclaimedJoypads users; else the
+    /// users whose filter yields (the Single Player preset's pads).
     /// </summary>
     private void DeviceTargets(InputDeviceInfo device, List<UserState> into)
     {
@@ -117,8 +134,11 @@ public partial class EnhancedInput
         if (_recipients.Claims.TryGetValue(device, out var claims)) return claims;
         return device.Kind switch
         {
-            InputDeviceKind.Joypad => _recipients.Joypads.Count > 0 ? _recipients.Joypads : _recipients.UnclaimedJoypads,
-            InputDeviceKind.Custom => InputRoute.FilterMatches(DeviceFilter.AnyXR, device) ? _recipients.XR : _recipients.OtherBackends,
+            InputDeviceKind.Joypad => _recipients.Joypads.Count > 0 ? _recipients.Joypads
+                : _recipients.UnclaimedJoypads.Count > 0 ? _recipients.UnclaimedJoypads : _recipients.YieldingJoypads,
+            InputDeviceKind.Custom => InputRoute.FilterMatches(DeviceFilter.AnyXR, device)
+                ? (_recipients.XR.Count > 0 ? _recipients.XR : _recipients.YieldingXR)
+                : (_recipients.OtherBackends.Count > 0 ? _recipients.OtherBackends : _recipients.YieldingOtherBackends),
             _ => NoRouteTargets,
         };
     }
@@ -457,7 +477,13 @@ public partial class EnhancedInput
         if (!HasUsers) return null;
         var targets = new List<UserState>();
         DeviceTargets(device, targets);
-        foreach (var state in targets) CutOff(state, device, reason);
+        foreach (var state in targets)
+        {
+            // Haptics do not come back with the device: effects for every device of the user's leave it out from now on
+            // (the ones aimed at it end with its cut).
+            if (reason == InputEndReason.DeviceDisconnected) state.Runtime?.LeaveOutOfHaptics(device);
+            CutOff(state, device, reason);
+        }
         return targets;
     }
 

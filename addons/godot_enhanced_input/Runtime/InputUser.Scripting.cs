@@ -5,7 +5,7 @@ namespace GodotEnhancedInput;
 
 // The supported GDScript names of InputUser (api-proposal.md §5). A change on a closed user reports an error and does
 // nothing, where C# throws.
-public sealed partial class InputUser
+public sealed partial class InputUser : IScriptActionReader
 {
     /// <summary>GDScript: whether the user is open.</summary>
     public bool is_open() => IsOpen;
@@ -31,7 +31,7 @@ public sealed partial class InputUser
     /// </summary>
     public bool set_route(InputRoute route)
     {
-        var conflicts = try_set_route(route);
+        var conflicts = TryRoute(route, "set_route");
         if (conflicts == null) return false;
         if (conflicts.Count == 0) return true;
         GD.PushError($"[GodotEnhancedInput] set_route on {this}: {string.Join("; ", conflicts)}");
@@ -42,11 +42,14 @@ public sealed partial class InputUser
     /// GDScript: takes a new route if it conflicts with nothing (<see cref="TrySetRoute"/>), and returns the
     /// conflicts: empty on success. Null, with an error, for a route that cannot be used or a closed user.
     /// </summary>
-    public Godot.Collections.Array<InputRouteConflict> try_set_route(InputRoute route)
+    public Godot.Collections.Array<InputRouteConflict> try_set_route(InputRoute route) => TryRoute(route, "try_set_route");
+
+    // try_set_route's work, its reports naming the method the script called.
+    private Godot.Collections.Array<InputRouteConflict> TryRoute(InputRoute route, string method)
     {
         if (!IsOpen)
         {
-            GD.PushError($"[GodotEnhancedInput] try_set_route on {this}: the user is not open.");
+            GD.PushError($"[GodotEnhancedInput] {method} on {this}: the user is not open.");
             return null;
         }
         try
@@ -56,7 +59,7 @@ public sealed partial class InputUser
         }
         catch (System.ArgumentException e)
         {
-            GD.PushError($"[GodotEnhancedInput] try_set_route on {this}: {e.Message}");
+            GD.PushError($"[GodotEnhancedInput] {method} on {this}: {e.Message}");
             return null;
         }
     }
@@ -73,16 +76,33 @@ public sealed partial class InputUser
     /// <summary>GDScript: ends the user (idempotent).</summary>
     public void close() => Close();
 
-    /// <summary>GDScript: gives the user an event (at the direct intake stage). False, with an error, on a closed user or without an event.</summary>
-    public bool feed(InputEvent @event)
+    /// <summary>
+    /// GDScript: gives the user an event at the direct intake stage (<see cref="Feed"/>). True when it was given (unlike
+    /// C#, not whether a rebinding capture took it); false, with an error, on a closed user or without an event.
+    /// </summary>
+    public bool feed(InputEvent @event) => FeedAt(@event, (int)IntakeStage.Direct, "feed");
+
+    /// <summary>
+    /// GDScript: gives the user an event at an intake stage (<see cref="Feed"/> with its <c>stage</c>): an
+    /// <see cref="IntakeStage"/> as an int (0 direct, 1 early, 2 unhandled). As <see cref="feed"/>, false with an error
+    /// for no event, an unknown stage or a closed user.
+    /// </summary>
+    public bool feed_at_stage(InputEvent @event, int stage) => FeedAt(@event, stage, "feed_at_stage");
+
+    private bool FeedAt(InputEvent @event, int stage, string method)
     {
-        if (!IsOpen)
+        if (!Open(method)) return false;
+        if (@event == null)
         {
-            GD.PushError($"[GodotEnhancedInput] feed on {this}: the user is not open.");
+            GD.PushError($"[GodotEnhancedInput] {method} on {this}: no event.");
             return false;
         }
-        if (@event == null) return false;
-        Feed(@event);
+        if (!Enum.IsDefined((IntakeStage)stage))
+        {
+            GD.PushError($"[GodotEnhancedInput] {method} on {this}: no intake stage {stage} (0 direct, 1 early, 2 unhandled).");
+            return false;
+        }
+        Feed(@event, (IntakeStage)stage);
         return true;
     }
 
@@ -92,44 +112,45 @@ public sealed partial class InputUser
 
     private EnhancedInputAction A(Variant action, string method) => ScriptReads.Action(action, FindAction, method);
 
-    private ActionFacts F(EnhancedInputAction action) => action == null ? default : ValueFacts(action);
+    EnhancedInputAction IScriptActionReader.ScriptAction(Variant action, string method) => A(action, method);
+
+    ActionFacts IScriptActionReader.ScriptFacts(EnhancedInputAction action) => ValueFacts(action);
 
     /// <summary>GDScript: whether the action is triggered now.</summary>
-    public bool is_triggered(Variant action) => A(action, "is_triggered") is { } a && IsTriggered(a);
+    public bool is_triggered(Variant action) => ScriptActionReads.IsTriggered(this, action);
 
     /// <summary>GDScript: whether the action's input is down now.</summary>
-    public bool is_input_down(Variant action) => A(action, "is_input_down") is { } a && IsInputDown(a);
+    public bool is_input_down(Variant action) => ScriptActionReads.IsInputDown(this, action);
 
     /// <summary>GDScript: the action's input went down on the latest tick.</summary>
-    public bool was_pressed(Variant action) => A(action, "was_pressed") is { } a && WasPressed(a);
+    public bool was_pressed(Variant action) => ScriptActionReads.WasPressed(this, action);
 
     /// <summary>GDScript: the action's input was let go on the latest tick.</summary>
-    public bool was_released(Variant action) => A(action, "was_released") is { } a && WasReleased(a);
+    public bool was_released(Variant action) => ScriptActionReads.WasReleased(this, action);
 
     /// <summary>GDScript: the action started on the latest tick.</summary>
-    public bool was_started(Variant action) => A(action, "was_started") is { } a && WasStarted(a);
+    public bool was_started(Variant action) => ScriptActionReads.WasStarted(this, action);
 
     /// <summary>GDScript: the action triggered on the latest tick.</summary>
-    public bool was_triggered(Variant action) => A(action, "was_triggered") is { } a && WasTriggered(a);
+    public bool was_triggered(Variant action) => ScriptActionReads.WasTriggered(this, action);
 
     /// <summary>GDScript: the action completed on the latest tick.</summary>
-    public bool was_completed(Variant action) => A(action, "was_completed") is { } a && WasCompleted(a);
+    public bool was_completed(Variant action) => ScriptActionReads.WasCompleted(this, action);
 
     /// <summary>GDScript: the action was canceled or cut off on the latest tick.</summary>
-    public bool was_canceled(Variant action) => A(action, "was_canceled") is { } a && WasCanceled(a);
+    public bool was_canceled(Variant action) => ScriptActionReads.WasCanceled(this, action);
 
     /// <summary>GDScript: the action became triggered within the last <paramref name="seconds"/> and was not consumed.</summary>
-    public bool was_triggered_within(Variant action, double seconds) => A(action, "was_triggered_within") is { } a && WasTriggeredWithin(a, seconds);
+    public bool has_buffered_trigger(Variant action, double seconds) => ScriptActionReads.HasBufferedTrigger(this, action, seconds);
 
-    /// <summary>GDScript: input buffering, once per activation (<see cref="ConsumeTriggered"/>).</summary>
-    public bool consume_triggered(Variant action, double within_seconds) => A(action, "consume_triggered") is { } a && ConsumeTriggered(a, within_seconds);
+    /// <summary>GDScript: input buffering, once per activation (<see cref="TryConsumeBufferedTrigger"/>).</summary>
+    public bool try_consume_buffered_trigger(Variant action, double within_seconds) => ScriptActionReads.TryConsumeBufferedTrigger(this, action, within_seconds);
 
     /// <summary>GDScript: the action's phase (0 idle, 1 ongoing, 2 triggered).</summary>
-    public int get_phase(Variant action) => A(action, "get_phase") is { } a ? (int)GetPhase(a) : 0;
+    public int get_phase(Variant action) => ScriptActionReads.Phase(this, action);
 
     /// <summary>GDScript: a copy of the action's state with the latest tick's counts and event log, as a Dictionary.</summary>
-    public Godot.Collections.Dictionary get_state(Variant action)
-        => A(action, "get_state") is { } a ? ScriptValues.SnapshotData(GetState(a)) : null;
+    public Godot.Collections.Dictionary get_state(Variant action) => ScriptActionReads.State(this, action);
 
     /// <summary>GDScript: an immutable copy of the whole frame (<see cref="CaptureFrame"/>). Null, with an error, from a callback during a tick.</summary>
     public InputFrameCapture capture_frame()
@@ -163,74 +184,70 @@ public sealed partial class InputUser
     }
 
     /// <summary>GDScript: <c>Read&lt;bool&gt;</c>.</summary>
-    public bool get_bool(Variant action) { var a = A(action, "get_bool"); return ScriptReads.Get<bool>(a, F(a), "get_bool"); }
+    public bool get_bool(Variant action) => ScriptActionReads.Get<bool>(this, action);
 
     /// <summary>GDScript: <c>Read&lt;float&gt;</c>.</summary>
-    public float get_axis(Variant action) { var a = A(action, "get_axis"); return ScriptReads.Get<float>(a, F(a), "get_axis"); }
-
-    /// <summary>GDScript: <c>Read&lt;float&gt;</c> (the same as <see cref="get_axis"/>, named after the type it returns).</summary>
-    public float get_float(Variant action) { var a = A(action, "get_float"); return ScriptReads.Get<float>(a, F(a), "get_float"); }
+    public float get_float(Variant action) => ScriptActionReads.Get<float>(this, action);
 
     /// <summary>GDScript: <c>Read&lt;int&gt;</c> (an Enum action's option index).</summary>
-    public int get_int(Variant action) { var a = A(action, "get_int"); return ScriptReads.Get<int>(a, F(a), "get_int"); }
+    public int get_int(Variant action) => ScriptActionReads.Get<int>(this, action);
 
     /// <summary>GDScript: <c>Read&lt;string&gt;</c> (an Enum action's option id).</summary>
-    public string get_option_id(Variant action) { var a = A(action, "get_option_id"); return ScriptReads.Get(a, F(a), "get_option_id", string.Empty); }
+    public string get_option_id(Variant action) => ScriptActionReads.Get(this, action, string.Empty);
 
-    /// <summary>GDScript: <c>Read&lt;Vector2&gt;</c>.</summary>
-    public Vector2 get_vector(Variant action) { var a = A(action, "get_vector"); return ScriptReads.Get<Vector2>(a, F(a), "get_vector"); }
-
-    /// <summary>GDScript: <c>Read&lt;Vector2&gt;</c> (the same as <see cref="get_vector"/>, named like get_vector3 and get_vector4).</summary>
-    public Vector2 get_vector2(Variant action) { var a = A(action, "get_vector2"); return ScriptReads.Get<Vector2>(a, F(a), "get_vector2"); }
+    /// <summary>GDScript: <c>Read&lt;Vector2&gt;</c> (named like get_vector3 and get_vector4).</summary>
+    public Vector2 get_vector2(Variant action) => ScriptActionReads.Get<Vector2>(this, action);
 
     /// <summary>GDScript: <c>Read&lt;Vector3&gt;</c>.</summary>
-    public Vector3 get_vector3(Variant action) { var a = A(action, "get_vector3"); return ScriptReads.Get<Vector3>(a, F(a), "get_vector3"); }
+    public Vector3 get_vector3(Variant action) => ScriptActionReads.Get<Vector3>(this, action);
 
     /// <summary>GDScript: <c>Read&lt;Vector4&gt;</c>.</summary>
-    public Vector4 get_vector4(Variant action) { var a = A(action, "get_vector4"); return ScriptReads.Get<Vector4>(a, F(a), "get_vector4"); }
+    public Vector4 get_vector4(Variant action) => ScriptActionReads.Get<Vector4>(this, action);
 
     /// <summary>GDScript: <c>Read&lt;Quaternion&gt;</c>.</summary>
-    public Quaternion get_rotation(Variant action) { var a = A(action, "get_rotation"); return ScriptReads.Get(a, F(a), "get_rotation", Quaternion.Identity); }
+    public Quaternion get_rotation(Variant action) => ScriptActionReads.Get(this, action, Quaternion.Identity);
 
     /// <summary>GDScript: a Pose3D action as a Dictionary (position, rotation, velocities, tracking, transform, present, valid…).</summary>
-    public Godot.Collections.Dictionary get_pose(Variant action) { var a = A(action, "get_pose"); return ScriptReads.Structured(a, F(a), ActionValueKind.Pose3D, v => ScriptValues.PoseData(v), "get_pose"); }
+    public Godot.Collections.Dictionary get_pose(Variant action) => ScriptActionReads.Structured(this, action, ActionValueKind.Pose3D, v => ScriptValues.PoseData(v));
 
     /// <summary>GDScript: a Pose2D action as a Dictionary.</summary>
-    public Godot.Collections.Dictionary get_pose2d(Variant action) { var a = A(action, "get_pose2d"); return ScriptReads.Structured(a, F(a), ActionValueKind.Pose2D, v => ScriptValues.Pose2DData(v), "get_pose2d"); }
+    public Godot.Collections.Dictionary get_pose2d(Variant action) => ScriptActionReads.Structured(this, action, ActionValueKind.Pose2D, v => ScriptValues.Pose2DData(v));
 
     /// <summary>GDScript: a Ray3D action as a Dictionary.</summary>
-    public Godot.Collections.Dictionary get_ray(Variant action) { var a = A(action, "get_ray"); return ScriptReads.Structured(a, F(a), ActionValueKind.Ray3D, v => ScriptValues.RayData(v), "get_ray"); }
+    public Godot.Collections.Dictionary get_ray(Variant action) => ScriptActionReads.Structured(this, action, ActionValueKind.Ray3D, v => ScriptValues.RayData(v));
 
     /// <summary>GDScript: a TouchContact action as a Dictionary.</summary>
-    public Godot.Collections.Dictionary get_touch(Variant action) { var a = A(action, "get_touch"); return ScriptReads.Structured(a, F(a), ActionValueKind.TouchContact, v => ScriptValues.TouchData(v), "get_touch"); }
+    public Godot.Collections.Dictionary get_touch(Variant action) => ScriptActionReads.Structured(this, action, ActionValueKind.TouchContact, v => ScriptValues.TouchData(v));
 
     /// <summary>GDScript: a PenSample action as a Dictionary.</summary>
-    public Godot.Collections.Dictionary get_pen(Variant action) { var a = A(action, "get_pen"); return ScriptReads.Structured(a, F(a), ActionValueKind.PenSample, v => ScriptValues.PenData(v), "get_pen"); }
+    public Godot.Collections.Dictionary get_pen(Variant action) => ScriptActionReads.Structured(this, action, ActionValueKind.PenSample, v => ScriptValues.PenData(v));
 
     /// <summary>GDScript: a Skeleton action as a Dictionary (its joints in an Array).</summary>
-    public Godot.Collections.Dictionary get_skeleton(Variant action) { var a = A(action, "get_skeleton"); return ScriptReads.Structured(a, F(a), ActionValueKind.Skeleton, v => ScriptValues.SkeletonData(v), "get_skeleton"); }
+    public Godot.Collections.Dictionary get_skeleton(Variant action) => ScriptActionReads.Structured(this, action, ActionValueKind.Skeleton, v => ScriptValues.SkeletonData(v));
 
     /// <summary>GDScript: a Custom action as a Dictionary (type, lanes, payload).</summary>
-    public Godot.Collections.Dictionary get_custom(Variant action) { var a = A(action, "get_custom"); return ScriptReads.Structured(a, F(a), ActionValueKind.Custom, v => ScriptValues.CustomData(v), "get_custom"); }
+    public Godot.Collections.Dictionary get_custom(Variant action) => ScriptActionReads.Structured(this, action, ActionValueKind.Custom, v => ScriptValues.CustomData(v));
 
     /// <summary>GDScript: <c>Read&lt;InputSample&gt;</c>: the value with its tracking, validity and change time.</summary>
-    public Godot.Collections.Dictionary get_sample(Variant action)
-    {
-        var a = A(action, "get_sample");
-        return ScriptValues.SampleData(a == null ? default : ScriptReads.Get<InputSample>(a, F(a), "get_sample"));
-    }
+    public Godot.Collections.Dictionary get_sample(Variant action) => ScriptActionReads.Sample(this, action);
 
     /// <summary>GDScript: whether there is a usable value of the action's kind (<c>TryRead</c>'s answer).</summary>
-    public bool has_value(Variant action) { var a = A(action, "has_value"); return ScriptReads.Has(a, F(a)); }
+    public bool has_value(Variant action) => ScriptActionReads.HasValue(this, action);
+
+    /// <summary>
+    /// GDScript: why there is or is not a usable value of the action's kind (<c>TryRead</c>'s <see cref="ReadStatus"/>
+    /// as an int: 0 value, 1 no state, 2 absent, 3 invalid). 1, with an error, for an unknown action.
+    /// </summary>
+    public int get_read_status(Variant action) => ScriptActionReads.ReadStatus(this, action);
 
     /// <summary>GDScript: the whole value (kind, flags, four lanes) as a Dictionary.</summary>
-    public Godot.Collections.Dictionary read(Variant action) => A(action, "read") is { } a ? ScriptValues.ValueData(Read(a)) : null;
+    public Godot.Collections.Dictionary read(Variant action) => ScriptActionReads.Value(this, action);
 
-    /// <summary>GDScript: the process loop's view (<see cref="Process"/>).</summary>
-    public InputFrame process => Process;
+    /// <summary>GDScript: the process loop's view (<see cref="Process"/>); null for a user made by <c>InputUser.new()</c>.</summary>
+    public InputFrame process => Live?.Frame(InputLoop.Process);
 
-    /// <summary>GDScript: the physics loop's view (<see cref="Physics"/>).</summary>
-    public InputFrame physics => Physics;
+    /// <summary>GDScript: the physics loop's view (<see cref="Physics"/>); null for a user made by <c>InputUser.new()</c>.</summary>
+    public InputFrame physics => Live?.Frame(InputLoop.Physics);
 
     // ------------------------------------------------------------------
     //  Changes: on a closed user, an error and a neutral result
@@ -243,11 +260,13 @@ public sealed partial class InputUser
         return false;
     }
 
+    private bool Change(string method, Action work) => Try(method, () => { work(); return true; });
+
     private T Try<T>(string method, Func<T> work, T failed = default)
     {
         if (!Open(method)) return failed;
         try { return work(); }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        catch (Exception e) when (UserChanges.IsCallerError(e))
         {
             GD.PushError($"[GodotEnhancedInput] {method} on {this}: {e.Message}");
             return failed;
@@ -256,7 +275,7 @@ public sealed partial class InputUser
 
     /// <summary>GDScript: loads a configuration (<see cref="LoadConfiguration"/>). False, with an error, on a closed user.</summary>
     public bool load_configuration(EnhancedInputConfig config, bool activate_startup_contexts)
-        => Try("load_configuration", () => { LoadConfiguration(config, activate_startup_contexts); return true; });
+        => Change("load_configuration", () => LoadConfiguration(config, activate_startup_contexts));
 
     /// <summary>GDScript: the configuration.</summary>
     public EnhancedInputConfig get_configuration() => Configuration;
@@ -275,47 +294,94 @@ public sealed partial class InputUser
         catch (ArgumentException e) { GD.PushError($"[GodotEnhancedInput] find_context: {e.Message}"); return null; }
     }
 
+    // A context given as the resource, its id or its name; throws ArgumentException (reported by the callers) otherwise.
     private EnhancedInputMappingContext Context(Variant context)
     {
-        if (context.VariantType == Variant.Type.Object) return context.AsGodotObject() as EnhancedInputMappingContext;
+        if (context.VariantType == Variant.Type.Object)
+            return context.AsGodotObject() as EnhancedInputMappingContext
+                   ?? throw new ArgumentException("expected an EnhancedInputMappingContext, its id or its name.");
+        if (context.VariantType is not (Variant.Type.String or Variant.Type.StringName))
+            throw new ArgumentException($"expected an EnhancedInputMappingContext, its id or its name; got {context.VariantType}.");
         var key = context.AsString();
         return FindContext(key) ?? throw new ArgumentException($"No context \"{key}\" is active or in the configuration.");
     }
 
-    /// <summary>GDScript: holds a context (the resource, its id or its name) at its default priority (<see cref="PushContext(EnhancedInputMappingContext, int?, ContextOptions)"/>).</summary>
+    /// <summary>GDScript: holds a context (the resource, its id or its name) at its default priority (<see cref="PushContext(EnhancedInputMappingContext, int?, ContextOptions?)"/>).</summary>
     public ContextHandle push_context(Variant context) => Try("push_context", () => PushContext(Context(context)));
 
     /// <summary>
-    /// GDScript: holds a context at a priority (null: its default), with options: null, or a Dictionary with
-    /// <c>ignore_held_sources_until_released</c>.
+    /// GDScript: holds a context at a priority (null: its default), with options: null asks for none, a Dictionary with
+    /// <c>ignore_held_sources_until_released</c> asks for exactly those (a key left out at its default, so <c>{}</c> asks
+    /// for the defaults and is reported as a conflict when joining an activation with other options).
     /// </summary>
     public ContextHandle push_context_at(Variant context, Variant priority, Variant options)
         => Try("push_context_at", () => PushContext(Context(context), Priority(priority), Options(options)));
 
-    private static int? Priority(Variant priority) => priority.VariantType == Variant.Type.Nil ? null : priority.AsInt32();
-
-    private static ContextOptions Options(Variant options)
+    // A priority from GDScript: null (the context's default) or a whole number; anything else is an ArgumentException.
+    private static int? Priority(Variant priority) => priority.VariantType switch
     {
-        if (options.VariantType != Variant.Type.Dictionary) return default;
-        var dictionary = options.AsGodotDictionary();
-        return new ContextOptions
+        Variant.Type.Nil => null,
+        Variant.Type.Int when priority.AsInt64() is >= int.MinValue and <= int.MaxValue => priority.AsInt32(),
+        Variant.Type.Float when priority.AsDouble() is var d && d == Math.Floor(d) && d >= int.MinValue && d <= int.MaxValue => (int)d,
+        _ => throw new ArgumentException($"a priority is a whole number or null; got {priority.VariantType} {priority}."),
+    };
+
+    private const string IgnoreHeldKey = "ignore_held_sources_until_released";
+
+    // Options from GDScript: null (none asked for), or a Dictionary of known keys with bool values (exactly those options,
+    // a key left out at its default: {} asks for the defaults); anything else is an ArgumentException.
+    private static ContextOptions? Options(Variant options)
+    {
+        if (options.VariantType == Variant.Type.Nil) return null;
+        if (options.VariantType != Variant.Type.Dictionary)
+            throw new ArgumentException($"options are null or a Dictionary; got {options.VariantType}.");
+        var result = new ContextOptions();
+        foreach (var (key, value) in options.AsGodotDictionary())
         {
-            IgnoreHeldSourcesUntilReleased = dictionary.TryGetValue("ignore_held_sources_until_released", out var ignore) && ignore.AsBool(),
-        };
+            if (key.AsString() != IgnoreHeldKey)
+                throw new ArgumentException($"unknown context option \"{key}\" (known: {IgnoreHeldKey}).");
+            if (value.VariantType != Variant.Type.Bool)
+                throw new ArgumentException($"the option {IgnoreHeldKey} is a bool; got {value.VariantType}.");
+            result.IgnoreHeldSourcesUntilReleased = value.AsBool();
+        }
+        return result;
     }
 
     /// <summary>
-    /// GDScript: replaces a context by another in one change. <paramref name="from"/> is a <see cref="ContextHandle"/>
-    /// (its hold is released) or a context (removed for every holder). Returns the new hold.
+    /// GDScript: releases a <see cref="ContextHandle"/>'s hold and holds another context in one change (other holds
+    /// keep the old context active). Returns the new hold.
     /// </summary>
-    public ContextHandle switch_context(Variant from, Variant to)
-        => Try("switch_context", () => from.AsGodotObject() is ContextHandle handle ? SwitchContext(handle, Context(to)) : SwitchContext(Context(from), Context(to)));
+    public ContextHandle switch_context(ContextHandle from, Variant to) => SwitchAt(from, to, default, default, "switch_context");
+
+    /// <summary>
+    /// GDScript: <see cref="switch_context"/> with the new hold's priority (null: its default) and options (null, or a
+    /// Dictionary as <see cref="push_context_at"/> takes it).
+    /// </summary>
+    public ContextHandle switch_context_at(ContextHandle from, Variant to, Variant priority, Variant options)
+        => SwitchAt(from, to, priority, options, "switch_context_at");
+
+    private ContextHandle SwitchAt(ContextHandle from, Variant to, Variant priority, Variant options, string method)
+        => Try(method, () => SwitchContext(from, Context(to), Priority(priority), Options(options)));
+
+    /// <summary>GDScript: ends a context's activation for every holder and holds another in one change (forceful: <see cref="ForceSwitchContext"/>). Returns the new hold.</summary>
+    public ContextHandle force_switch_context(Variant from, Variant to) => ForceSwitchAt(from, to, default, default, "force_switch_context");
+
+    /// <summary>GDScript: <see cref="force_switch_context"/> with the new hold's priority and options, as <see cref="switch_context_at"/> takes them.</summary>
+    public ContextHandle force_switch_context_at(Variant from, Variant to, Variant priority, Variant options)
+        => ForceSwitchAt(from, to, priority, options, "force_switch_context_at");
+
+    private ContextHandle ForceSwitchAt(Variant from, Variant to, Variant priority, Variant options, string method)
+        => Try(method, () => ForceSwitchContext(Context(from), Context(to), Priority(priority), Options(options)));
 
     /// <summary>GDScript: ends a context's activation for every holder, whoever pushed it (forceful: release your own handle or scope to end only yours). False when it was not active.</summary>
-    public bool remove_context(Variant context) => Try("remove_context", () => RemoveContext(Context(context)));
+    public bool force_remove_context(Variant context) => Try("force_remove_context", () => ForceRemoveContext(Context(context)));
 
     /// <summary>GDScript: ends every context's activation, for every holder (forceful: release your own handles or scope to end only yours).</summary>
-    public bool clear_contexts() => Try("clear_contexts", () => { ClearContexts(); return true; });
+    public bool clear_all_contexts() => Change("clear_all_contexts", () => ClearAllContexts());
+
+    /// <summary>GDScript: changes an active context's shared priority, for every holder (<see cref="SetContextPriority"/>). False when it is not active.</summary>
+    public bool set_context_priority(Variant context, Variant priority)
+        => Try("set_context_priority", () => SetContextPriority(Context(context), Priority(priority) ?? throw new ArgumentException("the priority is an int; got null.")));
 
     /// <summary>GDScript: the active contexts, highest priority first.</summary>
     public Godot.Collections.Array<EnhancedInputMappingContext> get_contexts() => new(Contexts);
@@ -323,7 +389,7 @@ public sealed partial class InputUser
     /// <summary>GDScript: an active context's priority, or null.</summary>
     public Variant get_context_priority(Variant context)
     {
-        try { return GetContextPriority(Context(context)) is { } priority ? priority : default; }
+        try { return GetContextPriority(Context(context)) is { } priority ? Variant.From(priority) : default(Variant); }
         catch (ArgumentException e) { GD.PushError($"[GodotEnhancedInput] get_context_priority: {e.Message}"); return default; }
     }
 
@@ -331,11 +397,11 @@ public sealed partial class InputUser
     public InputScope create_scope(Node owner) => Try("create_scope", () => CreateScope(owner));
 
     /// <summary>GDScript: compiles the user's bindings again after an edit in place.</summary>
-    public bool refresh_bindings() => Try("refresh_bindings", () => { RefreshBindings(); return true; });
+    public bool refresh_bindings() => Change("refresh_bindings", () => RefreshBindings());
 
     /// <summary>GDScript: turns one action off or on.</summary>
     public bool set_action_enabled(Variant action, bool enabled)
-        => A(action, "set_action_enabled") is { } a && Try("set_action_enabled", () => { SetActionEnabled(a, enabled); return true; });
+        => A(action, "set_action_enabled") is { } a && Change("set_action_enabled", () => SetActionEnabled(a, enabled));
 
     /// <summary>GDScript: whether an action is enabled.</summary>
     public bool is_action_enabled(Variant action) => A(action, "is_action_enabled") is { } a && IsActionEnabled(a);
@@ -356,7 +422,7 @@ public sealed partial class InputUser
         {
             var a = A(action, "on");
             if (a == null) return null;
-            if (ScriptReads.Events(events) is not { } flags || flags == ActionEvents.None)
+            if (ScriptReads.Events(events) is not { } flags || flags == ActionEvents.None || (flags & ~ActionEvents.All) != 0)
             {
                 GD.PushError($"[GodotEnhancedInput] on: events must be a name (started, ongoing, triggered, completed, canceled), an array of names, or flags; got {events}.");
                 return null;
@@ -398,13 +464,13 @@ public sealed partial class InputUser
     }
 
     /// <summary>GDScript: ends every subscription to one action, whoever made it (forceful: release your own subscription or scope to end only yours).</summary>
-    public bool unbind_all(Variant action) => A(action, "unbind_all") is { } a && Try("unbind_all", () => { UnbindAll(a); return true; });
+    public bool unbind_all(Variant action) => A(action, "unbind_all") is { } a && Change("unbind_all", () => UnbindAll(a));
 
     /// <summary>GDScript: whether the action signals are emitted.</summary>
     public bool get_emit_action_signals() => EmitActionSignals;
 
     /// <summary>GDScript: emit the action signals or not.</summary>
-    public bool set_emit_action_signals(bool emit) => Try("set_emit_action_signals", () => { EmitActionSignals = emit; return true; });
+    public bool set_emit_action_signals(bool emit) => Change("set_emit_action_signals", () => EmitActionSignals = emit);
 
     // ------------------------------------------------------------------
     //  Input
@@ -450,7 +516,7 @@ public sealed partial class InputUser
     }
 
     /// <summary>GDScript: stops the continuous injection start_injecting started (handles go on).</summary>
-    public bool stop_injecting(Variant action) => A(action, "stop_injecting") is { } a && Try("stop_injecting", () => { StopInjecting(a); return true; });
+    public bool stop_injecting(Variant action) => A(action, "stop_injecting") is { } a && Change("stop_injecting", () => StopInjecting(a));
 
     /// <summary>
     /// GDScript: starts a continuous injection owned by the returned handle (<see cref="BeginInjection(EnhancedInputAction, ActionValue)"/>),
@@ -473,11 +539,7 @@ public sealed partial class InputUser
     public bool set_virtual_control(string name, Variant value)
     {
         if (!Open("set_virtual_control")) return false;
-        if (!ScriptReads.Numbers(value, out var whole, out var numbers))
-        {
-            GD.PushError($"[GodotEnhancedInput] set_virtual_control: expected a number, a Vector2, Vector3, Vector4 or a Quaternion; got {value.VariantType}.");
-            return false;
-        }
+        if (!ScriptReads.ControlNumbers(value, "set_virtual_control", out var whole, out var numbers)) return false;
         if (whole is { } w) SetVirtualControl(name, w);
         else SetVirtualControl(name, numbers);
         return true;
@@ -497,7 +559,15 @@ public sealed partial class InputUser
     }
 
     /// <summary>GDScript: cuts a virtual control off (canceled with Cleared, never released).</summary>
-    public bool cancel_virtual_control(string name) => Try("cancel_virtual_control", () => { CancelVirtualControl(name); return true; });
+    public bool cancel_virtual_control(string name) => Change("cancel_virtual_control", () => CancelVirtualControl(name));
+
+    /// <summary>
+    /// GDScript: cuts a virtual control off with a reason (<see cref="CancelVirtualControl"/>): an
+    /// <see cref="InputEndReason"/> as an int or by name. False, with an error, for no such reason or a closed user.
+    /// </summary>
+    public bool cancel_virtual_control_with_reason(string name, Variant reason)
+        => ScriptReads.EndReason(reason, "cancel_virtual_control_with_reason") is { } why
+           && Change("cancel_virtual_control_with_reason", () => CancelVirtualControl(name, why));
 
     /// <summary>
     /// GDScript: holds a named virtual control (a number, Vector2/3/4 or Quaternion) through the returned handle
@@ -507,14 +577,17 @@ public sealed partial class InputUser
     public VirtualControlHandle hold_virtual_control(string name, Variant value)
     {
         if (!Open("hold_virtual_control")) return null;
-        if (!ScriptReads.Numbers(value, out var rotation, out var numbers))
-        {
-            GD.PushError($"[GodotEnhancedInput] hold_virtual_control: expected a number, a Vector2, Vector3, Vector4 or a Quaternion; got {value.VariantType}.");
-            return null;
-        }
-        return HoldVirtualControl(name, rotation is { } r ? ActionValue.FromQuaternion(r) : numbers);
+        if (!ScriptReads.ControlNumbers(value, "hold_virtual_control", out var rotation, out var numbers)) return null;
+        return HoldVirtualControl(name, rotation is { } r ? Lanes.Of(r) : numbers);
     }
 
     /// <summary>GDScript: cuts off everything the user holds (canceled with Cleared).</summary>
-    public bool clear_input() => Try("clear_input", () => { ClearInput(); return true; });
+    public bool clear_input() => Change("clear_input", () => ClearInput());
+
+    /// <summary>
+    /// GDScript: cuts off everything the user holds, canceled with a reason (<see cref="ClearInput"/>): an
+    /// <see cref="InputEndReason"/> as an int or by name. False, with an error, for no such reason or a closed user.
+    /// </summary>
+    public bool clear_input_with_reason(Variant reason)
+        => ScriptReads.EndReason(reason, "clear_input_with_reason") is { } why && Change("clear_input_with_reason", () => ClearInput(why));
 }

@@ -5,16 +5,29 @@ using Godot.Collections;
 namespace GodotEnhancedInput;
 
 /// <summary>Where the events of an <see cref="InputUserNode"/>'s user come from.</summary>
+/// <remarks>
+/// Each value is a setup preset over the same routes (<see cref="InputRoute"/>): <see cref="SinglePlayer"/> for a game
+/// with one player, <see cref="Devices"/> (one node per player, <see cref="DeviceFilter.UnclaimedJoypads"/> or devices
+/// assigned in code) for local multiplayer, <see cref="ParentWindow"/> for a window or tool of its own, and
+/// <see cref="Manual"/> for AI, tests and replays. The values are stored in scenes by number: never renumber them.
+/// </remarks>
 public enum InputUserNodeRoute
 {
-    /// <summary>The host's window: keyboard, mouse and touch of the game window (<see cref="InputRoute.ForWindow"/>).</summary>
-    MainWindow,
+    /// <summary>
+    /// One player (the default): the host's window (keyboard, mouse, touch and pen) plus every pad that no other route
+    /// claims or selects, the devices <see cref="InputUserNode.Devices"/> selects (<see cref="DeviceFilter.AnyJoypad"/> by
+    /// default). Its filter yields to every other route's (<see cref="DeviceFilter.UnclaimedJoypads"/> included) and
+    /// conflicts with none, so a player node next to it gets its pads.
+    /// </summary>
+    SinglePlayer = 4,
+    /// <summary>The host's window only: keyboard, mouse and touch of the game window (<see cref="InputRoute.ForWindow"/>), no pads.</summary>
+    MainWindow = 0,
     /// <summary>The window the node is in (a sub-window of its own, say).</summary>
-    ParentWindow,
+    ParentWindow = 1,
     /// <summary>The devices <see cref="InputUserNode.Devices"/> selects (<see cref="InputRoute.ForDevices(DeviceFilter)"/>).</summary>
-    Devices,
+    Devices = 2,
     /// <summary>Nothing from Godot: the user is fed, injected or replayed (<see cref="InputRoute.Manual"/>).</summary>
-    Manual,
+    Manual = 3,
 }
 
 /// <summary>
@@ -58,6 +71,68 @@ internal readonly struct UserRef
 }
 
 /// <summary>
+/// The user an adapter node works for: one set in code, else the user of the <see cref="InputUserNode"/> at a path, whose
+/// <see cref="InputUserNode.UserCreated"/> the adapter follows (that node makes a new user each time it enters the tree).
+/// The node keeps its own exported properties and passes them on.
+/// </summary>
+internal sealed class UserTarget
+{
+    private readonly Node _owner;
+    private readonly InputUserNode.UserCreatedEventHandler _onUserCreated;
+    private UserRef _user;
+    private NodePath _path = new();
+    private InputUserNode _watched;
+
+    /// <param name="owner">The adapter node, which paths are relative to.</param>
+    /// <param name="onUserCreated">The adapter's handler of the watched node's new user.</param>
+    public UserTarget(Node owner, InputUserNode.UserCreatedEventHandler onUserCreated)
+    {
+        _owner = owner;
+        _onUserCreated = onUserCreated;
+    }
+
+    /// <summary>The user set in code (its current handle), or null.</summary>
+    public InputUser User => _user.Get();
+
+    /// <summary>The path to the <see cref="InputUserNode"/> used while no user is set in code.</summary>
+    public NodePath Path => _path;
+
+    /// <summary>The open user targeted now (see <see cref="InputUserNode.Resolve"/>), or null.</summary>
+    public InputUser Resolve() => InputUserNode.Resolve(_owner, _user, _path);
+
+    /// <summary>Sets the user in code, kept by its id; false when it is the one set already. <paramref name="moving"/> runs first.</summary>
+    public bool SetUser(InputUser user, Action moving = null)
+    {
+        var kept = UserRef.Of(user);   // by its id: a disposed handle does not lose the user
+        if (kept.Same(_user)) return false;
+        moving?.Invoke();
+        _user = kept;
+        Watch();
+        return true;
+    }
+
+    /// <summary>Sets the path; false when it is the same. <paramref name="moving"/> runs first.</summary>
+    public bool SetPath(NodePath path, Action moving = null)
+    {
+        if (_path == path) return false;
+        moving?.Invoke();
+        _path = path ?? new NodePath();
+        Watch();
+        return true;
+    }
+
+    /// <summary>Follows the user node at the path while no user is set in code (none once <paramref name="stop"/>).</summary>
+    public void Watch(bool stop = false)
+    {
+        var node = stop || _user.IsSet ? null : InputUserNode.NodeAt(_owner, _path);
+        if (node == _watched) return;
+        if (_watched != null && GodotObject.IsInstanceValid(_watched)) _watched.UserCreated -= _onUserCreated;
+        _watched = node;
+        if (node != null) node.UserCreated += _onUserCreated;
+    }
+}
+
+/// <summary>
 /// An optional adapter (api-proposal.md §6): a node that creates an <see cref="InputUser"/> when it enters the tree and
 /// closes it when it leaves. A single-player game puts one in its main scene and reads <see cref="User"/>; the action
 /// signals of the user are forwarded by the node. Built only on the public API: the same as
@@ -84,9 +159,9 @@ public partial class InputUserNode : Node
     private UserRef _user;
 
     /// <summary>Where the user's events come from (read when the node enters the tree).</summary>
-    [Export] public InputUserNodeRoute Route { get; set; } = InputUserNodeRoute.MainWindow;
+    [Export] public InputUserNodeRoute Route { get; set; } = InputUserNodeRoute.SinglePlayer;
 
-    /// <summary>The devices of a <see cref="InputUserNodeRoute.Devices"/> route.</summary>
+    /// <summary>The devices of a <see cref="InputUserNodeRoute.Devices"/> route, and the pads a <see cref="InputUserNodeRoute.SinglePlayer"/> route adds to its window.</summary>
     [Export] public DeviceFilter Devices { get; set; } = DeviceFilter.AnyJoypad;
 
     /// <summary>Whether the route is shared with other shared routes (<see cref="InputRoute.Shared"/>).</summary>
@@ -138,7 +213,7 @@ public partial class InputUserNode : Node
     }
 
     /// <summary>The user, while the node is in the tree and the user is open; null otherwise.
-    /// A disposed handle does not end it: the node keeps the user by its id and gives its current handle.
+    /// A disposed handle does not end it: the node keeps the user by its id and gives its current handle.</summary>
     public InputUser User => _user.Get();
 
     /// <summary>The host the user belongs to: the node's own (<see cref="OwnHost"/>) or the main host.</summary>
@@ -178,7 +253,7 @@ public partial class InputUserNode : Node
 
         InputUser user;
         try { user = host.CreateUser(MakeRoute(host), new InputUserOptions { Name = Name, ProfileId = ProfileId ?? string.Empty, Configuration = Configuration }); }
-        catch (Exception e) when (e is InputRouteConflictException or ArgumentException)
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)   // a conflict, a host being deleted
         {
             GD.PushError($"[GodotEnhancedInput] InputUserNode {Name}: no user: {e.Message}");
             return;
@@ -205,6 +280,7 @@ public partial class InputUserNode : Node
     {
         var route = Route switch
         {
+            InputUserNodeRoute.SinglePlayer => InputRoute.ForWindow(host.IsInsideTree() ? host.GetWindow() : GetWindow()).WithDevices(Devices).WithYieldingFilter(),
             InputUserNodeRoute.MainWindow => InputRoute.ForWindow(host.IsInsideTree() ? host.GetWindow() : GetWindow()),
             InputUserNodeRoute.ParentWindow => InputRoute.ForWindow(GetWindow()),
             InputUserNodeRoute.Devices => InputRoute.ForDevices(Devices),
@@ -215,16 +291,7 @@ public partial class InputUserNode : Node
 
     private void Forward(ActionEventArgs e)
     {
-        var signal = e.Event switch
-        {
-            ActionEvents.Started => SignalName.ActionStarted,
-            ActionEvents.Ongoing => SignalName.ActionOngoing,
-            ActionEvents.Triggered => SignalName.ActionTriggered,
-            ActionEvents.Completed => SignalName.ActionCompleted,
-            ActionEvents.Canceled => SignalName.ActionCanceled,
-            _ => null,
-        };
-        if (signal != null) EmitSignal(signal, e.Action);
+        if (ActionSignals.Of(e.Event) is { } signal) EmitSignal(signal, e.Action);
     }
 
     /// <inheritdoc/>

@@ -248,8 +248,7 @@ public partial class EnhancedInputDock
 
     private Control BuildCalibrationTab()
     {
-        var tab = new MarginContainer { Name = "Calibration" };
-        foreach (var side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) tab.AddThemeConstantOverride(side, _ui.Px(12));
+        var tab = DockUi.Margins(new MarginContainer { Name = "Calibration" }, _ui.Px(12));
         T.Wizard = new CalibrationWizard { Name = "ToolsWizard", SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, AutoApply = false, Palette = ToolPalette() };
         T.Wizard.CalibrationFinished += OnWizardFinished;
         T.Wizard.SaveRequested += SaveCalibration;
@@ -385,8 +384,7 @@ public partial class EnhancedInputDock
         view.ViewChanged += OnLiveViewChanged;
         view.DeviceProfiles = ProjectDeviceProfiles();
         view.RestoreState(StateSetting("live_state"));
-        var tab = new MarginContainer { Name = LiveTabName };
-        foreach (var side in new[] { "margin_left", "margin_right", "margin_bottom" }) tab.AddThemeConstantOverride(side, _ui.Px(12));
+        var tab = DockUi.Margins(new MarginContainer { Name = LiveTabName }, _ui.Px(12), "margin_left", "margin_right", "margin_bottom");
         tab.AddChild(view);
         StyleScope(view);
         return tab;
@@ -441,12 +439,13 @@ public partial class EnhancedInputDock
         foreach (var name in dir.GetDirectories())
         {
             if (name.StartsWith('.')) continue;
-            foreach (var path in DeviceProfilePaths(folder.TrimEnd('/') + "/" + name)) yield return path;
+            // PathJoin, not TrimEnd('/') + "/": "res://" would become "res:/".
+            foreach (var path in DeviceProfilePaths(folder.PathJoin(name))) yield return path;
         }
         foreach (var name in dir.GetFiles())
         {
             if (!name.EndsWith(".tres", StringComparison.Ordinal)) continue;
-            string path = folder.TrimEnd('/') + "/" + name;
+            string path = folder.PathJoin(name);
             // Only the header line: cheap, and it names the script class.
             using var file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
             if (file != null && file.GetLine().Contains("script_class=\"DeviceProfile\"", StringComparison.Ordinal)) yield return path;

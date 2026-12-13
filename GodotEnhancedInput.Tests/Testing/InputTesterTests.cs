@@ -284,6 +284,56 @@ public sealed class InputTesterTests
     }
 
     [Fact]
+    public void AFramesCapture_IsItsPublication_NotTheLatestTick()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var jump = Make.Action("published_capture_jump");
+            var user = host.CreateUser(InputRoute.Manual());
+            user.PushContext(Make.Context("published_capture", Make.Bind(jump, Key.Space)));
+            var physics = user.Physics;
+            user.Feed(Rig.KeyEvent(Key.Space, true));
+            host.Tick(Rig.Dt);
+            host.PublishFrames(InputLoop.Physics);
+            var published = physics.Capture();
+            user.Feed(Rig.KeyEvent(Key.Space, false));
+            host.Tick(Rig.Dt);   // not published: the frame, and its capture, still show the press
+
+            published.IsPublication.Should().BeTrue();
+            published.Loop.Should().Be(InputLoop.Physics);
+            published.Epoch.Should().Be(physics.Epoch);
+            published.Tick.Should().Be(1UL);
+            published.User.Should().BeSameAs(user);
+            published.GetState(jump).IsInputDown.Should().BeTrue();
+            published.GetState(jump).PressCount.Should().Be(1);
+            physics.Capture().GetState(jump).IsInputDown.Should().BeTrue("the frame has not been published again");
+
+            var latest = user.CaptureFrame();
+            latest.IsPublication.Should().BeFalse();
+            latest.Tick.Should().Be(2UL);
+            latest.GetState(jump).IsInputDown.Should().BeFalse();
+
+            host.PublishFrames(InputLoop.Physics);
+            var next = physics.Capture();
+            next.Epoch.Should().Be(published.Epoch + 1);
+            next.GetState(jump).InputEdges.HasFlag(InputEdges.Released).Should().BeTrue();
+            published.GetState(jump).IsInputDown.Should().BeTrue("a capture does not change with its frame");
+            published.ToText().Should().StartWith("Physics publication");
+
+            var script = user.Physics.Call("capture").AsGodotObject();
+            script.Call("is_publication").AsBool().Should().BeTrue();
+            script.Call("get_loop").AsInt32().Should().Be((int)InputLoop.Physics);
+            script.Call("get_epoch").AsInt64().Should().Be((long)next.Epoch);
+            user.CaptureFrame().Call("is_publication").AsBool().Should().BeFalse();
+
+            user.Close();
+            physics.Capture().Actions.Should().BeEmpty("a closed user's frame reads as empty");
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
     public void Closing_FreesTheHost_AndTheTesterThrowsAfterwards()
     {
         var tester = new InputTester();

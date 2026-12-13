@@ -21,11 +21,7 @@ internal static class StepReads
         return runtime.GetValue(action);
     }
 
-    public static T Read<T>(InputPlayer runtime, EnhancedInputAction action)
-    {
-        if (!ValueReads.TryConvert(action, Facts(runtime, action), out T value, out var error) && error != null) throw error;
-        return value;
-    }
+    public static T Read<T>(InputPlayer runtime, EnhancedInputAction action) => FactReads.Read<T>(action, Facts(runtime, action));
 
     public static bool TryRead<T>(InputPlayer runtime, EnhancedInputAction action, out T value)
         => ValueReads.TryConvert(action, Facts(runtime, action), out value);

@@ -14,6 +14,7 @@ Apply these resources on the individual binding or the combined action. The pare
 - [DifferentiateModifier](DifferentiateModifier.md)
 - [FieldMaskModifier](FieldMaskModifier.md)
 - [GyroCalibrationModifier](GyroCalibrationModifier.md)
+- [GyroSpaceModifier](GyroSpaceModifier.md)
 - [HysteresisModifier](HysteresisModifier.md)
 - [InputModifier](InputModifier.md)
 - [IntegrateModifier](IntegrateModifier.md)

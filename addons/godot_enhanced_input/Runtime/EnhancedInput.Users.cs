@@ -309,7 +309,7 @@ public partial class EnhancedInput
     public InputUser create_user(InputRoute route, InputUserOptions options)
     {
         try { return CreateUser(route, options); }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        catch (Exception e) when (UserChanges.IsCallerError(e))
         {
             GD.PushError($"[GodotEnhancedInput] create_user: {e.Message}");
             return null;
@@ -330,7 +330,7 @@ public partial class EnhancedInput
             TransferDevice(device, user);
             return true;
         }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        catch (Exception e) when (UserChanges.IsCallerError(e))
         {
             GD.PushError($"[GodotEnhancedInput] transfer_device: {e.Message}");
             return false;
@@ -367,7 +367,7 @@ public partial class EnhancedInput
             {
                 case Variant.Type.String:
                 case Variant.Type.StringName:
-                    if (ParseFilter(devices_or_filter.AsString()) is { } filter) return InputRoute.ForDevices(filter);
+                    if (InputRoute.ParseFilter(devices_or_filter.AsString()) is { } filter) return InputRoute.ForDevices(filter);
                     break;
                 case Variant.Type.Array:
                     return InputRoute.ForDevices(DevicesOf(devices_or_filter.AsGodotArray()));
@@ -382,21 +382,17 @@ public partial class EnhancedInput
         return null;
     }
 
-    internal static DeviceFilter? ParseFilter(string name) => name switch
-    {
-        "any_joypad" => DeviceFilter.AnyJoypad,
-        "unclaimed_joypads" => DeviceFilter.UnclaimedJoypads,
-        "any_xr" => DeviceFilter.AnyXR,
-        "any_backend_device" => DeviceFilter.AnyBackendDevice,
-        _ => null,
-    };
-
     /// <summary>The devices of a GDScript array; anything else in it is an <see cref="ArgumentException"/>.</summary>
     internal static InputDeviceInfo[] DevicesOf(Godot.Collections.Array array)
     {
+        if (array == null) throw new ArgumentException("Expected an array of InputDeviceInfo, got null.");
         var devices = new InputDeviceInfo[array.Count];
         for (int i = 0; i < devices.Length; i++)
-            devices[i] = array[i].AsGodotObject() as InputDeviceInfo ?? throw new ArgumentException($"Element {i} is not an InputDeviceInfo.");
+        {
+            var element = array[i];
+            devices[i] = (element.VariantType == Variant.Type.Object ? element.AsGodotObject() as InputDeviceInfo : null)
+                         ?? throw new ArgumentException($"Element {i} is not an InputDeviceInfo.");
+        }
         return devices;
     }
 }

@@ -67,6 +67,9 @@ public sealed partial class InputRoute : RefCounted
     /// <summary>The filter that selects more devices, or null.</summary>
     public DeviceFilter? Filter { get; private init; }
 
+    /// <summary>Whether <see cref="Filter"/> yields to every other route's filter (<see cref="WithYieldingFilter"/>).</summary>
+    internal bool FilterYields { get; private init; }
+
     /// <summary>Whether the route's claims may overlap other shared claims (sharing is mutual, §2.2 rule 2).</summary>
     public bool IsShared { get; private init; }
 
@@ -114,6 +117,34 @@ public sealed partial class InputRoute : RefCounted
         return Copy(added.ToArray(), PointerRegion, PollsInputMap);
     }
 
+    /// <summary>
+    /// This route plus the devices a filter selects, in place of any filter it had: a window route that also takes every
+    /// pad no other route claims (<c>InputRoute.ForWindow(window).WithDevices(DeviceFilter.AnyJoypad)</c>), the usual
+    /// single-player route. Its claims conflict like the window's and the filter's would apart.
+    /// </summary>
+    /// <exception cref="ArgumentException">A manual route.</exception>
+    public InputRoute WithDevices(DeviceFilter filter)
+    {
+        if (IsManual) throw new ArgumentException("A manual route takes no devices.", nameof(filter));
+        if (!Enum.IsDefined(filter)) throw new ArgumentException($"{filter} is not a device filter.", nameof(filter));
+        return new InputRoute
+        {
+            Window = Window, _devices = _devices, Filter = filter, FilterYields = FilterYields, IsShared = IsShared, _built = _built,
+            PointerRegion = PointerRegion, PollsInputMap = PollsInputMap,
+        };
+    }
+
+    /// <summary>
+    /// This route with its filter yielding to every other route's: the devices it selects reach the user only while no
+    /// route claims them and no other route's filter (<see cref="DeviceFilter.UnclaimedJoypads"/> included) selects them,
+    /// and it conflicts with no filter. The <see cref="InputUserNodeRoute.SinglePlayer"/> preset's pads.
+    /// </summary>
+    internal InputRoute WithYieldingFilter() => new()
+    {
+        IsManual = IsManual, Window = Window, _devices = _devices, Filter = Filter, FilterYields = Filter != null, IsShared = IsShared,
+        _built = _built, PointerRegion = PointerRegion, PollsInputMap = PollsInputMap,
+    };
+
     /// <summary>This route without these devices (a device it does not claim is ignored).</summary>
     public InputRoute WithoutDevices(params InputDeviceInfo[] devices)
     {
@@ -138,7 +169,7 @@ public sealed partial class InputRoute : RefCounted
     /// <summary>This route, with claims that may overlap other shared claims.</summary>
     public InputRoute Shared() => new()
     {
-        IsManual = IsManual, Window = Window, _devices = _devices, Filter = Filter, IsShared = true, _built = _built,
+        IsManual = IsManual, Window = Window, _devices = _devices, Filter = Filter, FilterYields = FilterYields, IsShared = true, _built = _built,
         PointerRegion = PointerRegion, PollsInputMap = PollsInputMap,
     };
 
@@ -169,7 +200,7 @@ public sealed partial class InputRoute : RefCounted
 
     private InputRoute Copy(InputDeviceInfo[] devices, Control region, bool pollsInputMap) => new()
     {
-        IsManual = IsManual, Window = Window, _devices = devices, Filter = Filter, IsShared = IsShared, _built = _built,
+        IsManual = IsManual, Window = Window, _devices = devices, Filter = Filter, FilterYields = FilterYields, IsShared = IsShared, _built = _built,
         PointerRegion = region, PollsInputMap = pollsInputMap,
     };
 
@@ -194,6 +225,20 @@ public sealed partial class InputRoute : RefCounted
 
     /// <summary>GDScript: this route plus more devices (<see cref="WithDevices"/>). Null, with an error, when it cannot.</summary>
     public InputRoute with_devices(Godot.Collections.Array devices) => Scripted(() => WithDevices(EnhancedInput.DevicesOf(devices)), "with_devices");
+
+    /// <summary>
+    /// GDScript: this route plus the devices a filter selects (<see cref="WithDevices(DeviceFilter)"/>), by name:
+    /// "any_joypad", "unclaimed_joypads", "any_xr" or "any_backend_device". Null, with an error, when it cannot.
+    /// </summary>
+    public InputRoute with_filter(string filter)
+    {
+        if (ParseFilter(filter) is not { } parsed)
+        {
+            GD.PushError($"[GodotEnhancedInput] with_filter: expected any_joypad, unclaimed_joypads, any_xr or any_backend_device, got \"{filter}\".");
+            return null;
+        }
+        return Scripted(() => WithDevices(parsed), "with_filter");
+    }
 
     /// <summary>GDScript: this route without these devices (<see cref="WithoutDevices"/>).</summary>
     public InputRoute without_devices(Godot.Collections.Array devices) => Scripted(() => WithoutDevices(EnhancedInput.DevicesOf(devices)), "without_devices");
@@ -229,13 +274,26 @@ public sealed partial class InputRoute : RefCounted
     public Godot.Collections.Array<InputDeviceInfo> get_devices() => new(_devices);
 
     /// <summary>GDScript: the filter's name ("any_joypad", "unclaimed_joypads", "any_xr", "any_backend_device"), or "".</summary>
-    public string get_filter() => Filter switch
+    public string get_filter() => FilterName(Filter);
+
+    /// <summary>A filter's GDScript name (see <see cref="ParseFilter"/>), or "" for none.</summary>
+    internal static string FilterName(DeviceFilter? filter) => filter switch
     {
         DeviceFilter.AnyJoypad => "any_joypad",
         DeviceFilter.UnclaimedJoypads => "unclaimed_joypads",
         DeviceFilter.AnyXR => "any_xr",
         DeviceFilter.AnyBackendDevice => "any_backend_device",
         _ => string.Empty,
+    };
+
+    /// <summary>A filter from its GDScript name (see <see cref="FilterName"/>), or null for any other text.</summary>
+    internal static DeviceFilter? ParseFilter(string name) => name switch
+    {
+        "any_joypad" => DeviceFilter.AnyJoypad,
+        "unclaimed_joypads" => DeviceFilter.UnclaimedJoypads,
+        "any_xr" => DeviceFilter.AnyXR,
+        "any_backend_device" => DeviceFilter.AnyBackendDevice,
+        _ => null,
     };
 
     private static InputRoute Scripted(Func<InputRoute> make, string name)
@@ -255,7 +313,7 @@ public sealed partial class InputRoute : RefCounted
         var parts = new List<string>();
         if (Window != null) parts.Add(IsInstanceValid(Window) ? $"window {Window.Name}" : "window (freed)");
         foreach (var device in _devices) parts.Add(device.Id);
-        if (Filter is { } filter) parts.Add(filter.ToString());
+        if (Filter is { } filter) parts.Add(FilterYields ? $"{filter} (yields)" : filter.ToString());
         if (PointerRegion != null) parts.Add(IsInstanceValid(PointerRegion) ? $"region {PointerRegion.Name}" : "region (freed)");
         if (PollsInputMap) parts.Add("InputMap");
         var text = parts.Count == 0 ? "no devices" : string.Join(", ", parts);

@@ -102,25 +102,34 @@ Fixed bindings are reported but never changed.
 
 ## 4. Capture the next press
 
-Capture the whole slot with keyboard and mouse enabled and joypad input disabled. Handle success and cancellation through the same signals.
+Capture the whole slot with keyboard and mouse enabled and joypad input disabled. `BeginCapture` returns the
+capture's own handle, a `RebindCapture`: connect to it rather than to the user, so a menu reacts only to the
+capture it began.
 
 # [C#](#tab/csharp)
 
 ```csharp
-user.Rebinding.RebindCaptured += (id, source) => UpdateMenu(id, source);
-user.Rebinding.RebindCaptureCanceled += id => ShowCanceled(id);
-user.Rebinding.StartCapture("jump_key", new CaptureOptions { Joypad = false }, part: -1);
+var capture = user.Rebinding.BeginCapture("jump_key", new CaptureOptions { Joypad = false, TimeoutSeconds = 5 });
+capture.Completed += source => UpdateMenu(capture.Id, source);
+capture.Canceled += reason => ShowCanceled(capture.Id, reason);   // Canceled, TimedOut or Replaced
 ```
 
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-user.rebinding.RebindCaptured.connect(func(id, source): update_menu(id, source))
-user.rebinding.RebindCaptureCanceled.connect(func(id): show_canceled(id))
-user.rebinding.start_capture("jump_key", {"joypad": false}, -1)
+var capture = user.rebinding.begin_capture("jump_key", {"joypad": false, "timeout_seconds": 5.0}, -1)
+capture.Completed.connect(func(source): update_menu(capture.get_id(), source))
+capture.Canceled.connect(func(reason): show_canceled(capture.get_id(), reason))
 ```
 
 ---
+
+The handle says how the capture stands (`Status`: waiting, captured, canceled, timed out, or replaced when another
+capture began on the same user), what it captured (`Source`, a copy) and what the rebind did (`Result`: applied or
+refused by the conflict policy, and the conflicts). `Elapsed` and `Remaining` drive a countdown. `Cancel()` ends it
+and is false once it has ended, so it never cancels another screen's capture. One capture runs per user at a time.
+`StartCapture` (a bool) and the user's `RebindCaptured` and `RebindCaptureCanceled` signals still report every
+capture, for code that watches all of them.
 
 The next press the player receives becomes the slot's source: a key (physical position by default),
 a mouse button or wheel notch, a joypad button, or a joypad axis pushed past `AxisThreshold` (bound as
@@ -150,7 +159,10 @@ user.rebinding.BindingsChanged.connect(func(): user.profiles.save(""))
 
 ---
 
-`user.Profiles.Save(path)` / `user.Profiles.Load(path)` accept any path; `InputProfile.ToJson()` /
+`user.Profiles.Save(path)` / `user.Profiles.Load(path)` accept any path. `Save`, `SaveAs`, `Export` and `Delete`
+return Godot's `Error`; `Load`, `LoadNamed`, `ImportPreset` and `ApplyPreset` return a `ProfileLoadStatus` (`Loaded`,
+or why the current profile was kept: `Missing` on a first run, `Unreadable`, `NotAProfile`, `UnsupportedFormat`,
+`InvalidName`), the same values in GDScript as integers. `InputProfile.ToJson()` /
 `InputProfile.FromJson(text, warnings)` work with strings (cloud saves, settings files). A file
 looks like this:
 
@@ -178,6 +190,14 @@ looks like this:
 
 Each player has its own profile (`user.Profiles.Current`, never null). Assign a different `InputProfile`
 to switch presets.
+
+A profile owns its overrides. `SetOverride` stores a copy of the source it is given, and everything that hands one
+out gives a copy: `TryGetOverride`, a slot's `CurrentSource`, `GetEffectiveSource`, `Layouts.ResolveEffectiveBinding`,
+the sources of `FindConflicts` and of a `RebindResult`'s conflicts, and a prompt's `Source` (`Prompts.List`). Changing
+one changes nothing until it is stored again with `SetOverride` or a rebind, which raises `Changed` and rebuilds the
+bindings. A source the game authored (a binding's, a layout's) is handed out as it is: it is the game's own resource. Users that are given the same
+`InputProfile` share its rebinds on purpose (one player on two users, a couch profile); give each user its own
+profile otherwise.
 
 ## Settings screens: apply, undo, cancel
 

@@ -76,6 +76,12 @@ public static class InputSourceJson
             case SourceKind.Touch:
                 json["touchChannel"] = source.TouchChannel.ToString();
                 json["touchIndex"] = source.TouchIndex;
+                // A contact's settings, written only when not the default (older files stay the same).
+                if (source.TouchChannel == TouchChannel.Contact)
+                {
+                    if (source.ContactSelection != DefaultContactSelection) json["contactSelection"] = source.ContactSelection.ToString();
+                    if (source.ReleaseVelocityWindow != DefaultReleaseVelocityWindow) json["releaseVelocityWindow"] = source.ReleaseVelocityWindow;
+                }
                 break;
             case SourceKind.Pen:
                 json["penChannel"] = source.PenChannel.ToString();
@@ -108,6 +114,7 @@ public static class InputSourceJson
                     finally { InputSource.LeaveParts(); }
                 }
                 json["parts"] = parts;
+                if (source.AllowMixedDevices) json["allowMixedDevices"] = true;
                 WriteOpposing(json, source);
                 break;
             }
@@ -176,6 +183,9 @@ public static class InputSourceJson
                 case SourceKind.Touch:
                     source.TouchChannel = ReadEnum<TouchChannel>(json, "touchChannel");
                     source.TouchIndex = Int(json, "touchIndex");
+                    source.ContactSelection = ReadEnum<ContactSelection>(json, "contactSelection", DefaultContactSelection);
+                    if (json["releaseVelocityWindow"] is JsonValue window && window.TryGetValue<float>(out var seconds) && float.IsFinite(seconds))
+                        source.ReleaseVelocityWindow = seconds;
                     break;
                 case SourceKind.Pen:
                     source.PenChannel = ReadEnum<PenChannel>(json, "penChannel");
@@ -185,7 +195,7 @@ public static class InputSourceJson
                     break;
                 case SourceKind.JoyTouchpad:
                     source.TouchpadChannel = ReadEnum<TouchpadChannel>(json, "touchpadChannel");
-                    source.TouchpadIndex = json["touchpad"] is JsonValue tp && tp.TryGetValue<int>(out var touchpad) ? touchpad : 0;
+                    source.TouchpadIndex = IntOr(json, "touchpad", 0);
                     source.Device = Int(json, "device");
                     break;
                 case SourceKind.Motion:
@@ -210,6 +220,7 @@ public static class InputSourceJson
                         if (part == null) throw new FormatException($"bad part: {partError}");
                         source.Parts.Add(part);
                     }
+                    source.AllowMixedDevices = json["allowMixedDevices"] is JsonValue mixed && mixed.TryGetValue<bool>(out var allow) && allow;
                     ReadOpposing(json, source);
                     break;
                 }
@@ -222,6 +233,10 @@ public static class InputSourceJson
             return null;
         }
     }
+
+    // InputSource's defaults for a contact (InputSource.Structured.cs).
+    private const ContactSelection DefaultContactSelection = ContactSelection.LockedUntilRelease;
+    private const float DefaultReleaseVelocityWindow = 0.1f;
 
     /// <summary>Whether two sources describe the same input.</summary>
     public static bool SameInput(InputSource a, InputSource b)
@@ -240,19 +255,9 @@ public static class InputSourceJson
     }
 
     private static T ReadEnum<T>(JsonObject json, string name, T? fallback = null) where T : struct, System.Enum
-    {
-        var text = (string)json[name];
-        if (text == null)
-        {
-            if (fallback.HasValue) return fallback.Value;
-            throw new FormatException($"missing {name}");
-        }
-        if (System.Enum.TryParse<T>(text, ignoreCase: false, out var value) && System.Enum.IsDefined(value)) return value;
-        throw new FormatException($"unknown {name} '{text}'");
-    }
+        => JsonIO.RequireEnum(json, name, fallback);
 
     private static int Int(JsonObject json, string name) => IntOr(json, name, SourceKey.AnyDevice);
 
-    private static int IntOr(JsonObject json, string name, int fallback)
-        => json[name] is JsonValue v && v.TryGetValue<int>(out var i) ? i : fallback;
+    private static int IntOr(JsonObject json, string name, int fallback) => JsonIO.WholeNumberOr(json[name], fallback);
 }

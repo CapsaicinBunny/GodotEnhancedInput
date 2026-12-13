@@ -41,7 +41,7 @@ internal partial class InputPlayer : Node, ISourceReader
     //  Settings
     // ------------------------------------------------------------------
 
-    /// <summary>Index of this player in <see cref="EnhancedInput.Players"/>.</summary>
+    /// <summary>This player's index, for diagnostics and warnings.</summary>
     public int PlayerIndex { get; internal set; }
 
     /// <summary>Whether keyboard and mouse events reach this player.</summary>
@@ -49,7 +49,7 @@ internal partial class InputPlayer : Node, ISourceReader
 
     /// <summary>
     /// Joypad device indices this player owns. Empty: the player receives the joypads no other player
-    /// owns. Change it through <see cref="EnhancedInput.AssignJoypad(InputPlayer, int)"/> to keep ownership exclusive.
+    /// owns (with <see cref="ReceivesUnownedJoypads"/>). A user's runtime gets them from its <see cref="InputRoute"/>.
     /// </summary>
     [Export] public Array<int> JoypadDevices { get; set; } = new();
 
@@ -57,8 +57,8 @@ internal partial class InputPlayer : Node, ISourceReader
     [Export] public bool AcceptTouch { get; set; } = true;
 
     /// <summary>
-    /// When on and <see cref="JoypadDevices"/> is empty, the player receives joypads nobody owns.
-    /// On for player 0, off for players added later, so an unowned pad never drives several players.
+    /// When on and <see cref="JoypadDevices"/> is empty, the player receives joypads nobody owns. On for a standalone
+    /// player; off for a user's runtime, whose pads come from its route, so an unowned pad never drives several users.
     /// </summary>
     [Export] public bool ReceivesUnownedJoypads { get; set; } = true;
 
@@ -69,7 +69,7 @@ internal partial class InputPlayer : Node, ISourceReader
     /// When on, InputMap sources also poll <c>Input.GetActionRawStrength</c>, so
     /// <c>Input.ActionPress</c> and InputMap-bound devices drive them even without events. That is
     /// Godot's global input state: it ignores this player's device filter and what the GUI accepted.
-    /// On for player 0, off for players added later; turn it off to read InputMap actions only from
+    /// On for a standalone player, off for a user's runtime; turn it off to read InputMap actions only from
     /// the <see cref="InputEventAction"/> events this player receives.
     /// </summary>
     [Export] public bool PollInputMap { get; set; } = true;
@@ -102,7 +102,7 @@ internal partial class InputPlayer : Node, ISourceReader
         set => Raw.AnalogSampling = value;
     }
 
-    /// <summary>Creates a player (the autoload creates them; standalone players work too).</summary>
+    /// <summary>Creates a player: a standalone one, or a user's runtime (the host creates those).</summary>
     public InputPlayer()
     {
         Raw.CutOff += RecordCutOff;
@@ -516,11 +516,11 @@ internal partial class InputPlayer : Node, ISourceReader
     /// Activates a context with a priority (higher is evaluated first; ties go to the most recently
     /// added); without one, at the context's <see cref="EnhancedInputMappingContext.DefaultPriority"/>, as
     /// activating it by name does (an explicit 0 stays 0). Adding a context that is already active updates its
-    /// priority and options. A context added this way stays active until <see cref="RemoveContext"/>, even when
-    /// handles from <see cref="PushContext(EnhancedInputMappingContext, int?, ContextOptions)"/> that share it are disposed.
+    /// priority and options (without options, to the defaults). A context added this way stays active until <see cref="ForceRemoveContext"/>, even when
+    /// handles from <see cref="PushContext(EnhancedInputMappingContext, int?, ContextOptions?)"/> that share it are disposed.
     /// </summary>
-    public void AddContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions options = default)
-        => AddContextCore(context, PriorityOf(context, priority), options, direct: true);
+    public void AddContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions? options = null)
+        => AddContextCore(context, PriorityOf(context, priority), options ?? default, direct: true);
 
     /// <summary>The priority a context is activated at: the one given, else the context's default.</summary>
     internal static int PriorityOf(EnhancedInputMappingContext context, int? priority) => priority ?? context?.DefaultPriority ?? 0;
@@ -584,11 +584,11 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     /// <summary>
-    /// Deactivates a context, whoever activated it: handles from <see cref="PushContext(EnhancedInputMappingContext, int?, ContextOptions)"/> that held it
+    /// Deactivates a context, whoever activated it: handles from <see cref="PushContext(EnhancedInputMappingContext, int?, ContextOptions?)"/> that held it
     /// become inactive (disposing them later does nothing). Its actions finish normally on the next
     /// tick. Returns false if it was not active.
     /// </summary>
-    public bool RemoveContext(EnhancedInputMappingContext context)
+    public bool ForceRemoveContext(EnhancedInputMappingContext context)
     {
         var entry = FindEntry(context);
         if (entry == null) return false;
@@ -606,9 +606,10 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     /// <summary>Removes every context.</summary>
-    public void ClearContexts()
+    public void ClearAllContexts()
     {
-        for (int i = _entries.Count - 1; i >= 0; i--) RemoveContext(_entries[i].Context);
+        // A ContextRemoved handler may remove (or add) other contexts: re-check the index every time.
+        for (int i = _entries.Count - 1; i >= 0; i = Math.Min(i - 1, _entries.Count - 1)) ForceRemoveContext(_entries[i].Context);
     }
 
     /// <summary>Whether a context is active.</summary>
@@ -654,6 +655,7 @@ internal partial class InputPlayer : Node, ISourceReader
     {
         _actionsByName.Clear();
         _actionsById.Clear();
+        _actionsByFormerId.Clear();
         _actionsByOwnName.Clear();
         _ambiguousActionNames.Clear();
         foreach (var entry in _entries)
@@ -670,6 +672,7 @@ internal partial class InputPlayer : Node, ISourceReader
     // A user's lookup (api-proposal.md §2.3): an exact id (or former id) first, then a name; a name two actions share is
     // ambiguous. Kept beside the players' index, which takes the first match of any of them.
     private readonly System.Collections.Generic.Dictionary<string, EnhancedInputAction> _actionsById = new(StringComparer.Ordinal);
+    private readonly System.Collections.Generic.Dictionary<string, EnhancedInputAction> _actionsByFormerId = new(StringComparer.Ordinal);
     private readonly System.Collections.Generic.Dictionary<string, EnhancedInputAction> _actionsByOwnName = new(StringComparer.Ordinal);
     private readonly HashSet<string> _ambiguousActionNames = new(StringComparer.Ordinal);
 
@@ -678,7 +681,8 @@ internal partial class InputPlayer : Node, ISourceReader
     {
         ambiguous = false;
         if (string.IsNullOrEmpty(key)) return null;
-        if (_actionsById.TryGetValue(key, out var byId)) return byId;
+        // An exact id wins over a former id wherever either was indexed (InputUser.Lookup's order).
+        if (_actionsById.TryGetValue(key, out var byId) || _actionsByFormerId.TryGetValue(key, out byId)) return byId;
         ambiguous = _ambiguousActionNames.Contains(key);
         return !ambiguous && _actionsByOwnName.TryGetValue(key, out var byName) ? byName : null;
     }
@@ -696,7 +700,7 @@ internal partial class InputPlayer : Node, ISourceReader
         foreach (var former in action.FormerIds)
         {
             if (string.IsNullOrEmpty(former)) continue;
-            _actionsById.TryAdd(former, action);
+            _actionsByFormerId.TryAdd(former, action);
             _actionsByName.TryAdd(former, action);
         }
     }
@@ -758,7 +762,7 @@ internal partial class InputPlayer : Node, ISourceReader
                         StopInjectingCore(action);
                         _heldByActionEvents.Remove(action);
                     }
-                    else if (FromNumbers(action, new Vector4(actionEvent.Strength, 0f, 0f, 0f)) is { } injected)
+                    else if (FromNumbers(action, Lanes.Of(actionEvent.Strength)) is { } injected)
                     {
                         StartInjectingCore(action, injected);
                         _heldByActionEvents.Add(action);
@@ -886,16 +890,16 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     /// <summary>Sets a named virtual control.</summary>
-    public void SetVirtualControl(string name, Vector3 value) => SetVirtualControl(name, new Vector4(value.X, value.Y, value.Z, 0f));
+    public void SetVirtualControl(string name, Vector3 value) => SetVirtualControl(name, Lanes.Of(value));
 
     /// <summary>Sets a named virtual control to a rotation (stored as x, y, z, w).</summary>
-    public void SetVirtualControl(string name, Quaternion value) => SetVirtualControl(name, ActionValue.FromQuaternion(value));
+    public void SetVirtualControl(string name, Quaternion value) => SetVirtualControl(name, Lanes.Of(value));
 
     /// <summary>Sets a named virtual control.</summary>
-    public void SetVirtualControl(string name, Vector2 value) => SetVirtualControl(name, new Vector4(value.X, value.Y, 0f, 0f));
+    public void SetVirtualControl(string name, Vector2 value) => SetVirtualControl(name, Lanes.Of(value));
 
     /// <summary>Sets a named virtual control.</summary>
-    public void SetVirtualControl(string name, float value) => SetVirtualControl(name, new Vector4(value, 0f, 0f, 0f));
+    public void SetVirtualControl(string name, float value) => SetVirtualControl(name, Lanes.Of(value));
 
     /// <summary>
     /// Sets a virtual control to zero as cut off (not released): release-based triggers do not fire. Every handle holding
@@ -917,10 +921,10 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     /// <summary>Adds to a named virtual control for the next tick only.</summary>
-    public void AddToVirtualControl(string name, Vector3 delta) => AddToVirtualControl(name, new Vector4(delta.X, delta.Y, delta.Z, 0f));
+    public void AddToVirtualControl(string name, Vector3 delta) => AddToVirtualControl(name, Lanes.Of(delta));
 
     /// <summary>Adds to a named virtual control for the next tick only.</summary>
-    public void AddToVirtualControl(string name, Vector2 delta) => AddToVirtualControl(name, new Vector4(delta.X, delta.Y, 0f, 0f));
+    public void AddToVirtualControl(string name, Vector2 delta) => AddToVirtualControl(name, Lanes.Of(delta));
 
     /// <summary>
     /// Forgets all raw input. Held actions end on the next tick as cut off (<see cref="ActionEvents.Canceled"/>

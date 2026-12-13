@@ -54,9 +54,7 @@ internal partial class InputPlayer
         CollectProgress(actionTriggers, actionMemories, null, null, action, into, walk);
     }
 
-    // The groups being walked, outermost first: a group met again inside itself is a cycle, and is cut there as evaluation
-    // cuts it. A scratch memory each trigger reads a copy of its own memory from, so a custom TryGetProgress that writes
-    // to the memory changes nothing the evaluator keeps (Custom is shared by reference: see InputTrigger.TryGetProgress).
+    // Whether the triggers evaluated are still the ones the list holds now.
     private static bool SameTriggers(InputTrigger[] evaluated, Godot.Collections.Array<InputTrigger> now)
     {
         int count = now?.Count ?? 0;
@@ -66,6 +64,9 @@ internal partial class InputPlayer
         return true;
     }
 
+    // The groups being walked, outermost first: a group met again inside itself is a cycle, and is cut there as evaluation
+    // cuts it. A scratch memory each trigger reads a copy of its own memory from, so a custom TryGetProgress that writes
+    // to the memory changes nothing the evaluator keeps (Custom is shared by reference: see InputTrigger.TryGetProgress).
     private sealed class ProgressWalk
     {
         public readonly List<TriggerGroup> Groups = new();

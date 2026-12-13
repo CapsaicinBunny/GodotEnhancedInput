@@ -89,56 +89,10 @@ public static class ControllerTypeSets
     };
 
     /// <summary>The type of a pad of this family; pads not recognised or not identified yet are <see cref="ControllerTypes.OtherPads"/>.</summary>
-    public static ControllerTypes TypeOf(ControllerFamily family) => family switch
-    {
-        ControllerFamily.Xbox360 => ControllerTypes.Xbox360,
-        ControllerFamily.XboxOne => ControllerTypes.XboxOne,
-        ControllerFamily.XboxSeries => ControllerTypes.XboxSeries,
-        ControllerFamily.XboxElite => ControllerTypes.XboxElite,
-        ControllerFamily.PlayStation3 => ControllerTypes.DualShock3,
-        ControllerFamily.PlayStation4 => ControllerTypes.DualShock4,
-        ControllerFamily.PlayStation5 => ControllerTypes.DualSense,
-        ControllerFamily.PlayStation5Edge => ControllerTypes.DualSenseEdge,
-        ControllerFamily.SwitchPro => ControllerTypes.SwitchPro,
-        ControllerFamily.JoyConPair => ControllerTypes.JoyConPair,
-        ControllerFamily.JoyConLeft => ControllerTypes.JoyConLeft,
-        ControllerFamily.JoyConRight => ControllerTypes.JoyConRight,
-        ControllerFamily.NintendoOther => ControllerTypes.NintendoOther,
-        ControllerFamily.SteamDeck => ControllerTypes.SteamDeck,
-        ControllerFamily.SteamController => ControllerTypes.SteamController,
-        ControllerFamily.SteamVirtual => ControllerTypes.SteamInput,
-        ControllerFamily.ViveController => ControllerTypes.ViveController,
-        ControllerFamily.ValveIndex => ControllerTypes.ValveIndex,
-        ControllerFamily.MetaTouch => ControllerTypes.MetaTouch,
-        ControllerFamily.MixedReality => ControllerTypes.MixedReality,
-        _ => ControllerTypes.OtherPads,
-    };
+    public static ControllerTypes TypeOf(ControllerFamily family) => ControllerModels.Of(family).Type;
 
     /// <summary>The family of one type (<see cref="ControllerFamily.Generic"/> for <see cref="ControllerTypes.OtherPads"/>).</summary>
-    public static ControllerFamily FamilyOf(ControllerTypes type) => type switch
-    {
-        ControllerTypes.Xbox360 => ControllerFamily.Xbox360,
-        ControllerTypes.XboxOne => ControllerFamily.XboxOne,
-        ControllerTypes.XboxSeries => ControllerFamily.XboxSeries,
-        ControllerTypes.XboxElite => ControllerFamily.XboxElite,
-        ControllerTypes.DualShock3 => ControllerFamily.PlayStation3,
-        ControllerTypes.DualShock4 => ControllerFamily.PlayStation4,
-        ControllerTypes.DualSense => ControllerFamily.PlayStation5,
-        ControllerTypes.DualSenseEdge => ControllerFamily.PlayStation5Edge,
-        ControllerTypes.SwitchPro => ControllerFamily.SwitchPro,
-        ControllerTypes.JoyConPair => ControllerFamily.JoyConPair,
-        ControllerTypes.JoyConLeft => ControllerFamily.JoyConLeft,
-        ControllerTypes.JoyConRight => ControllerFamily.JoyConRight,
-        ControllerTypes.NintendoOther => ControllerFamily.NintendoOther,
-        ControllerTypes.SteamDeck => ControllerFamily.SteamDeck,
-        ControllerTypes.SteamController => ControllerFamily.SteamController,
-        ControllerTypes.SteamInput => ControllerFamily.SteamVirtual,
-        ControllerTypes.ViveController => ControllerFamily.ViveController,
-        ControllerTypes.ValveIndex => ControllerFamily.ValveIndex,
-        ControllerTypes.MetaTouch => ControllerFamily.MetaTouch,
-        ControllerTypes.MixedReality => ControllerFamily.MixedReality,
-        _ => ControllerFamily.Generic,
-    };
+    public static ControllerFamily FamilyOf(ControllerTypes type) => ControllerModels.FamilyOf(type);
 
     /// <summary>Whether a mapping limited to <paramref name="set"/> works on a pad of <paramref name="family"/> (always, when the set is empty).</summary>
     public static bool Allows(ControllerTypes set, ControllerFamily family) => set == ControllerTypes.None || (set & TypeOf(family)) != 0;

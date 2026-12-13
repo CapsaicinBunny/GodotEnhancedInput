@@ -24,7 +24,7 @@ public interface IChannelMask
 /// final step is "now": it carries the frame's per-frame amounts (mouse motion, scrolling, drags,
 /// gestures).
 /// </summary>
-public sealed partial class RawInputState
+internal sealed partial class RawInputState
 {
 
     private readonly Dictionary<SourceKey, Vector4> _current = new();
@@ -142,11 +142,6 @@ public sealed partial class RawInputState
     }
 
     /// <summary>
-    /// Sets a channel's value. Changes that cross zero, tracking gained, and (per <see cref="AnalogSampling"/>)
-    /// analog turning points are queued, so the tick evaluates them in order; other movement updates the
-    /// latest value.
-    /// </summary>
-    /// <summary>
     /// While set, what is written is the game's own input (<see cref="InputUser.Feed"/>), not Godot's: the stuck-key
     /// check (<see cref="ReleaseStuck"/>) leaves such a channel alone until Godot's input writes it again.
     /// </summary>
@@ -156,6 +151,11 @@ public sealed partial class RawInputState
     private bool _hasUnorderedKeyboardMouseValue;
     internal bool HasUnorderedKeyboardMouseValue => _hasUnorderedKeyboardMouseValue;
 
+    /// <summary>
+    /// Sets a channel's value. Changes that cross zero, tracking gained, and (per <see cref="AnalogSampling"/>)
+    /// analog turning points are queued, so the tick evaluates them in order; other movement updates the
+    /// latest value.
+    /// </summary>
     public void Set(in SourceKey key, Vector4 value)
     {
         var before = GetCurrent(key);
@@ -624,10 +624,7 @@ public sealed partial class RawInputState
     public void ClearDevice(int device, InputEndReason reason = InputEndReason.DeviceDisconnected)
     {
         if (Frozen) return;
-        _scratch.Clear();
-        foreach (var key in _current.Keys)
-            if (key.IsJoypad && key.Device == device) _scratch.Add(key);
-        foreach (var key in _scratch) Cancel(key, reason);
+        CancelWhere(static (in SourceKey key, int device, string _) => key.IsJoypad && key.Device == device, device, null, reason);
         _joyDevices.Remove(device);
         foreach (var pair in _devices)
             if (pair.Key is RawKind.JoyButton or RawKind.JoyAxis or RawKind.Motion or RawKind.JoyTouchpad) pair.Value.Remove(device);
@@ -638,26 +635,16 @@ public sealed partial class RawInputState
     public void ClearCustomDevice(string deviceType, int device, InputEndReason reason = InputEndReason.DeviceDisconnected)
     {
         if (Frozen) return;
-        _scratch.Clear();
-        var prefix = deviceType + "/";
-        foreach (var key in _current.Keys)
-            if (key.Kind == RawKind.DeviceControl && key.Device == device && key.Name != null && key.Name.StartsWith(prefix, System.StringComparison.Ordinal))
-                _scratch.Add(key);
-        foreach (var key in _scratch)
-        {
-            _retiredChannels.Add(key);
-            Cancel(key, reason);
-        }
+        CancelWhere(static (in SourceKey key, int device, string prefix)
+                => key.Kind == RawKind.DeviceControl && key.Device == device && key.Name != null && key.Name.StartsWith(prefix, System.StringComparison.Ordinal),
+            device, deviceType + "/", reason, retire: true);
     }
 
     /// <summary>Cuts off every touch channel (fingers move to another player, or the touchscreen is taken away).</summary>
     public void ClearTouch(InputEndReason reason = InputEndReason.DeviceReassigned)
     {
         if (Frozen) return;
-        _scratch.Clear();
-        foreach (var key in _current.Keys)
-            if (key.IsTouch || (key.Kind == RawKind.Motion && key.Device == SourceKey.Handheld)) _scratch.Add(key);   // the handheld's sensors go with the touchscreen
-        foreach (var key in _scratch) Cancel(key, reason);
+        CancelWhere(static (in SourceKey key, int _, string _) => IsTouchScreen(key), 0, null, reason);
         _touchDrag.Clear();
         _gestureFingers.Clear();
         _gestureTracks.Clear();
@@ -669,18 +656,44 @@ public sealed partial class RawInputState
     /// <see cref="ClearInputMapActions"/> cut together.
     /// </summary>
     internal static bool IsWindowChannel(in SourceKey key)
-        => key.Kind is RawKind.PhysicalKey or RawKind.LogicalKey or RawKind.KeyLabel or RawKind.MouseButton
-               or RawKind.PenPressure or RawKind.PenTilt or RawKind.PenEraser or RawKind.InputMapAction
-           || key.IsTouch || (key.Kind == RawKind.Motion && key.Device == SourceKey.Handheld);
+        => IsKeyboardMouse(key) || key.Kind == RawKind.InputMapAction || IsTouchScreen(key);
+
+    // The touchscreen's channels: its contacts, the count of fingers down, and the handheld's motion sensors, which go
+    // with it.
+    private static bool IsTouchScreen(in SourceKey key) => key.IsTouch || key.Kind == RawKind.TouchCount || IsHandheldMotion(key);
+
+    // Keys, mouse buttons and pen: what moves with the keyboard and mouse.
+    private static bool IsKeyboardMouse(in SourceKey key)
+        => key.Kind is RawKind.PhysicalKey or RawKind.LogicalKey or RawKind.KeyLabel || IsMousePointer(key);
+
+    // The mouse pointer's channels: its buttons and the pen.
+    private static bool IsMousePointer(in SourceKey key)
+        => key.Kind is RawKind.MouseButton or RawKind.PenPressure or RawKind.PenTilt or RawKind.PenEraser;
+
+    // The handheld's own motion sensors, which go with its touchscreen.
+    private static bool IsHandheldMotion(in SourceKey key) => key.Kind == RawKind.Motion && key.Device == SourceKey.Handheld;
+
+    private delegate bool KeyFilter(in SourceKey key, int number, string text);
+
+    // Cuts off every current channel the filter matches (retired too, with retire). Each caller passes a static lambda
+    // (a cached delegate) and its arguments, so nothing is allocated.
+    private void CancelWhere(KeyFilter filter, int number, string text, InputEndReason reason, bool retire = false)
+    {
+        _scratch.Clear();
+        foreach (var key in _current.Keys)
+            if (filter(key, number, text)) _scratch.Add(key);
+        foreach (var key in _scratch)
+        {
+            if (retire) _retiredChannels.Add(key);
+            Cancel(key, reason);
+        }
+    }
 
     /// <summary>Cuts off every game action channel (InputEventAction input of a window that is no longer the player's).</summary>
     public void ClearInputMapActions(InputEndReason reason = InputEndReason.DeviceReassigned)
     {
         if (Frozen) return;
-        _scratch.Clear();
-        foreach (var key in _current.Keys)
-            if (key.Kind == RawKind.InputMapAction) _scratch.Add(key);
-        foreach (var key in _scratch) Cancel(key, reason);
+        CancelWhere(static (in SourceKey key, int _, string _) => key.Kind == RawKind.InputMapAction, 0, null, reason);
     }
 
     /// <summary>
@@ -690,12 +703,8 @@ public sealed partial class RawInputState
     internal void ClearPointer(int pointer, InputEndReason reason)
     {
         if (Frozen) return;
-        _scratch.Clear();
-        foreach (var key in _current.Keys)
-            if (pointer < 0 ? key.Kind is RawKind.MouseButton or RawKind.PenPressure or RawKind.PenTilt or RawKind.PenEraser
-                            : key.IsTouch && key.Device == pointer)
-                _scratch.Add(key);
-        foreach (var key in _scratch) Cancel(key, reason);
+        CancelWhere(static (in SourceKey key, int pointer, string _) => pointer < 0 ? IsMousePointer(key) : key.IsTouch && key.Device == pointer,
+            pointer, null, reason);
         if (pointer >= 0) _touchDrag.Remove(pointer);
     }
 
@@ -703,11 +712,7 @@ public sealed partial class RawInputState
     public void ClearKeyboardMouse(InputEndReason reason = InputEndReason.DeviceReassigned)
     {
         if (Frozen) return;
-        _scratch.Clear();
-        foreach (var key in _current.Keys)
-            if (key.Kind is RawKind.PhysicalKey or RawKind.LogicalKey or RawKind.KeyLabel or RawKind.MouseButton or RawKind.PenPressure or RawKind.PenTilt or RawKind.PenEraser)
-                _scratch.Add(key);
-        foreach (var key in _scratch) Cancel(key, reason);
+        CancelWhere(static (in SourceKey key, int _, string _) => IsKeyboardMouse(key), 0, null, reason);
         _motion = _screenMotion = Vector2.Zero;
         _wheel = Vector2.Zero;
     }

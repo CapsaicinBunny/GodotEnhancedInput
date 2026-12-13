@@ -7,34 +7,39 @@ namespace GodotEnhancedInput;
 /// Per-binding, per-player memory a trigger may keep between ticks. Trigger resources are shared,
 /// so timers and counters belong here, never in the resource.
 /// </summary>
+/// <remarks>
+/// The extension contract: a trigger of your own keeps its state in one class of its own, read with
+/// <see cref="GetCustom{T}"/> (or <see cref="TryGetCustom{T}"/>), and reads <see cref="LastPhase"/>. The scratch storage
+/// the built-in triggers use is internal: it can change between versions without breaking a custom trigger.
+/// </remarks>
 public sealed class TriggerMemory
 {
     /// <summary>A general-purpose timer in seconds.</summary>
-    public double Timer;
+    internal double Timer;
 
     /// <summary>A second general-purpose timer in seconds.</summary>
-    public double Timer2;
+    internal double Timer2;
 
     /// <summary>A general-purpose counter.</summary>
-    public int Count;
+    internal int Count;
 
     /// <summary>A general-purpose flag.</summary>
-    public bool Flag;
+    internal bool Flag;
 
     /// <summary>Whether the value was actuated last tick (kept up to date by <see cref="InputTrigger.Evaluate"/>).</summary>
-    public bool WasActuated;
+    internal bool WasActuated;
 
     /// <summary>The phase this trigger reported last tick.</summary>
-    public TriggerPhase LastPhase;
+    public TriggerPhase LastPhase { get; internal set; }
 
     /// <summary>A value remembered from an earlier tick (e.g. the previous value).</summary>
-    public Vector3 PreviousValue;
+    internal Vector3 PreviousValue;
 
     /// <summary>A four-component value remembered from an earlier tick.</summary>
-    public Vector4 PreviousValue4;
+    internal Vector4 PreviousValue4;
 
-    /// <summary>Free slot for custom triggers (see <see cref="GetCustom{T}"/> for a typed way to use it).</summary>
-    public object Custom;
+    /// <summary>The custom state (<see cref="GetCustom{T}"/>).</summary>
+    internal object Custom;
 
     /// <summary>
     /// This memory's custom state as a <typeparamref name="T"/>, created the first time (and again after a
@@ -45,26 +50,16 @@ public sealed class TriggerMemory
     /// A <see cref="Custom"/> of another type is replaced: one trigger owns its memory. A dropped or replaced state is
     /// not disposed; hold nothing in it that needs releasing.
     /// </remarks>
-    public T GetCustom<T>() where T : class, new()
-    {
-        if (Custom is T state) return state;
-        state = new T();
-        Custom = state;
-        return state;
-    }
+    public T GetCustom<T>() where T : class, new() => CustomSlot.Get<T>(ref Custom);
 
     /// <summary>This memory's custom state if it is a <typeparamref name="T"/> (false before the first <see cref="GetCustom{T}"/> and after a reset).</summary>
-    public bool TryGetCustom<T>(out T state) where T : class
-    {
-        state = Custom as T;
-        return state != null;
-    }
+    public bool TryGetCustom<T>(out T state) where T : class => CustomSlot.TryGet(Custom, out state);
 
     /// <summary>A whole structured value remembered from an earlier tick (fields, flags and phase).</summary>
-    public ActionValue PreviousSample;
+    internal ActionValue PreviousSample;
 
     /// <summary>Whether <see cref="PreviousSample"/> has been set.</summary>
-    public bool HasPreviousSample;
+    internal bool HasPreviousSample;
 
     // A copy of another memory, its custom state shared by reference (progress reads one: see InputPlayer.Progress).
     internal void CopyFrom(TriggerMemory other)
@@ -173,7 +168,7 @@ public readonly struct TriggerContext
     /// <summary>The kind of the action being evaluated.</summary>
     public ActionValueKind Kind { get; }
 
-    /// <summary>Seconds since the previous tick.</summary>
+    /// <summary>Seconds since the previous evaluation of the action (an input event part-way through a tick evaluates it again).</summary>
     public double Delta { get; }
 
     /// <summary>The runtime being ticked (null in isolated tests and tools). Extensions read through the methods below.</summary>

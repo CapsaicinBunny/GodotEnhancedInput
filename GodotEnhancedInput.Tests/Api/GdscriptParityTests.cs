@@ -34,16 +34,13 @@ public sealed class GdscriptParityTests
                 out[a + ":physics.press_count"] = user.physics.get_state(a)["press_count"]
             for a in digital:
                 out[a + ":get_bool"] = user.get_bool(a)
-                out[a + ":get_axis"] = user.get_axis(a)
+                out[a + ":get_float"] = user.get_float(a)
                 out[a + ":other.is_triggered"] = other.is_triggered(a)
                 out[a + ":other.was_pressed"] = other.was_pressed(a)
             for a in axes:
-                out[a + ":get_axis"] = user.get_axis(a)
-                out[a + ":physics.get_axis"] = user.physics.get_axis(a)
                 out[a + ":get_float"] = user.get_float(a)
                 out[a + ":physics.get_float"] = user.physics.get_float(a)
             for a in axes + planar:
-                out[a + ":get_vector"] = user.get_vector(a)
                 out[a + ":get_vector2"] = user.get_vector2(a)
                 out[a + ":physics.get_vector2"] = user.physics.get_vector2(a)
                 out[a + ":get_vector3"] = user.get_vector3(a)
@@ -102,7 +99,7 @@ public sealed class GdscriptParityTests
     {
         var names = FacadeMethods();
         Assert.Contains("create_user", names);
-        Assert.DoesNotContain("get_vector", names);   // reading actions is a user's
+        Assert.DoesNotContain("get_vector2", names);   // reading actions is a user's
         var host = new EnhancedInput();
         try
         {
@@ -111,7 +108,7 @@ public sealed class GdscriptParityTests
         }
         finally { host.Free(); }
 
-        var docs = File.ReadAllText(Path.Combine(Path.GetDirectoryName(PublicApiTests.SnapshotPath)!, "..", "..", "docs", "gdscript.md"));
+        var docs = File.ReadAllText(Path.Combine(PublicApiTests.SnapshotDirectory, "..", "..", "docs", "gdscript.md"));
         // Named in code spans: `name(…)` or `name`.
         bool Documented(string n) => docs.Contains($"`{n}(") || docs.Contains($"`{n}`");
         var undocumented = names.Where(n => !Documented(n)).ToList();
@@ -119,12 +116,14 @@ public sealed class GdscriptParityTests
         // And the other way: every method the page names as a call exists.
         var named = System.Text.RegularExpressions.Regex.Matches(docs, @"`([a-z][a-z0-9_]*)\(").Select(m => m.Groups[1].Value).Distinct();
         // The user API's objects: users, routes, devices, route conflicts, frames, holds, scopes and subscriptions.
-        var objectNames = UserApiTypes.SelectMany(SnakeCase).ToHashSet();
+        var objectNames = UserApiTypes.Append(typeof(VirtualButton)).Append(typeof(VirtualJoystick)).SelectMany(SnakeCase).ToHashSet();
         Assert.True(Documented("process") && Documented("physics"), "the user's frame properties are on the page");
         foreach (var feature in new[] { "layouts", "prompts", "modes", "view", "sensors", "rebinding", "profiles", "ownership", "haptics", "recording", "diagnostics" })
             Assert.True(Documented(feature), $"user.{feature} is on the page");
-        Assert.DoesNotContain(named, n => !names.Contains(n) && !objectNames.Contains(n));
-        Assert.DoesNotContain(objectNames, n => !Documented(n));   // and every method of theirs is on the page
+        var unknownCalls = named.Where(n => !names.Contains(n) && !objectNames.Contains(n)).ToList();
+        Assert.Empty(unknownCalls);
+        var undocumentedObjects = objectNames.Where(n => !Documented(n)).ToList();
+        Assert.Empty(undocumentedObjects);   // and every method of theirs is on the page
         // The host reads no actions and takes no player index: no `_for` forms are left.
         Assert.DoesNotContain(names, n => n.EndsWith("_for"));
     }
@@ -132,7 +131,7 @@ public sealed class GdscriptParityTests
     private static readonly Type[] UserApiTypes =
     {
         typeof(InputUser), typeof(InputRoute), typeof(InputDeviceInfo), typeof(InputRouteConflict), typeof(InputFrame),
-        typeof(InputFrameCapture), typeof(InputTester), typeof(ContextHandle), typeof(InputScope), typeof(ActionSubscription), typeof(InjectionHandle), typeof(VirtualControlHandle),
+        typeof(InputFrameCapture), typeof(InputTester), typeof(ContextHandle), typeof(InputScope), typeof(ActionSubscription), typeof(InjectionHandle), typeof(VirtualControlHandle), typeof(HapticHandle), typeof(RebindCapture),
         typeof(InputUserLayouts), typeof(InputUserPrompts), typeof(InputUserModes), typeof(InputUserView), typeof(InputUserSensors),
         typeof(InputUserRebinding), typeof(InputRebindSession), typeof(InputUserProfiles), typeof(InputUserOwnership), typeof(InputUserHaptics),
         typeof(InputUserRecording), typeof(InputUserDiagnostics), typeof(InputUserNode), typeof(InputJoinAdapter), typeof(InputUIAdapter), typeof(EnhancedInputContextNode), typeof(TouchControl), typeof(InputDebugOverlay),
@@ -162,7 +161,7 @@ public sealed class GdscriptParityTests
             {
                 user, user.Route, host.GetDevice("keyboard_mouse"), Assert.Single(conflicts), user.Process, user.CaptureFrame(), tester,
                 user.PushContext(Make.Context("game")), user.CreateScope(), user.On(jump, ActionEvents.Triggered, _ => { }),
-                user.BeginInjection(jump, true), user.HoldVirtualControl("touch", 1f),
+                user.BeginInjection(jump, true), user.HoldVirtualControl("touch", 1f), user.Haptics.Play(HapticEffect.Constant(1f, 1f, 1f)), new RebindCapture(),
                 user.Layouts, user.Prompts, user.Modes, user.View, user.Sensors, user.Rebinding, user.Rebinding.BeginSession(), user.Profiles, user.Ownership, user.Haptics, user.Recording, user.Diagnostics,
                 node, joining, uiAdapter, contextNode, button, overlay,
             };
@@ -280,7 +279,7 @@ public sealed class GdscriptParityTests
                 Assert.Equal(pressed[f], read["jump:was_pressed"].AsBool());
                 Assert.Equal(released[f], read["jump:was_released"].AsBool());
                 Vector2[] moves = { new(1, 0), new(1, 0), new(1, -1), new(0, -1) };
-                Assert.Equal(moves[f], read["move:get_vector"].AsVector2());
+                Assert.Equal(moves[f], read["move:get_vector2"].AsVector2());
                 Assert.Equal(f == 3, read["jump:other.was_pressed"].AsBool());
                 Assert.True(f > 0 || read["head:has_value"].AsBool(), "the injected pose is read in its frame");
             }
@@ -313,17 +312,14 @@ public sealed class GdscriptParityTests
             e[n + ":physics.press_count"] = u.Physics.GetState(a).PressCount;
         }
         e["jump:get_bool"] = u.Read<bool>(all[0]);
-        e["jump:get_axis"] = u.Read<float>(all[0]);
+        e["jump:get_float"] = u.Read<float>(all[0]);
         foreach (var a in axes)
         {
-            e[a.Name + ":get_axis"] = u.Read<float>(a);
-            e[a.Name + ":physics.get_axis"] = u.Physics.Read<float>(a);
             e[a.Name + ":get_float"] = u.Read<float>(a);
             e[a.Name + ":physics.get_float"] = u.Physics.Read<float>(a);
         }
         foreach (var a in axes.Concat(planar))
         {
-            e[a.Name + ":get_vector"] = u.Read<Vector2>(a);
             e[a.Name + ":get_vector2"] = u.Read<Vector2>(a);
             e[a.Name + ":physics.get_vector2"] = u.Physics.Read<Vector2>(a);
             e[a.Name + ":get_vector3"] = u.Read<Vector3>(a);

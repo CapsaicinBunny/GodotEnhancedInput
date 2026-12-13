@@ -128,7 +128,7 @@ public sealed class RuntimeOutputTeardownTests(EngineFixture fixture)
         {
             rig.Add(context).Press(Key.K).Tick();
             Assert.True(Input.IsActionPressed(target));
-            rig.Player.RemoveContext(context);
+            rig.Player.ForceRemoveContext(context);
             rig.Tick();
             Assert.False(Input.IsActionPressed(target));
             var retained = (HashSet<EnhancedInputAction>)typeof(InputPlayer)

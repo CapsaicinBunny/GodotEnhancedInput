@@ -24,57 +24,57 @@ public class BufferAndCooldownTests
     }
 
     [Fact]
-    public void ConsumeTriggered_KeepsAnEarlyPress_ForTheWindow_Once()
+    public void TryConsumeBufferedTrigger_KeepsAnEarlyPress_ForTheWindow_Once()
     {
         var (rig, jump) = JumpRig(new PressedTrigger());
         using var _ = rig;
         rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
         rig.TickFor(0.08);   // "landing" a little later
 
-        rig.Player.WasTriggeredWithin(jump, 0.15).Should().BeTrue();
-        rig.Player.ConsumeTriggered(jump, 0.15).Should().BeTrue();
-        rig.Player.ConsumeTriggered(jump, 0.15).Should().BeFalse("one press is used once");
+        rig.Player.HasBufferedTrigger(jump, 0.15).Should().BeTrue();
+        rig.Player.TryConsumeBufferedTrigger(jump, 0.15).Should().BeTrue();
+        rig.Player.TryConsumeBufferedTrigger(jump, 0.15).Should().BeFalse("one press is used once");
 
         rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
-        rig.Player.ConsumeTriggered(jump, 0.15).Should().BeTrue("a new press is a new activation");
+        rig.Player.TryConsumeBufferedTrigger(jump, 0.15).Should().BeTrue("a new press is a new activation");
     }
 
     [Fact]
-    public void ConsumeTriggered_WindowExpires()
+    public void TryConsumeBufferedTrigger_WindowExpires()
     {
         var (rig, jump) = JumpRig(new PressedTrigger());
         using var _ = rig;
         rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
         rig.TickFor(0.3);
-        rig.Player.ConsumeTriggered(jump, 0.15).Should().BeFalse();
+        rig.Player.TryConsumeBufferedTrigger(jump, 0.15).Should().BeFalse();
         rig.Player.GetState(jump).TriggerCount.Should().Be(1UL);
     }
 
     [Fact]
-    public void ConsumeTriggered_ForgetsPresses_ThatWereCutOff()
+    public void TryConsumeBufferedTrigger_ForgetsPresses_ThatWereCutOff()
     {
         var jump = Make.Action("jump");
         var gameplay = Make.Context("gameplay", Make.Bind(jump, Key.Space, new PressedTrigger()));
         using var rig = new Rig().Add(gameplay);
         rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
-        rig.Player.RemoveContext(gameplay);
+        rig.Player.ForceRemoveContext(gameplay);
         rig.Tick();
-        rig.Player.ConsumeTriggered(jump, 1.0).Should().BeFalse("the context it came from is gone");
+        rig.Player.TryConsumeBufferedTrigger(jump, 1.0).Should().BeFalse("the context it came from is gone");
 
         jump.KeepBufferedWhenCanceled = true;
         rig.Add(gameplay).Press(Key.Space).Tick().Release(Key.Space).Tick();
-        rig.Player.RemoveContext(gameplay);
+        rig.Player.ForceRemoveContext(gameplay);
         rig.Tick();
-        rig.Player.ConsumeTriggered(jump, 1.0).Should().BeTrue("kept on purpose");
+        rig.Player.TryConsumeBufferedTrigger(jump, 1.0).Should().BeTrue("kept on purpose");
     }
 
     [Fact]
-    public void ConsumeTriggered_DoesNotChangePhasesOrEvents()
+    public void TryConsumeBufferedTrigger_DoesNotChangePhasesOrEvents()
     {
         var (rig, jump) = JumpRig();
         using var _ = rig;
         rig.Press(Key.Space).Tick();
-        rig.Player.ConsumeTriggered(jump).Should().BeTrue("triggered now");
+        rig.Player.TryConsumeBufferedTrigger(jump).Should().BeTrue("triggered now");
         rig.Tick();
         rig.Player.IsTriggered(jump).Should().BeTrue("still held");
         rig.Release(Key.Space).Tick();
@@ -89,8 +89,8 @@ public class BufferAndCooldownTests
         rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
         rig.TickFor(0.08);
         rig.Player.IsTriggered(jump).Should().BeTrue("buffered");
-        rig.Player.ConsumeTriggered(jump).Should().BeTrue();
-        rig.Player.ConsumeTriggered(jump).Should().BeFalse();
+        rig.Player.TryConsumeBufferedTrigger(jump).Should().BeTrue();
+        rig.Player.TryConsumeBufferedTrigger(jump).Should().BeFalse();
         rig.TickFor(0.1);
         rig.Player.IsTriggered(jump).Should().BeFalse("the window ended");
     }
@@ -108,6 +108,24 @@ public class BufferAndCooldownTests
         rig.Release(Key.Space).TickFor(0.4);
         rig.Press(Key.Space).Tick();
         rig.Player.WasTriggered(dash).Should().BeTrue("ready again");
+    }
+
+    [Fact]
+    public void Cooldown_EndsExactlyAfterItsSeconds()
+    {
+        // Steps of 1/8 s are exact in binary. A press 0.375 s after the activation is blocked; one 0.5 s after it fires.
+        const double dt = 0.125;
+        var dash = Make.Action("dash");
+        var cooldown = new CooldownTrigger { CooldownSeconds = 0.5f };
+        using var rig = new Rig().Add(Make.Context("C",
+            Make.Bind(dash, Key.Space, new PressedTrigger(), cooldown),
+            Make.Bind(dash, Key.B, new PressedTrigger(), cooldown)));
+        rig.Press(Key.Space).Tick(1, dt);
+        rig.Player.WasTriggered(dash).Should().BeTrue();
+        rig.Release(Key.Space).Tick(2, dt).Press(Key.B).Tick(1, dt);
+        rig.Player.WasTriggered(dash).Should().BeFalse("0.375 s into a 0.5 s cooldown");
+        rig.Press(Key.Space).Tick(1, dt);
+        rig.Player.WasTriggered(dash).Should().BeTrue("0.5 s after the activation the cooldown is over");
     }
 
     [Fact]

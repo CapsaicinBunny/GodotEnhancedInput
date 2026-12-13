@@ -25,10 +25,10 @@ public class ModifierAuthoringTests
         }
     }
 
-    /// <summary>A modifier that overrides only the three-component Apply.</summary>
+    /// <summary>A modifier that changes X, Y and Z through the one extension signature and leaves W.</summary>
     public partial class DoubleXyzModifier : InputModifier
     {
-        public override Vector3 Apply(Vector3 value, in ModifierContext context) => value * 2f;
+        public override Vector4 Apply(Vector4 value, in ModifierContext context) => new(value.X * 2f, value.Y * 2f, value.Z * 2f, value.W);
     }
 
     private sealed class Cloneable : ICloneable
@@ -126,7 +126,7 @@ public class ModifierAuthoringTests
 
         rig.Player.AddContext(menu, 10);
         rig.Tick();
-        rig.Player.RemoveContext(menu);
+        rig.Player.ForceRemoveContext(menu);
         rig.Tick();
         rig.Player.ReadFloat(count).Should().BeInRange(1f, before - 1f, "hidden by a blocking context: the memory was reset, so counting starts over");
     }
@@ -173,16 +173,16 @@ public class ModifierAuthoringTests
                 var swizzle = new SwizzleModifier { Order = order, Components = picks };
                 var four = swizzle.Apply(new Vector4(1, 2, 3, 0), context);
                 var expected = new Vector3(four.X, four.Y, four.Z);
-                swizzle.Apply(three, context).Should().Be(expected, $"{order} {picks}: the three-component form is the four-component one with W zero");
+                swizzle.Run(three, context).Should().Be(expected, $"{order} {picks}: the three-component form is the four-component one with W zero");
                 swizzle.Run(three, context).Should().Be(expected);
                 swizzle.Run(new Vector4(1, 2, 3, 0), context).Should().Be(four);
                 swizzle.Enabled = false;
                 swizzle.Run(three, context).Should().Be(three);
                 swizzle.Run(new Vector4(1, 2, 3, 4), context).Should().Be(new Vector4(1, 2, 3, 4));
             }
-        new SwizzleModifier { Order = SwizzleOrder.Custom, Components = new Vector4I(2, 0, 1, 3) }.Apply(three, context)
+        new SwizzleModifier { Order = SwizzleOrder.Custom, Components = new Vector4I(2, 0, 1, 3) }.Run(three, context)
             .Should().Be(new Vector3(3, 1, 2));
-        new SwizzleModifier { Order = SwizzleOrder.Custom, Components = new Vector4I(3, 0, 1, 2) }.Apply(three, context)
+        new SwizzleModifier { Order = SwizzleOrder.Custom, Components = new Vector4I(3, 0, 1, 2) }.Run(three, context)
             .Should().Be(new Vector3(0, 1, 2), "W reads as zero in the three-component form");
     }
 
@@ -202,8 +202,8 @@ public class ModifierAuthoringTests
     /// <summary>The modifiers documented (modifiers.md, "Four components") as leaving W of a 4D value as it is.</summary>
     private static readonly Type[] LeaveW =
     {
-        typeof(AccelerationModifier), typeof(AntiDeadzoneModifier), typeof(CalibrationModifier), typeof(ClampModifier),
-        typeof(GyroCalibrationModifier), typeof(HysteresisModifier), typeof(IntegrateModifier), typeof(PointerSpaceModifier),
+        typeof(AccelerationModifier), typeof(CalibrationModifier), typeof(ClampModifier),
+        typeof(GyroCalibrationModifier), typeof(GyroSpaceModifier), typeof(HysteresisModifier), typeof(IntegrateModifier), typeof(PointerSpaceModifier),
         typeof(QuantizeModifier), typeof(RemapModifier), typeof(SensitivityModifier), typeof(SmoothingModifier),
         typeof(ViewRelativeModifier), typeof(WorldAxesModifier),
     };
@@ -212,7 +212,7 @@ public class ModifierAuthoringTests
     private static readonly Type[] ChangeW =
     {
         typeof(ScaleModifier), typeof(NegateModifier), typeof(CurveModifier), typeof(NormalizeModifier), typeof(RotationOffsetModifier),
-        typeof(DeadzoneModifier), typeof(DifferentiateModifier), typeof(SpringDamperModifier), typeof(LatchModifier),
+        typeof(DeadzoneModifier), typeof(AntiDeadzoneModifier), typeof(DifferentiateModifier), typeof(SpringDamperModifier), typeof(LatchModifier),
         typeof(CombineModifier), typeof(BranchModifier), typeof(RotationConvertModifier), typeof(SwizzleModifier),
     };
 
@@ -220,7 +220,7 @@ public class ModifierAuthoringTests
     public void EveryBuiltInNumericModifier_IsInExactlyOneWList()
     {
         var numeric = BindingEditing.ModifierTypes
-            .Where(t => t.Assembly == typeof(InputModifier).Assembly && BindingEditing.ModifierSupports(t, ActionValueKind.Axis4D));
+            .Where(t => BuiltInTypes.Contains(t) && BindingEditing.ModifierSupports(t, ActionValueKind.Axis4D));
         numeric.Should().BeEquivalentTo(LeaveW.Concat(ChangeW), "modifiers.md lists every built-in modifier that works on 4D values once");
         LeaveW.Intersect(ChangeW).Should().BeEmpty();
     }

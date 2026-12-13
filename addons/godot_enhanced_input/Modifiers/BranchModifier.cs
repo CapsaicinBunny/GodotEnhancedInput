@@ -121,22 +121,14 @@ public partial class BranchModifier : InputModifier
         ? _weightFrom == BranchWeight.Action
         : _condition is BranchCondition.ActionTriggered or BranchCondition.ActionOption or BranchCondition.OptionCases;
 
-    // The branches being walked or run on this thread, innermost last: a branch met again inside itself (it is in its own
+    // The branches being walked or run on this thread (ReentryGuard): a branch met again inside itself (it is in its own
     // Then, Else or a case, directly or deeper) is a cycle, and is not entered again. A branch reused by two sibling
     // chains is not inside itself, so it runs in both.
-    [System.ThreadStatic] private static System.Collections.Generic.List<BranchModifier> _active;
     [System.ThreadStatic] private static bool _warnedCycle;
 
-    private bool Enter()
-    {
-        var active = _active ??= new System.Collections.Generic.List<BranchModifier>();
-        foreach (var branch in active)
-            if (ReferenceEquals(branch, this)) return false;
-        active.Add(this);
-        return true;
-    }
+    private bool Enter() => ReentryGuard<BranchModifier>.Enter(this);
 
-    private static void Leave() => _active.RemoveAt(_active.Count - 1);
+    private static void Leave() => ReentryGuard<BranchModifier>.Leave();
 
     /// <inheritdoc/>
     public override bool ReadsOtherActions
@@ -259,11 +251,8 @@ public partial class BranchModifier : InputModifier
         if (!Enter())
         {
             // Met inside itself (the validator reports the cycle): passing the value through ends it.
-            if (!_warnedCycle)
-            {
-                _warnedCycle = true;
+            if (WarnOnce.First(ref _warnedCycle))
                 GD.PushWarning("[GodotEnhancedInput] A Branch modifier holds itself in one of its chains; there it passes its value through.");
-            }
             return value;
         }
         try { return ApplyBranch(value, context); }
@@ -272,14 +261,13 @@ public partial class BranchModifier : InputModifier
 
     private Vector4 ApplyBranch(Vector4 value, in ModifierContext context)
     {
-        if (context.Memory.Custom is not Memories memories) context.Memory.Custom = memories = new Memories();
+        var memories = context.Memory.GetCustom<Memories>();
         if (_mix == BranchMix.Blend)
         {
             float weight = BlendWeight(context.Player);
             var otherwise = Run(Else, ref memories.Else, value, context);
             var then = Run(Then, ref memories.Then, value, context);
-            if (context.Kind != ActionValueKind.Quaternion) return otherwise.Lerp(then, weight);
-            return ActionValue.FromQuaternion(ActionValue.ToQuaternion(otherwise).Slerp(ActionValue.ToQuaternion(then), weight));
+            return ActionValue.Blend(otherwise, then, weight, context.Kind == ActionValueKind.Quaternion);
         }
         if (_condition == BranchCondition.OptionCases)
         {
@@ -333,6 +321,6 @@ public partial class BranchModifier : InputModifier
             nameof(Cases) => !blend && _condition == BranchCondition.OptionCases,
             _ => true,
         };
-        if (!shown) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.ShowIf(property, shown);
     }
 }

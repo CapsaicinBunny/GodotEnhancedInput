@@ -126,7 +126,7 @@ public sealed class InputUserHapticsTests
             Assert.Null(user.Haptics.Rumble(1f, 1f, 1f, foreign));
             Assert.Null(user.Haptics.Play(HapticEffect.Constant(1f, 1f, 1f), foreign));
             Assert.False(user.Haptics.SetLight(Colors.Red, foreign));
-            Assert.False(user.Haptics.rumble(1f, 1f, 1f, foreign));
+            Assert.Null(user.Haptics.rumble_on(foreign, 1f, 1f, 1f));
             hostB.Tick(Rig.Dt);
             Assert.Empty(recorder.Calls);
             Assert.NotNull(user.Haptics.Rumble(1f, 1f, 1f, hostB.GetJoypadDevice(0)));   // its own pad at the same index
@@ -167,9 +167,7 @@ public sealed class InputUserHapticsTests
         finally { host.Free(); }
     }
 
-    // Called by name, as a script does: the snake_case forms take a device or an index. (Godot tells C# overloads apart
-    // only by their number of arguments, so a script must not call the PascalCase SetLight with a device: that runs the
-    // joypad-index form. docs/gdscript.md says so.)
+    // Called by name, as a script does: a command reaches every device of the user's, its _on form one device.
     [Fact]
     public void SnakeCaseForms_CalledByName_TakeTheDevice()
     {
@@ -182,10 +180,14 @@ public sealed class InputUserHapticsTests
             var user = host.CreateUser(InputRoute.ForDevices(host.GetJoypadDevice(0), pad1));
             var recorder = new Recorder();
             user.Haptics.Output = recorder;
-            Assert.True(user.Haptics.Call("set_light", Colors.Red, pad1).AsBool());
+            Assert.True(user.Haptics.Call("set_light_on", pad1, Colors.Red).AsBool());
             Assert.Contains("light 1", recorder.Calls);
             Assert.DoesNotContain("light 0", recorder.Calls);
-            Assert.True(user.Haptics.Call("stop_rumble", pad1).AsBool());
+            Assert.True(user.Haptics.Call("stop_rumble_on", pad1).AsBool());
+            recorder.Calls.Clear();
+            Assert.True(user.Haptics.Call("set_light", Colors.Blue).AsBool());
+            Assert.Contains("light 0", recorder.Calls);
+            Assert.Contains("light 1", recorder.Calls);
         }
         finally { host.Free(); }
     }
@@ -200,11 +202,12 @@ public sealed class InputUserHapticsTests
             var user = host.CreateUser(InputRoute.ForDevices(host.GetJoypadDevice(0)));
             var recorder = new Recorder();
             user.Haptics.Output = recorder;
-            Assert.False(user.Haptics.rumble(1f, 1f, 1f, default(Variant)));
-            Assert.False(user.Haptics.play(HapticEffect.Constant(1f, 1f, 1f), 1f, default(Variant), false));
+            Assert.Null(user.Haptics.rumble_on(null, 1f, 1f, 1f));
+            Assert.Null(user.Haptics.play_on(null, HapticEffect.Constant(1f, 1f, 1f), 1f, false));
+            Assert.False(user.Haptics.set_light_on(null, Colors.Red));
             host.Tick(Rig.Dt);
             Assert.Empty(recorder.Calls);
-            Assert.True(user.Haptics.rumble(1f, 1f, 1f, -1));   // every pad takes an explicit -1
+            Assert.NotNull(user.Haptics.rumble(1f, 1f, 1f));   // every device is the command without _on
             host.Tick(Rig.Dt);
             Assert.Contains("start 0", recorder.Calls);
         }
@@ -212,7 +215,7 @@ public sealed class InputUserHapticsTests
     }
 
     [Fact]
-    public void GdscriptDeviceArgument_TakesAnIndexOrADevice()
+    public void GdscriptDeviceForms_TakeADevice_AndSkipADisconnectedOne()
     {
         var host = new EnhancedInput { TickMode = TickMode.Manual };
         try
@@ -223,17 +226,60 @@ public sealed class InputUserHapticsTests
             var recorder = new Recorder();
             a.Haptics.Output = recorder;
 
-            Assert.True(a.Haptics.rumble(0.5f, 0.5f, 10f, pad0));
+            Assert.NotNull(a.Haptics.rumble_on(pad0, 0.5f, 0.5f, 10f));
             host.Tick(Rig.Dt);
             Assert.Contains("start 0", recorder.Calls);
-            Assert.True(a.Haptics.stop_rumble(0));
+            Assert.True(a.Haptics.stop_rumble());
             Assert.Contains("stop 0", recorder.Calls);
-            Assert.True(a.Haptics.set_light(Colors.Red, pad0));
+            Assert.True(a.Haptics.set_light_on(pad0, Colors.Red));
             Assert.Contains("light 0", recorder.Calls);
-            Assert.False(a.Haptics.set_light(Colors.Red, "pad zero"));   // neither: an error, nothing sent
             host.NotifyJoypadConnection(0, false);
-            Assert.False(a.Haptics.rumble(1f, 1f, 1f, pad0), "a disconnected device is not reached");
-            Assert.False(a.Haptics.set_light(Colors.Red, pad0));
+            Assert.Null(a.Haptics.rumble_on(pad0, 1f, 1f, 1f));
+            Assert.False(a.Haptics.set_light_on(pad0, Colors.Red));
+        }
+        finally { host.Free(); }
+    }
+
+    // Two systems playing the same effect get their own instances, in C# and in GDScript: one stops without the other.
+    [Fact]
+    public void Handles_AreIndividual_InBothLanguages()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            host.NotifyJoypadConnection(0, true, "guid-0", "serial-0", "DualSense Wireless Controller");
+            var pad0 = host.GetJoypadDevice(0);
+            var user = host.CreateUser(InputRoute.ForDevices(pad0));
+            user.Haptics.Output = new Recorder();
+            var engine = HapticEffect.Constant(0.5f, 0.5f, 1f);
+
+            var first = user.Haptics.Play(engine, loop: true);
+            var second = user.Haptics.play(engine, 1f, true);
+            Assert.NotSame(first, second);
+            Assert.Null(first.Device);                          // every device of the user's
+            Assert.Same(pad0, user.Haptics.Play(engine, pad0).Device);
+            second.set_strength(2f);
+            Assert.Equal(1f, second.get_strength());            // clamped
+            second.stop();
+            Assert.False(second.is_playing());
+            Assert.True(first.IsPlaying);
+            Assert.Contains(first, user.Haptics.Playing);
+            Assert.DoesNotContain(second, user.Haptics.Playing);
+            Assert.Equal(2, user.Haptics.get_playing().Count);
+
+            user.Haptics.StopEffect(engine);                    // every instance of the effect, whoever played it
+            Assert.False(first.IsPlaying);
+            Assert.Empty(user.Haptics.Playing);
+            first.Stop();                                       // once stopped, nothing more
+
+            var scope = user.CreateScope();
+            var looping = scope.PlayHaptic(engine, loop: true);
+            var oneShot = scope.play_haptic(engine, 1f, false);
+            Assert.True(looping.IsPlaying && oneShot.IsPlaying);
+            scope.Release();                                    // a scope stops what it played
+            Assert.False(looping.IsPlaying);
+            Assert.False(oneShot.IsPlaying);
+            Assert.Empty(user.Haptics.Playing);
         }
         finally { host.Free(); }
     }

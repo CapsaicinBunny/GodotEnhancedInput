@@ -86,7 +86,7 @@ public enum ActionEvents
 }
 
 /// <summary>
-/// An action's input going down or coming back up, whatever its triggers do (see <see cref="ActionState.InputEdges"/>).
+/// An action's input going down or coming back up, whatever its triggers do (see <see cref="ActionSnapshot.InputEdges"/>).
 /// The input is the action's bindings combined after their own modifiers (a deadzone decides where an analog input
 /// counts as down), with injected input; it is down while that is non-zero. Letting go of one of two held bindings is
 /// no edge, and input taken away (a context removed, a device lost) is not a release.
@@ -461,15 +461,15 @@ public enum ConflictScope
     AllContexts,
 }
 
-/// <summary>When <see cref="EnhancedInput"/> ticks its players.</summary>
+/// <summary>When <see cref="EnhancedInput"/> ticks its users.</summary>
 public enum TickMode
 {
     /// <summary>
     /// Once per frame, at the first moment after Godot has delivered the frame's input: the first physics
     /// step if the frame has one, otherwise <c>_Process</c>. Code in <c>_PhysicsProcess</c> and in
     /// <c>_Process</c> both see this frame's input (no frame of delay), and one-tick events (a press)
-    /// stay visible for the whole frame. Time steps are measured on the real clock (times
-    /// <c>Engine.TimeScale</c>). The default.
+    /// stay visible for the whole frame. Time steps are the game's frame time (the process delta, so
+    /// <c>Engine.TimeScale</c>, <c>--fixed-fps</c> and Movie Maker apply), not the wall clock. The default.
     /// </summary>
     Auto,
     /// <summary>In <c>_Process</c>. Code in <c>_PhysicsProcess</c> then sees the previous frame's input.</summary>
@@ -540,7 +540,7 @@ public enum ActionEvaluation
     Tracked,
 }
 
-/// <summary>How analog channels are sampled between ticks (<see cref="RawInputState.AnalogSampling"/>).</summary>
+/// <summary>How analog channels are sampled between ticks (<see cref="InputUserOptions.AnalogSampling"/>).</summary>
 public enum AnalogSampling
 {
     /// <summary>Only crossings of zero are kept; other movement is coalesced into the latest value (cheapest).</summary>
@@ -679,7 +679,7 @@ public enum ValueField
 
 /// <summary>
 /// Which binding gives a structured action its value when several have one (<see cref="EnhancedInputAction.Ownership"/>).
-/// The binding chosen is the action's <b>owner</b> (<see cref="ActionState.SourceBinding"/>); its whole sample is the
+/// The binding chosen is the action's <b>owner</b> (<see cref="InputProvenance.Binding"/> in <see cref="ActionSnapshot.Provenance"/>); its whole sample is the
 /// value, never mixed with another binding's. Injected input is one more candidate under the same policy, after the
 /// bound ones in priority order. Only the owner's cut-offs and tracking end its activation. Enum actions pick by
 /// <see cref="EnumSelection"/> instead.

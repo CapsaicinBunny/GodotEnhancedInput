@@ -41,7 +41,7 @@ public partial class ViewRelativeModifier : InputModifier
     [Export] public bool YawOnly { get; set; } = true;
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 value, in ModifierContext context)
+    internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context)
     {
         Basis basis;
         if (_relativeTo == RelativeTo.NodeInGroup)
@@ -68,7 +68,8 @@ public partial class ViewRelativeModifier : InputModifier
         {
             // Heading of the forward (−Z) on the ground plane.
             var forward = -basis.Z;
-            if (Mathf.IsZeroApprox(forward.X) && Mathf.IsZeroApprox(forward.Z)) forward = basis.Y; // looking straight down/up
+            // Looking straight down, the view's up points forward; looking straight up, it points backward.
+            if (Mathf.IsZeroApprox(forward.X) && Mathf.IsZeroApprox(forward.Z)) forward = forward.Y < 0f ? basis.Y : -basis.Y;
             float yaw = Mathf.Atan2(-forward.X, -forward.Z);
             basis = new Basis(Vector3.Up, yaw);
         }
@@ -79,7 +80,6 @@ public partial class ViewRelativeModifier : InputModifier
     public override void _ValidateProperty(Godot.Collections.Dictionary property)
     {
         base._ValidateProperty(property);
-        if (property["name"].AsString() == nameof(Group) && _relativeTo != RelativeTo.NodeInGroup)
-            property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.HideIf(property, nameof(Group), _relativeTo != RelativeTo.NodeInGroup);
     }
 }

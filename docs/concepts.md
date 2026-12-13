@@ -1,7 +1,7 @@
 # Concepts
 
 ```
- InputSource ──► ActionBinding ──► EnhancedInputAction ──► ActionState (per player)
+ InputSource ──► ActionBinding ──► EnhancedInputAction ──► action state (per player)
  (what to read)  (+ modifiers,     (value kind,    value · phase · events · timings
                    triggers)        modifiers,
                                     triggers)
@@ -27,7 +27,7 @@ numbers).
   thresholds and deadzones work on it. An `Euler` value holds angles in radians (Godot's YXZ order).
   Use them for XR controllers, headsets, phone orientation and gyro aiming; the
   [rotation modifiers](modifiers.md#rotations) convert between forms.
-- `ActionState.InputValue` is the untouched input before any modifier, next to the processed `Value`.
+- The untouched input before any modifier is kept next to the processed value; the profiler shows both (`ProfiledAction.InputValue` and `Value`).
 - A source's value is **shaped** to the action's kind before anything else: extra components are
   dropped. A digital action keeps the source's strength in X (so an analog trigger at 0.3 gives
   0.3), and reads as `true` whenever it is non-zero.
@@ -49,7 +49,7 @@ settings, recordings and tools refer to ids, so renaming or moving a resource br
 An **`EnhancedInputConfig`** groups a game's input in one resource: actions, contexts, the contexts
 active from the start, control schemes (`InputMode`s) with the default one, default settings, haptic
 effects, touch layouts, prompt icons and profile presets. `user.LoadConfiguration(config)` (or the
-host's `Configuration`, when it creates a user) sets up a user. Use `PushContext("vehicle")` by ID or name, or pass the context resource directly. `SwitchContext(from, to)` replaces the active context. Omitting a priority uses the context default. A configuration is optional.
+host's `Configuration`, when it creates a user) sets up a user. Use `PushContext("vehicle")` by ID or name, or pass the context resource directly. `SwitchContext(handle, to)` replaces the hold a handle has. Omitting a priority uses the context default. A configuration is optional.
 
 ## Sources
 
@@ -108,7 +108,7 @@ menu_handle.release()
   zero in it until released once — the key that opened a menu does not also act inside it.
 - When an action loses its input without being released (context removed, blocked, paused, its
   pad disconnected or given to another player, the window losing focus, its binding changed), it
-  ends as **canceled**, never completed, and `ActionState.EndReason` says why. Release-based
+  ends as **canceled**, never completed, and the action's state says why (`user.GetState(action).EndReason`). Release-based
   triggers (released, tap, hold-release) do not fire for it, so alt-tab never throws the grenade.
 
 ## The tick
@@ -165,8 +165,17 @@ simply continue, and one-shots do not fire — closing a menu with Esc does not 
 
 `user.PushContext(context, priority)` activates a context and returns a handle; disposing it releases
 the context (a vehicle, a menu, a cutscene). Handles are counted: if two scopes push the same context, it
-stays active until both handles are disposed. Pushing a context that is already active shares it and keeps its priority. `RemoveContext(context)` and switching by context resource remove the old context for every holder. Those handles become inactive.
-`SwitchContext(from, to)` swaps one for another. Context changes
+stays active until both handles are disposed. Pushing a context that is already active shares it and keeps its
+priority and options; when the push asked for others, the handle's `Conflict` says which, and
+`user.SetContextPriority(context, priority)` changes the shared priority on purpose. A priority or options left out
+(`null`) ask for nothing; options given ask for exactly those, so `new ContextOptions()` (in GDScript `{}`) asks for
+the defaults and conflicts with an activation that ignores held sources. `Conflict` is the push's result and stays as
+it was: settling the priority later does not clear it.
+`SwitchContext(handle, to)` releases one hold and takes another in one change. The operations that end an
+activation for every holder carry it in their names: `ForceRemoveContext(context)`,
+`ForceSwitchContext(from, to)` and `ClearAllContexts()`; the handles they end become inactive.
+`ForceSwitchContext(context, context)` restarts a context: every hold on it ends (its actions are cut off) and the
+handle returned holds a new activation, at the priority and with the options given. Context changes
 take effect together at the next tick (or the next step, when made from a callback), so there is never
 a frame with a half-switched set.
 
@@ -180,7 +189,7 @@ without touching contexts (held input ends canceled with `Blocked`).
 Triggers report a **phase** each tick: `Idle`, `Ongoing` (partway: a hold that has not finished, a
 tap still within its time) or `Triggered`. The action's binding-level phase is the strongest of
 its bindings. A binding *fires* when it has no triggers or its triggers are triggered, and only firing
-bindings add to the action's value (`ActionState.RawValue` keeps the value of all evaluated bindings).
+bindings add to the action's value (the profiler's `ProfiledAction.RawValue` shows the value of all evaluated bindings).
 If the action has its own triggers, they decide on that combined value — release, tap and
 hold-release work at action level too — and the action shows ongoing while a binding is partway.
 
@@ -192,7 +201,7 @@ Changes of phase raise events:
 | **Ongoing** | Canceled | Ongoing | Triggered |
 | **Triggered** | Completed | Ongoing | Triggered |
 
-`ActionState.ElapsedSeconds` counts from the start (including the starting tick);
+`ActionSnapshot.ElapsedSeconds` counts from the start (including the starting tick);
 `TriggeredSeconds` counts the time spent triggered. Both are still reported on the completing or
 canceling tick and reset afterwards.
 
@@ -221,7 +230,7 @@ user.ActionTriggered.connect(func(action):
     if action == jump:
         do_jump()
 )
-var direction := user.get_vector(move)
+var direction := user.get_vector2(move)
 var sprinting := user.is_triggered(sprint)
 var charging := user.was_started(charge)
 var finished := user.was_completed(fire)

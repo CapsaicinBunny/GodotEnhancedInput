@@ -51,12 +51,7 @@ public partial class EnhancedInputDock : ISequenceHost
     void ISequenceHost.EditLayout(string label, Action<EditorUndoRedoManager> fill)
     {
         if (EditingLayout is not { } layout || ConfigOfLayout(layout) is not { } config) return;
-        var undo = _plugin.GetUndoRedo();
-        undo.CreateAction(label);
-        fill(undo);
-        undo.AddDoMethod(this, MethodName.SaveLayouts, config);
-        undo.AddUndoMethod(this, MethodName.SaveLayouts, config);
-        undo.CommitAction();
+        _plugin.GetUndoRedo().Commit(label, fill, this, MethodName.SaveLayouts, config);
     }
 
     void ISequenceHost.RemoveInLayout(string path, IReadOnlyList<ActionBinding> bindings)
@@ -84,24 +79,12 @@ public partial class EnhancedInputDock : ISequenceHost
     }
 
     void ISequenceHost.EditContext(string path, string label, Action<EditorUndoRedoManager> fill)
-    {
-        var undo = _plugin.GetUndoRedo();
-        undo.CreateAction(label);
-        fill(undo);
-        undo.AddDoMethod(this, MethodName.SaveContext, path);
-        undo.AddUndoMethod(this, MethodName.SaveContext, path);
-        undo.CommitAction();
-    }
+        => _plugin.GetUndoRedo().Commit(label, fill, this, MethodName.SaveContext, path);
 
     void ISequenceHost.EditAction(EnhancedInputAction action, string label, Action<EditorUndoRedoManager> fill)
     {
         if (action == null) return;
-        var undo = _plugin.GetUndoRedo();
-        undo.CreateAction(label);
-        fill(undo);
-        undo.AddDoMethod(this, MethodName.SaveAction, action);
-        undo.AddUndoMethod(this, MethodName.SaveAction, action);
-        undo.CommitAction();
+        _plugin.GetUndoRedo().Commit(label, fill, this, MethodName.SaveAction, action);
     }
 
     /// <summary>Shows an action's graph with a mapping, modifier or trigger selected (instead of the Inspector).</summary>

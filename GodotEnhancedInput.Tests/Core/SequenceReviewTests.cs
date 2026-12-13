@@ -119,9 +119,18 @@ public class SequenceReviewTests
         var moves = Make.Context("Moves", Make.Bind(jump, Godot.Key.Space));
         using var rig = new Rig().Add(macro).Add(moves);
         rig.Press(Godot.Key.Space).Tick().Tick();
-        rig.Player.RemoveContext(moves);
+        rig.Player.ForceRemoveContext(moves);
         rig.Tick();
         rig.Player.WasTriggered(special).Should().BeFalse("its context was removed: the input was taken away, not let go");
+        rig.Tick(3);
+        rig.Player.WasTriggered(special).Should().BeFalse("nor later");
+
+        // The same step does count a genuine release, so the refusal above is about the cut, not a step that never counts.
+        rig.Player.AddContext(moves);
+        rig.Release(Godot.Key.Space).Tick();
+        rig.Press(Godot.Key.Space).Tick().Tick();
+        rig.Release(Godot.Key.Space).Tick();
+        rig.Player.WasTriggered(special).Should().BeTrue("Space let go");
     }
 
     [Fact]

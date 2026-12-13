@@ -136,6 +136,16 @@ public class ModifierTests
         Near(Run(new ViewRelativeModifier(), new Vector3(0, 0, -1), player: rig.Player), new Vector3(-1, 0, 0));
     }
 
+    [Theory]
+    [InlineData(1f)]    // looking straight up
+    [InlineData(-1f)]   // looking straight down
+    public void ViewRelative_YawOnly_KeepsTheHeading_LookingStraightUpOrDown(float sign)
+    {
+        using var rig = new Rig();
+        rig.Player.ViewBasisOverride = new Basis(Vector3.Right, sign * Mathf.Pi / 2f);
+        Near(Run(new ViewRelativeModifier(), new Vector3(0, 0, -1), player: rig.Player), new Vector3(0, 0, -1));
+    }
+
     [Fact]
     public void ViewRelative_FullBasis_WhenNotYawOnly()
     {

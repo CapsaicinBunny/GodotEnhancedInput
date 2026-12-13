@@ -22,22 +22,7 @@ public partial class AnyOfCondition : InputCondition
     }
 
     /// <inheritdoc/>
-    public override bool Evaluate(in ConditionContext context)
-    {
-        // A cycle (this condition inside itself) never holds.
-        if (!ConditionGuard.Enter(this, context.Player, context.Action)) return false;
-        bool result = false;
-        try
-        {
-            for (int i = 0; i < Conditions.Count && !result; i++)
-                result = Conditions[i] != null && Conditions[i].Evaluate(context);
-        }
-        finally
-        {
-            if (ConditionGuard.Exit()) result = false;
-        }
-        return result;
-    }
+    public override bool Evaluate(in ConditionContext context) => CompositeConditions.Evaluate(this, Conditions, context, every: false);
 
     /// <inheritdoc/>
     public override bool ReadsOtherActions => (CompositeConditions.ReadOtherActions(this, Conditions)) || BuiltInTypes.MayReadOtherActions(this);

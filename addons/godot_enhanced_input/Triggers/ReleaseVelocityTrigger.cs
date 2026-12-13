@@ -17,7 +17,8 @@ public enum VelocityMeasure
 /// <see cref="WindowSeconds"/> before the release (so slowing down at the very end does not spoil a throw,
 /// but a fast move followed by a pause does not count); a slow release cancels. Ongoing while actuated.
 /// Movement is kept as timestamped samples, so evaluation steps in which no time passes still add their
-/// movement to the next sample.
+/// movement to the next sample. Measuring <see cref="VelocityMeasure.Motion"/>, the release is the motion stopping for
+/// longer than <see cref="ReleaseGraceSeconds"/> (it is reported then), and the window is the time before it stopped.
 /// </summary>
 [Tool]
 [BuiltInStage]
@@ -32,6 +33,13 @@ public partial class ReleaseVelocityTrigger : InputTrigger
     /// <summary>Whether the value is a position or per-tick movement.</summary>
     [Export] public VelocityMeasure Measure { get; set; } = VelocityMeasure.Position;
 
+    /// <summary>
+    /// Motion: how long the motion may stop before it counts as a release. A mouse or touch screen reports less often
+    /// than a fast frame rate, so some frames of a drag have no motion; within this time they are a pause, not the end.
+    /// </summary>
+    [Help("Motion: how long the motion may stop before it counts as let go (frames with no motion within a drag at high frame rates).")]
+    [Export(PropertyHint.Range, "0,0.5,0.005,or_greater,suffix:s")] public float ReleaseGraceSeconds { get; set; } = 0.05f;
+
     // The fastest speeds of the last WindowSeconds, each sample covering [Time - span, Time]. The queue keeps only samples
     // no later one beats, so speeds fall from its front to its back and the first one still inside the window is the
     // fastest there; its length follows the window and the movement, never the input rate.
@@ -43,12 +51,14 @@ public partial class ReleaseVelocityTrigger : InputTrigger
         public double PendingSpan;     // time since the last sample
         public Vector3 PendingMotion;  // motion values seen since the last sample
         public Vector3 LastPosition;
+        public bool Active;            // Motion: a movement under way (pauses within the grace time included)
+        public double Paused;          // Motion: seconds without motion so far
 
         public void Clear()
         {
             _queue.Clear();
             _start = 0;
-            Clock = PendingSpan = 0;
+            Clock = PendingSpan = Paused = 0;
             PendingMotion = Vector3.Zero;
         }
 
@@ -79,25 +89,37 @@ public partial class ReleaseVelocityTrigger : InputTrigger
     /// <inheritdoc/>
     protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
     {
-        if (context.Memory.Custom is not Samples s) context.Memory.Custom = s = new Samples();
+        var s = context.Memory.GetCustom<Samples>();
+        bool motion = Measure == VelocityMeasure.Motion;
+        // Motion: a frame without motion within the grace time is a pause in the same movement, not a release (at a
+        // frame rate above the input's own, every other frame has none), so the movement keeps its own flag.
+        bool active = motion ? s.Active : wasActuated;
 
-        if (actuated && !wasActuated)
+        if (actuated && !active)
         {
             s.Clear();
+            s.Active = true;
             s.LastPosition = context.Value;
+            if (motion)
+            {
+                // The first frame's motion counts: it happened over this evaluation's time.
+                if (context.Delta > 0) s.Add(0, context.Value.Length() / context.Delta, double.NegativeInfinity);
+                else s.PendingMotion = context.Value;
+            }
             return TriggerPhase.Ongoing;
         }
-        if (!actuated && !wasActuated) return TriggerPhase.Idle;
+        if (!actuated && !active) return TriggerPhase.Idle;
 
         // Time passes for every evaluation, the release included, so old movement expires.
         s.Clock += context.Delta;
         s.PendingSpan += context.Delta;
         if (actuated)
         {
-            if (Measure == VelocityMeasure.Motion) s.PendingMotion += context.Value;
+            s.Paused = 0;
+            if (motion) s.PendingMotion += context.Value;
             if (s.PendingSpan > 0)
             {
-                double distance = Measure == VelocityMeasure.Motion
+                double distance = motion
                     ? s.PendingMotion.Length()
                     : (context.Value - s.LastPosition).Length();
                 s.Add(s.Clock, distance / s.PendingSpan, s.Clock - WindowSeconds - TimeEpsilon);
@@ -109,8 +131,15 @@ public partial class ReleaseVelocityTrigger : InputTrigger
             return TriggerPhase.Ongoing;
         }
 
-        bool fast = s.FastestSince(s.Clock - WindowSeconds - TimeEpsilon) >= MinSpeed;
+        if (motion)
+        {
+            s.Paused += context.Delta;
+            if (s.Paused <= System.Math.Max(0f, ReleaseGraceSeconds) + TimeEpsilon) return TriggerPhase.Ongoing;
+        }
+        // The window is the time before the movement stopped (for motion, before the pause began).
+        bool fast = s.FastestSince(s.Clock - s.Paused - WindowSeconds - TimeEpsilon) >= MinSpeed;
         s.Clear();
+        s.Active = false;
         return fast ? TriggerPhase.Triggered : TriggerPhase.Idle;
     }
 

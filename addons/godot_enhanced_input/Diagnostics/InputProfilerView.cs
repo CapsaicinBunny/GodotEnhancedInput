@@ -224,13 +224,7 @@ public partial class InputProfilerView : VBoxContainer
         Selected = a;
         SelectedFrame = frame;
         _pipeline?.Show(frame, a);
-        // Index loops instead of GetChildren(): no Godot array left for the finalizer (editor reloads).
-        for (int i = _bars.GetChildCount() - 1; i >= 0; i--)
-        {
-            var child = _bars.GetChild(i);
-            _bars.RemoveChild(child);
-            child.Free();
-        }
+        _bars.ClearChildren(immediate: true);
         if (a == null)
         {
             _header.Text = _profiler == null ? "No profiler." : "Nothing recorded yet.";
@@ -245,13 +239,7 @@ public partial class InputProfilerView : VBoxContainer
             $"{frame.UserName} — tick {frame.Tick} ({a.Step}, {a.TimeInTick * 1000.0:0.##} ms into it) — {(source == null ? a.Action : $"{source.Context} / {a.Action} / {source.Source}")}");
         _phase.Text = a.Phase.ToString();
 
-        int components = a.Kind switch
-        {
-            ActionValueKind.Digital or ActionValueKind.Axis1D => 1,
-            ActionValueKind.Axis2D => 2,
-            ActionValueKind.Axis3D or ActionValueKind.Euler => 3,
-            _ => 4,
-        };
+        int components = ValueKinds.ComponentCount(a.Kind);
         string[] axis = { "X", "Y", "Z", "W" };
         if (source != null)
         {

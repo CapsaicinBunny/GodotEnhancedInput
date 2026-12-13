@@ -91,13 +91,14 @@ public partial class SmoothingModifier : InputModifier
 
     private static State StateOf(ModifierMemory memory)
     {
-        if (memory.Custom is not State state) memory.Custom = state = new State();
+        var state = memory.GetCustom<State>();
         return state;
     }
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 value, in ModifierContext context)
+    internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context)
     {
+        value = ModifierMath.Finite(value);   // a broken sample counts as zero, so it never stays in the memory
         var memory = context.Memory;
         bool sampled = _mode is SmoothingMode.Average or SmoothingMode.Median;
         if (sampled && !context.IsFrameSample)
@@ -208,6 +209,7 @@ public partial class SmoothingModifier : InputModifier
         if (context.Kind != ActionValueKind.Quaternion) return base.Apply(value, context);
         // A rotation: followed along the shortest arc.
         var memory = context.Memory;
+        value = ModifierMath.Finite(value);
         if (value == Vector4.Zero)
         {
             memory.HasPrevious = false;
@@ -218,7 +220,8 @@ public partial class SmoothingModifier : InputModifier
         {
             memory.HasPrevious = true;
             memory.Previous4 = ActionValue.FromQuaternion(target);
-            return memory.Previous4;
+            // HighPass: no fast part yet, as for values (the first sample is all drift).
+            return _mode == SmoothingMode.HighPass ? ActionValue.FromQuaternion(Quaternion.Identity) : memory.Previous4;
         }
         var previous = ActionValue.ToQuaternion(memory.Previous4);
         float dt = (float)context.Delta;
@@ -230,8 +233,10 @@ public partial class SmoothingModifier : InputModifier
             weight = angle <= step || angle <= 1e-6f ? 1f : step / angle;
         }
         else weight = 1f - Mathf.Exp(-Rate * dt);
-        memory.Previous4 = ActionValue.FromQuaternion(previous.Slerp(target, Mathf.Clamp(weight, 0f, 1f)).Normalized());
-        return memory.Previous4;
+        var drift = previous.Slerp(target, Mathf.Clamp(weight, 0f, 1f)).Normalized();
+        memory.Previous4 = ActionValue.FromQuaternion(drift);
+        // HighPass: the turn from the slowly followed drift to the input (identity once the input is held still).
+        return _mode == SmoothingMode.HighPass ? ActionValue.FromQuaternion((target * drift.Inverse()).Normalized()) : memory.Previous4;
     }
 
     // RateLimit: towards the target at MaxRate, or at ReturnRate while heading back to the centre (crossing it: back to the
@@ -278,12 +283,12 @@ public partial class SmoothingModifier : InputModifier
         bool shown = property["name"].AsString() switch
         {
             nameof(Samples) => _mode is SmoothingMode.Average or SmoothingMode.Median,
-            nameof(Rate) => _mode is SmoothingMode.Exponential or SmoothingMode.HighPass,
+            nameof(Rate) => _mode != SmoothingMode.RateLimit,   // rotations follow it in Average, Median and Adaptive too
             nameof(MaxRate) or nameof(ReturnRate) => _mode == SmoothingMode.RateLimit,
             nameof(MinCutoff) or nameof(SpeedResponse) => _mode == SmoothingMode.Adaptive,
             nameof(Predict) => _mode != SmoothingMode.HighPass,
             _ => true,
         };
-        if (!shown) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.ShowIf(property, shown);
     }
 }

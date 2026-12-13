@@ -32,6 +32,16 @@ public sealed class InputProfile
 
     private Action _changed;
 
+    // Raised just before Changed: an open rebinding session records the change here, so every Changed handler (the
+    // runtime's BindingsChanged among them) already sees it as an undo step.
+    internal event Action ChangedFirst;
+
+    private void InvokeChanged()
+    {
+        ChangedFirst?.Invoke();
+        _changed?.Invoke();
+    }
+
     /// <summary>
     /// The binding layout the player chose, by id ("" : the base bindings), or null when the profile does not say
     /// (the player keeps the layout it has). <see cref="InputPlayer.SetLayout(string)"/> records it here, and a player
@@ -59,21 +69,33 @@ public sealed class InputProfile
     /// <summary>Whether an id has an override.</summary>
     public bool HasOverride(string id) => id != null && _overrides.ContainsKey(id);
 
-    /// <summary>The override for an id. <paramref name="source"/> is null when the slot was cleared.</summary>
+    /// <summary>
+    /// The override for an id, as a copy: change it and pass it to <see cref="SetOverride"/> to store it (the profile
+    /// then raises <see cref="Changed"/>). <paramref name="source"/> is null when the slot was cleared.
+    /// </summary>
     public bool TryGetOverride(string id, out InputSource source)
+    {
+        if (!TryPeekOverride(id, out source)) return false;
+        if (source != null) source = (InputSource)source.Duplicate(true);
+        return true;
+    }
+
+    // The stored source itself, for the runtime's own reads: never handed to game code, which could change it behind
+    // the profile's back (no Changed, no rebuild).
+    internal bool TryPeekOverride(string id, out InputSource source)
     {
         if (id == null) { source = null; return false; }
         return _overrides.TryGetValue(id, out source);
     }
 
-    /// <summary>Replaces the source for an id (a copy is stored). Null clears the slot.</summary>
+    /// <summary>Replaces the source for an id (a deep copy is stored: a composite's parts are not shared). Null clears the slot.</summary>
     public void SetOverride(string id, InputSource source)
     {
         if (string.IsNullOrEmpty(id)) throw new ArgumentException("A rebind id is required.", nameof(id));
         // A source the profile could not save whole is refused now, not cut when the profile is written.
         if (source != null && InputSource.WhyUnsaveable(source) is { } why)
             throw new ArgumentException($"{InputSourcePath.Format(source)} cannot be a rebind: {why}.", nameof(source));
-        _overrides[id] = source == null || source.Kind == SourceKind.None ? null : (InputSource)source.Duplicate();
+        _overrides[id] = source == null || source.Kind == SourceKind.None ? null : (InputSource)source.Duplicate(true);
         RaiseChanged();
     }
 
@@ -111,10 +133,12 @@ public sealed class InputProfile
     /// <summary>Whether a setting is stored.</summary>
     public bool HasSetting(string name) => name != null && _settings.ContainsKey(name);
 
-    /// <summary>Stores a numeric setting.</summary>
+    /// <summary>Stores a numeric setting; it must be finite (<see cref="ArgumentOutOfRangeException"/> otherwise).</summary>
     public void SetSetting(string name, double value)
     {
         if (string.IsNullOrEmpty(name)) throw new ArgumentException("A setting name is required.", nameof(name));
+        // JSON has no NaN or infinity: such a value could never be saved.
+        if (!double.IsFinite(value)) throw new ArgumentOutOfRangeException(nameof(value), value, "A setting must be a finite number.");
         _settings[name] = value;
         RaiseChanged();
     }
@@ -136,7 +160,7 @@ public sealed class InputProfile
         if (preset == null) return;
         if (replace) { _overrides.Clear(); _settings.Clear(); }
         if (preset._layout != null) _layout = preset._layout;
-        foreach (var pair in preset._overrides) _overrides[pair.Key] = pair.Value == null ? null : (InputSource)pair.Value.Duplicate();
+        foreach (var pair in preset._overrides) _overrides[pair.Key] = pair.Value == null ? null : (InputSource)pair.Value.Duplicate(true);
         foreach (var pair in preset._settings) _settings[pair.Key] = pair.Value;
         RaiseChanged();
     }
@@ -152,7 +176,7 @@ public sealed class InputProfile
         finally
         {
             _batchDepth--;
-            if (_batchDepth == 0 && _batchDirty) { _batchDirty = false; _changed?.Invoke(); }
+            if (_batchDepth == 0 && _batchDirty) { _batchDirty = false; InvokeChanged(); }
         }
     }
 
@@ -161,7 +185,7 @@ public sealed class InputProfile
     private void RaiseChanged()
     {
         if (_batchDepth > 0) _batchDirty = true;
-        else _changed?.Invoke();
+        else InvokeChanged();
     }
     private bool _batchDirty;
 
@@ -203,7 +227,7 @@ public sealed class InputProfile
             ["settings"] = settings,
         };
         if (_layout != null) root["layout"] = _layout;
-        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+        return root.ToJsonString(JsonIO.Indented);
     }
 
     /// <summary>
@@ -220,7 +244,7 @@ public sealed class InputProfile
         try { root = JsonNode.Parse(text ?? string.Empty); }
         catch (JsonException e) { warnings?.Add($"not JSON: {e.Message}"); return null; }
 
-        if (root is not JsonObject obj || obj["format"] is not JsonValue formatValue || !formatValue.TryGetValue<int>(out var format))
+        if (root is not JsonObject obj || !JsonIO.TryWholeNumber(obj["format"], out var format))
         {
             warnings?.Add("not an input profile (no format number)");
             return null;
@@ -268,61 +292,42 @@ public sealed class InputProfile
         return profile;
     }
 
-    /// <summary>Writes the profile to a file (folders are created). <c>user://</c> paths work.</summary>
+    /// <summary>Writes the profile to a file (folders are created). <c>user://</c> paths work. A blank path (empty or only white space) or one without a file name is <see cref="Error.InvalidParameter"/>.</summary>
     public Error Save(string path)
     {
-        var folder = path.GetBaseDir();
-        if (!string.IsNullOrEmpty(folder))
-        {
-            var absolute = ProjectSettings.GlobalizePath(folder);
-            if (!DirAccess.DirExistsAbsolute(absolute))
-            {
-                var made = DirAccess.MakeDirRecursiveAbsolute(absolute);
-                if (made != Error.Ok) return made;
-            }
-        }
-
-        // Write a temporary file, then move it over the old one, so a crash never leaves half a profile.
-        string temporary = path + ".tmp";
-        using (var file = FileAccess.Open(temporary, FileAccess.ModeFlags.Write))
-        {
-            if (file == null) return FileAccess.GetOpenError();
-            file.StoreString(ToJson());
-        }
-        string target = ProjectSettings.GlobalizePath(path);
-        string source = ProjectSettings.GlobalizePath(temporary);
-        var moved = DirAccess.RenameAbsolute(source, target);
-        if (moved != Error.Ok && FileAccess.FileExists(target))
-        {
-            DirAccess.RemoveAbsolute(target);
-            moved = DirAccess.RenameAbsolute(source, target);
-        }
-        return moved;
+        if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(path.GetFile())) return Error.InvalidParameter;
+        // Written to a temporary file, then moved over the old one, so a crash never leaves half a profile.
+        return TextFiles.Write(path, ToJson(), atomic: true);
     }
 
-    /// <summary>Reads a profile file, or returns null if it is missing or unreadable (warnings are pushed to Godot's log).</summary>
+    /// <summary>Reads a profile file, or returns null if it is missing or unreadable, or the path is blank (warnings are pushed to Godot's log).</summary>
     public static InputProfile Load(string path) => Load(path, null, out _);
 
     // Load, saying how it went and keeping what it warned about.
     internal static InputProfile Load(string path, List<string> warnings, out ProfileLoadStatus status)
     {
-        if (!FileAccess.FileExists(path))
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            status = ProfileLoadStatus.InvalidName;   // no file can have it, as Save refuses it: nothing to look for
+            return null;
+        }
+        var read = TextFiles.Read(path, out var text);
+        if (read == Error.FileNotFound)
         {
             status = ProfileLoadStatus.Missing;
             return null;
         }
-        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
-        if (file == null)
+        if (read != Error.Ok)
         {
             status = ProfileLoadStatus.Unreadable;
-            warnings?.Add($"could not open the file ({FileAccess.GetOpenError()})");
-            GD.PushWarning($"[GodotEnhancedInput] {path}: could not open the file ({FileAccess.GetOpenError()})");
+            warnings?.Add($"could not open the file ({read})");
+            GD.PushWarning($"[GodotEnhancedInput] {path}: could not open the file ({read})");
             return null;
         }
 
         warnings ??= new List<string>();
         int before = warnings.Count;
-        var profile = FromJson(file.GetAsText(), warnings, out status);
+        var profile = FromJson(text, warnings, out status);
         for (int i = before; i < warnings.Count; i++) GD.PushWarning($"[GodotEnhancedInput] {path}: {warnings[i]}");
         return profile;
     }

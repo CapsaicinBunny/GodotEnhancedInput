@@ -39,7 +39,7 @@ public partial class PointerSpaceModifier : InputModifier
     [Export] public Rect2 Rect { get; set; } = new(0, 0, 640, 360);
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 value, in ModifierContext context)
+    internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context)
     {
         var position = new Vector2(value.X, value.Y);
         var player = context.Player;
@@ -69,7 +69,6 @@ public partial class PointerSpaceModifier : InputModifier
     public override void _ValidateProperty(Godot.Collections.Dictionary property)
     {
         base._ValidateProperty(property);
-        if (property["name"].AsString() == nameof(Rect) && _space != PointerSpace.RectNormalized)
-            property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.HideIf(property, nameof(Rect), _space != PointerSpace.RectNormalized);
     }
 }

@@ -154,7 +154,7 @@ public sealed class RuntimeRetirementTests(EngineFixture fixture)
         var history = rig.Player.GetState(action);
         rig.Release(Key.K).Tick();
         Assert.True(rig.Player.WasCompleted(action));
-        rig.Player.RemoveContext(context);
+        rig.Player.ForceRemoveContext(context);
         rig.Tick();
 
         Assert.Empty(Map(rig.Player, "_states"));
@@ -189,7 +189,7 @@ public sealed class RuntimeRetirementTests(EngineFixture fixture)
         {
             rig.Add(context).Press(Key.J).Tick();
             Assert.True(Input.IsActionPressed(target));
-            rig.Player.RemoveContext(context);
+            rig.Player.ForceRemoveContext(context);
             rig.Tick();
 
             Assert.False(Input.IsActionPressed(target));

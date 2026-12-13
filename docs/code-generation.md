@@ -29,7 +29,7 @@ returns the source; `InputCodeGenerator.ClassNameFor(config)` and `Identifier(na
 | one `EnhancedInputAction` per action | every action of the config and of its mapping contexts |
 | one `Read…(user)` and `Read…(frame)` per action | the action's value with its own type: `ReadMove(user)` is a `Vector2`, `ReadJump(user)` a `bool`, `ReadAim(user)` an `InputRay`… (a user or frame is required: null throws) |
 | one `TryRead…(user, out value)` and `TryRead…(frame, out value)` per action | false when the action has no value to read |
-| one property per mapping context | `Context`, the context's own actions and their readers, `Push(user, priority[, options])`, `Activate(user, priority[, options])`, `Deactivate(user)` |
+| one property per mapping context | `Context`, the context's own actions and their readers, `Push(user, priority[, options])`, `Activate(user, priority[, options])`, `ForceDeactivate(user)` (ends the activation for every holder) |
 | `For(user)` | the actions and contexts **as that user's configuration has them**, with `Read…()`, `Read…(frame)`, `TryRead…(out value)`, `TryRead…(frame, out value)` and `Push…(priority, options)` for that user (see below) |
 
 Members are resolved by **stable id** (`Id`, then `FormerIds`) when the instance is made, so changing a

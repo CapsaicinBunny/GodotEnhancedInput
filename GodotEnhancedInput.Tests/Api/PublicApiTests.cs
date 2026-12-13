@@ -6,7 +6,7 @@ using System.Text;
 namespace GodotEnhancedInput.Tests.Api;
 
 /// <summary>
-/// The plugin's public API, written out as text and checked in (<c>Api/PublicApi.txt</c>), so every change to it shows
+/// The plugin's public API, written out as text and checked in, one listing per <see cref="ApiTier"/> (<c>Api/PublicApi.Gameplay.txt</c> and so on), so every change to it shows
 /// up in review as a diff of that file (api-proposal.md §8, "The API snapshot"). Phase 3 replaces entry points: each
 /// replacement updates the file on purpose. Run with <c>GEI_WRITE_API=1</c> to rewrite it from the current build.
 /// Members Godot's source generators add (marked <see cref="EditorBrowsableState.Never"/>) are left out. The test
@@ -16,21 +16,30 @@ public sealed class PublicApiTests
 {
     private const BindingFlags Declared = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
 
-    public static string SnapshotPath
+    /// <summary>The directory of the checked-in listings, one per <see cref="ApiTier"/>: <c>PublicApi.Gameplay.txt</c> and so on.</summary>
+    public static string SnapshotDirectory
     {
         get
         {
             var project = Assembly.GetExecutingAssembly().GetCustomAttributes<AssemblyMetadataAttribute>()
                 .FirstOrDefault(a => a.Key == "GodotProjectDir")?.Value ?? "..";
-            return Path.Combine(project, "GodotEnhancedInput.Tests", "Api", "PublicApi.txt");
+            return Path.Combine(project, "GodotEnhancedInput.Tests", "Api");
         }
     }
 
-    [Fact]
-    public void ThePublicApi_MatchesTheCheckedInSnapshot()
+    public static string SnapshotPathFor(ApiTier tier) => Path.Combine(SnapshotDirectory, $"PublicApi.{tier}.txt");
+
+    // Each tier has its own baseline, so a change to an editor widget or a diagnostics view shows up apart from the
+    // gameplay and extension contracts (api-tiers.md).
+    [Theory]
+    [InlineData(ApiTier.Gameplay)]
+    [InlineData(ApiTier.Extension)]
+    [InlineData(ApiTier.Tooling)]
+    [InlineData(ApiTier.Unsupported)]
+    public void ThePublicApi_MatchesTheCheckedInSnapshot(ApiTier tier)
     {
-        string current = Describe(typeof(EnhancedInput).Assembly);
-        string path = SnapshotPath;
+        string current = Describe(typeof(EnhancedInput).Assembly, tier);
+        string path = SnapshotPathFor(tier);
         if (System.Environment.GetEnvironmentVariable("GEI_WRITE_API") == "1")
         {
             File.WriteAllText(path, current);
@@ -39,10 +48,34 @@ public sealed class PublicApiTests
         Assert.True(File.Exists(path), $"No API snapshot at {path}: run once with GEI_WRITE_API=1.");
         var changes = Compare(File.ReadAllText(path).Replace("\r\n", "\n"), current);
         if (changes.Count == 0) return;
-        var report = new StringBuilder("The public API changed. If that is intended, run with GEI_WRITE_API=1 and review the diff of Api/PublicApi.txt.\n");
+        var report = new StringBuilder($"The {tier} API changed. If that is intended, run with GEI_WRITE_API=1 and review the diff of Api/PublicApi.{tier}.txt.\n");
         foreach (var line in changes.Take(80)) report.Append(line).Append('\n');
         if (changes.Count > 80) report.Append($"({changes.Count - 80} more)\n");
         Assert.Fail(report.ToString());
+    }
+
+    // Every public type is in exactly one baseline, and the editor and the demo never reach the supported tiers.
+    [Fact]
+    public void EveryPublicType_IsInOneTier_AndEditorAndDemoAreNotSupported()
+    {
+        var assembly = typeof(EnhancedInput).Assembly;
+        var all = Describe(assembly);
+        var split = string.Concat(Enum.GetValues<ApiTier>().Select(t => Describe(assembly, t)));
+        Assert.Equal(Blocks(all).Keys.Order(StringComparer.Ordinal), Blocks(split).Keys.Order(StringComparer.Ordinal));
+        foreach (var type in assembly.GetTypes().Where(IsVisible))
+        {
+            var tier = ApiTiers.Of(type);
+            foreach (var script in type.GetCustomAttributes<Godot.ScriptPathAttribute>())
+            {
+                if (script.Path.Contains("/Editor/")) Assert.True(tier is ApiTier.Tooling or ApiTier.Unsupported, $"{type} is an editor type in {tier}");
+                if (script.Path.Contains("_demo/")) Assert.Equal(ApiTier.Unsupported, tier);
+            }
+        }
+        Assert.Equal(ApiTier.Gameplay, ApiTiers.Of(typeof(InputUser)));
+        Assert.Equal(ApiTier.Gameplay, ApiTiers.Of(typeof(InputUser.ClosedEventHandler)));   // nested: its outer type's
+        Assert.Equal(ApiTier.Extension, ApiTiers.Of(typeof(InputTrigger)));
+        Assert.Equal(ApiTier.Tooling, ApiTiers.Of(typeof(BindingValidator)));
+        Assert.Equal(ApiTier.Unsupported, ApiTiers.Of(typeof(GodotEnhancedInput.Demo.DemoInput)));
     }
 
     // Each type's member lines compared with the same type's: a line removed from one type is a change even when
@@ -111,10 +144,14 @@ public sealed class PublicApiTests
     //  Listing
     // ------------------------------------------------------------------
 
-    public static string Describe(Assembly assembly)
+    public static string Describe(Assembly assembly) => Describe(assembly, null);
+
+    /// <summary>The listing of one tier's types (all of them for null).</summary>
+    public static string Describe(Assembly assembly, ApiTier? tier)
     {
         var text = new StringBuilder();
-        foreach (var type in assembly.GetTypes().Where(IsVisible).OrderBy(t => t.FullName, StringComparer.Ordinal))
+        foreach (var type in assembly.GetTypes().Where(IsVisible).Where(t => tier == null || ApiTiers.Of(t) == tier)
+                     .OrderBy(t => t.FullName, StringComparer.Ordinal))
         {
             text.Append(TypeHeader(type)).Append('\n');
             var lines = new List<string>();

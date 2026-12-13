@@ -74,12 +74,14 @@ public partial class ScaleModifier : InputModifier
         }
         if (_byFieldOfView && context.Player?.GetViewFov() is float fov && fov > 0f && ReferenceFov > 0f)
             factor *= Mathf.Tan(Mathf.DegToRad(fov) * 0.5f) / Mathf.Tan(Mathf.DegToRad(ReferenceFov) * 0.5f);
-        if (_byDeltaTime && (context.Nature != ValueNature.Delta || ScaleDeltaValues)) factor *= (float)context.Delta;
+        // The tick's delta, not the time since this action's last evaluation: an input event part-way through the
+        // frame evaluates it again, and the final sample would then cover only the rest of the frame.
+        if (_byDeltaTime && (context.Nature != ValueNature.Delta || ScaleDeltaValues)) factor *= (float)context.FrameDelta;
         return factor;
     }
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 value, in ModifierContext context) => value * Scale * FactorFor(context);
+    internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context) => value * Scale * FactorFor(context);
 
     /// <inheritdoc/>
     public override Vector4 Apply(Vector4 value, in ModifierContext context)
@@ -114,6 +116,6 @@ public partial class ScaleModifier : InputModifier
             nameof(ScaleDeltaValues) => _byDeltaTime,
             _ => true,
         };
-        if (!shown) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.ShowIf(property, shown);
     }
 }

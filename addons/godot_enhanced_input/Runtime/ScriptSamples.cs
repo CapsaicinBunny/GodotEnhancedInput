@@ -129,8 +129,9 @@ internal static class ScriptSamples
         return all;
     }
 
-    // A dictionary's fields, read with their types checked: the first wrong one is the error.
-    private sealed class Fields(Godot.Collections.Dictionary data)
+    // A dictionary's fields, read with their types checked: the first wrong one is the error. Also read options
+    // dictionaries (FeatureAccess.Options).
+    internal sealed class Fields(Godot.Collections.Dictionary data)
     {
         public string Error { get; private set; }
 

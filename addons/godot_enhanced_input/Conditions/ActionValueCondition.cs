@@ -38,27 +38,17 @@ public partial class ActionValueCondition : InputCondition
     /// <inheritdoc/>
     public override bool Evaluate(in ConditionContext context)
     {
-        if (Action == null || context.Player == null) return false;
-        context.Player.GetPhaseThisTick(Action);
-        var field = context.Player.GetValue(Action).GetField(Field);
+        if (ActionConditions.Evaluated(context, Action) is not { } player) return false;
+        var field = player.GetValue(Action).GetField(Field);
         float v = Component is >= 0 and <= 3 ? field[Component] : field.Length();
-        return Comparison switch
-        {
-            ValueComparison.Below => v <= Level,
-            ValueComparison.Between => v >= Level && v <= UpperLevel,
-            ValueComparison.Outside => v < Level || v > UpperLevel,
-            _ => v >= Level,
-        };
+        return ActionConditions.Compare(v, Comparison, Level, UpperLevel);
     }
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => (Action != null) || BuiltInTypes.MayReadOtherActions(this);
+    public override bool ReadsOtherActions => ActionConditions.Reads(this, Action);
 
     /// <inheritdoc/>
-    public override void CollectActions(List<EnhancedInputAction> into)
-    {
-        if (Action != null) into.Add(Action);
-    }
+    public override void CollectActions(List<EnhancedInputAction> into) => ActionConditions.Collect(Action, into);
 
     /// <inheritdoc/>
     public override string Describe()

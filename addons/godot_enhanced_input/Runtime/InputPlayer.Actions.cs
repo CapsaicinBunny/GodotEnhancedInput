@@ -34,25 +34,25 @@ internal partial class InputPlayer
     }
 
     /// <inheritdoc cref="InjectInput(EnhancedInputAction, Vector4)"/>
-    public void InjectInput(EnhancedInputAction action, Vector3 value) => InjectInput(action, new Vector4(value.X, value.Y, value.Z, 0f));
+    public void InjectInput(EnhancedInputAction action, Vector3 value) => InjectInput(action, Lanes.Of(value));
 
     /// <inheritdoc cref="InjectInput(EnhancedInputAction, Vector4)"/>
-    public void InjectInput(EnhancedInputAction action, Quaternion value) => InjectInput(action, ActionValue.FromQuaternion(value));
+    public void InjectInput(EnhancedInputAction action, Quaternion value) => InjectInput(action, Lanes.Of(value));
 
     /// <inheritdoc cref="InjectInput(EnhancedInputAction, Vector4)"/>
-    public void InjectInput(EnhancedInputAction action, Vector2 value) => InjectInput(action, new Vector4(value.X, value.Y, 0f, 0f));
+    public void InjectInput(EnhancedInputAction action, Vector2 value) => InjectInput(action, Lanes.Of(value));
 
     /// <inheritdoc cref="InjectInput(EnhancedInputAction, Vector4)"/>
-    public void InjectInput(EnhancedInputAction action, float value) => InjectInput(action, new Vector4(value, 0f, 0f, 0f));
+    public void InjectInput(EnhancedInputAction action, float value) => InjectInput(action, Lanes.Of(value));
 
     /// <inheritdoc cref="InjectInput(EnhancedInputAction, Vector4)"/>
     public void InjectInput(EnhancedInputAction action, bool value) => InjectInput(action, value ? 1f : 0f);
 
     /// <summary>Feeds a value to an action on every tick until <see cref="StopInjecting"/>.</summary>
-    public void StartInjecting(EnhancedInputAction action, Vector3 value) => StartInjecting(action, new Vector4(value.X, value.Y, value.Z, 0f));
+    public void StartInjecting(EnhancedInputAction action, Vector3 value) => StartInjecting(action, Lanes.Of(value));
 
     /// <summary>Feeds a rotation to an action on every tick until <see cref="StopInjecting"/>.</summary>
-    public void StartInjecting(EnhancedInputAction action, Quaternion value) => StartInjecting(action, ActionValue.FromQuaternion(value));
+    public void StartInjecting(EnhancedInputAction action, Quaternion value) => StartInjecting(action, Lanes.Of(value));
 
     /// <summary>
     /// Feeds a value to an action on every tick until <see cref="StopInjecting"/> (numbers as in
@@ -81,7 +81,8 @@ internal partial class InputPlayer
         injection.Continuous = true;
         injection.ContinuousValue = value;
         injection.ContinuousSequence = ++_injectionSequence;
-        injection.AddPeak(value);
+        // Like a handle's press: seen once by the coming tick, or during a tick by the next one.
+        AddHandlePress(injection, value);
     }
 
     /// <summary>
@@ -320,6 +321,12 @@ internal partial class InputPlayer
         return new InputSample(s.Value, s.IsTracked, s.IsTracked || s.Value.IsNonZero, s.LastChangeTime);
     }
 
+    /// <summary>
+    /// Counts changes to the states this player holds or their order (<see cref="GetAllStates"/>): a state made, retired
+    /// or brought back. A loop's frame records its publication's actions again only when it moved.
+    /// </summary>
+    internal int StateSetVersion { get; private set; }
+
     /// <summary>Every action state this player holds.</summary>
     public IEnumerable<ActionState> GetAllStates()
     {
@@ -370,6 +377,7 @@ internal partial class InputPlayer
         if (_dormantStates.TryGetValue(action, out state)) _dormantStates.Remove(action);
         else state = new ActionState(action);
         _states.Add(action, state);
+        StateSetVersion++;
         if (_programs.TryGetValue(action, out var program))
         {
             program.State = state;

@@ -57,7 +57,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
     [Export] public string MirrorToInputMap { get; set; } = string.Empty;
 
     /// <summary>
-    /// Input buffering (<see cref="InputPlayer.ConsumeTriggered"/>): keep a buffered press when the action is
+    /// Input buffering (<see cref="InputPlayer.TryConsumeBufferedTrigger"/>): keep a buffered press when the action is
     /// cut off (its context removed, the action disabled, focus lost…). Off by default: a cut-off forgets it.
     /// </summary>
     [Export] public bool KeepBufferedWhenCanceled { get; set; }
@@ -264,7 +264,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
             nameof(Ownership) => ValueFields.IsStructured(ValueKind) && ValueKind != ActionValueKind.Enum,
             _ => true,
         };
-        if (!visible) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.ShowIf(property, visible);
 
         // An empty list is not saved. Their getters share the lists with the scheduler, which hides the empty-list
         // default from Godot's generator: without this every saved action gained "Modifiers = []" and "Triggers = []".

@@ -40,16 +40,16 @@ public sealed class FinishPartialsTests
             host.PublishFrames(InputLoop.Physics);
             host.PublishFrames(InputLoop.Process);
             Press(host, user, jump);   // a second activation, not published yet
-            user.Physics.WasTriggeredWithin(jump, 1.0).Should().BeTrue();
+            user.Physics.HasBufferedTrigger(jump, 1.0).Should().BeTrue();
 
-            user.Physics.ConsumeTriggered(jump, 1.0).Should().BeTrue("the published activation");
-            user.Physics.ConsumeTriggered(jump, 1.0).Should().BeFalse("once");
-            user.Process.WasTriggeredWithin(jump, 1.0).Should().BeFalse("consumption is the user's: the other loop's frame published the same one");
-            user.WasTriggeredWithin(jump, 1.0).Should().BeTrue("the newer activation, unpublished, is still there");
+            user.Physics.TryConsumeBufferedTrigger(jump, 1.0).Should().BeTrue("the published activation");
+            user.Physics.TryConsumeBufferedTrigger(jump, 1.0).Should().BeFalse("once");
+            user.Process.HasBufferedTrigger(jump, 1.0).Should().BeFalse("consumption is the user's: the other loop's frame published the same one");
+            user.HasBufferedTrigger(jump, 1.0).Should().BeTrue("the newer activation, unpublished, is still there");
 
             host.PublishFrames(InputLoop.Physics);
-            user.Physics.ConsumeTriggered(jump, 1.0).Should().BeTrue("the next publication shows it");
-            user.ConsumeTriggered(jump, 1.0).Should().BeFalse("and it is used up for the user too");
+            user.Physics.TryConsumeBufferedTrigger(jump, 1.0).Should().BeTrue("the next publication shows it");
+            user.TryConsumeBufferedTrigger(jump, 1.0).Should().BeFalse("and it is used up for the user too");
         }
         finally { host.Free(); }
     }
@@ -63,8 +63,8 @@ public sealed class FinishPartialsTests
             Press(host, user, jump);
             host.PublishFrames(InputLoop.Physics);
             Press(host, user, jump);
-            user.ConsumeTriggered(jump, 1.0).Should().BeTrue();
-            user.Physics.WasTriggeredWithin(jump, 1.0).Should().BeFalse("a newer activation was used: the older one counts as used too");
+            user.TryConsumeBufferedTrigger(jump, 1.0).Should().BeTrue();
+            user.Physics.HasBufferedTrigger(jump, 1.0).Should().BeFalse("a newer activation was used: the older one counts as used too");
         }
         finally { host.Free(); }
     }
@@ -78,23 +78,23 @@ public sealed class FinishPartialsTests
             Press(host, user, jump);
             for (int i = 0; i < 10; i++) host.Tick(Rig.Dt);
             host.PublishFrames(InputLoop.Physics);
-            user.Physics.WasTriggeredWithin(jump, 0.05).Should().BeFalse("about 0.18 s before the publication");
-            user.Physics.WasTriggeredWithin(jump, 0.5).Should().BeTrue();
-            user.Physics.Call("was_triggered_within", jump, 0.5).AsBool().Should().BeTrue();
-            user.Physics.Call("consume_triggered", jump, 0.5).AsBool().Should().BeTrue();
+            user.Physics.HasBufferedTrigger(jump, 0.05).Should().BeFalse("about 0.18 s before the publication");
+            user.Physics.HasBufferedTrigger(jump, 0.5).Should().BeTrue();
+            user.Physics.Call("has_buffered_trigger", jump, 0.5).AsBool().Should().BeTrue();
+            user.Physics.Call("try_consume_buffered_trigger", jump, 0.5).AsBool().Should().BeTrue();
 
             Press(host, user, jump);
             host.PublishFrames(InputLoop.Physics);
             for (int i = 0; i < 20; i++) host.Tick(Rig.Dt);   // input time moves on; no publication
-            user.WasTriggeredWithin(jump, 0.1).Should().BeFalse("live, the press is a third of a second old");
-            user.Physics.WasTriggeredWithin(jump, 0.1).Should().BeTrue("the frame measures from its publication, right after the press");
+            user.HasBufferedTrigger(jump, 0.1).Should().BeFalse("live, the press is a third of a second old");
+            user.Physics.HasBufferedTrigger(jump, 0.1).Should().BeTrue("the frame measures from its publication, right after the press");
 
             user.Inject(jump, true);
             host.Tick(Rig.Dt);
             host.PublishFrames(InputLoop.Physics);
-            user.Physics.ConsumeTriggered(jump).Should().BeTrue("triggered at the publication: no window needed");
+            user.Physics.TryConsumeBufferedTrigger(jump).Should().BeTrue("triggered at the publication: no window needed");
             user.Close();
-            user.Physics.ConsumeTriggered(jump, 1.0).Should().BeFalse("a closed user consumes nothing");
+            user.Physics.TryConsumeBufferedTrigger(jump, 1.0).Should().BeFalse("a closed user consumes nothing");
         }
         finally { host.Free(); }
     }
@@ -115,19 +115,19 @@ public sealed class FinishPartialsTests
             _ = user.Physics;
             Press(host, user, jump);
             host.PublishFrames(InputLoop.Physics);
-            user.Physics.WasTriggeredWithin(jump, 1.0).Should().BeTrue();
+            user.Physics.HasBufferedTrigger(jump, 1.0).Should().BeTrue();
 
-            user.RemoveContext(context).Should().BeTrue();
-            user.Physics.ConsumeTriggered(jump, 1.0).Should().BeFalse("removing the context cut the action off");
+            user.ForceRemoveContext(context).Should().BeTrue();
+            user.Physics.TryConsumeBufferedTrigger(jump, 1.0).Should().BeFalse("removing the context cut the action off");
             user.PushContext(context);
-            user.Physics.ConsumeTriggered(jump, 1.0).Should().BeFalse("bringing it back does not bring the press back");
+            user.Physics.TryConsumeBufferedTrigger(jump, 1.0).Should().BeFalse("bringing it back does not bring the press back");
 
             for (int i = 0; i < 40; i++) host.Tick(Rig.Dt);   // long enough for an unbound action's state to be put away
             host.PublishFrames(InputLoop.Physics);
-            user.Physics.ConsumeTriggered(jump, 1.0).Should().BeFalse();
+            user.Physics.TryConsumeBufferedTrigger(jump, 1.0).Should().BeFalse();
             Press(host, user, jump);
             host.PublishFrames(InputLoop.Physics);
-            user.Physics.ConsumeTriggered(jump, 1.0).Should().BeTrue("a new press after it counts");
+            user.Physics.TryConsumeBufferedTrigger(jump, 1.0).Should().BeTrue("a new press after it counts");
         }
         finally { host.Free(); }
     }
@@ -142,9 +142,9 @@ public sealed class FinishPartialsTests
             host.PublishFrames(InputLoop.Physics);
             host.PublishFrames(InputLoop.Process);
             user.ClearInput();
-            user.Physics.ConsumeTriggered(jump, 1.0).Should().BeFalse("a clear cuts the action off at once");
-            user.Process.WasTriggeredWithin(jump, 1.0).Should().BeFalse();
-            user.WasTriggeredWithin(jump, 1.0).Should().BeFalse();
+            user.Physics.TryConsumeBufferedTrigger(jump, 1.0).Should().BeFalse("a clear cuts the action off at once");
+            user.Process.HasBufferedTrigger(jump, 1.0).Should().BeFalse();
+            user.HasBufferedTrigger(jump, 1.0).Should().BeFalse();
         }
         finally { host.Free(); }
     }
@@ -167,9 +167,9 @@ public sealed class FinishPartialsTests
             host.PublishFrames(InputLoop.Process);
 
             user.Rebinding.Rebind("jump", InputSource.ForKey(Key.K));
-            user.Physics.ConsumeTriggered(jump, 1.0).Should().BeTrue("the press happened; a new key for later presses does not undo it");
-            user.Process.ConsumeTriggered(jump, 1.0).Should().BeFalse("once, for the user");
-            user.ConsumeTriggered(jump, 1.0).Should().BeFalse();
+            user.Physics.TryConsumeBufferedTrigger(jump, 1.0).Should().BeTrue("the press happened; a new key for later presses does not undo it");
+            user.Process.TryConsumeBufferedTrigger(jump, 1.0).Should().BeFalse("once, for the user");
+            user.TryConsumeBufferedTrigger(jump, 1.0).Should().BeFalse();
         }
         finally { host.Free(); }
     }
@@ -185,9 +185,9 @@ public sealed class FinishPartialsTests
             Press(host, user, jump);
             host.PublishFrames(InputLoop.Physics);
             user.Physics.GetState(jump).ActivationCount.Should().Be(3UL);
-            user.Physics.ConsumeTriggered(jump, 1.0).Should().BeTrue();
-            user.Physics.ConsumeTriggered(jump, 1.0).Should().BeFalse("the buffer holds the latest activation, not a queue");
-            user.WasTriggeredWithin(jump, 1.0).Should().BeFalse();
+            user.Physics.TryConsumeBufferedTrigger(jump, 1.0).Should().BeTrue();
+            user.Physics.TryConsumeBufferedTrigger(jump, 1.0).Should().BeFalse("the buffer holds the latest activation, not a queue");
+            user.HasBufferedTrigger(jump, 1.0).Should().BeFalse();
         }
         finally { host.Free(); }
     }
@@ -202,12 +202,12 @@ public sealed class FinishPartialsTests
             host.PublishFrames(InputLoop.Physics);
             var frame = user.Physics;
             user.Close();
-            frame.WasTriggeredWithin(jump, 1.0).Should().BeFalse();
-            frame.ConsumeTriggered(jump, 1.0).Should().BeFalse();
+            frame.HasBufferedTrigger(jump, 1.0).Should().BeFalse();
+            frame.TryConsumeBufferedTrigger(jump, 1.0).Should().BeFalse();
             frame.WasTriggered(jump).Should().BeFalse();
             host.Tick(Rig.Dt);
             host.PublishFrames(InputLoop.Physics);
-            frame.ConsumeTriggered(jump, 1.0).Should().BeFalse("nor after later publications");
+            frame.TryConsumeBufferedTrigger(jump, 1.0).Should().BeFalse("nor after later publications");
         }
         finally { host.Free(); }
     }
@@ -228,8 +228,8 @@ public sealed class FinishPartialsTests
 
         var frame = rig.Player.PhysicsFrame;   // made now: it starts with the release
         frame.GetState(jump).ActivationCount.Should().Be(1UL, "the view starts with the latest tick's facts");
-        frame.ConsumeTriggered(jump, 0.15).Should().BeFalse("the press is half a second old");
-        frame.WasTriggeredWithin(jump, 1.0).Should().BeTrue("within a long enough window it is still there");
+        frame.TryConsumeBufferedTrigger(jump, 0.15).Should().BeFalse("the press is half a second old");
+        frame.HasBufferedTrigger(jump, 1.0).Should().BeTrue("within a long enough window it is still there");
     }
     [Fact]
     public void LoadWarnings_AreASnapshot_AndABlankNameIsInvalid()
@@ -242,18 +242,18 @@ public sealed class FinishPartialsTests
             var profiles = host.CreateUser(InputRoute.Manual(), new InputUserOptions { ProfileId = "p" }).Profiles;
             var path = Path.Combine(folder, "partial.json");
             File.WriteAllText(path, "{\"format\": 1, \"overrides\": [{\"source\": {}}]}");
-            profiles.Load(path.Replace('\\', '/')).Should().BeTrue();
+            profiles.Load(path.Replace('\\', '/')).Should().Be(ProfileLoadStatus.Loaded);
             var kept = profiles.LastLoadWarnings;
             kept.Should().HaveCount(1);
             (kept is System.Collections.Generic.List<string>).Should().BeFalse("not the runtime's own list");
 
-            profiles.Load(Path.Combine(folder, "none.json").Replace('\\', '/')).Should().BeFalse();
+            profiles.Load(Path.Combine(folder, "none.json").Replace('\\', '/')).Should().NotBe(ProfileLoadStatus.Loaded);
             kept.Should().HaveCount(1, "a later load does not change what an earlier one reported");
             profiles.LastLoadWarnings.Should().BeEmpty();
 
-            profiles.Load(path.Replace('\\', '/')).Should().BeTrue();
+            profiles.Load(path.Replace('\\', '/')).Should().Be(ProfileLoadStatus.Loaded);
             profiles.LastLoadWarnings.Should().HaveCount(1);
-            profiles.LoadNamed("  ").Should().BeFalse();
+            profiles.LoadNamed("  ").Should().NotBe(ProfileLoadStatus.Loaded);
             profiles.LastLoadStatus.Should().Be(ProfileLoadStatus.InvalidName);
             profiles.LastLoadWarnings.Should().BeEmpty("a refused load does not keep the previous load's warnings");
             profiles.Call("get_last_load_status").AsInt32().Should().Be(6);
@@ -280,27 +280,27 @@ public sealed class FinishPartialsTests
 
             foreach (var name in new[] { "", "  ", null, "../gei-test-bob/main", "..\\gei-test-bob\\main", "a/b", "c:main" })
             {
-                alice.LoadNamed(name).Should().BeFalse(name ?? "null");
+                alice.LoadNamed(name).Should().NotBe(ProfileLoadStatus.Loaded, name ?? "null");
                 alice.LastLoadStatus.Should().Be(ProfileLoadStatus.InvalidName, name ?? "null");
-                alice.Delete(name).Should().BeFalse(name ?? "null");
+                alice.Delete(name).Should().NotBe(Error.Ok, name ?? "null");
                 alice.SaveAs(name).Should().Be(Error.InvalidParameter, name ?? "null");
             }
             alice.Current.Name.Should().Be("mine", "nothing was loaded, and a refused save does not rename");
             File.Exists(bobsFile).Should().BeTrue("another user's profile is out of reach");
 
-            alice.LoadNamed("..").Should().BeFalse();
+            alice.LoadNamed("..").Should().NotBe(ProfileLoadStatus.Loaded);
             alice.LastLoadStatus.Should().Be(ProfileLoadStatus.Missing, "\"..\" alone is a file name in the folder, not a step out of it");
-            alice.LoadNamed("main").Should().BeFalse("alice has no profile of that name");
+            alice.LoadNamed("main").Should().NotBe(ProfileLoadStatus.Loaded, "alice has no profile of that name");
             alice.LastLoadStatus.Should().Be(ProfileLoadStatus.Missing);
             alice.SaveAs("left-handed").Should().Be(Error.Ok);
             alice.Current.Name.Should().Be("left-handed", "a successful save takes the name");
-            alice.LoadNamed("left-handed").Should().BeTrue();
-            alice.Delete("left-handed").Should().BeTrue();
+            alice.LoadNamed("left-handed").Should().Be(ProfileLoadStatus.Loaded);
+            alice.Delete("left-handed").Should().Be(Error.Ok);
             alice.SaveAs("my.backup").Should().Be(Error.Ok, "a dot stays in the folder");
             alice.List().Should().Contain("my.backup");
-            alice.LoadNamed("my.backup").Should().BeTrue("every listed name loads");
-            alice.Delete("my.backup").Should().BeTrue();
-            bob.Delete("main").Should().BeTrue();
+            alice.LoadNamed("my.backup").Should().Be(ProfileLoadStatus.Loaded, "every listed name loads");
+            alice.Delete("my.backup").Should().Be(Error.Ok);
+            bob.Delete("main").Should().Be(Error.Ok);
         }
         finally
         {
@@ -395,17 +395,17 @@ public sealed class FinishPartialsTests
                 return path.Replace('\\', '/');
             }
 
-            profiles.Load(Path.Combine(folder, "nothing.json").Replace('\\', '/')).Should().BeFalse();
+            profiles.Load(Path.Combine(folder, "nothing.json").Replace('\\', '/')).Should().NotBe(ProfileLoadStatus.Loaded);
             profiles.LastLoadStatus.Should().Be(ProfileLoadStatus.Missing);
 
-            profiles.Load(Write("text.json", "hello")).Should().BeFalse();
+            profiles.Load(Write("text.json", "hello")).Should().NotBe(ProfileLoadStatus.Loaded);
             profiles.LastLoadStatus.Should().Be(ProfileLoadStatus.NotAProfile);
             profiles.LastLoadWarnings.Should().ContainSingle(w => w.StartsWith("not JSON"));
 
-            profiles.Load(Write("future.json", "{\"format\": 999}")).Should().BeFalse();
+            profiles.Load(Write("future.json", "{\"format\": 999}")).Should().NotBe(ProfileLoadStatus.Loaded);
             profiles.LastLoadStatus.Should().Be(ProfileLoadStatus.UnsupportedFormat);
 
-            profiles.Load(Write("partial.json", "{\"format\": 1, \"overrides\": [{\"source\": {}}]}")).Should().BeTrue();
+            profiles.Load(Write("partial.json", "{\"format\": 1, \"overrides\": [{\"source\": {}}]}")).Should().Be(ProfileLoadStatus.Loaded);
             profiles.LastLoadStatus.Should().Be(ProfileLoadStatus.Loaded);
             profiles.LastLoadWarnings.Should().ContainSingle(w => w.Contains("without an id"));
             profiles.Call("get_last_load_status").AsInt32().Should().Be((int)ProfileLoadStatus.Loaded);

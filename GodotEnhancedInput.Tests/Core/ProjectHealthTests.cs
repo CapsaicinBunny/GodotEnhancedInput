@@ -49,9 +49,9 @@ public class ProjectHealthTests
             using var rig = new Rig();
             rig.Player.LoadConfiguration(config);
             rig.Player.GetPresets().Should().Equal("left-handed");
-            rig.Player.ApplyPreset("left-handed").Should().BeTrue();
+            rig.Player.ApplyPreset("left-handed").Should().Be(ProfileLoadStatus.Loaded);
             rig.Player.GetSetting("look_sensitivity").Should().Be(2.5);
-            rig.Player.ApplyPreset("no such preset").Should().BeFalse();
+            rig.Player.ApplyPreset("no such preset").Should().NotBe(ProfileLoadStatus.Loaded);
         }
         finally { Directory.Delete(dir, true); }
     }

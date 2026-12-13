@@ -23,13 +23,14 @@ public partial class IntegrateModifier : InputModifier
     [Export(PropertyHint.Range, "0,10,0.01,or_greater")] public float ReturnRate { get; set; }
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 value, in ModifierContext context)
+    internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context)
     {
         var m = context.Memory;
+        value = ModifierMath.Finite(value);   // a broken sample adds nothing
         var step = context.Nature != ValueNature.Delta && PerSecond ? value * (float)context.Delta : value;
         var total = m.Previous + step;
         if (ReturnRate > 0f && step == Vector3.Zero) total = total.MoveToward(Vector3.Zero, ReturnRate * (float)context.Delta);
-        total = total.Clamp(Min, Max);
+        total = total.Clamp(Min.Min(Max), Min.Max(Max));   // Clamp throws when min > max
         m.Previous = total;
         m.HasPrevious = true;
         return total;

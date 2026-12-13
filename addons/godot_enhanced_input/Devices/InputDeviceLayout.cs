@@ -54,7 +54,7 @@ public sealed class InputControlDescriptor
     /// <summary>Whether it moves on its own (sticks at rest, sensors): capture should ignore small changes.</summary>
     public bool IsNoisy { get; }
 
-    /// <summary>A tracked quantity (pose, gaze) that can be absent (see <see cref="ActionState.IsTracked"/>).</summary>
+    /// <summary>A tracked quantity (pose, gaze) that can be absent (see <see cref="ActionSnapshot.IsTracked"/>).</summary>
     public bool IsTracked { get; }
 
     /// <summary>The unit, when not a plain fraction ("rad/s", "m", "px").</summary>

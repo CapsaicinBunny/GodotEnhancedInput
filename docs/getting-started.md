@@ -45,7 +45,7 @@ path in the `Input` box and press Enter.
 
 ## 3. Activate the context at startup
 
-Add an [InputUserNode](xref:GodotEnhancedInput.InputUserNode) to the scene. Use **Main Window** for keyboard, mouse and touch. Assign `gameplay.tres` under **Contexts**, or supply a configuration with Gameplay in **Startup Contexts**. To use gamepad bindings, see [device routing](users-routing.md).
+Add an [InputUserNode](xref:GodotEnhancedInput.InputUserNode) to the scene. Leave its **Route** on **Single Player**: keyboard, mouse and touch of the game window plus any connected gamepad. Assign `gameplay.tres` under **Contexts**, or supply a configuration with Gameplay in **Startup Contexts**. For several players or windows, see [device routing](users-routing.md).
 
 ## 4. Read input
 
@@ -84,7 +84,7 @@ extends Node
 
 func _physics_process(_delta: float) -> void:
     var user: InputUser = input.get_user()
-    var direction := user.physics.get_vector(move)
+    var direction := user.physics.get_vector2(move)
     var jump_triggered := user.physics.was_triggered(jump)  # honours Jump's triggers
     # Pass direction and jump_triggered to your character controller.
 ```

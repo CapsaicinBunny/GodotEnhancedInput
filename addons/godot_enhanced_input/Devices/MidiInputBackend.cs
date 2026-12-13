@@ -210,7 +210,7 @@ public sealed class MidiInputBackend : InputBackend
         string name = parts[0] switch
         {
             "note" when parts.Length >= 2 && int.TryParse(parts[1], out int note)
-                => (channel == 10 ? DrumName(note) : null) ?? NoteName(note) + (parts.Length > 2 && parts[2] == "pressure" ? " Pressure" : string.Empty),
+                => ((channel == 10 ? DrumName(note) : null) ?? NoteName(note)) + (parts.Length > 2 && parts[2] == "pressure" ? " Pressure" : string.Empty),
             "cc" when parts.Length >= 2 && int.TryParse(parts[1], out int number) => ControllerName(number) ?? $"CC {number}",
             "pitch_bend" => "Pitch Bend",
             "pressure" => "Pressure",

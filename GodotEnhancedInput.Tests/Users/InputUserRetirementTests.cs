@@ -5,7 +5,7 @@ namespace GodotEnhancedInput.Tests.Users;
 
 /// <summary>
 /// The runtime retires the state of an action no active context binds (it keeps it, weakly, while the action resource
-/// is held). What the user API reads must survive that: an activation's time for <c>WasTriggeredWithin</c>, snapshots
+/// is held). What the user API reads must survive that: an activation's time for <c>HasBufferedTrigger</c>, snapshots
 /// with their counts, frames, the explicit owner, the history a re-activated context finds, and a replay's result.
 /// </summary>
 [Collection("Godot")]
@@ -52,7 +52,7 @@ public sealed class InputUserRetirementTests
             Assert.True(double.IsFinite(snapshot.LastTriggeredTime));
             Assert.Contains(user.GetAllStates(), s => s.Action == jump && s.ActivationCount == 1);
             Assert.True(IsRetired(user, jump), "reading a retired state leaves it retired");
-            Assert.True(user.WasTriggeredWithin(jump, 10));
+            Assert.True(user.HasBufferedTrigger(jump, 10));
         }
         finally { host.Free(); }
     }
@@ -197,7 +197,7 @@ public sealed class InputUserRetirementTests
             Assert.True((GC.GetAllocatedBytesForCurrentThread() - before) / 1100 < 64, "a held action allocates nothing per tick");
 
             host.PublishFrames(InputLoop.Process);
-            Assert.True(user.WasTriggeredWithin(jump, 1));
+            Assert.True(user.HasBufferedTrigger(jump, 1));
             Assert.True(user.Process.WasTriggered(jump));
             Assert.Equal(FrameData.MaxPendingEvents, user.State.ProcessData.Find(jump).Log.Count);   // the latest only
         }

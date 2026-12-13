@@ -4,7 +4,7 @@ namespace GodotEnhancedInput.Tests.Users;
 
 /// <summary>
 /// Phase 3, slice 3: a user's contexts, subscriptions, scopes and input (api-proposal.md §2.3, §2.5). Holds are
-/// counted and a handle releases its own; RemoveContext and ClearContexts end an activation for every holder; a switch
+/// counted and a handle releases its own; ForceRemoveContext and ClearAllContexts end an activation for every holder; a switch
 /// is one change; scopes release what they own; closing the user releases everything it holds.
 /// </summary>
 [Collection("Godot")]
@@ -46,6 +46,40 @@ public sealed class InputUserContextTests
     }
 
     [Fact]
+    public void JoiningAnActivation_ReportsWhatItDidNotGet_AndSetContextPriorityChangesItForEveryHolder()
+    {
+        var host = Host();
+        try
+        {
+            var user = host.CreateUser(InputRoute.Manual());
+            var game = Make.Context("game");
+            game.DefaultPriority = 5;
+            var first = user.PushContext(game, priority: 10);
+            Assert.Equal(ContextConflict.None, first.Conflict);               // it started the activation
+            var same = user.PushContext(game, priority: 10);
+            Assert.Equal(ContextConflict.None, same.Conflict);
+            var unasked = user.PushContext(game);                              // no priority asked for: nothing to miss
+            Assert.Equal(ContextConflict.None, unasked.Conflict);
+            var higher = user.PushContext(game, priority: 100);
+            Assert.Equal(ContextConflict.Priority, higher.Conflict);
+            var ignoring = user.PushContext(game, priority: 3, new ContextOptions { IgnoreHeldSourcesUntilReleased = true });
+            Assert.Equal(ContextConflict.Priority | ContextConflict.Options, ignoring.Conflict);
+            Assert.Equal(10, user.GetContextPriority(game));                    // the shared activation is unchanged
+
+            int changes = 0;
+            user.ContextsChanged += () => changes++;
+            Assert.True(user.SetContextPriority(game, 100));
+            Assert.Equal(100, user.GetContextPriority(game));
+            Assert.Equal(1, changes);
+            Assert.True(user.SetContextPriority(game, 100));                   // no change, no event
+            Assert.Equal(1, changes);
+            Assert.True(first.IsActive && higher.IsActive);
+            Assert.False(user.SetContextPriority(Make.Context("menu"), 1));    // not active
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
     public void RemovingAContext_EndsItForEveryHolder_AndASwitchIsOneChange()
     {
         var host = Host();
@@ -59,10 +93,10 @@ public sealed class InputUserContextTests
             var menu = Make.Context("menu");
             var held = user.PushContext(game);
             var also = user.PushContext(game);
-            Assert.True(user.RemoveContext(game));
+            Assert.True(user.ForceRemoveContext(game));
             Assert.False(held.IsActive);
             Assert.False(also.IsActive);
-            Assert.False(user.RemoveContext(game));
+            Assert.False(user.ForceRemoveContext(game));
             Assert.Equal(2, changes);
 
             var hold = user.PushContext(game);
@@ -73,7 +107,7 @@ public sealed class InputUserContextTests
             Assert.True(switched.IsActive);
             Assert.Equal(new[] { menu }, user.Contexts);
 
-            var back = user.SwitchContext(menu, game);
+            var back = user.ForceSwitchContext(menu, game);
             Assert.False(switched.IsActive);                     // removed for every holder
             Assert.Equal(new[] { game }, user.Contexts);
 
@@ -82,7 +116,7 @@ public sealed class InputUserContextTests
             other.Close();
             Assert.False(theirs.IsActive, "a closed user's handles hold nothing");
             Assert.Throws<ArgumentException>(() => user.SwitchContext(theirs, menu));
-            user.ClearContexts();
+            user.ClearAllContexts();
             Assert.False(back.IsActive);
             Assert.Empty(user.Contexts);
         }
@@ -304,7 +338,7 @@ public sealed class InputUserContextTests
             user.LoadConfiguration(config);
             Assert.Equal(0, changes);
             Assert.Equal(new[] { game }, user.Contexts);
-            Assert.True(user.ConsumeTriggered(jump, 1.0), "the startup context was never removed: its buffered press stays");
+            Assert.True(user.TryConsumeBufferedTrigger(jump, 1.0), "the startup context was never removed: its buffered press stays");
 
             user.LoadConfiguration(config, activateStartupContexts: false);   // the configuration lets go of it
             Assert.Equal(1, changes);

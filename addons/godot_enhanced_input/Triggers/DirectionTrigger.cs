@@ -23,12 +23,7 @@ public partial class DirectionTrigger : InputTrigger
     [Export] public bool Once { get; set; }
 
     /// <summary>Whether a 2D vector lies in the sector (length is not checked).</summary>
-    public bool InSector(Vector2 value)
-    {
-        if (value == Vector2.Zero || Direction == Vector2.Zero) return false;
-        float angle = Mathf.Abs(Mathf.RadToDeg(Direction.AngleTo(value)));
-        return angle <= SectorDegrees * 0.5f + 1e-4f;
-    }
+    public bool InSector(Vector2 value) => DirectionSector.Contains(Direction, SectorDegrees, value);
 
     /// <inheritdoc/>
     protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)

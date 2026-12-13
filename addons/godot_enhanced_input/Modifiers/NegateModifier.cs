@@ -20,7 +20,7 @@ public partial class NegateModifier : InputModifier
     [Export] public bool W { get; set; } = true;
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 value, in ModifierContext context)
+    internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context)
         => new(X ? -value.X : value.X, Y ? -value.Y : value.Y, Z ? -value.Z : value.Z);
 
     /// <inheritdoc/>

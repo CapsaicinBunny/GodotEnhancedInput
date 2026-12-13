@@ -185,7 +185,7 @@ public static class InputCodeGenerator
         {
             var context = contexts[i];
             var (_, type) = contextNames[i];
-            var inner = new Names("Context", "Push", "Activate", "Deactivate", "Required", type);
+            var inner = new Names("Context", "Push", "Activate", "ForceDeactivate", "Required", type);
             var names = new List<(EnhancedInputAction Action, string Name)>();
             foreach (var action in contextActions[i]) names.Add((action, inner.Take(Identifier(action.Name))));
             var readers = new List<string>();
@@ -215,20 +215,20 @@ public static class InputCodeGenerator
             w.Line();
             w.Line("/// <summary>Holds the mapping context on a user until the hold is released (or the user closes).</summary>");
             w.Line("public ContextHandle Push(InputUser user, int? priority = null)");
-            w.Line("    => Push(user, priority, default);");
+            w.Line("    => Push(user, priority, null);");
             w.Line();
             w.Line("/// <summary>Holds the mapping context with explicit activation options.</summary>");
-            w.Line("public ContextHandle Push(InputUser user, int? priority, ContextOptions options)");
+            w.Line("public ContextHandle Push(InputUser user, int? priority, ContextOptions? options)");
             w.Line("    => Required(user).PushContext(Context, priority, options);");
             w.Line();
             w.Line("/// <summary>Holds the mapping context on a user for the user's whole life (or until it is deactivated).</summary>");
             w.Line("public void Activate(InputUser user, int? priority = null) => Push(user, priority);");
             w.Line();
             w.Line("/// <summary>Holds the mapping context for the user's lifetime with explicit activation options.</summary>");
-            w.Line("public void Activate(InputUser user, int? priority, ContextOptions options) => Push(user, priority, options);");
+            w.Line("public void Activate(InputUser user, int? priority, ContextOptions? options) => Push(user, priority, options);");
             w.Line();
-            w.Line("/// <summary>Removes the mapping context from a user, whatever holds it. False when it was not active.</summary>");
-            w.Line("public bool Deactivate(InputUser user) => Required(user).RemoveContext(Context);");
+            w.Line("/// <summary>Ends the mapping context's activation on a user for every holder, whoever pushed it (forceful). False when it was not active.</summary>");
+            w.Line("public bool ForceDeactivate(InputUser user) => Required(user).ForceRemoveContext(Context);");
             w.Close();
         }
         w.Close();
@@ -345,7 +345,7 @@ public static class InputCodeGenerator
         {
             w.Line();
             w.Line($"/// <summary>Holds the mapping context {Doc(contexts[i].Name)} (as the user's configuration has it) on the user until the hold is released.</summary>");
-            w.Line($"public ContextHandle {pushes[i]}(int? priority = null, ContextOptions options = default)");
+            w.Line($"public ContextHandle {pushes[i]}(int? priority = null, ContextOptions? options = null)");
             w.Line($"    => User.PushContext({findContextName}(User, {Literal(contexts[i].Id)}, _generated?.{contextNames[i].Property}.Context), priority, options);");
         }
         w.Close();

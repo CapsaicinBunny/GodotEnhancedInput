@@ -26,7 +26,7 @@ vstest.console) does not work with 2dog on .NET 10. Filter with xUnit's options 
 | `Players/` | joypad assignment and joining, devices, backends, XR, haptics, modes and settings, touch sources, gestures, on-screen controls, safe area, touch layouts |
 | `Prompts/` | prompt names, joypad styles, last used device, icon sets, the debug dump and overlay |
 | `Demo/` | the demo's saved resources and scene (pause menu, rebinding ids, joining) |
-| `Api/` | the public API as a checked-in listing (`PublicApi.txt`; rewrite with `GEI_WRITE_API=1` when a change is intended), and GDScript parity: a GDScript compiled at run time reads the same frames as the C# API, and the documented GDScript methods match the ones Godot exposes |
+| `Api/` | the public API as checked-in listings, one per compatibility tier (`PublicApi.Gameplay.txt`, `.Extension`, `.Tooling`, `.Unsupported`; see docs/api-tiers.md; rewrite with `GEI_WRITE_API=1` when a change is intended), and GDScript parity: a GDScript compiled at run time reads the same frames as the C# API, and the documented GDScript methods match the ones Godot exposes |
 | `Spikes/` | engine facts a design rests on, pinned so an upgrade that changes them fails first: how Godot keeps and releases a C# `RefCounted` handle that C# and GDScript share, counted per object (api-proposal §2.3, §8) |
 | `Harness/` | the trace harness (docs/architecture.md §7): trace format and builder, scenarios, the runner and step recorder, the comparer, golden traces (`Golden/`), seeded property traces with shrinking, and pinned regression traces (`Regressions/`) |
 
@@ -59,6 +59,13 @@ Before any test, the fixture loads every script of the plugin (each class GDScri
   captures from pre-cutover commit `afedfe5ab14a4281a6df68c611c65bc0b1c93231`. The default suite replays three
   migration cases covering structured poses, explicit binding ownership, device handoff and disconnection,
   timed triggers, sequences, layouts, and callback mutations. The opt-in comparison adds 24 fixed-seed traces.
+- **Current corpus.** The comparison reads [`phase7-329e567-v2.zip`](Harness/Baselines/phase7-329e567-v2.zip): the same
+  27 traces, with the three migration cases copied unchanged from v1 and the 24 seed logs re-recorded at `329e567` after an
+  approved behavior change. `AccelerationModifier` (Speed) now takes a held stick's own length as its speed, so the
+  `look` action's stick values no longer depend on frame time. Every difference from v1 is in `look`'s value, or a step
+  where that value no longer changes because its input didn't; with the old modifier, v1 still matches. v1 stays in the
+  folder as the historical pre-cutover baseline. After a later approved behavior change, add a new version the same way
+  and record here what changed.
 
   ```powershell
   dotnet run --project GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj -c Debug -- --explicit only --filter-method "*ComparePreCutoverCorpus"
@@ -66,7 +73,7 @@ Before any test, the fixture loads every script of the plugin (each class GDScri
 
   CI runs the complete comparison on every platform. The command uses the tracked archive. Set
   `GEI_DIFFERENTIAL_OUT` to compare against a separate directory, or
-  also set `GEI_DIFFERENTIAL_WRITE=1` to create a capture there. Preserve the archive as the historical baseline.
+  also set `GEI_DIFFERENTIAL_WRITE=1` to create a capture there. Preserve each archive as it was recorded.
 - **A failing trace** (a golden mismatch or a property failure) is saved with both logs to `GEI_TRACE_OUT` (default:
   `gei-traces` in the temporary folder); the failure message has the replay command
   (`$env:GEI_TRACE = "<dir>	race.json"`, then `-- --explicit only --filter-method "*TraceReplayTests.ReplayTraceFile"`).

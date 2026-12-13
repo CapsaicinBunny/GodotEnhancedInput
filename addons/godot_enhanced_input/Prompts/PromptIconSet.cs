@@ -18,14 +18,22 @@ public partial class PromptIconSet : Resource
     /// <summary>Another set to ask when this one has no icon (e.g. a shared keyboard set).</summary>
     [Export] public PromptIconSet Fallback { get; set; }
 
-    /// <summary>The icon for a key in a style, or null.</summary>
+    /// <summary>The icon for a key in a style, or null. A <see cref="Fallback"/> chain that loops back is followed once.</summary>
     public Texture2D GetIcon(string iconKey, JoypadStyle style = JoypadStyle.Generic)
     {
         if (string.IsNullOrEmpty(iconKey)) return null;
         var styled = $"{style.ToString().ToLowerInvariant()}/{iconKey}";
-        if (Icons.TryGetValue(styled, out var texture) && texture != null) return texture;
-        if (Icons.TryGetValue(iconKey, out texture) && texture != null) return texture;
-        return Fallback?.GetIcon(iconKey, style);
+        HashSet<PromptIconSet> visited = null;   // made only when there is a fallback to follow
+        for (var set = this; set != null; set = set.Fallback)
+        {
+            bool first = visited == null && ReferenceEquals(set, this);
+            if (first) visited = set.Fallback == null ? null : new() { this };
+            else if (!(visited ??= new() { this }).Add(set)) return null;   // a Fallback cycle: every set was asked once
+            if (set.Icons == null) continue;
+            if (set.Icons.TryGetValue(styled, out var texture) && texture != null) return texture;
+            if (set.Icons.TryGetValue(iconKey, out texture) && texture != null) return texture;
+        }
+        return null;
     }
 
     /// <summary>

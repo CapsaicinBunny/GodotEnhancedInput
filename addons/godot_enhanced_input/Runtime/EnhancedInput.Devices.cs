@@ -69,7 +69,11 @@ public partial class EnhancedInput
         _devices.Add(new InputDeviceInfo("keyboard_mouse", InputDeviceKind.KeyboardMouse, -1, "Keyboard and mouse") { Role = DeviceRole.KeyboardMouse });
         _devices.Add(new InputDeviceInfo("touch", InputDeviceKind.Touch, -1, "Touchscreen") { Role = DeviceRole.Touchscreen, IsDeviceConnected = DisplayServer.IsTouchscreenAvailable() });
         _devices.Add(new InputDeviceInfo("pen", InputDeviceKind.Pen, -1, "Pen") { Role = DeviceRole.Pen });
-        foreach (var index in Input.GetConnectedJoypads()) ConnectJoypadRecord(index, ReadJoypad(index, GuidOf(index), null, null), out _, out _);
+        foreach (var index in Input.GetConnectedJoypads())
+        {
+            _godotJoypads.Add(index);
+            ConnectJoypadRecord(index, ReadJoypad(index, GuidOf(index), null, null), out _, out _);
+        }
     }
 
     /// <summary>The device with an id, or null.</summary>

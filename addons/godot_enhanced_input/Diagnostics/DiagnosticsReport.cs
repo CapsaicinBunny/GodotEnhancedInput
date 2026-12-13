@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Godot;
 
@@ -159,19 +158,14 @@ public sealed class DiagnosticsReport
     /// <summary>An entry for a joypad Godot reports, read straight from <c>Input</c> (no system needed).</summary>
     public static DeviceReportEntry JoypadEntry(int device, bool includeSerials = false)
     {
-        var family = ControllerDetection.Detect(device);
-        var (vendor, product) = ControllerDetection.ReadIds(device);
+        var facts = JoypadFacts.Read(device);
+        var family = ControllerDetection.Detect(device, facts);
         var available = ControllerDetection.AvailableFeatures(device, family);
         string name = Input.GetJoyName(device);
-        string serial = string.Empty;
-        if (includeSerials)
-        {
-            using var info = Input.GetJoyInfo(device);
-            if (info.TryGetValue("serial_number", out var sn)) serial = sn.AsString();
-        }
+        string guid = Input.GetJoyGuid(device);
         return new DeviceReportEntry
         {
-            Id = $"joypad:{Input.GetJoyGuid(device)}",
+            Id = $"joypad:{guid}",
             Name = name,
             DisplayName = family is ControllerFamily.Unknown or ControllerFamily.Generic ? name : ControllerDetection.DisplayName(family),
             Kind = InputDeviceKind.Joypad,
@@ -179,10 +173,10 @@ public sealed class DiagnosticsReport
             Index = device,
             Family = family,
             Style = ControllerDetection.StyleOf(family),
-            VendorId = vendor,
-            ProductId = product,
-            Guid = Input.GetJoyGuid(device),
-            Serial = serial,
+            VendorId = facts.Vendor,
+            ProductId = facts.Product,
+            Guid = guid,
+            Serial = includeSerials ? facts.Serial : string.Empty,
             HardwareFeatures = ControllerDetection.HardwareFeatures(family),
             Features = available,
             CanVibrate = (available & ControllerFeatures.Rumble) != 0,
@@ -309,8 +303,6 @@ public sealed class DiagnosticsReport
         return text.ToString();
     }
 
-    private static JsonArray V(Vector4 v) => new(v.X, v.Y, v.Z, v.W);
-
     private static JsonArray Strings(List<string> values)
     {
         var array = new JsonArray();
@@ -384,7 +376,7 @@ public sealed class DiagnosticsReport
                 {
                     ["control"] = s.Name, ["analog"] = s.IsAnalog, ["samples"] = s.Samples,
                     ["measured_sample_rate"] = Math.Round(s.SampleRate, 2), ["peak_rate"] = Math.Round(s.PeakRate, 2),
-                    ["min"] = V(s.Min), ["max"] = V(s.Max), ["rest"] = V(s.RestMean), ["noise"] = V(s.RestNoise),
+                    ["min"] = JsonIO.ToArray(s.Min), ["max"] = JsonIO.ToArray(s.Max), ["rest"] = JsonIO.ToArray(s.RestMean), ["noise"] = JsonIO.ToArray(s.RestNoise),
                     ["drift"] = s.Drift, ["jitter"] = s.Jitter,
                 });
             var findings = new JsonArray();
@@ -400,25 +392,20 @@ public sealed class DiagnosticsReport
                 foreach (var a in c.Axes) axes.Add(a);
                 calibrations.Add(new JsonObject
                 {
-                    ["target"] = c.Target.ToString(), ["device"] = c.Device, ["axes"] = axes, ["rest"] = V(c.Rest), ["noise"] = V(c.Noise),
-                    ["min"] = V(c.Min), ["max"] = V(c.Max), ["coverage"] = c.Coverage, ["drift"] = c.Drift,
+                    ["target"] = c.Target.ToString(), ["device"] = c.Device, ["axes"] = axes, ["rest"] = JsonIO.ToArray(c.Rest), ["noise"] = JsonIO.ToArray(c.Noise),
+                    ["min"] = JsonIO.ToArray(c.Min), ["max"] = JsonIO.ToArray(c.Max), ["coverage"] = c.Coverage, ["drift"] = c.Drift,
                     ["suggested_deadzone"] = c.SuggestedDeadzone, ["inverted"] = c.Inverted,
                 });
             }
             root["calibrations"] = calibrations;
         }
-        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+        return root.ToJsonString(JsonIO.Indented);
     }
 
     /// <summary>Saves the report: JSON when the path ends in ".json", text otherwise.</summary>
     public Error Save(string path)
     {
-        var folder = path.GetBaseDir();
-        if (!string.IsNullOrEmpty(folder)) DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(folder));
-        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
-        if (file == null) return FileAccess.GetOpenError();
-        file.StoreString(path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? ToJson() : ToText());
-        return Error.Ok;
+        return TextFiles.Write(path, path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? ToJson() : ToText());
     }
 
     /// <inheritdoc/>

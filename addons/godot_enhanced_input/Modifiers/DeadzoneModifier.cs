@@ -103,21 +103,9 @@ public partial class DeadzoneModifier : InputModifier
         => Mathf.Clamp((memory?.Previous4.Z ?? 0f) * Margin, MinDeadzone, Mathf.Max(MinDeadzone, MaxDeadzone));
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 value, in ModifierContext context)
-    {
-        if (_adaptive) return ApplyAdaptive(value, context);
-        float lower = LowerOf(context);
-        if (Shape == DeadzoneShape.Axial)
-            return new Vector3(Remap(value.X, lower), Remap(value.Y, lower), Remap(value.Z, lower));
-        float length = value.Length();
-        if (length <= 0f) return Vector3.Zero;
-        return value / length * Remap(length, lower);
-    }
-
-    /// <inheritdoc/>
     public override Vector4 Apply(Vector4 value, in ModifierContext context)
     {
-        if (_adaptive) return base.Apply(value, context);   // a stick: X and Y, the rest passes through
+        if (_adaptive) return base.Apply(value, context);   // a stick: X and Y (ApplyXyz), the rest passes through
         float lower = LowerOf(context);
         if (context.Kind == ActionValueKind.Quaternion)
         {
@@ -127,6 +115,12 @@ public partial class DeadzoneModifier : InputModifier
             float remapped = Remap(angle, lower);
             return remapped == 0f ? Vector4.Zero : ActionValue.ScaleRotation(value, remapped / angle);
         }
+        return ApplyFixed(value, lower);
+    }
+
+    // The fixed (not adaptive) deadzone, axial or radial, on all four components (W stays zero for fewer).
+    private Vector4 ApplyFixed(Vector4 value, float lower)
+    {
         if (Shape == DeadzoneShape.Axial)
             return new Vector4(Remap(value.X, lower), Remap(value.Y, lower), Remap(value.Z, lower), Remap(value.W, lower));
         float length = value.Length();
@@ -147,8 +141,10 @@ public partial class DeadzoneModifier : InputModifier
         return Mathf.Sign(v) * scaled;
     }
 
-    private Vector3 ApplyAdaptive(Vector3 value, in ModifierContext context)
+    // The adaptive deadzone, reached only through base.Apply: Apply handles the fixed one itself.
+    internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context)
     {
+        value = ModifierMath.Finite(value);   // a broken reading is no reading: it never moves the learned centre
         var m = context.Memory;   // Previous4: (centre x, centre y, jitter, rest time) · Previous: last reading
         var v = new Vector2(value.X, value.Y);
         var center = new Vector2(m.Previous4.X, m.Previous4.Y);
@@ -205,6 +201,6 @@ public partial class DeadzoneModifier : InputModifier
                 or nameof(RestSeconds) or nameof(StillThreshold) or nameof(MaxCenterOffset) or nameof(FreezeLearning) => _adaptive,
             _ => true,
         };
-        if (!shown) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.ShowIf(property, shown);
     }
 }

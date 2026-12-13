@@ -61,7 +61,7 @@ public class ReviewSixTests
         rig.Press(Key.B).Tick().Release(Key.B).Tick();
         otherFired.Should().Be(1, "an input nobody consumes still reaches the macro");
 
-        rig.Player.RemoveContext(menu);
+        rig.Player.ForceRemoveContext(menu);
         rig.Tick();
         Perform(rig, kind, down: true);
         fired.Should().Be(1, "with the menu gone the step reads its input again");

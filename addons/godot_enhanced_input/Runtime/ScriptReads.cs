@@ -39,16 +39,23 @@ internal static class ScriptReads
     }
 
     /// <summary>Whether there is a usable value of the action's own kind (TryRead's answer).</summary>
-    public static bool Has(EnhancedInputAction action, in ActionFacts facts)
+    public static bool Has(EnhancedInputAction action, in ActionFacts facts) => Status(action, facts) == ReadStatus.Value;
+
+    /// <summary>
+    /// Why there is or is not a usable value of the action's own kind (TryRead's status for the type the action reads
+    /// as): <see cref="ReadStatus.NoState"/> for no action (unknown to the caller) or no state.
+    /// </summary>
+    public static ReadStatus Status(EnhancedInputAction action, in ActionFacts facts)
     {
-        if (action == null || !facts.Exists) return false;
+        if (action == null || !facts.Exists) return ReadStatus.NoState;
         var value = facts.Value;
         return action.ValueKind switch
         {
-            ActionValueKind.Enum => value.IsPresent,
+            ActionValueKind.Enum => value.IsPresent ? ReadStatus.Value : ReadStatus.Absent,
             ActionValueKind.Pose3D or ActionValueKind.Pose2D or ActionValueKind.Ray3D or ActionValueKind.TouchContact
-                or ActionValueKind.PenSample or ActionValueKind.Skeleton or ActionValueKind.Custom => value.IsPresent && value.IsValid,
-            _ => true,
+                or ActionValueKind.PenSample or ActionValueKind.Skeleton or ActionValueKind.Custom
+                => !value.IsPresent ? ReadStatus.Absent : value.IsValid ? ReadStatus.Value : ReadStatus.Invalid,
+            _ => ReadStatus.Value,
         };
     }
 
@@ -72,15 +79,37 @@ internal static class ScriptReads
         numbers = Vector4.Zero;
         switch (value.VariantType)
         {
-            case Variant.Type.Bool: numbers = new Vector4(value.AsBool() ? 1f : 0f, 0f, 0f, 0f); return true;
+            case Variant.Type.Bool: numbers = Lanes.Of(value.AsBool()); return true;
             case Variant.Type.Int:
-            case Variant.Type.Float: numbers = new Vector4((float)value.AsDouble(), 0f, 0f, 0f); return true;
-            case Variant.Type.Vector2: var v2 = value.AsVector2(); numbers = new Vector4(v2.X, v2.Y, 0f, 0f); return true;
-            case Variant.Type.Vector3: var v3 = value.AsVector3(); numbers = new Vector4(v3.X, v3.Y, v3.Z, 0f); return true;
+            case Variant.Type.Float: numbers = Lanes.Of((float)value.AsDouble()); return true;
+            case Variant.Type.Vector2: numbers = Lanes.Of(value.AsVector2()); return true;
+            case Variant.Type.Vector3: numbers = Lanes.Of(value.AsVector3()); return true;
             case Variant.Type.Vector4: numbers = value.AsVector4(); return true;
             case Variant.Type.Quaternion: rotation = value.AsQuaternion(); return true;
             default: return false;
         }
+    }
+
+    /// <summary>A virtual control's value (<see cref="Numbers"/>); false, with an error, for anything else.</summary>
+    public static bool ControlNumbers(Variant value, string method, out Quaternion? rotation, out Vector4 numbers)
+    {
+        if (Numbers(value, out rotation, out numbers)) return true;
+        GD.PushError($"[GodotEnhancedInput] {method}: expected a number, a Vector2, Vector3, Vector4 or a Quaternion; got {value.VariantType}.");
+        return false;
+    }
+
+    /// <summary>
+    /// An end reason from GDScript: its int, or its name in any case (a number written as a string is no name). Null,
+    /// with an error, for anything else.
+    /// </summary>
+    public static InputEndReason? EndReason(Variant value, string method)
+    {
+        if (value.VariantType == Variant.Type.Int && (InputEndReason)value.AsInt32() is var numbered && Enum.IsDefined(numbered)) return numbered;
+        if (value.VariantType is Variant.Type.String or Variant.Type.StringName)
+            foreach (var defined in Enum.GetValues<InputEndReason>())
+                if (string.Equals(defined.ToString(), value.AsString(), StringComparison.OrdinalIgnoreCase)) return defined;
+        GD.PushError($"[GodotEnhancedInput] {method}: no end reason \"{value}\".");
+        return null;
     }
 
     /// <summary>Event flags from GDScript: an int of <see cref="ActionEvents"/>, or a name ("triggered") or an array of names.</summary>

@@ -129,6 +129,72 @@ public sealed class InputUserAdapterTests(EngineFixture fixture)
     }
 
     [Fact]
+    public void AUserNode_IsSinglePlayer_ByDefault_WindowAndAnyPad()
+    {
+        var instance = EnhancedInput.Instance;
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        var node = new InputUserNode();
+        var windowOnly = new InputUserNode { Route = InputUserNodeRoute.MainWindow, Shared = true };
+        try
+        {
+            Assert.Equal(InputUserNodeRoute.SinglePlayer, node.Route);
+            Assert.Equal(4, (int)InputUserNodeRoute.SinglePlayer);   // stored in scenes by number: the old values keep theirs
+            Assert.Equal(0, (int)InputUserNodeRoute.MainWindow);
+            Restore(host);
+            host.NotifyJoypadConnection(0, true, "guid-0", "serial-0", "Pad 0");
+            fixture.Tree.Root.AddChild(node);
+            var user = node.User;
+            Assert.Same(node.GetWindow(), user.Route.Window);
+            Assert.Equal(DeviceFilter.AnyJoypad, user.Route.Filter);
+            Assert.Equal(new[] { user }, host.GetDeviceUsers(host.GetJoypadDevice(0)));
+
+            fixture.Tree.Root.AddChild(windowOnly);   // a window route has no pads, and here shares nothing: a conflict
+            Assert.Null(windowOnly.User);
+        }
+        finally
+        {
+            foreach (var n in new[] { node, windowOnly }) { Remove(n); n.Free(); }
+            host.Free();
+            Restore(instance);
+        }
+    }
+
+    [Fact]
+    public void ASinglePlayerNode_YieldsItsPads_ToUnclaimedJoypadsAndAnyJoypadNodes()
+    {
+        var instance = EnhancedInput.Instance;
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        var single = new InputUserNode();
+        var player = new InputUserNode { Route = InputUserNodeRoute.Devices, Devices = DeviceFilter.UnclaimedJoypads };
+        var anyPad = new InputUserNode { Route = InputUserNodeRoute.Devices, Devices = DeviceFilter.AnyJoypad };
+        try
+        {
+            Restore(host);
+            host.NotifyJoypadConnection(0, true, "guid-0", "serial-0", "Pad 0");
+            var pad = host.GetJoypadDevice(0);
+            fixture.Tree.Root.AddChild(single);
+            fixture.Tree.Root.AddChild(player);   // the documented local multiplayer node next to a default one
+            Assert.NotNull(player.User);
+            Assert.Equal(new[] { player.User }, host.GetDeviceUsers(pad));
+            Assert.Contains("yields", single.User.Route.ToString());
+
+            fixture.Tree.Root.AddChild(anyPad);   // no conflict with the Single Player pads either
+            Assert.NotNull(anyPad.User);
+            Assert.Equal(new[] { anyPad.User }, host.GetDeviceUsers(pad));
+
+            Remove(anyPad);
+            Remove(player);
+            Assert.Equal(new[] { single.User }, host.GetDeviceUsers(pad));   // with no other route for it, the pad is the single player's
+        }
+        finally
+        {
+            foreach (var n in new[] { single, player, anyPad }) { Remove(n); n.Free(); }
+            host.Free();
+            Restore(instance);
+        }
+    }
+
+    [Fact]
     public void AUserNode_UsesTheMainHost_WithItsRoute()
     {
         var instance = EnhancedInput.Instance;
@@ -294,6 +360,30 @@ public sealed class InputUserAdapterTests(EngineFixture fixture)
             Assert.Null(node.TargetUser);
         }
         finally { Remove(node); node.Free(); }
+    }
+
+    private static ContextHandle HeldBy(EnhancedInputContextNode node)
+        => (ContextHandle)typeof(EnhancedInputContextNode).GetField("_handle", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(node);
+
+    [Fact]
+    public void AContextNode_LeftAtItsDefaults_AsksForNothing_AndJoinsAnActivationWithoutAConflict()
+    {
+        var menu = Make.Context("menu");
+        menu.DefaultPriority = 2;
+        using var rig = new UserRig();
+        rig.User.PushContext(menu, 9, new ContextOptions { IgnoreHeldSourcesUntilReleased = true });
+        var plain = new EnhancedInputContextNode { Context = menu, User = rig.User };
+        var asking = new EnhancedInputContextNode { Context = menu, User = rig.User, UseContextPriority = false, Priority = 4, IgnoreHeldSourcesUntilReleased = true };
+        fixture.Tree.Root.AddChild(plain);
+        fixture.Tree.Root.AddChild(asking);
+        try
+        {
+            Assert.True(plain.IsHolding);
+            Assert.Equal(ContextConflict.None, HeldBy(plain).Conflict);   // neither the context's priority nor options were asked for
+            Assert.Equal(ContextConflict.Priority, HeldBy(asking).Conflict);   // an explicit priority, not the activation's 9
+            Assert.Equal(9, rig.User.GetContextPriority(menu));
+        }
+        finally { Remove(plain); Remove(asking); plain.Free(); asking.Free(); }
     }
 
     // A scene: a context node before the InputUserNode it points to. It finds the node's user once the scene is ready,

@@ -10,28 +10,28 @@ namespace GodotEnhancedInput;
 public sealed class StructuredReadMemory
 {
     /// <summary>The device index or finger the reading follows (−1: none yet).</summary>
-    public int Locked = -1;
+    internal int Locked = -1;
 
     /// <summary>The finger read last time (contacts), and whether it was down then.</summary>
-    public int LastFinger = -1;
+    internal int LastFinger = -1;
 
     /// <summary>Whether <see cref="LastFinger"/> was down at the previous reading.</summary>
-    public bool WasDown;
+    internal bool WasDown;
 
     /// <summary>The final sample of the contact followed last (Ended or Canceled), and the frame it was given in.</summary>
-    public ActionValue Terminal;
+    internal ActionValue Terminal;
 
     /// <summary>The frame <see cref="Terminal"/> was given in (it is given again for the rest of that frame).</summary>
-    public ulong TerminalFrame;
+    internal ulong TerminalFrame;
 
     /// <summary>The frame the followed contact began in (it reads as Began for the rest of that frame).</summary>
-    public ulong BeganFrame;
+    internal ulong BeganFrame;
 
     /// <summary>
     /// Why the last pose or ray reading was not coherent ("parts on different devices", "parts from different
     /// samples"), or null. Shown by the profiler.
     /// </summary>
-    public string Incoherence;
+    public string Incoherence { get; internal set; }
 
     // ContactSelection.Latest: a newer finger is taking over the followed one, which first gets its final sample.
     internal bool HandOver;

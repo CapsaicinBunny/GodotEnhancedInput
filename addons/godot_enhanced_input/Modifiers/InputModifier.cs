@@ -8,38 +8,43 @@ namespace GodotEnhancedInput;
 /// so anything that changes over time belongs here, never in the resource.
 /// </summary>
 /// <remarks>
+/// The extension contract: a modifier of your own keeps its state in one class of its own, read with
+/// <see cref="GetCustom{T}"/> (or <see cref="TryGetCustom{T}"/>). The scratch storage the built-in modifiers use is
+/// internal: it can change between versions without breaking a custom modifier.
+/// <para>
 /// The memory is reset (<see cref="Reset"/>: everything forgotten, <see cref="Custom"/> dropped) when its binding's
 /// input is cut off rather than released (a device lost, for one), while the binding is hidden (a blocking context, a
 /// pause, a disabled mapping) and, for an action's own modifiers, when the action is cut off with no input left or all
 /// its bindings are hidden. A binding whose source or stages change gets a new memory. A modifier never needs to clear
 /// it itself on those occasions; it starts again from a fresh memory. An ordinary release does not reset it:
 /// smoothing, for one, follows the value back to zero.
+/// </para>
 /// </remarks>
 public sealed class ModifierMemory
 {
     /// <summary>The value this modifier produced last tick.</summary>
-    public Vector3 Previous;
+    internal Vector3 Previous;
 
     /// <summary>Whether <see cref="Previous"/> has been set.</summary>
-    public bool HasPrevious;
+    internal bool HasPrevious;
 
     /// <summary>The four-component value produced last tick (modifiers that work on all four components).</summary>
-    public Vector4 Previous4;
+    internal Vector4 Previous4;
 
     /// <summary>A ring of recent samples (allocated by the modifier when needed).</summary>
-    public Vector3[] Samples;
+    internal Vector3[] Samples;
 
     /// <summary>A ring of recent four-component samples (allocated by the modifier when needed).</summary>
-    public Vector4[] Samples4;
+    internal Vector4[] Samples4;
 
     /// <summary>How many samples are stored.</summary>
-    public int SampleCount;
+    internal int SampleCount;
 
     /// <summary>Where the next sample goes.</summary>
-    public int SampleIndex;
+    internal int SampleIndex;
 
-    /// <summary>Free slot for custom modifiers (see <see cref="GetCustom{T}"/> for a typed way to use it).</summary>
-    public object Custom;
+    /// <summary>The custom state (<see cref="GetCustom{T}"/>).</summary>
+    internal object Custom;
 
     /// <summary>
     /// This memory's custom state as a <typeparamref name="T"/>, created the first time (and again after a
@@ -49,20 +54,10 @@ public sealed class ModifierMemory
     /// A <see cref="Custom"/> of another type is replaced: one modifier owns its memory. A dropped or replaced state is
     /// not disposed; hold nothing in it that needs releasing.
     /// </remarks>
-    public T GetCustom<T>() where T : class, new()
-    {
-        if (Custom is T state) return state;
-        state = new T();
-        Custom = state;
-        return state;
-    }
+    public T GetCustom<T>() where T : class, new() => CustomSlot.Get<T>(ref Custom);
 
     /// <summary>This memory's custom state if it is a <typeparamref name="T"/> (false before the first <see cref="GetCustom{T}"/> and after a reset).</summary>
-    public bool TryGetCustom<T>(out T state) where T : class
-    {
-        state = Custom as T;
-        return state != null;
-    }
+    public bool TryGetCustom<T>(out T state) where T : class => CustomSlot.TryGet(Custom, out state);
 
     /// <summary>
     /// A copy: its arrays are copied too. <see cref="Custom"/> is cloned when it implements <see cref="ICloneable"/>,
@@ -259,13 +254,8 @@ public abstract partial class InputModifier : Resource
         if (!ValueFields.IsStructured(kind)) return kind;
         field = ValueFields.Resolve(kind, field);
         if (TreatsAsRotation(field)) return ActionValueKind.Quaternion;
-        return ValueFields.Slot(kind, field).Count switch
-        {
-            1 => ActionValueKind.Axis1D,
-            2 => ActionValueKind.Axis2D,
-            4 => ActionValueKind.Axis4D,
-            _ => ActionValueKind.Axis3D,
-        };
+        int count = ValueFields.Slot(kind, field).Count;
+        return count == 0 ? ActionValueKind.Axis3D : ValueKinds.AxisKind(count);   // a field the kind lacks: three axes
     }
 
     /// <summary>
@@ -287,17 +277,14 @@ public abstract partial class InputModifier : Resource
             property["usage"] = (int)PropertyUsageFlags.NoEditor;
     }
 
-    /// <summary>
-    /// The three-component shorthand: returns the changed X, Y and Z, and W (of a 4D value or a quaternion) passes
-    /// through unchanged. Kept for modifiers that only ever see vectors up to 3D; a new modifier should override
-    /// <see cref="Apply(Vector4, in ModifierContext)"/> instead.
-    /// </summary>
-    public virtual Vector3 Apply(Vector3 value, in ModifierContext context) => value;
+    // The built-in modifiers' three-component form: X, Y and Z changed, W (of a 4D value or a quaternion) passed through.
+    // Internal: the one extension signature is Apply(Vector4, in ModifierContext).
+    internal virtual Vector3 ApplyXyz(Vector3 value, in ModifierContext context) => value;
 
     /// <summary>
     /// What the modifier does: returns the changed value for all four components. This is the one the pipeline calls
-    /// (through <see cref="Run(Vector4, in ModifierContext)"/>) and the one a new modifier overrides. The default applies
-    /// <see cref="Apply(Vector3, in ModifierContext)"/> to X, Y and Z and keeps W.
+    /// (through <see cref="Run(Vector4, in ModifierContext)"/>) and the only one a modifier of your own overrides (a
+    /// value of fewer components has the rest zero; return them unchanged). The default returns the value unchanged.
     /// </summary>
     /// <remarks>
     /// A new modifier needs only this one. Apply is never called for a disabled modifier. On a numeric action it is
@@ -309,7 +296,7 @@ public abstract partial class InputModifier : Resource
     /// </remarks>
     public virtual Vector4 Apply(Vector4 value, in ModifierContext context)
     {
-        var xyz = Apply(new Vector3(value.X, value.Y, value.Z), context);
+        var xyz = ApplyXyz(new Vector3(value.X, value.Y, value.Z), context);
         return new Vector4(xyz.X, xyz.Y, xyz.Z, value.W);
     }
 
@@ -326,4 +313,22 @@ public abstract partial class InputModifier : Resource
         var result = Apply(new Vector4(value.X, value.Y, value.Z, 0f), context);
         return new Vector3(result.X, result.Y, result.Z);
     }
+}
+
+/// <summary>Number helpers shared by the built-in modifiers.</summary>
+internal static class ModifierMath
+{
+    /// <summary>
+    /// The value with every component that is not a finite number (NaN, an infinity) made zero: a modifier that keeps
+    /// memory takes a broken sample as no input, so one bad reading cannot stay in its memory for good.
+    /// </summary>
+    public static Vector4 Finite(Vector4 v)
+        => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z) && float.IsFinite(v.W) ? v
+            : new Vector4(F(v.X), F(v.Y), F(v.Z), F(v.W));
+
+    /// <inheritdoc cref="Finite(Vector4)"/>
+    public static Vector3 Finite(Vector3 v)
+        => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z) ? v : new Vector3(F(v.X), F(v.Y), F(v.Z));
+
+    private static float F(float x) => float.IsFinite(x) ? x : 0f;
 }

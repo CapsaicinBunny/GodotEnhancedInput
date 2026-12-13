@@ -128,6 +128,9 @@ public sealed partial class ActionSubscription : RefCounted
     /// <summary>GDScript: the action it listens to.</summary>
     public EnhancedInputAction get_action() => Action;
 
+    /// <summary>GDScript: the events it is called for (<see cref="Events"/>, the <see cref="ActionEvents"/> flags as an int).</summary>
+    public int get_events() => (int)Events;
+
     /// <summary>GDScript: the user it belongs to (null for a player's).</summary>
     public InputUser get_user() => User;
 

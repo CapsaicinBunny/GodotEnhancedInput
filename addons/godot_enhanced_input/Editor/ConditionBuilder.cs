@@ -132,11 +132,8 @@ internal static class ConditionBuilder
 
     private static VBoxContainer Indented(VBoxContainer into, int depth)
     {
-        var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_left", 14);
         var inner = new VBoxContainer();
-        margin.AddChild(inner);
-        into.AddChild(margin);
+        into.AddChild(DockUi.Indent(inner, 14));
         return inner;
     }
 
@@ -164,21 +161,19 @@ internal static class ConditionBuilder
         for (int i = 0; i < list.Count; i++)
         {
             int index = i;
-            Render(inner, list[i], value =>
+            Render(inner, list[i], value => Set(context, group, "Conditions", ArrayEdit.Edited(list, copy =>
             {
-                var copy = new Godot.Collections.Array<InputCondition>(list);
                 if (value == null) copy.RemoveAt(index);
                 else copy[index] = value;
-                Set(context, group, "Conditions", copy);
-            }, context, depth + 1);
+            })), context, depth + 1);
         }
         var add = new HBoxContainer();
         Button condition = null;
         condition = SmallButton("+ Condition…", "Add a condition to this group", () => Pick(context, condition, made =>
-            Set(context, group, "Conditions", new Godot.Collections.Array<InputCondition>(list) { made })));
+            Set(context, group, "Conditions", ArrayEdit.Added(list, made))));
         add.AddChild(condition);
         add.AddChild(SmallButton("+ Group", "Add a nested Any of group", () =>
-            Set(context, group, "Conditions", new Godot.Collections.Array<InputCondition>(list) { all ? new AnyOfCondition() : new AllOfCondition() })));
+            Set(context, group, "Conditions", ArrayEdit.Added<InputCondition>(list, all ? new AnyOfCondition() : new AllOfCondition()))));
         inner.AddChild(add);
     }
 
@@ -200,11 +195,7 @@ internal static class ConditionBuilder
         head.AddChild(SmallButton("Not", "Hold when this does not", () => replace(NotCondition.Of(condition))));
         head.AddChild(SmallButton("✕", "Remove", () => replace(null)));
         into.AddChild(head);
-        var form = PropertyForm.Build(condition, context);
-        var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_left", 14);
-        margin.AddChild(form);
-        into.AddChild(margin);
+        into.AddChild(DockUi.Indent(PropertyForm.Build(condition, context), 14));
         if (condition is RuleCondition { Error: { } error })
         {
             var warning = new Label { Text = error, AutowrapMode = TextServer.AutowrapMode.WordSmart };

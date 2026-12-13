@@ -86,13 +86,13 @@ public sealed partial class InputUser : RefCounted
     /// The devices the user owns now (its route claims them): the same list as <see cref="InputUserModes.GetOwnedDevices"/>,
     /// here because which devices a user has is about the user, not its input modes. Empty for a closed user.
     /// </summary>
-    public IReadOnlyList<InputDeviceInfo> GetOwnedDevices() => Modes.GetOwnedDevices();
+    public IReadOnlyList<InputDeviceInfo> GetOwnedDevices() => Modes?.GetOwnedDevices() ?? Array.Empty<InputDeviceInfo>();
 
     /// <summary>
     /// The connected devices the user may read now (owned, or shared with it): the same list as
     /// <see cref="InputUserModes.GetUsableDevices"/>. Pass one to haptics, prompts or device-specific reads. Empty for a closed user.
     /// </summary>
-    public IReadOnlyList<InputDeviceInfo> GetUsableDevices() => Modes.GetUsableDevices();
+    public IReadOnlyList<InputDeviceInfo> GetUsableDevices() => Modes?.GetUsableDevices() ?? Array.Empty<InputDeviceInfo>();
 
     /// <summary>
     /// Takes a new route (api-proposal.md §2.2). Transactional: on a conflict with another user's claims nothing
@@ -131,8 +131,8 @@ public sealed partial class InputUser : RefCounted
     /// <summary>Rejects a change once the user is closing or closed.</summary>
     internal void ThrowIfNotOpen()
     {
-        if (Live is not { IsOpen: true })
-            throw new ObjectDisposedException(nameof(InputUser), $"{Id} is {(Live?.Lifecycle == UserLifecycle.Closing ? "closing" : "closed")}: it takes no more changes.");
+        var state = Live;
+        if (state is not { IsOpen: true }) throw UserChanges.NotOpen(nameof(InputUser), state);
     }
 
     public override string ToString()

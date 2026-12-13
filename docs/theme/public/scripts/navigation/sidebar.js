@@ -23,7 +23,7 @@ export async function createSidebar ( sectionId, toggles )
   aside.id = "gei-sidebar";
   aside.setAttribute( "aria-label", `${ section.name } navigation` );
 
-  // Laid out like Unity's manual: a link up to the documentation home, the filter, then the
+  // Laid out as: a link up to the documentation home, the filter, then the
   // section's title above its tree.
   const top = element( "div", "gei-sidebar-top" );
   const up = element( "a", "gei-sidebar-up gei-nav-link" );

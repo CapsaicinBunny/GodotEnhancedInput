@@ -143,7 +143,7 @@ backends do), so tools and rebinding menus can list controls of hardware they ha
 Between ticks, analog channels (axes, pressure, backend and virtual controls) keep their **turning
 points**: a trigger squeezed from 0.2 to 0.9 and back to 0.2 within one frame is seen at 0.9, so a 0.5
 threshold fires. A user's `AnalogSampling` (in `InputUserOptions`) chooses `Extremes` (default), `Latest` (only crossings of zero;
-cheapest) or `All` (every sample its own step); `Raw.AnalogBand` (0.02) keeps resting noise from making
+cheapest) or `All` (every sample its own step); a fixed band of 0.02 keeps resting noise from making
 steps. Positions, motion sensors and tracked poses always keep their latest value.
 
 ### Identity and reconnection
@@ -179,7 +179,9 @@ it had been given to by mistake is missing a pad again (`DeviceLost`).
 `GetReconnectCandidates(device)` and `IsJoypadReconnectPending(device)` tell where things stand.
 
 Every few seconds (`DeviceCheckSeconds`) the registry is compared with Godot's list of pads, so a
-missed connection signal fixes itself; being told twice that a pad connected is not a reconnection.
+missed connection signal fixes itself; being told twice that a pad connected is not a reconnection. The
+check disconnects only pads Godot had reported, so a pad your game or a test reported with
+`NotifyJoypadConnection` stays until you report it gone (`VerifyConnectedDevices()`, called yourself, drops it).
 
 ### What a user is using
 
@@ -358,22 +360,31 @@ if user.read(aim)["valid"]:
 
 ### Haptics and lights
 
-Use the same user's haptics object. Address one device with the `InputDeviceInfo` the routing API gives you (it
-follows a pad that comes back under another index, and skips a disconnected one, one the user may not use, or another
-host's), or with a joypad index; leave the device out in C#, or pass -1 in GDScript, for all of the user's devices (a
-GDScript `null` is an error, so a failed lookup never reaches every device). The handheld pulse uses the platform's default amplitude.
+Use the same user's haptics object. Every command has two forms: without a device it reaches all of the user's
+devices; with the `InputDeviceInfo` the routing API gives you, only that device (it follows a pad that comes back under
+another index, and skips a disconnected one, one the user may not use, or another host's). In GDScript the device form
+is the method's `_on` variant, and a `null` device there is an error, so a failed lookup never reaches every device.
+The handheld pulse uses the platform's default amplitude.
 
 # [C#](#tab/csharp)
 
 ```csharp
-user.Haptics.Rumble(0.3f, 0.8f, 0.25f, device);   // device: an InputDeviceInfo of the user's, or a joypad index
+user.Haptics.Rumble(0.3f, 0.8f, 0.25f);           // every device of the user's
+user.Haptics.Rumble(0.3f, 0.8f, 0.25f, device);   // one InputDeviceInfo of the user's
+var engine = user.Haptics.Play(engineEffect, loop: true);
+engine.Strength = revs;                           // adjust or stop this instance alone
+engine.Stop();
 user.Haptics.VibrateHandheld(200, -1f);
 ```
 
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-user.haptics.rumble(0.3, 0.8, 0.25, device)  # an InputDeviceInfo, or a joypad index
+user.haptics.rumble(0.3, 0.8, 0.25)             # every device of the user's
+user.haptics.rumble_on(device, 0.3, 0.8, 0.25)   # one InputDeviceInfo of the user's
+var engine := user.haptics.play(engine_effect, 1.0, true)
+engine.set_strength(revs)                         # adjust or stop this instance alone
+engine.stop()
 user.haptics.vibrate_handheld(200, -1.0)
 ```
 
@@ -385,8 +396,27 @@ A `HapticEffect` resource describes a pattern: `Weak` and `Strong` motor strengt
 whether it also buzzes the handheld device. Presets: `Tap`, `Click`, `Bump`, `Thud`, `Heartbeat`,
 `Explosion`, `Engine`, `Constant`. Effects play per device and end on their own; several on one device
 mix per motor by their `Blend` — `Max` (default: the strongest wins), `Add`, or `Override`
-(silences lower `Priority` effects while it plays). `PlayOn(deviceId, …)` targets one device;
-effects only ever reach devices the player owns or may use.
+(silences lower `Priority` effects while it plays). `Play(effect, device)` targets one device;
+effects only ever reach devices the user owns or may use. Each play returns a `HapticHandle`, one playing instance in
+C# and GDScript alike: two systems playing the same effect stop or adjust their own (`StopEffect(effect)` stops every
+instance). `scope.PlayHaptic(effect, loop: true)` stops the effect when the scope ends, so a looping effect never
+outlives the node that started it.
+
+A handle's lifetime:
+
+| What happens | The playback |
+| --- | --- |
+| `handle.Stop()` | stops (once; again, or after it ended, nothing happens) |
+| `handle.Dispose()` (C#, `using`) | stops, and the wrapper is disposed: every member of the handle then throws `ObjectDisposedException`, as on other handles |
+| the reference is dropped | goes on (a one-shot can ignore its handle; a loop plays until something stops it) |
+| the `InputScope` that keeps it ends | stops |
+| the user closes | stops |
+| its device disconnects | stops: an effect aimed at the device ends (`IsPlaying` false); one for every device of the user's leaves that device out and goes on on the others |
+| the device reconnects | does not resume: start the effect again if it should go on |
+
+Durations are finite: `Rumble(weak, strong, seconds)` with a NaN or infinite `seconds`, or an effect whose `Duration`,
+`Attack`, `Release` or `Gap` is NaN or infinite, throws `ArgumentOutOfRangeException` in C# (in GDScript: an error,
+and null). An effect plays until stopped only through `Loop` (or a `Duration` of 0).
 
 Everything scales by the player's `vibration_strength` setting, running effects included (0 turns
 haptics off; see [modes and accessibility](modes-and-accessibility.md)). Backends receive rumble for
@@ -394,9 +424,8 @@ their devices. Swap `user.Haptics.Output` for a test double or another output.
 
 Haptics follow ownership: an effect aimed at a device stops when the device goes to another player,
 and the old owner stops its motors at the moment of the transfer (before the new owner commands
-them) and never commands them again. `StopRumble(device)` stops what is aimed at one pad and leaves
-it out of effects playing on all the player's pads; `StopRumbleOn(deviceId)` does the same for a
-backend device. Motor commands are repeated every `user.Haptics.RefreshSeconds`, each lasting a little
+them) and never commands them again. `StopRumble(device)` stops what is aimed at one device (a pad or a backend
+device) and leaves it out of effects playing on all the user's devices. Motor commands are repeated every `user.Haptics.RefreshSeconds`, each lasting a little
 longer, so motors stop on their own if the game stalls; small changes are sent once they add up.
 Lights only go to connected pads that have one. Handheld (phone) vibration is a one-off buzz per
 effect of finite length, not part of the per-motor mix.

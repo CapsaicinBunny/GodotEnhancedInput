@@ -71,26 +71,7 @@ public static class TriggerSet
         InputPlayer player,
         EnhancedInputAction action,
         TriggerPhase[] phases)
-    {
-        var sample = box.Value;
-        int count = triggers?.Count ?? 0;
-        var reduction = new TriggerReduction();
-        for (int i = 0; i < count; i++)
-        {
-            var trigger = triggers[i];
-            if (trigger == null) continue;
-            if (!trigger.Enabled)
-            {
-                Skip(memories, phases, i);
-                continue;
-            }
-            var field = trigger.SupportsFieldTargeting ? sample.GetField(trigger.Field) : sample.Raw;
-            var phase = trigger.Evaluate(new TriggerContext(field, sample.Kind, delta, player, memories[i], action, box));
-            if (phases != null) phases[i] = phase;
-            reduction.Add(trigger.Role, phase);
-        }
-        return reduction.Result(sample.IsActuated);
-    }
+        => Reduce(triggers, memories, default, box.Value.Kind, delta, player, action, box, 0f, phases).Result(box.Value.IsActuated);
 
     /// <summary>As above, also writing each trigger's own phase into <paramref name="phases"/> (for profiling) when given.</summary>
     internal static TriggerPhase Evaluate(
@@ -103,6 +84,26 @@ public static class TriggerSet
         EnhancedInputAction action,
         TriggerPhase[] phases,
         float pairedTapDistance = 0f)
+        => Reduce(triggers, memories, value, kind, delta, player, action, null, pairedTapDistance, phases).Result(!ActionValue.IsZeroOf(kind, value));
+
+    /// <summary>
+    /// The loop every set of triggers shares (a binding's, an action's, a <see cref="TriggerGroup"/>'s): evaluates each
+    /// enabled trigger with its memory and adds its phase with its role (a disabled one's memory is cleared, and it adds
+    /// nothing). Each trigger sees <paramref name="value"/>, or with a structured <paramref name="box"/> its
+    /// <see cref="InputTrigger.Field"/> (field-targeted triggers) or the primary field. Writes each phase into
+    /// <paramref name="phases"/> when given. No allocation.
+    /// </summary>
+    internal static TriggerReduction Reduce(
+        IReadOnlyList<InputTrigger> triggers,
+        IReadOnlyList<TriggerMemory> memories,
+        Vector4 value,
+        ActionValueKind kind,
+        double delta,
+        InputPlayer player,
+        EnhancedInputAction action,
+        SampleBox box,
+        float pairedTapDistance,
+        TriggerPhase[] phases)
     {
         int count = triggers?.Count ?? 0;
         var reduction = new TriggerReduction();
@@ -115,11 +116,12 @@ public static class TriggerSet
                 Skip(memories, phases, i);
                 continue;
             }
-            var phase = trigger.Evaluate(new TriggerContext(value, kind, delta, player, memories[i], action, null, pairedTapDistance));
+            var input = box == null ? value : trigger.SupportsFieldTargeting ? box.Value.GetField(trigger.Field) : box.Value.Raw;
+            var phase = trigger.Evaluate(new TriggerContext(input, kind, delta, player, memories[i], action, box, pairedTapDistance));
             if (phases != null) phases[i] = phase;
             reduction.Add(trigger.Role, phase);
         }
-        return reduction.Result(!ActionValue.IsZeroOf(kind, value));
+        return reduction;
     }
 
     // A disabled trigger is not in the set: it adds no phase, and its memory starts afresh when it is enabled again.
@@ -138,6 +140,9 @@ public static class TriggerSet
 internal struct TriggerReduction
 {
     private bool _any, _hasExplicit, _explicitTriggered, _explicitMissing, _explicitProgress, _implicitMissing, _implicitOngoing, _blocked;
+
+    /// <summary>Whether any phase was added (false: the set acts as an empty one).</summary>
+    public readonly bool Any => _any;
 
     /// <summary>One trigger's phase, with its role.</summary>
     public void Add(TriggerRole role, TriggerPhase phase)

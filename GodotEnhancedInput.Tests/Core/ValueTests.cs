@@ -29,13 +29,14 @@ public class ValueTests
     }
 
     [Theory]
-    [InlineData(ActionValueKind.Digital, 5f, 0f, 0f)]
+    [InlineData(ActionValueKind.Digital, 13f, 0f, 0f)]
     [InlineData(ActionValueKind.Axis1D, 3f, 0f, 0f)]
     [InlineData(ActionValueKind.Axis2D, 3f, 4f, 0f)]
-    [InlineData(ActionValueKind.Axis3D, 3f, 4f, 0f)]
+    [InlineData(ActionValueKind.Axis3D, 3f, 4f, 12f)]
     public void Shape_KeepsOnlyTheKindsComponents(ActionValueKind kind, float x, float y, float z)
     {
-        ActionValue.Shape(kind, new Vector3(3f, 4f, 0f)).Should().Be(new Vector3(x, y, z));
+        // A non-zero Z: with Z = 0 an Axis2D that kept Z, or an Axis3D that dropped it, would pass unnoticed.
+        ActionValue.Shape(kind, new Vector3(3f, 4f, 12f)).Should().Be(new Vector3(x, y, z));
     }
 
     [Fact]

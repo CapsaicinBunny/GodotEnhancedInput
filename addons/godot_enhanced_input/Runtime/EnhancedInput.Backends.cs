@@ -179,11 +179,11 @@ public partial class EnhancedInput
     internal void UnregisterCustomDevice(string deviceType, int index) => UnregisterCustomDevice(null, deviceType, index);
 
     /// <summary>
-    /// Writes a control value of a backend device (by its runtime index) and routes it to the device's
-    /// owner, or — when nobody owns it — to players that take unowned devices.
+    /// Writes a control value of a backend device (by its runtime index) and routes it to the users whose
+    /// <see cref="InputRoute"/> claims the device; when none does, it reaches no user (see <see cref="UnclaimedDeviceUsed"/>).
     /// </summary>
     public void SetDeviceControl(string deviceType, int index, string control, Vector3 value)
-        => SetDeviceControl(deviceType, index, control, new Vector4(value.X, value.Y, value.Z, 0f));
+        => SetDeviceControl(deviceType, index, control, Lanes.Of(value));
 
     /// <summary>Sets a control of a backend device (up to four components, e.g. a rotation as x, y, z, w).</summary>
     public void SetDeviceControl(string deviceType, int index, string control, Vector4 value)

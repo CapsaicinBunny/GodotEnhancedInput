@@ -29,7 +29,7 @@ public sealed class BindingIssue
     public int BindingIndex { get; init; } = -1;
     /// <summary>The action concerned, if any.</summary>
     public EnhancedInputAction Action { get; init; }
-    /// <summary>Which check found it: a stable code (see <see cref="IssueRules"/>), the same across versions.</summary>
+    /// <summary>Which check found it: a stable code, the same across versions.</summary>
     public string Rule { get; init; } = string.Empty;
     /// <summary>The check's name, for people ("Shared rebind id").</summary>
     public string RuleTitle => IssueRules.TitleOf(Rule);
@@ -172,11 +172,15 @@ public static class BindingValidator
             candidates.Clear();
             foreach (var key in keys)
             {
+                if (key.IsKey && key.KeyCode == Godot.Key.None) continue;   // an unset key of a key axis is no input
                 var channel = key.WithoutDevice();
                 if (byChannel.TryGetValue(channel, out var earlier)) candidates.UnionWith(earlier);
                 else byChannel[channel] = earlier = new List<int>();
                 if (earlier.Count == 0 || earlier[^1] != i) earlier.Add(i);
             }
+            // Two keys of one source on the same channel (both halves of a stick axis, two unset keys) must not
+            // compare the binding with itself.
+            candidates.Remove(i);
             foreach (int j in candidates)
             {
                 var other = bindings[j];
@@ -214,6 +218,10 @@ public static class BindingValidator
 
             CheckLists(action.Modifiers, action.Triggers, action, bound, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
             CheckStructuredAction(action, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
+            if (action.Events != null)
+                for (int e = 0; e < action.Events.Count; e++)
+                    if (action.Events[e] is { Kind: SequenceEventKind.SetVariable } set && !float.IsFinite(set.Value))
+                        Add(IssueSeverity.Error, IssueRules.SettingOutOfRange, $"{action.Name}: event {e + 1} sets {set.Variable} to {set.Value}, which a setting cannot hold: it is never set.", $"event {e + 1}");
             if (EventLoopsOf(action, a => a.Events) is { Count: > 0 } loops)
                 Add(IssueSeverity.Error, IssueRules.ActionEventLoop, $"{action.Name}: its events fire it again ({loops[0].Path}) when it starts, triggers, completes or is canceled: it would fire on every frame without end (players skip the event that closes the loop).");
             if (inputs.TryGetValue(action, out var mixed) && mixed.Delta != null && mixed.Other != null)
@@ -375,6 +383,7 @@ public static class BindingValidator
         for (int t = 0; t < triggers.Count; t++)
         {
             string at = $"trigger {t + 1}";
+            if (triggers[t] is { Enabled: true } enabled) CheckSettings(enabled, at, add);
             switch (triggers[t])
             {
                 case null:
@@ -495,6 +504,9 @@ public static class BindingValidator
                     _ => marker.EventName == null || marker.EventName.IsEmpty,
                 }:
                     add(IssueSeverity.Error, IssueRules.SequenceEmptyEvent, "This marker has no event name, action or effect.", where);
+                    break;
+                case EventNode { Kind: SequenceEventKind.SetVariable } marker when !float.IsFinite(marker.Value):
+                    add(IssueSeverity.Error, IssueRules.SettingOutOfRange, $"This marker sets {marker.Variable} to {marker.Value}, which a setting cannot hold: it is never set.", where);
                     break;
                 case ConditionNode wait:
                     CheckCondition(wait.Condition, where, "A condition step", self, bound, add);
@@ -804,11 +816,14 @@ public static class BindingValidator
         EnhancedInputAction needed = null;
         bool needs = false;
         string what = null;
+        if (modifier == null)
+        {
+            add(IssueSeverity.Warning, IssueRules.EmptySlot, "Empty modifier slot.", at);
+            return;
+        }
+        if (modifier.Enabled) CheckSettings(modifier, at, add, seen);
         switch (modifier)
         {
-            case null:
-                add(IssueSeverity.Warning, IssueRules.EmptySlot, "Empty modifier slot.", at);
-                return;
             case CombineModifier combine:
                 (needs, needed, what) = (true, combine.Action, "A Combine modifier");
                 break;
@@ -827,6 +842,40 @@ public static class BindingValidator
         if (!needs) return;
         if (needed == null) add(IssueSeverity.Error, IssueRules.MissingModifierAction, $"{what} has no action to read.", at);
         else if (!bound.Contains(needed)) add(IssueSeverity.Warning, IssueRules.UnboundModifierAction, $"{what} reads {needed.Name}, which is not bound in any of these contexts.", at);
+    }
+
+    // A stage's numbers that leave it doing something else than its settings say (a deadzone with nothing above it, a
+    // quantize step of zero, a remap from an empty range, a pulse with no interval...). NaN counts as out of range.
+    // seen: the kind a modifier receives (null when unknown), so a remap is checked only on the axes it gets.
+    private static void CheckSettings(Godot.Resource stage, string at, AddIssue add, ActionValueKind? seen = null)
+    {
+        int axes = seen is { } kind ? System.Math.Clamp(ValueKinds.ComponentCount(kind), 1, 3) : 1;
+        string problem = stage switch
+        {
+            DeadzoneModifier deadzone when !(deadzone.Upper > deadzone.Lower)
+                => $"A Deadzone modifier's Upper ({deadzone.Upper:0.###}) is not above its Lower ({deadzone.Lower:0.###}): any value past Lower is at full strength.",
+            SmoothingModifier { Mode: SmoothingMode.Average or SmoothingMode.Median, Samples: < 1 } smoothing
+                => $"A Smoothing modifier keeps {smoothing.Samples} samples: it keeps one, and smooths nothing.",
+            QuantizeModifier { Mode: QuantizeMode.Steps } quantize when !(quantize.Step > 0f)
+                => $"A Quantize modifier's Step ({quantize.Step:0.###}) is not above zero: values pass unchanged.",
+            QuantizeModifier { Mode: QuantizeMode.Directions, Directions: < 2 } quantize
+                => $"A Quantize modifier snaps to {quantize.Directions} directions (two at least): directions pass unchanged.",
+            RemapModifier remap when EmptyRange(remap.InputMin, remap.InputMax, axes)
+                => "A Remap modifier's InputMin and InputMax are the same on an axis it maps (or not numbers): that axis is always OutputMin.",
+            TapTrigger { Taps: < 1 } tap
+                => $"A Tap trigger asks for {tap.Taps} taps: it is a single tap.",
+            PulseTrigger pulse when !(pulse.IntervalSeconds > 0f)
+                => $"A Pulse trigger's IntervalSeconds ({pulse.IntervalSeconds:0.###}) is not above zero: it pulses at every evaluation.",
+            _ => null,
+        };
+        if (problem != null) add(IssueSeverity.Warning, IssueRules.SettingOutOfRange, problem, at);
+    }
+
+    private static bool EmptyRange(Godot.Vector3 min, Godot.Vector3 max, int axes)
+    {
+        for (int i = 0; i < axes; i++)
+            if (!(min[i] != max[i])) return true;
+        return false;
     }
 
     // A branch's options must be its Enum action's, and the chains it runs are checked like any list.
@@ -1029,7 +1078,7 @@ public static class BindingValidator
 /// The stable codes of <see cref="BindingValidator"/>'s checks (<see cref="BindingIssue.Rule"/>) and their names.
 /// Codes never change; marks of intentional issues refer to them.
 /// </summary>
-public static class IssueRules
+internal static class IssueRules
 {
 #pragma warning disable CS1591   // each is named by its title below
     public const string EmptyContext = "empty-context";
@@ -1103,6 +1152,9 @@ public static class IssueRules
     public const string ModifierCycle = "modifier-cycle";
     public const string SequenceNestedCycle = "sequence-nested-cycle";
     public const string ActionReadCycle = "action-read-cycle";
+
+    /// <summary>A modifier's or trigger's setting is outside the range it works in (it does something else than it says).</summary>
+    public const string SettingOutOfRange = "setting-out-of-range";
     /// <summary>A problem in a config's binding layouts (<see cref="InputBindingLayout.Validate"/>): its Subject is the layout's id.</summary>
     public const string Layout = "layout";
 #pragma warning restore CS1591
@@ -1175,6 +1227,7 @@ public static class IssueRules
         [ModifierCycle] = "Branch holds itself",
         [SequenceNestedCycle] = "Macro holds itself",
         [ActionReadCycle] = "Actions read each other",
+        [SettingOutOfRange] = "Setting out of range",
     };
 
     /// <summary>A rule's name for people; the code itself for a rule this version does not know.</summary>

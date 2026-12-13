@@ -76,9 +76,9 @@ public class RobustnessTests(EngineFixture fixture)
         rig.Add(Make.Context("menu", Make.Bind(Make.Action("confirm"), Key.G)), 10).Tick();
         rig.Player.WasCanceled(drop).Should().BeTrue("the key is consumed: canceled, not released");
 
-        rig.Player.ClearContexts();
+        rig.Player.ClearAllContexts();
         rig.Add(gameplay).Tick();
-        rig.Player.RemoveContext(gameplay);
+        rig.Player.ForceRemoveContext(gameplay);
         rig.Tick();
         triggered.Should().Be(0);
     }
@@ -97,7 +97,7 @@ public class RobustnessTests(EngineFixture fixture)
         rig.Add(pause, 100).Tick();
         rig.Player.GetValue(look).AsFloat().Should().Be(0f);
 
-        rig.Player.RemoveContext(pause);
+        rig.Player.ForceRemoveContext(pause);
         rig.Player.SetVirtualControl("v", 1f);
         rig.Tick();
         rig.Player.GetValue(look).AsFloat().Should().Be(1f, "the average starts over instead of mixing in old samples");

@@ -138,7 +138,7 @@ public class ArchitectureBaselineTests
         var result = PerformanceTests.Measure(rig, t =>
         {
             if ((t & 1) == 0) rig.Player.AddContext(menu, 100, new ContextOptions());
-            else rig.Player.RemoveContext(menu);
+            else rig.Player.ForceRemoveContext(menu);
         });
         PerformanceTests.Report("context switch every tick (600 + 20 bindings): add or remove + tick", result);
     }

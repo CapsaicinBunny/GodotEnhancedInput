@@ -287,8 +287,7 @@ public static class InputPrompts
     /// <summary>The name of a Godot input event (for InputMap actions).</summary>
     public static string EventName(InputEvent @event, JoypadStyle style = JoypadStyle.Generic) => @event switch
     {
-        InputEventKey key when key.PhysicalKeycode != Key.None => KeyName(key.PhysicalKeycode, KeyMatch.Physical, key.Location),
-        InputEventKey key => KeyName(key.Keycode, KeyMatch.Logical, key.Location),
+        InputEventKey key => KeyName(InputEvents.EffectiveKey(key), InputEvents.EffectiveMatch(key), key.Location),
         InputEventMouseButton mouse => MouseButtonName(mouse.ButtonIndex),
         InputEventJoypadButton button => JoyButtonName(button.ButtonIndex, style),
         InputEventJoypadMotion motion => JoyAxisName(motion.Axis, motion.AxisValue > 0 ? JoyAxisRange.Positive : motion.AxisValue < 0 ? JoyAxisRange.Negative : JoyAxisRange.Full, style),
@@ -326,8 +325,11 @@ public static class InputPrompts
             SourceKind.MouseButton => "mouse_" + Snake(source.MouseButton.ToString()),
             SourceKind.MouseMotion or SourceKind.MouseScreenMotion => "mouse_motion",
             SourceKind.MousePosition => "mouse_position",
-            SourceKind.JoyButton => "joy_" + Snake(source.JoyButton.ToString()),
-            SourceKind.JoyAxis => "joy_" + Snake(source.JoyAxis.ToString()) + source.AxisRange switch
+            // A raw index past the standard layout has no named glyph (GetName shows "Button N" / "Axis N").
+            SourceKind.JoyButton when source.RawIndex > (int)JoyButton.Touchpad => string.Empty,
+            SourceKind.JoyAxis when source.RawIndex > (int)JoyAxis.TriggerRight => string.Empty,
+            SourceKind.JoyButton => "joy_" + Snake(source.EffectiveJoyButton.ToString()),
+            SourceKind.JoyAxis => "joy_" + Snake(source.EffectiveJoyAxis.ToString()) + source.AxisRange switch
             {
                 JoyAxisRange.Positive => "_positive",
                 JoyAxisRange.Negative => "_negative",

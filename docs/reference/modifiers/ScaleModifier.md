@@ -34,7 +34,7 @@ GD.Print(user.Physics.Read<Vector2>(move));
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-print(user.physics.get_vector(move))
+print(user.physics.get_vector2(move))
 ```
 
 ---

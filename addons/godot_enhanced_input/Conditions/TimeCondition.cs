@@ -6,7 +6,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// True while an action's time is within a range: "held longer than 500 ms", "started firing less than a second ago". Times
-/// come from the action's state (see <see cref="ActionState"/>), in the player's input time, so they pause with the
+/// come from the action's state (see <see cref="ActionSnapshot"/>), in the player's input time, so they pause with the
 /// game and replay exactly.
 /// </summary>
 [Tool]
@@ -44,18 +44,17 @@ public partial class TimeCondition : InputCondition
             _ => state.Phase == TriggerPhase.Idle ? 0 : state.ElapsedSeconds,
         };
         if (Measure != TimeMeasure.SinceTriggered && state.Phase == TriggerPhase.Idle) return false;
+        // Triggered measures only a triggered action: one still Ongoing (a hold charging) has not triggered for 0 s.
+        if (Measure == TimeMeasure.Triggered && !state.IsTriggered) return false;
         const double epsilon = 1e-6;
         return seconds + epsilon >= MinSeconds && (MaxSeconds <= 0f || seconds <= MaxSeconds + epsilon);
     }
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => (Action != null) || BuiltInTypes.MayReadOtherActions(this);
+    public override bool ReadsOtherActions => ActionConditions.Reads(this, Action);
 
     /// <inheritdoc/>
-    public override void CollectActions(List<EnhancedInputAction> into)
-    {
-        if (Action != null) into.Add(Action);
-    }
+    public override void CollectActions(List<EnhancedInputAction> into) => ActionConditions.Collect(Action, into);
 
     /// <inheritdoc/>
     public override string Describe()

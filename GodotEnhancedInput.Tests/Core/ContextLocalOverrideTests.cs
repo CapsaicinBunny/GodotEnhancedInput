@@ -122,7 +122,7 @@ public sealed class ContextLocalOverrideTests
         using var rig = new Rig().Add(vehicle);
         rig.Player.SetLayout(southpaw);
         Assert.Equal(Key.X, rig.Player.GetEffectiveSource(jump).Key);
-        rig.Player.RemoveContext(vehicle);
+        rig.Player.ForceRemoveContext(vehicle);
         rig.Add(gameplay);
         Assert.Equal(Key.A, rig.Player.GetEffectiveSource(jump).Key);
     }

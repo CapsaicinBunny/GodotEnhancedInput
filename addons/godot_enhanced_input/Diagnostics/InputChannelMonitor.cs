@@ -6,7 +6,7 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-/// <summary>Receives every value written to a <see cref="RawInputState"/> channel (see <see cref="RawInputState.Observer"/>).</summary>
+/// <summary>Receives every value written to a player's raw input channels (<see cref="InputUserDiagnostics.StartHardwareMonitor"/> attaches one).</summary>
 public interface IRawInputObserver
 {
     /// <summary>A channel was set to <paramref name="value"/> at <paramref name="usec"/> (microseconds on the state's clock).</summary>
@@ -207,7 +207,7 @@ public sealed class InputChannelMonitor : IRawInputObserver
         {
             case InputEventJoypadMotion m: Observe(SourceKey.ForJoyAxis(m.Axis, m.Device), new Vector4(m.AxisValue, 0f, 0f, 0f), usec); break;
             case InputEventJoypadButton b: Observe(SourceKey.ForJoyButton(b.ButtonIndex, b.Device), new Vector4(b.Pressed ? 1f : 0f, 0f, 0f, 0f), usec); break;
-            case InputEventKey { Echo: false } k: Observe(SourceKey.ForKey(k.PhysicalKeycode != Key.None ? k.PhysicalKeycode : k.Keycode), new Vector4(k.Pressed ? 1f : 0f, 0f, 0f, 0f), usec); break;
+            case InputEventKey { Echo: false } k: Observe(SourceKey.ForKey(InputEvents.EffectiveKey(k)), new Vector4(k.Pressed ? 1f : 0f, 0f, 0f, 0f), usec); break;
             case InputEventMouseButton mb: Observe(SourceKey.ForMouseButton(mb.ButtonIndex), new Vector4(mb.Pressed ? 1f : 0f, 0f, 0f, 0f), usec); break;
         }
     }

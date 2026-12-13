@@ -66,7 +66,7 @@ ticks cost about what they did before structured values existed (see Performance
 ## One sample from one place
 
 **Bindings are never mixed.** A structured action's value is one whole sample from one binding, its
-**owner** (`ActionState.SourceBinding`), which gives both the value and the phase. `Accumulation` does not
+**owner** (`user.GetState(action).Provenance.Binding`), which gives both the value and the phase. `Accumulation` does not
 apply; the action's **Ownership** decides which binding owns it:
 
 | Ownership | The owner keeps the action… | Then |
@@ -93,7 +93,7 @@ owner set in code. While it gives the value, `SourceBinding` is null.
 
 **The activation follows its owner.** Only the owner's own cut-offs end its activation: another binding's
 controller disconnecting, or its binding being replaced, does not turn the owner's release into a cancel. The
-owner's tracking is the action's (`ActionState.IsTracked`): another binding still tracked does not hide the
+owner's tracking is the action's (`ActionSnapshot.IsTracked`): another binding still tracked does not hide the
 owner losing tracking (`TrackingLost`). When the owner changes hands, the new owner continues the activation;
 when it is gone with nothing to take over, the activation ends with the old owner's reason.
 

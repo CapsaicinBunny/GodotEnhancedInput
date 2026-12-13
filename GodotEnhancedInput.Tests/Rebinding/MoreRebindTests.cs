@@ -189,12 +189,12 @@ public class MoreRebindTests
             rig.Player.SaveProfileAs("default").Should().Be(Error.Ok);
             rig.Player.ListProfiles().Should().Equal("default", "left-handed");
 
-            rig.Player.LoadProfileNamed("left-handed").Should().BeTrue();
+            rig.Player.LoadProfileNamed("left-handed").Should().Be(ProfileLoadStatus.Loaded);
             rig.Player.GetRebindSlot("jump_key").CurrentSource.Key.Should().Be(Key.J);
             rig.Player.SaveProfileAs("../escape").Should().Be(Error.InvalidParameter);
 
-            rig.Player.DeleteProfile("left-handed").Should().BeTrue();
-            rig.Player.DeleteProfile("default").Should().BeTrue();
+            rig.Player.DeleteProfile("left-handed").Should().Be(Error.Ok);
+            rig.Player.DeleteProfile("default").Should().Be(Error.Ok);
             rig.Player.ListProfiles().Should().BeEmpty();
         }
     }
@@ -213,7 +213,7 @@ public class MoreRebindTests
             Godot.FileAccess.FileExists(path + ".tmp").Should().BeFalse();
 
             using var other = new Rig().Add(rig.Player.GetContexts()[0]);
-            other.Player.ImportPreset(path).Should().BeTrue();
+            other.Player.ImportPreset(path).Should().Be(ProfileLoadStatus.Loaded);
             other.Player.GetRebindSlot("fire_key").CurrentSource.MouseButton.Should().Be(MouseButton.Left);
             other.Player.GetSetting("mouse_sensitivity").Should().Be(0.7);
             DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(path));

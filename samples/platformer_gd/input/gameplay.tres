@@ -1,0 +1,694 @@
+[gd_resource type="Resource" script_class="EnhancedInputMappingContext" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/ActionBinding.cs" id="1"]
+[ext_resource type="Resource" path="res://samples/platformer_gd/input/actions/run.tres" id="2"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/InputModifier.cs" id="3"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputSource.cs" id="4"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Triggers/InputTrigger.cs" id="5"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/DeadzoneModifier.cs" id="6"]
+[ext_resource type="Resource" path="res://samples/platformer_gd/input/actions/jump.tres" id="7"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Triggers/PressedTrigger.cs" id="8"]
+[ext_resource type="Resource" path="res://samples/platformer_gd/input/actions/sprint.tres" id="9"]
+[ext_resource type="Resource" path="res://samples/platformer_gd/input/actions/charge.tres" id="10"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Triggers/HoldTrigger.cs" id="11"]
+[ext_resource type="Resource" path="res://samples/platformer_gd/input/actions/inspect.tres" id="12"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Triggers/TapTrigger.cs" id="13"]
+[ext_resource type="Resource" path="res://samples/platformer_gd/input/actions/pick_up.tres" id="14"]
+[ext_resource type="Resource" path="res://samples/platformer_gd/input/actions/pause.tres" id="15"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputMappingContext.cs" id="16"]
+
+[sub_resource type="Resource" id="Resource_ndh4p"]
+script = ExtResource("4")
+AllowMixedDevices = false
+ReleaseVelocityWindow = 0.1
+ContactSelection = 0
+ControlName = ""
+GestureChannel = 0
+DeviceType = ""
+CompositeMode = 2
+MotionOfHandheld = true
+MotionSensor = 1
+TouchpadIndex = 0
+TouchpadChannel = 0
+PenChannel = 0
+RawIndex = -1
+TouchIndex = -1
+TouchChannel = 0
+VirtualName = ""
+InputMapAction = ""
+Device = -1
+JoyStick = 0
+AxisRange = 0
+JoyAxis = 0
+JoyButton = 0
+MouseButton = 1
+DownKey = 83
+UpKey = 87
+NegativeKey = 65
+PositiveKey = 68
+KeySide = 0
+Key = 0
+OpposingVertical = 0
+Opposing = 0
+KeyMatch = 0
+Kind = 2
+
+[sub_resource type="Resource" id="Resource_m535g"]
+script = ExtResource("1")
+RebindFormerIds = PackedStringArray()
+RebindCategory = ""
+RebindDisplayName = ""
+RebindId = ""
+OptionId = ""
+PromptTint = Color(1, 1, 1, 0)
+PromptGlyphsByFamily = Dictionary[String, Texture2D]({})
+Controllers = 0
+Groups = PackedStringArray()
+Triggers = Array[ExtResource("5")]([])
+Modifiers = Array[ExtResource("3")]([])
+Source = SubResource("Resource_ndh4p")
+Id = ""
+Action = ExtResource("2")
+
+[sub_resource type="Resource" id="Resource_g32t3"]
+script = ExtResource("6")
+FreezeLearning = false
+MaxCenterOffset = 0.2
+StillThreshold = 0.02
+RestSeconds = 0.5
+Margin = 1.5
+LearnRate = 0.5
+LearnRadius = 0.3
+MaxDeadzone = 0.3
+MinDeadzone = 0.05
+Adaptive = false
+LowerSetting = ""
+Upper = 1.0
+Lower = 0.25
+RescaleRadial = true
+Shape = 1
+Field = 1
+Enabled = true
+
+[sub_resource type="Resource" id="Resource_3sb08"]
+script = ExtResource("4")
+AllowMixedDevices = false
+ReleaseVelocityWindow = 0.1
+ContactSelection = 0
+ControlName = ""
+GestureChannel = 0
+DeviceType = ""
+CompositeMode = 2
+MotionOfHandheld = true
+MotionSensor = 1
+TouchpadIndex = 0
+TouchpadChannel = 0
+PenChannel = 0
+RawIndex = -1
+TouchIndex = -1
+TouchChannel = 0
+VirtualName = ""
+InputMapAction = ""
+Device = -1
+JoyStick = 0
+AxisRange = 0
+JoyAxis = 0
+JoyButton = 0
+MouseButton = 1
+DownKey = 83
+UpKey = 87
+NegativeKey = 65
+PositiveKey = 68
+KeySide = 0
+Key = 0
+OpposingVertical = 0
+Opposing = 0
+KeyMatch = 0
+Kind = 8
+
+[sub_resource type="Resource" id="Resource_5uvrw"]
+script = ExtResource("1")
+RebindFormerIds = PackedStringArray()
+RebindCategory = ""
+RebindDisplayName = ""
+RebindId = ""
+OptionId = ""
+PromptTint = Color(1, 1, 1, 0)
+PromptGlyphsByFamily = Dictionary[String, Texture2D]({})
+Controllers = 0
+Groups = PackedStringArray()
+Triggers = Array[ExtResource("5")]([])
+Modifiers = Array[ExtResource("3")]([SubResource("Resource_g32t3")])
+Source = SubResource("Resource_3sb08")
+Id = ""
+Action = ExtResource("2")
+
+[sub_resource type="Resource" id="Resource_hnaw1"]
+script = ExtResource("4")
+AllowMixedDevices = false
+ReleaseVelocityWindow = 0.1
+ContactSelection = 0
+ControlName = ""
+GestureChannel = 0
+DeviceType = ""
+CompositeMode = 2
+MotionOfHandheld = true
+MotionSensor = 1
+TouchpadIndex = 0
+TouchpadChannel = 0
+PenChannel = 0
+RawIndex = -1
+TouchIndex = -1
+TouchChannel = 0
+VirtualName = ""
+InputMapAction = ""
+Device = -1
+JoyStick = 0
+AxisRange = 0
+JoyAxis = 0
+JoyButton = 0
+MouseButton = 1
+DownKey = 83
+UpKey = 87
+NegativeKey = 65
+PositiveKey = 68
+KeySide = 0
+Key = 32
+OpposingVertical = 0
+Opposing = 0
+KeyMatch = 0
+Kind = 1
+
+[sub_resource type="Resource" id="Resource_t16m1"]
+script = ExtResource("8")
+Field = 1
+ReleaseThreshold = 0.0
+ActuationThreshold = 0.5
+Enabled = true
+
+[sub_resource type="Resource" id="Resource_ixbaa"]
+script = ExtResource("1")
+RebindFormerIds = PackedStringArray()
+RebindCategory = "Keyboard"
+RebindDisplayName = "Jump"
+RebindId = "jump"
+OptionId = ""
+PromptTint = Color(1, 1, 1, 0)
+PromptGlyphsByFamily = Dictionary[String, Texture2D]({})
+Controllers = 0
+Groups = PackedStringArray()
+Triggers = Array[ExtResource("5")]([SubResource("Resource_t16m1")])
+Modifiers = Array[ExtResource("3")]([])
+Source = SubResource("Resource_hnaw1")
+Id = "jump"
+Action = ExtResource("7")
+
+[sub_resource type="Resource" id="Resource_qpgti"]
+script = ExtResource("4")
+AllowMixedDevices = false
+ReleaseVelocityWindow = 0.1
+ContactSelection = 0
+ControlName = ""
+GestureChannel = 0
+DeviceType = ""
+CompositeMode = 2
+MotionOfHandheld = true
+MotionSensor = 1
+TouchpadIndex = 0
+TouchpadChannel = 0
+PenChannel = 0
+RawIndex = -1
+TouchIndex = -1
+TouchChannel = 0
+VirtualName = ""
+InputMapAction = ""
+Device = -1
+JoyStick = 0
+AxisRange = 0
+JoyAxis = 0
+JoyButton = 0
+MouseButton = 1
+DownKey = 83
+UpKey = 87
+NegativeKey = 65
+PositiveKey = 68
+KeySide = 0
+Key = 0
+OpposingVertical = 0
+Opposing = 0
+KeyMatch = 0
+Kind = 7
+
+[sub_resource type="Resource" id="Resource_sx60u"]
+script = ExtResource("8")
+Field = 1
+ReleaseThreshold = 0.0
+ActuationThreshold = 0.5
+Enabled = true
+
+[sub_resource type="Resource" id="Resource_pge2v"]
+script = ExtResource("1")
+RebindFormerIds = PackedStringArray()
+RebindCategory = ""
+RebindDisplayName = ""
+RebindId = ""
+OptionId = ""
+PromptTint = Color(1, 1, 1, 0)
+PromptGlyphsByFamily = Dictionary[String, Texture2D]({})
+Controllers = 0
+Groups = PackedStringArray()
+Triggers = Array[ExtResource("5")]([SubResource("Resource_sx60u")])
+Modifiers = Array[ExtResource("3")]([])
+Source = SubResource("Resource_qpgti")
+Id = ""
+Action = ExtResource("7")
+
+[sub_resource type="Resource" id="Resource_4ywgp"]
+script = ExtResource("4")
+AllowMixedDevices = false
+ReleaseVelocityWindow = 0.1
+ContactSelection = 0
+ControlName = ""
+GestureChannel = 0
+DeviceType = ""
+CompositeMode = 2
+MotionOfHandheld = true
+MotionSensor = 1
+TouchpadIndex = 0
+TouchpadChannel = 0
+PenChannel = 0
+RawIndex = -1
+TouchIndex = -1
+TouchChannel = 0
+VirtualName = ""
+InputMapAction = ""
+Device = -1
+JoyStick = 0
+AxisRange = 0
+JoyAxis = 0
+JoyButton = 0
+MouseButton = 1
+DownKey = 83
+UpKey = 87
+NegativeKey = 65
+PositiveKey = 68
+KeySide = 0
+Key = 4194325
+OpposingVertical = 0
+Opposing = 0
+KeyMatch = 0
+Kind = 1
+
+[sub_resource type="Resource" id="Resource_nsiq5"]
+script = ExtResource("1")
+RebindFormerIds = PackedStringArray()
+RebindCategory = ""
+RebindDisplayName = ""
+RebindId = ""
+OptionId = ""
+PromptTint = Color(1, 1, 1, 0)
+PromptGlyphsByFamily = Dictionary[String, Texture2D]({})
+Controllers = 0
+Groups = PackedStringArray()
+Triggers = Array[ExtResource("5")]([])
+Modifiers = Array[ExtResource("3")]([])
+Source = SubResource("Resource_4ywgp")
+Id = ""
+Action = ExtResource("9")
+
+[sub_resource type="Resource" id="Resource_nrc8a"]
+script = ExtResource("4")
+AllowMixedDevices = false
+ReleaseVelocityWindow = 0.1
+ContactSelection = 0
+ControlName = ""
+GestureChannel = 0
+DeviceType = ""
+CompositeMode = 2
+MotionOfHandheld = true
+MotionSensor = 1
+TouchpadIndex = 0
+TouchpadChannel = 0
+PenChannel = 0
+RawIndex = -1
+TouchIndex = -1
+TouchChannel = 0
+VirtualName = ""
+InputMapAction = ""
+Device = -1
+JoyStick = 0
+AxisRange = 0
+JoyAxis = 0
+JoyButton = 9
+MouseButton = 1
+DownKey = 83
+UpKey = 87
+NegativeKey = 65
+PositiveKey = 68
+KeySide = 0
+Key = 0
+OpposingVertical = 0
+Opposing = 0
+KeyMatch = 0
+Kind = 7
+
+[sub_resource type="Resource" id="Resource_jr7fh"]
+script = ExtResource("1")
+RebindFormerIds = PackedStringArray()
+RebindCategory = ""
+RebindDisplayName = ""
+RebindId = ""
+OptionId = ""
+PromptTint = Color(1, 1, 1, 0)
+PromptGlyphsByFamily = Dictionary[String, Texture2D]({})
+Controllers = 0
+Groups = PackedStringArray()
+Triggers = Array[ExtResource("5")]([])
+Modifiers = Array[ExtResource("3")]([])
+Source = SubResource("Resource_nrc8a")
+Id = ""
+Action = ExtResource("9")
+
+[sub_resource type="Resource" id="Resource_it4bf"]
+script = ExtResource("4")
+AllowMixedDevices = false
+ReleaseVelocityWindow = 0.1
+ContactSelection = 0
+ControlName = ""
+GestureChannel = 0
+DeviceType = ""
+CompositeMode = 2
+MotionOfHandheld = true
+MotionSensor = 1
+TouchpadIndex = 0
+TouchpadChannel = 0
+PenChannel = 0
+RawIndex = -1
+TouchIndex = -1
+TouchChannel = 0
+VirtualName = ""
+InputMapAction = ""
+Device = -1
+JoyStick = 0
+AxisRange = 0
+JoyAxis = 0
+JoyButton = 0
+MouseButton = 1
+DownKey = 83
+UpKey = 87
+NegativeKey = 65
+PositiveKey = 68
+KeySide = 0
+Key = 74
+OpposingVertical = 0
+Opposing = 0
+KeyMatch = 0
+Kind = 1
+
+[sub_resource type="Resource" id="Resource_a164u"]
+script = ExtResource("11")
+MaxSeconds = 0.0
+FireOnRelease = false
+OneShot = true
+HoldSeconds = 0.5
+Field = 1
+ReleaseThreshold = 0.0
+ActuationThreshold = 0.5
+Enabled = true
+
+[sub_resource type="Resource" id="Resource_knt7a"]
+script = ExtResource("1")
+RebindFormerIds = PackedStringArray()
+RebindCategory = ""
+RebindDisplayName = ""
+RebindId = ""
+OptionId = ""
+PromptTint = Color(1, 1, 1, 0)
+PromptGlyphsByFamily = Dictionary[String, Texture2D]({})
+Controllers = 0
+Groups = PackedStringArray()
+Triggers = Array[ExtResource("5")]([SubResource("Resource_a164u")])
+Modifiers = Array[ExtResource("3")]([])
+Source = SubResource("Resource_it4bf")
+Id = ""
+Action = ExtResource("10")
+
+[sub_resource type="Resource" id="Resource_hpjjn"]
+script = ExtResource("4")
+AllowMixedDevices = false
+ReleaseVelocityWindow = 0.1
+ContactSelection = 0
+ControlName = ""
+GestureChannel = 0
+DeviceType = ""
+CompositeMode = 2
+MotionOfHandheld = true
+MotionSensor = 1
+TouchpadIndex = 0
+TouchpadChannel = 0
+PenChannel = 0
+RawIndex = -1
+TouchIndex = -1
+TouchChannel = 0
+VirtualName = ""
+InputMapAction = ""
+Device = -1
+JoyStick = 0
+AxisRange = 0
+JoyAxis = 0
+JoyButton = 0
+MouseButton = 1
+DownKey = 83
+UpKey = 87
+NegativeKey = 65
+PositiveKey = 68
+KeySide = 0
+Key = 69
+OpposingVertical = 0
+Opposing = 0
+KeyMatch = 0
+Kind = 1
+
+[sub_resource type="Resource" id="Resource_q8kjv"]
+script = ExtResource("13")
+Exclusive = false
+MaxDistance = 0.0
+GapSeconds = 0.3
+Taps = 1
+TapSeconds = 0.25
+Field = 1
+ReleaseThreshold = 0.0
+ActuationThreshold = 0.5
+Enabled = true
+
+[sub_resource type="Resource" id="Resource_gnx6f"]
+script = ExtResource("1")
+RebindFormerIds = PackedStringArray()
+RebindCategory = ""
+RebindDisplayName = ""
+RebindId = ""
+OptionId = ""
+PromptTint = Color(1, 1, 1, 0)
+PromptGlyphsByFamily = Dictionary[String, Texture2D]({})
+Controllers = 0
+Groups = PackedStringArray()
+Triggers = Array[ExtResource("5")]([SubResource("Resource_q8kjv")])
+Modifiers = Array[ExtResource("3")]([])
+Source = SubResource("Resource_hpjjn")
+Id = ""
+Action = ExtResource("12")
+
+[sub_resource type="Resource" id="Resource_6c3fx"]
+script = ExtResource("4")
+AllowMixedDevices = false
+ReleaseVelocityWindow = 0.1
+ContactSelection = 0
+ControlName = ""
+GestureChannel = 0
+DeviceType = ""
+CompositeMode = 2
+MotionOfHandheld = true
+MotionSensor = 1
+TouchpadIndex = 0
+TouchpadChannel = 0
+PenChannel = 0
+RawIndex = -1
+TouchIndex = -1
+TouchChannel = 0
+VirtualName = ""
+InputMapAction = ""
+Device = -1
+JoyStick = 0
+AxisRange = 0
+JoyAxis = 0
+JoyButton = 0
+MouseButton = 1
+DownKey = 83
+UpKey = 87
+NegativeKey = 65
+PositiveKey = 68
+KeySide = 0
+Key = 69
+OpposingVertical = 0
+Opposing = 0
+KeyMatch = 0
+Kind = 1
+
+[sub_resource type="Resource" id="Resource_rqp2u"]
+script = ExtResource("11")
+MaxSeconds = 0.0
+FireOnRelease = false
+OneShot = true
+HoldSeconds = 0.5
+Field = 1
+ReleaseThreshold = 0.0
+ActuationThreshold = 0.5
+Enabled = true
+
+[sub_resource type="Resource" id="Resource_708oi"]
+script = ExtResource("1")
+RebindFormerIds = PackedStringArray()
+RebindCategory = ""
+RebindDisplayName = ""
+RebindId = ""
+OptionId = ""
+PromptTint = Color(1, 1, 1, 0)
+PromptGlyphsByFamily = Dictionary[String, Texture2D]({})
+Controllers = 0
+Groups = PackedStringArray()
+Triggers = Array[ExtResource("5")]([SubResource("Resource_rqp2u")])
+Modifiers = Array[ExtResource("3")]([])
+Source = SubResource("Resource_6c3fx")
+Id = ""
+Action = ExtResource("14")
+
+[sub_resource type="Resource" id="Resource_swc4l"]
+script = ExtResource("4")
+AllowMixedDevices = false
+ReleaseVelocityWindow = 0.1
+ContactSelection = 0
+ControlName = ""
+GestureChannel = 0
+DeviceType = ""
+CompositeMode = 2
+MotionOfHandheld = true
+MotionSensor = 1
+TouchpadIndex = 0
+TouchpadChannel = 0
+PenChannel = 0
+RawIndex = -1
+TouchIndex = -1
+TouchChannel = 0
+VirtualName = ""
+InputMapAction = ""
+Device = -1
+JoyStick = 0
+AxisRange = 0
+JoyAxis = 0
+JoyButton = 0
+MouseButton = 1
+DownKey = 83
+UpKey = 87
+NegativeKey = 65
+PositiveKey = 68
+KeySide = 0
+Key = 4194305
+OpposingVertical = 0
+Opposing = 0
+KeyMatch = 0
+Kind = 1
+
+[sub_resource type="Resource" id="Resource_lviui"]
+script = ExtResource("8")
+Field = 1
+ReleaseThreshold = 0.0
+ActuationThreshold = 0.5
+Enabled = true
+
+[sub_resource type="Resource" id="Resource_n87wk"]
+script = ExtResource("1")
+RebindFormerIds = PackedStringArray()
+RebindCategory = ""
+RebindDisplayName = ""
+RebindId = ""
+OptionId = ""
+PromptTint = Color(1, 1, 1, 0)
+PromptGlyphsByFamily = Dictionary[String, Texture2D]({})
+Controllers = 0
+Groups = PackedStringArray()
+Triggers = Array[ExtResource("5")]([SubResource("Resource_lviui")])
+Modifiers = Array[ExtResource("3")]([])
+Source = SubResource("Resource_swc4l")
+Id = ""
+Action = ExtResource("15")
+
+[sub_resource type="Resource" id="Resource_l4tba"]
+script = ExtResource("4")
+AllowMixedDevices = false
+ReleaseVelocityWindow = 0.1
+ContactSelection = 0
+ControlName = ""
+GestureChannel = 0
+DeviceType = ""
+CompositeMode = 2
+MotionOfHandheld = true
+MotionSensor = 1
+TouchpadIndex = 0
+TouchpadChannel = 0
+PenChannel = 0
+RawIndex = -1
+TouchIndex = -1
+TouchChannel = 0
+VirtualName = ""
+InputMapAction = ""
+Device = -1
+JoyStick = 0
+AxisRange = 0
+JoyAxis = 0
+JoyButton = 6
+MouseButton = 1
+DownKey = 83
+UpKey = 87
+NegativeKey = 65
+PositiveKey = 68
+KeySide = 0
+Key = 0
+OpposingVertical = 0
+Opposing = 0
+KeyMatch = 0
+Kind = 7
+
+[sub_resource type="Resource" id="Resource_vn3xn"]
+script = ExtResource("8")
+Field = 1
+ReleaseThreshold = 0.0
+ActuationThreshold = 0.5
+Enabled = true
+
+[sub_resource type="Resource" id="Resource_8sq0p"]
+script = ExtResource("1")
+RebindFormerIds = PackedStringArray()
+RebindCategory = ""
+RebindDisplayName = ""
+RebindId = ""
+OptionId = ""
+PromptTint = Color(1, 1, 1, 0)
+PromptGlyphsByFamily = Dictionary[String, Texture2D]({})
+Controllers = 0
+Groups = PackedStringArray()
+Triggers = Array[ExtResource("5")]([SubResource("Resource_vn3xn")])
+Modifiers = Array[ExtResource("3")]([])
+Source = SubResource("Resource_l4tba")
+Id = ""
+Action = ExtResource("15")
+
+[resource]
+script = ExtResource("16")
+IntentionalIssues = PackedStringArray()
+Description = ""
+BlockLowerPriority = false
+Bindings = Array[ExtResource("1")]([SubResource("Resource_m535g"), SubResource("Resource_5uvrw"), SubResource("Resource_ixbaa"), SubResource("Resource_pge2v"), SubResource("Resource_nsiq5"), SubResource("Resource_jr7fh"), SubResource("Resource_knt7a"), SubResource("Resource_gnx6f"), SubResource("Resource_708oi"), SubResource("Resource_n87wk"), SubResource("Resource_8sq0p")])
+DefaultPriority = 0
+FormerIds = PackedStringArray()
+Id = "gameplay"
+Name = "gameplay"

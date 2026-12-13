@@ -22,7 +22,7 @@ public partial class RemapModifier : InputModifier
     [Export] public bool Clamp { get; set; } = true;
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 v, in ModifierContext context)
+    internal override Vector3 ApplyXyz(Vector3 v, in ModifierContext context)
         => new(Map(v.X, InputMin.X, InputMax.X, OutputMin.X, OutputMax.X),
                Map(v.Y, InputMin.Y, InputMax.Y, OutputMin.Y, OutputMax.Y),
                Map(v.Z, InputMin.Z, InputMax.Z, OutputMin.Z, OutputMax.Z));

@@ -12,7 +12,7 @@ namespace GodotEnhancedInput;
 /// </summary>
 public static class EnhancedInputSettings
 {
-    /// <summary>The <see cref="EnhancedInputConfig"/> every player loads (empty: none).</summary>
+    /// <summary>The <see cref="EnhancedInputConfig"/> every user loads (empty: none).</summary>
     public const string Config = "enhanced_input/general/config";
 
     /// <summary>When players are ticked (<see cref="TickMode"/>).</summary>

@@ -134,8 +134,21 @@ public abstract partial class TouchControl : Control
     /// <summary>Keep the control inside the screen's safe area (notches, rounded corners, system bars). On by default.</summary>
     [Export] public bool KeepInSafeArea { get; set; } = true;
 
-    /// <summary>While true, the control does not act; a <see cref="TouchLayoutRoot"/> in edit mode moves it instead.</summary>
-    public bool Editing { get; set; }
+    /// <summary>
+    /// While true, the control does not act; a <see cref="TouchLayoutRoot"/> in edit mode moves it instead. Turned on
+    /// while pressed, what the control held is cut off (<see cref="InputEndReason.Cleared"/>): its release would never come.
+    /// </summary>
+    public bool Editing
+    {
+        get => _editing;
+        set
+        {
+            if (value && !_editing) CutOff(InputEndReason.Cleared);
+            _editing = value;
+        }
+    }
+
+    private bool _editing;
 
     /// <summary>Overrides the safe area, in viewport pixels (tests, custom layouts).</summary>
     public Rect2? SafeAreaOverride { get; set; }
@@ -150,12 +163,13 @@ public abstract partial class TouchControl : Control
         if (!Engine.IsEditorHint() && KeepInSafeArea) CallDeferred(MethodName.FitToSafeArea);
     }
 
-    /// <summary>The safe area in viewport pixels (the whole viewport when the platform reports none).</summary>
+    /// <summary>The safe area in viewport pixels (the whole viewport when the platform reports none; empty out of the tree).</summary>
     public Rect2 GetSafeArea()
     {
         if (SafeAreaOverride.HasValue) return SafeAreaOverride.Value;
+        if (!IsInsideTree()) return default;   // no viewport yet: an empty area, which FitToSafeArea leaves alone
         var viewport = GetViewportRect();
-        if (Engine.IsEditorHint() || !IsInsideTree()) return viewport;
+        if (Engine.IsEditorHint()) return viewport;
         var safe = DisplayServer.GetDisplaySafeArea();
         var screen = DisplayServer.ScreenGetSize();
         if (safe.Size.X <= 0 || safe.Size.Y <= 0 || screen.X <= 0 || screen.Y <= 0) return viewport;
@@ -326,4 +340,41 @@ public abstract partial class TouchControl : Control
 
     /// <summary>GDScript: sets the user to write to (null: the <see cref="UserNode"/>'s).</summary>
     public void set_user(InputUser user) => User = user;
+
+    /// <summary>GDScript: processes a touch or mouse event, true when the control used it (<see cref="HandlePointerEvent"/>).</summary>
+    public bool handle_pointer_event(InputEvent @event) => HandlePointerEvent(@event);
+
+    /// <summary>GDScript: stops following every pointer, as if all were released (<see cref="ReleaseAll"/>).</summary>
+    public void release_all() => ReleaseAll();
+
+    /// <summary>GDScript: the safe area in viewport pixels (<see cref="GetSafeArea"/>).</summary>
+    public Rect2 get_safe_area() => GetSafeArea();
+
+    /// <summary>GDScript: moves (and if needed shrinks) the control into the safe area (<see cref="FitToSafeArea"/>).</summary>
+    public void fit_to_safe_area() => FitToSafeArea();
+
+    /// <summary>GDScript: the safe area override, a Rect2, or null when unset (<see cref="SafeAreaOverride"/>).</summary>
+    public Variant get_safe_area_override() => SafeAreaOverride is { } area ? Variant.From(area) : default;
+
+    /// <summary>
+    /// GDScript: overrides the safe area with a Rect2 in viewport pixels, or null to unset it
+    /// (<see cref="SafeAreaOverride"/>). False, with an error, for anything else.
+    /// </summary>
+    public bool set_safe_area_override(Variant area)
+    {
+        switch (area.VariantType)
+        {
+            case Variant.Type.Nil: SafeAreaOverride = null; return true;
+            case Variant.Type.Rect2: SafeAreaOverride = area.AsRect2(); return true;
+            case Variant.Type.Rect2I: SafeAreaOverride = (Rect2)area.AsRect2I(); return true;
+        }
+        GD.PushError($"[GodotEnhancedInput] set_safe_area_override: expected a Rect2 or null, got {area.VariantType}.");
+        return false;
+    }
+
+    /// <summary>GDScript: whether the control is being edited and does not act (<see cref="Editing"/>).</summary>
+    public bool is_editing() => Editing;
+
+    /// <summary>GDScript: sets whether the control is being edited (<see cref="Editing"/>).</summary>
+    public void set_editing(bool editing) => Editing = editing;
 }

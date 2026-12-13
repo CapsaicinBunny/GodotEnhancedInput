@@ -70,7 +70,7 @@ For modifiers, `SupportedFieldsFor(kind)` declares the supported fields. `Suppor
 
 Keep authored settings on resources and mutable evaluation state in `ModifierMemory` or `TriggerMemory`. Memory is isolated per user and per evaluated stage slot, including when several bindings use the same resource. A plan rebuild can reuse binding memory when the slot, binding, effective source, and stage identities match. Replacing the effective source or changing the stage identities creates new binding memory. Releasing one of several context holds leaves its stages active.
 
-Input cuts can clear memory. Treat `Memory.Custom` as optional state and initialize it lazily after a reset. Neither the memory object nor its custom payload is a persistent identifier. If an edit changes what an active binding reads, notify the context with `NotifyBindingsChanged()` or call `user.RefreshBindings()` after the edit.
+Input cuts can clear memory. Treat the custom state (`Memory.GetCustom<T>()`) as optional and let it be created again after a reset. Neither the memory object nor its custom payload is a persistent identifier. If an edit changes what an active binding reads, notify the context with `NotifyBindingsChanged()` or call `user.RefreshBindings()` after the edit.
 
 ### 2.9 Core value types
 
@@ -90,7 +90,7 @@ See [getting started](users-getting-started.md) for scene examples in C# and GDS
 
 ## 5. GDScript bridge
 
-The autoload exposes `create_user(route, options)` and route helpers such as `window_route` and `manual_route`. Pass `null` explicitly when using default options. The user and frame expose snake_case queries. C# generic reads correspond to typed script getters such as `get_vector(action)`. See the [GDScript guide](gdscript.md).
+The autoload exposes `create_user(route, options)` and route helpers such as `window_route` and `manual_route`. Pass `null` explicitly when using default options. The user and frame expose snake_case queries. C# generic reads correspond to typed script getters such as `get_vector2(action)`. See the [GDScript guide](gdscript.md).
 
 ## 6. Optional adapters
 

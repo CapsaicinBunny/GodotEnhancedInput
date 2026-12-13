@@ -6,7 +6,7 @@ namespace GodotEnhancedInput;
 /// One action's state for one player, updated every tick: value, phase, the events of the last tick,
 /// and timings.
 /// </summary>
-public sealed class ActionState
+internal sealed class ActionState
 {
     internal ActionState(EnhancedInputAction action)
     {
@@ -203,7 +203,7 @@ public sealed class ActionState
 
     /// <summary>
     /// How many times the action has become triggered (entered <see cref="TriggerPhase.Triggered"/> from
-    /// another phase). Each is one activation; <see cref="InputPlayer.ConsumeTriggered"/> uses each once.
+    /// another phase). Each is one activation; <see cref="InputPlayer.TryConsumeBufferedTrigger"/> uses each once.
     /// </summary>
     public ulong TriggerCount { get => _facts.ActivationCount; internal set => _facts.ActivationCount = value; }
 
@@ -247,7 +247,7 @@ public sealed class ActionState
     // The action's structured value as its own triggers see it (created on first use).
     internal SampleBox Box;
 
-    // The activation (TriggerCount) last used by ConsumeTriggered.
+    // The activation (TriggerCount) last used by TryConsumeBufferedTrigger.
     internal ulong ConsumedActivation;
     internal bool ToggleOn;
     internal bool TogglePressed;
@@ -260,16 +260,16 @@ public sealed class ActionState
     internal InputTrigger[] TriggerEntries;
     internal int StackPlan = -1;                  // the plan compile the entries were last compared at
 
+    // The action as a signal argument, made once.
+    internal Variant SignalArg;
+    internal bool SignalArgReady;
+
     /// <summary>
     /// Moves to the next phase and works out the events of the transition:
     /// Idle→Ongoing: Started+Ongoing · Idle→Triggered: Started+Triggered · Ongoing→Ongoing: Ongoing ·
     /// Ongoing→Triggered: Triggered · Triggered→Triggered: Triggered · Triggered→Ongoing: Ongoing ·
     /// Ongoing→Idle: Canceled · Triggered→Idle: Completed · Idle→Idle: nothing.
     /// </summary>
-    // The action as a signal argument, made once.
-    internal Variant SignalArg;
-    internal bool SignalArgReady;
-
     internal void Advance(TriggerPhase next, in ActionValue value, double delta) => Advance(next, value, delta, value);
 
     internal void Advance(TriggerPhase next, in ActionValue value, double delta, in ActionValue rawValue) => Advance(next, value, delta, rawValue, 0, null);
@@ -562,10 +562,10 @@ public readonly struct ActionEventArgs
     /// <summary>The action's phase this tick.</summary>
     public TriggerPhase Phase { get; }
 
-    /// <summary>See <see cref="ActionState.ElapsedSeconds"/>.</summary>
+    /// <summary>See <see cref="ActionSnapshot.ElapsedSeconds"/>.</summary>
     public double ElapsedSeconds { get; }
 
-    /// <summary>See <see cref="ActionState.TriggeredSeconds"/>.</summary>
+    /// <summary>See <see cref="ActionSnapshot.TriggeredSeconds"/>.</summary>
     public double TriggeredSeconds { get; }
 }
 

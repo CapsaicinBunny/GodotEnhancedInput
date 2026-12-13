@@ -43,7 +43,9 @@ again. Reads on a closed user give neutral results and mutations are rejected.
 | `InputRoute.ForDevices(filter)` | A class of devices, such as `DeviceFilter.AnyJoypad`. |
 | `InputRoute.Manual()` | Tests or scenes that feed input explicitly. |
 
-Add a device to a window route with `WithDevices(device)`. Limit pointer input to
+Add a device to a window route with `WithDevices(device)`, or every pad a filter selects with
+`WithDevices(filter)` (GDScript `with_filter("any_joypad")`): `InputRoute.ForWindow(window).WithDevices(DeviceFilter.AnyJoypad)`
+is the usual single-player route, keyboard, mouse and touch plus any pad. Limit pointer input to
 a UI region with `WithPointerRegion(control)`. Opt into polling Godot's InputMap
 with `WithInputMap()` when it is part of the setup. Route builder methods return a
 route to pass to `CreateUser` or `SetRoute`.

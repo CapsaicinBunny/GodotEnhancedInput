@@ -10,8 +10,8 @@ namespace GodotEnhancedInput;
 /// racing wheels or flight sticks read through a native library, network or replay input, test
 /// fixtures. A backend registers its devices with <see cref="EnhancedInput"/> and writes the values of
 /// their named controls; bindings read them with <see cref="SourceKind.DeviceControl"/> sources
-/// ("deviceType / control"). Devices are routed to players like joypads: to the player they are
-/// assigned to, or to players that take unowned devices.
+/// ("deviceType / control"). Devices are routed to users like joypads: to the users whose <see cref="InputRoute"/>
+/// claims them.
 /// <para>Every member is called on the main thread, and the protected methods that register devices and write
 /// controls must be called from it too (from <see cref="Poll"/>, <see cref="HandleEvent"/> or another main-thread
 /// callback). A backend that reads hardware on a thread of its own hands its readings over with <see cref="Post"/>.
@@ -202,11 +202,11 @@ public abstract class InputBackend
 
     /// <summary>Writes a control value (buttons 0/1, axes, vectors, positions).</summary>
     protected void SetControl(string deviceType, int index, string control, Vector3 value)
-        => SetControl(deviceType, index, control, new Vector4(value.X, value.Y, value.Z, 0f));
+        => SetControl(deviceType, index, control, Lanes.Of(value));
 
     /// <summary>Sets a control to a rotation (stored as x, y, z, w).</summary>
     protected void SetControl(string deviceType, int index, string control, Quaternion value)
-        => SetControl(deviceType, index, control, ActionValue.FromQuaternion(value));
+        => SetControl(deviceType, index, control, Lanes.Of(value));
 
     /// <summary>Sets a control of one of this backend's devices (up to four components).</summary>
     protected void SetControl(string deviceType, int index, string control, Vector4 value)
@@ -224,11 +224,11 @@ public abstract class InputBackend
 
     /// <inheritdoc cref="SetControl(string, int, string, Vector4, ulong)"/>
     protected void SetControl(string deviceType, int index, string control, float value, ulong timestampUsec)
-        => SetControl(deviceType, index, control, new Vector4(value, 0f, 0f, 0f), timestampUsec);
+        => SetControl(deviceType, index, control, Lanes.Of(value), timestampUsec);
 
     /// <summary>
     /// Sets a tracked quantity — a pose's position or rotation, a gaze point: while it has a value it
-    /// counts as input even at the origin or identity (see <see cref="ActionState.IsTracked"/>). Call
+    /// counts as input even at the origin or identity (see <see cref="ActionSnapshot.IsTracked"/>). Call
     /// <see cref="ClearControl"/> when tracking is lost.
     /// </summary>
     protected void SetTrackedControl(string deviceType, int index, string control, Vector4 value)
@@ -236,11 +236,11 @@ public abstract class InputBackend
 
     /// <inheritdoc cref="SetTrackedControl(string, int, string, Vector4)"/>
     protected void SetTrackedControl(string deviceType, int index, string control, Vector3 value)
-        => SetTrackedControl(deviceType, index, control, new Vector4(value.X, value.Y, value.Z, 0f));
+        => SetTrackedControl(deviceType, index, control, Lanes.Of(value));
 
     /// <inheritdoc cref="SetTrackedControl(string, int, string, Vector4)"/>
     protected void SetTrackedControl(string deviceType, int index, string control, Quaternion value)
-        => SetTrackedControl(deviceType, index, control, ActionValue.FromQuaternion(value));
+        => SetTrackedControl(deviceType, index, control, Lanes.Of(value));
 
     /// <summary>A control has no value any more (tracking lost): actions reading it end canceled with <see cref="InputEndReason.TrackingLost"/>.</summary>
     protected void ClearControl(string deviceType, int index, string control)
@@ -285,5 +285,5 @@ public abstract class InputBackend
 
     /// <summary>Writes a scalar control value.</summary>
     protected void SetControl(string deviceType, int index, string control, float value)
-        => SetControl(deviceType, index, control, new Vector4(value, 0f, 0f, 0f));
+        => SetControl(deviceType, index, control, Lanes.Of(value));
 }

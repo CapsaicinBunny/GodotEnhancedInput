@@ -58,6 +58,7 @@ public partial class LatchModifier : InputModifier
     /// <inheritdoc/>
     public override Vector4 Apply(Vector4 value, in ModifierContext context)
     {
+        value = ModifierMath.Finite(value);   // a broken sample counts as zero: it is never kept
         var m = context.Memory;   // Previous4: the kept value · Previous.X: seconds since it was kept
         float dt = (float)context.Delta;
         switch (_mode)
@@ -131,6 +132,6 @@ public partial class LatchModifier : InputModifier
             nameof(Action) => _mode == LatchMode.Sample,
             _ => true,
         };
-        if (!shown) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.ShowIf(property, shown);
     }
 }

@@ -5,8 +5,8 @@
 1. Install and enable the addon in a Godot .NET project, then create the Move and Jump
    resources and Gameplay mapping context as described in
    [Install and create actions](getting-started.md#1-install-the-add-on).
-2. Add an `InputUserNode` to your scene. Leave its **Route** on **Main Window** to
-   receive keyboard, mouse and touch from the main window. Assign Gameplay under
+2. Add an `InputUserNode` to your scene. Leave its **Route** on **Single Player** to
+   receive keyboard, mouse and touch from the main window, and any gamepad. Assign Gameplay under
    **Contexts**, or assign a configuration that already lists it as a startup context.
 3. Give your gameplay script a reference to the node. Assign the Move and Jump action
    resources to the exported fields.
@@ -44,7 +44,7 @@ extends Node
 
 func _physics_process(_delta: float) -> void:
     var user: InputUser = input.get_user()
-    var direction := user.physics.get_vector(move)
+    var direction := user.physics.get_vector2(move)
     var jump_triggered := user.physics.was_triggered(jump)  # honours Jump's triggers
     # Pass direction and jump_triggered to your character controller.
 ```

@@ -51,7 +51,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Activates a context by id or name (at its <see cref="EnhancedInputMappingContext.DefaultPriority"/> unless given). False when unknown.</summary>
-    public bool ActivateContext(string idOrName, int? priority = null, ContextOptions options = default)
+    public bool ActivateContext(string idOrName, int? priority = null, ContextOptions? options = null)
     {
         var context = FindContext(idOrName);
         if (context == null) return false;
@@ -63,11 +63,11 @@ internal partial class InputPlayer
     public bool DeactivateContext(string idOrName)
     {
         var context = FindContext(idOrName);
-        return context != null && RemoveContext(context);
+        return context != null && ForceRemoveContext(context);
     }
 
     /// <summary>Activates a context by id or name until the handle is disposed (null when unknown).</summary>
-    public ContextHandle PushContext(string idOrName, int? priority = null, ContextOptions options = default)
+    public ContextHandle PushContext(string idOrName, int? priority = null, ContextOptions? options = null)
     {
         var context = FindContext(idOrName);
         return context == null ? null : PushContext(context, priority ?? context.DefaultPriority, options);

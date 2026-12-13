@@ -86,7 +86,8 @@ public class XRAndEyeTests
             system.Tick(Rig.Dt);
 
             player.GetValue(pinch).AsFloat().Should().Be(1f);
-            player.GetValue(grab).AsFloat().Should().BeLessThan(0.5f);
+            // Mean fingertip-to-palm distance (0.064 + 3 × 0.1) / 4 ≈ 0.091 m is past the grab range's 0.09 m: no grab at all.
+            player.GetValue(grab).AsFloat().Should().Be(0f);
             system.GetCustomDevice("xr", backend.IndexOf("/user/hand_tracker/gei_left")).Role.Should().Be(DeviceRole.XRHand);
         }
         finally

@@ -1,7 +1,7 @@
 /* ============================================================
    29. SIDEBAR
    scripts/navigation/sidebar.js and navigation-tree.js.
-   Modelled on Unity's manual: a link up to the documentation
+   Layout: a link up to the documentation
    home, the filter, the section title, then a plain tree with
    chevrons and a grey highlight on the current page.
    ============================================================ */

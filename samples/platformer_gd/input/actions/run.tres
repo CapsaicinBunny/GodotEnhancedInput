@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="EnhancedInputAction" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Sequences/ActionEvent.cs" id="1"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputEnumOption.cs" id="2"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputAction.cs" id="3"]
+
+[resource]
+script = ExtResource("3")
+IntegerMaximum = 10
+IntegerMinimum = 0
+ClampInteger = false
+IntegerRounding = 0
+InvalidOption = 0
+DefaultOptionId = ""
+Selection = 0
+Options = Array[ExtResource("2")]([])
+IntentionalIssues = PackedStringArray()
+Description = ""
+Events = Array[ExtResource("1")]([])
+TriggerWhenPaused = false
+ConsumeInput = true
+Ownership = 0
+Accumulation = 0
+ValueKind = 1
+Evaluation = 0
+KeepBufferedWhenCanceled = false
+MirrorToInputMap = ""
+DisplayName = "Run"
+FormerIds = PackedStringArray()
+Id = "run"
+Name = "run"
