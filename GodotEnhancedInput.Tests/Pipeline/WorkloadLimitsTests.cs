@@ -257,6 +257,33 @@ public class WorkloadLimitsTests
         rig.Player.GetState(steer).Value.Raw.X.Should().Be(expected);
     }
 
+    /// <summary>
+    /// Branches that both chains of their parent share make a graph with 2^depth ways down. The validator checks each
+    /// shared branch once, so 60 levels take milliseconds (walking every way took longer than the age of the universe),
+    /// and an issue deep inside is still reported.
+    /// </summary>
+    [Fact]
+    public void ValidatingBranchesSharedByBothChains_TakesTimeLinearInTheirCount()
+    {
+        var steer = Make.Action("steer", ActionValueKind.Axis1D);
+        var outer = new BranchModifier();
+        var branch = outer;
+        for (int i = 1; i < 60; i++)
+        {
+            var inner = new BranchModifier();
+            branch.Then.Add(inner);
+            branch.Else.Add(inner);
+            branch = inner;
+        }
+        branch.Else.Add(new CombineModifier());   // reads no action: an error the validator must still find
+        var binding = Make.Bind(steer, Key.D);
+        binding.Modifiers.Add(outer);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var issues = BindingValidator.Validate(new[] { Make.Context("C", binding) });
+        watch.Elapsed.TotalSeconds.Should().BeLessThan(5);
+        issues.Count(i => i.Rule == IssueRules.MissingModifierAction && i.Message.StartsWith("A Combine", System.StringComparison.Ordinal)).Should().Be(1, "the shared branch is checked once, where it is first met");
+    }
+
     [Fact]
     public void ThePage_StatesEveryLimit_WithTheValueTheCodeUses()
     {

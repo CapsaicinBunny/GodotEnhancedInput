@@ -154,6 +154,7 @@ public static class BindingValidator
                 Add(binding.IsRebindable ? IssueSeverity.Info : IssueSeverity.Warning, IssueRules.NoInput,
                     binding.IsRebindable ? "No default input (left for the player to choose)." : "The binding has no input.");
 
+            BeginWalk();
             CheckLists(binding.Modifiers, binding.Triggers, binding.Action, bound, Add);
             if (binding.Source?.Nature == ValueNature.Absolute) CheckDeltaTimeOnPosition(binding.Source, binding.Modifiers, Add);
             if (binding.Action != null) CheckStructuredBinding(binding, Add);
@@ -229,6 +230,7 @@ public static class BindingValidator
             else if (names.TryGetValue(action.Name, out var other) && other != action) Add(IssueSeverity.Warning, IssueRules.DuplicateActionName, $"Two different actions are named \"{action.Name}\".");
             else names[action.Name] = action;
 
+            BeginWalk();
             CheckLists(action.Modifiers, action.Triggers, action, bound, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
             CheckStructuredAction(action, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
             if (action.Events != null)
@@ -401,6 +403,16 @@ public static class BindingValidator
         return false;
     }
 
+    // The branches (with the kind they receive) and groups already checked in the walk of one binding's or action's
+    // lists. A branch or group that several chains share is checked once, where it is first met: walking it again for
+    // every way down to it took time exponential in how deep shared branches nest.
+    [System.ThreadStatic] private static HashSet<(object Stage, ActionValueKind? Kind)> _walked;
+
+    private static void BeginWalk() => (_walked ??= new()).Clear();
+
+    // False when the walk of these lists already checked this branch or group for this kind.
+    private static bool FirstVisit(object stage, ActionValueKind? kind) => _walked?.Add((stage, kind)) ?? true;
+
     private static void CheckLists(
         Godot.Collections.Array<InputModifier> modifiers,
         Godot.Collections.Array<InputTrigger> triggers,
@@ -470,6 +482,7 @@ public static class BindingValidator
             ReportNestingTooDeep("Trigger groups", at, add);
             return;
         }
+        if (!FirstVisit(group, null)) return;
         if (FindGroupCycle(group) is { } cycle)
         {
             ReportGroupCycle(cycle, at, add);
@@ -930,6 +943,7 @@ public static class BindingValidator
     // A branch's options must be its Enum action's, and the chains it runs are checked like any list.
     private static void CheckBranch(BranchModifier branch, string at, EnhancedInputAction self, HashSet<EnhancedInputAction> bound, AddIssue add, ActionValueKind? seen)
     {
+        if (!FirstVisit(branch, seen)) return;
         bool blend = branch.Mix == BranchMix.Blend;
         bool cases = !blend && branch.Condition == BranchCondition.OptionCases;
         if (!blend && branch.Condition == BranchCondition.Condition)
