@@ -1,5 +1,6 @@
 #if TOOLS
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Godot;
 
@@ -23,6 +24,23 @@ public partial class EnhancedInputDock
         // What the events table shows (action, sample count, newest time): rebuilt only when that changes, so a
         // selected row and the scroll position survive the refreshes.
         public string EventsShown;
+    }
+
+    /// <summary>
+    /// Lists the project's mapping contexts (with their priority) in a timeline workspace's context list, keeping the
+    /// ones that were selected selected.
+    /// </summary>
+    private void FillContextList(ItemList list)
+    {
+        var selected = new HashSet<string>();
+        foreach (int i in list.GetSelectedItems()) selected.Add(list.GetItemMetadata(i).AsString());
+        list.Clear();
+        foreach (var (path, context) in _contexts)
+        {
+            int i = list.AddItem($"{context}  ({context.DefaultPriority})");
+            list.SetItemMetadata(i, path);
+            if (selected.Contains(path)) list.Select(i, false);
+        }
     }
 
     /// <summary>

@@ -78,15 +78,7 @@ public partial class EnhancedInputDock
     private void RefreshLiveContexts()
     {
         if (T.LiveContexts == null) return;
-        var selected = new HashSet<string>();
-        foreach (int i in T.LiveContexts.GetSelectedItems()) selected.Add(T.LiveContexts.GetItemMetadata(i).AsString());
-        T.LiveContexts.Clear();
-        foreach (var (path, context) in _contexts)
-        {
-            int i = T.LiveContexts.AddItem($"{context}  ({context.DefaultPriority})");
-            T.LiveContexts.SetItemMetadata(i, path);
-            if (selected.Contains(path)) T.LiveContexts.Select(i, false);
-        }
+        FillContextList(T.LiveContexts);
         RefreshLiveLayouts();
     }
 

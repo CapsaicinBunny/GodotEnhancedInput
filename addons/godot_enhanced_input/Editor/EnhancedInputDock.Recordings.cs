@@ -96,15 +96,7 @@ public partial class EnhancedInputDock
     private void RefreshReplayContexts()
     {
         if (T.ReplayContexts == null) return;
-        var selected = new HashSet<string>();
-        foreach (int i in T.ReplayContexts.GetSelectedItems()) selected.Add(T.ReplayContexts.GetItemMetadata(i).AsString());
-        T.ReplayContexts.Clear();
-        foreach (var (path, context) in _contexts)
-        {
-            int i = T.ReplayContexts.AddItem($"{context}  ({context.DefaultPriority})");
-            T.ReplayContexts.SetItemMetadata(i, path);
-            if (selected.Contains(path)) T.ReplayContexts.Select(i, false);
-        }
+        FillContextList(T.ReplayContexts);
     }
 
     private void OpenRecording()
