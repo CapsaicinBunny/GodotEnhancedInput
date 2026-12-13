@@ -91,10 +91,7 @@ jobs:
           baseline=$(git rev-parse --verify "$BASELINE_COMMIT^{commit}")
           git worktree add --detach "$RUNNER_TEMP/gei-phase3" "$baseline"
           # Instrument both revisions with the same latency fixture and warm-up.
-          for fixture in ArchitectureBaselineTests.cs LatencyTests.cs; do
-            path="GodotEnhancedInput.Tests/Pipeline/$fixture"
-            cp "$path" "$RUNNER_TEMP/gei-phase3/$path"
-          done
+          bash .github/scripts/benchmark-fixtures.sh "$RUNNER_TEMP/gei-phase3" > /dev/null
           dotnet build "$TEST_PROJECT" -c Debug -p:Optimize=true
           dotnet build "$RUNNER_TEMP/gei-phase3/$TEST_PROJECT" -c Debug -p:Optimize=true
 
@@ -177,6 +174,8 @@ jobs:
           ./GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1 -Directory phase4-benchmarks -StepSummary $summary
           ./GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1 -Directory phase4-benchmarks/isolated-latency -IsolatedLatency -StepSummary $summary
           ./GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1 -Directory phase4-benchmarks/tiering-disabled -Diagnostic -StepSummary $summary
+          # Also in the log, for reading the results without the web page.
+          Get-Content -LiteralPath $summary
 
       - name: Upload performance and allocation measurements
         if: always()
