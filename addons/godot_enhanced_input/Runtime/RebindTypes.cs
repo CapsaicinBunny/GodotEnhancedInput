@@ -139,7 +139,14 @@ public sealed class CaptureOptions
     /// <summary>Ignore inputs held (and sticks off-centre) when the capture starts until they are released. On by default.</summary>
     public bool WaitForRelease { get; set; } = true;
 
-    /// <summary>Capture modifier chords: holding Ctrl and pressing S binds "Ctrl + S"; a modifier released alone binds itself.</summary>
+    /// <summary>
+    /// Capture modifier chords. Modifier keys (Ctrl, Shift, Alt, Meta) wait for what they go with: the first key or mouse
+    /// button pressed while they are held binds the chord, the modifiers in the order pressed (holding Ctrl and pressing
+    /// S binds "Ctrl + S"; Ctrl, Shift, then a click binds "Ctrl + Shift + Left Mouse Button"). The first modifier released
+    /// before any such press binds every modifier held at that moment: one alone binds itself, several bind a
+    /// modifiers-only chord ("Ctrl + Shift", whichever of the two is released first). Excluded modifiers are left out; a
+    /// chord the filter refuses lets the released modifier go, and the capture goes on.
+    /// </summary>
     public bool AllowChords { get; set; }
 
     /// <summary>Give up after this many seconds without a usable press (0: wait forever). Counted in user ticks.</summary>

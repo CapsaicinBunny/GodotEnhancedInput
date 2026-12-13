@@ -113,6 +113,13 @@ public partial class EnhancedInput
     private void FinishClose(UserState state)
     {
         state.CloseDeferred = false;
+        // A capture still waiting ends as UserClosed (only its handle hears of it: the user is closing), before the
+        // session, which would end it as SessionEnded.
+        if (IsInstanceValid(state.Runtime) && state.Runtime.IsCapturing)
+        {
+            try { state.Runtime.CancelCapture(RebindCaptureCancelReason.UserClosed); }
+            catch (Exception e) { GD.PushError($"[GodotEnhancedInput] closing user {state.Name} ({state.Id}): {e}"); }
+        }
         // An open rebinding session ends now, keeping what was done (and letting go of the profile), not when next read.
         if (state.RebindSession is { } session)
         {

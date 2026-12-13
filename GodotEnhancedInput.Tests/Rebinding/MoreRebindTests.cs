@@ -127,7 +127,7 @@ public class MoreRebindTests
         using (rig)
         {
             string canceled = null;
-            rig.Player.RebindCaptureCanceled += id => canceled = id;
+            rig.Player.RebindCaptureCanceled += (id, _) => canceled = id;
             rig.Player.StartCapture("jump_key", new CaptureOptions { TimeoutSeconds = 0.1 });
             rig.Tick(3);
             rig.Player.IsCapturing.Should().BeTrue();

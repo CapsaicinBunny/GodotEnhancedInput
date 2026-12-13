@@ -82,10 +82,12 @@ public class AuditRegressionTests
         context.Add(jump, InputSource.ForKey(Key.Space)).Rebindable("jump_key");
         using var rig = new Rig().Add(context);
         bool? timedOutInHandler = null;
-        rig.Player.RebindCaptureCanceled += _ => timedOutInHandler = rig.Player.LastCaptureTimedOut;
+        RebindCaptureCancelReason? reason = null;
+        rig.Player.RebindCaptureCanceled += (_, why) => (timedOutInHandler, reason) = (rig.Player.LastCaptureTimedOut, why);
         rig.Player.StartCapture("jump_key", new CaptureOptions { TimeoutSeconds = 0.05 });
         rig.Tick(6);
         timedOutInHandler.Should().BeTrue();
+        reason.Should().Be(RebindCaptureCancelReason.TimedOut);
     }
 
     [Fact]

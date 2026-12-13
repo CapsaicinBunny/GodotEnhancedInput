@@ -833,6 +833,71 @@ public partial class InputSource : Resource
     }
 
     /// <summary>
+    /// Whether two sources are a rebinding conflict: the same input, or one press that fires both. A chord
+    /// (<see cref="CompositeMode.WithModifiers"/>) is its main input (its last part) and its modifiers (the other parts);
+    /// any other source is its own main input, with no modifiers. Two sources conflict when their main inputs overlap
+    /// (<see cref="Overlaps(InputSource)"/>) and the modifiers of one are all among the other's: S and Ctrl + S (pressing
+    /// Ctrl + S fires S too, as every binding whose inputs are held fires), Ctrl + S and Ctrl + Shift + S, Ctrl + S twice.
+    /// Two chords of the same parts in another order conflict too (Ctrl + Shift and Shift + Ctrl). A chord's modifier that
+    /// is another source's main input is no conflict (Ctrl alone and Ctrl + S), nor are chords whose modifiers differ
+    /// (Ctrl + S and Shift + S). Any other composite conflicts where one of its parts does. Across contexts a consuming higher-priority context still hides every input its
+    /// bindings read from the contexts below, modifiers included.
+    /// </summary>
+    internal static bool Conflicts(InputSource a, InputSource b) => Conflicts(a, b, 0);
+
+    private static bool Conflicts(InputSource a, InputSource b, int depth)
+    {
+        if (a == null || b == null || a._kind == SourceKind.None || b._kind == SourceKind.None || depth >= MaxCompositeDepth) return false;
+        // Any other composite (axes from parts, the strongest of several, a pose) conflicts where one of its parts does:
+        // a four-way composite with a chord for a part is that chord there.
+        if (IsCompositeOfParts(a))
+        {
+            foreach (var part in a.Parts)
+                if (Conflicts(part, b, depth + 1)) return true;
+            return false;
+        }
+        if (IsCompositeOfParts(b)) return Conflicts(b, a, depth);
+        var (aMain, aModifiers) = SplitChord(a);
+        var (bMain, bModifiers) = SplitChord(b);
+        if (aMain == null || bMain == null) return false;
+        if (aMain.Overlaps(bMain) && (AllAmong(aModifiers, bModifiers) || AllAmong(bModifiers, aModifiers))) return true;
+        // The same parts in another order: Ctrl + Shift and Shift + Ctrl read the same, whichever is last.
+        if (aModifiers.Count == 0 || bModifiers.Count == 0 || aModifiers.Count != bModifiers.Count) return false;
+        aModifiers.Add(aMain);
+        bModifiers.Add(bMain);
+        return AllAmong(aModifiers, bModifiers) && AllAmong(bModifiers, aModifiers);
+
+        static bool AllAmong(List<InputSource> these, List<InputSource> those)
+        {
+            foreach (var x in these)
+            {
+                bool found = false;
+                foreach (var y in those)
+                    if (x.Overlaps(y)) { found = true; break; }
+                if (!found) return false;
+            }
+            return true;
+        }
+    }
+
+    private static bool IsCompositeOfParts(InputSource source) => source._kind == SourceKind.Composite && source.CompositeMode != CompositeMode.WithModifiers;
+
+    // A chord's main input (its last part, through nested chords) and its modifiers (every other part; empty parts read
+    // nothing and are left out). Any other source is its own main input.
+    private static (InputSource Main, List<InputSource> Modifiers) SplitChord(InputSource source)
+    {
+        var modifiers = new List<InputSource>();
+        for (int depth = 0; depth < MaxCompositeDepth && source is { _kind: SourceKind.Composite, CompositeMode: CompositeMode.WithModifiers }
+            && source.Parts.Count > 0; depth++)
+        {
+            for (int i = 0; i < source.Parts.Count - 1; i++)
+                if (source.Parts[i] is { } part && part._kind != SourceKind.None) modifiers.Add(part);
+            source = source.Parts[^1];
+        }
+        return (source, modifiers);
+    }
+
+    /// <summary>
     /// The parts a user can rebind one by one: the keys of a key composite (negative, positive / up,
     /// down, left, right), or the parts of a composite. A plain source has itself as its only part.
     /// </summary>

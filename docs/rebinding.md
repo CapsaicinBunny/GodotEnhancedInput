@@ -80,9 +80,24 @@ only store what differs.
 
 ### Conflicts
 
-Before changing anything, `Rebind` looks for other bindings whose current source reads any of the
-same input channels (`user.Rebinding.FindConflicts` does the same without changing anything). Opposite
-halves of one joypad axis do not conflict.
+Before changing anything, `Rebind` (and `RebindPart`, and a capture) looks for other bindings whose current
+source conflicts with the new one (`user.Rebinding.FindConflicts` does the same without changing anything). Two
+sources conflict when they are the same input, or when one press fires both. A chord ("Ctrl + S",
+`CompositeMode.WithModifiers`) is its main input, its last part, held with its modifiers, the other parts:
+
+| Bound | Given | Conflict | Why |
+|---|---|---|---|
+| Ctrl | Ctrl + S | no | Ctrl is only the chord's modifier; pressing S with Ctrl held is another press |
+| Ctrl + S | Shift + S | no | the modifiers differ: neither press fires the other |
+| S | Ctrl + S | yes | in one context every binding whose inputs are held fires, so Ctrl + S fires S too |
+| Ctrl + S | Ctrl + Shift + S | yes | Ctrl + Shift + S fires Ctrl + S too |
+| Ctrl + Shift | Shift + Ctrl | yes | the same keys in another order |
+| W/S/A/D | Ctrl + S | yes | a composite conflicts where one of its parts does |
+
+Plain sources conflict when they read one of the same input channels; opposite halves of one joypad axis do not.
+Across contexts, an action that consumes its input (`ConsumeInput`) in a higher-priority context hides every
+input its bindings read from the contexts below while it is active, a chord's modifiers included: Ctrl + S there
+hides Ctrl and S here. `AllContexts` reports what the table says, not what consumption hides.
 
 | `ConflictScope` | Looks in |
 |---|---|
@@ -109,7 +124,7 @@ capture it began.
 ```csharp
 var capture = user.Rebinding.BeginCapture("jump_key", new CaptureOptions { Joypad = false, TimeoutSeconds = 5 });
 capture.Completed += source => UpdateMenu(capture.Id, source);
-capture.Canceled += reason => ShowCanceled(capture.Id, reason);   // Canceled, TimedOut or Replaced
+capture.Canceled += reason => ShowCanceled(capture.Id, reason);   // a RebindCaptureCancelReason: TimedOut, CancelInput, ...
 ```
 
 # [GDScript](#tab/gdscript)
@@ -117,7 +132,7 @@ capture.Canceled += reason => ShowCanceled(capture.Id, reason);   // Canceled, T
 ```gdscript
 var capture = user.rebinding.begin_capture("jump_key", {"joypad": false, "timeout_seconds": 5.0}, -1)
 capture.Completed.connect(func(source): update_menu(capture.get_id(), source))
-capture.Canceled.connect(func(reason): show_canceled(capture.get_id(), reason))
+capture.Canceled.connect(func(reason): show_canceled(capture.get_id(), reason))   # GEI.RebindCaptureCancelReason.TIMED_OUT, ...
 ```
 
 ---
@@ -127,7 +142,15 @@ capture began on the same user), what it captured (`Source`, a copy) and what th
 refused by the conflict policy, and the conflicts). `Elapsed` and `Remaining` drive a countdown. `Cancel()` ends it
 and is false once it has ended, so it never cancels another screen's capture. One capture runs per user at a time.
 The user's `RebindCaptured` and `RebindCaptureCanceled` signals still report every capture, for code that watches
-all of them. `ForceCancelCapture()` ends whichever capture runs, for code that owns the whole user (a pause menu
+all of them.
+
+A capture that ends without a press says why, on both its handle's `Canceled(reason)` and the user's
+`RebindCaptureCanceled(rebindId, reason)`: a `RebindCaptureCancelReason` (`GEI.RebindCaptureCancelReason` in GDScript):
+`CancelInput` (a cancel key or button), `CanceledByCode` (`Cancel()` or `ForceCancelCapture()`), `TimedOut`, `Replaced`
+(another capture began), `SessionEnded` (the session it ran in ended), `UserClosed` (only the handle hears of that one).
+Everything a listener reads is final before any of these signals: the capture is over (`CurrentCapture` is null) and
+the handle's `Status` reads how it ended. Likewise when a press is captured: the slot, the handle's `Status`, `Source`
+and `Result` are final before the user's `RebindCaptured`, then `RebindCompleted`, then the handle's `Completed`. `ForceCancelCapture()` ends whichever capture runs, for code that owns the whole user (a pause menu
 closing every screen).
 
 The next press the player receives becomes the slot's source: a key (physical position by default),
@@ -248,7 +271,8 @@ canceled when that node leaves the tree, unless it was committed first; disposin
 itself, keeping what was done, the moment the user closes or another profile replaces the user's (`Profiles.Load`,
 `Profiles.Current = ...`). `Ended(committed)` is raised once when it ends, however it ends.
 
-However it ends, a capture still waiting for a key is canceled first (`RebindCaptureCanceled` is raised), so a key
+However it ends, a capture still waiting for a key is canceled first (`RebindCaptureCanceled` is raised, as
+`SessionEnded`; as `UserClosed` on the handle alone when the user closes), so a key
 pressed after *Back* or *Apply* changes nothing.
 
 A user has one open session at a time (`user.Rebinding.Session`), and so does a profile: users who share one
@@ -267,7 +291,7 @@ half-finished rebind must not drive the player.
 | `ExcludedKeys`, `ExcludedJoyButtons` | inputs that never bind (keys the menu uses); pressing them does nothing |
 | `Filter` | a function that accepts or ignores each captured source (e.g. "triggers only") |
 | `WaitForRelease` (on) | inputs already held — and sticks off-centre — when the capture starts are ignored until released, so the button that opened the prompt is not captured |
-| `AllowChords` | holding Ctrl and pressing S binds "Ctrl + S"; a modifier released alone binds itself |
+| `AllowChords` | modifier keys (Ctrl, Shift, Alt, Meta) wait for what they go with: holding Ctrl and pressing S (or clicking) binds "Ctrl + S" (or "Ctrl + click"), the modifiers in the order pressed; the first modifier released before that binds every modifier held then: one alone binds itself, Ctrl and Shift held bind "Ctrl + Shift", whichever is released first |
 | `TimeoutSeconds` | give up after this long without a usable press (counted in ticks); the capture's `Status` (`TimedOut`) tells a timeout from a cancel |
 
 A slot whose mappings are all limited to some controllers (`ActionBinding.Controllers`: a PlayStation slot) takes
