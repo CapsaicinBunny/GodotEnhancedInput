@@ -10,8 +10,20 @@ namespace GodotEnhancedInput;
 [Icon("res://addons/godot_enhanced_input/Icons/ActionBinding.svg")]
 public partial class ActionBinding : Resource
 {
-    /// <summary>The action this binding drives.</summary>
-    [Export] public EnhancedInputAction Action { get; set; }
+    /// <summary>The action this binding drives. Changing it on a binding in use takes effect at the next tick.</summary>
+    [Export]
+    public EnhancedInputAction Action
+    {
+        get => _action;
+        set
+        {
+            if (ReferenceEquals(_action, value)) return;
+            _action = value;
+            Edited();
+        }
+    }
+
+    private EnhancedInputAction _action;
 
     /// <summary>
     /// Stable identifier of this binding for tools, provenance and analytics (falls back to
@@ -81,21 +93,103 @@ public partial class ActionBinding : Resource
         RebindFormerIds = (string[])(RebindFormerIds ?? System.Array.Empty<string>()).Clone(),
     };
 
-    /// <summary>What it reads. A null source reads zero.</summary>
-    [Export] public InputSource Source { get; set; }
+    /// <summary>What it reads. A null source reads zero. Replacing it on a binding in use takes effect at the next tick.</summary>
+    [Export]
+    public InputSource Source
+    {
+        get => _source;
+        set
+        {
+            if (ReferenceEquals(_source, value)) return;
+            _source = value;
+            Edited();
+        }
+    }
 
-    /// <summary>Applied in order to this binding's value before its triggers.</summary>
-    [Export] public Array<InputModifier> Modifiers { get; set; } = new();
+    private InputSource _source;
 
-    /// <summary>Decide this binding's phase. Empty: triggered while the value is non-zero.</summary>
-    [Export] public Array<InputTrigger> Triggers { get; set; } = new();
+    /// <summary>
+    /// Applied in order to this binding's value before its triggers. Replacing the list, or editing it in place, on a
+    /// binding in use takes effect at the next tick.
+    /// </summary>
+    [Export]
+    public Array<InputModifier> Modifiers
+    {
+        get
+        {
+            ShareLists();
+            return _modifiers;
+        }
+        set
+        {
+            _modifiers = value ?? new();
+            Edited();
+        }
+    }
+
+    private Array<InputModifier> _modifiers = new();
+
+    /// <summary>
+    /// Decide this binding's phase. Empty: triggered while the value is non-zero. Replacing the list, or editing it in
+    /// place, on a binding in use takes effect at the next tick.
+    /// </summary>
+    [Export]
+    public Array<InputTrigger> Triggers
+    {
+        get
+        {
+            ShareLists();
+            return _triggers;
+        }
+        set
+        {
+            _triggers = value ?? new();
+            Edited();
+        }
+    }
+
+    private Array<InputTrigger> _triggers = new();
+
+    // The lists without marking them handed out (the runtime's own reads).
+    internal Array<InputModifier> ModifierList => _modifiers;
+    internal Array<InputTrigger> TriggerList => _triggers;
+
+    /// <summary>
+    /// Whether the lists were handed out through their getters: Godot arrays can then change through any alias, so a
+    /// runtime using this binding compares them with what it compiled at every tick.
+    /// </summary>
+    internal bool ListsShared { get; private set; }
+
+    // The first time: runtimes using the binding start watching its lists (nothing is compiled again for it).
+    private void ShareLists()
+    {
+        if (ListsShared) return;
+        ListsShared = true;
+        System.Threading.Interlocked.Increment(ref _sharedListsVersion);
+    }
+
+    private static int _sharedListsVersion;
+
+    /// <summary>Goes up whenever a binding hands its lists out for the first time.</summary>
+    internal static int SharedListsVersion => System.Threading.Volatile.Read(ref _sharedListsVersion);
 
     /// <summary>
     /// Binding groups this binding belongs to ("keyboard_mouse", "gamepad", "touch", "left_handed"…).
     /// When the user has an active <see cref="InputControlScheme"/>, a binding with groups is evaluated only if
     /// the scheme turns one of them on. Empty: always evaluated.
     /// </summary>
-    [Export] public string[] Groups { get; set; } = System.Array.Empty<string>();
+    [Export]
+    public string[] Groups
+    {
+        get => _groups;
+        set
+        {
+            _groups = value ?? System.Array.Empty<string>();
+            Edited();
+        }
+    }
+
+    private string[] _groups = System.Array.Empty<string>();
 
     /// <summary>
     /// The kinds of controller this mapping works on (<see cref="ControllerBrands.PlayStation"/>, a DualSense only…):
@@ -103,7 +197,19 @@ public partial class ActionBinding : Resource
     /// different actions on the same button. Its prompts are listed only for those pads, and a capture for it takes
     /// only their input. Keys, mouse, touch and other devices are not affected. None (the default): any controller.
     /// </summary>
-    [Export] public ControllerFamilies Controllers { get; set; } = ControllerFamilies.None;
+    [Export]
+    public ControllerFamilies Controllers
+    {
+        get => _controllers;
+        set
+        {
+            if (_controllers == value) return;
+            _controllers = value;
+            Edited();
+        }
+    }
+
+    private ControllerFamilies _controllers = ControllerFamilies.None;
 
     /// <summary>
     /// The glyph shown for this binding instead of the one its source would get (presentation only: input is

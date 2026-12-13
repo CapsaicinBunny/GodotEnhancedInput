@@ -332,7 +332,44 @@ internal partial class InputPlayer
             if (entry.PlanVersion != context.Version) return true;
             if (context.BindingList.Shared && entry.PlanCount != context.BindingList.Items.Count) return true;
         }
+        // Bindings whose modifier or trigger lists were handed out: an edit through any alias shows only here.
+        if (_watchedListsVersion != ActionBinding.SharedListsVersion)
+        {
+            _watchedListsVersion = ActionBinding.SharedListsVersion;
+            _watchedLists.Clear();
+            foreach (var compiled in _plan)
+                if (compiled.Binding.ListsShared) _watchedLists.Add(compiled);
+        }
+        foreach (var compiled in _watchedLists)
+            if (!SameItems(compiled.ModifierList, compiled.Modifiers) || !SameItems(compiled.TriggerList, compiled.Triggers)) return true;
+        // A source is read live, but the channels it reads were compiled: recheck them after any source edit.
+        if (_seenSourceVersion != InputSource.EditVersion)
+        {
+            _seenSourceVersion = InputSource.EditVersion;
+            foreach (var compiled in _plan)
+            {
+                if (compiled.Source == null) continue;
+                if (compiled.Source.Kind != compiled.SourceKind) return true;
+                _keyScratch.Clear();
+                compiled.Source.CollectKeys(_keyScratch);
+                if (!CollectionsMarshal.AsSpan(_keyScratch).SequenceEqual(compiled.Keys)) return true;
+            }
+        }
         return false;
+    }
+
+    private int _seenSourceVersion = -1;
+
+    private readonly List<CompiledBinding> _watchedLists = new();
+    private int _watchedListsVersion = -1;
+
+    private static bool SameItems<[MustBeVariant] T>(Godot.Collections.Array<T> list, T[] compiled) where T : GodotObject
+    {
+        int count = list?.Count ?? 0;
+        if (count != compiled.Length) return false;
+        for (int i = 0; i < count; i++)
+            if (!ReferenceEquals(list[i], compiled[i])) return false;
+        return true;
     }
 
     /// <summary>
@@ -358,6 +395,8 @@ internal partial class InputPlayer
         _hasSleepablePrograms = false;
         _sensorSources.Clear();
         _pollMouseRay = _pollTouchRay = false;
+        _watchedLists.Clear();
+        _seenSourceVersion = InputSource.EditVersion;
         _consumptionDirty = true;
         RecycleProgramLists(_actionsByKey);
         foreach (var program in _programs.Values) program.Bindings.Clear();
@@ -581,10 +620,15 @@ internal partial class InputPlayer
         compiled.Binding = binding;
         compiled.Action = action;
         compiled.Source = source;
+        compiled.SourceKind = source?.Kind ?? default;
         if (!CollectionsMarshal.AsSpan(_keyScratch).SequenceEqual(compiled.Keys)) compiled.Keys = _keyScratch.ToArray();
         compiled.Controllers = resolved.Controllers;
         compiled.Modifiers = Snapshot(resolved.Modifiers, compiled.Modifiers);
         compiled.Triggers = Snapshot(resolved.Triggers, compiled.Triggers);
+        compiled.ModifierList = resolved.Modifiers;
+        compiled.TriggerList = resolved.Triggers;
+        if (binding.ListsShared) _watchedLists.Add(compiled);
+        _watchedListsVersion = ActionBinding.SharedListsVersion;
         compiled.HasTriggers = HasTriggers(compiled.Triggers);
         compiled.PairedTapDistance = 0;
         compiled.MaskVersion = 0;

@@ -67,14 +67,16 @@ public partial class InputSource
     /// Which finger a <see cref="TouchChannel.Contact"/> source on any finger follows. The default keeps the
     /// first finger down until it is lifted, so a drag never changes hands half-way.
     /// </summary>
-    [Export] public ContactSelection ContactSelection { get; set; } = ContactSelection.LockedUntilRelease;
+    [Export] public ContactSelection ContactSelection { get => _contactSelection; set => Edit(ref _contactSelection, value); }
+    private ContactSelection _contactSelection = ContactSelection.LockedUntilRelease;
 
     /// <summary>
     /// For <see cref="TouchChannel.Contact"/> sources: a lifted finger's Ended sample keeps its last velocity (for flicks,
     /// throws and momentum) if the finger last moved at most this many seconds before it was lifted; one held still
     /// longer ends with zero velocity. A Canceled contact always ends with zero velocity and delta.
     /// </summary>
-    [Export(PropertyHint.Range, "0,1,0.01,suffix:s")] public float ReleaseVelocityWindow { get; set; } = 0.1f;
+    [Export(PropertyHint.Range, "0,1,0.01,suffix:s")] public float ReleaseVelocityWindow { get => _releaseVelocityWindow; set => Edit(ref _releaseVelocityWindow, value); }
+    private float _releaseVelocityWindow = 0.1f;
 
     /// <summary>
     /// For <see cref="CompositeMode.Pose"/>, <see cref="CompositeMode.Pose2D"/> and <see cref="CompositeMode.Ray"/>
@@ -83,7 +85,8 @@ public partial class InputSource
     /// device), and their sequences are not compared. Off by default: every part is read from one device, resolved
     /// once per reading, and parts naming different devices make the reading invalid.
     /// </summary>
-    [Export] public bool AllowMixedDevices { get; set; }
+    [Export] public bool AllowMixedDevices { get => _allowMixedDevices; set => Edit(ref _allowMixedDevices, value); }
+    private bool _allowMixedDevices;
 
     /// <summary>True for the composites that build structured samples (poses, rays).</summary>
     public bool IsSampleComposite => Kind == SourceKind.Composite && CompositeMode is CompositeMode.Pose or CompositeMode.Pose2D or CompositeMode.Ray;

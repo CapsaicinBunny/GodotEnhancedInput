@@ -273,8 +273,8 @@ public partial class InputBindingLayout : Resource
     {
         if (binding == null) return default;
         InputSource source = binding.Source;
-        var modifiers = binding.Modifiers;
-        var triggers = binding.Triggers;
+        var modifiers = binding.ModifierList;
+        var triggers = binding.TriggerList;
         bool enabled = true;
         var glyph = binding.PromptGlyph;
         var groups = binding.Groups ?? System.Array.Empty<string>();

@@ -173,6 +173,10 @@ internal partial class InputPlayer : Node, ISourceReader
         public ControllerFamilies Controllers;   // the controllers it reads, as the layout has them
         public InputModifier[] Modifiers;
         public InputTrigger[] Triggers;
+        // The lists the arrays above were taken from, to compare when the binding handed its lists out.
+        public SourceKind SourceKind;
+        public Godot.Collections.Array<InputModifier> ModifierList;
+        public Godot.Collections.Array<InputTrigger> TriggerList;
         public bool HasTriggers;
         public float PairedTapDistance;
         public ulong MaskVersion;
