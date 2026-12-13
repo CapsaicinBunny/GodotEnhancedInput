@@ -343,7 +343,7 @@ internal sealed class DockUi
             headerBox.BorderWidthBottom = folded ? 0 : 1;
             header.TooltipText = folded ? "Click to show." : "Click to fold away.";
         }
-        Apply(GetMeta(key, true).AsBool());   // folded until opened
+        Apply(ProjectSetting(key, true).AsBool());   // folded until opened
         header.MouseFilter = Control.MouseFilterEnum.Stop;
         header.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
         header.GuiInput += @event =>
@@ -351,7 +351,7 @@ internal sealed class DockUi
             if (@event is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) return;
             bool folded = content.Visible;
             Apply(folded);
-            SetMeta(key, folded);
+            SaveProjectSetting(key, folded);
             header.AcceptEvent();
         };
     }
@@ -563,7 +563,7 @@ internal sealed class DockUi
     private void Persist(HSplitContainer split, string key, float defaultWidth, bool fromRight)
     {
         float width = Px(defaultWidth);
-        double saved = GetMeta("pane_" + key, -1.0).AsDouble();
+        double saved = ProjectSetting("pane_" + key, -1.0).AsDouble();
         if (saved > 0) width = (float)saved;
         bool dragging = false;
         Control Side() => split.GetChildCount() < 2 ? null : split.GetChild<Control>(fromRight ? 1 : 0);
@@ -586,13 +586,18 @@ internal sealed class DockUi
         {
             dragging = false;
             if (Side() is { } side) width = side.Size.X;
-            SetMeta("pane_" + key, width);
+            SaveProjectSetting("pane_" + key, width);
         };
     }
 
-    private static Variant GetMeta(string key, Variant fallback)
+    /// <summary>
+    /// A setting of the plugin's kept for this project in the editor settings (not in the project files), or
+    /// <paramref name="fallback"/> when it was never saved.
+    /// </summary>
+    public static Variant ProjectSetting(string key, Variant fallback)
         => EditorInterface.Singleton?.GetEditorSettings()?.GetProjectMetadata(MetaSection, key, fallback) ?? fallback;
 
-    private static void SetMeta(string key, Variant value) => EditorInterface.Singleton?.GetEditorSettings()?.SetProjectMetadata(MetaSection, key, value);
+    /// <summary>Keeps a setting for this project (see <see cref="ProjectSetting"/>).</summary>
+    public static void SaveProjectSetting(string key, Variant value) => EditorInterface.Singleton?.GetEditorSettings()?.SetProjectMetadata(MetaSection, key, value);
 }
 #endif

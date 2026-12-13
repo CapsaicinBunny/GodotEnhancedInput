@@ -58,12 +58,12 @@ public partial class EnhancedInputDock
 
     private static int GlyphSetting(string key, int fallback, int count)
     {
-        int value = EditorInterface.Singleton.GetEditorSettings()?.GetProjectMetadata(SettingsSection, key, fallback).AsInt32() ?? fallback;
+        int value = DockUi.ProjectSetting(key, fallback).AsInt32();
         return value >= 0 && value < count ? value : fallback;
     }
 
     private static void SaveGlyphSetting(string key, int value)
-        => EditorInterface.Singleton.GetEditorSettings()?.SetProjectMetadata(SettingsSection, key, value);
+        => DockUi.SaveProjectSetting(key, value);
 
     private static int GlyphChoice => GlyphSetting("mapping_glyphs", GlyphsAuto, GlyphChoices.Length);
 
@@ -83,10 +83,10 @@ public partial class EnhancedInputDock
     {
         get
         {
-            var value = EditorInterface.Singleton.GetEditorSettings()?.GetProjectMetadata(SettingsSection, "glyph_tint", _ui.Accent) ?? _ui.Accent;
+            var value = DockUi.ProjectSetting("glyph_tint", _ui.Accent);
             return value.VariantType == Variant.Type.Color ? value.AsColor() : _ui.Accent;
         }
-        set => EditorInterface.Singleton.GetEditorSettings()?.SetProjectMetadata(SettingsSection, "glyph_tint", value);
+        set => DockUi.SaveProjectSetting("glyph_tint", value);
     }
 
     /// <summary>The joypad style glyphs are drawn in, or null when glyphs are off.</summary>

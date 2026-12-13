@@ -42,7 +42,7 @@ public partial class EnhancedInputDock
         {
             var config = LayoutConfig;
             if (config == null) return null;
-            string id = EditorInterface.Singleton.GetEditorSettings()?.GetProjectMetadata(SettingsSection, "editing_layout:" + ConfigPathOf(config), string.Empty).AsString();
+            string id = DockUi.ProjectSetting("editing_layout:" + ConfigPathOf(config), string.Empty).AsString();
             return string.IsNullOrEmpty(id) ? null : config.Layouts.FirstOrDefault(l => l != null && l.Id == id);
         }
     }
@@ -52,7 +52,7 @@ public partial class EnhancedInputDock
     {
         var config = LayoutConfig;
         if (config == null) return;
-        EditorInterface.Singleton.GetEditorSettings()?.SetProjectMetadata(SettingsSection, "editing_layout:" + ConfigPathOf(config), layout?.Id ?? string.Empty);
+        DockUi.SaveProjectSetting("editing_layout:" + ConfigPathOf(config), layout?.Id ?? string.Empty);
         RebuildActions();
         RebuildBindings();
         Sequences?.Refresh();

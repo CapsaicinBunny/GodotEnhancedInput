@@ -146,13 +146,10 @@ public partial class EnhancedInputDock
     //  Shared by the Devices tab: settings, the control table, the report
     // ------------------------------------------------------------------
 
-    private const string SettingsSection = "enhanced_input";
-
     /// <summary>A view toggle remembered for this project (editor settings, not the project files).</summary>
-    private static bool ViewSetting(string key, bool fallback)
-        => EditorInterface.Singleton.GetEditorSettings()?.GetProjectMetadata(SettingsSection, key, fallback).AsBool() ?? fallback;
+    private static bool ViewSetting(string key, bool fallback) => DockUi.ProjectSetting(key, fallback).AsBool();
 
-    private static void SaveViewSetting(string key, bool on) => EditorInterface.Singleton.GetEditorSettings()?.SetProjectMetadata(SettingsSection, key, on);
+    private static void SaveViewSetting(string key, bool on) => DockUi.SaveProjectSetting(key, on);
 
     private InputDeviceLayout InspectedLayout() => T.Inspected switch
     {
@@ -409,8 +406,8 @@ public partial class EnhancedInputDock
 
     private static Godot.Collections.Dictionary StateSetting(string key)
     {
-        var value = EditorInterface.Singleton.GetEditorSettings()?.GetProjectMetadata(SettingsSection, key, new Godot.Collections.Dictionary());
-        return value.HasValue && value.Value.VariantType == Variant.Type.Dictionary ? value.Value.AsGodotDictionary() : new Godot.Collections.Dictionary();
+        var value = DockUi.ProjectSetting(key, new Godot.Collections.Dictionary());
+        return value.VariantType == Variant.Type.Dictionary ? value.AsGodotDictionary() : new Godot.Collections.Dictionary();
     }
 
     /// <summary>
@@ -466,7 +463,7 @@ public partial class EnhancedInputDock
             if (json != T.LastLiveState)
             {
                 T.LastLiveState = json;
-                EditorInterface.Singleton.GetEditorSettings()?.SetProjectMetadata(SettingsSection, "live_state", state);
+                DockUi.SaveProjectSetting("live_state", state);
             }
             // What the Calibration tab applies calibrates the live view too.
             var applied = T.Wizard?.Applied;
