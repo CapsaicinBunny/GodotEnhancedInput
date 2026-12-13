@@ -119,9 +119,6 @@ public sealed partial class ActionSubscription : RefCounted
         EnhancedInput.EndScriptConnections(this, Fired);
     }
 
-    /// <summary>GDScript: the events it is called for (<see cref="Events"/>, the <see cref="ActionEvents"/> flags as an int).</summary>
-    public int get_events() => (int)Events;
-
     public override string ToString()
         => $"{ActionKey} {EventMask}{(!IsInstanceValid(this) ? " (disposed handle)" : Active ? "" : " (released)")}";
 }

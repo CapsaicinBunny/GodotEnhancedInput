@@ -20,4 +20,7 @@ partial class InputTester
 
     /// <inheritdoc cref="StepSeconds"/>
     public double get_step_seconds() => StepSeconds;
+
+    /// <inheritdoc cref="CaptureEveryTick"/>
+    public void set_capture_every_tick(bool capture_every_tick) => CaptureEveryTick = capture_every_tick;
 }

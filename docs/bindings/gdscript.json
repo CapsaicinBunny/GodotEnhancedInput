@@ -17,7 +17,8 @@
           "name": "get_events",
           "parameters": [],
           "returns": "int",
-          "binding": "hand-written",
+          "returnsEnum": "GEI.ActionEvents",
+          "binding": "generated",
           "member": "Events"
         },
         {
@@ -52,7 +53,8 @@
           "name": "get_conflict",
           "parameters": [],
           "returns": "int",
-          "binding": "hand-written",
+          "returnsEnum": "GEI.ContextConflict",
+          "binding": "generated",
           "member": "Conflict"
         },
         {
@@ -1002,7 +1004,8 @@
           "name": "get_loop",
           "parameters": [],
           "returns": "int",
-          "binding": "hand-written",
+          "returnsEnum": "GEI.InputLoop",
+          "binding": "generated",
           "member": "Loop"
         },
         {
@@ -1383,7 +1386,8 @@
           "name": "get_loop",
           "parameters": [],
           "returns": "int",
-          "binding": "hand-written",
+          "returnsEnum": "GEI.InputLoop",
+          "binding": "generated",
           "member": "Loop"
         },
         {
@@ -2196,12 +2200,12 @@
           "name": "set_capture_every_tick",
           "parameters": [
             {
-              "name": "capture",
+              "name": "capture_every_tick",
               "type": "bool"
             }
           ],
           "returns": "void",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "CaptureEveryTick"
         },
         {
@@ -4438,7 +4442,8 @@
           "name": "get_last_load_status",
           "parameters": [],
           "returns": "int",
-          "binding": "hand-written",
+          "returnsEnum": "GEI.ProfileLoadStatus",
+          "binding": "generated",
           "member": "LastLoadStatus"
         },
         {
@@ -4601,7 +4606,8 @@
           "name": "get_joypad_style",
           "parameters": [],
           "returns": "int",
-          "binding": "hand-written",
+          "returnsEnum": "GEI.JoypadStyle",
+          "binding": "generated",
           "member": "JoypadStyle"
         },
         {
@@ -4615,7 +4621,8 @@
           "name": "get_last_device_kind",
           "parameters": [],
           "returns": "int",
-          "binding": "hand-written",
+          "returnsEnum": "GEI.DeviceKind",
+          "binding": "generated",
           "member": "LastDeviceKind"
         },
         {
@@ -5579,7 +5586,8 @@
           "name": "get_status",
           "parameters": [],
           "returns": "int",
-          "binding": "hand-written",
+          "returnsEnum": "GEI.RebindCaptureStatus",
+          "binding": "generated",
           "member": "Status"
         },
         {

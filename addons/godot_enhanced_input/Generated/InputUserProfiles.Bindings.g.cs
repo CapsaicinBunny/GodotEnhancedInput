@@ -21,6 +21,10 @@ partial class InputUserProfiles
     [UserRead]
     public string get_id() => Id;
 
+    /// <inheritdoc cref="LastLoadStatus"/>
+    [UserRead]
+    public ProfileLoadStatus get_last_load_status() => LastLoadStatus;
+
     /// <inheritdoc cref="User"/>
     [UserRead]
     public InputUser get_user() => User;

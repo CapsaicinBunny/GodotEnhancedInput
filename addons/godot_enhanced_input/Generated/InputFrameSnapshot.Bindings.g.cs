@@ -15,6 +15,9 @@ partial class InputFrameSnapshot
     /// <inheritdoc cref="InputTime"/>
     public double get_input_time() => InputTime;
 
+    /// <inheritdoc cref="Loop"/>
+    public InputLoop get_loop() => Loop;
+
     /// <inheritdoc cref="User"/>
     public InputUser get_user() => User;
 

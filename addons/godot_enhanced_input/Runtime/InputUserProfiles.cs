@@ -115,10 +115,6 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
 
     private static string PathOrDefault(string path) => string.IsNullOrEmpty(path) ? null : path;
 
-    /// <summary>GDScript: how the last load went (<see cref="LastLoadStatus"/>: 0 none, 1 loaded, 2 missing, 3 unreadable, 4 not a profile, 5 unsupported format, 6 invalid name).</summary>
-    [UserRead]
-    public int get_last_load_status() => (int)LastLoadStatus;
-
     /// <summary>GDScript: what the last load warned about (<see cref="LastLoadWarnings"/>).</summary>
     [UserRead]
     public string[] get_last_load_warnings() => new List<string>(LastLoadWarnings).ToArray();

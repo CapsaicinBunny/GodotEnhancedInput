@@ -7,14 +7,16 @@ namespace BindingGenerator.Core;
 /// <summary>
 /// The migration step (--migrate): deletes every hand-written method the generator writes the same (an exact forwarder:
 /// same script signature, same attributes, a body that only forwards), with its doc comment, so that --write generates
-/// it instead. Nothing else is touched; run --write and the tests after it.
+/// it instead. It also deletes the forwarders that differ only where a script cannot tell: another parameter name
+/// (script calls are positional) or int declared for an enum (an enum crosses to GDScript as an int either way; the
+/// generated form names the enum in its hint). Nothing else is touched; run --write and the tests after it.
 /// </summary>
 internal static class Migration
 {
     public static List<string> RemoveExactForwarders(string root, GeneratorResult result)
     {
         var exact = result.Model.Types.SelectMany(t => t.Methods)
-            .Where(m => m.Origin == FormOrigin.HandWritten && m.Reproduction == Reproduction.Exact && !m.IsProperty && m.Location != null)
+            .Where(m => m.Origin == FormOrigin.HandWritten && m.Reproduction is Reproduction.Exact or Reproduction.ParameterNames or Reproduction.EnumAsInt && !m.IsProperty && m.Location != null)
             .Select(m => (Path: m.Location![..m.Location!.LastIndexOf(':')], Line: int.Parse(m.Location![(m.Location!.LastIndexOf(':') + 1)..], System.Globalization.CultureInfo.InvariantCulture), m.Name))
             .GroupBy(x => x.Path);
         var changes = new List<string>();

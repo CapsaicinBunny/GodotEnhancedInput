@@ -100,9 +100,6 @@ public sealed partial class InputFrameSnapshot : RefCounted
         ? $"InputFrameSnapshot({Loop} publication {Epoch}, tick {Tick}, {_actions.Count} actions)"
         : $"InputFrameSnapshot(tick {Tick}, {_actions.Count} actions)";
 
-    /// <summary>GDScript: <see cref="Loop"/> (0 physics, 1 process).</summary>
-    public int get_loop() => (int)Loop;
-
     /// <summary>GDScript: <see cref="Epoch"/>.</summary>
     public long get_epoch() => (long)Epoch;
 

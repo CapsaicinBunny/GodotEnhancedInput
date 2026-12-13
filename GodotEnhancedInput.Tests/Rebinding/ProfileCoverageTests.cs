@@ -577,7 +577,7 @@ public sealed class ProfileCoverageTests
         p.list().Should().Equal("slot1");
         p.load_named("slot1").Should().Be((int)ProfileLoadStatus.Loaded);
         p.load_named("a:b").Should().Be((int)ProfileLoadStatus.InvalidName);
-        p.get_last_load_status().Should().Be((int)ProfileLoadStatus.InvalidName);
+        p.get_last_load_status().Should().Be(ProfileLoadStatus.InvalidName);
         p.delete("slot1").Should().Be((int)Error.Ok);
         p.delete("slot1").Should().Be((int)Error.FileNotFound, "gone already");
         p.list().Should().BeEmpty();

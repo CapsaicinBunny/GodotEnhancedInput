@@ -255,14 +255,6 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     [UserChange]
     public bool set_icon_set(PromptIconSet icons) => _a.Change("set_icon_set", () => IconSet = icons);
 
-    /// <summary>GDScript: the kind of device last used (as <see cref="DeviceKind"/>).</summary>
-    [UserRead]
-    public int get_last_device_kind() => (int)LastDeviceKind;
-
-    /// <summary>GDScript: the joypad style in use (as <see cref="GodotEnhancedInput.JoypadStyle"/>).</summary>
-    [UserRead]
-    public int get_joypad_style() => (int)JoypadStyle;
-
     /// <summary>GDScript: the forced joypad style, or null.</summary>
     [UserRead]
     public Variant get_joypad_style_override() => JoypadStyleOverride is { } style ? (Variant)(int)style : default(Variant);

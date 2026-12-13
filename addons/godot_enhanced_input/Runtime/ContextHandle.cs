@@ -94,9 +94,6 @@ public sealed partial class ContextHandle : RefCounted
         finally { base.Dispose(disposing); }
     }
 
-    /// <summary>GDScript: what this hold asked for and did not get (<see cref="Conflict"/>), as <see cref="ContextConflict"/> flags.</summary>
-    public int get_conflict() => (int)Conflict;
-
     public override string ToString()
         => $"{_context?.Id ?? "(no context)"}{(!IsInstanceValid(this) ? " (disposed handle)" : Holds ? "" : " (released)")}";
 }

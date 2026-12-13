@@ -21,6 +21,14 @@ partial class InputUserPrompts
     [UserRead]
     public float get_joy_axis_threshold() => JoyAxisThreshold;
 
+    /// <inheritdoc cref="JoypadStyle"/>
+    [UserRead]
+    public JoypadStyle get_joypad_style() => JoypadStyle;
+
+    /// <inheritdoc cref="LastDeviceKind"/>
+    [UserRead]
+    public DeviceKind get_last_device_kind() => LastDeviceKind;
+
     /// <inheritdoc cref="LastJoypad"/>
     [UserRead]
     public int get_last_joypad() => LastJoypad;

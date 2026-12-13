@@ -12,6 +12,9 @@ partial class InputFrame
     /// <inheritdoc cref="Capture"/>
     public InputFrameSnapshot capture() => Capture();
 
+    /// <inheritdoc cref="Loop"/>
+    public InputLoop get_loop() => Loop;
+
     /// <inheritdoc cref="User"/>
     public InputUser get_user() => User;
 }

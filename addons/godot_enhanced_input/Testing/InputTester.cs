@@ -398,9 +398,6 @@ public sealed partial class InputTester : RefCounted
     /// <summary>GDScript: disconnects a virtual device. False, with an error, once closed.</summary>
     public bool remove_device(InputDeviceInfo device) => Script("remove_device", () => RemoveDevice(device));
 
-    /// <summary>GDScript: sets whether each tick keeps a capture.</summary>
-    public void set_capture_every_tick(bool capture) => CaptureEveryTick = capture;
-
     /// <summary>GDScript: the captures kept.</summary>
     public Godot.Collections.Array<InputFrameSnapshot> get_captures() => new(_captures);
 }
