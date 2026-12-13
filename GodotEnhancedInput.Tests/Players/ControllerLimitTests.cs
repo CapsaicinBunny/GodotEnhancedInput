@@ -113,10 +113,10 @@ public class ControllerLimitTests
         player.AddContext(Make.Context("C", playstation, xbox));
 
         system.FeedEvent(Pad(0, JoyButton.Y, true));   // the DualSense is in use
-        player.GetPrompts(jump, DeviceKind.Joypad).Select(p => p.Text).Should().Equal("Cross");
+        player.GetPrompts(jump, InputDeviceKind.Joypad).Select(p => p.Text).Should().Equal("Cross");
         system.FeedEvent(Pad(1, JoyButton.Y, true));   // now the Xbox pad
-        player.GetPrompts(jump, DeviceKind.Joypad).Select(p => p.Text).Should().Equal("B");
-        player.GetPrompts(jump, DeviceKind.Joypad, JoypadStyle.PlayStation).Select(p => p.Text).Should().ContainSingle().Which.Should().Be("Cross", "a style asked for");
+        player.GetPrompts(jump, InputDeviceKind.Joypad).Select(p => p.Text).Should().Equal("B");
+        player.GetPrompts(jump, InputDeviceKind.Joypad, JoypadStyle.PlayStation).Select(p => p.Text).Should().ContainSingle().Which.Should().Be("Cross", "a style asked for");
     });
 
     [Fact]
@@ -128,7 +128,7 @@ public class ControllerLimitTests
         var xbox = Make.Bind(jump, InputSource.ForJoyButton(JoyButton.B));
         xbox.Controllers = ControllerSets.Xbox;
         using var rig = new Rig().Add(Make.Context("C", playstation, xbox));
-        rig.Player.GetPrompts(jump, DeviceKind.Joypad).Select(p => p.Text).Should().Equal("Cross", "B");
+        rig.Player.GetPrompts(jump, InputDeviceKind.Joypad).Select(p => p.Text).Should().Equal("Cross", "B");
     }
 
     [Fact]

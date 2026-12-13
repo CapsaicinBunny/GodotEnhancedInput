@@ -72,7 +72,7 @@ public partial class EnhancedInput
     {
         InputDeviceInfo found = null;
         foreach (var d in _devices)
-            if (d.Kind == DeviceKind.Custom && d.Index == index && deviceType.SequenceEqual(d.DeviceType) && (found == null || d.IsDeviceConnected)) found = d;
+            if (d.Kind == InputDeviceKind.Custom && d.Index == index && deviceType.SequenceEqual(d.DeviceType) && (found == null || d.IsDeviceConnected)) found = d;
         return found;
     }
 
@@ -82,7 +82,7 @@ public partial class EnhancedInput
     private bool CustomIndexTaken(string deviceType, int index, InputDeviceInfo except)
     {
         foreach (var d in _devices)
-            if (d != except && d.Kind == DeviceKind.Custom && d.IsDeviceConnected && d.DeviceType == deviceType && d.Index == index) return true;
+            if (d != except && d.Kind == InputDeviceKind.Custom && d.IsDeviceConnected && d.DeviceType == deviceType && d.Index == index) return true;
         return false;
     }
 
@@ -121,7 +121,7 @@ public partial class EnhancedInput
 
         if (device == null)
         {
-            device = new InputDeviceInfo(id, DeviceKind.Custom, runtime, name) { DeviceType = deviceType };
+            device = new InputDeviceInfo(id, InputDeviceKind.Custom, runtime, name) { DeviceType = deviceType };
             _devices.Add(device);
         }
         device.Index = runtime;

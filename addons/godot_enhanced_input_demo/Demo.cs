@@ -106,7 +106,7 @@ public partial class Demo : Node2D
         AddChild(new InputDebugOverlay { Host = _system });
     }
 
-    private void OnInputDeviceChanged(DeviceKind kind, int joypad) => UpdateHelp();
+    private void OnInputDeviceChanged(InputDeviceKind kind, int joypad) => UpdateHelp();
 
     private void UpdateHelp()
     {

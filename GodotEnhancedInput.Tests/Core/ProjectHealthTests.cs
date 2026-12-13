@@ -89,7 +89,7 @@ public class ProjectHealthTests
         };
         foreach (var source in sources)
             BindingEditing.DeviceKindOf(source).Should().Be(InputPrompts.DeviceKindOf(source), source.Describe());
-        BindingEditing.DeviceKindOf(InputSource.ForInputMapAction("ui_accept")).Should().Be(DeviceKind.Other, "an InputMap action is no device of its own");
+        BindingEditing.DeviceKindOf(InputSource.ForInputMapAction("ui_accept")).Should().Be(InputDeviceKind.Other, "an InputMap action is no device of its own");
     }
 
     [Fact]

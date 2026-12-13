@@ -119,39 +119,39 @@ public class PromptNameCoverageTests
     };
 
     [Theory]
-    [InlineData("pen pressure", "Pen", DeviceKind.Pen, "pen_pressure")]
-    [InlineData("pen tilt", "Pen Tilt", DeviceKind.Pen, "pen_tilt")]
-    [InlineData("eraser", "Eraser", DeviceKind.Pen, "pen_eraser")]
-    [InlineData("device gyro", "Tilt Device", DeviceKind.Touch, "device_gyroscope")]
-    [InlineData("pad gyro", "Gyro", DeviceKind.Joypad, "joy_gyroscope")]
-    [InlineData("shake", "Shake", DeviceKind.Joypad, "joy_accelerometer")]
-    [InlineData("device gravity", "Tilt Device", DeviceKind.Touch, "device_gravity")]
-    [InlineData("pad gravity", "Tilt Controller", DeviceKind.Joypad, "joy_gravity")]
-    [InlineData("device orientation", "Turn Device", DeviceKind.Touch, "device_orientation")]
-    [InlineData("pad orientation", "Turn Controller", DeviceKind.Joypad, "joy_orientation")]
-    [InlineData("compass", "Compass", DeviceKind.Touch, "device_magnetometer")]
-    [InlineData("touchpad", "Touchpad", DeviceKind.Joypad, "joy_touchpad")]
-    [InlineData("touchpad pressure", "Touchpad Pressure", DeviceKind.Joypad, "joy_touchpad")]
-    [InlineData("touchpad fingers", "Touchpad Fingers", DeviceKind.Joypad, "joy_touchpad")]
-    [InlineData("pinch", "Pinch", DeviceKind.Touch, "gesture_pinch")]
-    [InlineData("twist", "Twist", DeviceKind.Touch, "gesture_rotate")]
-    [InlineData("two-finger drag", "Two-Finger Drag", DeviceKind.Touch, "gesture_two_finger_drag")]
-    [InlineData("touch drag", "Swipe", DeviceKind.Touch, "touch_drag")]
-    [InlineData("mouse position", "Pointer", DeviceKind.KeyboardMouse, "mouse_position")]
-    [InlineData("mouse motion", "Mouse", DeviceKind.KeyboardMouse, "mouse_motion")]
-    [InlineData("mouse wheel", "Mouse Wheel", DeviceKind.KeyboardMouse, "mouse_wheel")]
-    [InlineData("device control", "shift up", DeviceKind.Custom, "wheel_shift_up")]
-    [InlineData("midi control", "Sustain Pedal", DeviceKind.Custom, "midi_cc_64")]
-    [InlineData("virtual", "Jump Button", DeviceKind.Touch, "virtual_jump_button")]
-    [InlineData("input map action", "gei_no_such_action", DeviceKind.Other, "action_gei_no_such_action")]
-    [InlineData("left key", "Left Shift", DeviceKind.KeyboardMouse, "key_left_shift")]
-    [InlineData("right key", "Right Ctrl", DeviceKind.KeyboardMouse, "key_right_ctrl")]
-    [InlineData("modifiers", "Ctrl + Shift + S", DeviceKind.KeyboardMouse, "key_ctrl+key_shift+key_s")]
-    [InlineData("any of", "E / West", DeviceKind.Joypad, "key_e+joy_x")]
-    [InlineData("axis composite", "D-Pad Left/D-Pad Right", DeviceKind.Joypad, "joy_dpad_left+joy_dpad_right")]
-    [InlineData("empty composite", "", DeviceKind.Other, "")]
-    [InlineData("nothing", "", DeviceKind.Other, "")]
-    public void EverySourceKind_HasANameADeviceKindAndAnIconKey(string what, string name, DeviceKind kind, string iconKey)
+    [InlineData("pen pressure", "Pen", InputDeviceKind.Pen, "pen_pressure")]
+    [InlineData("pen tilt", "Pen Tilt", InputDeviceKind.Pen, "pen_tilt")]
+    [InlineData("eraser", "Eraser", InputDeviceKind.Pen, "pen_eraser")]
+    [InlineData("device gyro", "Tilt Device", InputDeviceKind.Touch, "device_gyroscope")]
+    [InlineData("pad gyro", "Gyro", InputDeviceKind.Joypad, "joy_gyroscope")]
+    [InlineData("shake", "Shake", InputDeviceKind.Joypad, "joy_accelerometer")]
+    [InlineData("device gravity", "Tilt Device", InputDeviceKind.Touch, "device_gravity")]
+    [InlineData("pad gravity", "Tilt Controller", InputDeviceKind.Joypad, "joy_gravity")]
+    [InlineData("device orientation", "Turn Device", InputDeviceKind.Touch, "device_orientation")]
+    [InlineData("pad orientation", "Turn Controller", InputDeviceKind.Joypad, "joy_orientation")]
+    [InlineData("compass", "Compass", InputDeviceKind.Touch, "device_magnetometer")]
+    [InlineData("touchpad", "Touchpad", InputDeviceKind.Joypad, "joy_touchpad")]
+    [InlineData("touchpad pressure", "Touchpad Pressure", InputDeviceKind.Joypad, "joy_touchpad")]
+    [InlineData("touchpad fingers", "Touchpad Fingers", InputDeviceKind.Joypad, "joy_touchpad")]
+    [InlineData("pinch", "Pinch", InputDeviceKind.Touch, "gesture_pinch")]
+    [InlineData("twist", "Twist", InputDeviceKind.Touch, "gesture_rotate")]
+    [InlineData("two-finger drag", "Two-Finger Drag", InputDeviceKind.Touch, "gesture_two_finger_drag")]
+    [InlineData("touch drag", "Swipe", InputDeviceKind.Touch, "touch_drag")]
+    [InlineData("mouse position", "Pointer", InputDeviceKind.KeyboardMouse, "mouse_position")]
+    [InlineData("mouse motion", "Mouse", InputDeviceKind.KeyboardMouse, "mouse_motion")]
+    [InlineData("mouse wheel", "Mouse Wheel", InputDeviceKind.KeyboardMouse, "mouse_wheel")]
+    [InlineData("device control", "shift up", InputDeviceKind.Custom, "wheel_shift_up")]
+    [InlineData("midi control", "Sustain Pedal", InputDeviceKind.Custom, "midi_cc_64")]
+    [InlineData("virtual", "Jump Button", InputDeviceKind.Touch, "virtual_jump_button")]
+    [InlineData("input map action", "gei_no_such_action", InputDeviceKind.Other, "action_gei_no_such_action")]
+    [InlineData("left key", "Left Shift", InputDeviceKind.KeyboardMouse, "key_left_shift")]
+    [InlineData("right key", "Right Ctrl", InputDeviceKind.KeyboardMouse, "key_right_ctrl")]
+    [InlineData("modifiers", "Ctrl + Shift + S", InputDeviceKind.KeyboardMouse, "key_ctrl+key_shift+key_s")]
+    [InlineData("any of", "E / West", InputDeviceKind.Joypad, "key_e+joy_x")]
+    [InlineData("axis composite", "D-Pad Left/D-Pad Right", InputDeviceKind.Joypad, "joy_dpad_left+joy_dpad_right")]
+    [InlineData("empty composite", "", InputDeviceKind.Other, "")]
+    [InlineData("nothing", "", InputDeviceKind.Other, "")]
+    public void EverySourceKind_HasANameADeviceKindAndAnIconKey(string what, string name, InputDeviceKind kind, string iconKey)
     {
         var source = SourceFor(what);
         InputPrompts.GetName(source).Should().Be(name, what);
@@ -163,7 +163,7 @@ public class PromptNameCoverageTests
     public void NullSource_HasNoNameKindOrIcon()
     {
         InputPrompts.GetName(null).Should().BeEmpty();
-        InputPrompts.DeviceKindOf(null).Should().Be(DeviceKind.Other);
+        InputPrompts.DeviceKindOf(null).Should().Be(InputDeviceKind.Other);
         InputPrompts.GetIconKey(null).Should().BeEmpty();
     }
 
@@ -270,7 +270,7 @@ public class PromptNameCoverageTests
         var action = Make.Action("cov_prompt");
         var plain = new ActionPrompt(action, null, null, InputSource.ForKey(Key.F), JoypadStyle.Xbox);
         (plain.Text, plain.SourceText, plain.ChordText, plain.IconKey, plain.DeviceKind, plain.Controllers)
-            .Should().Be(("F", "F", "", "key_f", DeviceKind.KeyboardMouse, ControllerFamilies.None));
+            .Should().Be(("F", "F", "", "key_f", InputDeviceKind.KeyboardMouse, ControllerFamilies.None));
         plain.ToString().Should().Be("F");
         var chorded = new ActionPrompt(action, null, null, InputSource.ForJoyButton(JoyButton.A), JoypadStyle.Xbox, chordText: "LB");
         chorded.Text.Should().Be("LB + A");

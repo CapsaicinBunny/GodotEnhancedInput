@@ -195,7 +195,7 @@ public class BackendCoverageTests
             host.AddBackend(box);
             var device = box.Add(3, name);
             device.Role.Should().Be(role);
-            device.Kind.Should().Be(DeviceKind.Custom);
+            device.Kind.Should().Be(InputDeviceKind.Custom);
             device.DeviceType.Should().Be(type);
         }
         finally

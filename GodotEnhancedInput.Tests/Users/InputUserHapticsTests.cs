@@ -320,7 +320,7 @@ public sealed class InputUserHapticsTests
 
             Assert.False(windowUser.ControlSchemes.RequiredDevicesAvailable(needsPad), "another user's pad is no pad of its own");
             Assert.True(windowUser.ControlSchemes.RequiredDevicesAvailable(needsKeys));
-            Assert.Contains(windowUser.ControlSchemes.GetUsableDevices(), d => d.Kind == DeviceKind.KeyboardMouse);
+            Assert.Contains(windowUser.ControlSchemes.GetUsableDevices(), d => d.Kind == InputDeviceKind.KeyboardMouse);
             Assert.True(padUser.ControlSchemes.RequiredDevicesAvailable(needsPad));
             Assert.False(padUser.ControlSchemes.RequiredDevicesAvailable(needsKeys));
 

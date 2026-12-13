@@ -94,23 +94,23 @@ public class PromptTests
     public void LastDevice_FollowsDeliberateInput()
     {
         using var rig = new Rig();
-        var changes = new List<(DeviceKind, int)>();
+        var changes = new List<(InputDeviceKind, int)>();
         rig.Player.InputDeviceChanged += (kind, pad) => changes.Add((kind, pad));
 
-        rig.Player.LastDeviceKind.Should().Be(DeviceKind.Other);
+        rig.Player.LastDeviceKind.Should().Be(InputDeviceKind.Other);
         rig.Press(Key.Q);
         rig.Player.FeedEvent(new InputEventMouseMotion { Relative = new Vector2(1, 0) });
         rig.Player.FeedEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = 0.2f, Device = 1 });
-        rig.Player.LastDeviceKind.Should().Be(DeviceKind.KeyboardMouse, "tiny mouse and stick movements do not count");
+        rig.Player.LastDeviceKind.Should().Be(InputDeviceKind.KeyboardMouse, "tiny mouse and stick movements do not count");
 
         rig.Player.FeedEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true, Device = 2 });
-        rig.Player.LastDeviceKind.Should().Be(DeviceKind.Joypad);
+        rig.Player.LastDeviceKind.Should().Be(InputDeviceKind.Joypad);
         rig.Player.LastJoypad.Should().Be(2);
 
         rig.Player.FeedEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = 0.9f, Device = 3 });
         rig.Player.FeedEvent(new InputEventScreenTouch { Index = 0, Pressed = true });
 
-        changes.Should().Equal((DeviceKind.KeyboardMouse, -1), (DeviceKind.Joypad, 2), (DeviceKind.Joypad, 3), (DeviceKind.Touch, 3));
+        changes.Should().Equal((InputDeviceKind.KeyboardMouse, -1), (InputDeviceKind.Joypad, 2), (InputDeviceKind.Joypad, 3), (InputDeviceKind.Touch, 3));
     }
 
     [Fact]
@@ -151,10 +151,10 @@ public class PromptTests
             var prompt = rig.Player.GetPrompts(jump).Single();
             prompt.Text.Should().Be("A");
             prompt.IconKey.Should().Be("joy_a");
-            prompt.DeviceKind.Should().Be(DeviceKind.Joypad);
+            prompt.DeviceKind.Should().Be(InputDeviceKind.Joypad);
             prompt.Style.Should().Be(JoypadStyle.Xbox);
 
-            rig.Player.GetPromptText(jump, DeviceKind.Touch).Should().Be("touch_jump");
+            rig.Player.GetPromptText(jump, InputDeviceKind.Touch).Should().Be("touch_jump");
         }
     }
 
@@ -165,11 +165,11 @@ public class PromptTests
         using (rig)
         {
             rig.Player.Rebind("jump_key", InputSource.ForKey(Key.J));
-            rig.Player.GetPromptText(jump, DeviceKind.KeyboardMouse).Should().Be("J");
+            rig.Player.GetPromptText(jump, InputDeviceKind.KeyboardMouse).Should().Be("J");
 
             rig.Player.ClearRebind("jump_key");
-            rig.Player.GetPrompts(jump, DeviceKind.KeyboardMouse).Select(p => p.DeviceKind)
-                .Should().NotContain(DeviceKind.KeyboardMouse, "cleared; falls back to every other source");
+            rig.Player.GetPrompts(jump, InputDeviceKind.KeyboardMouse).Select(p => p.DeviceKind)
+                .Should().NotContain(InputDeviceKind.KeyboardMouse, "cleared; falls back to every other source");
         }
     }
 
@@ -181,7 +181,7 @@ public class PromptTests
         {
             var other = Make.Context("other", Make.Bind(jump, Key.Space));
             rig.Add(other, 5);
-            rig.Player.GetPrompts(jump, DeviceKind.KeyboardMouse).Should().ContainSingle();
+            rig.Player.GetPrompts(jump, InputDeviceKind.KeyboardMouse).Should().ContainSingle();
 
             rig.Player.ForceRemoveContext(context);
             rig.Player.ForceRemoveContext(other);
@@ -199,7 +199,7 @@ public class PromptTests
             Make.Bind(sprint, InputSource.ForJoyButton(JoyButton.LeftShoulder)),
             Make.Bind(dash, Key.Space, new ConditionTrigger { Condition = ActionTriggeredCondition.Of(sprint) })));
 
-        var prompt = rig.Player.GetPrompts(dash, DeviceKind.KeyboardMouse).Single();
+        var prompt = rig.Player.GetPrompts(dash, InputDeviceKind.KeyboardMouse).Single();
         prompt.Text.Should().Be("Shift + Space");
         prompt.SourceText.Should().Be("Space");
         prompt.ChordText.Should().Be("Shift", "the chord uses the same kind of device");
@@ -219,8 +219,8 @@ public class PromptTests
             Make.Bind(dash, Key.Space, TriggerGroup.Of(TriggerGroupMode.All, new PressedTrigger(), new ConditionTrigger { Condition = ActionTriggeredCondition.Of(sprint) })),
             Make.Bind(roll, Key.R, blocker)));
 
-        rig.Player.GetPrompts(dash, DeviceKind.KeyboardMouse).Single().Text.Should().Be("Shift + Space");
-        rig.Player.GetPrompts(roll, DeviceKind.KeyboardMouse).Single().Text.Should().Be("R");
+        rig.Player.GetPrompts(dash, InputDeviceKind.KeyboardMouse).Single().Text.Should().Be("Shift + Space");
+        rig.Player.GetPrompts(roll, InputDeviceKind.KeyboardMouse).Single().Text.Should().Be("R");
     }
 
     [Fact]

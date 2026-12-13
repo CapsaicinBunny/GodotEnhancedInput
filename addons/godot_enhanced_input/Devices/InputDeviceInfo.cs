@@ -75,9 +75,9 @@ public enum DeviceRoles
 public sealed partial class InputDeviceInfo : RefCounted
 {
     /// <summary>For Godot only: a device made this way is known to no host.</summary>
-    public InputDeviceInfo() : this(string.Empty, DeviceKind.Other, -1, string.Empty) => IsDeviceConnected = false;
+    public InputDeviceInfo() : this(string.Empty, InputDeviceKind.Other, -1, string.Empty) => IsDeviceConnected = false;
 
-    internal InputDeviceInfo(string id, DeviceKind kind, int index, string name)
+    internal InputDeviceInfo(string id, InputDeviceKind kind, int index, string name)
     {
         Id = id;
         Kind = kind;
@@ -97,11 +97,11 @@ public sealed partial class InputDeviceInfo : RefCounted
     /// </summary>
     public InputDeviceLayout Layout => Kind switch
     {
-        DeviceKind.Joypad => InputDeviceLayout.Gamepad(HardwareFeatures | Features, Style),
-        DeviceKind.KeyboardMouse => InputDeviceLayout.KeyboardMouse,
-        DeviceKind.Touch => InputDeviceLayout.Touch,
-        DeviceKind.Pen => InputDeviceLayout.Pen,
-        DeviceKind.Custom => Backend?.DescribeDevice(this),
+        InputDeviceKind.Joypad => InputDeviceLayout.Gamepad(HardwareFeatures | Features, Style),
+        InputDeviceKind.KeyboardMouse => InputDeviceLayout.KeyboardMouse,
+        InputDeviceKind.Touch => InputDeviceLayout.Touch,
+        InputDeviceKind.Pen => InputDeviceLayout.Pen,
+        InputDeviceKind.Custom => Backend?.DescribeDevice(this),
         _ => null,
     };
 
@@ -129,10 +129,10 @@ public sealed partial class InputDeviceInfo : RefCounted
     public string Id { get; }
 
     /// <summary>The device kind (for prompts and users' device filters).</summary>
-    public DeviceKind Kind { get; }
+    public InputDeviceKind Kind { get; }
 
-    /// <summary>Whether the device is a joypad (<see cref="Kind"/> is <see cref="DeviceKind.Joypad"/>).</summary>
-    public bool IsJoypad => Kind == DeviceKind.Joypad;
+    /// <summary>Whether the device is a joypad (<see cref="Kind"/> is <see cref="InputDeviceKind.Joypad"/>).</summary>
+    public bool IsJoypad => Kind == InputDeviceKind.Joypad;
 
     /// <summary>The current joypad index or custom device index (−1 for keyboard, touch and pen). A pad can come back under another index.</summary>
     public int Index { get; internal set; }

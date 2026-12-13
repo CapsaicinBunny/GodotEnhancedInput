@@ -6,7 +6,7 @@ namespace GodotEnhancedInput;
 internal partial class InputPlayer
 {
     /// <summary>Raised when the player starts using another kind of device (or another joypad).</summary>
-    [Signal] public delegate void InputDeviceChangedEventHandler(DeviceKind kind, int joypad);
+    [Signal] public delegate void InputDeviceChangedEventHandler(InputDeviceKind kind, int joypad);
 
     /// <summary>Mouse movement (pixels per event) needed to count as using the mouse.</summary>
     public float MouseMotionThreshold { get; set; } = 3f;
@@ -15,7 +15,7 @@ internal partial class InputPlayer
     public float JoyAxisThreshold { get; set; } = 0.5f;
 
     /// <summary>The kind of device the player last gave a deliberate input with.</summary>
-    public DeviceKind LastDeviceKind { get; private set; }
+    public InputDeviceKind LastDeviceKind { get; private set; }
 
     /// <summary>The joypad last used, or −1.</summary>
     public int LastJoypad { get; private set; } = -1;
@@ -91,21 +91,21 @@ internal partial class InputPlayer
     }
 
     // The kind of device (or the joypad) in use changed.
-    private void RaiseInputDeviceChanged(DeviceKind kind, int joypad)
+    private void RaiseInputDeviceChanged(InputDeviceKind kind, int joypad)
     {
         InvalidatePrompts();
         EmitSignal(SignalName.InputDeviceChanged, Variant.From(kind), joypad);
     }
 
-    private InputDeviceInfo DeviceFor(DeviceKind kind, int joypad)
+    private InputDeviceInfo DeviceFor(InputDeviceKind kind, int joypad)
     {
         if (GetParent() is not EnhancedInput system) return null;
         return kind switch
         {
-            DeviceKind.Joypad => system.GetJoypadDevice(joypad),
-            DeviceKind.KeyboardMouse => system.GetDevice("keyboard_mouse"),
-            DeviceKind.Touch => system.GetDevice("touch"),
-            DeviceKind.Pen => system.GetDevice("pen"),
+            InputDeviceKind.Joypad => system.GetJoypadDevice(joypad),
+            InputDeviceKind.KeyboardMouse => system.GetDevice("keyboard_mouse"),
+            InputDeviceKind.Touch => system.GetDevice("touch"),
+            InputDeviceKind.Pen => system.GetDevice("pen"),
             _ => null,
         };
     }
@@ -126,15 +126,15 @@ internal partial class InputPlayer
     internal void OnDeviceLost(InputDeviceInfo device)
     {
         // Joypad indices and backend/XR device indices are separate spaces: only a lost joypad matches a pad index.
-        bool lostJoypad = device.Kind == DeviceKind.Joypad;
-        if (CurrentDevice != device && !(lostJoypad && LastDeviceKind == DeviceKind.Joypad && LastJoypad == device.Index)) return;
-        DeviceKind kind;
+        bool lostJoypad = device.Kind == InputDeviceKind.Joypad;
+        if (CurrentDevice != device && !(lostJoypad && LastDeviceKind == InputDeviceKind.Joypad && LastJoypad == device.Index)) return;
+        InputDeviceKind kind;
         int joypad = -1;
         foreach (var d in JoypadsToRead(SourceKey.AnyDevice))
             if (!lostJoypad || d != device.Index) { joypad = d; break; }
-        if (joypad >= 0) kind = DeviceKind.Joypad;
-        else if (AcceptKeyboardMouse) kind = DeviceKind.KeyboardMouse;
-        else if (AcceptTouch && DisplayServer.IsTouchscreenAvailable()) kind = DeviceKind.Touch;
+        if (joypad >= 0) kind = InputDeviceKind.Joypad;
+        else if (AcceptKeyboardMouse) kind = InputDeviceKind.KeyboardMouse;
+        else if (AcceptTouch && DisplayServer.IsTouchscreenAvailable()) kind = InputDeviceKind.Touch;
         else
         {
             LastJoypad = -1;
@@ -158,11 +158,11 @@ internal partial class InputPlayer
         if (GetParent() is not EnhancedInput system) return;
         var device = system.GetCustomDevice(key.Name.Substring(0, slash), key.Device);
         if (device == null || device == CurrentDevice) return;
-        bool kindChanged = LastDeviceKind != DeviceKind.Custom;
-        LastDeviceKind = DeviceKind.Custom;
+        bool kindChanged = LastDeviceKind != InputDeviceKind.Custom;
+        LastDeviceKind = InputDeviceKind.Custom;
         SetCurrentDevice(device);
-        RaiseInputDeviceChanged(DeviceKind.Custom, -1);
-        if (kindChanged) SwitchModeFor(DeviceKind.Custom);
+        RaiseInputDeviceChanged(InputDeviceKind.Custom, -1);
+        if (kindChanged) SwitchModeFor(InputDeviceKind.Custom);
     }
 
     /// <summary>The style of the joypad the player uses: the last one used, else its first owned one, else generic.</summary>
@@ -196,27 +196,27 @@ internal partial class InputPlayer
     /// <summary>Records which device an event came from (only deliberate input counts).</summary>
     private void TrackDevice(InputEvent @event)
     {
-        DeviceKind kind;
+        InputDeviceKind kind;
         int joypad = LastJoypad;
         switch (@event)
         {
             case InputEventKey { Pressed: true, Echo: false }:
             case InputEventMouseButton { Pressed: true } mouse when mouse.Device != InputEvent.DeviceIdEmulation:
-                kind = DeviceKind.KeyboardMouse;
+                kind = InputDeviceKind.KeyboardMouse;
                 break;
             case InputEventMouseMotion motion when motion.Device != InputEvent.DeviceIdEmulation && motion.Relative.Length() >= MouseMotionThreshold:
-                kind = DeviceKind.KeyboardMouse;
+                kind = InputDeviceKind.KeyboardMouse;
                 break;
             case InputEventJoypadButton { Pressed: true } button:
-                kind = DeviceKind.Joypad;
+                kind = InputDeviceKind.Joypad;
                 joypad = button.Device;
                 break;
             case InputEventJoypadMotion axis when Mathf.Abs(axis.AxisValue) >= JoyAxisThreshold:
-                kind = DeviceKind.Joypad;
+                kind = InputDeviceKind.Joypad;
                 joypad = axis.Device;
                 break;
             case InputEventScreenTouch { Pressed: true }:
-                kind = DeviceKind.Touch;
+                kind = InputDeviceKind.Touch;
                 break;
             default:
                 return;
@@ -244,15 +244,15 @@ internal partial class InputPlayer
     /// The prompts handed to game code: a prompt of a rebound binding carries a copy of the profile's override
     /// (<see cref="HandOut"/>). The player's own text, icon and BBCode reads use the sources as they are held.
     /// </remarks>
-    public List<ActionPrompt> GetPrompts(EnhancedInputAction action, DeviceKind? kind = null, JoypadStyle? style = null)
+    public List<ActionPrompt> GetPrompts(EnhancedInputAction action, InputDeviceKind? kind = null, JoypadStyle? style = null)
         => GetPrompts(action, kind, style, depth: 0, handOut: true);
 
     // The prompts with the sources as the runtime holds them, for reads that hand no prompt out (text, icon, BBCode):
     // nothing is copied.
-    private List<ActionPrompt> ReadPrompts(EnhancedInputAction action, DeviceKind? kind)
+    private List<ActionPrompt> ReadPrompts(EnhancedInputAction action, InputDeviceKind? kind)
         => GetPrompts(action, kind, null, depth: 0, handOut: false);
 
-    private List<ActionPrompt> GetPrompts(EnhancedInputAction action, DeviceKind? kind, JoypadStyle? style, int depth, bool handOut)
+    private List<ActionPrompt> GetPrompts(EnhancedInputAction action, InputDeviceKind? kind, JoypadStyle? style, int depth, bool handOut)
     {
         var all = new List<ActionPrompt>();
         if (action == null || depth > 3) return all;
@@ -301,7 +301,7 @@ internal partial class InputPlayer
         }
 
         var wanted = kind ?? LastDeviceKind;
-        if (wanted == DeviceKind.Other) return all;
+        if (wanted == InputDeviceKind.Other) return all;
         var filtered = all.FindAll(p => p.DeviceKind == wanted);
         return filtered.Count > 0 ? filtered : all;
     }
@@ -345,8 +345,8 @@ internal partial class InputPlayer
         return source.Kind == SourceKind.JoyButton ? profile.ButtonName(source.RawIndex) : profile.AxisName(source.RawIndex);
     }
 
-    /// <summary>The prompt texts for an action joined with <paramref name="separator"/> (see <see cref="GetPrompts(EnhancedInputAction, DeviceKind?, JoypadStyle?)"/>).</summary>
-    public string GetPromptText(EnhancedInputAction action, DeviceKind? kind = null, string separator = " / ")
+    /// <summary>The prompt texts for an action joined with <paramref name="separator"/> (see <see cref="GetPrompts(EnhancedInputAction, InputDeviceKind?, JoypadStyle?)"/>).</summary>
+    public string GetPromptText(EnhancedInputAction action, InputDeviceKind? kind = null, string separator = " / ")
         => string.Join(separator, ReadPrompts(action, kind).ConvertAll(p => p.Text));
 
     private PromptIconSet _promptIcons;
@@ -367,7 +367,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>The icon of an action's first prompt from <see cref="PromptIcons"/> (null without icons, prompts or a match).</summary>
-    public Texture2D GetPromptIcon(EnhancedInputAction action, DeviceKind? kind = null)
+    public Texture2D GetPromptIcon(EnhancedInputAction action, InputDeviceKind? kind = null)
     {
         var icons = PromptIcons;
         if (icons == null) return null;
@@ -379,7 +379,7 @@ internal partial class InputPlayer
     /// An action's prompts as BBCode for a <see cref="RichTextLabel"/>: icons from <see cref="PromptIcons"/> where it has
     /// them, the prompt text in bold otherwise (and for every prompt when there are no icons).
     /// </summary>
-    public string GetPromptBBCode(EnhancedInputAction action, DeviceKind? kind = null, string separator = " / ", int height = 0)
+    public string GetPromptBBCode(EnhancedInputAction action, InputDeviceKind? kind = null, string separator = " / ", int height = 0)
     {
         var prompts = ReadPrompts(action, kind);
         var icons = PromptIcons;

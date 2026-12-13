@@ -157,7 +157,7 @@ public class ReconnectTests
         s.System.ResolveJoypadReconnect(arriving, u1).Should().BeTrue();
         s.System.IsJoypadReconnectPending(arriving).Should().BeFalse();
         s.System.GetJoypadDevice(0).Should().BeSameAs(pad, "the pad takes back its identity");
-        s.System.Devices.Count(d => d.Kind == DeviceKind.Joypad).Should().Be(1, "the stand-in record is gone");
+        s.System.Devices.Count(d => d.Kind == InputDeviceKind.Joypad).Should().Be(1, "the stand-in record is gone");
         s.Press(0);
         u1.IsTriggered(s.Jump).Should().BeTrue();
         any.IsTriggered(s.Jump).Should().BeFalse("u1 claims it: a filter never takes a claimed pad");

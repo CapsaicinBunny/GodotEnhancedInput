@@ -146,7 +146,7 @@ public static class BindingEditing
     /// Which device family a source belongs to, for icons and filters: the same answer prompts give
     /// (<see cref="InputPrompts.DeviceKindOf"/>), so the dock and the game never disagree.
     /// </summary>
-    public static DeviceKind DeviceKindOf(InputSource source) => InputPrompts.DeviceKindOf(source);
+    public static InputDeviceKind DeviceKindOf(InputSource source) => InputPrompts.DeviceKindOf(source);
 
     /// <summary>"Hold · Deadzone · groups: pad · rebind: jump".</summary>
     public static string Summary(ActionBinding binding)

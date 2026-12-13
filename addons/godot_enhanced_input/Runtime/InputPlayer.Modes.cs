@@ -55,7 +55,7 @@ internal partial class InputPlayer
     /// <summary>Whether a binding is evaluated in the active mode, in a context (see <see cref="GetEffectiveGroups"/>).</summary>
     public bool IsBindingActive(ActionBinding binding, EnhancedInputMappingContext context = null) => _activeMode == null || _activeMode.Allows(GetEffectiveGroups(binding, context));
 
-    private void SwitchModeFor(DeviceKind kind)
+    private void SwitchModeFor(InputDeviceKind kind)
     {
         if (!AutoSwitchModes || IsModeLocked || ControlSchemes.Count == 0) return;
         // A device kind the active mode can also use (its OptionalDevices: a pen beside the mouse) keeps the mode.
@@ -80,8 +80,8 @@ internal partial class InputPlayer
         var list = new List<InputDeviceInfo>();
         if (GetParent() is not EnhancedInput system) return list;
         foreach (var device in system.Devices)
-            if (device.Owner == this || (device.Kind == DeviceKind.Joypad && device.IsDeviceConnected && JoypadDevices.Contains(device.Index))
-                || (device.Kind == DeviceKind.Custom && OwnedCustomDevices.Contains(device.Id)))
+            if (device.Owner == this || (device.Kind == InputDeviceKind.Joypad && device.IsDeviceConnected && JoypadDevices.Contains(device.Index))
+                || (device.Kind == InputDeviceKind.Custom && OwnedCustomDevices.Contains(device.Id)))
                 list.Add(device);
         return list;
     }
@@ -103,10 +103,10 @@ internal partial class InputPlayer
             if (!device.IsDeviceConnected) continue;
             bool usable = device.Kind switch
             {
-                DeviceKind.KeyboardMouse or DeviceKind.Pen => AcceptKeyboardMouse,
-                DeviceKind.Touch => AcceptTouch,
-                DeviceKind.Joypad => MayUseJoypad(device.Index, system),
-                DeviceKind.Custom => OwnedCustomDevices.Contains(device.Id) || (ReceivesUnownedJoypads && OwnedCustomDevices.Count == 0),
+                InputDeviceKind.KeyboardMouse or InputDeviceKind.Pen => AcceptKeyboardMouse,
+                InputDeviceKind.Touch => AcceptTouch,
+                InputDeviceKind.Joypad => MayUseJoypad(device.Index, system),
+                InputDeviceKind.Custom => OwnedCustomDevices.Contains(device.Id) || (ReceivesUnownedJoypads && OwnedCustomDevices.Count == 0),
                 _ => false,
             };
             if (usable) list.Add(device);
@@ -125,7 +125,7 @@ internal partial class InputPlayer
         if (GetParent() is EnhancedInput)
         {
             var usable = GetUsableDevices();
-            foreach (var kind in new[] { DeviceKind.KeyboardMouse, DeviceKind.Joypad, DeviceKind.Touch, DeviceKind.Pen, DeviceKind.Custom })
+            foreach (var kind in new[] { InputDeviceKind.KeyboardMouse, InputDeviceKind.Joypad, InputDeviceKind.Touch, InputDeviceKind.Pen, InputDeviceKind.Custom })
                 if (mode.RequiredDevices.Has(kind) && !usable.Exists(d => d.Kind == kind)) return false;
             for (int role = 0; role < 31; role++)
             {
@@ -140,16 +140,16 @@ internal partial class InputPlayer
             }
             return true;
         }
-        foreach (var kind in new[] { DeviceKind.KeyboardMouse, DeviceKind.Joypad, DeviceKind.Touch, DeviceKind.Pen, DeviceKind.Custom })
+        foreach (var kind in new[] { InputDeviceKind.KeyboardMouse, InputDeviceKind.Joypad, InputDeviceKind.Touch, InputDeviceKind.Pen, InputDeviceKind.Custom })
         {
             if (!mode.RequiredDevices.Has(kind)) continue;
             bool ok = kind switch
             {
-                DeviceKind.KeyboardMouse or DeviceKind.Pen => AcceptKeyboardMouse,
-                DeviceKind.Touch => AcceptTouch,
+                InputDeviceKind.KeyboardMouse or InputDeviceKind.Pen => AcceptKeyboardMouse,
+                InputDeviceKind.Touch => AcceptTouch,
                 // A user's pads are its route's: another user's pad is no pad of its own.
-                DeviceKind.Joypad => JoypadDevices.Count > 0 || (OwningUser == null && Input.GetConnectedJoypads().Count > 0),
-                DeviceKind.Custom => OwnedCustomDevices.Count > 0 || ReceivesUnownedJoypads,
+                InputDeviceKind.Joypad => JoypadDevices.Count > 0 || (OwningUser == null && Input.GetConnectedJoypads().Count > 0),
+                InputDeviceKind.Custom => OwnedCustomDevices.Count > 0 || ReceivesUnownedJoypads,
                 _ => true,
             };
             if (!ok) return false;

@@ -318,9 +318,9 @@ public class LayoutTests
         using var rig = Load(config);
         var player = rig.Player;
 
-        player.GetPrompts(jump, DeviceKind.KeyboardMouse).Should().ContainSingle().Which.LayoutSetsGlyph.Should().BeFalse("the base sets no glyph");
+        player.GetPrompts(jump, InputDeviceKind.KeyboardMouse).Should().ContainSingle().Which.LayoutSetsGlyph.Should().BeFalse("the base sets no glyph");
         player.SetLayout("southpaw");
-        var prompt = player.GetPrompts(jump, DeviceKind.KeyboardMouse).Should().ContainSingle().Subject;
+        var prompt = player.GetPrompts(jump, InputDeviceKind.KeyboardMouse).Should().ContainSingle().Subject;
         prompt.Source.Describe().Should().Be(InputSource.ForKey(Key.J).Describe());
         prompt.LayoutSetsGlyph.Should().BeTrue();
         prompt.LayoutGlyph.Should().BeSameAs(glyph);

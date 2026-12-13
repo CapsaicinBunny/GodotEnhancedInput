@@ -144,9 +144,9 @@ readonly struct GodotEnhancedInput.ActionPrompt
   public Godot.Texture2D LayoutGlyph { get; }
   public GodotEnhancedInput.ActionBinding Binding { get; }
   public GodotEnhancedInput.ControllerFamilies Controllers { get; }
-  public GodotEnhancedInput.DeviceKind DeviceKind { get; }
   public GodotEnhancedInput.EnhancedInputAction Action { get; }
   public GodotEnhancedInput.EnhancedInputMappingContext Context { get; }
+  public GodotEnhancedInput.InputDeviceKind DeviceKind { get; }
   public GodotEnhancedInput.InputSource Source { get; }
   public GodotEnhancedInput.JoypadStyle Style { get; }
   public bool LayoutSetsGlyph { get; }
@@ -616,14 +616,6 @@ class GodotEnhancedInput.ControlSchemeCondition : GodotEnhancedInput.InputCondit
   public override bool Evaluate(in GodotEnhancedInput.ConditionContext context)
   public override string Describe()
   public string Scheme { get; set; }
-static class GodotEnhancedInput.ControllerSets
-  public const GodotEnhancedInput.ControllerFamilies Nintendo = 7936
-  public const GodotEnhancedInput.ControllerFamilies PlayStation = 240
-  public const GodotEnhancedInput.ControllerFamilies Steam = 24576
-  public const GodotEnhancedInput.ControllerFamilies XR = 1966080
-  public const GodotEnhancedInput.ControllerFamilies Xbox = 32783
-  public static bool Allows(GodotEnhancedInput.ControllerFamilies set, GodotEnhancedInput.ControllerFamily family)
-  public static string Describe(GodotEnhancedInput.ControllerFamilies set)
 static class GodotEnhancedInput.ControllerDetection
   public static GodotEnhancedInput.ControllerFamily Detect(int device)
   public static GodotEnhancedInput.ControllerFamily Detect(string name, int vendor = 0, int product = 0)
@@ -692,6 +684,14 @@ enum GodotEnhancedInput.ControllerFeatures : int
   Microphone = 256
   ShareButton = 512
   HDHaptics = 1024
+static class GodotEnhancedInput.ControllerSets
+  public const GodotEnhancedInput.ControllerFamilies Nintendo = 7936
+  public const GodotEnhancedInput.ControllerFamilies PlayStation = 240
+  public const GodotEnhancedInput.ControllerFamilies Steam = 24576
+  public const GodotEnhancedInput.ControllerFamilies XR = 1966080
+  public const GodotEnhancedInput.ControllerFamilies Xbox = 32783
+  public static bool Allows(GodotEnhancedInput.ControllerFamilies set, GodotEnhancedInput.ControllerFamily family)
+  public static string Describe(GodotEnhancedInput.ControllerFamilies set)
 class GodotEnhancedInput.CooldownTrigger : GodotEnhancedInput.InputTrigger
   protected override GodotEnhancedInput.TriggerPhase Update(in GodotEnhancedInput.TriggerContext context, bool actuated, bool wasActuated)
   public .ctor()
@@ -745,7 +745,7 @@ enum GodotEnhancedInput.DeadzoneShape : int
 class GodotEnhancedInput.DeviceCondition : GodotEnhancedInput.InputCondition
   public .ctor()
   public GodotEnhancedInput.ControllerFamily Family { get; set; }
-  public GodotEnhancedInput.DeviceKind Kind { get; set; }
+  public GodotEnhancedInput.InputDeviceKind Kind { get; set; }
   public override bool Evaluate(in GodotEnhancedInput.ConditionContext context)
   public override string Describe()
 enum GodotEnhancedInput.DeviceFilter : int
@@ -753,13 +753,6 @@ enum GodotEnhancedInput.DeviceFilter : int
   UnclaimedJoypads = 1
   AnyXR = 2
   AnyBackendDevice = 3
-enum GodotEnhancedInput.DeviceKind : int
-  Other = 0
-  KeyboardMouse = 1
-  Joypad = 2
-  Touch = 3
-  Pen = 4
-  Custom = 5
 enum GodotEnhancedInput.DeviceKinds : int
   None = 0
   KeyboardMouse = 1
@@ -768,8 +761,8 @@ enum GodotEnhancedInput.DeviceKinds : int
   Pen = 8
   Custom = 16
 static class GodotEnhancedInput.DeviceKindsExtensions
-  public static GodotEnhancedInput.DeviceKinds ToFlag(GodotEnhancedInput.DeviceKind kind)
-  public static bool Has(GodotEnhancedInput.DeviceKinds set, GodotEnhancedInput.DeviceKind kind)
+  public static GodotEnhancedInput.DeviceKinds ToFlag(GodotEnhancedInput.InputDeviceKind kind)
+  public static bool Has(GodotEnhancedInput.DeviceKinds set, GodotEnhancedInput.InputDeviceKind kind)
 class GodotEnhancedInput.DeviceProfile : Godot.Resource
   public .ctor()
   public Godot.Collections.Dictionary<int, Godot.Vector3> AxisCalibration { get; set; }
@@ -1287,13 +1280,13 @@ sealed class GodotEnhancedInput.InputDeviceInfo : Godot.RefCounted
   public GodotEnhancedInput.ControllerFeatures HardwareFeatures { get; }
   public GodotEnhancedInput.ControllerFeatures get_features()
   public GodotEnhancedInput.ControllerFeatures get_hardware_features()
-  public GodotEnhancedInput.DeviceKind Kind { get; }
-  public GodotEnhancedInput.DeviceKind get_kind()
   public GodotEnhancedInput.DeviceProfile Profile { get; }
   public GodotEnhancedInput.DeviceProfile get_profile()
   public GodotEnhancedInput.DeviceRole Role { get; }
   public GodotEnhancedInput.DeviceRole get_role()
   public GodotEnhancedInput.InputBackend Backend { get; }
+  public GodotEnhancedInput.InputDeviceKind Kind { get; }
+  public GodotEnhancedInput.InputDeviceKind get_kind()
   public GodotEnhancedInput.InputDeviceLayout Layout { get; }
   public GodotEnhancedInput.JoypadStyle Style { get; }
   public GodotEnhancedInput.JoypadStyle get_style()
@@ -1334,6 +1327,13 @@ sealed class GodotEnhancedInput.InputDeviceInfo : Godot.RefCounted
   public string get_serial()
   public ulong ConnectedAtMs { get; }
   public ulong get_connected_at_ms()
+enum GodotEnhancedInput.InputDeviceKind : int
+  Other = 0
+  KeyboardMouse = 1
+  Joypad = 2
+  Touch = 3
+  Pen = 4
+  Custom = 5
 sealed class GodotEnhancedInput.InputDeviceLayout
   public .ctor(string name, System.Collections.Generic.IEnumerable<GodotEnhancedInput.InputControlDescriptor> controls)
   public GodotEnhancedInput.InputControlDescriptor FindControl(string nameOrPath)
@@ -1545,7 +1545,7 @@ sealed class GodotEnhancedInput.InputProfile
   public void SetOverride(string id, GodotEnhancedInput.InputSource source)
   public void SetSetting(string name, double value)
 static class GodotEnhancedInput.InputPrompts
-  public static GodotEnhancedInput.DeviceKind DeviceKindOf(GodotEnhancedInput.InputSource source)
+  public static GodotEnhancedInput.InputDeviceKind DeviceKindOf(GodotEnhancedInput.InputSource source)
   public static GodotEnhancedInput.JoypadStyle DetectStyle(int device)
   public static GodotEnhancedInput.JoypadStyle DetectStyle(string joypadName)
   public static string GetIconKey(GodotEnhancedInput.InputSource source)
@@ -2398,20 +2398,20 @@ sealed class GodotEnhancedInput.InputUserPrompts : Godot.RefCounted
   public .ctor()
   public Godot.Collections.Array<Godot.Collections.Dictionary> list(Godot.Variant action, int kind)
   public Godot.Collections.Array<Godot.Collections.Dictionary> list_for(Godot.Variant action, int kind, int style)
-  public Godot.Texture2D Icon(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.DeviceKind? kind = null)
+  public Godot.Texture2D Icon(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.InputDeviceKind? kind = null)
   public Godot.Texture2D icon(Godot.Variant action)
   public Godot.Texture2D icon_for(Godot.Variant action, int kind)
   public Godot.Variant get_joypad_style_override()
-  public GodotEnhancedInput.DeviceKind LastDeviceKind { get; }
   public GodotEnhancedInput.InputDeviceInfo CurrentDevice { get; }
   public GodotEnhancedInput.InputDeviceInfo get_current_device()
+  public GodotEnhancedInput.InputDeviceKind LastDeviceKind { get; }
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
   public GodotEnhancedInput.JoypadStyle JoypadStyle { get; }
   public GodotEnhancedInput.JoypadStyle? JoypadStyleOverride { get; set; }
   public GodotEnhancedInput.PromptIconSet IconSet { get; set; }
   public GodotEnhancedInput.PromptIconSet get_icon_set()
-  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.ActionPrompt> List(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.DeviceKind? kind = null, GodotEnhancedInput.JoypadStyle? style = null)
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.ActionPrompt> List(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.InputDeviceKind? kind = null, GodotEnhancedInput.JoypadStyle? style = null)
   public bool refresh()
   public bool set_icon_set(GodotEnhancedInput.PromptIconSet icons)
   public bool set_joy_axis_threshold(float threshold)
@@ -2429,8 +2429,8 @@ sealed class GodotEnhancedInput.InputUserPrompts : Godot.RefCounted
   public int get_last_device_kind()
   public int get_last_joypad()
   public long get_version()
-  public string BBCode(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.DeviceKind? kind = null, string separator = " / ", int height = 0)
-  public string Text(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.DeviceKind? kind = null, string separator = " / ")
+  public string BBCode(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.InputDeviceKind? kind = null, string separator = " / ", int height = 0)
+  public string Text(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.InputDeviceKind? kind = null, string separator = " / ")
   public string bbcode(Godot.Variant action, int height)
   public string bbcode_for(Godot.Variant action, int kind, string separator, int height)
   public string text(Godot.Variant action)
@@ -2438,7 +2438,7 @@ sealed class GodotEnhancedInput.InputUserPrompts : Godot.RefCounted
   public ulong Version { get; }
   public void Refresh()
 delegate GodotEnhancedInput.InputUserPrompts.ChangedEventHandler() -> void
-delegate GodotEnhancedInput.InputUserPrompts.InputDeviceChangedEventHandler(GodotEnhancedInput.DeviceKind kind, int joypad) -> void
+delegate GodotEnhancedInput.InputUserPrompts.InputDeviceChangedEventHandler(GodotEnhancedInput.InputDeviceKind kind, int joypad) -> void
 sealed class GodotEnhancedInput.InputUserRebinding : Godot.RefCounted
   public .ctor()
   public Godot.Collections.Array<Godot.Collections.Dictionary> find_conflicts(string id, Godot.Variant source, int scope)

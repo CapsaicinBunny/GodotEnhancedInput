@@ -38,8 +38,8 @@ public class BindingEditingTests
         var jump = Make.Action("jump");
         var binding = Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A), new HoldTrigger(), new ScaleModifier()).InGroups("pad").Rebindable("jump_pad");
         BindingEditing.Summary(binding).Should().Be("Scale  ·  Hold  ·  groups: pad  ·  rebind: jump_pad");
-        BindingEditing.DeviceKindOf(binding.Source).Should().Be(DeviceKind.Joypad);
-        BindingEditing.DeviceKindOf(InputSource.ForKey(Key.A)).Should().Be(DeviceKind.KeyboardMouse);
+        BindingEditing.DeviceKindOf(binding.Source).Should().Be(InputDeviceKind.Joypad);
+        BindingEditing.DeviceKindOf(InputSource.ForKey(Key.A)).Should().Be(InputDeviceKind.KeyboardMouse);
         BindingEditing.Matches(binding, "JUMP").Should().BeTrue();
         BindingEditing.Matches(binding, "pad:a").Should().BeTrue();
         BindingEditing.Matches(binding, "hold").Should().BeTrue();

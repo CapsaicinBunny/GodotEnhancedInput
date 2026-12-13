@@ -21,7 +21,7 @@ public sealed class GdscriptConstantsTests
         ("ConflictPolicy", typeof(RebindConflictPolicy)),
         ("ConflictScope", typeof(ConflictScope)),
         ("ContactPhase", typeof(ContactPhase)),
-        ("DeviceKind", typeof(DeviceKind)),
+        ("DeviceKind", typeof(InputDeviceKind)),
         ("EndReason", typeof(InputEndReason)),
         ("InputLoop", typeof(InputLoop)),
         ("JoypadStyle", typeof(JoypadStyle)),

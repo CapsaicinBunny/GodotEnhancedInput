@@ -4,7 +4,7 @@ extends VBoxContainer
 
 const SWAP := 2            # RebindConflictPolicy.Swap
 const SAME_CONTEXT := 0    # ConflictScope.SameContext
-const KEYBOARD_MOUSE := 1  # DeviceKind.KeyboardMouse
+const KEYBOARD_MOUSE := 1  # InputDeviceKind.KeyboardMouse
 
 var user: InputUser
 var session: InputRebindSession

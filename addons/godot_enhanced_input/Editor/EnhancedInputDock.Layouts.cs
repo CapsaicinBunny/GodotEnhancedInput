@@ -175,11 +175,11 @@ public partial class EnhancedInputDock
         var row = _ui.Row(8);
         var devices = new OptionButton { Name = LayoutDeviceName, FitToLongestItem = false, TooltipText = "Show the inputs of one kind of device." };
         devices.AddItem("All inputs", -1);
-        devices.AddItem("Keyboard & mouse", (int)DeviceKind.KeyboardMouse);
-        devices.AddItem("Gamepad", (int)DeviceKind.Joypad);
-        devices.AddItem("Touch", (int)DeviceKind.Touch);
-        devices.AddItem("Pen", (int)DeviceKind.Pen);
-        devices.AddItem("Other", (int)DeviceKind.Other);
+        devices.AddItem("Keyboard & mouse", (int)InputDeviceKind.KeyboardMouse);
+        devices.AddItem("Gamepad", (int)InputDeviceKind.Joypad);
+        devices.AddItem("Touch", (int)InputDeviceKind.Touch);
+        devices.AddItem("Pen", (int)InputDeviceKind.Pen);
+        devices.AddItem("Other", (int)InputDeviceKind.Other);
         devices.ItemSelected += _ => RebuildActions();
         row.AddChild(devices);
         var changed = new CheckBox { Name = LayoutChangedOnlyName, Text = "Overridden only", TooltipText = "Show only the actions the editing layout changes (overrides, disables or adds bindings of)." };
@@ -237,9 +237,9 @@ public partial class EnhancedInputDock
         var filter = Named<OptionButton>(LayoutDeviceName);
         if (filter == null || filter.Selected <= 0) return true;
         if (source == null || source.Kind == SourceKind.None) return false;
-        var kind = (DeviceKind)filter.GetItemId(filter.Selected);
+        var kind = (InputDeviceKind)filter.GetItemId(filter.Selected);
         var actual = InputPrompts.DeviceKindOf(source);
-        return kind == DeviceKind.Other ? actual is DeviceKind.Other or DeviceKind.Custom : actual == kind;
+        return kind == InputDeviceKind.Other ? actual is InputDeviceKind.Other or InputDeviceKind.Custom : actual == kind;
     }
 
     private static string InputName(InputSource source) => source == null || source.Kind == SourceKind.None ? "none" : InputPrompts.GetName(source);

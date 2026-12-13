@@ -354,7 +354,7 @@ public sealed class PromptChangeTests
             host.Tick(Rig.Dt);
             Assert.Equal(1, raised);
             Assert.Equal(JoypadStyle.PlayStation, user.Prompts.JoypadStyle);
-            Assert.Equal("Cross", user.Prompts.Text(jump, DeviceKind.Joypad));
+            Assert.Equal("Cross", user.Prompts.Text(jump, InputDeviceKind.Joypad));
 
             raised = 0;
             host.NotifyJoypadConnection(7, false);

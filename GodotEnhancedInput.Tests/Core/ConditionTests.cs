@@ -50,7 +50,7 @@ public class ConditionTests
         using var rig = new Rig().Add(Make.Context("C", Make.Bind(Make.Action("jump"), Key.Space)));
         rig.Press(Key.Space).Tick();
 
-        new DeviceCondition { Kind = DeviceKind.KeyboardMouse }.Evaluate(rig.Player).Should().BeTrue();
+        new DeviceCondition { Kind = InputDeviceKind.KeyboardMouse }.Evaluate(rig.Player).Should().BeTrue();
         new DeviceCondition().Evaluate(rig.Player).Should().BeFalse("no controller in use");
 
         var scheme = new ControlSchemeCondition { Scheme = "keyboard" };
@@ -255,7 +255,7 @@ public class ConditionTests
         var aim = Make.Action("aim");
         var special = Make.Action("special");
         var condition = AllOfCondition.Of(ActionHeldCondition.Of(lb), NotCondition.Of(ActionTriggeredCondition.Of(aim)),
-            new TimeCondition { Action = lb, MinSeconds = 0.1f }, new DeviceCondition { Kind = DeviceKind.KeyboardMouse });
+            new TimeCondition { Action = lb, MinSeconds = 0.1f }, new DeviceCondition { Kind = InputDeviceKind.KeyboardMouse });
         using var rig = new Rig().Add(Make.Context("C",
             Make.Bind(lb, Key.Q),
             Make.Bind(aim, Key.Shift),

@@ -419,7 +419,7 @@ public sealed class InputRouteTests(EngineFixture fixture)
         Assert.True(r["moved"].AsBool());
         Assert.Equal(1, r["b_users"].AsInt32());
         Assert.True(r["shared"].AsBool());
-        Assert.Equal((int)DeviceKind.Joypad, r["kind"].AsInt32());
+        Assert.Equal((int)InputDeviceKind.Joypad, r["kind"].AsInt32());
         Assert.True(r["connected"].AsBool());
         runner.Dispose();
     }

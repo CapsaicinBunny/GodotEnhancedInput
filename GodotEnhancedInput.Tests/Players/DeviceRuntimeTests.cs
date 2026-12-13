@@ -101,14 +101,14 @@ public class DeviceRuntimeTests
             player.CurrentDevice.Family.Should().Be(ControllerFamily.PlayStation5);
             player.JoypadStyle.Should().Be(JoypadStyle.PlayStation);
             player.FeedEvent(Rig.KeyEvent(Key.W, true));
-            player.CurrentDevice.Kind.Should().Be(DeviceKind.KeyboardMouse);
+            player.CurrentDevice.Kind.Should().Be(InputDeviceKind.KeyboardMouse);
 
             system.AddBackend(backend);
             backend.Press(1f);
             system.Tick(Rig.Dt);
             player.CurrentDevice.Should().BeSameAs(system.GetCustomDevice("box", 0));
             player.CurrentDevice.Id.Should().Be("box:box-guid", "backend devices are known by their hardware identity");
-            player.LastDeviceKind.Should().Be(DeviceKind.Custom);
+            player.LastDeviceKind.Should().Be(InputDeviceKind.Custom);
 
             switches.Should().Equal(system.GetJoypadDevice(0).Id, "keyboard_mouse", "box:box-guid");
         }
@@ -127,14 +127,14 @@ public class DeviceRuntimeTests
             system.NotifyJoypadConnection(0, true, "g1", "", "Xbox Controller");
             var user = system.CreateUser(InputRoute.ForWindow(window).WithDevices(system.GetJoypadDevice(0)));
             system.FeedEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true, Device = 0 });
-            user.Prompts.LastDeviceKind.Should().Be(DeviceKind.Joypad);
+            user.Prompts.LastDeviceKind.Should().Be(InputDeviceKind.Joypad);
 
-            var kinds = new List<DeviceKind>();
+            var kinds = new List<InputDeviceKind>();
             user.Prompts.InputDeviceChanged += (kind, _) => kinds.Add(kind);
             system.NotifyJoypadConnection(0, false);
-            user.Prompts.LastDeviceKind.Should().Be(DeviceKind.KeyboardMouse, "its window gives it the keyboard");
+            user.Prompts.LastDeviceKind.Should().Be(InputDeviceKind.KeyboardMouse, "its window gives it the keyboard");
             user.Prompts.CurrentDevice.Id.Should().Be("keyboard_mouse");
-            kinds.Should().Equal(DeviceKind.KeyboardMouse);
+            kinds.Should().Equal(InputDeviceKind.KeyboardMouse);
         }
         finally { system.Free(); window.GetParent()?.RemoveChild(window); window.Free(); }
     }

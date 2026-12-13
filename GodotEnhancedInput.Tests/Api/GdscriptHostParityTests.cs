@@ -327,7 +327,7 @@ public sealed class GdscriptHostParityTests
             using var script = Script();
             var devices = host.Devices.Concat(tester.Host.Devices).ToList();
             Assert.Contains(devices, d => d.PreviousIndex == 2);
-            Assert.Contains(devices, d => d.Kind == DeviceKind.Custom);
+            Assert.Contains(devices, d => d.Kind == InputDeviceKind.Custom);
             foreach (var d in devices)
             {
                 using var facts = script.Call("device_facts", d).AsGodotDictionary();

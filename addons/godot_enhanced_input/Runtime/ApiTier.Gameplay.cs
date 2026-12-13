@@ -41,7 +41,7 @@
     typeof(GodotEnhancedInput.GyroSpaceModifier), typeof(GodotEnhancedInput.HapticBlend), typeof(GodotEnhancedInput.HapticEffect),
     typeof(GodotEnhancedInput.HapticHandle), typeof(GodotEnhancedInput.HoldTrigger), typeof(GodotEnhancedInput.HysteresisModifier),
     typeof(GodotEnhancedInput.IdleTrigger), typeof(GodotEnhancedInput.InjectionHandle), typeof(GodotEnhancedInput.InputBindingLayout),
-    typeof(GodotEnhancedInput.InputDeviceInfo), typeof(GodotEnhancedInput.DeviceKind), typeof(GodotEnhancedInput.InputDeviceLayout),
+    typeof(GodotEnhancedInput.InputDeviceInfo), typeof(GodotEnhancedInput.InputDeviceKind), typeof(GodotEnhancedInput.InputDeviceLayout),
     typeof(GodotEnhancedInput.InputEdges), typeof(GodotEnhancedInput.InputEndReason), typeof(GodotEnhancedInput.InputEnumOption),
     typeof(GodotEnhancedInput.InputFrame), typeof(GodotEnhancedInput.InputFrameSnapshot), typeof(GodotEnhancedInput.InputGlyphs),
     typeof(GodotEnhancedInput.InputJoinAdapter), typeof(GodotEnhancedInput.InputJoint), typeof(GodotEnhancedInput.InputLoop),

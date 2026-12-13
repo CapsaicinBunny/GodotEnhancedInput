@@ -181,9 +181,9 @@ public sealed partial class InputRoute : RefCounted
     /// <summary>Whether the filter selects this device at all, before claims and other filters are considered.</summary>
     internal static bool FilterMatches(DeviceFilter filter, InputDeviceInfo device) => filter switch
     {
-        DeviceFilter.AnyJoypad or DeviceFilter.UnclaimedJoypads => device.Kind == DeviceKind.Joypad,
-        DeviceFilter.AnyXR => device.Kind == DeviceKind.Custom && device.DeviceType == XRInputBackend.DeviceType,
-        DeviceFilter.AnyBackendDevice => device.Kind == DeviceKind.Custom,
+        DeviceFilter.AnyJoypad or DeviceFilter.UnclaimedJoypads => device.Kind == InputDeviceKind.Joypad,
+        DeviceFilter.AnyXR => device.Kind == InputDeviceKind.Custom && device.DeviceType == XRInputBackend.DeviceType,
+        DeviceFilter.AnyBackendDevice => device.Kind == InputDeviceKind.Custom,
         _ => false,
     };
 
@@ -211,7 +211,7 @@ public sealed partial class InputRoute : RefCounted
         foreach (var device in devices)
         {
             if (device == null) throw new ArgumentException("A route cannot claim a null device.", nameof(devices));
-            if (device.Kind is not (DeviceKind.Joypad or DeviceKind.Custom))
+            if (device.Kind is not (InputDeviceKind.Joypad or InputDeviceKind.Custom))
                 throw new ArgumentException($"{device.Id} is not claimed by device: the keyboard, mouse, touch and pen come with a window (InputRoute.ForWindow).", nameof(devices));
             if (!list.Contains(device)) list.Add(device);
         }

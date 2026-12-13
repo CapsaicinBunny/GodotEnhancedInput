@@ -279,7 +279,7 @@ public class DiagnosticsToolTests
         report.Engine.Should().NotBeNullOrEmpty();
         report.OperatingSystem.Should().NotBeNullOrEmpty();
         report.PluginVersion.Should().NotBeNullOrEmpty();
-        report.Devices.Should().Contain(d => d.Kind == DeviceKind.KeyboardMouse);
+        report.Devices.Should().Contain(d => d.Kind == InputDeviceKind.KeyboardMouse);
         report.Notes = "stick drifts after an hour";
 
         var monitor = new InputChannelMonitor();
@@ -316,7 +316,7 @@ public class DiagnosticsToolTests
             driver.Diagnostics.StartProfiling();
 
             var report = DiagnosticsReport.Capture(system);
-            var pad = report.Devices.Single(d => d.Kind == DeviceKind.Joypad);
+            var pad = report.Devices.Single(d => d.Kind == InputDeviceKind.Joypad);
             pad.Users.Should().Equal("driver");
             pad.Id.Should().NotContain("SN-12345", "serial numbers identify a person's unit and are left out");
             pad.Serial.Should().BeEmpty();
@@ -327,7 +327,7 @@ public class DiagnosticsToolTests
             report.ToText().Should().Contain("context vehicle (priority 7)").And.NotContain("SN-12345");
             report.ToJson().Should().Contain("\"controls\"").And.NotContain("SN-12345");
 
-            DiagnosticsReport.Capture(system, includeSerials: true).Devices.Single(d => d.Kind == DeviceKind.Joypad).Serial.Should().Be("SN-12345");
+            DiagnosticsReport.Capture(system, includeSerials: true).Devices.Single(d => d.Kind == InputDeviceKind.Joypad).Serial.Should().Be("SN-12345");
         }
         finally { system.Free(); }
     }
@@ -418,7 +418,7 @@ public class DiagnosticsToolTests
         Assert.Equal(Key.V, layout.Resolve(vehicle, binding).Source.Key);
         Assert.Equal(Key.K, rig.User.Layouts.Resolve(foot, binding).Source.Key);
         Assert.Equal(Key.V, rig.User.Layouts.Resolve(vehicle, binding).Source.Key);
-        var prompts = rig.User.Prompts.List(action, DeviceKind.KeyboardMouse);
+        var prompts = rig.User.Prompts.List(action, InputDeviceKind.KeyboardMouse);
         Assert.Contains(prompts, prompt => prompt.Source.Key == Key.K);
         Assert.Contains(prompts, prompt => prompt.Source.Key == Key.V);
         var final = profiler.Frames[^1].Final(action.Name);

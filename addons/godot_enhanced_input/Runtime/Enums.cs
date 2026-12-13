@@ -332,7 +332,7 @@ public enum JoinMode
 }
 
 /// <summary>A kind of input device, for prompts and "last used device" tracking. <see cref="DeviceKinds"/> is a set of them.</summary>
-public enum DeviceKind
+public enum InputDeviceKind
 {
     /// <summary>Not known yet, or not tied to a device (InputMap actions).</summary>
     Other,
@@ -348,7 +348,7 @@ public enum DeviceKind
     Custom,
 }
 
-/// <summary>A set of <see cref="DeviceKind"/> values (for <see cref="InputControlScheme"/>). <see cref="DeviceKind.Other"/> has no flag: a set never holds an unknown device.</summary>
+/// <summary>A set of <see cref="InputDeviceKind"/> values (for <see cref="InputControlScheme"/>). <see cref="InputDeviceKind.Other"/> has no flag: a set never holds an unknown device.</summary>
 [Flags]
 public enum DeviceKinds
 {
@@ -366,22 +366,22 @@ public enum DeviceKinds
     Custom = 1 << 4,
 }
 
-/// <summary>Conversions between <see cref="DeviceKind"/> and <see cref="DeviceKinds"/>.</summary>
+/// <summary>Conversions between <see cref="InputDeviceKind"/> and <see cref="DeviceKinds"/>.</summary>
 public static class DeviceKindsExtensions
 {
-    /// <summary>The flag of one device kind (none for <see cref="DeviceKind.Other"/>).</summary>
-    public static DeviceKinds ToFlag(this DeviceKind kind) => kind switch
+    /// <summary>The flag of one device kind (none for <see cref="InputDeviceKind.Other"/>).</summary>
+    public static DeviceKinds ToFlag(this InputDeviceKind kind) => kind switch
     {
-        DeviceKind.KeyboardMouse => DeviceKinds.KeyboardMouse,
-        DeviceKind.Joypad => DeviceKinds.Joypad,
-        DeviceKind.Touch => DeviceKinds.Touch,
-        DeviceKind.Pen => DeviceKinds.Pen,
-        DeviceKind.Custom => DeviceKinds.Custom,
+        InputDeviceKind.KeyboardMouse => DeviceKinds.KeyboardMouse,
+        InputDeviceKind.Joypad => DeviceKinds.Joypad,
+        InputDeviceKind.Touch => DeviceKinds.Touch,
+        InputDeviceKind.Pen => DeviceKinds.Pen,
+        InputDeviceKind.Custom => DeviceKinds.Custom,
         _ => DeviceKinds.None,
     };
 
     /// <summary>Whether the set contains a kind.</summary>
-    public static bool Has(this DeviceKinds set, DeviceKind kind) => kind != DeviceKind.Other && (set & kind.ToFlag()) != 0;
+    public static bool Has(this DeviceKinds set, InputDeviceKind kind) => kind != InputDeviceKind.Other && (set & kind.ToFlag()) != 0;
 }
 
 /// <summary>How joypad buttons and axes are named in prompts.</summary>

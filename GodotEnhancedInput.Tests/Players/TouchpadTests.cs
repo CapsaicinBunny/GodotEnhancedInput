@@ -27,7 +27,7 @@ public class TouchpadTests
 
         InputSourcePath.Parse("pad:touchpad").Kind.Should().Be(SourceKind.JoyButton, "the touchpad's click is a button");
         InputSourceJson.SameInput(InputSourceJson.FromJson(InputSourceJson.ToJson(second), out _), second).Should().BeTrue();
-        InputPrompts.DeviceKindOf(position).Should().Be(DeviceKind.Joypad);
+        InputPrompts.DeviceKindOf(position).Should().Be(InputDeviceKind.Joypad);
         position.Nature.Should().Be(ValueNature.Absolute);
     }
 

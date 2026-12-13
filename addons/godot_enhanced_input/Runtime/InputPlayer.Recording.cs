@@ -52,7 +52,7 @@ internal partial class InputPlayer
         {
             var device = devices[i];
             if (!device.IsDeviceConnected || device.Index < 0) continue;
-            if (device.Kind == DeviceKind.Joypad) _recording.Pads.TryAdd(device.Index, device.Family);
+            if (device.Kind == InputDeviceKind.Joypad) _recording.Pads.TryAdd(device.Index, device.Family);
             else if (device.DeviceType == XRInputBackend.DeviceType && device.Family != ControllerFamily.Unknown) _recording.XRControllers[device.Index] = device.Family;
         }
     }

@@ -107,12 +107,12 @@ public sealed class OverrideHandOutTests
         Vandalise(conflict.Source);
         ShouldBeUntouched(s.Profile, "fire_key", before, "FindConflicts hands out a copy");
 
-        var prompt = s.User.Prompts.List(s.Fire, DeviceKind.KeyboardMouse).Should().ContainSingle().Which;
+        var prompt = s.User.Prompts.List(s.Fire, InputDeviceKind.KeyboardMouse).Should().ContainSingle().Which;
         Json(prompt.Source).Should().Be(before.Json);
         var text = prompt.Text;
         Vandalise(prompt.Source);
         ShouldBeUntouched(s.Profile, "fire_key", before, "Prompts.List hands out a copy");
-        s.User.Prompts.Text(s.Fire, DeviceKind.KeyboardMouse).Should().Be(text, "the user's prompts still read the stored override");
+        s.User.Prompts.Text(s.Fire, InputDeviceKind.KeyboardMouse).Should().Be(text, "the user's prompts still read the stored override");
 
         var resolved = s.User.Layouts.Resolve(s.Game, s.FireKey);
         resolved.IsRebound.Should().BeTrue();
@@ -175,7 +175,7 @@ public sealed class OverrideHandOutTests
         using var s = new Setup();
         s.User.Layouts.Resolve(s.Game, s.JumpKey).Source.Should().BeSameAs(s.JumpKey.Source, "the game's own resource");
         s.User.Rebinding.GetSlot("jump_key").CurrentSource.Should().BeSameAs(s.JumpKey.Source);
-        s.User.Prompts.List(s.Jump, DeviceKind.KeyboardMouse).Should().ContainSingle()
+        s.User.Prompts.List(s.Jump, InputDeviceKind.KeyboardMouse).Should().ContainSingle()
             .Which.Source.Should().BeSameAs(s.JumpKey.Source, "a binding's own glyph is found by its source");
         s.User.Rebinding.FindConflicts("fire_key", InputSource.ForKey(Key.Space)).Should().ContainSingle()
             .Which.Source.Should().BeSameAs(s.JumpKey.Source);

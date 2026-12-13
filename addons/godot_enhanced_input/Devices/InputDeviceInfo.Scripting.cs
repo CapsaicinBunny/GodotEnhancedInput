@@ -7,8 +7,8 @@ public sealed partial class InputDeviceInfo
     /// <summary>GDScript: the stable id ("keyboard_mouse", "joypad:…", "xr:0").</summary>
     public string get_id() => Id;
 
-    /// <summary>GDScript: the device family (<see cref="DeviceKind"/>).</summary>
-    public DeviceKind get_kind() => Kind;
+    /// <summary>GDScript: the device family (<see cref="InputDeviceKind"/>).</summary>
+    public InputDeviceKind get_kind() => Kind;
 
     /// <summary>GDScript: whether the device is a joypad.</summary>
     public bool is_joypad() => IsJoypad;
