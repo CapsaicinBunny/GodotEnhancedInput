@@ -316,17 +316,13 @@ public static class InputControlCatalog
         })
         {
             Add("Gamepad/Generic/Sticks and d-pad", side == JoyStickSide.Left ? "Left Stick" : "Right Stick", InputSource.ForJoyStick(side), ActionValueKind.Axis2D, keywords);
-            foreach (var (axis, range, name) in new[]
-            {
-                (y, JoyAxisRange.Negative, "Up"), (y, JoyAxisRange.Positive, "Down"),
-                (x, JoyAxisRange.Negative, "Left"), (x, JoyAxisRange.Positive, "Right"),
-            })
+            foreach (var (axis, range, name) in StickDirections(x, y))
                 AddPart(name, InputPrompts.JoyAxisName(axis, range), InputSource.ForJoyAxis(axis, range: range), ActionValueKind.Axis1D, "direction half axis");
             AddPart("X (left − / right +)", InputPrompts.JoyAxisName(x), InputSource.ForJoyAxis(x), ActionValueKind.Axis1D, "horizontal axis");
             AddPart("Y (up − / down +)", InputPrompts.JoyAxisName(y), InputSource.ForJoyAxis(y), ActionValueKind.Axis1D, "vertical axis");
         }
-        AddPath("Gamepad/Generic/Sticks and d-pad", "D-Pad (2D axis)", "axis2d(pad:dpad_up, pad:dpad_down, pad:dpad_left, pad:dpad_right)", ActionValueKind.Axis2D, "dpad movement arcade lever");
-        foreach (var (button, name) in new[] { (JoyButton.DpadUp, "Up"), (JoyButton.DpadDown, "Down"), (JoyButton.DpadLeft, "Left"), (JoyButton.DpadRight, "Right") })
+        AddPath("Gamepad/Generic/Sticks and d-pad", "D-Pad (2D axis)", DpadAxes, ActionValueKind.Axis2D, "dpad movement arcade lever");
+        foreach (var (button, name) in DpadButtons)
             AddPart(name, InputPrompts.JoyButtonName(button), InputSource.ForJoyButton(button), ActionValueKind.Digital, $"{button} dpad button");
         AddButton("Gamepad/Generic/Sticks and d-pad", JoyButton.LeftStick);
         AddButton("Gamepad/Generic/Sticks and d-pad", JoyButton.RightStick);
@@ -363,8 +359,8 @@ public static class InputControlCatalog
         AddPart("Left", "Twist left (axis 2 −)", InputSource.ForJoyAxisIndex(2, range: JoyAxisRange.Negative), ActionValueKind.Axis1D, "yaw rudder");
         AddPart("Right", "Twist right (axis 2 +)", InputSource.ForJoyAxisIndex(2, range: JoyAxisRange.Positive), ActionValueKind.Axis1D, "yaw rudder");
         Add(Flight, "Throttle (axis 3)", InputSource.ForJoyAxisIndex(3), ActionValueKind.Axis1D, "joystick throttle thrust slider hotas");
-        AddPath(Flight, "Hat switch (2D)", "axis2d(pad:dpad_up, pad:dpad_down, pad:dpad_left, pad:dpad_right)", ActionValueKind.Axis2D, "joystick hat pov coolie");
-        foreach (var (button, name) in new[] { (JoyButton.DpadUp, "Up"), (JoyButton.DpadDown, "Down"), (JoyButton.DpadLeft, "Left"), (JoyButton.DpadRight, "Right") })
+        AddPath(Flight, "Hat switch (2D)", DpadAxes, ActionValueKind.Axis2D, "joystick hat pov coolie");
+        foreach (var (button, name) in DpadButtons)
             AddPart(name, $"Hat {name}", InputSource.ForJoyButton(button), ActionValueKind.Digital, "hat pov");
         Add(Flight, "Trigger (button 0)", InputSource.ForJoyButtonIndex(0), ActionValueKind.Digital, "joystick fire trigger");
 
@@ -413,18 +409,14 @@ public static class InputControlCatalog
             foreach (var (side, x, y) in new[] { (JoyStickSide.Left, JoyAxis.LeftX, JoyAxis.LeftY), (JoyStickSide.Right, JoyAxis.RightX, JoyAxis.RightY) })
             {
                 Control(side == JoyStickSide.Left ? "Left Stick" : "Right Stick", InputSource.ForJoyStick(side), ActionValueKind.Axis2D, "thumbstick");
-                foreach (var (axis, range, name) in new[]
-                {
-                    (y, JoyAxisRange.Negative, "Up"), (y, JoyAxisRange.Positive, "Down"),
-                    (x, JoyAxisRange.Negative, "Left"), (x, JoyAxisRange.Positive, "Right"),
-                })
+                foreach (var (axis, range, name) in StickDirections(x, y))
                     Part(name, InputPrompts.JoyAxisName(axis, range, style), InputSource.ForJoyAxis(axis, range: range), ActionValueKind.Axis1D);
                 Part("X (left − / right +)", InputPrompts.JoyAxisName(x, style: style), InputSource.ForJoyAxis(x), ActionValueKind.Axis1D);
                 Part("Y (up − / down +)", InputPrompts.JoyAxisName(y, style: style), InputSource.ForJoyAxis(y), ActionValueKind.Axis1D);
             }
-            list.Add(new InputControlEntry(group, "D-Pad (2D axis)", InputSourcePath.Format(InputSourcePath.Parse("axis2d(pad:dpad_up, pad:dpad_down, pad:dpad_left, pad:dpad_right)")),
+            list.Add(new InputControlEntry(group, "D-Pad (2D axis)", InputSourcePath.Format(InputSourcePath.Parse(DpadAxes)),
                 ActionValueKind.Axis2D, $"{words} dpad", controllers: set));
-            foreach (var (button, name) in new[] { (JoyButton.DpadUp, "Up"), (JoyButton.DpadDown, "Down"), (JoyButton.DpadLeft, "Left"), (JoyButton.DpadRight, "Right") })
+            foreach (var (button, name) in DpadButtons)
                 Part(name, InputPrompts.JoyButtonName(button, style), InputSource.ForJoyButton(button), ActionValueKind.Digital);
             foreach (var button in new[] { JoyButton.A, JoyButton.B, JoyButton.X, JoyButton.Y, JoyButton.LeftShoulder, JoyButton.RightShoulder })
                 Press(button);
@@ -552,6 +544,19 @@ public static class InputControlCatalog
         }
         return others.Count == 0 ? generic : $"{generic} — {string.Join(" · ", others)}";
     }
+
+    // The d-pad as one 2D axis, and its buttons, in menu order.
+    private const string DpadAxes = "axis2d(pad:dpad_up, pad:dpad_down, pad:dpad_left, pad:dpad_right)";
+
+    private static readonly (JoyButton Button, string Name)[] DpadButtons =
+        { (JoyButton.DpadUp, "Up"), (JoyButton.DpadDown, "Down"), (JoyButton.DpadLeft, "Left"), (JoyButton.DpadRight, "Right") };
+
+    // A stick's four directions as half axes, in menu order.
+    private static (JoyAxis Axis, JoyAxisRange Range, string Name)[] StickDirections(JoyAxis x, JoyAxis y) => new[]
+    {
+        (y, JoyAxisRange.Negative, "Up"), (y, JoyAxisRange.Positive, "Down"),
+        (x, JoyAxisRange.Negative, "Left"), (x, JoyAxisRange.Positive, "Right"),
+    };
 
     private static ActionValueKind SensorKind(MotionSensor sensor)
         => sensor == MotionSensor.Orientation ? ActionValueKind.Quaternion : ActionValueKind.Axis3D;
