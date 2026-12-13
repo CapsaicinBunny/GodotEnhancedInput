@@ -167,7 +167,7 @@ public sealed class InputTesterTests
     }
 
     [Fact]
-    public void CaptureFrame_FromACallbackDuringATick_IsRefused()
+    public void CaptureTick_FromACallbackDuringATick_IsRefused()
     {
         var (tester, jump, _) = Platformer();
         using (tester)
@@ -263,7 +263,7 @@ public sealed class InputTesterTests
     }
 
     [Fact]
-    public void CaptureFrame_OnAnyUser_AndEmptyOnceClosed()
+    public void CaptureTick_OnAnyUser_AndEmptyOnceClosed()
     {
         using var rig = new UserRig();
         var jump = Make.Action("capture_jump");
