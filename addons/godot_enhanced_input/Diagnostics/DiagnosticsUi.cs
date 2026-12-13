@@ -157,6 +157,9 @@ internal static class DiagnosticsUi
         }
     }
 
+    /// <summary>Whether a tooltip is long enough to break into lines, and has no line breaks of its own yet.</summary>
+    public static bool NeedsWrap(string tooltip) => tooltip.Length > 72 && !tooltip.Contains((char)10);
+
     /// <summary>Takes the room left in a row.</summary>
     public static Control Spacer() => new() { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
 
@@ -195,7 +198,7 @@ internal static class DiagnosticsUi
             else c.AddThemeConstantOverride("separation", gap);
         }
         if (c.HasMeta(MinKey)) c.CustomMinimumSize = c.GetMeta(MinKey).AsVector2() * p.Scale;
-        if (tip != null && c.TooltipText.Length > 72 && !c.TooltipText.Contains((char)10)) c.TooltipText = tip(c.TooltipText);
+        if (tip != null && NeedsWrap(c.TooltipText)) c.TooltipText = tip(c.TooltipText);
         if (!c.HasMeta(RoleKey)) return true;
         void Look(float scale, Color colour, bool isBold = false)
         {

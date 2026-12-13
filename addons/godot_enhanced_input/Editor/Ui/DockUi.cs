@@ -84,7 +84,7 @@ internal sealed class DockUi
     /// <summary>Wraps the tooltips of a control and everything under it (see <see cref="Wrap"/>).</summary>
     public static void WrapTooltips(Node root)
     {
-        if (root is Control control && control.TooltipText.Length > 72 && !control.TooltipText.Contains(NewLine))
+        if (root is Control control && DiagnosticsUi.NeedsWrap(control.TooltipText))
             control.TooltipText = Wrap(control.TooltipText);
         foreach (var child in root.GetChildren(true)) WrapTooltips(child);
     }
@@ -251,7 +251,7 @@ internal sealed class DockUi
         return margin;
     }
 
-    public static Control Spacer() => new() { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
+    public static Control Spacer() => DiagnosticsUi.Spacer();
 
     public Control Gap(float height) => new() { CustomMinimumSize = new Vector2(0, Px(height)), MouseFilter = Control.MouseFilterEnum.Ignore };
 
