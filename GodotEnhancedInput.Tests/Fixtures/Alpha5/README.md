@@ -18,7 +18,7 @@ on the gamepad scheme, and default settings.
 | `branch_modifier.tres` | a `BranchModifier` alone (`Condition = InputMode`, `InputMode = "keyboard_mouse"`) |
 | `scene.tscn` | a packed scene: an `InputUserNode` with the configuration and an `EnhancedInputContextNode` with its context |
 | `profile.json` | `InputProfile.ToJson()` of a user after a rebind, `Modes.SetSetting`, `SetFlag` and `SetHoldToToggle` |
-| `recording_live.json` | `InputRecording.ToJson()` of a user's recording: a held key across two mode switches |
+| `recording_live.json` | `InputRecording.ToJson()` of a user's recording: a key pressed and released (made across two mode switches, which a recording does not store: the file holds only the key) |
 | `recording_cuts.json` | `InputRecording.ToJson()` of a recording made in code with an inject cut, a channel cancel and a clear for `ModeChanged`, and a clear for `LayoutChanged` |
 
 `ResourceSaver` at run time writes script references by path only. The editor also writes each script's uid

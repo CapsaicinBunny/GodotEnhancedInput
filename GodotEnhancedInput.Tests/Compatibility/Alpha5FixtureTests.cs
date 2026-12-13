@@ -165,37 +165,32 @@ public sealed class Alpha5FixtureTests
     }
 
     [Fact]
-    public void AnEmbeddedConfiguration_LoadsEveryField()
-        => AssertConfig(Fresh<EnhancedInputConfig>($"{Editor}/config_embedded.tres"));
-
-    [Fact]
-    public void AnEmbeddedConfiguration_SavedAgain_KeepsEveryFieldUnderTheNewNames()
+    public void AnEmbeddedConfiguration_LoadsEveryField_AndSavedAgainKeepsThemUnderTheNewNames()
     {
-        var (again, text) = Resave(Fresh<EnhancedInputConfig>($"{Editor}/config_embedded.tres"), "config.tres");
+        var loaded = Fresh<EnhancedInputConfig>($"{Editor}/config_embedded.tres");
+        AssertConfig(loaded);
+        var (again, text) = Resave(loaded, "config.tres");
         AssertSavedWithNewNames(text);
         Assert.Contains("DefaultControlScheme = ", text);
         AssertConfig(again);
     }
 
     [Fact]
-    public void ASplitConfiguration_LoadsItsSchemeFiles()
+    public void ASplitConfiguration_LoadsItsSchemeFiles_AndSavedAgainStillPointsAtThem()
     {
         var config = Fresh<EnhancedInputConfig>($"{Editor}/split/config.tres");
         AssertConfig(config);
         Assert.EndsWith("split/schemes/keyboard_mouse.tres", config.ControlSchemes[0].ResourcePath);
         Assert.EndsWith("split/schemes/gamepad.tres", config.DefaultControlScheme.ResourcePath);
         Assert.EndsWith("split/gameplay.tres", config.Contexts[0].ResourcePath);
-    }
 
-    [Fact]
-    public void ASplitConfiguration_SavedAgain_StillPointsAtItsSchemeFiles()
-    {
-        var (again, text) = Resave(Fresh<EnhancedInputConfig>($"{Editor}/split/config.tres"), "config.tres");
+        var (again, text) = Resave(config, "config.tres");
         Assert.Contains("ControlSchemes = ", text);
         Assert.Contains("DefaultControlScheme = ExtResource(", text);
         Assert.DoesNotContain("\nModes = ", text);
         Assert.DoesNotContain("\nDefaultMode = ", text);
         AssertConfig(again);
+        Assert.EndsWith("split/schemes/gamepad.tres", again.DefaultControlScheme.ResourcePath);
     }
 
     [Fact]
@@ -362,41 +357,7 @@ public sealed class Alpha5FixtureTests
     }
 
     [Fact]
-    public void AnAlpha5Profile_LoadsItsSettingsIntoUserSettings_InCSharpAndGDScript()
-    {
-        var config = Fresh<EnhancedInputConfig>($"{Editor}/config_embedded.tres");
-        using var rig = new UserRig();
-        rig.User.LoadConfiguration(config);
-        Assert.Equal(ProfileLoadStatus.Loaded, rig.User.Profiles.Load($"{Folder}/profile.json"));
-        Assert.Empty(rig.User.Profiles.LastLoadWarnings);
-        AssertProfileSettings(rig.User, config.Actions[0]);
-
-        var script = new GDScript
-        {
-            SourceCode = """
-                extends RefCounted
-                func read(user, action) -> Array:
-                    var s = user.settings
-                    return [s.get_value("look_speed", 0.0), s.get_value("deadzone", 0.0), s.get_flag("invert_y", true),
-                        s.get_flag("aim_assist", false), s.is_hold_to_toggle(action), s.is_hold_to_toggle("jump"),
-                        s.get_value("missing", 7.0)]
-                """,
-        };
-        Assert.Equal(Error.Ok, script.Reload());
-        var runner = new RefCounted();
-        runner.SetScript(script);
-        var r = runner.Call("read", rig.User, config.Actions[0]).AsGodotArray();
-        Assert.Equal(4.5, r[0].AsDouble());
-        Assert.Equal(0.125, r[1].AsDouble());
-        Assert.False(r[2].AsBool());
-        Assert.True(r[3].AsBool());
-        Assert.True(r[4].AsBool());
-        Assert.True(r[5].AsBool());
-        Assert.Equal(7.0, r[6].AsDouble());
-    }
-
-    [Fact]
-    public void AnAlpha5Profile_SavedAgain_IsTheSameFile_AndLoadsTheSame()
+    public void AnAlpha5Profile_LoadsItsSettingsIntoUserSettings_InCSharpAndGDScript_AndSavesAsTheSameFile()
     {
         var config = Fresh<EnhancedInputConfig>($"{Editor}/config_embedded.tres");
         string original = FixtureText("profile.json").Replace("\r\n", "\n");
@@ -409,6 +370,32 @@ public sealed class Alpha5FixtureTests
             {
                 rig.User.LoadConfiguration(config);
                 Assert.Equal(ProfileLoadStatus.Loaded, rig.User.Profiles.Load($"{Folder}/profile.json"));
+                Assert.Empty(rig.User.Profiles.LastLoadWarnings);
+                AssertProfileSettings(rig.User, config.Actions[0]);
+
+                var script = new GDScript
+                {
+                    SourceCode = """
+                        extends RefCounted
+                        func read(user, action) -> Array:
+                            var s = user.settings
+                            return [s.get_value("look_speed", 0.0), s.get_value("deadzone", 0.0), s.get_flag("invert_y", true),
+                                s.get_flag("aim_assist", false), s.is_hold_to_toggle(action), s.is_hold_to_toggle("jump"),
+                                s.get_value("missing", 7.0)]
+                        """,
+                };
+                Assert.Equal(Error.Ok, script.Reload());
+                var runner = new RefCounted();
+                runner.SetScript(script);
+                var r = runner.Call("read", rig.User, config.Actions[0]).AsGodotArray();
+                Assert.Equal(4.5, r[0].AsDouble());
+                Assert.Equal(0.125, r[1].AsDouble());
+                Assert.False(r[2].AsBool());
+                Assert.True(r[3].AsBool());
+                Assert.True(r[4].AsBool());
+                Assert.True(r[5].AsBool());
+                Assert.Equal(7.0, r[6].AsDouble());
+
                 Assert.Equal(Error.Ok, rig.User.Profiles.Save(path));
             }
             Assert.Equal(original, File.ReadAllText(path).Replace("\r\n", "\n"));   // the format did not change
