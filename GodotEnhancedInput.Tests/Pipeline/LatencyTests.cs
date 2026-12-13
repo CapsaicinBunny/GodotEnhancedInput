@@ -236,7 +236,10 @@ public sealed class LatencyTests(EngineFixture fixture)
             var completed = holdEvents.Single(h => h.Event == ActionEvents.Completed);
             Assert.Equal(0.18, completed.At, 6);
             Assert.Equal(0.16, completed.Elapsed, 6);
-            Assert.Contains(holdEvents, h => h.Event == ActionEvents.Triggered && h.At <= 0.18 + 1e-9);
+            // Not before 100 ms had passed since the press at 20 ms, and not after the release at 180 ms.
+            var triggered = holdEvents.Single(h => h.Event == ActionEvents.Triggered);
+            Assert.InRange(triggered.At, 0.12 - 1e-9, 0.18 + 1e-9);
+            Assert.True(triggered.Elapsed >= 0.1 - 1e-9, $"triggered after {triggered.Elapsed} s held");
         }
         else
         {

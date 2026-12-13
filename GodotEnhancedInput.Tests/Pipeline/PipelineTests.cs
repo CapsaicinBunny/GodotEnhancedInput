@@ -86,7 +86,9 @@ public class PipelineTests(EngineFixture fixture)
 
         rig.Press(Key.F).Tick();
         rig.Player.WasStarted(charge).Should().BeTrue();
-        rig.TickFor(0.5);
+        rig.Tick(28);
+        rig.Player.GetPhase(charge).Should().Be(TriggerPhase.Ongoing, "29 ticks are short of half a second");
+        rig.Tick(2);
         rig.Player.IsTriggered(charge).Should().BeTrue("ticks advance time even when no new events arrive");
     }
 

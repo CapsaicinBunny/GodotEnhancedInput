@@ -76,7 +76,7 @@ public sealed class HapticOutputSafetyTests
 
             runtime.ReleaseAllHapticOutputs();
             Assert.Equal(2, output.NeutralAttempts);   // with a reconnect: never on the new connection
-            if (!reconnect) Assert.Equal(0f, output.Spring);
+            Assert.Equal(reconnect ? 0.5f : 0f, output.Spring);   // with a reconnect no stop ever went through
         }
         finally { host.Free(); }
     }
