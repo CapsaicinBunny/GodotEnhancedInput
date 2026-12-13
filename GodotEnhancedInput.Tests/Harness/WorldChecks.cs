@@ -8,13 +8,13 @@ namespace GodotEnhancedInput.Tests.Harness;
 public enum PairedChecks
 {
     None = 0,
-    /// <summary>INV-DET-1: the same trace twice, and after a JSON round trip, gives the same log.</summary>
+    /// <summary>INV-ORD-4 (determinism): the same trace twice, and after a JSON round trip, gives the same log.</summary>
     Determinism = 1,
-    /// <summary>INV-IND-1: adding unrelated actions changes no original action's record.</summary>
+    /// <summary>INV-IND-6: adding unrelated actions changes no original action's record.</summary>
     ActionIndependence = 2,
-    /// <summary>INV-SRC-1: removing one device's input changes no action that cannot read that device.</summary>
+    /// <summary>INV-IND-1 (source independence): removing one device's input changes no action that cannot read that device.</summary>
     SourceIndependence = 4,
-    /// <summary>INV-USER-1: removing one user's input changes nothing for the other users.</summary>
+    /// <summary>INV-ISO-9: removing one user's input changes nothing for the other users.</summary>
     UserIsolation = 8,
     All = Determinism | ActionIndependence | SourceIndependence | UserIsolation,
 }
@@ -28,10 +28,12 @@ public enum PairedChecks
 /// </summary>
 public static class WorldChecks
 {
-    public const string Determinism = "INV-DET-1";
-    public const string ActionIndependence = "INV-IND-1";
-    public const string SourceIndependence = "INV-SRC-1";
-    public const string UserIsolation = "INV-USER-1";
+    // Contracts.md ids. Determinism has no id of its own there: INV-ORD-4 ("evaluated in arrival order,
+    // deterministically") is the nearest, and a run must repeat exactly for any of the others to be checkable.
+    public const string Determinism = "INV-ORD-4";
+    public const string ActionIndependence = "INV-IND-6";
+    public const string SourceIndependence = "INV-IND-1";
+    public const string UserIsolation = "INV-ISO-9";
 
     /// <summary>How many filler actions the action-independence run adds.</summary>
     public static int IndependenceFillers { get; set; } = 64;
@@ -42,9 +44,12 @@ public static class WorldChecks
         var run = WorldRunner.Run(trace, WorldInvariants.With(oracle?.Invoke() ?? Array.Empty<IWorldInvariant>()));
         if (run.First != null) return run.First;
         if (paired.HasFlag(PairedChecks.Determinism) && CheckDeterminism(trace, run.Log) is { } d) return d;
-        if (paired.HasFlag(PairedChecks.ActionIndependence) && CheckActionIndependence(trace, run.Log, IndependenceFillers) is { } a) return a;
+        // Actions with a known deviation (a suspected bug with its own test) are left out of the paired comparisons:
+        // the deviation would show again as a difference. Once it is fixed they are compared again.
+        var excused = run.Excused;
+        if (paired.HasFlag(PairedChecks.ActionIndependence) && CheckActionIndependence(trace, run.Log, IndependenceFillers, excused) is { } a) return a;
         if (paired.HasFlag(PairedChecks.UserIsolation) && CheckUserIsolation(trace, run.Log) is { } u) return u;
-        if (paired.HasFlag(PairedChecks.SourceIndependence) && CheckSourceIndependence(trace, run.Log) is { } s) return s;
+        if (paired.HasFlag(PairedChecks.SourceIndependence) && CheckSourceIndependence(trace, run.Log, excused) is { } s) return s;
         return null;
     }
 
@@ -65,7 +70,7 @@ public static class WorldChecks
 
     private static string Line(WorldRecord r) => r + (r.Kind == WorldRecordKind.Publication ? " || " + string.Join(" | ", r.Snapshots.Select(s => s + " log " + string.Join(",", s.Log ?? new()))) : "");
 
-    /// <summary>INV-DET-1: a second run, and a run of the trace read back from its JSON, record exactly the same.</summary>
+    /// <summary>INV-ORD-4 (determinism): a second run, and a run of the trace read back from its JSON, record exactly the same.</summary>
     public static WorldFailure CheckDeterminism(InputTrace trace, WorldLog log)
     {
         var again = WorldRunner.Run(trace).Log;
@@ -75,10 +80,10 @@ public static class WorldChecks
     }
 
     /// <summary>
-    /// INV-IND-1: with <paramref name="fillers"/> more actions (bound, in the first context, to controls nobody sets),
+    /// INV-IND-6: with <paramref name="fillers"/> more actions (bound, in the first context, to controls nobody sets),
     /// every original action of every user has exactly the same events, step states and publications.
     /// </summary>
-    public static WorldFailure CheckActionIndependence(InputTrace trace, WorldLog log, int fillers)
+    public static WorldFailure CheckActionIndependence(InputTrace trace, WorldLog log, int fillers, HashSet<string> excused = null)
     {
         var spec = trace.World.Clone();
         if (spec.Contexts.Count == 0) return null;
@@ -95,7 +100,8 @@ public static class WorldChecks
         wider.World = spec;
         var other = WorldRunner.Run(wider);
         if (other.First != null) return other.First;
-        return CompareActions(ActionIndependence, "action independence", trace.World, log, other.Log, $"with {fillers} more actions", trace.World.Actions.Where(a => !a.Filler).Select(a => a.Name), steps: true);
+        var skip = Union(excused, other.Excused);
+        return CompareActions(ActionIndependence, "action independence", trace.World, log, other.Log, $"with {fillers} more actions", trace.World.Actions.Where(a => !a.Filler && !skip.Contains(a.Name)).Select(a => a.Name), steps: true);
     }
 
     /// <summary>The users an operation is input or a change of (−1: none in particular, such as a tick).</summary>
@@ -120,7 +126,7 @@ public static class WorldChecks
     };
 
     /// <summary>
-    /// INV-USER-1: without one user's operations, every other user's records are exactly the same. Skipped for traces
+    /// INV-ISO-9: without one user's operations, every other user's records are exactly the same. Skipped for traces
     /// that move devices between users (the devices' input then belongs to both).
     /// </summary>
     public static WorldFailure CheckUserIsolation(InputTrace trace, WorldLog log)
@@ -199,24 +205,32 @@ public static class WorldChecks
     }
 
     /// <summary>
-    /// INV-SRC-1: without one device's input, every action that cannot read that device (and every action of the
+    /// INV-IND-1 (source independence): without one device's input, every action that cannot read that device (and every action of the
     /// other users) has exactly the same events and publications. Steps are left out: a removed event removes its step.
     /// </summary>
-    public static WorldFailure CheckSourceIndependence(InputTrace trace, WorldLog log)
+    public static WorldFailure CheckSourceIndependence(InputTrace trace, WorldLog log, HashSet<string> excused = null)
     {
         var spec = trace.World;
         foreach (var device in spec.Devices)
         {
             if (!trace.Ops.Any(o => DeviceOf(spec, o) == device.Id)) continue;
             var without = WorldRunner.Run(trace.Where((op, _) => DeviceOf(spec, op) != device.Id));
+            var skip = Union(excused, without.Excused);
             for (int user = 0; user < spec.Users.Count; user++)
             {
-                var unaffected = spec.Actions.Where(a => !a.Filler && !DevicesReadBy(spec, user, a.Name).Contains(device.Id)).Select(a => a.Name);
+                var unaffected = spec.Actions.Where(a => !a.Filler && !skip.Contains(a.Name) && !DevicesReadBy(spec, user, a.Name).Contains(device.Id)).Select(a => a.Name);
                 if (CompareActions(SourceIndependence, "source independence", spec, log, without.Log, $"without {device.Id}'s input", unaffected, steps: false, onlyUser: user) is { } f)
                     return f;
             }
         }
         return null;
+    }
+
+    private static HashSet<string> Union(HashSet<string> a, HashSet<string> b)
+    {
+        var all = new HashSet<string>(a ?? new());
+        all.UnionWith(b ?? new());
+        return all;
     }
 
     private static WorldFailure CompareActions(string id, string title, WorldSpec spec, WorldLog expected, WorldLog actual, string what, IEnumerable<string> actions, bool steps, int onlyUser = -1)

@@ -15,6 +15,8 @@ public sealed class WorldFailure
     public string Actual { get; init; }
     public WorldRecord At { get; init; }
     public string Identity { get; init; }
+    /// <summary>The action the failure is about, when it is about one (paired checks leave out actions with a known deviation).</summary>
+    public string Action { get; init; }
 
     public PropertyFailure AsProperty() => new(Id, Detail, Id + "/" + (Identity ?? Detail));
 
@@ -64,10 +66,10 @@ public sealed class WorldCheckContext
     public TriggerPhase PhaseOf(int user, string action) => StepState.TryGetValue((user, action), out var s) ? s.Phase : TriggerPhase.Idle;
 
     /// <summary>Reports a failure (each invariant's first failure for one identity only).</summary>
-    public void Fail(IWorldInvariant invariant, WorldRecord at, string detail, string expected, string actual, string identity = null)
+    public void Fail(IWorldInvariant invariant, WorldRecord at, string detail, string expected, string actual, string identity = null, string action = null)
     {
         if (!_reported.Add(invariant.Id + "/" + (identity ?? detail))) return;
-        Failures.Add(new WorldFailure { Id = invariant.Id, Title = invariant.Title, Detail = detail, Expected = expected, Actual = actual, At = at, Identity = identity ?? detail });
+        Failures.Add(new WorldFailure { Id = invariant.Id, Title = invariant.Title, Detail = detail, Expected = expected, Actual = actual, At = at, Identity = identity ?? detail, Action = action });
     }
 }
 
@@ -120,24 +122,48 @@ public sealed class WorldChecker
 /// </summary>
 public static class WorldInvariants
 {
-    public const string Lifecycle = "INV-LIFE-1";
-    public const string Ordering = "INV-LIFE-2";
-    public const string Reasons = "INV-LIFE-3";
-    public const string Conservation = "INV-CONS-1";
-    public const string Publication = "INV-PUB-1";
-    public const string Loops = "INV-PUB-2";
-    public const string PublishedFlags = "INV-PUB-3";
-    public const string Values = "INV-VAL-1";
-    public const string Identity = "INV-ID-1";
-    public const string Time = "INV-TIME-1";
+    // Ids are those of GodotEnhancedInput.Tests/Strategy/Contracts.md. A suffix after '/' names one part of an
+    // invariant (so a known deviation in one part does not hide failures of the rest).
+
+    /// <summary>INV-CON-1: every step's phase change raises the events of the phase table (EVT-1).</summary>
+    public const string Lifecycle = "INV-CON-1";
+    /// <summary>INV-ORD-7: one Started and one terminal event per activation, nothing outside one.</summary>
+    public const string Ordering = "INV-ORD-7";
+    /// <summary>INV-REC-2: ends carry their reason; a cut-off is Canceled, never released.</summary>
+    public const string Reasons = "INV-REC-2";
+    /// <summary>INV-ORD-6: no event is lost, duplicated or invented between a step and its dispatch.</summary>
+    public const string Conservation = "INV-ORD-6";
+    /// <summary>INV-CON-2: a held action raises its steady events at most once per frame.</summary>
+    public const string Steady = "INV-CON-2";
+    /// <summary>INV-PUB-5: a publication's event counts are exact.</summary>
+    public const string Counts = "INV-PUB-5";
+    /// <summary>INV-PUB-3: a publication shows the state the tick's last step left.</summary>
+    public const string Publication = "INV-PUB-3";
+    /// <summary>INV-PUB-1: code in the process and the physics loop sees the same tick.</summary>
+    public const string Loops = "INV-PUB-1";
+    /// <summary>INV-PUB-2 (flags part): a publication's <c>Events</c> are the events dispatched in the tick.</summary>
+    public const string PublishedFlags = "INV-PUB-2/flags";
+    /// <summary>
+    /// INV-DEV-11 (finite values) and the declared value kind. Contracts.md has no id for "a value has its action's
+    /// kind"; it is reported under this one (proposed addition in Strategy/Harness.md).
+    /// </summary>
+    public const string Values = "INV-DEV-11";
+    /// <summary>INV-ISO-1: an event belongs to the user whose route gave the input.</summary>
+    public const string Identity = "INV-ISO-1";
+    /// <summary>INV-ORD-3: input time never runs backwards (timestamps, steps within a tick).</summary>
+    public const string Time = "INV-ORD-3";
+    /// <summary>INV-TIME-3: an action's elapsed time is the time its input was held, never negative, never shrinking.</summary>
+    public const string Elapsed = "INV-TIME-3";
 
     /// <summary>
-    /// The elapsed time of an action pressed in the same step as an earlier change of another channel (checked by
-    /// scenario oracles; a known deviation, see <see cref="KnownDeviations"/>).
+    /// INV-TIME-3 (shared-step part): the elapsed time of an action pressed at the same moment as an earlier change
+    /// of another channel. Checked by scenario oracles; a known deviation, see <see cref="KnownDeviations"/>.
     /// </summary>
-    public const string SharedStepElapsed = "INV-TIME-2";
-    public const string Inert = "INV-IND-2";
-    public const string Recovery = "INV-REC-1";
+    public const string SharedStepElapsed = "INV-TIME-3/shared-step";
+    /// <summary>INV-IND-6: unused actions stay inert and change nothing.</summary>
+    public const string Inert = "INV-IND-6";
+    /// <summary>INV-REC-4: closing users and freeing the host leaves nothing held, open or running.</summary>
+    public const string Recovery = "INV-REC-4";
 
     /// <summary>
     /// Invariants the current runtime is known to break, each with the opt-in test that shows it (a suspected bug).
@@ -150,7 +176,7 @@ public static class WorldInvariants
     };
 
     /// <summary>Report the known deviations too (the suspected-bug tests turn this on).</summary>
-    public static bool ReportKnownDeviations { get; set; }
+    public static bool ReportKnownDeviations { get; set; } = System.Environment.GetEnvironmentVariable("GEI_REPORT_KNOWN") == "1";
 
     /// <summary>A fresh set of the standard invariants (they keep per-run state).</summary>
     public static List<IWorldInvariant> Standard() => new()
@@ -290,7 +316,7 @@ public static class WorldInvariants
         public string Title => "every raised event is dispatched and published, once";
 
         private static readonly ActionEvents[] Boundaries = { ActionEvents.Started, ActionEvents.Completed, ActionEvents.Canceled };
-        private static readonly ActionEvents[] Steady = { ActionEvents.Ongoing, ActionEvents.Triggered };
+        private static readonly ActionEvents[] SteadyEvents = { ActionEvents.Ongoing, ActionEvents.Triggered };
 
         public void OnRecord(WorldRecord r, WorldCheckContext c)
         {
@@ -332,7 +358,7 @@ public static class WorldInvariants
             }
             // Steady events, per lifecycle segment of the tick (segments split where the action started or ended).
             int segments = 1 + steps.Count(x => (x.Step.Events & (ActionEvents.Completed | ActionEvents.Canceled)) != 0);
-            foreach (var flag in Steady)
+            foreach (var flag in SteadyEvents)
             {
                 var phase = flag == ActionEvents.Triggered ? TriggerPhase.Triggered : TriggerPhase.Ongoing;
                 int flagged = 0, entered = 0;
@@ -345,24 +371,24 @@ public static class WorldInvariants
                 }
                 int dispatched = sent.Count(e => e == flag);
                 if (dispatched > Math.Max(flagged, segments) || dispatched > segments)
-                    c.Fail(this, r, $"{who}: {flag} dispatched {dispatched} times in a tick with {segments} lifecycle segment(s)", $"at most once per lifecycle per tick (EVT-9)", $"{dispatched}", $"{r.User}/{s.Action}/{flag}/steady");
+                    c.Fail(Named(Steady, "steady events at most once per frame"), r, $"{who}: {flag} dispatched {dispatched} times in a tick with {segments} lifecycle segment(s)", $"at most once per lifecycle per tick (EVT-9)", $"{dispatched}", $"{r.User}/{s.Action}/{flag}/steady");
                 if (dispatched < Math.Min(entered, 1))
-                    c.Fail(this, r, $"{who}: entered {phase} in the tick but {flag} was never dispatched", $"{flag} dispatched (EVT-1)", "none", $"{r.User}/{s.Action}/{flag}/entered");
+                    c.Fail(Named(Lifecycle, "legal phase transitions with matching events in every step"), r, $"{who}: entered {phase} in the tick but {flag} was never dispatched", $"{flag} dispatched (EVT-1)", "none", $"{r.User}/{s.Action}/{flag}/entered");
             }
             foreach (var (flag, published) in new[] { (ActionEvents.Started, s.Started), (ActionEvents.Triggered, s.Triggered), (ActionEvents.Completed, s.Completed), (ActionEvents.Canceled, s.Canceled) })
             {
                 int dispatched = sent.Count(e => e == flag);
                 if (published != dispatched)
-                    c.Fail(this, r, $"{who}: the publication counts {published} {flag} but {dispatched} were dispatched in the tick", $"{flag} count {dispatched}", $"{flag} count {published}", $"{r.User}/{s.Action}/{flag}/count");
+                    c.Fail(Named(Counts, "a publication counts exactly the dispatched events"), r, $"{who}: the publication counts {published} {flag} but {dispatched} were dispatched in the tick", $"{flag} count {dispatched}", $"{flag} count {published}", $"{r.User}/{s.Action}/{flag}/count");
             }
             var logged = (s.Log ?? new()).Select(l => l.Split('@')[0].Split('/')[0]).ToList();
             var order = sent.Select(e => e.ToString()).ToList();
             if (s.Dropped == 0 && !logged.SequenceEqual(order))
-                c.Fail(this, r, $"{who}: the published event log differs from the dispatched events", string.Join(", ", order), string.Join(", ", logged), $"{r.User}/{s.Action}/log");
+                c.Fail(Named(Counts, "a publication counts exactly the dispatched events"), r, $"{who}: the published event log differs from the dispatched events", string.Join(", ", order), string.Join(", ", logged), $"{r.User}/{s.Action}/log");
             var union = sent.Aggregate(ActionEvents.None, (acc, e) => acc | e);
             if (s.Events != union)
                 c.Fail(Named(PublishedFlags, "published Events are the dispatched events"), r, $"{who}: the published Events [{s.Events}] are not the events dispatched in the tick [{union}]",
-                    $"[{union}] (ActionSnapshot.Events: its dispatched events, as flags)", $"[{s.Events}] (TriggeredCount {s.Triggered}, log [{string.Join(", ", logged)}])", $"{r.User}/{s.Action}/flags/{s.Events}/{union}");
+                    $"[{union}] (ActionSnapshot.Events: its dispatched events, as flags)", $"[{s.Events}] (TriggeredCount {s.Triggered}, log [{string.Join(", ", logged)}])", $"{r.User}/{s.Action}/flags/{s.Events}/{union}", s.Action);
         }
 
         private static List<T> List<TKey, T>(Dictionary<TKey, List<T>> d, TKey key) where TKey : notnull
@@ -484,9 +510,9 @@ public static class WorldInvariants
             _lastStamp[r.User] = Math.Max(last, e.Timestamp);
             var key = (r.User, e.Action);
             if (e.Elapsed < 0 || !double.IsFinite(e.Elapsed))
-                c.Fail(this, r, $"{e.Action}: elapsed {e.Elapsed}", ">= 0", e.Elapsed.ToString(CultureInfo.InvariantCulture), $"{r.User}/{e.Action}/negative");
+                c.Fail(Named(Elapsed, "elapsed time is never negative and never shrinks"), r, $"{e.Action}: elapsed {e.Elapsed}", ">= 0", e.Elapsed.ToString(CultureInfo.InvariantCulture), $"{r.User}/{e.Action}/negative");
             if (e.Event != ActionEvents.Started && _elapsed.TryGetValue(key, out double before) && e.Elapsed < before - 1e-9)
-                c.Fail(this, r, $"{e.Action}: elapsed went from {before * 1000:0.######} ms to {e.Elapsed * 1000:0.######} ms within one lifecycle", $">= {before}", e.Elapsed.ToString(CultureInfo.InvariantCulture), $"{r.User}/{e.Action}/shrinks");
+                c.Fail(Named(Elapsed, "elapsed time is never negative and never shrinks"), r, $"{e.Action}: elapsed went from {before * 1000:0.######} ms to {e.Elapsed * 1000:0.######} ms within one lifecycle", $">= {before}", e.Elapsed.ToString(CultureInfo.InvariantCulture), $"{r.User}/{e.Action}/shrinks");
             _elapsed[key] = e.Elapsed;
             if (e.Event is ActionEvents.Completed or ActionEvents.Canceled) _elapsed.Remove(key);
         }

@@ -171,7 +171,7 @@ public sealed class Scenario01MultiDeviceTests
             var expected = baseline.Log.Projection(0, plan.Action);
             var actual = scaled.Log.Projection(0, plan.Action);
             int i = Enumerable.Range(0, Math.Max(expected.Count, actual.Count)).FirstOrDefault(k => k >= expected.Count || k >= actual.Count || expected[k] != actual[k], -1);
-            Assert.True(i < 0, $"[{WorldChecks.ActionIndependence}] with {fillers} extra actions, {plan.Action} changed at its record {i}:\n  expected: {(i < expected.Count ? expected[i] : "(nothing)")}\n  actual:   {(i < actual.Count ? actual[i] : "(nothing)")}");
+            if (i >= 0) Assert.Fail($"[{WorldChecks.ActionIndependence}] with {fillers} extra actions, {plan.Action} changed at its record {i}:\n  expected: {(i < expected.Count ? expected[i] : "(nothing)")}\n  actual:   {(i < actual.Count ? actual[i] : "(nothing)")}");
         }
     }
 }
@@ -311,7 +311,7 @@ internal sealed class Scenario01Oracle : IWorldInvariant
             double held = Seconds(plan.ReleaseMs - plan.PressMs);
             if (Math.Abs(e.Elapsed - held) > 1e-5)
                 c.Fail(PressSharesAStep(plan) ? WorldInvariants.Named(WorldInvariants.SharedStepElapsed, "a press sharing a step counts its time from the press") : this, r,
-                    $"{e.Action} {e.Event} with elapsed {e.Elapsed * 1000:0.######} ms", $"{held * 1000:0.###} ms (held {plan.PressMs}-{plan.ReleaseMs} ms)", $"{e.Elapsed * 1000:0.######} ms", $"{e.Action}/elapsed");
+                    $"{e.Action} {e.Event} with elapsed {e.Elapsed * 1000:0.######} ms", $"{held * 1000:0.###} ms (held {plan.PressMs}-{plan.ReleaseMs} ms)", $"{e.Elapsed * 1000:0.######} ms", $"{e.Action}/elapsed", e.Action);
         }
         // Provenance: an action's events name its own device; actions on one device name the same, on two devices different ones.
         if (e.Device != null)

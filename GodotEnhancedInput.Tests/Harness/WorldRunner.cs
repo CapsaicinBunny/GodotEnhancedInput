@@ -39,6 +39,12 @@ public sealed class WorldRun
     public WorldLog Log { get; init; }
     public List<WorldFailure> Failures { get; } = new();
 
+    /// <summary>Failures of invariants in <see cref="WorldInvariants.KnownDeviations"/>, kept apart (suspected bugs with their own tests).</summary>
+    public List<WorldFailure> Known { get; } = new();
+
+    /// <summary>The actions a known deviation was seen on: paired checks leave them out (they would report the same bug again).</summary>
+    public HashSet<string> Excused => Known.Where(f => f.Action != null).Select(f => f.Action).ToHashSet();
+
     public WorldFailure First => Failures.Count > 0 ? Failures[0] : null;
 }
 
@@ -69,7 +75,11 @@ public static class WorldRunner
         using (var session = new Session(trace, run.Log, checker))
             session.Play();
         checker.Teardown(run.Log);
-        run.Failures.AddRange(checker.Failures.Where(f => WorldInvariants.ReportKnownDeviations || !WorldInvariants.KnownDeviations.ContainsKey(f.Id)));
+        foreach (var f in checker.Failures)
+        {
+            if (!WorldInvariants.ReportKnownDeviations && WorldInvariants.KnownDeviations.ContainsKey(f.Id)) run.Known.Add(f);
+            else run.Failures.Add(f);
+        }
         return run;
     }
 
