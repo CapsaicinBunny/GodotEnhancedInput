@@ -103,17 +103,19 @@ public partial class ConditionTrigger : InputTrigger
     {
         var condition = Condition;
         if (condition == null) return TriggerPhase.Idle;
-        bool holds;
+        bool holds, faulted = false;
         if (CheckAt == ConditionCheck.AtPress)
         {
             if (!actuated) context.Memory.Flag = false;
-            else if (!wasActuated) context.Memory.Flag = condition.IsMet(new ConditionContext(context.Player, context.Action, context.Delta));
+            else if (!wasActuated) context.Memory.Flag = condition.IsMet(new ConditionContext(context.Player, context.Action, context.Delta), out faulted);
             holds = context.Memory.Flag;
         }
         else
         {
-            holds = condition.IsMet(new ConditionContext(context.Player, context.Action, context.Delta));
+            holds = condition.IsMet(new ConditionContext(context.Player, context.Action, context.Delta), out faulted);
         }
+        // A condition that threw fails the whole set closed, whatever the mode: Block must not let input through.
+        if (faulted) context.Memory.Faulted = true;
         return holds ? TriggerPhase.Triggered : TriggerPhase.Idle;
     }
 }

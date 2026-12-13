@@ -124,7 +124,12 @@ public abstract partial class InputCondition : Resource
     /// <see cref="Evaluate(in ConditionContext)"/> as the plugin calls it: a throw makes the outermost condition being
     /// asked false (fails closed through Not, AllOf and AnyOf alike) and is reported, never passed on.
     /// </summary>
-    internal bool IsMet(in ConditionContext context)
+    internal bool IsMet(in ConditionContext context) => IsMet(context, out _);
+
+    /// <inheritdoc cref="IsMet(in ConditionContext)"/>
+    /// <param name="context">What it is asked for.</param>
+    /// <param name="faulted">This condition, or one inside it, threw (the result is then false).</param>
+    internal bool IsMet(in ConditionContext context, out bool faulted)
     {
         bool outermost = _depth == 0;
         if (outermost) _faulted = false;
@@ -138,9 +143,8 @@ public abstract partial class InputCondition : Resource
             result = false;
         }
         finally { _depth--; }
-        if (!outermost) return result && !_faulted;
-        bool faulted = _faulted;
-        _faulted = false;
+        faulted = _faulted;
+        if (outermost) _faulted = false;
         return result && !faulted;
     }
 

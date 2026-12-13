@@ -44,6 +44,18 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node  // members only
   public void SetDeviceCustom(string deviceType, int index, string control, in GodotEnhancedInput.ActionValue sample)
   public void SetDevicePose(string deviceType, int index, string poseName, in GodotEnhancedInput.InputPose pose)
   public void SetDeviceSkeleton(string deviceType, int index, string name, GodotEnhancedInput.InputSkeleton skeleton)
+enum GodotEnhancedInput.ExtensionCapabilities : int
+  None = 0
+  Backend = 1
+  Haptics = 2
+  ForceFeedback = 4
+  AdaptiveTriggers = 8
+  CustomPayloads = 16
+  Modifiers = 32
+  Triggers = 64
+  Conditions = 128
+  SequenceNodes = 256
+  Observers = 512
 sealed class GodotEnhancedInput.ExtensionFault
   public GodotEnhancedInput.ExtensionSlot Slot { get; }
   public GodotEnhancedInput.InputUserId User { get; }
@@ -58,6 +70,13 @@ static class GodotEnhancedInput.ExtensionFaults
   public static event System.Action<GodotEnhancedInput.ExtensionFault> Raised
   public static long Count { get; }
   public static void Clear()
+enum GodotEnhancedInput.ExtensionRegistration : int
+  Registered = 0
+  InvalidId = 1
+  InvalidVersion = 2
+  IncompatiblePlugin = 3
+  MissingDependency = 4
+  DuplicateId = 5
 enum GodotEnhancedInput.ExtensionSlot : int
   Modifier = 0
   Trigger = 1
@@ -167,6 +186,23 @@ sealed class GodotEnhancedInput.InputControlDescriptor
   public string Name { get; }
   public string Path { get; }
   public string Unit { get; }
+sealed class GodotEnhancedInput.InputExtensionInfo
+  public .ctor(string id, string version)
+  public GodotEnhancedInput.ExtensionCapabilities Capabilities { get; init; }
+  public System.Collections.Generic.IReadOnlyDictionary<string, string> Dependencies { get; init; }
+  public override string ToString()
+  public string Id { get; }
+  public string Name { get; init; }
+  public string RequiresPlugin { get; init; }
+  public string Version { get; }
+static class GodotEnhancedInput.InputExtensions
+  public const string PluginVersion = "1.0.0-alpha.6"
+  public static GodotEnhancedInput.ExtensionRegistration Register(GodotEnhancedInput.InputExtensionInfo info)
+  public static GodotEnhancedInput.ExtensionRegistration Register(GodotEnhancedInput.InputExtensionInfo info, out string reason)
+  public static GodotEnhancedInput.InputExtensionInfo Find(string id)
+  public static System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputExtensionInfo> Registered { get; }
+  public static bool Satisfies(string version, string range)
+  public static bool Unregister(string id)
 abstract class GodotEnhancedInput.InputModifier : Godot.Resource
   protected .ctor()
   protected virtual GodotEnhancedInput.ValueField StructuredFields { get; }
