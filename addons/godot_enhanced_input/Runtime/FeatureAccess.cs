@@ -187,6 +187,16 @@ internal sealed class FeatureAccess
         return false;
     }
 
+    /// <summary>GDScript: <see cref="Defined{TEnum}"/>, where a negative value means none (null, and no error).</summary>
+    public bool DefinedOrNone<TEnum>(string method, long value, out TEnum? result) where TEnum : struct, Enum
+    {
+        result = null;
+        if (value < 0) return true;
+        if (!Defined(method, value, out TEnum defined)) return false;
+        result = defined;
+        return true;
+    }
+
     /// <summary>
     /// GDScript: an options argument: null (none, <paramref name="fields"/> null) or a Dictionary whose keys are all among
     /// <paramref name="keys"/>. False, with an error, for another type or an unknown key (a typo is never silently ignored).

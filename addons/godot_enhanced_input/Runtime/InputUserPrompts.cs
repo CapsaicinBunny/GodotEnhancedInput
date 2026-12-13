@@ -176,24 +176,10 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     // ------------------------------------------------------------------
 
     // An DeviceKind as an int (−1: the last used device); false, with an error, for an undefined one.
-    private bool Kind(string method, int kind, out DeviceKind? result)
-    {
-        result = null;
-        if (kind < 0) return true;
-        if (!_a.Defined(method, kind, out DeviceKind defined)) return false;
-        result = defined;
-        return true;
-    }
+    private bool Kind(string method, int kind, out DeviceKind? result) => _a.DefinedOrNone(method, kind, out result);
 
     // A JoypadStyle as an int (−1: the detected one); false, with an error, for an undefined one.
-    private bool Style(string method, int style, out JoypadStyle? result)
-    {
-        result = null;
-        if (style < 0) return true;
-        if (!_a.Defined(method, style, out JoypadStyle defined)) return false;
-        result = defined;
-        return true;
-    }
+    private bool Style(string method, int style, out JoypadStyle? result) => _a.DefinedOrNone(method, style, out result);
 
     private static Godot.Collections.Dictionary PromptData(ActionPrompt p) => new()
     {
