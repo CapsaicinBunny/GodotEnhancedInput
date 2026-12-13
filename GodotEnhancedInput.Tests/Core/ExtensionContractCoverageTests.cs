@@ -282,7 +282,7 @@ public sealed class ExtensionContractCoverageTests
     }
 
     [Fact]
-    public void Branch_ByActionOptionAndInputMode()
+    public void Branch_ByActionOptionAndControlScheme()
     {
         var stance = EnhancedInputAction.Enum("stance", "stand", "crouch");
         stance.Selection = EnumSelection.Latch;

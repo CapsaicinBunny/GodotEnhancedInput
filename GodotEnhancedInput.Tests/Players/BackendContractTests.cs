@@ -207,7 +207,7 @@ public sealed class BackendContractTests
     private sealed class Streaming : InputBackend
     {
         public override string Name => "streaming";
-        public int Attachment;
+        public int Attachments;
         public readonly List<int> Ran = new();
         private volatile bool _running;
         private System.Threading.Thread _reader;
@@ -215,7 +215,7 @@ public sealed class BackendContractTests
 
         public override void Attached()
         {
-            Attachment++;
+            Attachments++;
             _running = true;
             _reader = new System.Threading.Thread(Read) { IsBackground = true };
             _reader.Start();
@@ -223,7 +223,7 @@ public sealed class BackendContractTests
 
         private void Read()
         {
-            int mine = Attachment;
+            int mine = Attachments;
             while (_running) Post(() => Ran.Add(mine));
         }
 

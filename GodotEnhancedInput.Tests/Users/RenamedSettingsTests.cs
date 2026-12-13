@@ -7,7 +7,7 @@ namespace GodotEnhancedInput.Tests.Users;
 /// "InputMode", and a recording whose cut was written as "ModeChanged".
 /// </summary>
 [Collection("Godot")]
-public sealed class RenamedSettingsTests(EngineFixture fixture)
+public sealed class RenamedSettingsTests
 {
     [Fact]
     public void AConfiguration_SavedWithModes_LoadsIntoControlSchemes()
