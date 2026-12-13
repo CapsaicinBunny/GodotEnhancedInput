@@ -424,7 +424,8 @@ public static class BindingValidator
                 // A disabled trigger is not part of the configuration now: what it holds is checked by validations run while it is enabled.
                 // A group that holds itself is still a broken resource, enabled or not.
                 case TriggerGroup { Enabled: false } group:
-                    if (FindGroupCycle(group) is { } disabledCycle) ReportGroupCycle(disabledCycle, at, add);
+                    if (GroupNestsTooDeep(group)) ReportNestingTooDeep("Trigger groups", at, add);
+                    else if (FindGroupCycle(group) is { } disabledCycle) ReportGroupCycle(disabledCycle, at, add);
                     break;
                 case { Enabled: false }:
                     break;
@@ -450,12 +451,25 @@ public static class BindingValidator
     private static List<InputTrigger> FindGroupCycle(TriggerGroup group)
         => ResourceGraph.FindCycle<InputTrigger>(group, t => t is TriggerGroup g ? g.Triggers : System.Array.Empty<InputTrigger>());
 
+    // Groups nested inside groups, deeper than players evaluate them (they stay idle there). Checked before the cycle
+    // walk, which would otherwise recurse as deep as the groups go.
+    private static bool GroupNestsTooDeep(TriggerGroup group)
+        => ResourceGraph.ExceedsDepth<InputTrigger>(group, t => t is TriggerGroup g ? g.Triggers.Where(static c => c is TriggerGroup) : System.Array.Empty<InputTrigger>(), ReentryGuard.MaxDepth);
+
+    private static void ReportNestingTooDeep(string what, string at, AddIssue add)
+        => add(IssueSeverity.Error, IssueRules.NestingTooDeep, $"{what} nest more than {ReentryGuard.MaxDepth} deep: players stop there, so the deeper ones never run.", at);
+
     private static void ReportGroupCycle(List<InputTrigger> cycle, string at, AddIssue add)
         => add(IssueSeverity.Error, IssueRules.TriggerGroupCycle, $"A trigger group holds itself ({string.Join(" → ", cycle.ConvertAll(InputProfiler.NameOf))}): it stays idle.", at);
 
     // A group must not hold itself, should combine something, and its triggers are checked as a set's are.
     private static void CheckGroup(TriggerGroup group, string at, EnhancedInputAction self, HashSet<EnhancedInputAction> bound, AddIssue add)
     {
+        if (GroupNestsTooDeep(group))
+        {
+            ReportNestingTooDeep("Trigger groups", at, add);
+            return;
+        }
         if (FindGroupCycle(group) is { } cycle)
         {
             ReportGroupCycle(cycle, at, add);
@@ -862,6 +876,9 @@ public static class BindingValidator
             case LatchModifier { Mode: LatchMode.Sample } latch:
                 (needs, needed, what) = (true, latch.Action, "A Latch modifier in Sample mode");
                 break;
+            case BranchModifier branch when BranchModifier.NestsTooDeep(branch):
+                ReportNestingTooDeep("Branch modifiers", at, add);
+                return;
             case BranchModifier branch when BranchModifier.FindCycle(branch) is { } cycle:
                 // Not walked further: its chains would lead back to it without end.
                 add(IssueSeverity.Error, IssueRules.ModifierCycle, $"A Branch modifier holds itself ({DescribeCycle(cycle)}): there it passes its value through.", at);

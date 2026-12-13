@@ -492,6 +492,14 @@
       "summary": "A modifier that multiplies by the frame time or sums over time (Scale by delta time, Integrate) reads a position: the result depends on the frame rate"
     },
     {
+      "code": "GEI1070",
+      "number": 1070,
+      "name": "NestingTooDeep",
+      "rule": "nesting-too-deep",
+      "title": "Nested too deep",
+      "summary": "Trigger groups or branch modifiers nest deeper than players evaluate (ReentryGuard.MaxDepth): the deeper ones never run"
+    },
+    {
       "code": "GEI2001",
       "number": 2001,
       "name": "UnknownAction",

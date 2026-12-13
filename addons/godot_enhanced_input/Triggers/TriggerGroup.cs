@@ -146,9 +146,10 @@ public partial class TriggerGroup : InputTrigger
     /// blocker group holds). The groups themselves are left out.
     /// </summary>
     internal static IEnumerable<InputTrigger> Leaves(IEnumerable<InputTrigger> triggers, bool enabledOnly = false, bool skipBlockerGroups = false)
-        => Leaves(triggers, enabledOnly, skipBlockerGroups, new HashSet<TriggerGroup>());
+        => Leaves(triggers, enabledOnly, skipBlockerGroups, new HashSet<TriggerGroup>(), 0);
 
-    private static IEnumerable<InputTrigger> Leaves(IEnumerable<InputTrigger> triggers, bool enabledOnly, bool skipBlockerGroups, HashSet<TriggerGroup> seen)
+    // Groups deeper than ReentryGuard.MaxDepth are never evaluated, so their triggers are not leaves either.
+    private static IEnumerable<InputTrigger> Leaves(IEnumerable<InputTrigger> triggers, bool enabledOnly, bool skipBlockerGroups, HashSet<TriggerGroup> seen, int depth)
     {
         if (triggers == null) yield break;
         foreach (var trigger in triggers)
@@ -156,8 +157,8 @@ public partial class TriggerGroup : InputTrigger
             if (trigger == null || (enabledOnly && !trigger.Enabled)) continue;
             if (trigger is TriggerGroup group)
             {
-                if ((skipBlockerGroups && group.GroupRole == TriggerRole.Blocker) || !seen.Add(group)) continue;
-                foreach (var inner in Leaves(group.Triggers, enabledOnly, skipBlockerGroups, seen)) yield return inner;
+                if ((skipBlockerGroups && group.GroupRole == TriggerRole.Blocker) || depth >= ReentryGuard.MaxDepth || !seen.Add(group)) continue;
+                foreach (var inner in Leaves(group.Triggers, enabledOnly, skipBlockerGroups, seen, depth + 1)) yield return inner;
             }
             else yield return trigger;
         }
@@ -170,9 +171,9 @@ public partial class TriggerGroup : InputTrigger
         bool nonZero = context.IsStructured ? context.Sample.IsActuated : !ActionValue.IsZeroOf(context.Kind, context.Value4);
         if (!Enter())
         {
-            // Met again inside itself: idle there (the validator reports the cycle; warn once for one made in code).
+            // Met again inside itself, or nested too deep: idle there (the validator reports the cycle; warn once for one made in code).
             if (WarnOnce.First(ref _warnedCycle))
-                GD.PushWarning($"[GodotEnhancedInput] A trigger group holds itself, directly or through others: it stays idle there ({ResourcePath}).");
+                GD.PushWarning($"[GodotEnhancedInput] A trigger group holds itself, directly or through others, or nests more than {ReentryGuard.MaxDepth} deep: it stays idle there ({ResourcePath}).");
             return TriggerPhase.Idle;
         }
         try

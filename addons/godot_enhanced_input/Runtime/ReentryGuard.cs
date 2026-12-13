@@ -3,6 +3,17 @@ using System.Collections.Generic;
 
 namespace GodotEnhancedInput;
 
+/// <summary>The limit every <see cref="ReentryGuard{T}"/> shares.</summary>
+internal static class ReentryGuard
+{
+    /// <summary>
+    /// How deep resources of one type may nest while walked or evaluated (trigger groups in groups, branch modifiers in
+    /// branches, macros in macros). Deeper counts as a cycle: that part is cut, the way a resource met inside itself is,
+    /// rather than recursing until the stack overflows and the process ends.
+    /// </summary>
+    internal const int MaxDepth = 64;
+}
+
 /// <summary>
 /// The resources of one type being walked or evaluated on this thread, innermost last, so that one met again inside
 /// itself (a cycle) is refused instead of recursing forever. Entries match by reference: the same resource (and, when
@@ -15,11 +26,13 @@ internal static class ReentryGuard<T> where T : class
 
     /// <summary>
     /// Enters <paramref name="item"/> (for <paramref name="scope"/>); false, with nothing entered, when it is already
-    /// being walked for it. Pair a true answer with <see cref="Leave"/> in a finally.
+    /// being walked for it, or when <see cref="ReentryGuard.MaxDepth"/> are already entered. Pair a true answer with
+    /// <see cref="Leave"/> in a finally.
     /// </summary>
     public static bool Enter(T item, object scope = null)
     {
         var active = _active ??= new List<(T, object)>();
+        if (active.Count >= ReentryGuard.MaxDepth) return false;
         for (int i = 0; i < active.Count; i++)
             if (ReferenceEquals(active[i].Item, item) && ReferenceEquals(active[i].Scope, scope)) return false;
         active.Add((item, scope));

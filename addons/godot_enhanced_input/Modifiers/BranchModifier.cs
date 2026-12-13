@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using Godot;
 
@@ -186,6 +187,11 @@ public partial class BranchModifier : InputModifier
     [ApiTier(ApiTier.Tooling)]
     public static System.Collections.Generic.List<InputModifier> FindCycle(InputModifier modifier) => ResourceGraph.FindCycle(modifier, Inner);
 
+    /// <summary>Whether branches nest inside <paramref name="modifier"/> more than <see cref="ReentryGuard.MaxDepth"/> deep (deeper ones pass their value through).</summary>
+    [IgnoreMember]
+    internal static bool NestsTooDeep(InputModifier modifier)
+        => ResourceGraph.ExceedsDepth(modifier, static m => Inner(m).Where(static inner => inner is BranchModifier), ReentryGuard.MaxDepth);
+
     /// <summary>Whether putting <paramref name="child"/> into one of <paramref name="parent"/>'s chains would make a cycle.</summary>
     public static bool WouldCycle(InputModifier parent, InputModifier child) => ResourceGraph.WouldCycle(parent, child, Inner);
 
@@ -287,7 +293,7 @@ public partial class BranchModifier : InputModifier
         {
             // Met inside itself (the validator reports the cycle): passing the value through ends it.
             if (WarnOnce.First(ref _warnedCycle))
-                GD.PushWarning("[GodotEnhancedInput] A Branch modifier holds itself in one of its chains; there it passes its value through.");
+                GD.PushWarning($"[GodotEnhancedInput] A Branch modifier holds itself in one of its chains, or branches nest more than {ReentryGuard.MaxDepth} deep; there it passes its value through.");
             return value;
         }
         try { return ApplyBranch(value, context); }

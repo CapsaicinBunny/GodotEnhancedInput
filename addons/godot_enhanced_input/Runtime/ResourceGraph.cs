@@ -45,6 +45,38 @@ internal static class ResourceGraph
     }
 
     /// <summary>
+    /// Whether some way down from <paramref name="root"/> passes more than <paramref name="max"/> nodes, not counting a
+    /// way back into a node it is still inside (a cycle, which <see cref="FindCycle{T}"/> reports). The walk never goes
+    /// deeper than <paramref name="max"/> + 1, so a structure too deep to walk is answered without overflowing the stack.
+    /// </summary>
+    public static bool ExceedsDepth<T>(T root, Func<T, IEnumerable<T>> childrenOf, int max) where T : class
+    {
+        if (root == null) return false;
+        var onPath = new HashSet<T>(ReferenceEqualityComparer.Instance);
+        var height = new Dictionary<T, int>(ReferenceEqualityComparer.Instance);   // nodes walked: how many nodes the deepest way down from each passes
+        return Height(root) > max;
+
+        int Height(T node)
+        {
+            if (height.TryGetValue(node, out int known)) return known;
+            if (onPath.Count > max) return 1;   // already past the limit above: the answer is known
+            onPath.Add(node);
+            int deepest = 0;
+            if (childrenOf(node) is { } children)
+                foreach (var child in children)
+                    if (child != null && !onPath.Contains(child))
+                    {
+                        deepest = Math.Max(deepest, Height(child));
+                        if (onPath.Count + deepest > max) break;
+                    }
+            onPath.Remove(node);
+            int result = deepest + 1;
+            if (onPath.Count + result <= max) height[node] = result;   // exact only when not cut short
+            return result;
+        }
+    }
+
+    /// <summary>
     /// Whether <paramref name="target"/> is <paramref name="root"/> or held by it at any depth (false when either is
     /// null). Safe on cycles: each node is walked once.
     /// </summary>

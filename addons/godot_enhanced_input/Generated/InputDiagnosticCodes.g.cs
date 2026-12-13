@@ -144,6 +144,8 @@ internal static partial class IssueRules
     public const string InvalidSource = "invalid-source";
     /// <summary>A modifier that multiplies by the frame time or sums over time (Scale by delta time, Integrate) reads a position: the result depends on the frame rate (GEI1069).</summary>
     public const string DeltaTimeOnPosition = "delta-time-on-position";
+    /// <summary>Trigger groups or branch modifiers nest deeper than players evaluate (ReentryGuard.MaxDepth): the deeper ones never run (GEI1070).</summary>
+    public const string NestingTooDeep = "nesting-too-deep";
 }
 
 public static partial class InputDiagnosticCodes
@@ -220,6 +222,7 @@ public static partial class InputDiagnosticCodes
         (InputDiagnosticCode.Layout, "layout", "Binding layout"),
         (InputDiagnosticCode.InvalidSource, "invalid-source", "Input is not an input"),
         (InputDiagnosticCode.DeltaTimeOnPosition, "delta-time-on-position", "Delta time on a position"),
+        (InputDiagnosticCode.NestingTooDeep, "nesting-too-deep", "Nested too deep"),
         (InputDiagnosticCode.UnknownAction, "unknown-action", "Unknown action"),
         (InputDiagnosticCode.UnknownContext, "unknown-context", "Unknown mapping context"),
         (InputDiagnosticCode.Closed, "closed", "Used after closing"),

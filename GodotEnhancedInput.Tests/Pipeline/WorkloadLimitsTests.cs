@@ -165,6 +165,100 @@ public class WorkloadLimitsTests
         recording.ReachedLimit.Should().BeTrue();
     }
 
+    /// <summary>
+    /// A burst that fills N channels' queues at once is read in arrival order, 128 changes a tick, so it takes about 2N
+    /// ticks, and a press after it waits as long (docs/limits.md, MaxStepsPerTick). Nothing is read out of order.
+    /// </summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    [InlineData(16)]
+    public void ABurstOnManyChannels_IsReadInOrder_WithinTwoTicksPerChannel(int channels)
+    {
+        var jump = Make.Action("jump");
+        var buttons = new List<EnhancedInputAction>();
+        var bindings = new List<ActionBinding> { Make.Bind(jump, Key.Space) };
+        for (int c = 0; c < channels; c++)
+        {
+            var action = Make.Action("button" + c);
+            buttons.Add(action);
+            bindings.Add(Make.Bind(action, InputSource.ForJoyButton((JoyButton)c)));
+        }
+        using var rig = new Rig().Add(Make.Context("C", bindings.ToArray()));
+        var order = new List<string>();
+        rig.Player.ActionEventRaised += e => { if (e.Event is ActionEvents.Started or ActionEvents.Completed) order.Add(e.Action.Name); };
+        bool down = false;
+        for (int i = 0; i < 601; i++)
+        {
+            down = !down;
+            for (int c = 0; c < channels; c++)
+                rig.Player.FeedEvent(new InputEventJoypadButton { Device = 0, ButtonIndex = (JoyButton)c, Pressed = down });
+        }
+        rig.Press(Key.Space);
+        int ticks = 0;
+        while (!rig.Player.IsTriggered(jump) && ticks < 1000) { rig.Tick(); ticks++; }
+        ticks.Should().BeLessThanOrEqualTo(2 * channels + 1, "a burst on N channels is read within 2N ticks");
+        order.IndexOf("jump").Should().Be(order.Count - 1, "Space went down after every button change");
+        foreach (var button in buttons) rig.Player.IsTriggered(button).Should().BeTrue("every button's burst ended down");
+    }
+
+    /// <summary>
+    /// Trigger groups nested in groups (ReentryGuard.MaxDepth): up to the limit they run; deeper they stay idle, and a
+    /// nesting far deeper than any stack is cut there instead of overflowing it. The validator reports it.
+    /// </summary>
+    [Theory]
+    [InlineData(64, true)]
+    [InlineData(65, false)]
+    [InlineData(100_000, false)]
+    public void NestedTriggerGroups_RunToTheLimit_AndStopThere(int depth, bool fires)
+    {
+        var jump = Make.Action("jump");
+        var outer = new TriggerGroup();
+        var group = outer;
+        for (int i = 1; i < depth; i++)
+        {
+            var inner = new TriggerGroup();
+            group.Triggers.Add(inner);
+            group = inner;
+        }
+        group.Triggers.Add(new PressedTrigger());
+        var context = Make.Context("C", Make.Bind(jump, Key.Space, outer));
+        BindingValidator.Validate(new[] { context }).Any(i => i.Rule == IssueRules.NestingTooDeep).Should().Be(!fires);
+        using var rig = new Rig().Add(context);
+        int triggered = 0;
+        rig.Player.ActionEventRaised += e => { if (e.Event == ActionEvents.Triggered) triggered++; };
+        rig.Press(Key.Space).Tick(2);
+        triggered.Should().Be(fires ? 1 : 0);
+    }
+
+    /// <summary>The same for branch modifiers nested in branches: past the limit the value passes through.</summary>
+    [Theory]
+    [InlineData(64, -1f)]
+    [InlineData(65, 1f)]
+    [InlineData(100_000, 1f)]
+    public void NestedBranches_RunToTheLimit_AndPassTheValueThroughPastIt(int depth, float expected)
+    {
+        var steer = Make.Action("steer", ActionValueKind.Axis1D);
+        var outer = new BranchModifier();
+        var branch = outer;
+        for (int i = 1; i < depth; i++)
+        {
+            var inner = new BranchModifier();
+            branch.Then.Add(inner);
+            branch.Else.Add(inner);
+            branch = inner;
+        }
+        branch.Then.Add(new NegateModifier());
+        branch.Else.Add(new NegateModifier());
+        var binding = Make.Bind(steer, Key.D);
+        binding.Modifiers.Add(outer);
+        var context = Make.Context("C", binding);
+        BindingValidator.Validate(new[] { context }).Any(i => i.Rule == IssueRules.NestingTooDeep).Should().Be(expected > 0);
+        using var rig = new Rig().Add(context);
+        rig.Press(Key.D).Tick(2);
+        rig.Player.GetState(steer).Value.Raw.X.Should().Be(expected);
+    }
+
     [Fact]
     public void ThePage_StatesEveryLimit_WithTheValueTheCodeUses()
     {
@@ -174,16 +268,29 @@ public class WorkloadLimitsTests
         var expected = new Dictionary<string, long>();
         foreach (var type in typeof(InputPlayer).Assembly.GetTypes())
             foreach (var field in type.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
-                if (field.IsLiteral && !field.IsPrivate && (field.Name.StartsWith("Max", System.StringComparison.Ordinal) || field.Name.StartsWith("DefaultMax", System.StringComparison.Ordinal)) && field.FieldType == typeof(int)
-                    && type.Namespace == "GodotEnhancedInput" && !type.Name.Contains('<'))
-                    expected[$"{type.Name}.{field.Name}"] = (int)field.GetRawConstantValue();
-        expected["InputBackend.MaxPendingPosts"] = 65_536;   // a virtual property, not a constant: its default
+                if (field.IsLiteral && !field.IsPrivate && IsLimitName(field.Name) && (field.FieldType == typeof(int) || field.FieldType == typeof(long))
+                    && type.Namespace == "GodotEnhancedInput" && !type.Name.Contains('<') && !type.Name.Contains('`'))
+                    expected[$"{type.Name}.{field.Name}"] = System.Convert.ToInt64(field.GetRawConstantValue(), System.Globalization.CultureInfo.InvariantCulture);
+        // A virtual property, not a constant: its default, read from a backend that does not override it.
+        var maxPendingPosts = typeof(InputBackend).GetProperty("MaxPendingPosts", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        expected["InputBackend.MaxPendingPosts"] = (int)maxPendingPosts.GetValue(new DefaultLimitBackend())!;
         foreach (var (name, value) in expected)
         {
             stated.Should().ContainKey(name, $"docs/limits.md must state {name} and what happens past it");
             stated[name].Should().Be(value, $"docs/limits.md states {name}");
         }
         stated.Keys.Except(expected.Keys).Should().BeEmpty("docs/limits.md states limits the code no longer has");
+    }
+
+    // The names a limit goes by: Max…/DefaultMax… (most), …Capacity and …History (kept items), …Limit (a value range).
+    private static bool IsLimitName(string name)
+        => name.StartsWith("Max", System.StringComparison.Ordinal) || name.StartsWith("DefaultMax", System.StringComparison.Ordinal)
+           || name.EndsWith("Capacity", System.StringComparison.Ordinal) || name.EndsWith("History", System.StringComparison.Ordinal)
+           || name.EndsWith("Limit", System.StringComparison.Ordinal);
+
+    private sealed class DefaultLimitBackend : InputBackend
+    {
+        public override string Name => "limits";
     }
 
     private static string RepoRoot()

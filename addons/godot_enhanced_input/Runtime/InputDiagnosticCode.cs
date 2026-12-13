@@ -296,6 +296,10 @@ public enum InputDiagnosticCode
     [DiagnosticInfo("delta-time-on-position", "Delta time on a position")]
     DeltaTimeOnPosition = 1069,
 
+    /// <summary>Trigger groups or branch modifiers nest deeper than players evaluate (<c>ReentryGuard.MaxDepth</c>): the deeper ones never run.</summary>
+    [DiagnosticInfo("nesting-too-deep", "Nested too deep")]
+    NestingTooDeep = 1070,
+
     /// <summary>A script named an action that is not in the user's configuration (by resource, id or name).</summary>
     [DiagnosticInfo("unknown-action", "Unknown action")]
     UnknownAction = 2001,

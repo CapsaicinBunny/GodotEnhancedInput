@@ -33,7 +33,7 @@ public partial class SequenceTrigger : InputTrigger
         if (!ReentryGuard<InputSequence>.Enter(sequence, context.Action))
         {
             if (WarnOnce.First(ref _warnedNested))
-                GD.PushWarning($"[GodotEnhancedInput] The macro of {context.Action} contains itself (a Trigger step's Sequence trigger leads back to it); the nested copy never fires.");
+                GD.PushWarning($"[GodotEnhancedInput] The macro of {context.Action} contains itself (a Trigger step's Sequence trigger leads back to it), or macros nest more than {ReentryGuard.MaxDepth} deep; the nested copy never fires.");
             return TriggerPhase.Idle;
         }
         try
