@@ -187,7 +187,7 @@ public static class RecordingInspector
     /// </summary>
     public static InputRecording Slice(InputRecording recording, int from, int to)
     {
-        var slice = new InputRecording { Notes = recording?.Notes ?? string.Empty };
+        var slice = new InputRecording { Notes = recording?.Notes ?? string.Empty, SetupFingerprint = recording?.SetupFingerprint ?? string.Empty };
         if (recording == null || recording.Ticks.Count == 0) return slice;
         from = Math.Clamp(from, 0, recording.Ticks.Count - 1);
         to = Math.Clamp(to, from, recording.Ticks.Count - 1);
@@ -205,7 +205,7 @@ public static class RecordingInspector
     public static InputRecording Trim(InputRecording recording, int margin = 0)
     {
         var summary = Summarize(recording);
-        if (summary.FirstInputTick < 0) return new InputRecording { Notes = recording?.Notes ?? string.Empty };
+        if (summary.FirstInputTick < 0) return new InputRecording { Notes = recording?.Notes ?? string.Empty, SetupFingerprint = recording?.SetupFingerprint ?? string.Empty };
         return Slice(recording, summary.FirstInputTick - margin, summary.LastInputTick + margin);
     }
 }

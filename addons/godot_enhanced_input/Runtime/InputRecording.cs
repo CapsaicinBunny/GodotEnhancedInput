@@ -166,6 +166,13 @@ public sealed class InputRecording
     public string Notes { get; set; } = string.Empty;
 
     /// <summary>
+    /// The fingerprint of the recording user's setup when recording started (its setup data: configuration, active
+    /// contexts with their priorities, scheme, layout, profile and device profiles; <see cref="InputFingerprint.OfUser"/>), or "" when unknown (a recording
+    /// saved without it). A replay into a user whose setup differs warns that it may not play back the same.
+    /// </summary>
+    internal string SetupFingerprint { get; set; } = string.Empty;
+
+    /// <summary>
     /// The kind of each joypad (by index) while recording, so a replay limits mappings to controllers as the session
     /// did (see <see cref="ActionBinding.Controllers"/>), whatever pads are connected then.
     /// </summary>
@@ -235,6 +242,8 @@ public sealed class InputRecording
             ticks.Add(t);
         }
         var root = new JsonObject { ["format"] = FormatVersion, ["notes"] = Notes, ["ticks"] = ticks };
+        // Optional, and ignored by a version that does not know it: no new format number.
+        if (!string.IsNullOrEmpty(SetupFingerprint)) root["setup"] = SetupFingerprint;
         if (Pads.Count > 0) root["pads"] = JsonIO.EnumMap(Pads);
         if (XRControllers.Count > 0) root["xr"] = JsonIO.EnumMap(XRControllers);
         return root.ToJsonString(JsonIO.Compact);
@@ -242,41 +251,44 @@ public sealed class InputRecording
 
     /// <summary>
     /// The JSON format written and read: committed poses, skeletons and custom values, structured injections (every lane,
-    /// flag, the phase and the record) and enum selections at the start. A recording of another format is refused.
+    /// flag, the phase and the record) and enum selections at the start. An older recording is migrated when read; a
+    /// newer one is refused (and saving over it keeps it as a backup first).
     /// </summary>
     public const int FormatVersion = 3;
 
     /// <summary>
     /// Reads a recording from JSON text, or returns null (with a warning saying why). Entries of unknown types are
-    /// skipped; a malformed entry is skipped with a warning and the rest still loads; a recording of an older or newer
-    /// format than <see cref="FormatVersion"/> is refused.
+    /// skipped; a malformed entry is skipped with a warning and the rest still loads. A recording of an older format is
+    /// migrated to <see cref="FormatVersion"/> first; one of a newer format, or older than the oldest still read, is refused.
     /// </summary>
     public static InputRecording FromJson(string text)
     {
         try
         {
-            if (JsonNode.Parse(text) is not JsonObject root || root["ticks"] is not JsonArray ticks)
+            // The envelope (JSON, the format number, migrations from older formats) is read as for every saved format.
+            var read = SavedJsonFormats.RecordingJson.Read(text, out var root, out _, out var problem);
+            if (read != SavedJsonStatus.Read || root["ticks"] is not JsonArray ticks)
             {
-                GD.PushWarning("[GodotEnhancedInput] Not an input recording (no \"ticks\").");
-                return null;
-            }
-            // No number: taken as the first format. A whole number may be written as 3.0 (GDScript's JSON).
-            int format = root["format"] is not { } formatNode ? 1
-                : JsonIO.TryWholeNumber(formatNode, out int written) ? written : throw new FormatException("the format is not a whole number");
-            if (format != FormatVersion)
-            {
-                string age = format > FormatVersion ? "newer" : "older";
-                GD.PushWarning($"[GodotEnhancedInput] The recording has format {format}, {age} than the one this version reads ({FormatVersion}); it is not loaded.");
+                GD.PushWarning($"[GodotEnhancedInput] {(read == SavedJsonStatus.Read ? "Not an input recording (\"ticks\" is not a list)." : Capitalized(problem))}");
                 return null;
             }
             var recording = new InputRecording { Notes = (string)root["notes"] ?? string.Empty };
+            if (root["setup"] is JsonValue setup && setup.TryGetValue(out string fingerprint)) recording.SetupFingerprint = fingerprint;
             JsonIO.ReadEnumMap(root["pads"], recording.Pads);
             JsonIO.ReadEnumMap(root["xr"], recording.XRControllers);
             int skipped = 0;
             foreach (var t in ticks)
             {
                 if (t is not JsonObject tickNode) continue;
-                var tick = new RecordedTick { Delta = JsonIO.FiniteDouble(tickNode["dt"]) ?? 0.0 };
+                // A tick's delta is a finite time of zero or more; a negative one is malformed: the tick is kept (the
+                // ticks after it stay where they were), with no time passing in it.
+                double delta = JsonIO.FiniteDouble(tickNode["dt"]) ?? 0.0;
+                if (delta < 0)
+                {
+                    if (skipped++ == 0) GD.PushWarning($"[GodotEnhancedInput] A recorded tick had a negative delta ({delta}); it was read as 0.");
+                    delta = 0;
+                }
+                var tick = new RecordedTick { Delta = delta };
                 if (tickNode["in"] is JsonArray inputs)
                     foreach (var i in inputs)
                     {
@@ -303,6 +315,8 @@ public sealed class InputRecording
         }
     }
 
+    private static string Capitalized(string text) => string.IsNullOrEmpty(text) ? text : char.ToUpperInvariant(text[0]) + text[1..] + ".";
+
     /// <summary>
     /// Saves the recording as JSON (e.g. under user://). <see cref="Error.InvalidData"/>, with an error, when it holds
     /// a number JSON cannot write (NaN or infinity: a device event that carried one, or an entry made in code). Values
@@ -317,7 +331,7 @@ public sealed class InputRecording
             GD.PushError($"[GodotEnhancedInput] The recording could not be saved to {path}: {e.Message}");
             return Error.InvalidData;
         }
-        return TextFiles.Write(path, json);
+        return SavedJsonFormats.RecordingJson.Write(path, json);
     }
 
     /// <summary>Loads a recording saved with <see cref="Save"/>, or returns null.</summary>
@@ -450,7 +464,7 @@ public sealed class InputRecording
     }
 
     private static InputEndReason ReasonOf(JsonObject node)
-        => JsonIO.EndReasonOr(node["why"], InputEndReason.Cleared);   // "ModeChanged" too, its name before 1.0.0-alpha.6
+        => JsonIO.EnumOr(node["why"], InputEndReason.Cleared);
 
     private static RecordedInput ReadInputCore(JsonObject node)
     {

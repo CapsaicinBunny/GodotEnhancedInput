@@ -358,7 +358,7 @@ public sealed class DiagnosticsReport
         }
         var root = new JsonObject
         {
-            ["format"] = 2, ["created"] = Created, ["engine"] = Engine, ["os"] = OperatingSystem, ["plugin"] = PluginVersion,
+            ["format"] = SavedJsonFormats.DiagnosticsReportJson.Current, ["created"] = Created, ["engine"] = Engine, ["os"] = OperatingSystem, ["plugin"] = PluginVersion,
             ["notes"] = Notes, ["devices"] = devices, ["users"] = users,
         };
         if (Arrivals.Count > 0)

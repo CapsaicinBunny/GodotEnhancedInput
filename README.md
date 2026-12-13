@@ -13,7 +13,7 @@ the Godot Inspector and read actions from GDScript or C#.
 
 ## Install
 
-Requires **Godot 4.8 or later (.NET edition)** and the .NET SDK required by your Godot version.
+Requires **Godot 4.8 or later (.NET edition)** and the .NET 10 SDK; 4.8 stays the minimum for every 1.x release. See the [support and compatibility policy](docs/support-policy.md) for which Godot versions are tested and what later releases promise about saved files.
 The .NET edition is required even when your gameplay scripts use GDScript.
 
 1. Copy `addons/godot_enhanced_input` into your project, from this repository or from the zip on the

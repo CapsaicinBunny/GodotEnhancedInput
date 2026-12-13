@@ -65,6 +65,8 @@
           href: platforms-and-hardware.md
         - name: Supported features
           href: features.md
+        - name: Support and compatibility policy
+          href: support-policy.md
 - name: API reference
   href: api-guide.md
   items:

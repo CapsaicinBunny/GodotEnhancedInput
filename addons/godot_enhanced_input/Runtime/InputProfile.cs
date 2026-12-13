@@ -239,25 +239,12 @@ public sealed class InputProfile
     // FromJson, saying why there is no profile.
     internal static InputProfile FromJson(string text, List<string> warnings, out ProfileLoadStatus status)
     {
-        status = ProfileLoadStatus.NotAProfile;
-        JsonNode root;
-        try { root = JsonNode.Parse(text ?? string.Empty); }
-        catch (JsonException e) { warnings?.Add($"not JSON: {e.Message}"); return null; }
-
-        if (root is JsonObject repeated && !HasUniqueKeys(repeated))
+        // The envelope (JSON, the format number, migrations from older formats) is read as for every saved format.
+        var read = SavedJsonFormats.ProfileJson.Read(text, out var obj, out _, out var problem);
+        if (read != SavedJsonStatus.Read)
         {
-            warnings?.Add("not an input profile (a key is repeated)");
-            return null;
-        }
-        if (root is not JsonObject obj || !JsonIO.TryWholeNumber(obj["format"], out var format))
-        {
-            warnings?.Add("not an input profile (no format number)");
-            return null;
-        }
-        if (format > FormatVersion || format < 1)
-        {
-            warnings?.Add($"profile format {format} is not supported (this version reads up to {FormatVersion})");
-            status = ProfileLoadStatus.UnsupportedFormat;
+            warnings?.Add(problem);
+            status = read is SavedJsonStatus.Newer or SavedJsonStatus.TooOld ? ProfileLoadStatus.UnsupportedFormat : ProfileLoadStatus.NotAProfile;
             return null;
         }
         status = ProfileLoadStatus.Loaded;
@@ -311,18 +298,15 @@ public sealed class InputProfile
 
     // An object read from text is built when first read: one that repeats a key throws then (ArgumentException), not
     // when the text is parsed. A hand-edited file is damaged, not a crash.
-    private static bool HasUniqueKeys(JsonObject json)
-    {
-        try { _ = json.Count; return true; }
-        catch (ArgumentException) { return false; }
-    }
+    private static bool HasUniqueKeys(JsonObject json) => SavedJsonFormat.HasUniqueKeys(json);
 
     /// <summary>Writes the profile to a file (folders are created). <c>user://</c> paths work. A blank path (empty or only white space) or one without a file name is <see cref="Error.InvalidParameter"/>.</summary>
     public Error Save(string path)
     {
         if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(path.GetFile())) return Error.InvalidParameter;
-        // Written to a temporary file, then moved over the old one, so a crash never leaves half a profile.
-        return TextFiles.Write(path, ToJson(), atomic: true);
+        // Written to a temporary file, then moved over the old one, so a crash never leaves half a profile; a profile
+        // there that a newer version wrote is kept as a backup first (SavedJsonFormat.Write).
+        return SavedJsonFormats.ProfileJson.Write(path, ToJson(), atomic: true);
     }
 
     /// <summary>Reads a profile file, or returns null if it is missing or unreadable, or the path is blank (warnings are pushed to Godot's log).</summary>

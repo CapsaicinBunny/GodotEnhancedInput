@@ -71,7 +71,7 @@ internal partial class InputPlayer
     /// </summary>
     public InputRecording StartRecording(string notes = null)
     {
-        _recording = new InputRecording { Notes = notes ?? string.Empty };
+        _recording = new InputRecording { Notes = notes ?? string.Empty, SetupFingerprint = InputFingerprint.OfUser(this) };
         _recordingPending = null;
         NoteRecordedPads();
         // Enum actions remember their option between ticks: the replay starts from the same selections (−1: none yet).
@@ -99,6 +99,11 @@ internal partial class InputPlayer
     {
         if (recording == null) return;
         StopRecording();
+        // A replay reproduces what was recorded only with the same contexts and profile: said, not refused (a test may
+        // replay into a changed setup on purpose).
+        if (!string.IsNullOrEmpty(recording.SetupFingerprint) && recording.SetupFingerprint != InputFingerprint.OfUser(this))
+            GD.PushWarning("[GodotEnhancedInput] The replay's user has other active contexts, priorities or profile than the recording's "
+                           + $"(setup {InputFingerprint.OfUser(this)}, recorded {recording.SetupFingerprint}): it may not play back the same.");
         ClearRawInput(InputEndReason.Replay);
         Raw.Frozen = true;   // live cut-offs (disconnects, focus loss) do not reach the replayed state
         // Enum selections start over: the recording says which options were selected when it started.
