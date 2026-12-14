@@ -205,7 +205,7 @@ internal partial class InputPlayer
     /// source or binding): a profile's override is handed out as a deep copy, so game code changes it only through the
     /// profile (or a rebind), which raises <see cref="InputProfile.Changed"/> and rebuilds the bindings. A source the game
     /// authored (a binding's, a layout's) is its own resource and is handed out as it is: game code already holds it,
-    /// edits it in place by design (then <see cref="InputUser.RefreshBindings"/>), and prompts recognise it by reference
+    /// edits it in place by design (seen at the next tick), and prompts recognise it by reference
     /// (<see cref="PromptIconSet.GetIcon(ActionPrompt)"/>). Only a profile's source is copied, so a read that finds no
     /// rebind allocates nothing.
     /// </summary>

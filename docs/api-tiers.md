@@ -65,8 +65,8 @@ A read never gives a caller a way to change authored data by accident. Three rul
   `user.Layouts.Resolve`) hands out a copy.
 - **Authored resources are shared.** The elements of those collections, and the sources, actions, contexts and layouts
   a read names, are the game's own resources, not copies. Change them where they are authored: the binding's or
-  action's own lists and properties, or the layout's `Set…` methods (seen from the next tick); after changing an
-  authored list or source in place, call `user.RefreshBindings()`. They are shared rather than deep-copied because
+  action's own lists and properties, or the layout's `Set…` methods (seen from the next tick, see
+  [ownership and live edits](ownership.md)). They are shared rather than deep-copied because
   the game already holds them, prompts recognise an authored source by reference, and the runtime matches a trigger's
   or modifier's state to its resource by identity; a copy on every read would allocate a resource per element and
   break the last two.

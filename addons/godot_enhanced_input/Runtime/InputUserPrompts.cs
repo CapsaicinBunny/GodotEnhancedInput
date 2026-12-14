@@ -46,8 +46,8 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     /// change at once. Also raised for an edit to a chord: a condition trigger or a trigger group turned on or off,
     /// its condition, mode or role, or the action a condition requires (any user's prompts, as those resources may be
     /// shared). Not seen: Godot's InputMap edited (InputMap action sources), the OS keyboard layout switched, an icon set
-    /// or the host's device profiles edited in place, a group's trigger list edited in place (call <see cref="Refresh"/>),
-    /// and a source edited in place (call <see cref="InputUser.RefreshBindings"/>). A change made by a handler is
+    /// or the host's device profiles edited in place, and a group's trigger list edited in place (call <see cref="Refresh"/>).
+    /// A binding or source edited in place is seen like any other edit to an active context. A change made by a handler is
     /// raised at the end of the next tick. Handlers run like action callbacks (a Close from one finishes
     /// when the tick ends). Like <see cref="InputDeviceChanged"/>, the handlers belong to this object: disposing it
     /// drops them (unlike <see cref="DeviceSwitched"/>, kept with the user).
@@ -64,7 +64,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     /// <summary>
     /// Raises <see cref="Changed"/> at the end of the next tick (of this one, from a callback), for a change the user's prompts cannot see: Godot's
     /// InputMap edited, the OS keyboard layout switched, an icon set or device profile edited in place. Rebuilds no
-    /// bindings (after editing a source in place, use <see cref="InputUser.RefreshBindings"/>, which also raises it).
+    /// bindings (<see cref="InputUser.RefreshBindings"/> does, and also raises it).
     /// </summary>
     /// <exception cref="ObjectDisposedException">The user is closed.</exception>
     [IgnoreMember]

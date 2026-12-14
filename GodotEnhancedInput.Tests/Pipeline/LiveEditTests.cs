@@ -588,4 +588,56 @@ public class LiveEditTests
             if (x[i] != y[i]) return $"{i}{all}\n  live:  {x[i]}\n  fresh: {y[i]}";
         return "length";
     }
+
+    /// <summary>
+    /// docs/ownership.md against the code: every resource its table names exists, and every property it names is one of
+    /// that resource's; a row that says edits are seen without a refresh covers only types these tests edit (the
+    /// subjects, and the built-in stages); every type the tests edit has such a row; and the tests the page names exist.
+    /// </summary>
+    [Fact]
+    public void ThePage_ClaimsLiveEditsOnlyForWhatTheseTestsEdit()
+    {
+        var dir = new System.IO.DirectoryInfo(System.AppContext.BaseDirectory);
+        while (dir != null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "docs", "toc.yml"))) dir = dir.Parent;
+        string page = System.IO.File.ReadAllText(System.IO.Path.Combine(dir!.FullName, "docs", "ownership.md"));
+        var plugin = typeof(InputPlayer).Assembly;
+        System.Type Find(string name) => plugin.GetType("GodotEnhancedInput." + name) ?? typeof(GodotObject).Assembly.GetType("Godot." + name);
+
+        int table = page.IndexOf("## Who owns what", System.StringComparison.Ordinal);
+        table.Should().BeGreaterThan(-1, "docs/ownership.md has its table");
+        var rows = page[table..].Split('\n').SkipWhile(l => !l.StartsWith("| `", System.StringComparison.Ordinal)).TakeWhile(l => l.StartsWith('|')).ToList();
+        rows.Should().NotBeEmpty();
+        var tested = Subjects.Select(x => Find(x.Name.Split('(')[0])).Append(typeof(InputModifier)).Append(typeof(InputTrigger)).ToHashSet();
+        var claimed = new HashSet<System.Type>();
+        var wrong = new List<string>();
+        foreach (var row in rows)
+        {
+            var cells = row.Split('|');
+            // The first cell names types, and maybe a property of one of them (a group's Triggers).
+            var named = System.Text.RegularExpressions.Regex.Matches(cells[1], "`(\\w+)`").Select(m => m.Groups[1].Value).ToList();
+            var types = named.Where(n => Find(n) != null).ToList();
+            var resolved = types.Select(Find).ToList();
+            foreach (var name in named.Except(types))
+                if (!resolved.Any(t => t.GetProperty(name) != null)) wrong.Add($"the table names {name}, which is neither a type nor a property of one in its row");
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(row, "`(\\w+)`"))
+            {
+                string name = m.Groups[1].Value;
+                if (types.Contains(name) || name == "Memory" || name == "GetCustom" || name.StartsWith("user", System.StringComparison.Ordinal)) continue;
+                if (!resolved.Any(t => t.GetProperty(name) != null)) wrong.Add($"the row for {string.Join(", ", types)} names {name}, which none of them has");
+            }
+            bool live = !cells[^2].Contains("not yet checked", System.StringComparison.Ordinal);
+            foreach (var type in resolved)
+            {
+                if (!live) continue;
+                claimed.Add(type);
+                if (!tested.Contains(type)) wrong.Add($"the page says edits to {type.Name} are seen without a refresh, but these tests never edit one");
+            }
+        }
+        foreach (var type in tested)
+            if (!claimed.Contains(type)) wrong.Add($"these tests edit {type.Name}, but the page's table has no row saying its edits are seen");
+        var testNames = typeof(LiveEditTests).Assembly.GetTypes().SelectMany(t => t.GetMethods().Select(m => m.Name).Append(t.Name)).ToHashSet();
+        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(page, "`(\\w+_\\w+|\\w+Tests)`"))
+            if (!testNames.Contains(m.Groups[1].Value)) wrong.Add($"the page names {m.Groups[1].Value}, which is not a test");
+        wrong.Should().BeEmpty();
+    }
 }

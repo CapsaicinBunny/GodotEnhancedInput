@@ -152,4 +152,19 @@ public class LiveEditScopeTests
         events.Should().BeEmpty("jump's binding was not edited, so its memory is kept");
         rig.Player.IsTriggered(jump).Should().BeTrue();
     }
+
+    [Fact]
+    public void ASourceReplacedFromACallback_IsSeenFromTheNextStepOfTheSameTick()
+    {
+        // A property set is counted on the binding, so the plan is rebuilt before the next step, not only at the next
+        // tick (docs/ownership.md, "When an edit is seen").
+        var open = Make.Action("open");
+        var jump = Make.Action("jump");
+        var jumpBinding = Make.Bind(jump, Key.Space);
+        using var rig = new Rig().Add(Make.Context("C", Make.Bind(open, Key.Tab), jumpBinding));
+        rig.Player.Bind(open, ActionEvents.Triggered, _ => jumpBinding.Source = InputSource.ForKey(Key.J));
+        rig.Tick();
+        rig.Press(Key.Tab).Press(Key.J).Tick();
+        rig.Player.IsTriggered(jump).Should().BeTrue("the J press is a later step than the Tab press whose callback moved jump to J");
+    }
 }

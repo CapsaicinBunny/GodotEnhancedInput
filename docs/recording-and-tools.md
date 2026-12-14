@@ -600,10 +600,9 @@ Run the dock's **Problems** validation on the Gameplay and Menu resources and fi
 - **Compiled bindings.** A player reads its active bindings once — action, effective source, the
   channels the source reads, modifier and trigger lists — and reuses that until something changes:
   contexts added or removed, a priority change, rebinding, a control scheme switch, or bindings added to or
-  removed from an active context. After changing a binding **in place** while its context is active
-  (its source, modifiers, triggers or groups, or what its triggers and modifiers read: a
-  macro's steps and their inputs, a condition's actions), call `context.NotifyBindingsChanged()` or
-  `user.RefreshBindings()`. The editor does this whenever it saves a context.
+  removed from an active context, and any edit to an action, binding, source or built-in modifier or trigger
+  in use, made in place or by replacing it (see [ownership and live edits](ownership.md)). After editing a
+  condition, a macro's steps or a trigger group's list in place, call `user.RefreshBindings()`.
 - **Selective evaluation.** An event evaluates actions that read its channels and their dependents. Timers, custom extensions and mutable resource stages continue to run when needed. Settled actions can skip evaluation until affected input or policy changes wake them. Each tick processes up to 128 queued event steps before the final sample. Remaining changes stay queued. See the [runtime architecture](architecture.md#6-verification-and-performance) for benchmark results.
 - **Profiling and diagnostics are opt-in.** Without a profiler or hardware monitor attached the pipeline
   does no tracing work and allocates nothing for it (checked by the allocation benchmark above and
