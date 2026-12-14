@@ -456,7 +456,7 @@ from the editor theme, so the dock follows dark and light themes and the accent 
   a stick holds its four directions and two axes, the d-pad its buttons and the wheel its notches (the arrow
   opens them, a click chooses the control itself) — with a search (names from every controller family work:
   *cross*, *lt*, *zr*, *steering*, *hat*; a word matches the start of a word, so *stick* finds no joystick) and
-  **Listen** at the top; a path typed into the search that the list lacks (`pad2:a`, `key:ctrl + key:s`) is
+  **Listen** at the top; a path typed into the search that the list lacks (`pad[2]:a`, `key:ctrl + key:s`) is
   offered as is. **Listen** (press a key or button or move a stick; Esc cancels;
   double-clicking a mapping does the same), **Compound** and **Clear** sit beside the label. Clear asks first
   (in a dialog that names the input and says the mapping stays, with no input, and that Ctrl+Z undoes it), and

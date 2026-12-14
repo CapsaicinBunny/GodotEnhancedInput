@@ -136,19 +136,21 @@ public class InputSourcePathCoverageTests
     [InlineData("pad:rt+", "pad:trigger_right+")]
     [InlineData("pad:left_stick", "pad:left_stick")]
     [InlineData("pad:Right_Stick", "pad:right_stick")]
-    [InlineData("pad2:axis7+", "pad2:axis7+")]
+    [InlineData("pad[2]:axis7+", "pad[2]:axis7+")]
     [InlineData("pad:button12", "pad:button12")]
     [InlineData("pad:touchpad_2/fingers", "pad:touchpad2/fingers")]
     [InlineData("pad:touchpad0/position", "pad:touchpad/position")]
     [InlineData("device:gyroscope", "device:gyroscope")]
-    [InlineData("device2:gyroscope", "device:gyroscope")]   // the handheld has no index
     [InlineData("pad:gyroscope", "pad:gyroscope")]
-    [InlineData("touch1:drag", "touch1:drag")]
+    [InlineData("touch[1]:drag", "touch[1]:drag")]
     [InlineData("inputmap:jump", "inputmap:jump")]
     [InlineData("virtual:touch_move", "virtual:touch_move")]
     [InlineData("@wheel:steering", "@wheel:steering")]
-    [InlineData("@xr1:trigger", "@xr1:trigger")]
-    [InlineData("@XR:aim", "@xr:aim")]                       // the device type is lower case
+    [InlineData("@xr[1]:trigger", "@xr[1]:trigger")]
+    [InlineData("@XR:aim", "@XR:aim")]                       // a device type keeps its case (matching is case-sensitive)
+    [InlineData("(key:a)", "key:a")]                         // parentheses group
+    [InlineData("key:a+key:b", "key:a + key:b")]             // '+' before a name joins two sources
+    [InlineData("inputmap:\"jump\"", "inputmap:jump")]       // quotes only where a name needs them
     [InlineData("none", "none")]
     [InlineData("NONE", "none")]
     public void APath_ParsesTo_ItsCanonicalForm(string path, string canonical)
@@ -167,13 +169,13 @@ public class InputSourcePathCoverageTests
         var axis2d = InputSourcePath.Parse("keys:i/k/j/l");
         (axis2d.UpKey, axis2d.DownKey, axis2d.NegativeKey, axis2d.PositiveKey).Should().Be((Key.I, Key.K, Key.J, Key.L), "keys:up/down/left/right");
 
-        var raw = InputSourcePath.Parse("pad2:axis7-");
+        var raw = InputSourcePath.Parse("pad[2]:axis7-");
         (raw.Kind, raw.RawIndex, raw.Device, raw.AxisRange, raw.EffectiveJoyAxis).Should().Be((SourceKind.JoyAxis, 7, 2, JoyAxisRange.Negative, (JoyAxis)7));
 
         var button = InputSourcePath.Parse("pad:button12");
         (button.Kind, button.RawIndex, button.Device, button.EffectiveJoyButton).Should().Be((SourceKind.JoyButton, 12, SourceKey.AnyDevice, (JoyButton)12));
 
-        var stick = InputSourcePath.Parse("pad1:right_stick");
+        var stick = InputSourcePath.Parse("pad[1]:right_stick");
         (stick.Kind, stick.JoyStick, stick.Device).Should().Be((SourceKind.JoyStick, JoyStickSide.Right, 1));
 
         var stickPress = InputSourcePath.Parse("pad:left_stick_press");
@@ -185,16 +187,16 @@ public class InputSourcePathCoverageTests
         var either = InputSourcePath.Parse("key:shift");
         (either.Key, either.KeySide).Should().Be((Key.Shift, KeyLocation.Unspecified), "no side: either side");
 
-        var control = InputSourcePath.Parse("@glove3:left_hand/trigger");
+        var control = InputSourcePath.Parse("@glove[3]:left_hand/trigger");
         (control.Kind, control.DeviceType, control.Device, control.ControlName).Should().Be((SourceKind.DeviceControl, "glove", 3, "left_hand/trigger"));
 
-        var inputMap = InputSourcePath.Parse("inputmap: move left ");
-        (inputMap.Kind, inputMap.InputMapAction).Should().Be((SourceKind.InputMapAction, "move left"), "the control is trimmed, inner spaces kept");
+        var inputMap = InputSourcePath.Parse("inputmap: \"move left\" ");
+        (inputMap.Kind, inputMap.InputMapAction).Should().Be((SourceKind.InputMapAction, "move left"), "spaces around a path are skipped; a name with one inside is quoted");
 
         var virtualControl = InputSourcePath.Parse("virtual:Stick_L");
         virtualControl.VirtualName.Should().Be("Stick_L", "virtual names keep their case");
 
-        var touchpad = InputSourcePath.Parse("pad0:touchpad1/second_position");
+        var touchpad = InputSourcePath.Parse("pad[0]:touchpad1/second_position");
         (touchpad.Kind, touchpad.Device, touchpad.TouchpadIndex, touchpad.TouchpadChannel).Should().Be((SourceKind.JoyTouchpad, 0, 1, TouchpadChannel.SecondPosition));
     }
 
@@ -252,10 +254,10 @@ public class InputSourcePathCoverageTests
     [Fact]
     public void SampleComposites_OfOneBackendControl_ExpandToItsParts()
     {
-        var pose = InputSourcePath.Parse("pose(@xr1:aim)");
+        var pose = InputSourcePath.Parse("pose(@xr[1]:aim/*)");
         pose.CompositeMode.Should().Be(CompositeMode.Pose);
         pose.Parts.Should().OnlyContain(p => p.Kind == SourceKind.DeviceControl && p.DeviceType == "xr" && p.Device == 1);
-        InputSourcePath.Format(pose).Should().StartWith("pose(@xr1:aim/position, @xr1:aim/orientation");
+        InputSourcePath.Format(pose).Should().Be("pose(@xr[1]:aim/*)", "written back in its short form");
 
         var ray = InputSourcePath.Parse("ray(virtual:o, virtual:d)");
         (ray.CompositeMode, ray.Parts.Count).Should().Be((CompositeMode.Ray, 2));
@@ -263,7 +265,7 @@ public class InputSourcePathCoverageTests
         var pose2d = InputSourcePath.Parse("pose2d(virtual:p)");
         (pose2d.CompositeMode, pose2d.Parts.Count).Should().Be((CompositeMode.Pose2D, 1), "a 2D pose of one part stays a composite of that part");
 
-        var skeleton = InputSourcePath.Parse("skeleton(@xr1:hand)");
+        var skeleton = InputSourcePath.Parse("skeleton(@xr[1]:hand)");
         (skeleton.Kind, skeleton.DeviceType, skeleton.Device, skeleton.ControlName).Should().Be((SourceKind.DeviceControl, "xr", 1, "hand"), "a skeleton is its backend control");
     }
 
@@ -275,12 +277,14 @@ public class InputSourcePathCoverageTests
     [InlineData("", "empty")]
     [InlineData("   ", "empty")]
     [InlineData("banana", "not a source path")]
-    [InlineData(":a", "not a source path")]
-    [InlineData("(key:a)", "unknown device")]
+    [InlineData(":a", "expected a source")]
+    [InlineData("(key:a", "expected ')'")]
     [InlineData("key:", "has no control")]
-    [InlineData("inputmap:", "has no control")]
+    [InlineData("inputmap:", "has no name")]
+    [InlineData("pad2:a", "pad[2]:a")]
+    [InlineData("device[2]:gyroscope", "takes no device index")]
     [InlineData("joystick:a", "unknown device 'joystick'")]
-    [InlineData("key:not_a_key", "unknown Key")]
+    [InlineData("key:not_a_key", "unknown key")]
     [InlineData("mouse:nope", "unknown MouseButton")]
     [InlineData("pad:nope", "unknown pad control")]
     [InlineData("pad:button", "unknown pad control")]
@@ -292,21 +296,24 @@ public class InputSourcePathCoverageTests
     [InlineData("pen:nope", "unknown PenChannel")]
     [InlineData("gesture:nope", "unknown GestureChannel")]
     [InlineData("device:nope", "unknown MotionSensor")]
-    [InlineData("keys:a", "needs 2 or 4 keys")]
-    [InlineData("keys:a/b/c", "needs 2 or 4 keys")]
-    [InlineData("keys:a/nope", "unknown Key")]
-    [InlineData("axis1d(key:a)", "needs 2 parts")]
-    [InlineData("axis2d(key:a, key:b, key:c)", "needs 4 parts")]
-    [InlineData("axis3d(key:a, key:d)", "needs 6 parts")]
-    [InlineData("axis1d(key:a, key:b", "missing ')'")]
-    [InlineData("pose()", "needs 1 to 4 parts")]
-    [InlineData("pose(virtual:a, virtual:b, virtual:c, virtual:d, virtual:e)", "needs 1 to 4 parts")]
-    [InlineData("ray(virtual:a, virtual:b, virtual:c)", "a ray has an origin and a direction")]
-    [InlineData("pose(@xr:aim", "missing ')'")]
-    [InlineData("skeleton(key:a)", "needs a backend control")]
-    [InlineData("skeleton(@xr:hand", "missing ')'")]
-    [InlineData("skeleton()", "not a source path")]
-    [InlineData("key:a+key:b", "unknown Key")]   // '+' without spaces belongs to the control's name
+    [InlineData("keys:a", "needs 2 keys")]
+    [InlineData("keys:a/b/c", "needs 2 keys")]
+    [InlineData("keys:a/nope", "unknown key")]
+    [InlineData("axis1d(key:a)", "takes 2 parts")]
+    [InlineData("axis2d(key:a, key:b, key:c)", "takes 4 parts")]
+    [InlineData("axis3d(key:a, key:d)", "takes 6 parts")]
+    [InlineData("axis1d(key:a, key:b", "expected ')'")]
+    [InlineData("pose()", "takes 1 to 4 parts")]
+    [InlineData("pose(virtual:a, virtual:b, virtual:c, virtual:d, virtual:e)", "takes 1 to 4 parts")]
+    [InlineData("ray(virtual:a, virtual:b, virtual:c)", "takes 1 or 2 parts")]
+    [InlineData("pose(@xr:aim", "expected ')'")]
+    [InlineData("skeleton(key:a)", "takes one backend control")]
+    [InlineData("skeleton(@xr:hand", "expected ')'")]
+    [InlineData("skeleton()", "takes one backend control")]
+    [InlineData("key:a b", "unexpected text")]
+    [InlineData("virtual:a b", "unexpected text")]   // a name with a space is quoted: virtual:"a b"
+    [InlineData("pad:invalid", "not a pad control")]
+    [InlineData("key:left_a", "only Shift, Ctrl, Alt and Meta")]
     public void AMalformedPath_IsRefused_WithWhy(string path, string why)
     {
         var parse = () => InputSourcePath.Parse(path);
@@ -330,7 +337,7 @@ public class InputSourcePathCoverageTests
         var loop = InputSource.Composite(CompositeMode.AnyOf, InputSource.ForKey(Key.A));
         loop.Parts.Add(loop);
         var text = InputSourcePath.Format(loop);
-        text.Should().StartWith("key:a | ").And.EndWith("none", "the walk stops at the depth limit and writes the rest as none");
+        text.Should().StartWith("key:a | ").And.Contain("none", "the walk stops at the depth limit and writes the rest as none");
         InputSourcePath.Format(InputSource.ForKey(Key.B)).Should().Be("key:b", "the depth counter is back to zero after the cut walk");
     }
 
@@ -370,14 +377,14 @@ public class InputSourcePathCoverageTests
         P("pad:left_x+").Overlaps(P("pad:left_x+")).Should().BeTrue();
         P("pad:left_x+").Overlaps(P("pad:left_x")).Should().BeTrue("the full axis contains both halves");
         P("pad:left_x-").Overlaps(P("pad:left_stick")).Should().BeTrue("the stick reads its X axis");
-        P("pad1:a").Overlaps(P("pad2:a")).Should().BeFalse("different pads");
-        P("pad1:a").Overlaps(P("pad:a")).Should().BeTrue("any pad includes pad 1");
+        P("pad[1]:a").Overlaps(P("pad[2]:a")).Should().BeFalse("different pads");
+        P("pad[1]:a").Overlaps(P("pad:a")).Should().BeTrue("any pad includes pad 1");
         P("pad:a").Overlaps(P("pad:b")).Should().BeFalse();
         P("keys:a/d").Overlaps(P("key:d")).Should().BeTrue("a key axis reads both of its keys");
         P("key:ctrl + key:s").Overlaps(P("key:s")).Should().BeTrue("a composite reads all of its parts");
         P("key:a").Overlaps(P("keycode:a")).Should().BeFalse("physical and logical keys are different channels");
         P("mouse:left").Overlaps(null).Should().BeFalse();
-        P("touch1:pressed").Overlaps(P("touch:pressed")).Should().BeTrue("any finger includes finger 1");
-        P("touch1:pressed").Overlaps(P("touch2:pressed")).Should().BeFalse();
+        P("touch[1]:pressed").Overlaps(P("touch:pressed")).Should().BeTrue("any finger includes finger 1");
+        P("touch[1]:pressed").Overlaps(P("touch[2]:pressed")).Should().BeFalse();
     }
 }

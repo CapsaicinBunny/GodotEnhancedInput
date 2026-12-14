@@ -102,9 +102,9 @@ public class AuditRegressionTests
     [Fact]
     public void SourcePath_DeviceIndexTooBig_IsAFormatError()
     {
-        InputSourcePath.ParseOrNull("pad99999999999:a").Should().BeNull();
-        FluentActions.Invoking(() => InputSourcePath.Parse("pad99999999999:a")).Should().Throw<System.FormatException>();
-        InputSourcePath.Parse("pad1:a").Device.Should().Be(1);
+        InputSourcePath.ParseOrNull("pad[99999999999]:a").Should().BeNull();
+        FluentActions.Invoking(() => InputSourcePath.Parse("pad[99999999999]:a")).Should().Throw<System.FormatException>();
+        InputSourcePath.Parse("pad[1]:a").Device.Should().Be(1);
     }
 
     [Fact]

@@ -58,8 +58,10 @@ public sealed class InputControlEntry
     public bool CanBePart => Kind is ActionValueKind.Digital or ActionValueKind.Axis1D && IsSingle;
 
     /// <summary>Whether it is one control: not a set of keys, a composite (<c>pose(…)</c>, <c>ray(…)</c>) or "none".</summary>
-    public bool IsSingle => !Path.StartsWith("keys:", StringComparison.Ordinal) && Path.IndexOf('(') < 0 && Path != "none"
-                            && !Path.Contains(" + ", StringComparison.Ordinal) && !Path.Contains(" | ", StringComparison.Ordinal);
+    public bool IsSingle => _isSingle ??= InputSourcePath.ParseOrNull(Path) is { } source
+                                          && source.Kind is not (SourceKind.None or SourceKind.Composite or SourceKind.KeyAxis1D or SourceKind.KeyAxis2D);
+
+    private bool? _isSingle;
 
     /// <summary>
     /// Whether a search text finds it: every word of the text in its label, path or keywords, or the whole text in its
@@ -102,7 +104,7 @@ public sealed class InputControlEntry
 /// Every input a path can name that is worth offering in a list — the keyboard key by key, the mouse, any gamepad,
 /// joysticks, wheels and pedals, touch, pens, motion sensors, XR and eye trackers — grouped by device and section, in
 /// the order a picker shows them. The editor's input picker uses it; a game's own rebinding screen can too. Paths of a
-/// given pad, finger or backend device (<c>pad2:a</c>, <c>@wheel:steering</c>) are left out: type those.
+/// given pad, finger or backend device (<c>pad[2]:a</c>, <c>@wheel[0]:steering</c>) are left out: type those.
 /// <para>
 /// One input can sit in several sections under the names it has there (axis 0 is a flight stick's roll and a wheel's
 /// steering): a path is unique within its section, not across the list.
@@ -162,12 +164,16 @@ public static class InputControlCatalog
         return null;
     }
 
-    /// <summary>The first entry with this path (compared as written by <see cref="InputSourcePath.Format"/>), or null.</summary>
+    /// <summary>
+    /// The first entry with this path, in any spelling of it (compared as <see cref="InputSourcePath.Format"/> writes it:
+    /// "pad:lt" finds "pad:trigger_left"; names a project chooses keep their case), or null.
+    /// </summary>
     public static InputControlEntry Find(string path)
     {
         if (string.IsNullOrEmpty(path)) return null;
+        string canonical = InputSourcePath.ParseOrNull(path) is { } source ? InputSourcePath.Format(source) : path;
         foreach (var entry in Entries)
-            if (string.Equals(entry.Path, path, StringComparison.OrdinalIgnoreCase)) return entry;
+            if (string.Equals(entry.Path, canonical, StringComparison.Ordinal)) return entry;
         return null;
     }
 
@@ -248,7 +254,7 @@ public static class InputControlCatalog
             var whole = list[^1].Parent.Length == 0 ? list[^1] : list.FindLast(e => e.Group == list[^1].Group && e.Path == list[^1].Parent);
             list.Add(new InputControlEntry(whole.Group, label, InputSourcePath.Format(source), kind, $"{fullName} {keywords}".Trim(), whole.Path));
         }
-        // Written back the way a mapping stores it (pose(@xr:aim) spells out its four parts), so the current input is found.
+        // Written back the way Format writes it (canonical: "pad:lt" is "pad:trigger_left"), so the current input is found.
         void AddPath(string group, string label, string path, ActionValueKind kind, string keywords = "")
             => Add(group, label, InputSourcePath.Parse(path), kind, keywords);
         void AddKey(string group, Key key)
@@ -498,11 +504,11 @@ public static class InputControlCatalog
             Add("XR/Generic/Controllers", label, InputSource.ForDeviceControl(XRInputBackend.DeviceType, control), kind, "vr ar controller");
         foreach (var pose in new[] { "aim", "grip", "palm" })
         {
-            AddPath("XR/Generic/Poses", $"{NameStyle.TitleWords(pose)} pose", $"pose(@{XRInputBackend.DeviceType}:{pose})", ActionValueKind.Pose3D, "vr ar tracking");
+            AddPath("XR/Generic/Poses", $"{NameStyle.TitleWords(pose)} pose", $"pose(@{XRInputBackend.DeviceType}:{pose}/*)", ActionValueKind.Pose3D, "vr ar tracking");
             AddPath("XR/Generic/Poses", $"{NameStyle.TitleWords(pose)} orientation", $"@{XRInputBackend.DeviceType}:{pose}/orientation", ActionValueKind.Quaternion, "vr ar rotation");
             AddPath("XR/Generic/Poses", $"{NameStyle.TitleWords(pose)} position", $"@{XRInputBackend.DeviceType}:{pose}/position", ActionValueKind.Axis3D, "vr ar");
         }
-        AddPath("XR/Generic/Poses", "Aim ray", $"ray(@{XRInputBackend.DeviceType}:aim)", ActionValueKind.Ray3D, "vr ar pointer laser");
+        AddPath("XR/Generic/Poses", "Aim ray", $"ray(@{XRInputBackend.DeviceType}:aim/*)", ActionValueKind.Ray3D, "vr ar pointer laser");
         AddPath("XR/Generic/Hands and body", "Hand (skeleton)", $"@{XRInputBackend.DeviceType}:hand", ActionValueKind.Skeleton, "vr ar hand tracking");
         AddPath("XR/Generic/Hands and body", "Pinch", $"@{XRInputBackend.DeviceType}:hand/pinch", ActionValueKind.Axis1D, "vr ar hand tracking");
         AddPath("XR/Generic/Hands and body", "Grab", $"@{XRInputBackend.DeviceType}:hand/grab", ActionValueKind.Axis1D, "vr ar hand tracking fist");

@@ -85,7 +85,7 @@ public class InputControlCatalogTests
     public void StickPressesHaveAPathOfTheirOwn()
     {
         InputSourcePath.Format(InputSource.ForJoyButton(JoyButton.LeftStick)).Should().Be("pad:left_stick_press");
-        InputSourcePath.Format(InputSource.ForJoyButton(JoyButton.RightStick, 1)).Should().Be("pad1:right_stick_press");
+        InputSourcePath.Format(InputSource.ForJoyButton(JoyButton.RightStick, 1)).Should().Be("pad[1]:right_stick_press");
         InputSourcePath.Parse("pad:left_stick_press").JoyButton.Should().Be(JoyButton.LeftStick);
         InputSourcePath.Parse("pad:r3").JoyButton.Should().Be(JoyButton.RightStick);
         InputSourcePath.Parse("pad:L3").Kind.Should().Be(SourceKind.JoyButton);
@@ -107,7 +107,7 @@ public class InputControlCatalogTests
         InputControlCatalog.Find("keys:a/d").CanBePart.Should().BeFalse();
         InputControlCatalog.Find("axis2d(pad:dpad_up, pad:dpad_down, pad:dpad_left, pad:dpad_right)").Kind.Should().Be(ActionValueKind.Axis2D);
         InputControlCatalog.Find("none").CanBePart.Should().BeFalse();
-        InputControlCatalog.Find("pad2:a").Should().BeNull();
+        InputControlCatalog.Find("pad[2]:a").Should().BeNull();
     }
 
     [Fact]

@@ -73,7 +73,7 @@ public class SensorFusionCoverageTests
         using var rig = new Rig();
         var a = Make.Action("a", ActionValueKind.Quaternion);
         var b = Make.Action("b", ActionValueKind.Quaternion);
-        rig.Add(Make.Context("C", Make.Bind(a, InputSourcePath.Parse("pad0:orientation")), Make.Bind(b, InputSourcePath.Parse("pad1:orientation"))));
+        rig.Add(Make.Context("C", Make.Bind(a, InputSourcePath.Parse("pad[0]:orientation")), Make.Bind(b, InputSourcePath.Parse("pad[1]:orientation"))));
         rig.Player.PollMotionSensors = false;
         foreach (int pad in new[] { 0, 1 })
         {

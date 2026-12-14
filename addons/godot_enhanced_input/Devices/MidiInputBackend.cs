@@ -15,7 +15,7 @@ namespace GodotEnhancedInput;
 /// "program": the last program (preset) chosen, 0…127.</item>
 /// </list>
 /// Each is set for any channel and for its own: "ch1/…" to "ch16/…" ("ch10/note/36" is a General MIDI kick drum).
-/// Bind with <c>@midi:note/60</c>, <c>@midi:cc/64</c> or <c>@midi1:ch10/note/38</c> (MIDI input 1). Add it with
+/// Bind with <c>@midi:note/60</c>, <c>@midi:cc/64</c> or <c>@midi[1]:ch10/note/38</c> (MIDI input 1). Add it with
 /// <c>EnhancedInput.Instance.AddBackend(new MidiInputBackend())</c>: it opens the MIDI inputs (<see cref="OS.OpenMidiInputs"/>).
 /// </summary>
 public sealed class MidiInputBackend : InputBackend

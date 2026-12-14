@@ -45,7 +45,7 @@ public class StructuredReviewTests
     public void MixedDevices_AreRefusedWithAReason_UnlessAllowed_ThenEachPartIsReadFromItsOwnDevice()
     {
         var hand = EnhancedInputAction.Pose("hand");
-        var source = InputSourcePath.Parse("pose(@ctl0:aim/position, @ctl1:aim/orientation)");
+        var source = InputSourcePath.Parse("pose(@ctl[0]:aim/position, @ctl[1]:aim/orientation)");
         var system = new EnhancedInput { TickMode = TickMode.Manual };
         var backend = new PoseRig();
         try
