@@ -36,4 +36,23 @@ public class CultureTextTests
         // The calibration wizard writes modifiers' vectors as they are: that is only right if Godot writes them invariantly.
         In("de-DE", () => new Vector3(0.5f, -1.25f, 2f).ToString()).Should().Be(In(string.Empty, () => new Vector3(0.5f, -1.25f, 2f).ToString()));
     }
+
+    [Fact]
+    public void ThePipelineView_ReadsTheSameInEveryCulture()
+    {
+        var frame = new ProfiledFrame { Tick = 3, EndUsec = 11_500, ProcessUsec = 250 };
+        frame.Events.Add(new ProfiledEventStep { ArrivalUsec = 10_000 });
+        var action = new ProfiledAction { Action = "jump", TimeInTick = 0.0015 };
+        var view = new InputPipelineView();
+        try
+        {
+            SameInEveryCulture(() =>
+            {
+                view.Show(frame, action);
+                return string.Join("\n", view.Stages);
+            });
+            view.Stages.Should().Contain(s => s.Detail.Contains("up to 1.75 ms"));
+        }
+        finally { view.Free(); }
+    }
 }
