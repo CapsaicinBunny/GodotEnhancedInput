@@ -503,6 +503,7 @@ internal partial class InputPlayer : IChannelMask
     /// </summary>
     private void FinishWithoutInput(EnhancedInputAction action, ActionState state, List<CompiledBinding> list, bool disabled, bool silenced, InputEndReason? cut, in ActionValue none)
     {
+        state.Rearmed = false;
         state.ResetMemories();
         state.InputValue = none;
         InputEndReason? why = cut ?? (disabled ? InputEndReason.Blocked : silenced ? InputEndReason.Paused
@@ -549,12 +550,25 @@ internal partial class InputPlayer : IChannelMask
         if (latched) state.HoldOver();
         else if (cut.HasValue && state.Phase == TriggerPhase.Idle && !action.KeepBufferedWhenCanceled)
             state.ConsumedActivation = state.TriggerCount;
-        else if (state.Phase == TriggerPhase.Triggered && state.PreviousPhase != TriggerPhase.Triggered)
+        else if (state.Phase == TriggerPhase.Triggered && (state.PreviousPhase != TriggerPhase.Triggered || state.Rearmed))
         {
+            // Entered Triggered, or a new press taken while it stays triggered (a BufferTrigger's window restarted):
+            // a new activation, which input buffering can use once.
             state.TriggerCount++;
             state.LastTriggeredTime = StepInputTime;
             state.TriggeredTick = _tick;
         }
+        state.Rearmed = false;
+    }
+
+    /// <summary>
+    /// A trigger of <paramref name="action"/> took a new press while the action may stay triggered (a
+    /// <see cref="BufferTrigger"/> restarting its window): if it is triggered after this evaluation, that is a new
+    /// activation (<see cref="ActionState.TriggerCount"/>), not the old one going on.
+    /// </summary>
+    internal void Rearm(EnhancedInputAction action)
+    {
+        if (action != null && TryPeekState(action, out var state)) state.Rearmed = true;
     }
 
     /// <summary>Whether one of these channels changed in the event being evaluated.</summary>
