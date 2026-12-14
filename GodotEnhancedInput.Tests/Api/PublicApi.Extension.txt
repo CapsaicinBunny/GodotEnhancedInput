@@ -157,6 +157,8 @@ abstract class GodotEnhancedInput.InputModifier : Godot.Resource
   public virtual bool ReadsOtherActions { get; }
   public virtual bool TreatsAsRotation(GodotEnhancedInput.ValueField field)
   public virtual bool WorksOnRotations { get; }
+abstract class GodotEnhancedInput.InputStepNode : GodotEnhancedInput.SequenceNode  // members only
+  public override bool TakesValue { get; }
 abstract class GodotEnhancedInput.InputTrigger : Godot.Resource
   protected .ctor()
   protected abstract GodotEnhancedInput.TriggerPhase Update(in GodotEnhancedInput.TriggerContext context, bool actuated, bool wasActuated)
@@ -199,6 +201,8 @@ sealed class GodotEnhancedInput.ModifierMemory
   public T GetCustom<T>() where T : class, new()
   public bool TryGetCustom<T>(out T state) where T : class
   public void Reset()
+class GodotEnhancedInput.MotionNode : GodotEnhancedInput.InputStepNode  // members only
+  public override GodotEnhancedInput.ActionValueKind? StepValueKind { get; }
 enum GodotEnhancedInput.NodeResult : int
   Waiting = 0
   Done = 1
@@ -209,6 +213,8 @@ sealed class GodotEnhancedInput.NodeRun
   public bool TryGetCustom<T>(out T state) where T : class
   public double Elapsed
   public double Timer
+class GodotEnhancedInput.PressNode : GodotEnhancedInput.InputStepNode  // members only
+  public override GodotEnhancedInput.ActionValueKind? StepValueKind { get; }
 readonly struct GodotEnhancedInput.SequenceContext
   public .ctor(GodotEnhancedInput.EnhancedInputAction action, double delta)
   public GodotEnhancedInput.ActionEvents GetEvents(GodotEnhancedInput.EnhancedInputAction action)
@@ -234,8 +240,10 @@ abstract class GodotEnhancedInput.SequenceNode : Godot.Resource
   public float MinSeconds { get; set; }
   public int Id { get; set; }
   public override void _ValidateProperty(Godot.Collections.Dictionary property)
+  public virtual GodotEnhancedInput.ActionValueKind? StepValueKind { get; }
   public virtual bool HasWindow { get; }
   public virtual bool ReadsOtherActions { get; }
+  public virtual bool TakesValue { get; }
   public virtual void CollectActions(System.Collections.Generic.List<GodotEnhancedInput.EnhancedInputAction> into)
   public virtual void Enter(in GodotEnhancedInput.SequenceContext context, GodotEnhancedInput.NodeRun run)
 readonly struct GodotEnhancedInput.TriggerContext
@@ -265,6 +273,8 @@ sealed class GodotEnhancedInput.TriggerMemory
   public T GetCustom<T>() where T : class, new()
   public bool TryGetCustom<T>(out T state) where T : class
   public void Reset()
+class GodotEnhancedInput.TriggerNode : GodotEnhancedInput.InputStepNode  // members only
+  public override GodotEnhancedInput.ActionValueKind? StepValueKind { get; }
 readonly struct GodotEnhancedInput.TriggerProgress
   public .ctor(double elapsed, double duration, int count = 0, int target = 0)
   public GodotEnhancedInput.ActionBinding Binding { get; }

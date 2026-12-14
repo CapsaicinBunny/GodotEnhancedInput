@@ -53,7 +53,8 @@ public partial class TriggerNode : InputStepNode
     internal override bool ReadsUnsupportedValue => ReadsStructured;
 
     /// <inheritdoc/>
-    internal override ActionValueKind? StepValueKind => Source == StepSource.Action ? Action?.ValueKind : Input == null ? null : KindOf(Input);
+    [ApiTier(ApiTier.Extension)]
+    public override ActionValueKind? StepValueKind => Source == StepSource.Action ? Action?.ValueKind : Input == null ? null : KindOf(Input);
 
     /// <inheritdoc/>
     internal override bool StepKindFromSamples => Source != StepSource.Action && Input != null && Input.Axes == null;

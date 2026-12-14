@@ -113,8 +113,11 @@ public abstract partial class SequenceNode : Resource
     /// <summary>False for nodes that are not steps of the sequence (modifier nodes, which only change a step's value).</summary>
     internal virtual bool IsStep => true;
 
-    /// <summary>True for steps that read a value and take modifier nodes wired into it.</summary>
-    internal virtual bool TakesValue => false;
+    /// <summary>
+    /// True for steps that read a value and take modifier nodes wired into it: the graph runs them on the value the step
+    /// passes to <see cref="Modify"/>, in the order they are wired.
+    /// </summary>
+    public virtual bool TakesValue => false;
 
     /// <summary>True for nodes with their own timing, which have no window.</summary>
     public virtual bool HasWindow => !IsInstant;
@@ -132,8 +135,11 @@ public abstract partial class SequenceNode : Resource
     /// <summary>Whether an input gives a structured sample (a pose or ray composite) rather than numbers.</summary>
     private protected static bool IsStructured(InputSource source) => source != null && source.IsSampleComposite;
 
-    /// <summary>The kind of value the step runs its wired modifiers on, or null when it runs none.</summary>
-    internal virtual ActionValueKind? StepValueKind => null;
+    /// <summary>
+    /// The kind of value the step runs its wired modifiers on, or null when it runs none. The validator warns about a
+    /// wired modifier that cannot apply to that kind (and about every wired modifier when it is null).
+    /// </summary>
+    public virtual ActionValueKind? StepValueKind => null;
 
     /// <summary>How many parts the node tracks (chords).</summary>
     internal virtual int Parts => 0;

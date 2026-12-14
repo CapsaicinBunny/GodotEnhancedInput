@@ -53,7 +53,8 @@ public abstract partial class InputStepNode : SequenceNode
     }
 
     /// <inheritdoc/>
-    internal override bool TakesValue => true;
+    [ApiTier(ApiTier.Extension)]
+    public override bool TakesValue => true;
 
     /// <inheritdoc/>
     public override bool ReadsOtherActions => (GetSource() == StepSource.Action && GetAction() != null) || base.ReadsOtherActions;

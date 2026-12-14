@@ -88,6 +88,67 @@ public class SequenceCoverageTests
         macro.Fired.Should().BeTrue("the second press");
     }
 
+    /// <summary>
+    /// Done once its action's value, after the modifier nodes wired into it, reaches 1.5: a custom step that declares
+    /// <see cref="SequenceNode.TakesValue"/> and <see cref="SequenceNode.StepValueKind"/> and runs <c>Modify</c>.
+    /// </summary>
+    public partial class ValueStepNode : SequenceNode
+    {
+        public EnhancedInputAction Action { get; set; }
+        public ActionValueKind? Kind { get; set; } = ActionValueKind.Axis1D;
+        public float LastSeen = float.NaN;   // for the test: the value after Modify, last update
+        public override bool TakesValue => true;
+        public override ActionValueKind? StepValueKind => Kind;
+        public override bool ReadsOtherActions => true;
+        public override void CollectActions(List<EnhancedInputAction> into) { base.CollectActions(into); into.Add(Action); }
+        public override string Describe() => "value of " + NameOf(Action);
+
+        public override NodeResult Update(in SequenceContext context, NodeRun run)
+        {
+            var value = Modify(context, run, context.Read(Action).Raw, ActionValueKind.Axis1D);
+            LastSeen = value.X;
+            return value.X >= 1.5f ? NodeResult.Done : NodeResult.Waiting;
+        }
+    }
+
+    [Theory]
+    [InlineData(false, 1f, false)]
+    [InlineData(true, 2f, true)]
+    public void ACustomValueStep_RunsTheModifierNodesWiredIntoIt(bool wired, float seen, bool fires)
+    {
+        var throttle = Make.Action("throttle", ActionValueKind.Axis1D);
+        var node = new ValueStepNode { Action = throttle };
+        var sequence = InputSequence.Chain(node);
+        var scale = sequence.Add(ModifierNode.Of(new ScaleModifier { Scale = new Vector3(2f, 2f, 2f) }));
+        if (wired) sequence.LinkValue(scale.Id, node.Id);
+        sequence.ModifiersOf(node.Id).Should().HaveCount(wired ? 1 : 0);
+        using var macro = new Macro(sequence, Make.Bind(throttle, Key(Godot.Key.T)));
+        macro.Press(Godot.Key.T).Step();
+        node.LastSeen.Should().Be(seen, wired ? "Modify ran the wired Scale" : "nothing wired: the value as read");
+        macro.Fired.Should().Be(fires);
+    }
+
+    [Fact]
+    public void TheValidator_ChecksTheModifiersWiredIntoACustomStep_AgainstItsValueKind()
+    {
+        List<BindingIssue> Check(ActionValueKind? kind, InputModifier modifier)
+        {
+            var throttle = Make.Action("throttle", ActionValueKind.Axis1D);
+            var node = new ValueStepNode { Action = throttle, Kind = kind };
+            var sequence = InputSequence.Chain(node);
+            sequence.LinkValue(sequence.Add(ModifierNode.Of(modifier)).Id, node.Id);
+            var special = Make.Action("special");
+            return BindingValidator.Validate(new[] { Make.Context("C", Make.Bind(special, InputSource.Nothing(), new SequenceTrigger { Sequence = sequence }),
+                Make.Bind(throttle, Key(Godot.Key.T))) }).ToList();
+        }
+
+        Check(ActionValueKind.Axis1D, new ScaleModifier()).Should().NotContain(i => i.Rule == IssueRules.SequenceModifierKind
+            || i.Rule == IssueRules.SequenceDanglingLink, "Scale applies to a 1D value, and a custom value step takes the wire");
+        Check(ActionValueKind.Axis1D, new FieldMaskModifier()).Should().Contain(i => i.Rule == IssueRules.SequenceModifierKind,
+            "a field mask has nothing to do on a plain number");
+        Check(null, new ScaleModifier()).Should().Contain(i => i.Rule == IssueRules.SequenceModifierKind, "a step with no value kind runs no modifiers");
+    }
+
     // ------------------------------------------------------------------
     //  Windows at their ends
     // ------------------------------------------------------------------

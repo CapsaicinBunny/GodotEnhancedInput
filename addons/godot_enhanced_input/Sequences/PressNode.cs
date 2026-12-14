@@ -132,7 +132,8 @@ public partial class PressNode : InputStepNode
     internal override bool ReadsUnsupportedValue => Source == StepSource.Input && IsStructured(Input);
 
     /// <inheritdoc/>
-    internal override ActionValueKind? StepValueKind => Source == StepSource.Input && Input != null ? KindOf(Input) : null;
+    [ApiTier(ApiTier.Extension)]
+    public override ActionValueKind? StepValueKind => Source == StepSource.Input && Input != null ? KindOf(Input) : null;
 
     /// <inheritdoc/>
     internal override bool StepKindFromSamples => Source == StepSource.Input && Input != null && Input.Axes == null;

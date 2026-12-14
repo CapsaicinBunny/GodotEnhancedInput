@@ -128,7 +128,8 @@ public partial class MotionNode : InputStepNode
     internal override bool ReadsUnsupportedValue => ReadsStructured;
 
     /// <inheritdoc/>
-    internal override ActionValueKind? StepValueKind => ActionValueKind.Axis2D;
+    [ApiTier(ApiTier.Extension)]
+    public override ActionValueKind? StepValueKind => ActionValueKind.Axis2D;
 
     private Vector2 Read(in SequenceContext context, NodeRun run)
     {
