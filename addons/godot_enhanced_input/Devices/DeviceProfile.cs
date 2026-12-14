@@ -53,7 +53,7 @@ public partial class DeviceProfile : Resource
     {
         if (!IsForUnits) return Matches(name, guid);
         if (string.IsNullOrEmpty(serial)) return false;
-        foreach (var s in Serials)
+        foreach (var s in Serials)   // IsForUnits: not null
             if (string.Equals(s, serial, System.StringComparison.OrdinalIgnoreCase)) return true;
         return false;
     }
@@ -83,11 +83,12 @@ public partial class DeviceProfile : Resource
     /// <summary>Whether the profile describes a joypad with this name and GUID.</summary>
     internal bool Matches(string name, string guid)
     {
-        if (!string.IsNullOrEmpty(guid))
+        // A list set to null in code is an empty one, as the Inspector would save it.
+        if (!string.IsNullOrEmpty(guid) && Guids != null)
             foreach (var g in Guids)
                 if (string.Equals(g, guid, System.StringComparison.OrdinalIgnoreCase)) return true;
         var lower = (name ?? string.Empty).ToLowerInvariant();
-        foreach (var part in NameContains)
+        foreach (var part in NameContains ?? System.Array.Empty<string>())
             if (!string.IsNullOrEmpty(part) && lower.Contains(part.ToLowerInvariant())) return true;
         return false;
     }
@@ -95,14 +96,14 @@ public partial class DeviceProfile : Resource
     /// <summary>Applies this profile's calibration and inversion to one axis reading.</summary>
     internal float AdjustAxis(int axis, float value)
     {
-        if (AxisCalibration.TryGetValue(axis, out var c)) value = CalibrationModifier.Map(value, c.X, c.Y, c.Z);
-        if (System.Array.IndexOf(InvertedAxes, axis) >= 0) value = -value;
+        if (AxisCalibration != null && AxisCalibration.TryGetValue(axis, out var c)) value = CalibrationModifier.Map(value, c.X, c.Y, c.Z);
+        if (InvertedAxes != null && System.Array.IndexOf(InvertedAxes, axis) >= 0) value = -value;
         return value;
     }
 
     /// <summary>The friendly name of a numbered button, or null.</summary>
-    public string ButtonName(int index) => ButtonNames.TryGetValue(index, out var n) && !string.IsNullOrEmpty(n) ? n : null;
+    public string ButtonName(int index) => ButtonNames != null && ButtonNames.TryGetValue(index, out var n) && !string.IsNullOrEmpty(n) ? n : null;
 
     /// <summary>The friendly name of a numbered axis, or null.</summary>
-    public string AxisName(int index) => AxisNames.TryGetValue(index, out var n) && !string.IsNullOrEmpty(n) ? n : null;
+    public string AxisName(int index) => AxisNames != null && AxisNames.TryGetValue(index, out var n) && !string.IsNullOrEmpty(n) ? n : null;
 }
