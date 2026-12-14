@@ -468,4 +468,25 @@ public class TouchCoverageTests(EngineFixture fixture)
         }
         finally { Free(root); }
     }
+
+    [Fact]
+    public void Layout_EditMode_DoesNotDragAHiddenControl()
+    {
+        var root = new TouchLayoutRoot { Size = new Vector2(1000, 500) };
+        var shown = new VirtualButton { Name = "Shown", KeepInSafeArea = false, Position = new Vector2(100, 100), Size = new Vector2(100, 100) };
+        var hidden = new VirtualButton { Name = "Hidden", KeepInSafeArea = false, Position = new Vector2(100, 100), Size = new Vector2(100, 100), Visible = false };
+        root.AddChild(shown);
+        root.AddChild(hidden);   // drawn on top, were it shown
+        fixture.Tree.Root.AddChild(root);
+        try
+        {
+            root.EditMode = true;
+            root.HandleEditEvent(Touch(0, 150, 150)).Should().BeTrue();
+            root.HandleEditEvent(Drag(0, 0, 0, 10, 0)).Should().BeTrue();
+            root.HandleEditEvent(Touch(0, 0, 0, pressed: false)).Should().BeTrue();
+            hidden.Position.Should().Be(new Vector2(100, 100), "a control the player cannot see is not picked up");
+            shown.Position.Should().Be(new Vector2(110, 100));
+        }
+        finally { Free(root); }
+    }
 }
