@@ -359,4 +359,22 @@ public class ProfilerTests
         }
         finally { tab.Free(); }
     }
+    [Fact]
+    public void TheDebuggerTab_SavingATraceOfANaN_SaysItCouldNot_NotThrows()
+    {
+        string path = $"user://gei_tests/trace_{System.Guid.NewGuid():N}.json";
+        var tab = new EnhancedInputDebuggerTab();
+        try
+        {
+            tab.Setup(null, 0);
+            var frame = new ProfiledFrame { Tick = 1, Delta = double.NaN };
+            tab.Profiler.AddFrame(frame);
+            var write = typeof(EnhancedInputDebuggerTab).GetMethod("WriteTrace", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            write.Should().NotBeNull();
+            var act = () => write.Invoke(tab, new object[] { path });
+            act.Should().NotThrow();
+            Godot.FileAccess.FileExists(path).Should().BeFalse();
+        }
+        finally { tab.Free(); }
+    }
 }

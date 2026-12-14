@@ -168,7 +168,14 @@ public partial class EnhancedInputDebuggerTab : VBoxContainer
 
     private void WriteTrace(string path)
     {
-        _status.Text = TextFiles.Write(path, Profiler.ToJson()) == Error.Ok ? $"Saved {path}." : $"Could not write {path}.";
+        string json;
+        try { json = Profiler.ToJson(); }
+        catch (ArgumentException e)   // a NaN or infinity the game sent: System.Text.Json refuses them
+        {
+            _status.Text = $"Could not write {path}: {e.Message}";
+            return;
+        }
+        _status.Text = TextFiles.Write(path, json) == Error.Ok ? $"Saved {path}." : $"Could not write {path}.";
     }
 }
 #endif
