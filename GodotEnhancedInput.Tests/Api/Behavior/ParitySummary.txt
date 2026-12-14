@@ -1,0 +1,29 @@
+# Parity rows by the owner's categories (Step 4 decision 5). Written by ParityCategoryTests: GEI_WRITE_API=1.
+rows: 1923 (1847 about the approved API, 76 in category 6 kept apart)
+snake_case members with a row about the approved API: 522 of 542
+1 exact agreement: 1802 of 1847 approved-API rows (97.6%)
+2 necessary engine representation difference: 1 (S3 1)
+3 existing script-boundary validation difference: 38 (B1 38)
+4 intentional script-specific return contract: 6 (A1 6)
+5 genuine unresolved defect: 0
+6 unauthorized or nonexistent API proposals (outside the figures above): 76 (U1 48, U2 28)
+  no approved-API row: RuleScope.axis
+  no approved-API row: RuleScope.context
+  no approved-API row: RuleScope.device
+  no approved-API row: RuleScope.family
+  no approved-API row: RuleScope.field
+  no approved-API row: RuleScope.field_axis
+  no approved-API row: RuleScope.flag
+  no approved-API row: RuleScope.has
+  no approved-API row: RuleScope.held
+  no approved-API row: RuleScope.held_for
+  no approved-API row: RuleScope.joint_tracked
+  no approved-API row: RuleScope.option
+  no approved-API row: RuleScope.scheme
+  no approved-API row: RuleScope.setting
+  no approved-API row: RuleScope.since_triggered
+  no approved-API row: RuleScope.time
+  no approved-API row: RuleScope.triggered
+  no approved-API row: RuleScope.triggered_for
+  no approved-API row: RuleScope.user
+  no approved-API row: RuleScope.value

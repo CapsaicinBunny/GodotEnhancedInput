@@ -75,17 +75,28 @@ public sealed class BehaviorParityTests
     internal sealed record Known(string Class, string Kinds, string Reason);
 
     /// <summary>
-    /// The Step 4 audit of the rows that differ (row, class, kinds of difference, reason). Classes: U1/U2, the row needs
+    /// The Step 4 audit of the rows that differ (row, class, kinds of difference, reason), from KnownDifferences.tsv and
+    /// UnapprovedApiRows.tsv (see <see cref="ParityCategoryTests"/> for the categories). Classes: U1/U2, the row needs
     /// an API the owner has not approved (it covers one, or sets up through one); B1, a script-boundary check the owner
     /// approved (the script refuses what C# accepts); S3, Godot has no null String; A1, a documented script contract that
     /// differs from C#'s on purpose. None is fixed by changing the API (G4, a C# defect, was fixed in C# by the owner's
     /// decision, and its rows left the list).
     /// </summary>
     internal static readonly Lazy<Dictionary<string, Known>> KnownDifferences = new(() =>
-        File.ReadAllLines(Path.Combine(PublicApiTests.SnapshotDirectory, "Behavior", "KnownDifferences.tsv"))
+        KnownIn(KnownDifferencesFile).Concat(KnownIn(UnapprovedRowsFile))
+            .ToDictionary(r => r.Row, r => r.Known, StringComparer.Ordinal));   // a row listed in both files throws
+
+    /// <summary>The findings about the approved API (parity categories 2 to 5).</summary>
+    internal const string KnownDifferencesFile = "KnownDifferences.tsv";
+
+    /// <summary>The rows that need an API the owner has not approved (parity category 6), kept apart.</summary>
+    internal const string UnapprovedRowsFile = "UnapprovedApiRows.tsv";
+
+    internal static IEnumerable<(string Row, Known Known)> KnownIn(string file) =>
+        File.ReadAllLines(Path.Combine(PublicApiTests.SnapshotDirectory, "Behavior", file))
             .Where(l => l.Length > 0 && !l.StartsWith('#'))
             .Select(l => l.Split('\t'))
-            .ToDictionary(f => f[0], f => new Known(f[1], f[2], f[3]), StringComparer.Ordinal));
+            .Select(f => (f[0], new Known(f[1], f[2], f[3])));
 
     // The runner itself: rows that differ in each way it checks must be told apart.
     [Fact]
