@@ -122,6 +122,7 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
             return Error.InvalidData;
         }
         // Written beside the target, checked, then renamed over it (TextFiles.Write): a failed save leaves the old file.
-        return TextFiles.Write(path, json);
+        // A file there that this version cannot read is kept first (SavedFileBackups).
+        return SavedFileBackups.Save(SavedJsonFormats.ProfilerTrace, path, json);
     }
 }

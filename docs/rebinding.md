@@ -380,5 +380,9 @@ Several changes made inside `user.Profiles.Current.Batch(() => { … })` raise `
 
 Files are written to a new temporary file first, checked, and then moved over the old one, so a save that fails (a
 full disk, a crash mid-write) leaves the previous profile intact and returns an error. The file is not flushed to the
-disk device, so a power loss right after a save is not covered. Entries that cannot be read (an unknown source, say) are
+disk device, so a power loss right after a save is not covered. Saving over a file this version cannot read (one a later version
+saved, or a damaged one) keeps it first, byte for byte, as `<file>.format<N>.bak` or `<file>.unreadable.bak` (then
+`.2.bak` ... `.100.bak` for other content; the same content is kept once). If the backup cannot be written, or all 100
+names hold other files, the save is refused and the file is left as it was. Backups are never deleted by the plugin.
+The same holds for recordings, touch layouts and profiler traces. Entries that cannot be read (an unknown source, say) are
 skipped with a warning instead of failing the whole load; a file in a newer format version is refused.

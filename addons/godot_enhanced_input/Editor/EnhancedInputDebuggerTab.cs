@@ -175,7 +175,7 @@ public partial class EnhancedInputDebuggerTab : VBoxContainer
             _status.Text = $"Could not write {path}: {e.Message}";
             return;
         }
-        _status.Text = TextFiles.Write(path, json) == Error.Ok ? $"Saved {path}." : $"Could not write {path}.";
+        _status.Text = SavedFileBackups.Save(SavedJsonFormats.ProfilerTrace, path, json) == Error.Ok ? $"Saved {path}." : $"Could not write {path}.";
     }
 }
 #endif

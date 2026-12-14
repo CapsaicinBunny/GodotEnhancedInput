@@ -323,7 +323,8 @@ public sealed class InputRecording
             GD.PushError($"[GodotEnhancedInput] The recording could not be saved to {path}: {e.Message}");
             return Error.InvalidData;
         }
-        return TextFiles.Write(path, json);
+        // A file there that this version cannot read (a newer format, a damaged file) is kept first (SavedFileBackups).
+        return SavedFileBackups.Save(SavedJsonFormats.Recording, path, json);
     }
 
     /// <summary>Loads a recording saved with <see cref="Save"/>, or returns null.</summary>

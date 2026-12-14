@@ -27,7 +27,14 @@ internal static class TextFiles
     /// flushed to the disk device (no fsync): a power loss right after a save is not covered.
     /// </para>
     /// </summary>
-    internal static Error Write(string path, string text)
+    internal static Error Write(string path, string text) => WriteBytes(path, System.Text.Encoding.UTF8.GetBytes(text ?? string.Empty), replace: true);
+
+    /// <summary>
+    /// <see cref="Write"/> for exact bytes. With <paramref name="replace"/> false the target must not exist: a file
+    /// that appears there before the rename is kept, and the call is <see cref="Error.AlreadyExists"/> (used for
+    /// backups, which never write over one another).
+    /// </summary>
+    internal static Error WriteBytes(string path, byte[] bytes, bool replace)
     {
         if (!IsWritablePath(path)) return Error.InvalidParameter;
         var made = MakeFolder(path);
@@ -36,13 +43,15 @@ internal static class TextFiles
         string temporary = FreeName(path, "tmp");
         if (temporary == null) return Error.AlreadyExists;
         string source = ProjectSettings.GlobalizePath(temporary);
-        var stored = Store(temporary, text);
+        var stored = Store(temporary, bytes);
         if (stored != Error.Ok)
         {
             DirAccess.RemoveAbsolute(source);   // the file this call created, and nothing else
             return stored;
         }
-        var replaced = Replace(source, ProjectSettings.GlobalizePath(path), path);
+        var replaced = !replace && (FileAccess.FileExists(path) || DirAccess.DirExistsAbsolute(ProjectSettings.GlobalizePath(path)))
+            ? Error.AlreadyExists
+            : Replace(source, ProjectSettings.GlobalizePath(path), path);
         if (replaced != Error.Ok && FileAccess.FileExists(temporary)) DirAccess.RemoveAbsolute(source);
         return replaced;
     }
@@ -127,9 +136,8 @@ internal static class TextFiles
     // Writes the text to a new file and checks that all of it reached the file: the write's own result, the file's
     // error after flushing, and the bytes read back after it is closed (Godot buffers writes, so a full disk can show
     // only there). Anything short of the whole text is Error.FileCantWrite, never Ok.
-    private static Error Store(string path, string text)
+    private static Error Store(string path, byte[] expected)
     {
-        byte[] expected = System.Text.Encoding.UTF8.GetBytes(text ?? string.Empty);
         using (var file = FileAccess.Open(path, FileAccess.ModeFlags.Write))
         {
             if (file == null) return FileAccess.GetOpenError();

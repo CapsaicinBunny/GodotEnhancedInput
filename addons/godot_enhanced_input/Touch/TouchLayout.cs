@@ -75,7 +75,8 @@ public partial class TouchLayout : Resource
     [IgnoreMember]
     public Error SaveJson(string path)
     {
-        return TextFiles.Write(path, ToJson());
+        // A file there that this version cannot read (a newer format, a damaged file) is kept first (SavedFileBackups).
+        return SavedFileBackups.Save(SavedJsonFormats.TouchLayout, path, ToJson());
     }
 
     /// <summary>Loads a layout saved with <see cref="SaveJson"/>, or returns null.</summary>
