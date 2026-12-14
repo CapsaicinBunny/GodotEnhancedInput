@@ -103,13 +103,23 @@ menu_handle.release()
   active context again shares it and keeps its priority and options (the handle's `Conflict` says
   what it asked for differently); `user.SetContextPriority` changes the priority on purpose (see
   [scopes and lifetimes](#scopes-and-lifetimes)).
-- **Consumption.** When an action has *Consume input* on (the default), the sources its bindings
-  read are hidden from every *lower-priority* context while this context is active — pressed or
-  not. Bindings in the same context all see the source. Consumption is per channel: a context that
-  binds W hides W from the WASD composite below it, but not A, S or D. A mapping limited to some
-  controllers (*Controllers*: PlayStation only…) consumes a pad's button only on those controllers, so an
-  Xbox pad's press still reaches lower contexts. A macro's steps read their keys and sticks through their
-  mapping's context too: a key consumed above, or held when the context opened, is not seen by them.
+- **Consumption.** When an action has *Consume input* on (the default), a binding of it takes the input it is
+  actually using, only while it uses it, from every *lower-priority* context. A key is taken while it is pressed; a
+  key with modifiers (Ctrl + S) only while every one of its keys is held; a key axis or a composite part by part,
+  each part while it gives input (opposing keys held together are both taken, whatever their sum); a stick, a pose
+  or a pen as a whole, while any of its channels is in use; a finger's channels while that finger is down. Input no
+  binding above is using reaches the contexts below: a Ctrl + S above leaves Ctrl alone and S alone to them, and
+  takes both only while both are held, so an action below bound to Ctrl + Q works while Ctrl + S is only partly
+  held. A hold or a tap in progress takes its key from its press: consumption follows the input, not the trigger. A
+  binding that cannot run takes nothing: its action disabled, left out by the control scheme or the layout, not
+  running while paused, or its context blocked. Bindings in the same context never take input from each other.
+  On any device, a binding takes only the device its reading uses: the strongest pad (of pads pressed equally,
+  the one pressed first, which it keeps), the finger a touch position or contact follows, the device a pose
+  follows; another pad's press still reaches the contexts below, and a mapping limited to some controllers
+  (*Controllers*: PlayStation only…) takes nothing from the others. A macro's steps read their keys and sticks
+  through their mapping's context too: a key taken above, or held when the context opened, is not seen by them. A
+  key no binding reads does nothing and is taken by nobody. See [handing input over](#handing-input-over) for
+  what an action sees when input moves between contexts.
 - **Blocking.** A context with *Block lower priority* hides *all* sources from lower contexts.
 - **Ignore held sources until released.** Sources that are down when the context is added read as
   zero in it until released once — the key that opened a menu does not also act inside it.
@@ -118,11 +128,33 @@ menu_handle.release()
   ends as **canceled**, never completed, and the action's state says why (`user.GetState(action).EndReason`). Release-based
   triggers (released, tap, hold-release) do not fire for it, so alt-tab never throws the grenade.
 
+### Handing input over
+
+When input moves from one context to another while it is held, nothing is pressed and nothing is released:
+
+- **Physical input** (keys, buttons, axes, sticks, fingers). The action below that was using it is **canceled** with
+  `Blocked` at the event that makes the binding above use it (the chord's last key, the context added, the claim's
+  action enabled), never completed, and release triggers do not fire. When the binding above stops using it and it
+  is still held, the action below gets it back as held all along: a held action simply continues (`Started` again),
+  and a one-shot does not fire again. What the action below was not using (input that was taken from its press)
+  never was its own: letting go of the part it had is an ordinary release.
+- **On any device.** A binding above that follows another device (its first pad let go, the other still held) takes
+  that device's input from then on: the action below that had it is canceled with `Blocked`, and the action above
+  continues without a new press, because its reading was held throughout. Unplugging a pad ends only what that pad
+  was giving, as `DeviceDisconnected`; the same button on another pad goes on.
+- **Virtual controls** (`SetVirtualControl`, on-screen sticks) are channels like any other: taken while non-zero.
+- **Injected values** (`BeginInjection`, `Inject`) are no input channel: they give an action its value past every
+  binding, so nothing above takes them, and they take nothing from anyone.
+- **Structured input** (poses, rays, contacts, pens) is one sample of one device or finger: the binding above
+  takes every channel of the device or finger it follows, never part of a sample. A contact below that loses its
+  finger ends as canceled; it does not follow another finger in the middle of a contact.
+
 ## The tick
 
 Events only record raw input. Once per frame, right after Godot delivers the frame's input (see
 [ticking](godot-integration.md#the-autoload-and-ticking)), each player orders its contexts and works
-out which sources each one consumes or blocks, then evaluates:
+out which contexts are blocked and which bindings consume, then evaluates (what a binding above uses is worked out
+from the input at each step, so the context below loses it at the very event it is taken):
 
 1. **each input event since the last tick, one at a time, in the order they arrived.** First time
    passes up to the moment the event arrived for the actions it touches, under the input as it was;
@@ -164,8 +196,8 @@ keyboard and mouse, touchscreen or backend device), `e.Timestamp` and, for compl
 events, `e.EndReason` — for prompts that follow the device in use, haptics on the pad that pressed,
 analytics and debugging. Read them during the callback.
 
-Bindings are **suppressed** — not evaluated at all — while their context is blocked, all their
-sources are consumed or ignored, or the tree is paused (for actions that do not run while paused).
+Bindings are **suppressed** — not evaluated at all — while their context is blocked, all of their input
+in use is taken by a context above or ignored, or the tree is paused (for actions that do not run while paused).
 A suppressed binding's triggers and modifiers start over, so a menu opening never looks like a
 release. When it comes back with its key still held, the key counts as held all along: held actions
 simply continue, and one-shots do not fire — closing a menu with Esc does not also press "pause".

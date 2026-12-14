@@ -114,8 +114,9 @@ public partial class EnhancedInputAction : EnhancedInputResource
     internal static int ConsumptionVersion => System.Threading.Volatile.Read(ref _consumptionVersion);
 
     /// <summary>
-    /// When on, the sources bound to this action in a context are hidden from all lower-priority
-    /// contexts while that context is active.
+    /// When on, a binding of this action takes the input it is using from all lower-priority contexts, while it uses
+    /// it: a key while pressed, a key with modifiers while every key of it is held, an axis or composite part while it
+    /// gives input, on any device the device its reading uses. Input no binding is using reaches the contexts below.
     /// </summary>
     [Export]
     public bool ConsumeInput

@@ -102,10 +102,10 @@ because a chord fired: with Ctrl + S held, an action bound to Ctrl alone is acti
 chord's action and an action bound to S alone. So "Ctrl" and "Ctrl + S" are no rebind conflict, yet both actions
 run while the chord is held; give the Ctrl action a condition (or put it in another context) when that matters.
 
-Across contexts, an action that consumes its input (`ConsumeInput`) in a higher-priority context hides every input
-its bindings read from the contexts below while its context is active ([consumption](concepts.md)), a chord's
-modifiers included: Ctrl + S there hides Ctrl and S here. `AllContexts` reports what the table says, not what
-consumption hides.
+Across contexts, an action that consumes its input (`ConsumeInput`) in a higher-priority context takes the input a
+binding of it is using, only while it uses it ([consumption](concepts.md)): Ctrl + S there takes Ctrl and S from the
+contexts below while both are held, and leaves Ctrl alone and S alone to them. `AllContexts` reports what the table
+says, not what consumption takes at run time.
 
 | `ConflictScope` | Looks in |
 |---|---|
