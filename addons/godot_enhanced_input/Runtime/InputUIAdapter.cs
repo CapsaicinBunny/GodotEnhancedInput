@@ -603,12 +603,19 @@ public partial class InputUIAdapter : Node
     /// <summary>
     /// Moves the adapter's focus one step toward <paramref name="side"/> within the root (Godot's focus neighbors and
     /// layout decide which control). With nothing focused yet, focuses the root's first focusable control. False when
-    /// focus did not move.
+    /// focus did not move, and for a value that is not one of Godot's four sides (an error is reported; focus stays).
     /// </summary>
     [IgnoreMember]
     [ScriptBind("move_focus", Via = nameof(ScriptMoveFocus))]
     public bool MoveFocus(Side side)
     {
+        // Godot's focus search reads a control's neighbors by the side as an index: another value would reach an engine
+        // index error, so it is refused first, reported as that error was.
+        if (!IsSide(side))
+        {
+            GD.PushError($"[GodotEnhancedInput] MoveFocus: no side {(long)side}.");
+            return false;
+        }
         if (_root == null || !IsInstanceValid(_root)) return false;
         var from = Focused;
         var to = from == null ? FirstFocusable(_root) : NextFocusable(from, side);
@@ -617,13 +624,16 @@ public partial class InputUIAdapter : Node
         return true;
     }
 
-    // move_focus: a side Godot has (left, top, right, bottom), or false with an error: Godot's focus search reads its
-    // neighbors by the side as an index, so another number would reach an engine index error.
+    // One of Godot's four sides (left, top, right, bottom): the values MoveFocus and move_focus take.
+    [IgnoreMember]
+    private static bool IsSide(Side side) => side is Side.Left or Side.Top or Side.Right or Side.Bottom;
+
+    // move_focus: MoveFocus, with an error for a number that is not a side (the script boundary reports what it refuses).
     [IgnoreMember]
     private bool ScriptMoveFocus(long side, string method)
     {
         if (!ScriptArguments.Enum(side, method, nameof(side), out Side to)) return false;
-        if (to is Side.Left or Side.Top or Side.Right or Side.Bottom) return MoveFocus(to);
+        if (IsSide(to)) return MoveFocus(to);
         GD.PushError($"[GodotEnhancedInput] {method}: no side {side}.");
         return false;
     }

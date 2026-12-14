@@ -556,4 +556,56 @@ public sealed class InputUIAdapterTests
         adapter.Call("set_user", default(Variant));
         adapter.IsListening.Should().BeFalse();
     }
+
+    // The owner's Step 4 decision 3 (G2): MoveFocus refuses a value that is not one of Godot's four sides before Godot's
+    // focus search reads its neighbors by it (an engine index error), with an error and false as for focus that did not
+    // move; move_focus does the same under its own name, and a number the enum cannot hold is refused before it is cut.
+    [Fact]
+    public void MoveFocus_MovesBySide_AndRefusesAValueThatIsNoSide_BeforeTheEngine()
+    {
+        using var rig = new UserRig();
+        using var menu = new Menu(rig.User, "ui_side", Key.W, Key.S, Key.E, Key.Q, grab: false);
+        var adapter = menu.Adapter;
+        string[] errors;
+
+        // nothing focused: an invalid side is refused too (it focuses nothing)
+        errors = EngineErrors(() => adapter.MoveFocus((Side)9).Should().BeFalse());
+        errors.Should().Equal("[GodotEnhancedInput] MoveFocus: no side 9.");
+        adapter.Focused.Should().BeNull();
+
+        adapter.MoveFocus(Side.Bottom).Should().BeTrue();   // the first focusable control
+        adapter.Focused.Should().Be(menu.Buttons[0]);
+        adapter.MoveFocus(Side.Bottom).Should().BeTrue();
+        adapter.Focused.Should().Be(menu.Buttons[1]);
+        adapter.MoveFocus(Side.Top).Should().BeTrue();
+        adapter.Focused.Should().Be(menu.Buttons[0]);
+        adapter.MoveFocus(Side.Top).Should().BeFalse("no neighbor above the first button");
+
+        foreach (var invalid in new[] { (Side)4, (Side)9, (Side)(-1), (Side)int.MaxValue, (Side)int.MinValue })
+        {
+            errors = EngineErrors(() => adapter.MoveFocus(invalid).Should().BeFalse());
+            errors.Should().Equal(new[] { $"[GodotEnhancedInput] MoveFocus: no side {(int)invalid}." },
+                $"{(int)invalid} is refused, with its own error, before Godot reads a neighbor by it");
+            adapter.Focused.Should().Be(menu.Buttons[0]);
+        }
+
+        // scripts: a side moves; a number that is no side is an error and false; one the enum cannot hold too
+        errors = EngineErrors(() => adapter.Call("move_focus", (long)Side.Bottom).AsBool().Should().BeTrue());
+        errors.Should().BeEmpty();
+        adapter.Focused.Should().Be(menu.Buttons[1]);
+        errors = EngineErrors(() => adapter.Call("move_focus", 9L).AsBool().Should().BeFalse());
+        errors.Should().ContainSingle(e => e.Contains("move_focus: no side 9.", System.StringComparison.Ordinal));
+        errors = EngineErrors(() => adapter.Call("move_focus", (1L << 32) + 3).AsBool().Should().BeFalse());
+        errors.Should().ContainSingle(e => e.Contains("move_focus", System.StringComparison.Ordinal) && e.Contains("4294967299", System.StringComparison.Ordinal));
+        adapter.Focused.Should().Be(menu.Buttons[1], "3 (bottom) once cut to 32 bits would have moved it");
+    }
+
+    private static string[] EngineErrors(System.Action call)
+    {
+        var log = new EngineErrorLog();
+        OS.AddLogger(log);
+        try { call(); }
+        finally { OS.RemoveLogger(log); }
+        return System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(System.Linq.Enumerable.Where(log.Entries, e => e.OnMainThread), e => e.Message));
+    }
 }
