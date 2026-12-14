@@ -55,7 +55,7 @@ changes the tick saw:
 | Change | Examples |
 |---|---|
 | Active contexts | pushing or releasing a context (a menu, a vehicle), `SwitchContext`, a configuration's startup contexts |
-| Their bindings | a rebind, a reset, loading a profile, a layout, a mode (binding groups), an edit to an active context, `RefreshBindings` |
+| Their bindings | a rebind, a reset, loading a profile, a layout, a control scheme (binding groups), an edit to an active context, `RefreshBindings` |
 | Chords | a `ConditionTrigger` or `TriggerGroup` turned on or off (`Enabled`), its condition, mode or group role, a group's trigger list replaced, the action an `ActionTriggeredCondition` or `ActionHeldCondition` requires. These resources can be shared, so every user is signaled |
 | The device in use | the user switching between keyboard and mouse, a joypad, touch, or another pad (`InputDeviceChanged`, `DeviceSwitched`) |
 | How it is drawn | `JoypadStyleOverride`, `IconSet`, loading a configuration (its `PromptIcons`) |

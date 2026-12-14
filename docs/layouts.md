@@ -11,12 +11,12 @@ every layout that does not override that property gets the change.
 
 | | Changes | Chosen by |
 |---|---|---|
-| Binding layout | any binding's input, modifiers, triggers, glyph, modes, controllers, rebind slot; bindings on or off, or added; the actions' own modifiers, triggers, events and accumulation | the game or the player (`user.Layouts.Set`) |
+| Binding layout | any binding's input, modifiers, triggers, glyph, groups, controllers, rebind slot; bindings on or off, or added; the actions' own modifiers, triggers, events and accumulation | the game or the player (`user.Layouts.Set`) |
 | [Rebinding](rebinding.md) | the input of rebindable bindings, one at a time | the player, saved in their profile |
-| [Input mode](modes-and-accessibility.md) | which bindings are used (by their groups) | the device in use, or the player |
+| [Control scheme](modes-and-accessibility.md) | which bindings are used (by their groups) | the device in use, or the player |
 
 The three combine: a player's rebind applies on top of their layout, and a layout can move a binding to
-other input modes.
+other control schemes (by changing its groups).
 
 ## What a layout can change
 
@@ -125,7 +125,7 @@ to the player, switches back to it once the configuration has that layout.
 
 Switching compiles the bindings once, before the next tick. A binding whose input, modifiers and triggers
 are the same in both layouts keeps its state (a hold under way goes on); one that changed starts afresh and
-ends as `InputEndReason.LayoutChanged`. Prompts, rebind slots, conflicts and modes all follow the layout:
+ends as `InputEndReason.LayoutChanged`. Prompts, rebind slots, conflicts and binding groups all follow the layout:
 `user.Layouts.GetBindings(context)` lists a context's bindings as the player's layout has them,
 `user.Layouts.Resolve(context, binding)` gives one binding as the player reads it (every field the layout sets, then
 the player's own rebind: `IsRebound`, the profile's source as a copy, and `LayoutSource`, what a reset goes back to),
