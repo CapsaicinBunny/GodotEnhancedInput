@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A development tool: reads the plugin's C# source with Roslyn and writes its script bindings. It is not part of the
+       plugin (GodotEnhancedInput.csproj leaves tools/ out) and a game never runs it. See README.md. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- The Godot version is the plugin's own (its Godot.NET.Sdk/x.y.z), read from GodotEnhancedInput.csproj, so the API
+         the analysis compiles against cannot drift from the one the plugin builds against. A generator test checks it. -->
+    <PluginProject>$(MSBuildThisFileDirectory)../../GodotEnhancedInput.csproj</PluginProject>
+    <GodotVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText($(PluginProject))), 'Sdk="Godot\.NET\.Sdk/([^"]+)"').Groups[1].Value)</GodotVersion>
+  </PropertyGroup>
+
+  <Target Name="CheckGodotVersion" BeforeTargets="CollectPackageReferences">
+    <Error Condition="'$(GodotVersion)' == ''" Text="No Godot.NET.Sdk version in $(PluginProject)." />
+  </Target>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
+    <!-- Godot's C# API, only as metadata the analysis compiles the plugin against (never loaded or run). -->
+    <PackageReference Include="GodotSharp" Version="$(GodotVersion)" />
+    <PackageReference Include="GodotSharpEditor" Version="$(GodotVersion)" />
+    <!-- Godot's own C# source generators, run by the analysis on the plugin (never on this tool): what they register is
+         what scripts can reach. -->
+    <PackageReference Include="Godot.SourceGenerators" Version="$(GodotVersion)" IncludeAssets="none" PrivateAssets="all" GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="$(PkgGodot_SourceGenerators)/analyzers/dotnet/cs/Godot.SourceGenerators.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="BindingGenerator.Tests" />
+  </ItemGroup>
+
+</Project>

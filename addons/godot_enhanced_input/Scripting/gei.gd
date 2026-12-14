@@ -1,6 +1,6 @@
 ## Named values for the plugin's enums, for GDScript: pass GEI.ConflictPolicy.SWAP where a method takes a
 ## policy, and compare GEI.TriggerPhase.TRIGGERED with what get_phase returns. Written from the C# enums by
-## GdscriptConstantsTests (GEI_WRITE_API=1): do not edit by hand.
+## tools/BindingGenerator (--write): do not edit by hand.
 class_name GEI
 extends Object
 

@@ -6,50 +6,24 @@ namespace GodotEnhancedInput.Tests.Api;
 
 /// <summary>
 /// The named values GDScript passes instead of bare numbers (docs/gdscript.md, "Named values"): <c>GEI.ConflictPolicy.SWAP</c>
-/// rather than <c>2</c>. <c>addons/godot_enhanced_input/Scripting/gei.gd</c> is written from the C# enums, so the two can
-/// never disagree: rewrite it with <c>GEI_WRITE_API=1</c> after changing one of the enums below.
+/// rather than <c>2</c>. tools/BindingGenerator writes <c>addons/godot_enhanced_input/Scripting/gei.gd</c> from the C# enums
+/// that Scripting/ScriptBindings.cs publishes ([ScriptEnum]), and lists them in the binding manifest; these tests only
+/// check it: the compiled enums' names and values, in .NET's order, against the committed script.
 /// </summary>
 [Collection("Godot")]
 public sealed class GdscriptConstantsTests
 {
-    // The enums GDScript methods take or return as ints, under the names scripts use. Short names where the C# one is
-    // long only because C# has no namespaces of its own for them.
-    private static readonly (string Name, Type Enum)[] Enums =
+    private static string ManifestPath => Path.Combine(PublicApiTests.SnapshotDirectory, "..", "..", "docs", "bindings", "gdscript.json");
+
+    /// <summary>The enums gei.gd publishes, in its order: script name and C# type, from the binding manifest.</summary>
+    private static (string Name, Type Enum)[] Enums()
     {
-        ("ActionEvents", typeof(ActionEvents)),
-        ("ActionOverrideFields", typeof(ActionOverrideFields)),
-        ("ActionValueFlags", typeof(ActionValueFlags)),
-        ("ActionValueKind", typeof(ActionValueKind)),
-        ("BindingOverrideFields", typeof(BindingOverrideFields)),
-        ("CalibrationTarget", typeof(CalibrationTarget)),
-        ("ConflictPolicy", typeof(RebindConflictPolicy)),
-        ("ConflictScope", typeof(ConflictScope)),
-        ("ContactPhase", typeof(ContactPhase)),
-        ("ContextConflict", typeof(ContextConflict)),
-        ("ControllerFamily", typeof(ControllerFamily)),
-        ("ControllerFeatures", typeof(ControllerFeatures)),
-        ("ControllerFamilies", typeof(ControllerFamilies)),
-        ("DeviceKind", typeof(InputDeviceKind)),
-        ("DeviceRole", typeof(DeviceRole)),
-        ("EndReason", typeof(InputEndReason)),
-        ("InputEdges", typeof(InputEdges)),
-        ("InputLoop", typeof(InputLoop)),
-        ("IntakeStage", typeof(IntakeStage)),
-        ("JoypadStyle", typeof(JoypadStyle)),
-        ("KeyMatch", typeof(KeyMatch)),
-        ("ProfileLoadStatus", typeof(ProfileLoadStatus)),
-        ("ReadStatus", typeof(ReadStatus)),
-        ("RebindCaptureStatus", typeof(RebindCaptureStatus)),
-        ("RouteConflictReason", typeof(InputRouteConflictReason)),
-        ("TickMode", typeof(TickMode)),
-        ("TrackingFlags", typeof(TrackingFlags)),
-        ("TrackingState", typeof(TrackingState)),
-        ("TriggerPhase", typeof(TriggerPhase)),
-        ("TriggerResistanceMode", typeof(TriggerResistanceMode)),
-        ("TriggerSide", typeof(TriggerSide)),
-        ("UserNodeRoute", typeof(InputUserNodeRoute)),
-        ("ValueAccumulation", typeof(ValueAccumulation)),
-    };
+        using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(ManifestPath));
+        return json.RootElement.GetProperty("enums").EnumerateArray()
+            .Select(e => (e.GetProperty("name").GetString(),
+                typeof(EnhancedInput).Assembly.GetType("GodotEnhancedInput." + e.GetProperty("csharp").GetString(), throwOnError: true)))
+            .ToArray();
+    }
 
     // The enums the GDScript API passes as ints where reflection cannot see the enum: dictionary values, and methods,
     // arguments and signals typed int. Each needs a name above (the typed ones are found by EveryEnum_TheScriptAPI_...).
@@ -86,14 +60,15 @@ public sealed class GdscriptConstantsTests
     public static string Upper(string name)
         => Regex.Replace(name, "(?<=[a-z])(?=[A-Z0-9])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[A-Z])(?=[0-9])|(?<=[0-9])(?=[A-Z][a-z])", "_").ToUpperInvariant();
 
-    public static string Generate()
+    /// <summary>gei.gd as the compiled enums give it (the generator writes it from the source; this reads the assembly).</summary>
+    private static string Expected()
     {
         var text = new StringBuilder();
         text.Append("## Named values for the plugin's enums, for GDScript: pass GEI.ConflictPolicy.SWAP where a method takes a\n");
         text.Append("## policy, and compare GEI.TriggerPhase.TRIGGERED with what get_phase returns. Written from the C# enums by\n");
-        text.Append("## GdscriptConstantsTests (GEI_WRITE_API=1): do not edit by hand.\n");
+        text.Append("## tools/BindingGenerator (--write): do not edit by hand.\n");
         text.Append("class_name GEI\nextends Object\n");
-        foreach (var (name, type) in Enums)
+        foreach (var (name, type) in Enums())
         {
             text.Append('\n');
             if (type.IsDefined(typeof(FlagsAttribute), false)) text.Append("## Flags: combine with |.\n");
@@ -108,14 +83,8 @@ public sealed class GdscriptConstantsTests
     [Fact]
     public void TheScript_MatchesTheCSharpEnums()
     {
-        string expected = Generate();
-        if (System.Environment.GetEnvironmentVariable("GEI_WRITE_API") == "1")
-        {
-            File.WriteAllText(ScriptPath, expected);
-            return;
-        }
-        Assert.True(File.Exists(ScriptPath), $"No {ScriptPath}: run once with GEI_WRITE_API=1.");
-        Assert.Equal(expected, File.ReadAllText(ScriptPath).Replace("\r\n", "\n"));
+        Assert.True(File.Exists(ScriptPath), $"No {ScriptPath}: run dotnet run --project tools/BindingGenerator -- --write.");
+        Assert.Equal(Expected(), File.ReadAllText(ScriptPath).Replace("\r\n", "\n"));
     }
 
     // A snake_case method of a script-facing class, or a signal, that takes or returns one of the plugin's enums gives
@@ -123,7 +92,7 @@ public sealed class GdscriptConstantsTests
     [Fact]
     public void EveryEnum_TheScriptAPI_TakesOrReturns_IsNamed()
     {
-        var named = new HashSet<Type>(Enums.Select(e => e.Enum));
+        var named = new HashSet<Type>(Enums().Select(e => e.Enum));
         var missing = new SortedSet<string>();
         static Type Bare(Type type) => Nullable.GetUnderlyingType(type) ?? type;
         void Check(Type type, string where)

@@ -1,0 +1,800 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace BindingGenerator.Core;
+
+internal sealed record AnalyzerOptions
+{
+    /// <summary>
+    /// Every member must be classified on purpose: a hand-written method for a member the naming rules cover is an error
+    /// (delete it and let the generator write it, or mark the member [ScriptManual]). Off while the hand-written
+    /// bindings are migrated: they are reported instead.
+    /// </summary>
+    public bool Strict { get; init; }
+}
+
+/// <summary>
+/// Reads the script API from the plugin's source: the [ScriptApi] types, how each public member reaches scripts, every
+/// script method that exists or must be generated, and everything wrong with them.
+/// </summary>
+internal sealed class Analyzer
+{
+    private const string Ns = "GodotEnhancedInput.";
+
+    private readonly SourceSet _source;
+    private readonly AnalyzerOptions _options;
+    private readonly List<Diagnostic> _diagnostics = new();
+    private readonly INamedTypeSymbol? _api, _bind, _manual, _ignore, _only, _enum, _parameter, _return;
+
+    // Adapters ([ScriptParameter], [ScriptReturn]): a C# type scripts pass as a Variant, by the name of its resolver;
+    // a C# type scripts get converted, by its converter.
+    private readonly Dictionary<ITypeSymbol, string> _parameterAdapters = new(SymbolEqualityComparer.Default);
+    private readonly Dictionary<ITypeSymbol, (string Call, ITypeSymbol Returns)> _returnAdapters = new(SymbolEqualityComparer.Default);
+
+    private sealed record Classification(MemberClass Class, string[] Forms, string? Reason, string? Setter, INamedTypeSymbol? On, string Location);
+
+    private readonly Dictionary<(INamedTypeSymbol, string), Classification> _classified = new(new KeyComparer());
+    private readonly Dictionary<(INamedTypeSymbol, string), (string Reason, string Location)> _scriptOnly = new(new KeyComparer());
+
+    public Analyzer(SourceSet source, AnalyzerOptions? options = null)
+    {
+        _source = source;
+        _options = options ?? new AnalyzerOptions();
+        var c = source.Compilation;
+        _api = c.GetTypeByMetadataName(Ns + "ScriptApiAttribute");
+        _bind = c.GetTypeByMetadataName(Ns + "ScriptBindAttribute");
+        _manual = c.GetTypeByMetadataName(Ns + "ScriptManualAttribute");
+        _ignore = c.GetTypeByMetadataName(Ns + "ScriptIgnoreAttribute");
+        _only = c.GetTypeByMetadataName(Ns + "ScriptOnlyAttribute");
+        _enum = c.GetTypeByMetadataName(Ns + "ScriptEnumAttribute");
+        _parameter = c.GetTypeByMetadataName(Ns + "ScriptParameterAttribute");
+        _return = c.GetTypeByMetadataName(Ns + "ScriptReturnAttribute");
+    }
+
+    public IReadOnlyList<Diagnostic> Diagnostics => _diagnostics;
+
+    public ApiModel Run()
+    {
+        if (_api == null)
+        {
+            Error("SB001", "No GodotEnhancedInput.ScriptApiAttribute in the source: nothing to analyze.");
+            return new ApiModel(Array.Empty<TypeEntry>(), Array.Empty<EnumEntry>());
+        }
+
+        var types = ScriptTypes();
+        ReadAdapters();
+        ReadClassifications(types);
+
+        // A type with script methods that is not [ScriptApi] escapes every check here.
+        foreach (var t in AllTypes().Where(t => t.DeclaredAccessibility == Accessibility.Public && TypeMapper.IsGodotObject(t)
+                                                && !types.Contains(t, SymbolEqualityComparer.Default)))
+            if (ScriptForms(t).FirstOrDefault() is { } form)
+                Error("SB018", $"{t.Name} has script methods ({form.Name}…) but is not [ScriptApi]: add it, so its members are classified and checked.", Where(form));
+
+        // Pass 1: each member's forms, and which script method each form claims (on its own type or another).
+        var members = new Dictionary<INamedTypeSymbol, List<(MemberEntry Entry, ISymbol[] Symbols, Classification? Explicit)>>(SymbolEqualityComparer.Default);
+        foreach (var type in types)
+            members[type] = PublicMembers(type).Select(group => Classify(type, group)).ToList();
+
+        // Pass 2: each type's script methods: hand-written ones and the ones to generate.
+        var handWritten = new Dictionary<INamedTypeSymbol, Dictionary<string, List<ISymbol>>>(SymbolEqualityComparer.Default);
+        Dictionary<string, List<ISymbol>> HandWritten(INamedTypeSymbol t)
+        {
+            if (!handWritten.TryGetValue(t, out var map))
+                handWritten[t] = map = ScriptForms(t).GroupBy(m => m.Name).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
+            return map;
+        }
+
+        var methods = new Dictionary<INamedTypeSymbol, List<ScriptMethod>>(SymbolEqualityComparer.Default);
+        var claimed = new HashSet<(INamedTypeSymbol, string)>(new KeyComparer());
+        foreach (var type in types)
+            foreach (var (entry, symbols, _) in members[type])
+            {
+                if (entry.Class == MemberClass.CSharpOnly) continue;
+                var on = entry.FormsOn != null ? types.Concat(AllTypes()).First(t => t.Name == entry.FormsOn) : type;
+                if (!methods.ContainsKey(on)) methods[on] = new List<ScriptMethod>();
+                foreach (var form in entry.Forms)
+                {
+                    claimed.Add((on, form));
+                    var existing = HandWritten(on).GetValueOrDefault(form);
+                    if (entry.Class == MemberClass.Manual)
+                    {
+                        if (existing == null)
+                            Error("SB010", $"{entry.Type}.{entry.Member} is [ScriptManual] with \"{form}\", but {on.Name} has no method {form}.", Where(symbols[0]));
+                        else methods[on].AddRange(existing.Select(m => Describe(on, m, FormOrigin.Manual, entry.Member, null)));
+                        continue;
+                    }
+                    // Generated: by the rules or by [ScriptBind].
+                    var generated = Generate(type, entry, symbols, form, report: existing == null);
+                    if (existing == null)
+                    {
+                        if (generated != null) methods[on].Add(generated);
+                        continue;
+                    }
+                    foreach (var hand in existing)
+                    {
+                        var described = Describe(on, hand, FormOrigin.HandWritten, entry.Member, null) with
+                        {
+                            Reproduction = generated == null ? Reproduction.Custom : Compare(hand, generated, symbols),
+                        };
+                        methods[on].Add(described);
+                        // Strict: a hand-written form the generator would write the same is redundant code to keep in step.
+                        // One that does more (validation, another failure contract, Variant arguments) is a deliberate override.
+                        if (_options.Strict && !described.IsProperty
+                            && described.Reproduction is Reproduction.Exact or Reproduction.ParameterNames or Reproduction.EnumAsInt or Reproduction.Attributes)
+                            Error("SB011", $"{on.Name}.{form} is written by hand for {entry.Type}.{entry.Member}, and the generator writes it the same: " +
+                                           "delete it (dotnet run --project tools/BindingGenerator -- --migrate), then run --write.", described.Location);
+                    }
+                }
+            }
+
+        // Script-only methods, and any script method nothing claims (a C# member renamed or removed under it).
+        // "*": every script method of the type (a scope of script functions, with no C# API behind it).
+        foreach (var ((type, _), (reason, location)) in _scriptOnly.Where(x => x.Key.Item2 == "*").ToList())
+        {
+            _scriptOnly.Remove((type, "*"));
+            if (members.TryGetValue(type, out var list) && list.FirstOrDefault(m => m.Entry.Class != MemberClass.CSharpOnly) is { Entry: { } bound })
+                Error("SB019", $"{type.Name} is all [ScriptOnly] but its C# member {bound.Member} is bound too: mark it [ScriptIgnore].", location);
+            foreach (var name in HandWritten(type).Keys) _scriptOnly.TryAdd((type, name), (reason, location));
+        }
+        foreach (var ((type, name), (reason, location)) in _scriptOnly)
+        {
+            if (!methods.ContainsKey(type)) methods[type] = new List<ScriptMethod>();
+            if (!HandWritten(type).TryGetValue(name, out var found))
+            {
+                Error("SB012", $"[ScriptOnly] names {type.Name}.{name}, which does not exist.", location);
+                continue;
+            }
+            if (!claimed.Add((type, name)))
+                Error("SB013", $"{type.Name}.{name} is [ScriptOnly] but also the binding of a C# member.", location);
+            methods[type].AddRange(found.Select(m => Describe(type, m, FormOrigin.ScriptOnly, null, reason)));
+        }
+        foreach (var type in types)
+            foreach (var (name, list) in HandWritten(type))
+                if (!claimed.Contains((type, name)))
+                    Error("SB014", $"{type.Name}.{name} is a script method with no C# member: bind it to the member it stands for " +
+                                   $"([ScriptManual(\"{name}\")] on it), or mark it [ScriptOnly(reason)] if scripts alone need it.", Where(list[0]));
+
+        // Godot binds a script class's methods whatever their C# access: an internal snake_case method is still one
+        // scripts can call (has_method is true), so it is part of what they see until it is renamed or removed.
+        foreach (var type in types)
+            foreach (var m in type.GetMembers().OfType<IMethodSymbol>().Where(m => m.MethodKind == MethodKind.Ordinary && !m.IsStatic
+                         && m.DeclaredAccessibility != Accessibility.Public && Naming.IsScriptName(m.Name) && !m.IsImplicitlyDeclared))
+            {
+                if (!methods.ContainsKey(type)) methods[type] = new List<ScriptMethod>();
+                methods[type].Add(Describe(type, m, FormOrigin.NotPublic, null, $"{m.DeclaredAccessibility.ToString().ToLowerInvariant()} in C#, callable from scripts"));
+                _diagnostics.Add(new Diagnostic(_options.Strict ? Severity.Error : Severity.Warning, "SB038",
+                    $"{type.Name}.{m.Name} is {m.DeclaredAccessibility.ToString().ToLowerInvariant()}, but Godot exposes it to scripts anyway " +
+                    "(C# access does not hide a method from Godot): make it public script API, or give it a C# name (PascalCase) or remove it.", Where(m)));
+            }
+
+        var tiers = TypeTiers();
+        var entries = types.Select(t =>
+            {
+                string tier = tiers.GetValueOrDefault(t) ?? "Unsupported";
+                var list = Merge(methods.GetValueOrDefault(t) ?? new List<ScriptMethod>())
+                    .Select(m => MemberTier(t, m) is { } own && own != tier ? m with { Tier = own } : m).ToList();
+                return new TypeEntry(t.Name, t.BaseType?.Name ?? "", BaseChain(t),
+                    members[t].Select(m => m.Entry).OrderBy(m => m.Member, StringComparer.Ordinal).ToList(), list)
+                { Tier = tier };
+            })
+            .OrderBy(t => t.Name, StringComparer.Ordinal)
+            .ToList();
+
+        // Forms placed on a type that is not [ScriptApi] (FormsOn) still count: they are its script methods.
+        foreach (var (type, list) in methods)
+            if (!types.Contains(type, SymbolEqualityComparer.Default))
+                Error("SB015", $"Script methods are placed on {type.Name}, which is not [ScriptApi].", Where(type));
+
+        CheckSignatures(entries, types);
+        return new ApiModel(entries, Enums());
+    }
+
+    // One script method claimed by several members (Set and TrySet both bound by set_layout) is listed once.
+    private static List<ScriptMethod> Merge(List<ScriptMethod> methods)
+        => methods.GroupBy(m => (m.Name, m.Origin == FormOrigin.Generated ? "generated " + m.Member : m.Location))
+            .Select(g => g.Count() == 1 ? g.First()
+                : g.First() with { Member = string.Join(", ", g.Select(m => m.Member).Where(m => m != null).Distinct().OrderBy(m => m, StringComparer.Ordinal)) })
+            .OrderBy(m => m.Name, StringComparer.Ordinal)
+            .ToList();
+
+    // ------------------------------------------------------------------
+    //  Types and classifications
+    // ------------------------------------------------------------------
+
+    private List<INamedTypeSymbol> ScriptTypes()
+    {
+        var types = new List<INamedTypeSymbol>();
+        foreach (var a in AssemblyAttributes(_api))
+            foreach (var arg in a.ConstructorArguments.SelectMany(x => x.Kind == TypedConstantKind.Array ? (IEnumerable<TypedConstant>)x.Values : new[] { x }))
+                if (arg.Value is INamedTypeSymbol t) Add(t, a);
+        foreach (var t in AllTypes())
+            foreach (var a in t.GetAttributes().Where(a => Is(a, _api)))
+                Add(t, a);
+        return types.OrderBy(t => t.Name, StringComparer.Ordinal).ToList();
+
+        void Add(INamedTypeSymbol t, AttributeData a)
+        {
+            if (types.Contains(t, SymbolEqualityComparer.Default)) Error("SB002", $"{t.Name} is [ScriptApi] twice.", Where(a));
+            else if (!TypeMapper.IsGodotObject(t)) Error("SB003", $"{t.Name} is [ScriptApi] but not a Godot object: scripts cannot hold it.", Where(a));
+            else types.Add(t);
+        }
+    }
+
+    private void ReadClassifications(List<INamedTypeSymbol> types)
+    {
+        // On the assembly: (Type type, string member, ...).
+        foreach (var attribute in new[] { _bind, _manual, _ignore, _only })
+            foreach (var a in AssemblyAttributes(attribute))
+            {
+                if (a.ConstructorArguments.Length < 2 || a.ConstructorArguments[0].Value is not INamedTypeSymbol type
+                    || a.ConstructorArguments[1].Value is not string member)
+                {
+                    Error("SB004", $"[{attribute!.Name}] on the assembly needs the type and the member.", Where(a));
+                    continue;
+                }
+                var rest = a.ConstructorArguments.Skip(2).ToArray();
+                if (Is(a, _only))
+                {
+                    if (member != "*" && !type.GetMembers(member).OfType<IMethodSymbol>().Any())
+                        Error("SB012", $"[ScriptOnly] names {type.Name}.{member}, which does not exist.", Where(a));
+                    AddScriptOnly(type, member, (string?)rest.FirstOrDefault().Value, Where(a));
+                    continue;
+                }
+                if (!types.Contains(type, SymbolEqualityComparer.Default))
+                    Error("SB005", $"[{attribute!.Name}] names {type.Name}.{member}, but {type.Name} is not [ScriptApi].", Where(a));
+                if (!type.GetMembers(member).Any(m => m.DeclaredAccessibility == Accessibility.Public))
+                {
+                    Error("SB006", $"[{attribute!.Name}] names {type.Name}.{member}, which is not a public member: update the classification.", Where(a));
+                    continue;
+                }
+                AddClassification(type, member, a, rest);
+            }
+
+        // On a member.
+        foreach (var type in types)
+            foreach (var m in type.GetMembers())
+                foreach (var a in m.GetAttributes())
+                {
+                    if (Is(a, _only)) AddScriptOnly(type, m.Name, (string?)a.ConstructorArguments.FirstOrDefault().Value, Where(a));
+                    else if (Is(a, _bind) || Is(a, _manual) || Is(a, _ignore)) AddClassification(type, m.Name, a, a.ConstructorArguments.ToArray());
+                }
+    }
+
+    private void AddScriptOnly(INamedTypeSymbol type, string method, string? reason, string location)
+    {
+        if (string.IsNullOrWhiteSpace(reason)) Error("SB007", $"[ScriptOnly] on {type.Name}.{method} needs a reason.", location);
+        if (!_scriptOnly.TryAdd((type, method), (reason ?? "", location))) Error("SB008", $"{type.Name}.{method} is [ScriptOnly] twice.", location);
+    }
+
+    private void AddClassification(INamedTypeSymbol type, string member, AttributeData a, TypedConstant[] args)
+    {
+        string[] Strings() => args.SelectMany(x => x.Kind == TypedConstantKind.Array ? (IEnumerable<TypedConstant>)x.Values : new[] { x })
+            .Select(x => x.Value as string).Where(s => s != null).ToArray()!;
+        string? Named(string name) => a.NamedArguments.FirstOrDefault(n => n.Key == name).Value.Value as string;
+        INamedTypeSymbol? NamedType(string name) => a.NamedArguments.FirstOrDefault(n => n.Key == name).Value.Value as INamedTypeSymbol;
+
+        Classification c;
+        if (Is(a, _ignore))
+        {
+            var reason = Strings().FirstOrDefault();
+            if (string.IsNullOrWhiteSpace(reason)) Error("SB007", $"[ScriptIgnore] on {type.Name}.{member} needs a reason.", Where(a));
+            c = new Classification(MemberClass.CSharpOnly, Array.Empty<string>(), reason, null, null, Where(a));
+        }
+        else if (Is(a, _manual))
+        {
+            var forms = Strings();
+            if (forms.Length == 0) Error("SB009", $"[ScriptManual] on {type.Name}.{member} names no script method.", Where(a));
+            c = new Classification(MemberClass.Manual, forms, null, null, NamedType("On"), Where(a));
+        }
+        else c = new Classification(MemberClass.Generated, Strings(), null, Named("Setter"), null, Where(a));
+
+        foreach (var form in c.Forms.Append(c.Setter).Where(f => f != null))
+            if (!Naming.IsScriptName(form!)) Error("SB016", $"\"{form}\" (for {type.Name}.{member}) is not a snake_case script name.", Where(a));
+        if (!_classified.TryAdd((type, member), c)) Error("SB008", $"{type.Name}.{member} is classified twice.", Where(a));
+    }
+
+    // The public members of a type that need a classification, grouped by name (a method's overloads are one member).
+    private IEnumerable<ISymbol[]> PublicMembers(INamedTypeSymbol type)
+        => type.GetMembers()
+            .Where(m => m.DeclaredAccessibility == Accessibility.Public && !m.IsImplicitlyDeclared && !Naming.IsScriptName(m.Name))
+            .Where(m => m switch
+            {
+                IMethodSymbol method => method.MethodKind == MethodKind.Ordinary && !method.IsOverride && !method.Name.StartsWith('_')
+                                        && method.Name is not ("ToString" or "Equals" or "GetHashCode" or "Dispose")
+                                        && !method.Name.StartsWith("EmitSignal", StringComparison.Ordinal),
+                IPropertySymbol property => !property.IsOverride && !IsExported(property),
+                IFieldSymbol field => !IsExported(field),
+                IEventSymbol e => !IsSignal(type, e),
+                _ => false,
+            })
+            .GroupBy(m => m.Name, StringComparer.Ordinal)
+            .OrderBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => g.ToArray());
+
+    private (MemberEntry, ISymbol[], Classification?) Classify(INamedTypeSymbol type, ISymbol[] group)
+    {
+        var first = group[0];
+        string kind = first switch { IMethodSymbol => "method", IPropertySymbol => "property", IEventSymbol => "event", _ => "field" };
+        _classified.TryGetValue((type, first.Name), out var c);
+        if (c != null && c.Class != MemberClass.Generated)
+            return (new MemberEntry(type.Name, first.Name, kind, c.Class, c.Forms, c.Reason, c.On?.Name, true), group, c);
+
+        // Generated, by the rules or [ScriptBind].
+        var forms = new List<string>();
+        switch (first)
+        {
+            case IPropertySymbol p:
+                // Its getter: by default a method (get_p); a script property named p instead (user.layouts) when the
+                // type declares one: scripts read it as a property.
+                forms.Add(c?.Forms.FirstOrDefault()
+                          ?? (type.GetMembers(Naming.Snake(p.Name)).OfType<IPropertySymbol>().Any() ? Naming.Snake(p.Name) : Naming.Getter(p.Name)));
+                if (p.SetMethod is { DeclaredAccessibility: Accessibility.Public, IsInitOnly: false }) forms.Add(c?.Setter ?? Naming.Setter(p.Name));
+                else if (c?.Setter != null) Error("SB017", $"[ScriptBind] gives {type.Name}.{p.Name} a setter, but it has no public one.", c.Location);
+                break;
+            case IMethodSymbol:
+                forms.Add(c?.Forms.FirstOrDefault() ?? Naming.Method(first.Name));
+                break;
+            default:
+                // A C# event or field has no generated binding: it must say how scripts get the same.
+                Error("SB020", $"{type.Name}.{first.Name} is a public {kind} with no binding: mark it [ScriptManual(forms)] or [ScriptIgnore(reason)].", Where(first));
+                return (new MemberEntry(type.Name, first.Name, kind, MemberClass.CSharpOnly, Array.Empty<string>(), "unclassified", null, false), group, c);
+        }
+        return (new MemberEntry(type.Name, first.Name, kind, MemberClass.Generated, forms, null, null, c != null), group, c);
+    }
+
+    // ------------------------------------------------------------------
+    //  Generated forms
+    // ------------------------------------------------------------------
+
+    // Attributes of a member that its generated form carries too: the user-feature contract marks ([UserRead],
+    // [UserChange]) and the member's compatibility tier ([ApiTier]).
+    private static readonly HashSet<string> CopiedAttributes = new(StringComparer.Ordinal)
+    {
+        "GodotEnhancedInput.UserReadAttribute", "GodotEnhancedInput.UserChangeAttribute", "GodotEnhancedInput.ApiTierAttribute",
+    };
+
+    private static IReadOnlyList<string> AttributesOf(ISymbol symbol, bool copiedOnly)
+        => symbol.GetAttributes()
+            .Where(a => !copiedOnly || CopiedAttributes.Contains(a.AttributeClass?.ToDisplayString() ?? ""))
+            .Select(a => a.ApplicationSyntaxReference?.GetSyntax().ToString() ?? a.AttributeClass!.Name)
+            .ToList();
+
+    // The method the generator writes for one form of a member, or null (with an error) when it cannot write one.
+    private ScriptMethod? Generate(INamedTypeSymbol type, MemberEntry entry, ISymbol[] group, string form, bool report)
+    {
+        if (GenerateForm(type, entry, group, form, report) is not { } m) return null;
+        var attributes = AttributesOf(group[0], copiedOnly: true).ToList();
+        // A property cannot carry the method-only feature marks: on a user feature, its getter reads and its setter changes.
+        if (group[0] is IPropertySymbol && IsUserFeature(type))
+            attributes.Insert(0, m.Parameters.Count == 0 ? "UserRead" : "UserChange");
+        return m with { Attributes = attributes };
+    }
+
+    private static bool IsUserFeature(INamedTypeSymbol type)
+        => type.AllInterfaces.Any(i => i.ToDisplayString() == "GodotEnhancedInput.IUserFeature");
+
+    private ScriptMethod? GenerateForm(INamedTypeSymbol type, MemberEntry entry, ISymbol[] group, string form, bool report)
+    {
+        string where = Where(group[0]);
+        if (group.Length > 1)
+        {
+            Fail($"{entry.Type}.{entry.Member} has {group.Length} overloads, and scripts have no overloads: write its forms by hand " +
+                 "([ScriptManual]) or mark it [ScriptIgnore].");
+            return null;
+        }
+        switch (group[0])
+        {
+            case IPropertySymbol p:
+            {
+                bool setter = entry.Forms.Count > 1 && form == entry.Forms[1];
+                if (p.IsIndexer) { Fail($"{entry.Type}.{p.Name} is an indexer."); return null; }
+                if (setter)
+                {
+                    var t = TypeMapper.Map(p.Type, out var why);
+                    if (t == null) { Fail($"{entry.Type}.{p.Name}'s setter cannot be generated: {why}."); return null; }
+                    if (p.Type.TypeKind == TypeKind.Enum)
+                    {
+                        Fail($"{entry.Type}.{p.Name}'s setter takes an enum, which scripts pass as any int, and a setter cannot answer that it " +
+                             "refused one: write its form by hand ([ScriptManual]), refusing undefined values with an error.");
+                        return null;
+                    }
+                    var parameter = new BindingParameter(Naming.Parameter(char.ToLowerInvariant(p.Name[0]) + p.Name[1..]), t, TypeMapper.CSharpName(p.Type));
+                    return new ScriptMethod(type.Name, form, new[] { parameter }, BindingType.Void, FormOrigin.Generated, p.Name, null)
+                    { Body = $"{Self(p)} = {Escape(parameter.Name)}", CSharpReturn = "void" };
+                }
+                return Returning(p.Type, Self(p), Array.Empty<BindingParameter>(), p.Name);
+            }
+            case IMethodSymbol m:
+            {
+                if (m.IsGenericMethod) { Fail($"{entry.Type}.{m.Name} is generic: give scripts typed forms by hand ([ScriptManual])."); return null; }
+                var parameters = new List<BindingParameter>();
+                var arguments = new List<string>();
+                var resolved = new List<string>();
+                foreach (var p in m.Parameters)
+                {
+                    if (p.RefKind != RefKind.None) { Fail($"{entry.Type}.{m.Name} has a {p.RefKind.ToString().ToLowerInvariant()} parameter ({p.Name})."); return null; }
+                    if (p.IsParams) { Fail($"{entry.Type}.{m.Name} takes params ({p.Name})."); return null; }
+                    // A C# default value is not carried over: the script form takes every argument, as script methods here do.
+                    var name = Naming.Parameter(p.Name);
+                    if (_parameterAdapters.TryGetValue(p.Type, out var resolverName))
+                    {
+                        if (Resolver(type, resolverName, p.Type) is not { } resolver)
+                        {
+                            Fail($"{entry.Type}.{m.Name}: {p.Name} is a {p.Type.Name}, which scripts pass through {resolverName}, and " +
+                                 $"{type.Name} has no {resolverName}(Variant, string) returning {p.Type.Name}.");
+                            return null;
+                        }
+                        string local = "resolved" + resolved.Count;
+                        resolved.Add($"{resolver}({Escape(name)}, \"{form}\") is {{ }} {local}");
+                        parameters.Add(new BindingParameter(name, BindingType.Variant, "Variant") { Accepts = p.Type.Name });
+                        arguments.Add(local);
+                        continue;
+                    }
+                    var t = TypeMapper.Map(p.Type, out var why);
+                    if (t == null) { Fail($"{entry.Type}.{m.Name} cannot be generated: parameter {p.Name}: {why}."); return null; }
+                    parameters.Add(new BindingParameter(name, t, TypeMapper.CSharpName(p.Type)));
+                    arguments.Add(Escape(name));
+                    // An enum crosses as an int, so any number can arrive: one the enum does not define is refused.
+                    if (p.Type.TypeKind == TypeKind.Enum)
+                        resolved.Add($"global::GodotEnhancedInput.ScriptArguments.Defined({Escape(name)}, \"{form}\", \"{name}\")");
+                }
+                var call = $"{Self(m)}({string.Join(", ", arguments)})";
+                var method = Returning(m.ReturnType, call, parameters, m.Name);
+                if (method == null || resolved.Count == 0) return method;
+                if (m.ReturnsVoid)
+                {
+                    Fail($"{entry.Type}.{m.Name} returns nothing, so a script cannot tell a refused argument (an action it cannot resolve, " +
+                         "a number its enum does not define) from a call: write its form by hand ([ScriptManual]).");
+                    return null;
+                }
+                // Unresolved or undefined (reported): the neutral value, without calling the member.
+                return method with { Body = $"{string.Join(" && ", resolved)} ? {method.Body} : default" };
+            }
+            default:
+                return null;
+        }
+
+        ScriptMethod? Returning(ITypeSymbol returnType, string expression, IReadOnlyList<BindingParameter> parameters, string member)
+        {
+            var direct = TypeMapper.Map(returnType, out var why);
+            if (direct != null)
+                return new ScriptMethod(type.Name, form, parameters, direct, FormOrigin.Generated, member, null)
+                { Body = expression, CSharpReturn = TypeMapper.CSharpName(returnType) };
+            if (TypeMapper.Convertible(returnType) is { } converted)
+                return new ScriptMethod(type.Name, form, parameters, converted.Type, FormOrigin.Generated, member, null, converted.Conversion)
+                {
+                    Body = converted.Conversion == Conversion.ToTypedArray ? $"new {converted.CSharpType}({expression})" : $"[.. {expression}]",
+                    CSharpReturn = converted.CSharpType,
+                };
+            if (_returnAdapters.TryGetValue(returnType, out var adapter) && TypeMapper.Map(adapter.Returns, out _) is { } adapted)
+                return new ScriptMethod(type.Name, form, parameters, adapted, FormOrigin.Generated, member, null)
+                { Body = $"{adapter.Call}({expression})", CSharpReturn = TypeMapper.CSharpName(adapter.Returns) };
+            Fail($"{entry.Type}.{member} cannot be generated: it returns {returnType.ToDisplayString()}: {why}. Write its form by hand " +
+                 "([ScriptManual]) or mark it [ScriptIgnore].");
+            return null;
+        }
+
+        void Fail(string message)
+        {
+            if (report) Error("SB021", message, where);
+        }
+    }
+
+    // The adapters the assembly declares. A converter is Type.Method: a static method of one parameter, of the adapted type.
+    private void ReadAdapters()
+    {
+        foreach (var a in AssemblyAttributes(_parameter))
+        {
+            if (a.ConstructorArguments is [{ Value: ITypeSymbol type }, { Value: string resolver }] && SyntaxFacts.IsValidIdentifier(resolver))
+            {
+                if (!_parameterAdapters.TryAdd(type, resolver)) Error("SB042", $"{type.Name} has two [ScriptParameter] adapters.", Where(a));
+            }
+            else Error("SB042", "[ScriptParameter] needs a type and the name of its resolver method.", Where(a));
+        }
+        foreach (var a in AssemblyAttributes(_return))
+        {
+            if (a.ConstructorArguments is not [{ Value: ITypeSymbol type }, { Value: string converter }] || converter.LastIndexOf('.') <= 0)
+            {
+                Error("SB043", "[ScriptReturn] needs a type and its converter (Type.Method).", Where(a));
+                continue;
+            }
+            int split = converter.LastIndexOf('.');
+            var method = AllTypes().Where(t => t.Name == converter[..split])
+                .SelectMany(t => t.GetMembers(converter[(split + 1)..]).OfType<IMethodSymbol>())
+                .FirstOrDefault(m => m.IsStatic && m.Parameters.Length == 1 && SymbolEqualityComparer.Default.Equals(m.Parameters[0].Type, type));
+            if (method == null) Error("SB043", $"[ScriptReturn] for {type.Name}: no static {converter}({type.Name}).", Where(a));
+            else if (!_returnAdapters.TryAdd(type, (converter, method.ReturnType))) Error("SB043", $"{type.Name} has two [ScriptReturn] converters.", Where(a));
+        }
+    }
+
+    // How generated code inside the type calls a resolver: by name, or through the interface that declares it
+    // explicitly. Null when the type has none of the shape (Variant, string) -> T.
+    private static string? Resolver(INamedTypeSymbol type, string name, ITypeSymbol returns)
+    {
+        bool Fits(IMethodSymbol m) => !m.IsStatic && m.Parameters.Length == 2 && m.Parameters[0].Type.ToDisplayString() == "Godot.Variant"
+                                      && m.Parameters[1].Type.SpecialType == SpecialType.System_String
+                                      && SymbolEqualityComparer.Default.Equals(m.ReturnType, returns);
+        for (var t = type; t != null; t = t.BaseType)
+            if (t.GetMembers(name).OfType<IMethodSymbol>().Any(Fits)) return name;
+        foreach (var i in type.AllInterfaces)
+            if (i.GetMembers(name).OfType<IMethodSymbol>().Any(Fits)) return $"(({i.Name})this).{name}";
+        return null;
+    }
+
+    // ------------------------------------------------------------------
+    //  Compatibility tiers (ApiTier): the assembly's lists, and [ApiTier] on a member
+    // ------------------------------------------------------------------
+
+    private Dictionary<INamedTypeSymbol, string> TypeTiers()
+    {
+        var map = new Dictionary<INamedTypeSymbol, string>(SymbolEqualityComparer.Default);
+        var attribute = _source.Compilation.GetTypeByMetadataName(Ns + "ApiTierAttribute");
+        foreach (var a in AssemblyAttributes(attribute))
+            if (a.ConstructorArguments is [var tier, { Kind: TypedConstantKind.Array } list] && TierName(tier) is { } name)
+                foreach (var t in list.Values)
+                    if (t.Value is INamedTypeSymbol type) map[type.OriginalDefinition] = name;
+        return map;
+    }
+
+    private static string? TierName(TypedConstant tier)
+        => tier.Type is INamedTypeSymbol e
+            ? e.GetMembers().OfType<IFieldSymbol>().FirstOrDefault(f => f.HasConstantValue && Equals(f.ConstantValue, tier.Value))?.Name
+            : null;
+
+    private static string? OwnTier(ISymbol? symbol)
+        => symbol?.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == Ns + "ApiTierAttribute")
+            is { ConstructorArguments: [var tier, ..] } ? TierName(tier) : null;
+
+    // A script method's own tier: [ApiTier] on its hand-written form, else on its C# member.
+    private static string? MemberTier(INamedTypeSymbol type, ScriptMethod method)
+    {
+        if (method.Origin != FormOrigin.Generated && OwnTier(type.GetMembers(method.Name).FirstOrDefault()) is { } own) return own;
+        if (method.Member == null) return null;
+        foreach (var name in method.Member.Split(", "))
+            if (OwnTier(type.GetMembers(name).FirstOrDefault()) is { } tier) return tier;
+        return null;
+    }
+
+    private static string Self(ISymbol member) => member.IsStatic ? $"{member.ContainingType.Name}.{member.Name}" : member.Name;
+
+    /// <summary>A script parameter name that is a C# keyword (event, object…) needs an @ in the generated code.</summary>
+    public static string Escape(string name) => SyntaxFacts.GetKeywordKind(name) != SyntaxKind.None ? "@" + name : name;
+
+    // ------------------------------------------------------------------
+    //  Hand-written forms
+    // ------------------------------------------------------------------
+
+    // The script methods and script properties (snake_case, public) a type declares.
+    private static IEnumerable<ISymbol> ScriptForms(INamedTypeSymbol type)
+        => ScriptMethods(type).Cast<ISymbol>().Concat(type.GetMembers().OfType<IPropertySymbol>()
+            .Where(p => p.DeclaredAccessibility == Accessibility.Public && Naming.IsScriptName(p.Name) && !p.IsImplicitlyDeclared));
+
+    private static IEnumerable<IMethodSymbol> ScriptMethods(INamedTypeSymbol type)
+        => type.GetMembers().OfType<IMethodSymbol>()
+            .Where(m => m.MethodKind == MethodKind.Ordinary && m.DeclaredAccessibility == Accessibility.Public && Naming.IsScriptName(m.Name)
+                        && !m.Name.StartsWith('_') && !m.IsImplicitlyDeclared);
+
+    private ScriptMethod Describe(INamedTypeSymbol type, ISymbol form, FormOrigin origin, string? member, string? reason)
+    {
+        if (form is IPropertySymbol property)
+            return new ScriptMethod(type.Name, property.Name, Array.Empty<BindingParameter>(),
+                TypeMapper.Map(property.Type, out _) ?? new BindingType(VariantKind.Variant, "<" + property.Type.ToDisplayString() + ">"), origin, member, reason)
+            { Location = Where(property), IsProperty = true, Writable = property.SetMethod is { DeclaredAccessibility: Accessibility.Public } };
+        var method = (IMethodSymbol)form;
+        var parameters = method.Parameters.Select(p => new BindingParameter(p.Name.TrimStart('@'),
+            TypeMapper.Map(p.Type, out _) ?? new BindingType(VariantKind.Variant, "<" + p.Type.ToDisplayString() + ">"), TypeMapper.CSharpName(p.Type))).ToList();
+        var returns = TypeMapper.Map(method.ReturnType, out _) ?? new BindingType(VariantKind.Variant, "<" + method.ReturnType.ToDisplayString() + ">");
+        return new ScriptMethod(type.Name, method.Name, parameters, returns, origin, member, reason) { Location = Where(method) };
+    }
+
+    // How close a hand-written form is to the one the generator writes: same script signature, and a body that only
+    // forwards to the member (optionally wrapped in the conversion of its return).
+    private Reproduction Compare(ISymbol hand, ScriptMethod generated, ISymbol[] group)
+    {
+        if (hand is IPropertySymbol script)
+        {
+            // A script property for a C# property: the same type and a getter that only returns it.
+            var p = Describe(hand.ContainingType, hand, FormOrigin.HandWritten, null, null);
+            if (!Equals(p.Returns, generated.Returns)) return Reproduction.Signature;
+            return script.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is PropertyDeclarationSyntax { ExpressionBody.Expression: var e }
+                   && SymbolEqualityComparer.Default.Equals(_source.Compilation.GetSemanticModel(e.SyntaxTree).GetSymbolInfo(e).Symbol, group[0])
+                ? Reproduction.Exact : Reproduction.Custom;
+        }
+        var mapped = Describe(hand.ContainingType, hand, FormOrigin.HandWritten, null, null);
+        var pairs = mapped.Parameters.Zip(generated.Parameters).Select(p => (p.First.Type, p.Second.Type)).Append((mapped.Returns, generated.Returns)).ToList();
+        if (mapped.Parameters.Count != generated.Parameters.Count || pairs.Any(p => !Equals(p.Item1, p.Item2) && !EnumAsInt(p.Item1, p.Item2)))
+            return Reproduction.Signature;
+        if (!Forwards((IMethodSymbol)hand, group[0])) return Reproduction.Custom;
+        if (pairs.Any(p => EnumAsInt(p.Item1, p.Item2))) return Reproduction.EnumAsInt;
+        if (!AttributesOf(hand, copiedOnly: false).SequenceEqual(generated.Attributes)) return Reproduction.Attributes;
+        return mapped.Parameters.Zip(generated.Parameters).All(p => p.First.Name == p.Second.Name) ? Reproduction.Exact : Reproduction.ParameterNames;
+    }
+
+    // An int in the hand-written form where the member has an enum: scripts see an int either way.
+    private static bool EnumAsInt(BindingType hand, BindingType generated) => hand.Kind == VariantKind.Int && generated.Kind == VariantKind.Enum;
+
+    private bool Forwards(IMethodSymbol hand, ISymbol member)
+    {
+        if (hand.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is not MethodDeclarationSyntax syntax) return false;
+        var expression = syntax.ExpressionBody?.Expression
+                         ?? (syntax.Body?.Statements is [ReturnStatementSyntax r] ? r.Expression
+                             : syntax.Body?.Statements is [ExpressionStatementSyntax e] ? e.Expression : null);
+        if (expression == null) return false;
+        var model = _source.Compilation.GetSemanticModel(syntax.SyntaxTree);
+
+        // An enum returned as an int: (int)x.
+        if (expression is CastExpressionSyntax { Type: PredefinedTypeSyntax { Keyword.Text: "int" } } cast) expression = cast.Expression;
+        // The conversion of a list return: new(...) / new Array<T>(...) / [.. x].
+        if (expression is BaseObjectCreationExpressionSyntax { ArgumentList.Arguments: [var only] }) expression = only.Expression;
+        else if (expression is CollectionExpressionSyntax { Elements: [SpreadElementSyntax spread] }) expression = spread.Expression;
+
+        var parameters = hand.Parameters;
+        switch (expression)
+        {
+            case AssignmentExpressionSyntax { Left: var left, Right: IdentifierNameSyntax right }
+                when parameters.Length == 1 && SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(left).Symbol, member)
+                     && SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(right).Symbol, parameters[0]):
+                return true;
+            case InvocationExpressionSyntax invocation
+                when SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(invocation).Symbol?.OriginalDefinition, member)
+                     && invocation.ArgumentList.Arguments.Count == parameters.Length
+                     && invocation.ArgumentList.Arguments.Select((a, i) => (a, i))
+                         .All(x => x.a.NameColon == null && x.a.RefKindKeyword.IsKind(SyntaxKind.None)
+                                   && SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(x.a.Expression).Symbol, parameters[x.i])):
+                return true;
+            case IdentifierNameSyntax or MemberAccessExpressionSyntax
+                when parameters.Length == 0 && member is IPropertySymbol
+                     && SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(expression).Symbol, member):
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    // ------------------------------------------------------------------
+    //  What Godot exposes (any language)
+    // ------------------------------------------------------------------
+
+    private void CheckSignatures(List<TypeEntry> entries, List<INamedTypeSymbol> types)
+    {
+        foreach (var type in types)
+        {
+            foreach (var group in ScriptMethods(type).GroupBy(m => m.Name))
+            {
+                var list = group.ToList();
+                if (list.Count > 1)
+                    Error("SB030", $"{type.Name}.{group.Key} is overloaded: Godot binds one method per name, so scripts see only one of them.", Where(list[1]));
+                foreach (var m in list)
+                {
+                    if (m.IsStatic) Error("SB031", $"{type.Name}.{m.Name} is static: scripts call instance methods (put it on the host).", Where(m));
+                    if (m.IsGenericMethod) Error("SB032", $"{type.Name}.{m.Name} is generic: Godot does not bind it.", Where(m));
+                    foreach (var p in m.Parameters)
+                    {
+                        if (p.RefKind != RefKind.None) Error("SB033", $"{type.Name}.{m.Name}: parameter {p.Name} is {p.RefKind.ToString().ToLowerInvariant()}: Godot does not bind it.", Where(m));
+                        if (p.HasExplicitDefaultValue) Error("SB034", $"{type.Name}.{m.Name}: parameter {p.Name} has a default value: script methods keep every argument explicit.", Where(m));
+                        if (TypeMapper.Map(p.Type, out var why) == null)
+                            Error("SB035", $"{type.Name}.{m.Name} is not exposed to scripts: parameter {p.Name}: {why}.", Where(m));
+                    }
+                    if (TypeMapper.Map(m.ReturnType, out var whyReturn) == null)
+                        Error("SB035", $"{type.Name}.{m.Name} is not exposed to scripts: its return: {whyReturn}.", Where(m));
+                }
+            }
+            foreach (var p in type.GetMembers().Where(m => m is IFieldSymbol && m.DeclaredAccessibility == Accessibility.Public && Naming.IsScriptName(m.Name)))
+                Error("SB036", $"{type.Name}.{p.Name} is a public snake_case field: script bindings are methods or properties.", Where(p));
+            foreach (var p in type.GetMembers().OfType<IPropertySymbol>().Where(m => m.DeclaredAccessibility == Accessibility.Public && Naming.IsScriptName(m.Name)))
+                if (TypeMapper.Map(p.Type, out var why) == null)
+                    Error("SB035", $"{type.Name}.{p.Name} is not exposed to scripts: {why}.", Where(p));
+        }
+
+        // Two generated forms of one name on a type (two members whose rules give the same name).
+        foreach (var t in entries)
+            foreach (var g in t.Methods.Where(m => m.Origin == FormOrigin.Generated).GroupBy(m => m.Name).Where(g => g.Count() > 1))
+                Error("SB037", $"{t.Name}.{g.Key} would be generated for {string.Join(" and ", g.Select(m => m.Member))}: give one [ScriptBind(name)].");
+    }
+
+    // The Godot classes a type derives from, nearest first (for a target's own name checks).
+    private static IReadOnlyList<string> BaseChain(INamedTypeSymbol type)
+    {
+        var chain = new List<string>();
+        for (var t = type.BaseType; t != null && t.SpecialType != SpecialType.System_Object; t = t.BaseType) chain.Add(t.ToDisplayString());
+        return chain;
+    }
+
+    /// <summary>The script names Godot's own classes in a type's base chain already use (snake_case of their public members).</summary>
+    public IReadOnlyDictionary<string, string> InheritedGodotNames(string typeName)
+    {
+        var type = AllTypes().FirstOrDefault(t => t.Name == typeName);
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (var t = type?.BaseType; t != null; t = t.BaseType)
+        {
+            if (!TypeMapper.IsGodot(t)) continue;
+            foreach (var m in t.GetMembers().Where(m => m.DeclaredAccessibility == Accessibility.Public && !m.IsStatic))
+            {
+                if (m is IMethodSymbol { MethodKind: MethodKind.Ordinary } method && !method.Name.StartsWith('_')) names.TryAdd(Naming.Snake(m.Name), t.Name);
+                else if (m is IPropertySymbol property)
+                {
+                    names.TryAdd(Naming.Getter(property.Name), t.Name);
+                    names.TryAdd("get_" + Naming.Snake(property.Name), t.Name);
+                    if (property.SetMethod != null) names.TryAdd(Naming.Setter(property.Name), t.Name);
+                }
+            }
+        }
+        return names;
+    }
+
+    // ------------------------------------------------------------------
+    //  Enums
+    // ------------------------------------------------------------------
+
+    private IReadOnlyList<EnumEntry> Enums()
+    {
+        var list = new List<EnumEntry>();
+        foreach (var a in AssemblyAttributes(_enum))
+        {
+            if (a.ConstructorArguments is not [{ Value: INamedTypeSymbol { TypeKind: TypeKind.Enum } type }, { Value: string name }])
+            {
+                Error("SB040", "[ScriptEnum] needs an enum type and its script name.", Where(a));
+                continue;
+            }
+            bool flags = type.GetAttributes().Any(x => x.AttributeClass?.ToDisplayString() == "System.FlagsAttribute");
+            // In the order .NET lists an enum's names (Enum.GetNames): by value as unsigned, declaration order for ties.
+            var members = type.GetMembers().OfType<IFieldSymbol>().Where(f => f.HasConstantValue)
+                .Select((f, i) => (f.Name, Value: Convert.ToInt64(f.ConstantValue, System.Globalization.CultureInfo.InvariantCulture), i))
+                .OrderBy(x => unchecked((ulong)x.Value)).ThenBy(x => x.i)
+                .Select(x => (x.Name, x.Value)).ToList();
+            if (list.Any(e => e.ScriptName == name)) Error("SB041", $"Two enums are published as {name}.", Where(a));
+            list.Add(new EnumEntry(name, type.Name, flags, members));
+        }
+        return list;
+    }
+
+    // ------------------------------------------------------------------
+    //  Helpers
+    // ------------------------------------------------------------------
+
+    private IEnumerable<AttributeData> AssemblyAttributes(INamedTypeSymbol? attribute)
+        => attribute == null ? Enumerable.Empty<AttributeData>() : _source.Compilation.Assembly.GetAttributes().Where(a => Is(a, attribute));
+
+    private static bool Is(AttributeData a, INamedTypeSymbol? attribute) => attribute != null && SymbolEqualityComparer.Default.Equals(a.AttributeClass, attribute);
+
+    private IEnumerable<INamedTypeSymbol> AllTypes()
+    {
+        var stack = new Stack<INamespaceOrTypeSymbol>();
+        stack.Push(_source.Compilation.Assembly.GlobalNamespace);
+        while (stack.Count > 0)
+            foreach (var member in stack.Pop().GetMembers())
+            {
+                if (member is INamedTypeSymbol t) { yield return t; stack.Push(t); }
+                else if (member is INamespaceSymbol n) stack.Push(n);
+            }
+    }
+
+    private static bool IsExported(ISymbol member) => member.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() is "Godot.ExportAttribute");
+
+    // A C# event Godot raises as a signal: [Signal] declares its delegate as <Name>EventHandler.
+    private static bool IsSignal(INamedTypeSymbol type, IEventSymbol e)
+        => type.GetTypeMembers(e.Name + "EventHandler").Any(d => d.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "Godot.SignalAttribute"));
+
+    private string Where(ISymbol symbol) => Where(symbol.Locations.FirstOrDefault(l => l.IsInSource));
+
+    private string Where(AttributeData a) => Where(a.ApplicationSyntaxReference?.GetSyntax().GetLocation());
+
+    private string Where(Location? location)
+    {
+        if (location == null || !location.IsInSource) return "";
+        var span = location.GetLineSpan();
+        return $"{span.Path}:{span.StartLinePosition.Line + 1}";
+    }
+
+    private void Error(string code, string message, string? location = null) => _diagnostics.Add(new Diagnostic(Severity.Error, code, message, location));
+
+    private sealed class KeyComparer : IEqualityComparer<(INamedTypeSymbol, string)>
+    {
+        public bool Equals((INamedTypeSymbol, string) x, (INamedTypeSymbol, string) y)
+            => SymbolEqualityComparer.Default.Equals(x.Item1, y.Item1) && x.Item2 == y.Item2;
+
+        public int GetHashCode((INamedTypeSymbol, string) obj) => HashCode.Combine(SymbolEqualityComparer.Default.GetHashCode(obj.Item1), obj.Item2);
+    }
+}
