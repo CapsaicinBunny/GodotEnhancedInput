@@ -829,7 +829,7 @@ internal partial class InputPlayer : Node, ISourceReader
     /// </summary>
     public void SetVirtualControl(string name, Vector4 value)
     {
-        if (LiveInputBlocked) return;
+        if (LiveInputBlocked || Refused(value, "SetVirtualControl")) return;
         name ??= string.Empty;
         if (_virtualHolds.Count != 0 && _virtualHolds.TryGetValue(name, out var hold))
         {
@@ -867,7 +867,7 @@ internal partial class InputPlayer : Node, ISourceReader
     {
         name ??= string.Empty;
         var handle = new VirtualControlHandle(this, name, value);
-        if (LiveInputBlocked)
+        if (LiveInputBlocked || FiniteInput.Refuses(value, "HoldVirtualControl"))
         {
             handle.Ended = true;
             return handle;
@@ -883,6 +883,7 @@ internal partial class InputPlayer : Node, ISourceReader
     internal bool UpdateVirtualHold(VirtualControlHandle handle, Vector4 value)
     {
         if (handle.Ended || LiveInputBlocked || !_virtualHolds.TryGetValue(handle.ControlKey, out var hold)) return false;
+        if (FiniteInput.Refuses(value, "VirtualControlHandle.SetValue")) return false;
         handle.HeldValue = value;
         WriteVirtual(handle.ControlKey, hold.Combined());
         return true;
@@ -960,7 +961,7 @@ internal partial class InputPlayer : Node, ISourceReader
     /// <summary>Adds to a named virtual control for the next tick only, on top of its held value (drags, flicks).</summary>
     public void AddToVirtualControl(string name, Vector4 delta)
     {
-        if (LiveInputBlocked) return;
+        if (LiveInputBlocked || Refused(delta, "AddToVirtualControl")) return;
         if (IsRecording) Record(new RecordedInput { Kind = RecordedInputKind.VirtualDelta, Name = name ?? string.Empty, Value = delta });
         Raw.AddVirtualDelta(name, delta);
     }

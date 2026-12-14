@@ -280,7 +280,8 @@ public sealed partial class InputUser
 
     /// <summary>
     /// Feeds a whole value to an action for one tick, as from one more binding with no modifiers or triggers (the
-    /// action's own still apply). Injected from a callback, it applies from the next tick.
+    /// action's own still apply). Injected from a callback, it applies from the next tick. Values given from code must be
+    /// finite numbers: a NaN or an infinity is refused with an error, and nothing is injected.
     /// </summary>
     public void Inject(EnhancedInputAction action, ActionValue value) => Injecting(action).InjectInput(action, value);
 
@@ -338,6 +339,7 @@ public sealed partial class InputUser
     /// Each handle is its own contributor: several systems can feed one action, and one ending leaves the others' input
     /// alone. While a replay plays, the handle comes back inactive (live input is ignored).
     /// </summary>
+    /// <remarks>A value with a number that is NaN or an infinity is refused with an error: the handle comes back inactive.</remarks>
     public InjectionHandle BeginInjection(EnhancedInputAction action, ActionValue value) => Injecting(action).BeginInjection(action, value);
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, ActionValue)"/>
@@ -370,6 +372,7 @@ public sealed partial class InputUser
     }
 
     /// <summary>Sets a named virtual control (an on-screen stick, a test), held until changed or canceled.</summary>
+    /// <remarks>A number that is NaN or an infinity is refused with an error: the control is left as it was.</remarks>
     public void SetVirtualControl(string name, Vector4 value) => Changing().SetVirtualControl(name, value);
 
     /// <inheritdoc cref="SetVirtualControl(string, Vector4)"/>
@@ -385,6 +388,7 @@ public sealed partial class InputUser
     public void SetVirtualControl(string name, Quaternion value) => Changing().SetVirtualControl(name, value);
 
     /// <summary>Adds to a virtual control for the current tick only, alongside its held value (a drag's delta).</summary>
+    /// <remarks>A number that is NaN or an infinity is refused with an error: the control is left as it was.</remarks>
     public void AddToVirtualControl(string name, Vector4 delta) => Changing().AddToVirtualControl(name, delta);
 
     /// <inheritdoc cref="AddToVirtualControl(string, Vector4)"/>
@@ -405,6 +409,7 @@ public sealed partial class InputUser
     /// gives the strongest value, and one letting go does not release the others. While a replay plays, the handle comes
     /// back inactive (live input is ignored).
     /// </summary>
+    /// <remarks>A value with a number that is NaN or an infinity is refused with an error: the handle comes back inactive.</remarks>
     public VirtualControlHandle HoldVirtualControl(string name, Vector4 value) => Changing().HoldVirtualControl(name, value);
 
     /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>

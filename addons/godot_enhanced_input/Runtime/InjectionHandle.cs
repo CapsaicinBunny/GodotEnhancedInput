@@ -60,6 +60,7 @@ public sealed partial class InjectionHandle : RefCounted
     private bool Injects => !Ended && (_owner == null || _owner.IsOpen) && IsInstanceValid(_runtime);
 
     /// <summary>Changes the value given from the next tick on. False (and nothing changes) when the handle is not active.</summary>
+    /// <remarks>A value with a number that is NaN or an infinity is refused with an error: false, and nothing changes.</remarks>
     public bool Update(ActionValue value) => Live.Injects && _runtime.UpdateInjection(this, value);
 
     /// <summary>
@@ -181,4 +182,36 @@ public sealed partial class InjectionHandle : RefCounted
 
     public override string ToString()
         => $"injection into {_action?.Id ?? "(no action)"}{(!IsInstanceValid(this) ? " (disposed handle)" : Injects ? "" : " (ended)")}";
+}
+
+/// <summary>
+/// Values given from code (injections, virtual controls) must be finite numbers: NaN or an infinity is an error there,
+/// refused before it reaches an action or a recording, as other refused calls are: an error is reported and nothing
+/// changes (no exception). Device samples are not refused (a device cannot be told no): a broken sample reads as no input.
+/// </summary>
+internal static class FiniteInput
+{
+    public static bool IsFinite(Vector4 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z) && float.IsFinite(v.W);
+
+    /// <summary>Every number of the value (its four lanes) is finite. A custom payload is not looked into.</summary>
+    public static bool IsFinite(in ActionValue value)
+        => IsFinite(value.Raw) && IsFinite(value.Lane1) && IsFinite(value.Lane2) && IsFinite(value.Lane3);
+
+    public const string Problem = "is not a finite number (NaN or an infinity): values given from code must be finite";
+
+    /// <summary>True, with an error naming <paramref name="method"/>, when a number of the value is NaN or an infinity.</summary>
+    public static bool Refuses(Vector4 value, string method)
+    {
+        if (IsFinite(value)) return false;
+        GD.PushError($"[GodotEnhancedInput] {method}: {value} {Problem}; nothing changes.");
+        return true;
+    }
+
+    /// <inheritdoc cref="Refuses(Vector4, string)"/>
+    public static bool Refuses(in ActionValue value, string method)
+    {
+        if (IsFinite(value)) return false;
+        GD.PushError($"[GodotEnhancedInput] {method}: the {value.Kind} value {Problem}; nothing changes.");
+        return true;
+    }
 }

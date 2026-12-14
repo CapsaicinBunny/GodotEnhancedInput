@@ -27,7 +27,7 @@ internal partial class InputPlayer
     /// </summary>
     public void InjectInput(EnhancedInputAction action, ActionValue value)
     {
-        if (action == null || LiveInputBlocked) return;
+        if (action == null || LiveInputBlocked || Refused(value, "Inject")) return;
         if (IsRecording) Record(RecordedInput.Injection(RecordedInputKind.Inject, action.Id, value));
         if (_ticking) GetInjection(action).AddPending(value);
         else GetInjection(action).AddPeak(value);
@@ -67,13 +67,25 @@ internal partial class InputPlayer
     /// <summary>Feeds a whole value (see <see cref="InjectInput(EnhancedInputAction, ActionValue)"/>) on every tick until <see cref="StopInjecting"/>.</summary>
     public void StartInjecting(EnhancedInputAction action, ActionValue value)
     {
-        if (action == null || LiveInputBlocked) return;
+        if (action == null || LiveInputBlocked || Refused(value, "StartInjecting")) return;
         bool shared = _injections.TryGetValue(action, out var before) && before.HasHandles;
         StartInjectingCore(action, value);
         if (!IsRecording) return;
         if (!shared) Record(RecordedInput.Injection(RecordedInputKind.InjectStart, action.Id, value));
         else RecordShared(action, value);
     }
+
+    // A value given from code that is not finite is refused (FiniteInput): an error at a live call; a replay of a
+    // recording made in code that holds one skips it, with a warning. Nothing changes either way.
+    private bool Refused(in ActionValue value, string method)
+    {
+        if (FiniteInput.IsFinite(value)) return false;
+        if (!_replayFeeding) return FiniteInput.Refuses(value, method);
+        GD.PushWarning($"[GodotEnhancedInput] A replayed {value.Kind} value {FiniteInput.Problem}; it is skipped.");
+        return true;
+    }
+
+    private bool Refused(Vector4 value, string method) => Refused(new ActionValue(ActionValueKind.Axis4D, value), method);
 
     private void StartInjectingCore(EnhancedInputAction action, ActionValue value)
     {
@@ -136,7 +148,7 @@ internal partial class InputPlayer
     internal InjectionHandle BeginInjection(EnhancedInputAction action, ActionValue value)
     {
         var handle = new InjectionHandle(this, action, value);
-        if (LiveInputBlocked)
+        if (LiveInputBlocked || FiniteInput.Refuses(value, "BeginInjection"))
         {
             handle.Ended = true;
             return handle;
@@ -152,7 +164,7 @@ internal partial class InputPlayer
     /// <summary>A handle's new value; false (and nothing changes) when it no longer injects.</summary>
     internal bool UpdateInjection(InjectionHandle handle, ActionValue value)
     {
-        if (handle.Ended || LiveInputBlocked) return false;
+        if (handle.Ended || LiveInputBlocked || FiniteInput.Refuses(value, "InjectionHandle.Update")) return false;
         handle.HeldValue = value;
         handle.Sequence = ++_injectionSequence;
         AddHandlePress(GetInjection(handle.InjectedAction), value);

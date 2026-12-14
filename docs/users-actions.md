@@ -120,6 +120,12 @@ when you need to control which publication observes an event. In C#, build struc
 `inject` and `begin_injection` take a pose, 2D pose, ray, touch contact or pen sample as a Dictionary with the keys its
 getter returns (`get_pose`, `get_ray`…), so a value read can be injected back as it is.
 
+Values given from code must be finite numbers. A NaN or an infinity given to `Inject`, `BeginInjection`, a handle's
+`Update` or `SetValue`, `SetVirtualControl`, `AddToVirtualControl` or `HoldVirtualControl` is refused with an error
+and nothing changes: no exception in C# (a handle comes back inactive, `Update` and `SetValue` return `false`), and in
+GDScript an error with `false` or `null`. A device reading that is not finite (a
+broken axis, a backend's sample) cannot be refused: the binding reads it as no input (zero).
+
 ### Continuous injection
 
 Continuous injection is owned: each caller holds the handle it began, so when more than one system feeds an action (an
