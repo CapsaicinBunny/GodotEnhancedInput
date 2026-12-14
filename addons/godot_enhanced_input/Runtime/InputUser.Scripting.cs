@@ -30,18 +30,14 @@ public sealed partial class InputUser : IScriptActionReader, IScriptCalls
         }
     }
 
-    /// <summary>
-    /// GDScript: gives the user an event at the direct intake stage (<see cref="Feed"/>). True when it was given (unlike
-    /// C#, not whether a rebinding capture took it); false, with an error, on a closed user or without an event.
-    /// </summary>
-    public bool feed(InputEvent @event) => FeedAt(@event, (int)IntakeStage.Direct, "feed");
+    // feed / feed_at_stage: gives the user an event at the direct intake stage, or at a stage given as an int (0 direct,
+    // 1 early, 2 unhandled). True when it was given (unlike C#, not whether a rebinding capture took it); false, with an
+    // error, on a closed user, without an event or for an unknown stage. Pending the owner: a recorded discrepancy.
+    [IgnoreMember]
+    private bool ScriptFeed(InputEvent @event, string method) => FeedAt(@event, (int)IntakeStage.Direct, method);
 
-    /// <summary>
-    /// GDScript: gives the user an event at an intake stage (<see cref="Feed"/> with its <c>stage</c>): an
-    /// <see cref="IntakeStage"/> as an int (0 direct, 1 early, 2 unhandled). As <see cref="feed"/>, false with an error
-    /// for no event, an unknown stage or a closed user.
-    /// </summary>
-    public bool feed_at_stage(InputEvent @event, int stage) => FeedAt(@event, stage, "feed_at_stage");
+    [IgnoreMember]
+    private bool ScriptFeedAtStage(InputEvent @event, int stage, string method) => FeedAt(@event, stage, method);
 
     [IgnoreMember]
     private bool FeedAt(InputEvent @event, int stage, string method)
@@ -78,11 +74,13 @@ public sealed partial class InputUser : IScriptActionReader, IScriptCalls
         return true;
     }
 
-    /// <summary>GDScript: the process loop's view (<see cref="Process"/>); null for a user made by <c>InputUser.new()</c>.</summary>
-    public InputFrame process => Live?.Frame(InputLoop.Process);
+    // process / physics: the user's frames of a loop (null for a user with no runtime; C# throws: a recorded
+    // discrepancy, pending the owner).
+    [IgnoreMember]
+    private InputFrame ScriptProcess(string method) => Live?.Frame(InputLoop.Process);
 
-    /// <summary>GDScript: the physics loop's view (<see cref="Physics"/>); null for a user made by <c>InputUser.new()</c>.</summary>
-    public InputFrame physics => Live?.Frame(InputLoop.Physics);
+    [IgnoreMember]
+    private InputFrame ScriptPhysics(string method) => Live?.Frame(InputLoop.Physics);
 
     // ------------------------------------------------------------------
     //  Changes: on a closed user, an error and a neutral result

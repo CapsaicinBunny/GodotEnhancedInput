@@ -9,6 +9,9 @@ namespace GodotEnhancedInput;
 
 partial class InputJoinAdapter
 {
+    /// <inheritdoc cref="Host"/>
+    public EnhancedInput get_host() => ScriptGetHost("get_host");
+
     /// <inheritdoc cref="Users"/>
     public Godot.Collections.Array<InputUser> get_users() => new Godot.Collections.Array<InputUser>(Users);
 

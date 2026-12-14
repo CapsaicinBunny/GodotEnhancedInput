@@ -16,6 +16,13 @@ partial class InputRoute
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_devices", e)) { return new(); }
     }
 
+    /// <inheritdoc cref="Filter"/>
+    public string get_filter()
+    {
+        try { return InputRoute.FilterName(Filter); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_filter", e)) { return string.Empty; }
+    }
+
     /// <inheritdoc cref="PointerRegion"/>
     public Control get_pointer_region()
     {
@@ -44,6 +51,13 @@ partial class InputRoute
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_shared", e)) { return default; }
     }
 
+    /// <inheritdoc cref="PollsInputMap"/>
+    public bool polls_input_map()
+    {
+        try { return PollsInputMap; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("polls_input_map", e)) { return default; }
+    }
+
     /// <inheritdoc cref="Replace"/>
     public InputRoute replace(InputDeviceInfo from, InputDeviceInfo to)
     {
@@ -58,6 +72,20 @@ partial class InputRoute
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("shared", e)) { return default; }
     }
 
+    /// <inheritdoc cref="WithDevices(InputDeviceInfo[])"/>
+    public InputRoute with_devices(Godot.Collections.Array devices)
+    {
+        try { return ScriptWithDevices(devices, "with_devices"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("with_devices", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="WithDevices(DeviceFilter)"/>
+    public InputRoute with_filter(string filter)
+    {
+        try { return ScriptWithFilter(filter, "with_filter"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("with_filter", e)) { return default; }
+    }
+
     /// <inheritdoc cref="WithInputMap"/>
     public InputRoute with_input_map()
     {
@@ -70,5 +98,12 @@ partial class InputRoute
     {
         try { return WithPointerRegion(region); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("with_pointer_region", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="WithoutDevices"/>
+    public InputRoute without_devices(Godot.Collections.Array devices)
+    {
+        try { return ScriptWithoutDevices(devices, "without_devices"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("without_devices", e)) { return default; }
     }
 }

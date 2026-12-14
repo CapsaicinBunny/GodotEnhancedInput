@@ -15,6 +15,9 @@ partial class TouchControl
     /// <inheritdoc cref="GetSafeArea"/>
     public Rect2 get_safe_area() => GetSafeArea();
 
+    /// <inheritdoc cref="SafeAreaOverride"/>
+    public Variant get_safe_area_override() => ScriptGetSafeAreaOverride("get_safe_area_override");
+
     /// <inheritdoc cref="TargetUser"/>
     public InputUser get_target_user() => TargetUser;
 
@@ -24,8 +27,17 @@ partial class TouchControl
     /// <inheritdoc cref="HandlePointerEvent"/>
     public bool handle_pointer_event(InputEvent @event) => HandlePointerEvent(@event);
 
+    /// <inheritdoc cref="Editing"/>
+    public bool is_editing() => Editing;
+
     /// <inheritdoc cref="ReleaseAll"/>
     public void release_all() => ReleaseAll();
+
+    /// <inheritdoc cref="Editing"/>
+    public void set_editing(bool editing) => Editing = editing;
+
+    /// <inheritdoc cref="SafeAreaOverride"/>
+    public bool set_safe_area_override(Variant area) => ScriptSetSafeAreaOverride(area, "set_safe_area_override");
 
     /// <inheritdoc cref="User"/>
     public void set_user(InputUser user) => User = user;

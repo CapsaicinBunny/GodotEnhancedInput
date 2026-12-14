@@ -600,7 +600,7 @@
           "name": "is_looping",
           "parameters": [],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "IsLooping"
         },
         {
@@ -641,7 +641,7 @@
           "name": "cancel",
           "parameters": [],
           "returns": "void",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Cancel"
         },
         {
@@ -653,7 +653,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Cancel"
         },
         {
@@ -674,7 +674,7 @@
           "name": "get_value",
           "parameters": [],
           "returns": "Dictionary",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Value"
         },
         {
@@ -700,7 +700,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Update"
         }
       ],
@@ -1428,7 +1428,7 @@
           "name": "get_actions",
           "parameters": [],
           "returns": "Array",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Actions"
         },
         {
@@ -1465,11 +1465,12 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "Dictionary",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "GetState"
         },
         {
@@ -1512,7 +1513,7 @@
           "name": "get_host",
           "parameters": [],
           "returns": "EnhancedInput",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Host"
         },
         {
@@ -1617,7 +1618,7 @@
           "name": "get_filter",
           "parameters": [],
           "returns": "String",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Filter"
         },
         {
@@ -1652,7 +1653,7 @@
           "name": "polls_input_map",
           "parameters": [],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "PollsInputMap"
         },
         {
@@ -1687,7 +1688,7 @@
             }
           ],
           "returns": "InputRoute",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "WithDevices"
         },
         {
@@ -1699,8 +1700,8 @@
             }
           ],
           "returns": "InputRoute",
-          "binding": "manual",
-          "member": "Filter"
+          "binding": "generated",
+          "member": "WithDevices"
         },
         {
           "name": "with_input_map",
@@ -1730,7 +1731,7 @@
             }
           ],
           "returns": "InputRoute",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "WithoutDevices"
         }
       ],
@@ -1752,7 +1753,7 @@
           "name": "get_filter",
           "parameters": [],
           "returns": "String",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Filter"
         },
         {
@@ -1766,8 +1767,8 @@
           "name": "get_message",
           "parameters": [],
           "returns": "String",
-          "binding": "script-only",
-          "reason": "the conflict as text (ToString in C#)"
+          "binding": "generated",
+          "reason": "GDScript: a sentence saying what conflicts with what (ToString in C#)."
         },
         {
           "name": "get_reason",
@@ -2382,7 +2383,7 @@
             }
           ],
           "returns": "EnhancedInputMappingContext",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "CreateContext"
         },
         {
@@ -2612,7 +2613,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Feed"
         },
         {
@@ -2628,7 +2629,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Feed"
         },
         {
@@ -3330,7 +3331,7 @@
           "kind": "read-only property",
           "parameters": [],
           "returns": "InputFrame",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Physics"
         },
         {
@@ -3338,7 +3339,7 @@
           "kind": "read-only property",
           "parameters": [],
           "returns": "InputFrame",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Process"
         },
         {
@@ -5714,7 +5715,7 @@
           "name": "is_applied",
           "parameters": [],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Result"
         },
         {
@@ -6002,7 +6003,7 @@
           "name": "get_safe_area_override",
           "parameters": [],
           "returns": "Variant",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "SafeAreaOverride"
         },
         {
@@ -6035,7 +6036,7 @@
           "name": "is_editing",
           "parameters": [],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Editing"
         },
         {
@@ -6054,7 +6055,7 @@
             }
           ],
           "returns": "void",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Editing"
         },
         {
@@ -6066,7 +6067,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "SafeAreaOverride"
         },
         {
@@ -6120,7 +6121,7 @@
           "name": "cancel",
           "parameters": [],
           "returns": "void",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Cancel"
         },
         {
@@ -6132,7 +6133,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Cancel"
         },
         {
@@ -6179,7 +6180,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "SetValue"
         }
       ],

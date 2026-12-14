@@ -47,9 +47,9 @@ partial class InputTester
     }
 
     /// <inheritdoc cref="Captures"/>
-    public Godot.Collections.Array<InputFrameSnapshot> get_captures()
+    public Godot.Collections.Array<GodotEnhancedInput.InputFrameSnapshot> get_captures()
     {
-        try { return new Godot.Collections.Array<InputFrameSnapshot>(Captures); }
+        try { return ScriptGetCaptures("get_captures"); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_captures", e)) { return new(); }
     }
 

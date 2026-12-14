@@ -32,6 +32,7 @@ public partial class InputJoinAdapter : Node
     [Signal] public delegate void UserJoinedEventHandler(InputUser user, InputDeviceInfo device);
 
     /// <summary>The host to listen to (null: <see cref="EnhancedInput.Instance"/>, as the node enters the tree).</summary>
+    [ScriptBind("get_host", Via = nameof(ScriptGetHost))]
     public EnhancedInput Host { get; set; }
 
     /// <summary>The users the adapter created that are still open, in joining order.</summary>
@@ -90,6 +91,8 @@ public partial class InputJoinAdapter : Node
         EmitSignal(SignalName.UserJoined, user, device);
     }
 
-    /// <summary>GDScript: the host it listens to, or null.</summary>
-    public EnhancedInput get_host() => _connected ?? Host;
+    // get_host: the host it listens to (the one it connected to, else Host), or null. A recorded discrepancy: C#'s Host
+    // reads only what was assigned.
+    [IgnoreMember]
+    private EnhancedInput ScriptGetHost(string method) => _connected ?? Host;
 }

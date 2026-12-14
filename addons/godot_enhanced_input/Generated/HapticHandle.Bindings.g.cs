@@ -21,6 +21,9 @@ partial class HapticHandle
     /// <inheritdoc cref="Time"/>
     public double get_time() => Time;
 
+    /// <inheritdoc cref="IsLooping"/>
+    public bool is_looping() => IsLooping;
+
     /// <inheritdoc cref="IsPlaying"/>
     public bool is_playing() => IsPlaying;
 

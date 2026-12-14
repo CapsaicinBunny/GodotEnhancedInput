@@ -62,11 +62,9 @@ public sealed partial class InputRouteConflict : RefCounted
         _ => $"{What} of {Holder} selects the same devices",
     };
 
-    /// <summary>GDScript: the holder's filter name for an overlap ("any_joypad"…), or "".</summary>
-    public string get_filter() => InputRoute.FilterName(Filter);
-
-    /// <summary>GDScript: a sentence saying what conflicts with what.</summary>
-    public string get_message() => ToString();
+    [IgnoreMember]
+    [ScriptEntry("get_message", "GDScript: a sentence saying what conflicts with what (ToString in C#).")]
+    private string ScriptGetMessage(string method) => ToString();
 }
 
 /// <summary>

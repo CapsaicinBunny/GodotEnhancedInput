@@ -18,12 +18,6 @@ using GodotEnhancedInput;
     typeof(InputUserSettings), typeof(RebindCapture), typeof(RuleScope))]
 
 // Members whose script methods are written by hand, under other names than the rules give or doing more than forwarding.
-[assembly: ScriptManual(typeof(HapticHandle), nameof(HapticHandle.IsLooping), "is_looping")]
-[assembly: ScriptManual(typeof(InputRoute), nameof(InputRoute.PollsInputMap), "polls_input_map")]
-[assembly: ScriptManual(typeof(TouchControl), nameof(TouchControl.Editing), "is_editing", "set_editing")]
-[assembly: ScriptManual(typeof(InputRoute), nameof(InputRoute.Filter), "get_filter", "with_filter")]   // the filter by name
-[assembly: ScriptManual(typeof(InputRouteConflict), nameof(InputRouteConflict.Filter), "get_filter")]
-[assembly: ScriptManual(typeof(RebindCapture), nameof(RebindCapture.Result), "is_applied")]   // RebindResult is a C# struct: scripts read whether it applied
 
 // The user's features: scripts read them as properties (user.layouts), D14.
 [assembly: ScriptBind(typeof(InputUser), nameof(InputUser.Layouts), "layouts", Property = true)]
@@ -41,8 +35,8 @@ using GodotEnhancedInput;
 
 // Pending the owner (discrepancy): C# Process and Physics throw a NullReferenceException for a user with no runtime
 // (InputUser.new()); the script properties answer null.
-[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.Process), "process")]
-[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.Physics), "physics")]
+[assembly: ScriptBind(typeof(InputUser), nameof(InputUser.Process), "process", Property = true, Via = "ScriptProcess")]
+[assembly: ScriptBind(typeof(InputUser), nameof(InputUser.Physics), "physics", Property = true, Via = "ScriptPhysics")]
 
 // Typed reads (D6): one list for every reader of actions (InputUser, InputFrame). A reader's generic Read<T> carries
 // [ScriptReads]; each entry is a script getter: the action read as the type (InputSample through its converter), or a
@@ -66,16 +60,12 @@ using GodotEnhancedInput;
 [assembly: ScriptRead("get_sample", typeof(InputSample))]
 
 // Optional C# arguments: scripts have no default values, so the full form is a second method.
-[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.Feed), "feed", "feed_at_stage")]
-[assembly: ScriptManual(typeof(InjectionHandle), nameof(InjectionHandle.Cancel), "cancel", "cancel_with_reason")]
-[assembly: ScriptManual(typeof(VirtualControlHandle), nameof(VirtualControlHandle.Cancel), "cancel", "cancel_with_reason")]
 
 // One device rather than all the user's: the _on form, with the script failure contract for a device the user cannot use.
 
 // C# members whose script form takes another kind of argument.
 
 // Script methods with no C# member of their own.
-[assembly: ScriptOnly(typeof(InputRouteConflict), "get_message", "the conflict as text (ToString in C#)")]
 
 // C# only, each with why: scripts reach the same through another method, or the type cannot cross into a script.
 [assembly: ScriptIgnore(typeof(InputUser), nameof(InputUser.ActionEvent), "a C# event; scripts have the Action* signals and on(…)")]
@@ -157,6 +147,8 @@ using GodotEnhancedInput;
 [assembly: ScriptIgnore(typeof(InputUser), nameof(InputUser.OnOngoing), "a callback without arguments: scripts' callables take none")]
 [assembly: ScriptIgnore(typeof(InputUser), nameof(InputUser.OnCompleted), "a callback without arguments: scripts' callables take none")]
 [assembly: ScriptIgnore(typeof(InputUser), nameof(InputUser.OnCanceled), "a callback without arguments: scripts' callables take none")]
+[assembly: ScriptIgnore(typeof(InjectionHandle), nameof(InjectionHandle.Update), "a typed overload: scripts pass any value to update")]
+[assembly: ScriptIgnore(typeof(VirtualControlHandle), nameof(VirtualControlHandle.SetValue), "a typed overload: scripts pass any value to set_value")]
 [assembly: ScriptIgnore(typeof(InputScope), nameof(InputScope.BeginInjection), "a typed overload: scripts pass any value to begin_injection")]
 [assembly: ScriptIgnore(typeof(InputScope), nameof(InputScope.HoldVirtualControl), "a typed overload: scripts pass any value to hold_virtual_control")]
 [assembly: ScriptIgnore(typeof(InputScope), nameof(InputScope.OnTriggered), "a callback without arguments: scripts' callables take none")]
@@ -179,6 +171,7 @@ using GodotEnhancedInput;
 [assembly: ScriptReturn(typeof(Godot.Basis?), "ScriptValues.OrNull")]
 [assembly: ScriptReturn(typeof(Godot.Transform2D?), "ScriptValues.OrNull")]
 [assembly: ScriptReturn(typeof(JoypadStyle?), "ScriptValues.OrNull")]
+[assembly: ScriptReturn(typeof(DeviceFilter?), "InputRoute.FilterName")]
 [assembly: ScriptReturn(typeof(RebindSlot), "InputUserRebinding.SlotData")]
 [assembly: ScriptReturn(typeof(RebindResult), "InputUserRebinding.ResultData")]
 

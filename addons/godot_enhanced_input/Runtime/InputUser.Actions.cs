@@ -281,6 +281,8 @@ public sealed partial class InputUser
     /// route). True when a running capture took it. What it holds is the game's: the host's stuck-input check
     /// (<see cref="EnhancedInput.ReleaseStuckInput"/>) never lets it go, so feed the release too.
     /// </summary>
+    [ScriptBind("feed", Via = nameof(ScriptFeed))]
+    [ScriptBind("feed_at_stage", Via = nameof(ScriptFeedAtStage))]
     public bool Feed(InputEvent @event, IntakeStage stage = IntakeStage.Direct)
     {
         var runtime = Changing();

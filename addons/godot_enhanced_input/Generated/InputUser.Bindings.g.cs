@@ -105,6 +105,20 @@ partial class InputUser
         }
     }
 
+    /// <inheritdoc cref="Feed"/>
+    public bool feed(InputEvent @event)
+    {
+        try { return ScriptFeed(@event, "feed"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("feed", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Feed"/>
+    public bool feed_at_stage(InputEvent @event, int stage)
+    {
+        try { return ScriptFeedAtStage(@event, stage, "feed_at_stage"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("feed_at_stage", e)) { return default; }
+    }
+
     /// <inheritdoc cref="FindAction"/>
     public EnhancedInputAction find_action(string id_or_name)
     {
@@ -514,6 +528,26 @@ partial class InputUser
         {
             try { return Ownership; }
             catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("ownership", e)) { return default; }
+        }
+    }
+
+    /// <inheritdoc cref="Physics"/>
+    public InputFrame physics
+    {
+        get
+        {
+            try { return ScriptPhysics("physics"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("physics", e)) { return default; }
+        }
+    }
+
+    /// <inheritdoc cref="Process"/>
+    public InputFrame process
+    {
+        get
+        {
+            try { return ScriptProcess("process"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("process", e)) { return default; }
         }
     }
 

@@ -60,6 +60,7 @@ public sealed partial class VirtualControlHandle : RefCounted
 
     /// <summary>Changes the value this handle gives. False (and nothing changes) when the handle is not active.</summary>
     /// <remarks>A value with a number that is NaN or an infinity is refused with an error: false, and nothing changes.</remarks>
+    [ScriptBind("set_value", Via = nameof(ScriptSetValue))]
     public bool SetValue(Vector4 value) => Live.Holds && _runtime.UpdateVirtualHold(this, value);
 
     /// <inheritdoc cref="SetValue(Vector4)"/>
@@ -83,6 +84,8 @@ public sealed partial class VirtualControlHandle : RefCounted
     /// Lets go (once), cut off: when nothing else holds the control, it ends canceled with <paramref name="reason"/>,
     /// so release-based triggers do not fire.
     /// </summary>
+    [ScriptBind("cancel", Via = nameof(ScriptCancel))]
+    [ScriptBind("cancel_with_reason", Via = nameof(ScriptCancelWithReason))]
     public void Cancel(InputEndReason reason = InputEndReason.Cleared) => Live.End(reason);
 
     // Never throws.
@@ -108,28 +111,27 @@ public sealed partial class VirtualControlHandle : RefCounted
     }
 
     // ------------------------------------------------------------------
-    //  GDScript
+    //  GDScript: generated from the members above; these adapters take a script's value and an end reason as an int
+    //  or by name ("FocusLost"; false, with an error, for no such reason, and the handle then goes on).
     // ------------------------------------------------------------------
 
-    /// <summary>GDScript: changes the value (a number, Vector2/3/4 or Quaternion). False when the handle is not active.</summary>
-    public bool set_value(Variant value)
+    // set_value: a number, Vector2/3/4 or Quaternion; false when the handle is not active.
+    [IgnoreMember]
+    private bool ScriptSetValue(Variant value, string method)
     {
         if (!Live.Holds) return false;
-        if (!ScriptReads.ControlNumbers(value, "set_value", out var rotation, out var numbers)) return false;
+        if (!ScriptReads.ControlNumbers(value, method, out var rotation, out var numbers)) return false;
         return SetValue(rotation is { } r ? Lanes.Of(r) : numbers);
     }
 
-    /// <summary>GDScript: lets go, cut off (<see cref="Cancel"/> with <see cref="InputEndReason.Cleared"/>).</summary>
-    public void cancel() => Cancel();
+    [IgnoreMember]
+    private void ScriptCancel(string method) => Cancel();
 
-    /// <summary>
-    /// GDScript: lets go, cut off with a reason (<see cref="Cancel"/>): an <see cref="InputEndReason"/> as an int or by
-    /// name ("FocusLost"). False, with an error, for no such reason (the handle then goes on).
-    /// </summary>
-    public bool cancel_with_reason(Variant reason)
+    [IgnoreMember]
+    private bool ScriptCancelWithReason(Variant reason, string method)
     {
         _ = Live;
-        if (ScriptReads.EndReason(reason, "cancel_with_reason") is not { } why) return false;
+        if (ScriptReads.EndReason(reason, method) is not { } why) return false;
         Cancel(why);
         return true;
     }

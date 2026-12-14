@@ -473,7 +473,7 @@ internal sealed class Analyzer
         {
             case IPropertySymbol p:
                 // Its getter: a method (get_p, or the name [ScriptBind] gives), or with Property a script property (user.layouts).
-                specs.Add(new FormSpec(c?.Forms.FirstOrDefault() ?? Naming.Getter(p.Name), p, c?.Property == true ? FormKind.Property : FormKind.Full));
+                specs.Add(new FormSpec(c?.Forms.FirstOrDefault() ?? Naming.Getter(p.Name), p, c?.Property == true ? FormKind.Property : FormKind.Full) { Via = c?.Via, Refused = c?.Refused });
                 if (p.SetMethod is { DeclaredAccessibility: Accessibility.Public, IsInitOnly: false }) specs.Add(new FormSpec(c?.Setter ?? Naming.Setter(p.Name), p, FormKind.Setter) { Via = c?.SetterVia });
                 else if (c?.Setter != null) Error("SB017", $"[ScriptBind] gives {type.Name}.{p.Name} a setter, but it has no public one.", c.Location);
                 break;

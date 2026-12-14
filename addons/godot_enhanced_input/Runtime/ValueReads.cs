@@ -353,6 +353,7 @@ internal static class ScriptValues
     /// <summary>A snapshot: phase, value, edges, events, counts and the ordered event log.</summary>
     public static Godot.Collections.Dictionary SnapshotData(ActionSnapshot s)
     {
+        if (s == null) return null;   // no state held for the action (a frame snapshot's get_state)
         var log = new Godot.Collections.Array();
         foreach (var record in s.EventLog)
             log.Add(new Godot.Collections.Dictionary

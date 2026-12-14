@@ -61,6 +61,7 @@ public sealed partial class InjectionHandle : RefCounted
 
     /// <summary>Changes the value given from the next tick on. False (and nothing changes) when the handle is not active.</summary>
     /// <remarks>A value with a number that is NaN or an infinity is refused with an error: false, and nothing changes.</remarks>
+    [ScriptBind("update", Via = nameof(ScriptUpdate))]
     public bool Update(ActionValue value) => Live.Injects && _runtime.UpdateInjection(this, value);
 
     /// <summary>
@@ -95,6 +96,8 @@ public sealed partial class InjectionHandle : RefCounted
     /// Stops injecting (once), cut off: when nothing else holds the action, it ends canceled with
     /// <paramref name="reason"/>, so release-based triggers do not fire.
     /// </summary>
+    [ScriptBind("cancel", Via = nameof(ScriptCancel))]
+    [ScriptBind("cancel_with_reason", Via = nameof(ScriptCancelWithReason))]
     public void Cancel(InputEndReason reason = InputEndReason.Cleared) => Live.End(reason);
 
     // Never throws.
@@ -131,42 +134,35 @@ public sealed partial class InjectionHandle : RefCounted
     }
 
     // ------------------------------------------------------------------
-    //  GDScript
+    //  GDScript: generated from the members above; these adapters take a script's value and an end reason as an int
+    //  or by name ("FocusLost"; false, with an error, for no such reason, and the handle then goes on).
     // ------------------------------------------------------------------
 
-    /// <summary>
-    /// GDScript: changes the value given (as <see cref="InputUser.inject"/> takes it: a bool, number, vector, Quaternion,
-    /// or a Dictionary for a structured sample). False with an error for a value the action cannot take; false when the
-    /// handle is not active.
-    /// </summary>
-    public bool update(Variant value)
+    // update: a value as the user's inject takes it (a bool, number, vector, Quaternion, or a Dictionary for a structured
+    // sample); false with an error for a value the action cannot take, false when the handle is not active.
+    [IgnoreMember]
+    private bool ScriptUpdate(Variant value, string method)
     {
         if (!Live.Injects) return false;
         if (!ScriptSamples.TryValue(_action, value, out var v, out var why))
         {
-            GD.PushError($"[GodotEnhancedInput] update: {why}.");
+            GD.PushError($"[GodotEnhancedInput] {method}: {why}.");
             return false;
         }
         return Update(v);
     }
 
-    /// <summary>GDScript: stops injecting, cut off (<see cref="Cancel"/> with <see cref="InputEndReason.Cleared"/>).</summary>
-    public void cancel() => Cancel();
+    [IgnoreMember]
+    private void ScriptCancel(string method) => Cancel();
 
-    /// <summary>
-    /// GDScript: stops injecting, cut off with a reason (<see cref="Cancel"/>): an <see cref="InputEndReason"/> as an int
-    /// or by name ("FocusLost"). False, with an error, for no such reason (the handle then goes on).
-    /// </summary>
-    public bool cancel_with_reason(Variant reason)
+    [IgnoreMember]
+    private bool ScriptCancelWithReason(Variant reason, string method)
     {
         _ = Live;
-        if (ScriptReads.EndReason(reason, "cancel_with_reason") is not { } why) return false;
+        if (ScriptReads.EndReason(reason, method) is not { } why) return false;
         Cancel(why);
         return true;
     }
-
-    /// <summary>GDScript: the value the handle gives (<see cref="Value"/>, also once it ended), as <c>user.read</c> gives a value.</summary>
-    public Godot.Collections.Dictionary get_value() => ScriptValues.ValueData(Value);
 
     public override string ToString()
         => $"injection into {_action?.Id ?? "(no action)"}{(!IsInstanceValid(this) ? " (disposed handle)" : Injects ? "" : " (ended)")}";

@@ -33,6 +33,9 @@ partial class RebindCapture
     /// <inheritdoc cref="TimeoutSeconds"/>
     public double get_timeout_seconds() => TimeoutSeconds;
 
+    /// <inheritdoc cref="Result"/>
+    public bool is_applied() => ScriptIsApplied("is_applied");
+
     /// <inheritdoc cref="IsWaiting"/>
     public bool is_waiting() => IsWaiting;
 }

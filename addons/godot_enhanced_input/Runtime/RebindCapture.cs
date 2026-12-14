@@ -91,6 +91,7 @@ public sealed partial class RebindCapture : RefCounted
     private InputSource _source;
 
     /// <summary>What the rebind of the captured press did (applied or refused, conflicts), or null before a press.</summary>
+    [ScriptBind("is_applied", Via = nameof(ScriptIsApplied))]
     public RebindResult Result { get; private set; }
 
     /// <summary>Its time limit, in seconds (0: none).</summary>
@@ -137,6 +138,7 @@ public sealed partial class RebindCapture : RefCounted
     /// <inheritdoc/>
     public override string ToString() => Part >= 0 ? $"RebindCapture({Id} part {Part}: {Status})" : $"RebindCapture({Id}: {Status})";
 
-    /// <summary>GDScript: whether the captured press was applied to the slot (false before a press, or when the conflict policy refused it).</summary>
-    public bool is_applied() => Result?.Applied ?? false;
+    // is_applied: whether the capture's result applied (RebindResult is a C# object; false while it has none).
+    [IgnoreMember]
+    private bool ScriptIsApplied(string method) => Result?.Applied ?? false;
 }

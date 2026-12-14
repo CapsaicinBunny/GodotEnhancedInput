@@ -138,6 +138,7 @@ public abstract partial class TouchControl : Control
     /// While true, the control does not act; a <see cref="TouchLayoutRoot"/> in edit mode moves it instead. Turned on
     /// while pressed, what the control held is cut off (<see cref="InputEndReason.Cleared"/>): its release would never come.
     /// </summary>
+    [ScriptBind("is_editing", Setter = "set_editing")]
     public bool Editing
     {
         get => _editing;
@@ -151,6 +152,7 @@ public abstract partial class TouchControl : Control
     private bool _editing;
 
     /// <summary>Overrides the safe area, in viewport pixels (tests, custom layouts).</summary>
+    [ScriptBind("get_safe_area_override", Via = nameof(ScriptGetSafeAreaOverride), SetterVia = nameof(ScriptSetSafeAreaOverride))]
     public Rect2? SafeAreaOverride { get; set; }
 
     /// <inheritdoc/>
@@ -331,14 +333,12 @@ public abstract partial class TouchControl : Control
     /// <summary>A followed pointer was released.</summary>
     protected abstract void OnPointerUp(int pointer);
 
-    /// <summary>GDScript: the safe area override, a Rect2, or null when unset (<see cref="SafeAreaOverride"/>).</summary>
-    public Variant get_safe_area_override() => SafeAreaOverride is { } area ? Variant.From(area) : default;
+    // get_safe_area_override / set_safe_area_override: a Rect2 (a Rect2i too) or null; false, with an error, for anything else.
+    [IgnoreMember]
+    private Variant ScriptGetSafeAreaOverride(string method) => SafeAreaOverride is { } area ? Variant.From(area) : default;
 
-    /// <summary>
-    /// GDScript: overrides the safe area with a Rect2 in viewport pixels, or null to unset it
-    /// (<see cref="SafeAreaOverride"/>). False, with an error, for anything else.
-    /// </summary>
-    public bool set_safe_area_override(Variant area)
+    [IgnoreMember]
+    private bool ScriptSetSafeAreaOverride(Variant area, string method)
     {
         switch (area.VariantType)
         {
@@ -346,13 +346,7 @@ public abstract partial class TouchControl : Control
             case Variant.Type.Rect2: SafeAreaOverride = area.AsRect2(); return true;
             case Variant.Type.Rect2I: SafeAreaOverride = (Rect2)area.AsRect2I(); return true;
         }
-        GD.PushError($"[GodotEnhancedInput] set_safe_area_override: expected a Rect2 or null, got {area.VariantType}.");
+        GD.PushError($"[GodotEnhancedInput] {method}: expected a Rect2 or null, got {area.VariantType}.");
         return false;
     }
-
-    /// <summary>GDScript: whether the control is being edited and does not act (<see cref="Editing"/>).</summary>
-    public bool is_editing() => Editing;
-
-    /// <summary>GDScript: sets whether the control is being edited (<see cref="Editing"/>).</summary>
-    public void set_editing(bool editing) => Editing = editing;
 }

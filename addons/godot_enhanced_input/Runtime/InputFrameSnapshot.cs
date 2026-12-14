@@ -100,21 +100,11 @@ public sealed partial class InputFrameSnapshot : RefCounted
         ? $"InputFrameSnapshot({Loop} publication {Epoch}, tick {Tick}, {_actions.Count} actions)"
         : $"InputFrameSnapshot(tick {Tick}, {_actions.Count} actions)";
 
-    /// <summary>
-    /// GDScript: an action's state (an action, its id or its name) as <c>user.get_state</c> gives it, or null. A string
-    /// is looked up like <see cref="InputUser.FindAction"/>, among the captured actions: an exact id first, then a former
-    /// id, then a name; a name two captured actions share is an error (null).
-    /// </summary>
-    public Godot.Collections.Dictionary get_state(Variant action)
-        => ScriptReads.Action(action, Find, "get_state") is { } a && GetState(a) is { } s ? ScriptValues.SnapshotData(s) : null;
-
-    /// <summary>GDScript: every action's state, as Dictionaries.</summary>
-    public Godot.Collections.Array get_actions()
-    {
-        var all = new Godot.Collections.Array();
-        foreach (var snapshot in _actions) all.Add(ScriptValues.SnapshotData(snapshot));
-        return all;
-    }
+    // GDScript (get_state, get_actions: generated): an action is the resource, its id or its name, looked up like
+    // InputUser.FindAction among the captured actions: an exact id first, then a former id, then a name; a name two
+    // captured actions share is an error (null).
+    [IgnoreMember]
+    private EnhancedInputAction ScriptAction(Variant action, string method) => ScriptReads.Action(action, Find, method);
 
     // The user's lookup rules over the capture's own actions: an exact id first, then a former id, then a name (an
     // ambiguous name is an ArgumentException, reported as an error by ScriptReads, as it is for the user).

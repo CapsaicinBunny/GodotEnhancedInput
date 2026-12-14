@@ -9,6 +9,9 @@ namespace GodotEnhancedInput;
 
 partial class InputUIAdapter
 {
+    /// <inheritdoc cref="CreateContext"/>
+    public EnhancedInputMappingContext create_context(EnhancedInputAction navigate, EnhancedInputAction submit, EnhancedInputAction cancel, EnhancedInputAction scroll) => ScriptCreateContext(navigate, submit, cancel, scroll, "create_context");
+
     /// <inheritdoc cref="FocusControl"/>
     public bool focus_control(Control control) => FocusControl(control);
 

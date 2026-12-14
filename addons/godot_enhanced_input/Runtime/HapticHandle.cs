@@ -89,6 +89,7 @@ public sealed partial class HapticHandle : RefCounted
     internal static float ClampStrength(float strength) => float.IsNaN(strength) ? 0f : Mathf.Clamp(strength, 0f, 1f);
 
     /// <summary>Whether it repeats until stopped.</summary>
+    [ScriptBind("is_looping")]
     public bool IsLooping => Live.Loops;
 
     /// <summary>Seconds since it started.</summary>
@@ -122,8 +123,6 @@ public sealed partial class HapticHandle : RefCounted
         finally { base.Dispose(disposing); }
     }
 
-    /// <summary>GDScript: whether it repeats until stopped.</summary>
-    public bool is_looping() => IsLooping;
 
     public override string ToString()
         => $"{Played?.ResourceName ?? "(effect)"}{(!IsInstanceValid(this) ? " (disposed handle)" : Playing ? "" : " (stopped)")}";

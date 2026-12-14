@@ -241,6 +241,7 @@ public partial class InputUIAdapter : Node
     /// (0.4 s, then every 0.1 s, skipping the steps a long frame missed); Enter, keypad Enter and the pad's south button submit; Escape and the east button
     /// cancel; the right stick scrolls. It blocks lower-priority contexts, so gameplay stays quiet while it is held.
     /// </summary>
+    [ScriptBind("create_context", Via = nameof(ScriptCreateContext))]
     public static EnhancedInputMappingContext CreateContext(EnhancedInputAction navigate, EnhancedInputAction submit,
         EnhancedInputAction cancel, EnhancedInputAction scroll = null)
     {
@@ -652,7 +653,8 @@ public partial class InputUIAdapter : Node
         return null;
     }
 
-    /// <summary>GDScript: a UI context for the actions (see <see cref="CreateContext"/>; each may be null).</summary>
-    public EnhancedInputMappingContext create_context(EnhancedInputAction navigate, EnhancedInputAction submit, EnhancedInputAction cancel, EnhancedInputAction scroll)
-        => CreateContext(navigate, submit, cancel, scroll);
+    // create_context: the actions as resources (each may be null); scripts call the static through an adapter.
+    [IgnoreMember]
+    private EnhancedInputMappingContext ScriptCreateContext(EnhancedInputAction navigate, EnhancedInputAction submit, EnhancedInputAction cancel,
+        EnhancedInputAction scroll, string method) => CreateContext(navigate, submit, cancel, scroll);
 }

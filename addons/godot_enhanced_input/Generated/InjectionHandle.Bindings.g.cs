@@ -9,15 +9,27 @@ namespace GodotEnhancedInput;
 
 partial class InjectionHandle
 {
+    /// <inheritdoc cref="Cancel"/>
+    public void cancel() => ScriptCancel("cancel");
+
+    /// <inheritdoc cref="Cancel"/>
+    public bool cancel_with_reason(Variant reason) => ScriptCancelWithReason(reason, "cancel_with_reason");
+
     /// <inheritdoc cref="Action"/>
     public EnhancedInputAction get_action() => Action;
 
     /// <inheritdoc cref="User"/>
     public InputUser get_user() => User;
 
+    /// <inheritdoc cref="Value"/>
+    public Godot.Collections.Dictionary get_value() => ScriptValues.ValueData(Value);
+
     /// <inheritdoc cref="IsActive"/>
     public bool is_active() => IsActive;
 
     /// <inheritdoc cref="Release"/>
     public void release() => Release();
+
+    /// <inheritdoc cref="Update(ActionValue)"/>
+    public bool update(Variant value) => ScriptUpdate(value, "update");
 }

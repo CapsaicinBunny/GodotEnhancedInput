@@ -12,8 +12,14 @@ partial class InputRouteConflict
     /// <inheritdoc cref="Device"/>
     public InputDeviceInfo get_device() => Device;
 
+    /// <inheritdoc cref="Filter"/>
+    public string get_filter() => InputRoute.FilterName(Filter);
+
     /// <inheritdoc cref="Holder"/>
     public InputUser get_holder() => Holder;
+
+    /// <summary>GDScript: a sentence saying what conflicts with what (ToString in C#).</summary>
+    public string get_message() => ScriptGetMessage("get_message");
 
     /// <inheritdoc cref="Reason"/>
     public InputRouteConflictReason get_reason() => Reason;

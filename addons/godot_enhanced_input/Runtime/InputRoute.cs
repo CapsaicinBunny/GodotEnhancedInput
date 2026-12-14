@@ -85,6 +85,7 @@ public sealed partial class InputRoute : RefCounted, IScriptCalls
     public Control PointerRegion { get; private init; }
 
     /// <summary>Whether the user polls Godot's InputMap (<see cref="WithInputMap"/>).</summary>
+    [ScriptBind("polls_input_map")]
     public bool PollsInputMap { get; private init; }
 
     /// <summary>
@@ -116,6 +117,7 @@ public sealed partial class InputRoute : RefCounted, IScriptCalls
 
     /// <summary>This route plus more devices, claimed explicitly.</summary>
     /// <exception cref="ArgumentException">A manual route, or a device that cannot be claimed (see <see cref="ForDevices(InputDeviceInfo[])"/>).</exception>
+    [ScriptBind("with_devices", Via = nameof(ScriptWithDevices))]
     public InputRoute WithDevices(params InputDeviceInfo[] devices)
     {
         if (IsManual) throw new ArgumentException("A manual route takes no devices.", nameof(devices));
@@ -131,6 +133,7 @@ public sealed partial class InputRoute : RefCounted, IScriptCalls
     /// single-player route. Its claims conflict like the window's and the filter's would apart.
     /// </summary>
     /// <exception cref="ArgumentException">A manual route.</exception>
+    [ScriptBind("with_filter", Via = nameof(ScriptWithFilter))]
     public InputRoute WithDevices(DeviceFilter filter)
     {
         if (IsManual) throw new ArgumentException("A manual route takes no devices.", nameof(filter));
@@ -155,6 +158,7 @@ public sealed partial class InputRoute : RefCounted, IScriptCalls
     };
 
     /// <summary>This route without these devices (a device it does not claim is ignored).</summary>
+    [ScriptBind("without_devices", Via = nameof(ScriptWithoutDevices))]
     public InputRoute WithoutDevices(params InputDeviceInfo[] devices)
     {
         var kept = new List<InputDeviceInfo>(_devices);
@@ -232,31 +236,26 @@ public sealed partial class InputRoute : RefCounted, IScriptCalls
     //  GDScript cannot call a C# class's static methods.
     // ------------------------------------------------------------------
 
-    /// <summary>GDScript: this route plus more devices (<see cref="WithDevices"/>). Null, with an error, when it cannot.</summary>
-    public InputRoute with_devices(Godot.Collections.Array devices) => Scripted(() => WithDevices(EnhancedInput.DevicesOf(devices)), "with_devices");
+    // Generated from the members above; these adapters take the devices as an array and the filter by name (null,
+    // with an error, when it cannot). get_filter reads the filter's name (FilterName).
 
-    /// <summary>
-    /// GDScript: this route plus the devices a filter selects (<see cref="WithDevices(DeviceFilter)"/>), by name:
-    /// "any_joypad", "unclaimed_joypads", "any_xr" or "any_backend_device". Null, with an error, when it cannot.
-    /// </summary>
-    public InputRoute with_filter(string filter)
+    [IgnoreMember]
+    private InputRoute ScriptWithDevices(Godot.Collections.Array devices, string method) => Scripted(() => WithDevices(EnhancedInput.DevicesOf(devices)), method);
+
+    // with_filter: "any_joypad", "unclaimed_joypads", "any_xr" or "any_backend_device".
+    [IgnoreMember]
+    private InputRoute ScriptWithFilter(string filter, string method)
     {
         if (ParseFilter(filter) is not { } parsed)
         {
-            GD.PushError($"[GodotEnhancedInput] with_filter: expected any_joypad, unclaimed_joypads, any_xr or any_backend_device, got \"{filter}\".");
+            GD.PushError($"[GodotEnhancedInput] {method}: expected any_joypad, unclaimed_joypads, any_xr or any_backend_device, got \"{filter}\".");
             return null;
         }
-        return Scripted(() => WithDevices(parsed), "with_filter");
+        return Scripted(() => WithDevices(parsed), method);
     }
 
-    /// <summary>GDScript: this route without these devices (<see cref="WithoutDevices"/>).</summary>
-    public InputRoute without_devices(Godot.Collections.Array devices) => Scripted(() => WithoutDevices(EnhancedInput.DevicesOf(devices)), "without_devices");
-
-    /// <summary>GDScript: whether the route polls Godot's InputMap.</summary>
-    public bool polls_input_map() => PollsInputMap;
-
-    /// <summary>GDScript: the filter's name ("any_joypad", "unclaimed_joypads", "any_xr", "any_backend_device"), or "".</summary>
-    public string get_filter() => FilterName(Filter);
+    [IgnoreMember]
+    private InputRoute ScriptWithoutDevices(Godot.Collections.Array devices, string method) => Scripted(() => WithoutDevices(EnhancedInput.DevicesOf(devices)), method);
 
     /// <summary>A filter's GDScript name (see <see cref="ParseFilter"/>), or "" for none.</summary>
     internal static string FilterName(DeviceFilter? filter) => filter switch
