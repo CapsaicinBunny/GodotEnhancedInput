@@ -35,17 +35,6 @@ public class SavedJsonFixtureTests
         ["diagnostics_report"] = () => FixtureCapture.ReportScenario().ToJson(),
     };
 
-    /// <summary>
-    /// What a reader does not read back though its writer writes it, with the reason: left out of the comparison, so
-    /// the rest of the file is still held to writing back unchanged. Each entry is a recorded finding, not a design.
-    /// </summary>
-    internal static readonly Dictionary<(string Format, string Key), string> KnownReadGaps = new()
-    {
-        // Step 5 finding: InputProfiler.FromJson reads the frames but not the event arrival counts ToJson writes, so a
-        // trace loaded and saved again loses them (Beta 1, ordinary correctness).
-        [("profiler_trace", "arrivals")] = "the profiler trace reader does not read the event arrivals back",
-    };
-
     // "recording-every-entry.json" is a recording.
     private static string FormatName(string file)
     {
@@ -80,7 +69,7 @@ public class SavedJsonFixtureTests
 
     /// <summary>
     /// Every readable JSON file loads without a warning (the profile's own list, or the engine's log); one still in the
-    /// current format writes back exactly as it was read (but for <see cref="KnownReadGaps"/>).
+    /// current format writes back exactly as it was read.
     /// </summary>
     [Theory, MemberData(nameof(Versions))]
     public void Readable_json_fixtures_load_and_write_back_unchanged(string version)
@@ -106,9 +95,9 @@ public class SavedJsonFixtureTests
             }
             int current = SavedJsonFormats.All.First(f => f.Name.Replace(' ', '_') == format).Current;
             string written = reader.Write(loaded);
-            if (FormatOf(text) == current && Without(written, format) != Without(text, format))
+            if (FormatOf(text) == current && written != text)
                 problems.Add($"{name}: format {current} unchanged, but it writes back differently (a change to what it writes raises its number)\n"
-                             + $"  {FirstDifference(Without(text, format), Without(written, format))}");
+                             + $"  {FirstDifference(text, written)}");
         }
         Assert.True(problems.Count == 0, $"JSON fixtures of {version}:\n" + string.Join("\n", problems));
     }
@@ -128,15 +117,6 @@ public class SavedJsonFixtureTests
                 problems.Add($"{System.IO.Path.GetFileName(file)}: format {FormatOf(now)} unchanged, but the current code writes it differently\n  {FirstDifference(text, now)}");
         }
         Assert.True(problems.Count == 0, $"Written-only JSON fixtures of {version}:\n" + string.Join("\n", problems));
-    }
-
-    // The text with the top-level keys the format's reader is known not to read back taken out.
-    private static string Without(string text, string format)
-    {
-        var gaps = KnownReadGaps.Keys.Where(k => k.Format == format).Select(k => k.Key).ToList();
-        if (gaps.Count == 0 || JsonNode.Parse(text) is not JsonObject root) return text;
-        foreach (var key in gaps) root.Remove(key);
-        return root.ToJsonString();
     }
 
     private static string FirstDifference(string expected, string actual)

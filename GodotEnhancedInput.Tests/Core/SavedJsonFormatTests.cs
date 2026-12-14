@@ -192,4 +192,23 @@ public sealed class SavedJsonFormatTests
             System.IO.Directory.Delete(folder, recursive: true);
         }
     }
+
+    // A profiler trace read back keeps the event arrival counts it was saved with (PR 95 ca8581df; before, they were
+    // dropped, so a trace loaded and saved again said no event had arrived).
+    [Fact]
+    public void A_profiler_trace_read_back_keeps_its_arrival_counts()
+    {
+        string text = "{\"format\":2,\"arrivals\":[{\"device\":\"keyboard\",\"count\":5,\"average_per_second\":139.66,\"kind\":\"measured_event_arrival\"},"
+                      + "{\"device\":7,\"count\":1},{\"device\":\"pad\",\"count\":-3,\"average_per_second\":-1}],\"frames\":[]}";
+        var profiler = InputProfiler.FromJson(text);
+        Assert.NotNull(profiler);
+        Assert.Equal(new[] { "keyboard", "pad" }, profiler.Arrivals.Keys.OrderBy(k => k, StringComparer.Ordinal));
+        var keyboard = profiler.Arrivals["keyboard"];
+        Assert.Equal((5L, 139.66), (keyboard.Count, keyboard.AverageRate));
+        Assert.Equal((0L, 0.0), (profiler.Arrivals["pad"].Count, profiler.Arrivals["pad"].AverageRate));   // nonsense reads as nothing counted
+        Assert.Contains("\"device\":\"keyboard\",\"count\":5,\"average_per_second\":139.66", profiler.ToJson().Replace(" ", "").Replace("\n", ""));
+        keyboard.Add(1_000_000);   // counting again goes on from the count read, and the rate is measured again
+        Assert.Equal(6L, keyboard.Count);
+        Assert.NotEqual(139.66, keyboard.AverageRate);
+    }
 }

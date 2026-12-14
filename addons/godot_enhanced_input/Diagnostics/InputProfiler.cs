@@ -288,7 +288,14 @@ public sealed class EventArrivalStats
     public ulong MinIntervalUsec { get; private set; } = ulong.MaxValue;
 
     /// <summary>Average events per second over the whole span measured.</summary>
-    public double AverageRate => Count < 2 || LastUsec <= FirstUsec ? 0.0 : (Count - 1) * 1_000_000.0 / (LastUsec - FirstUsec);
+    public double AverageRate => _readRate ?? (Count < 2 || LastUsec <= FirstUsec ? 0.0 : (Count - 1) * 1_000_000.0 / (LastUsec - FirstUsec));
+
+    // A trace holds a device's count and average rate, not its times: what a read trace reports until it counts more.
+    private double? _readRate;
+
+    /// <summary>Stats read from a trace (<see cref="InputProfiler.FromJson"/>): its count and average rate, no times.</summary>
+    internal static EventArrivalStats Read(string device, long count, double averagePerSecond)
+        => new(device) { Count = count, _readRate = averagePerSecond };
 
     /// <summary>Events per second over the last second before <paramref name="nowUsec"/>.</summary>
     public double RecentRate(ulong nowUsec)
@@ -306,6 +313,7 @@ public sealed class EventArrivalStats
     /// <summary>Counts one event that arrived at <paramref name="usec"/>.</summary>
     public void Add(ulong usec)
     {
+        _readRate = null;
         if (Count == 0) FirstUsec = usec;
         else if (usec >= LastUsec) MinIntervalUsec = Math.Min(MinIntervalUsec, usec - LastUsec);
         LastUsec = usec;
@@ -775,6 +783,12 @@ public sealed class InputProfiler
             var profiler = new InputProfiler(capacity > 0 ? capacity : Math.Max(1, frames.Count));
             foreach (var f in frames)
                 if (f is JsonObject o) profiler.AddFrame(FrameFromJson(o));
+            // The arrival counts too, so a trace read and written again says what it said (they were dropped before).
+            if (root["arrivals"] is JsonArray arrivals)
+                foreach (var a in arrivals)
+                    if (a is JsonObject o && o["device"] is JsonValue name && name.TryGetValue(out string device) && device.Length > 0)
+                        profiler._arrivals[device] = EventArrivalStats.Read(device, Math.Max(0, JsonIO.Long(o["count"]) ?? 0),
+                            Math.Max(0, JsonIO.FiniteDouble(o["average_per_second"]) ?? 0));
             return profiler;
         }
         // ArgumentException: an object that repeats a key throws it when first read, not when the text is parsed.
