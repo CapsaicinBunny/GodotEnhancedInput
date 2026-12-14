@@ -1500,13 +1500,13 @@ InputUserNode._UnhandledInput() public engine callback
 InputUserNode._ownHost private read-write editor
 InputUserNode.get_host() public script
 InputUserNode.get_user() public script
-InputUserOptions.ActivateStartupContexts public read-write accepted: create_user(route, options): scripts set a new user's options by these C# names, the only way they can; a generated form waits on the owner's decision (U-A)
-InputUserOptions.AnalogSampling public read-write accepted: create_user(route, options): scripts set a new user's options by these C# names, the only way they can; a generated form waits on the owner's decision (U-A)
-InputUserOptions.Configuration public read-write accepted: create_user(route, options): scripts set a new user's options by these C# names, the only way they can; a generated form waits on the owner's decision (U-A)
-InputUserOptions.MirrorsToInputMap public read-write accepted: create_user(route, options): scripts set a new user's options by these C# names, the only way they can; a generated form waits on the owner's decision (U-A)
-InputUserOptions.Name public read-write accepted: create_user(route, options): scripts set a new user's options by these C# names, the only way they can; a generated form waits on the owner's decision (U-A)
-InputUserOptions.ProfileId public read-write accepted: create_user(route, options): scripts set a new user's options by these C# names, the only way they can; a generated form waits on the owner's decision (U-A)
-InputUserOptions.RouteGameActionEvents public read-write accepted: create_user(route, options): scripts set a new user's options by these C# names, the only way they can; a generated form waits on the owner's decision (U-A)
+InputUserOptions.activate_startup_contexts public read-write script
+InputUserOptions.analog_sampling public read-write script
+InputUserOptions.configuration public read-write script
+InputUserOptions.mirrors_to_input_map public read-write script
+InputUserOptions.name public read-write script
+InputUserOptions.profile_id public read-write script
+InputUserOptions.route_game_action_events public read-write script
 InputUserOwnership.clear() public script
 InputUserOwnership.get_owner() public script
 InputUserOwnership.get_user() public script

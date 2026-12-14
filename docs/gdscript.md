@@ -116,6 +116,7 @@ if user.get_phase(jump) == GEI.TriggerPhase.TRIGGERED:
 | Method | Returns |
 |---|---|
 | `create_user(route, options)`, `get_users()`, `get_device_users(device)`, `transfer_device(device, user)` | on the host: a new user (null on a conflict), the open users, the users a device reaches, whether the device moved |
+| `InputUserOptions.new()`: properties `name`, `profile_id`, `configuration`, `activate_startup_contexts`, `analog_sampling`, `mirrors_to_input_map`, `route_game_action_events` | the options `create_user(route, options)` takes, read and assigned as properties (`options.name = "p1"`), with C#'s defaults; `configuration` is the resource itself; `analog_sampling` is an `AnalogSampling` number (0 latest, 1 extremes, 2 all), and one the enum cannot hold is an error that leaves the value; `mirrors_to_input_map` makes `create_user` refuse on a host that is not the main one |
 | `manual_route()`, `window_route(window)`, `device_route(devices_or_filter)` | on the host: routes. `device_route` takes an array of devices or a filter name: `"any_joypad"`, `"unclaimed_joypads"`, `"any_xr"`, `"any_backend_device"` |
 | `get_devices()`, `get_device(id)` | on the host: the known devices, one by its id |
 | `find_action(id_or_name)`, `feed_event(event)`, `tick(delta)` | on the host: an action of its configuration (null when none); offers an event to the users its routes give it to (true when a rebinding capture took it); ticks every user (manual ticking) |

@@ -42,12 +42,17 @@ internal static class CSharpBindingEmitter
                 text.Append("    public ").Append(m.CSharpReturn).Append(' ').Append(Analyzer.Escape(m.Name));
                 if (m.IsProperty)
                 {
-                    // A script property (D14): read as object.name.
-                    if (m.Pre.Count == 0 && m.Guard == Guard.None) text.Append(" => ").Append(m.Body).Append(";\n");
+                    // A script property (D14): read as object.name, and assigned as object.name = x when it has a setter.
+                    if (m.Setter == null && m.Pre.Count == 0 && m.Guard == Guard.None) text.Append(" => ").Append(m.Body).Append(";\n");
                     else
                     {
                         text.Append("\n    {\n        get");
                         Body(text, m, "    ");
+                        if (m.Setter != null)
+                        {
+                            text.Append("        set");
+                            Body(text, m.Setter, "    ");
+                        }
                         text.Append("    }\n");
                     }
                     continue;

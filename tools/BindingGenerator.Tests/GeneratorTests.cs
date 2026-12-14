@@ -329,6 +329,35 @@ public sealed class GeneratorTests
         Assert.Equal(FormOrigin.Manual, Method(r, "Host", "for_all_route").Origin);
     }
 
+    // A script property over a C# property with a public setter is assigned as it is read (options.name = "p1"): one
+    // script member with a set accessor, no set_ method; an enum crosses as its 64-bit number (U-C), so the getter
+    // answers the number too and the setter refuses one the enum cannot hold (owner's Step 4 decision 1).
+    [Fact]
+    public void AScriptPropertyWithAPublicSetter_IsAssignable_AndAnEnumOneCrossesAsItsNumber()
+    {
+        var r = Run(Header + """
+            [assembly: ScriptApi(typeof(Thing))]
+            [assembly: ScriptBind(typeof(Thing), nameof(Thing.Label), "label", Property = true)]
+            [assembly: ScriptBind(typeof(Thing), nameof(Thing.Mode), "mode", Property = true)]
+            public enum Mode { A, B }
+            public partial class Thing : RefCounted
+            {
+                [IgnoreMember] public string Label { get; set; } = "x";
+                [IgnoreMember] public Mode Mode { get; set; }
+            }
+            """);
+        Assert.Equal("", Codes(r));
+        var label = Method(r, "Thing", "label");
+        Assert.True(label.IsProperty && label.Writable);
+        Assert.Null(r.Model.Types.Single(t => t.Name == "Thing").Methods.FirstOrDefault(m => m.Name == "set_label"));
+        var file = r.Files["addons/x/Generated/Thing.Bindings.g.cs"];
+        Assert.Contains("public string label\n    {\n        get => Label;\n        set => Label = value;\n    }", file);
+        Assert.Contains("public long mode\n    {\n        get => (long)Mode;\n        set\n        {\n"
+                        + "            if (!global::GodotEnhancedInput.ScriptArguments.Enum(value, \"mode\", \"value\", out Mode enum0)) return;\n"
+                        + "            Mode = enum0;\n        }\n    }", file);
+        Assert.Contains("\"kind\": \"property\"", r.Files["docs/bindings/gdscript.json"]);
+    }
+
     // Scripts have no overloads: each overload names its forms; two names are the short form (the optional arguments
     // take the member's own defaults) and the full one (D1, D15). An unclassified overload is an error.
     [Fact]

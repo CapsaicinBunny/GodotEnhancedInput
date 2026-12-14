@@ -2350,11 +2350,18 @@ sealed class GodotEnhancedInput.InputUserOptions : Godot.RefCounted
   public .ctor()
   public GodotEnhancedInput.AnalogSampling AnalogSampling { get; set; }
   public GodotEnhancedInput.EnhancedInputConfig Configuration { get; set; }
+  public GodotEnhancedInput.EnhancedInputConfig configuration { get; set; }
   public bool ActivateStartupContexts { get; set; }
   public bool MirrorsToInputMap { get; set; }
   public bool RouteGameActionEvents { get; set; }
+  public bool activate_startup_contexts { get; set; }
+  public bool mirrors_to_input_map { get; set; }
+  public bool route_game_action_events { get; set; }
+  public long analog_sampling { get; set; }
   public string Name { get; set; }
   public string ProfileId { get; set; }
+  public string name { get; set; }
+  public string profile_id { get; set; }
 sealed class GodotEnhancedInput.InputUserOwnership : Godot.RefCounted
   public .ctor()
   public Godot.Collections.Dictionary get_owner(Godot.Variant action)

@@ -48,7 +48,7 @@ internal sealed class Analyzer
     }
 
     /// <summary>How a generated form calls its member.</summary>
-    private enum FormKind { Full, Short, Setter, Property, Read }
+    private enum FormKind { Full, Short, Setter, Property, PropertySetter, Read }
 
     /// <summary>One form to generate: its name, the member (the overload) it calls, and how.</summary>
     private sealed record FormSpec(string Name, ISymbol Symbol, FormKind Kind)
@@ -153,6 +153,13 @@ internal sealed class Analyzer
                     // Generated: by the rules or by [ScriptBind].
                     // A form placed on another type (a host forwarder) is that type's: its guard and adapters are the host's.
                     var generated = Generate(entry.FormsOn != null ? on : type, entry, spec, report: existing == null);
+                    if (spec.Kind == FormKind.PropertySetter)
+                    {
+                        // The set accessor of the script property just generated: one script member, read and assigned.
+                        int at = methods[on].FindLastIndex(m => m.Name == form && m.IsProperty && m.Origin == FormOrigin.Generated);
+                        if (generated != null && at >= 0) methods[on][at] = WithSetter(methods[on][at], generated);
+                        continue;
+                    }
                     if (existing == null)
                     {
                         if (generated != null) methods[on].Add(generated);
@@ -484,7 +491,10 @@ internal sealed class Analyzer
             case IPropertySymbol p:
                 // Its getter: a method (get_p, or the name [ScriptBind] gives), or with Property a script property (user.layouts).
                 specs.Add(new FormSpec(c?.Forms.FirstOrDefault() ?? Naming.Getter(p.Name), p, c?.Property == true ? FormKind.Property : FormKind.Full) { Via = c?.Via, Refused = c?.Refused });
-                if (p.SetMethod is { DeclaredAccessibility: Accessibility.Public, IsInitOnly: false }) specs.Add(new FormSpec(c?.Setter ?? Naming.Setter(p.Name), p, FormKind.Setter) { Via = c?.SetterVia });
+                // A script property's public setter makes it assignable (options.name = "p1"); otherwise a setter is a method (set_p).
+                if (p.SetMethod is { DeclaredAccessibility: Accessibility.Public, IsInitOnly: false } && c?.Property == true && c.Setter == null && c.SetterVia == null)
+                    specs.Add(new FormSpec(specs[0].Name, p, FormKind.PropertySetter));
+                else if (p.SetMethod is { DeclaredAccessibility: Accessibility.Public, IsInitOnly: false }) specs.Add(new FormSpec(c?.Setter ?? Naming.Setter(p.Name), p, FormKind.Setter) { Via = c?.SetterVia });
                 else if (c?.Setter != null) Error("SB017", $"[ScriptBind] gives {type.Name}.{p.Name} a setter, but it has no public one.", c.Location);
                 break;
             case IMethodSymbol when group.Length == 1:
@@ -581,6 +591,19 @@ internal sealed class Analyzer
             .Select(a => a.ApplicationSyntaxReference?.GetSyntax().ToString() ?? a.AttributeClass!.Name)
             .ToList();
 
+    // A script property with its set accessor: scripts assign it as they read it. A property whose setter takes an enum
+    // crosses as the setter's 64-bit int (U-C), so its getter answers the enum's number in the same type.
+    private static ScriptMethod WithSetter(ScriptMethod getter, ScriptMethod setter)
+    {
+        string type = setter.Parameters[0].CSharpType;
+        bool asNumber = type != getter.CSharpReturn;
+        return getter with
+        {
+            Writable = true, Setter = setter, CSharpReturn = type,
+            Body = asNumber ? $"({type}){getter.Body}" : getter.Body,
+        };
+    }
+
     // The method the generator writes for one form of a member, or null (with an error) when it cannot write one.
     private ScriptMethod? Generate(INamedTypeSymbol type, MemberEntry entry, FormSpec spec, bool report)
     {
@@ -624,7 +647,7 @@ internal sealed class Analyzer
     {
         if (!type.AllInterfaces.Any(i => i.ToDisplayString() == Ns + "IScriptCalls")) return Guard.None;
         var member = spec.Symbol;
-        bool setter = spec.Kind == FormKind.Setter;
+        bool setter = spec.Kind is FormKind.Setter or FormKind.PropertySetter;
         bool change = member is IMethodSymbol && HasMark(member, "UserChangeAttribute")
                       || setter && (IsUserFeature(type) || HasMark(member, "UserChangeAttribute"));
         return change ? Guard.Change : Guard.Catch;
@@ -670,11 +693,13 @@ internal sealed class Analyzer
         {
             case IPropertySymbol p:
             {
-                bool setter = spec.Kind == FormKind.Setter;
+                bool setter = spec.Kind is FormKind.Setter or FormKind.PropertySetter;
+                // A script property's setter takes C#'s "value" (the emitter writes it as the property's set accessor).
+                bool propertySetter = spec.Kind == FormKind.PropertySetter;
                 if (p.IsIndexer) { Fail($"{entry.Type}.{p.Name} is an indexer."); return null; }
                 if (setter)
                 {
-                    string valueName = Naming.Parameter(char.ToLowerInvariant(p.Name[0]) + p.Name[1..]);
+                    string valueName = propertySetter ? "value" : Naming.Parameter(char.ToLowerInvariant(p.Name[0]) + p.Name[1..]);
                     if (_parameterAdapters.TryGetValue(p.Type, out var converterName) && Converter(type, converterName, p.Type) is (string convert, ITypeSymbol takes))
                     {
                         if (guard == Guard.None) { Fail($"{entry.Type}.{p.Name}'s setter takes a converted value, and {type.Name} has no script-call guard (IScriptCalls)."); return null; }
@@ -684,10 +709,11 @@ internal sealed class Analyzer
                     }
                     var t = TypeMapper.Map(p.Type, out var why);
                     if (t == null) { Fail($"{entry.Type}.{p.Name}'s setter cannot be generated: {why}."); return null; }
-                    string parameterName = Naming.Parameter(char.ToLowerInvariant(p.Name[0]) + p.Name[1..]);
+                    string parameterName = propertySetter ? "value" : Naming.Parameter(char.ToLowerInvariant(p.Name[0]) + p.Name[1..]);
                     if (p.Type.TypeKind == TypeKind.Enum)
                     {
-                        if (guard != Guard.Change)
+                        // A property assignment answers nothing anyway: a refused number is reported and leaves the value.
+                        if (guard != Guard.Change && !propertySetter)
                         {
                             Fail($"{entry.Type}.{p.Name}'s setter takes an enum, which scripts pass as any int, and a setter cannot answer that it " +
                                  "refused one: only a change on a type with IScriptCalls (whose setters answer whether they ran) can take one.");

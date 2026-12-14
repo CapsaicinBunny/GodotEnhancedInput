@@ -113,6 +113,9 @@ internal sealed record ScriptMethod(
     /// <summary>For a script property: whether scripts can assign it.</summary>
     public bool Writable { get; init; }
 
+    /// <summary>For a generated script property scripts assign: its set accessor (checks and body in terms of <c>value</c>).</summary>
+    public ScriptMethod? Setter { get; init; }
+
     /// <summary>The source file and line of a hand-written form.</summary>
     public string? Location { get; init; }
 }

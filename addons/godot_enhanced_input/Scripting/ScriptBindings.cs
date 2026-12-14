@@ -15,7 +15,7 @@ using GodotEnhancedInput;
     typeof(InputUserHaptics), typeof(InputUserRecording), typeof(InputUserDiagnostics),
     typeof(InputUserNode), typeof(InputJoinAdapter), typeof(InputUIAdapter), typeof(EnhancedInputContextNode),
     typeof(TouchControl), typeof(VirtualButton), typeof(VirtualJoystick), typeof(TouchZone), typeof(InputDebugOverlay),
-    typeof(InputUserSettings), typeof(RebindCapture), typeof(RuleScope))]
+    typeof(InputUserSettings), typeof(RebindCapture), typeof(RuleScope), typeof(InputUserOptions))]
 
 // Members whose script methods are written by hand, under other names than the rules give or doing more than forwarding.
 
@@ -32,6 +32,16 @@ using GodotEnhancedInput;
 [assembly: ScriptBind(typeof(InputUser), nameof(InputUser.Haptics), "haptics", Property = true)]
 [assembly: ScriptBind(typeof(InputUser), nameof(InputUser.Recording), "recording", Property = true)]
 [assembly: ScriptBind(typeof(InputUser), nameof(InputUser.Diagnostics), "diagnostics", Property = true)]
+
+// A new user's options (create_user(route, options)): scripts set them as properties (options.name = "p1"), owner's U-A
+// decision 1; an AnalogSampling crosses as its number (64-bit, U-C).
+[assembly: ScriptBind(typeof(InputUserOptions), nameof(InputUserOptions.Name), "name", Property = true)]
+[assembly: ScriptBind(typeof(InputUserOptions), nameof(InputUserOptions.ProfileId), "profile_id", Property = true)]
+[assembly: ScriptBind(typeof(InputUserOptions), nameof(InputUserOptions.Configuration), "configuration", Property = true)]
+[assembly: ScriptBind(typeof(InputUserOptions), nameof(InputUserOptions.ActivateStartupContexts), "activate_startup_contexts", Property = true)]
+[assembly: ScriptBind(typeof(InputUserOptions), nameof(InputUserOptions.AnalogSampling), "analog_sampling", Property = true)]
+[assembly: ScriptBind(typeof(InputUserOptions), nameof(InputUserOptions.MirrorsToInputMap), "mirrors_to_input_map", Property = true)]
+[assembly: ScriptBind(typeof(InputUserOptions), nameof(InputUserOptions.RouteGameActionEvents), "route_game_action_events", Property = true)]
 
 // Pending the owner (discrepancy): C# Process and Physics throw a NullReferenceException for a user with no runtime
 // (InputUser.new()); the script properties answer null.

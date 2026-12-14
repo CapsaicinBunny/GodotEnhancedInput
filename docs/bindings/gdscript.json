@@ -4462,6 +4462,71 @@
       "csharpOnly": []
     },
     {
+      "name": "InputUserOptions",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "activate_startup_contexts",
+          "kind": "property",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "ActivateStartupContexts"
+        },
+        {
+          "name": "analog_sampling",
+          "kind": "property",
+          "parameters": [],
+          "returns": "int",
+          "returnsEnum": "AnalogSampling",
+          "binding": "generated",
+          "member": "AnalogSampling"
+        },
+        {
+          "name": "configuration",
+          "kind": "property",
+          "parameters": [],
+          "returns": "EnhancedInputConfig",
+          "binding": "generated",
+          "member": "Configuration"
+        },
+        {
+          "name": "mirrors_to_input_map",
+          "kind": "property",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "MirrorsToInputMap"
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "Name"
+        },
+        {
+          "name": "profile_id",
+          "kind": "property",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "ProfileId"
+        },
+        {
+          "name": "route_game_action_events",
+          "kind": "property",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "RouteGameActionEvents"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
       "name": "InputUserOwnership",
       "extends": "RefCounted",
       "tier": "Gameplay",
