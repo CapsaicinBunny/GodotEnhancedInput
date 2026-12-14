@@ -217,7 +217,7 @@ internal partial class InputPlayer : Node, ISourceReader
         public void Reset()
         {
             foreach (var m in Modifiers) m?.Reset();
-            foreach (var t in Triggers) t?.Reset();
+            foreach (var t in Triggers) t?.ResetKeepingSpent();   // an idle one-shot stays spent (TriggerMemory.Spent)
         }
 
         /// <summary>
