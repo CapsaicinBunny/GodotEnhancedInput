@@ -155,4 +155,59 @@ public class RuntimeCoreRegressionTests
         rig.Tick();
         rig.User.TryConsumeBufferedTrigger(jump, 1.0).Should().BeTrue();
     }
+
+    [Fact]
+    public void AnActionsOwnPressedTrigger_DoesNotFire_WhenItsKeyHeldAllAlongIsShownAgain()
+    {
+        // Closing a menu with Esc must not also press Pause, whose Pressed trigger is the action's own.
+        var pause = Make.Action("Pause");
+        pause.Triggers.Add(new PressedTrigger());
+        var close = Make.Action("Close");
+        var game = Make.Context("Game", Make.Bind(pause, Key.Escape));
+        var menu = Make.Context("Menu", Make.Bind(close, Key.Escape, new PressedTrigger()));
+        using var rig = new Rig().Add(game, 0).Add(menu, 10);
+        rig.Press(Key.Escape).Tick();
+        rig.Player.WasTriggered(close).Should().BeTrue();
+        rig.Player.ForceRemoveContext(menu);
+        bool fired = false;
+        for (int i = 0; i < 5; i++) fired |= rig.Tick().Player.WasTriggered(pause);
+        fired.Should().BeFalse("Esc was held all along");
+
+        // Let go and pressed again, it fires.
+        rig.Release(Key.Escape).Tick().Press(Key.Escape).Tick();
+        rig.Player.WasTriggered(pause).Should().BeTrue();
+    }
+
+    [Fact]
+    public void AnActionsOwnPressedTrigger_DoesNotFire_WhenTheActionIsEnabledAgainWhileHeld()
+    {
+        var jump = Make.Action("Jump");
+        jump.Triggers.Add(new PressedTrigger());
+        using var rig = new Rig().Add(Make.Context("Game", Make.Bind(jump, Key.Space)));
+        rig.Press(Key.Space).Tick();
+        rig.Player.WasTriggered(jump).Should().BeTrue();
+        rig.Player.SetActionEnabled(jump, false);
+        rig.Tick(3);
+        rig.Player.SetActionEnabled(jump, true);
+        bool fired = false;
+        for (int i = 0; i < 5; i++) fired |= rig.Tick().Player.WasTriggered(jump);
+        fired.Should().BeFalse("Space was held all along, as for a Pressed trigger on the binding");
+    }
+
+    [Fact]
+    public void AReleasedTrigger_ShownAgainWithItsInputBelowTheThreshold_SeesNoRelease()
+    {
+        var brake = Make.Action("Brake");
+        var menuAxis = Make.Action("MenuAxis", ActionValueKind.Axis1D);
+        var trigger = InputSource.ForJoyAxis(JoyAxis.TriggerLeft);
+        var game = Make.Context("Game", Make.Bind(brake, trigger, new ReleasedTrigger()));
+        var menu = Make.Context("Menu", Make.Bind(menuAxis, trigger));
+        using var rig = new Rig().Add(game, 0).Add(menu, 10);
+        rig.Player.FeedEvent(new InputEventJoypadMotion { Axis = JoyAxis.TriggerLeft, AxisValue = 0.2f, Device = 0 });
+        rig.Tick();
+        rig.Player.ForceRemoveContext(menu);
+        var seen = ActionEvents.None;
+        for (int i = 0; i < 5; i++) seen |= rig.Tick().Player.GetState(brake).Events;
+        seen.Should().Be(ActionEvents.None, "the trigger rests at 0.2, below the 0.5 threshold: nothing was pressed or let go");
+    }
 }

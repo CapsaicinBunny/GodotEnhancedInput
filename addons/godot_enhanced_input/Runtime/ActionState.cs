@@ -159,6 +159,10 @@ internal sealed class ActionState
     internal ulong ResolvedTick;
     internal ulong StepId;
     internal bool HadBindings;
+
+    // Every binding of the action was hidden (blocked, consumed, paused, the action disabled), so its own trigger
+    // memories were reset: when it is evaluated again they start as a resumed binding's do (InputPlayer.PrimeResumed).
+    internal bool TriggersHidden;
     internal double EvalTime;            // seconds into the current tick of the last evaluation
     internal ulong EvalTick;
     internal ActionEvents FrameDispatched;
@@ -413,6 +417,7 @@ internal sealed class ActionState
         _facts.NumericValue = _rawRaw = _inputRaw = Vector4.Zero;
         ConsumedActivation = TriggerCount;   // nothing from before the reset can be consumed
         Injected = false;
+        TriggersHidden = false;
         ResetMemories();
     }
 
