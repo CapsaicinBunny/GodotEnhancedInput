@@ -558,7 +558,7 @@ public sealed class GeneratorTests
     // Godot registers nonpublic members for scripts too; the check reads what its generators register and requires
     // [IgnoreMember] on each, and --annotate adds it.
     [Fact]
-    public void ANonpublicMemberGodotRegisters_MustBeIgnored_AndMigrateMarksIt()
+    public void ANonpublicMemberGodotRegisters_MustBeIgnored_AndAnnotateMarksIt()
     {
         const string source = Header + """
             [assembly: ScriptApi(typeof(Thing))]
@@ -729,12 +729,24 @@ public sealed class GeneratorTests
         return json.RootElement.GetProperty("Properties").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString() ?? "");
     }
 
-    // The repository itself: the committed bindings, manifest and gei.gd are what the generator writes.
+    // The repository itself: the committed bindings, manifest and gei.gd are what the generator writes, and the check
+    // (strict, as CI runs it) reads them without editing a file (decision 8: verification never modifies sources).
     [Fact]
-    public void TheRepository_IsCurrent()
+    public void TheRepository_IsCurrent_AndTheCheckEditsNothing()
     {
-        var r = Generator.Run(Root, new AnalyzerOptions(), new IScriptTarget[] { new GDScriptTarget() });
+        var before = Snapshot();
+        var r = Generator.Run(Root, new AnalyzerOptions { Strict = true }, new IScriptTarget[] { new GDScriptTarget() });
         Assert.Equal("", string.Join(" ", r.Diagnostics.Where(d => d.Severity == Severity.Error).Select(d => d.Code).Distinct().Order()));
         Assert.Empty(Generator.Compare(Root, r));
+        Assert.Equal(before, Snapshot());
+
+        static string Snapshot()
+        {
+            var lines = new[] { "addons", "docs/bindings" }
+                .SelectMany(d => Directory.EnumerateFiles(Path.Combine(Root, d), "*", SearchOption.AllDirectories))
+                .Order(StringComparer.Ordinal)
+                .Select(f => $"{Path.GetRelativePath(Root, f)} {File.GetLastWriteTimeUtc(f).Ticks} {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f)))}");
+            return string.Join("\n", lines);
+        }
     }
 }
