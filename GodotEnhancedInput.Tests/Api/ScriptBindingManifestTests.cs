@@ -114,6 +114,92 @@ public sealed class ScriptBindingManifestTests
         Assert.True(problems.Count == 0, string.Join("\n", problems));
     }
 
+    /// <summary>
+    /// Everything Godot lets a script reach on each script-facing type, as the running engine reports it, against the
+    /// committed Api/ScriptSurface.txt. Godot exposes every method, property and field of a C# script class whose types it
+    /// can marshal, whatever its C# access, unless it is marked [IgnoreMember]: every nonpublic one is (the generator's
+    /// SB052 requires it), but for its one rule: a [Tool] class's fields and properties stay registered, because the
+    /// editor's reload saves and restores exactly what Godot registers (marked "kept" here). This lists the snake_case
+    /// methods (the script API, as in the manifest), the public C# members and the signals, and fails on any other
+    /// nonpublic member. Rewrite it on purpose with GEI_WRITE_API=1.
+    /// </summary>
+    [Fact]
+    public void WhatScriptsCanReach_IsTheCommittedSurface()
+    {
+        var lines = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var name in Manifest().Keys)
+        {
+            var type = ClrType(name);
+            var script = ResourceLoader.Load<Script>(type.GetCustomAttribute<ScriptPathAttribute>(inherit: false)!.Path);
+            foreach (var d in script.GetScriptMethodList())
+            {
+                var method = d["name"].AsString();
+                lines.Add(method.Length > 0 && char.IsLower(method[0]) ? $"{name}.{method}() script" : $"{name}.{method}() {Access(type, method)}");
+            }
+            foreach (var d in script.GetScriptPropertyList())
+            {
+                var property = d["name"].AsString();
+                var member = Member(type, property);
+                bool writable = member switch { PropertyInfo p => p.SetMethod != null, FieldInfo f => !f.IsInitOnly, _ => false };
+                string access = member == null ? "script" : Access(type, property);
+                bool kept = member != null && access != "public" && IsTool(member.DeclaringType!);
+                lines.Add($"{name}.{property} {access} {(writable ? "read-write" : "read-only")}{(kept ? " kept: [Tool] reload" : "")}");
+            }
+            foreach (var d in script.GetScriptSignalList()) lines.Add($"{name}.{d["name"].AsString()} signal");
+        }
+
+        // Nonpublic members are [IgnoreMember] (the generator's SB052): scripts reach only the public API, and a [Tool]
+        // class's data, which the editor's reload needs.
+        var nonPublic = lines.Where(l => System.Text.RegularExpressions.Regex.IsMatch(l, @" (private|internal|protected)\b") && !l.EndsWith(" kept: [Tool] reload", StringComparison.Ordinal)).ToList();
+        Assert.True(nonPublic.Count == 0, $"{nonPublic.Count} nonpublic members scripts can reach:\n" + string.Join("\n", nonPublic));
+
+        string path = Path.Combine(PublicApiTests.SnapshotDirectory, "ScriptSurface.txt");
+        string text = "# What scripts can reach on each script-facing type (see ScriptBindingManifestTests). Generated: GEI_WRITE_API=1.\n"
+                      + string.Join("\n", lines) + "\n";
+        if (System.Environment.GetEnvironmentVariable("GEI_WRITE_API") == "1") File.WriteAllText(path, text);
+        Assert.True(File.Exists(path), $"No script surface at {path}: run once with GEI_WRITE_API=1.");
+        var committed = File.ReadAllLines(path).Where(l => !l.StartsWith('#')).ToHashSet(StringComparer.Ordinal);
+        var added = lines.Except(committed).ToList();
+        var removed = committed.Except(lines).ToList();
+        Assert.True(added.Count + removed.Count == 0, "What scripts can reach changed. If that is intended, run with GEI_WRITE_API=1 and review "
+            + "the diff of Api/ScriptSurface.txt.\n" + string.Join("\n", added.Select(l => "+ " + l).Concat(removed.Select(l => "- " + l))));
+    }
+
+    // Godot runs a class in the editor when it has [Tool] itself (not inherited) or is nested in such a class.
+    private static bool IsTool(Type type)
+        => type.IsDefined(typeof(ToolAttribute), inherit: false) || type.DeclaringType?.IsDefined(typeof(ToolAttribute), inherit: false) == true;
+
+    private const BindingFlags All = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+
+    // The C# access of a member a script reaches (every overload's, from the class that declares it up the hierarchy).
+    private static string Access(Type type, string name)
+    {
+        for (var t = type; t != null; t = t.BaseType)
+        {
+            // An overload marked [IgnoreMember] is not what Godot registers under the name.
+            var found = t.GetMember(name, All).Where(m => m.GetCustomAttribute<IgnoreMemberAttribute>() == null).ToArray();
+            if (found.Length == 0) continue;
+            return string.Join(",", found.Select(m => m switch
+            {
+                MethodInfo x => AccessOf(x),
+                PropertyInfo p => AccessOf(p.GetMethod ?? p.SetMethod),
+                FieldInfo f => f.IsPublic ? "public" : f.IsAssembly ? "internal" : f.IsFamily ? "protected" : f.IsFamilyOrAssembly ? "protected internal" : "private",
+                _ => "other",
+            }).Distinct().Order(StringComparer.Ordinal));
+        }
+        return "engine";
+    }
+
+    private static string AccessOf(MethodBase m)
+        => m.IsPublic ? "public" : m.IsAssembly ? "internal" : m.IsFamily ? "protected" : m.IsFamilyOrAssembly ? "protected internal" : "private";
+
+    private static MemberInfo Member(Type type, string name)
+    {
+        for (var t = type; t != null; t = t.BaseType)
+            if (t.GetMember(name, All).FirstOrDefault(m => m is PropertyInfo or FieldInfo) is { } m) return m;
+        return null;
+    }
+
     // The manifest's types are the C# classes it names, deriving from what it says.
     [Fact]
     public void TheManifestsTypes_AreThePluginsClasses()
