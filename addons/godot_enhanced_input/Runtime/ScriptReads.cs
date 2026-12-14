@@ -104,7 +104,8 @@ internal static class ScriptReads
     /// </summary>
     public static InputEndReason? EndReason(Variant value, string method)
     {
-        if (value.VariantType == Variant.Type.Int && (InputEndReason)value.AsInt32() is var numbered && Enum.IsDefined(numbered)) return numbered;
+        if (value.VariantType == Variant.Type.Int && value.AsInt64() is >= int.MinValue and <= int.MaxValue
+            && (InputEndReason)value.AsInt32() is var numbered && Enum.IsDefined(numbered)) return numbered;
         if (value.VariantType is Variant.Type.String or Variant.Type.StringName)
             foreach (var defined in Enum.GetValues<InputEndReason>())
                 if (string.Equals(defined.ToString(), value.AsString(), StringComparison.OrdinalIgnoreCase)) return defined;
