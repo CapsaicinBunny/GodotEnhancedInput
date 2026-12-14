@@ -415,8 +415,4 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// <summary>GDScript: sets the refresh period of slow effects.</summary>
     [UserChange]
     public bool set_refresh_seconds(float seconds) => _a.Change("set_refresh_seconds", () => RefreshSeconds = seconds);
-
-    /// <summary>GDScript: the backend devices the user's effects can reach.</summary>
-    [UserRead]
-    internal string[] get_owned_custom_devices() => new List<string>(OwnedCustomDevices).ToArray();
 }

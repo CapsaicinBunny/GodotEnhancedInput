@@ -137,18 +137,6 @@ public sealed partial class InputUserControlSchemes : RefCounted, IUserFeature
     public bool is_binding_active(Variant context, ActionBinding binding)
         => _a.Binding(binding, context, "is_binding_active", out var c) && IsBindingActive(c, binding);
 
-    /// <summary>GDScript: the devices the user owns.</summary>
-    [UserRead]
-    internal Godot.Collections.Array<InputDeviceInfo> get_owned_devices() => new(GetOwnedDevices());
-
-    /// <summary>GDScript: the ids of the devices the user owns.</summary>
-    [UserRead]
-    internal string[] get_owned_device_ids() => new List<string>(OwnedDeviceIds).ToArray();
-
-    /// <summary>GDScript: the connected devices the user can use.</summary>
-    [UserRead]
-    internal Godot.Collections.Array<InputDeviceInfo> get_usable_devices() => new(GetUsableDevices());
-
     /// <summary>GDScript: whether a control scheme's required devices are there. False, with an error, without one.</summary>
     [UserRead]
     public bool required_devices_available(InputControlScheme scheme) => _a.Present("required_devices_available", scheme, "scheme") && RequiredDevicesAvailable(scheme);

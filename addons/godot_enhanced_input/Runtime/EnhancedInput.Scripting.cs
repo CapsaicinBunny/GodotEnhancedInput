@@ -55,9 +55,6 @@ public partial class EnhancedInput
     public InputDeviceInfo get_custom_device(string device_type, int index)
         => string.IsNullOrEmpty(device_type) ? null : GetCustomDevice(device_type, index);
 
-    /// <summary>GDScript: the joypad indices connected now (<see cref="ConnectedJoypads"/>), a copy.</summary>
-    internal Godot.Collections.Array<int> get_connected_joypads() => new(ConnectedJoypads);
-
     /// <summary>GDScript: how many stuck keys or buttons the host has released (<see cref="StuckInputReleased"/>).</summary>
     [ApiTier(ApiTier.Tooling)]
     public int get_stuck_input_released() => StuckInputReleased;

@@ -159,13 +159,6 @@
           "member": "FindAction"
         },
         {
-          "name": "get_connected_joypads",
-          "parameters": [],
-          "returns": "Array[int]",
-          "binding": "not-public",
-          "reason": "internal in C#, callable from scripts"
-        },
-        {
           "name": "get_custom_device",
           "parameters": [
             {
@@ -3616,27 +3609,6 @@
           "member": "Available"
         },
         {
-          "name": "get_owned_device_ids",
-          "parameters": [],
-          "returns": "PackedStringArray",
-          "binding": "not-public",
-          "reason": "internal in C#, callable from scripts"
-        },
-        {
-          "name": "get_owned_devices",
-          "parameters": [],
-          "returns": "Array[InputDeviceInfo]",
-          "binding": "not-public",
-          "reason": "internal in C#, callable from scripts"
-        },
-        {
-          "name": "get_usable_devices",
-          "parameters": [],
-          "returns": "Array[InputDeviceInfo]",
-          "binding": "not-public",
-          "reason": "internal in C#, callable from scripts"
-        },
-        {
           "name": "get_user",
           "parameters": [],
           "returns": "InputUser",
@@ -3897,13 +3869,6 @@
           "returns": "String",
           "binding": "hand-written",
           "member": "ForceFeedbackStrengthSetting"
-        },
-        {
-          "name": "get_owned_custom_devices",
-          "parameters": [],
-          "returns": "PackedStringArray",
-          "binding": "not-public",
-          "reason": "internal in C#, callable from scripts"
         },
         {
           "name": "get_playing",
@@ -4914,20 +4879,6 @@
           "member": "ForceCancelCapture"
         },
         {
-          "name": "get_capture_id",
-          "parameters": [],
-          "returns": "String",
-          "binding": "not-public",
-          "reason": "internal in C#, callable from scripts"
-        },
-        {
-          "name": "get_capture_part",
-          "parameters": [],
-          "returns": "int",
-          "binding": "not-public",
-          "reason": "internal in C#, callable from scripts"
-        },
-        {
           "name": "get_current_capture",
           "parameters": [],
           "returns": "RebindCapture",
@@ -4940,13 +4891,6 @@
           "returns": "Array[EnhancedInputMappingContext]",
           "binding": "hand-written",
           "member": "GetKnownContexts"
-        },
-        {
-          "name": "get_last_capture_timed_out",
-          "parameters": [],
-          "returns": "bool",
-          "binding": "not-public",
-          "reason": "internal in C#, callable from scripts"
         },
         {
           "name": "get_session",
@@ -4980,13 +4924,6 @@
           "returns": "InputUser",
           "binding": "hand-written",
           "member": "User"
-        },
-        {
-          "name": "is_capturing",
-          "parameters": [],
-          "returns": "bool",
-          "binding": "not-public",
-          "reason": "internal in C#, callable from scripts"
         },
         {
           "name": "rebind",
@@ -5207,18 +5144,6 @@
           "returns": "InputUser",
           "binding": "hand-written",
           "member": "User"
-        },
-        {
-          "name": "may_use_joypad",
-          "parameters": [
-            {
-              "name": "device",
-              "type": "int"
-            }
-          ],
-          "returns": "bool",
-          "binding": "not-public",
-          "reason": "internal in C#, callable from scripts"
         },
         {
           "name": "reset_orientation",

@@ -472,8 +472,4 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     internal string CaptureId => _a.Reading?.CaptureId;
     internal int CapturePart => _a.Reading?.CapturePart ?? -1;
     internal bool LastCaptureTimedOut => _a.Reading?.LastCaptureTimedOut ?? false;
-    internal bool is_capturing() => IsCapturing;
-    internal string get_capture_id() => CaptureId ?? string.Empty;
-    internal int get_capture_part() => CapturePart;
-    internal bool get_last_capture_timed_out() => LastCaptureTimedOut;
 }

@@ -908,14 +908,12 @@ public sealed class UserRebindingCoverageTests
     {
         using var s = new Setup();
         var r = s.Rebinding;
-        r.get_capture_id().Should().BeEmpty();
-        r.get_capture_part().Should().Be(-1);
-        r.is_capturing().Should().BeFalse();
+        r.get_current_capture().Should().BeNull();
         r.begin_capture("nope", default, -1).Should().BeNull();
 
         var options = new Godot.Collections.Dictionary { ["keyboard"] = false, ["mouse"] = false, ["any_joypad"] = false, ["axis_threshold"] = 0.9 };
         r.begin_capture("jump_key", options, -1).Should().NotBeNull();
-        r.get_capture_id().Should().Be("jump_key");
+        r.get_current_capture().get_id().Should().Be("jump_key");
         s.Feed(Rig.KeyEvent(Key.K, true)).Should().BeFalse("the keyboard is off");
         s.Feed(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true }).Should().BeFalse("the mouse is off");
         s.Feed(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = 0.8f, Device = 1 }).Should().BeFalse("under the 0.9 threshold");
@@ -923,11 +921,12 @@ public sealed class UserRebindingCoverageTests
         var bound = s.Current("jump_key");
         (bound.JoyAxis, bound.AxisRange, bound.Device).Should().Be((JoyAxis.LeftX, JoyAxisRange.Negative, 1));
 
-        r.begin_capture("move_keys", default, 2).Should().NotBeNull();
-        r.get_capture_part().Should().Be(2);
+        var part = r.begin_capture("move_keys", default, 2);
+        part.Should().NotBeNull();
+        r.get_current_capture().get_part().Should().Be(2);
         r.force_cancel_capture().Should().BeTrue();
-        r.is_capturing().Should().BeFalse();
-        r.get_last_capture_timed_out().Should().BeFalse();
+        r.get_current_capture().Should().BeNull();
+        part.get_status().Should().NotBe((int)RebindCaptureStatus.TimedOut);
     }
 
     [Fact]
@@ -948,7 +947,7 @@ public sealed class UserRebindingCoverageTests
         r.get_slots().Should().BeEmpty();
         r.get_slot("jump_key").Should().BeNull();
         r.get_known_contexts().Should().BeEmpty();
-        r.get_capture_id().Should().BeEmpty();
+        r.get_current_capture().Should().BeNull();
         ResolvedSource(s.User.Layouts.resolve("game", s.JumpKey)).Should().BeNull("a closed user knows no context by that name");
         ResolvedSource(s.User.Layouts.resolve(s.Game, s.JumpKey)).Should().BeSameAs(s.JumpKey.Source, "the binding's own source, as in C#");
         s.User.Layouts.Resolve(s.Game, s.JumpKey).Source.Should().BeSameAs(s.JumpKey.Source, "C#: the binding's own source");
