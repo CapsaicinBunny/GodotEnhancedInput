@@ -47,7 +47,7 @@ public sealed class TriggerMemory
     /// modifier does with <see cref="ModifierMemory.GetCustom{T}"/>.
     /// </summary>
     /// <remarks>
-    /// A <see cref="Custom"/> of another type is replaced: one trigger owns its memory. A dropped or replaced state is
+    /// Custom state of another type is replaced: one trigger owns its memory. A dropped or replaced state is
     /// not disposed; hold nothing in it that needs releasing.
     /// </remarks>
     public T GetCustom<T>() where T : class, new() => CustomSlot.Get<T>(ref Custom);
@@ -326,7 +326,7 @@ public abstract partial class InputTrigger : Resource
     internal virtual void CollectInputs(System.Collections.Generic.List<InputSource> into, System.Collections.Generic.HashSet<InputSequence> visiting) { }
 
     /// <summary>
-    /// Evaluates this trigger for one tick. Keeps <see cref="TriggerMemory.WasActuated"/> and
+    /// Evaluates this trigger for one tick. Keeps the memory's record of whether the value was actuated and
     /// <see cref="TriggerMemory.LastPhase"/> up to date around <see cref="Update"/>.
     /// </summary>
     public TriggerPhase Evaluate(in TriggerContext context)
@@ -350,7 +350,7 @@ public abstract partial class InputTrigger : Resource
     /// are zero): override it in a trigger with a timer or a count to show. False (the default) for a trigger with
     /// nothing to show; it is then left out of <see cref="InputUser.GetTriggerProgress(EnhancedInputAction)"/>.
     /// The memory is a copy of the trigger's own, so writing to its fields changes nothing the evaluator keeps; its
-    /// <see cref="TriggerMemory.Custom"/> state is the trigger's own object, though, shared by reference: read it with
+    /// custom state (<see cref="TriggerMemory.GetCustom{T}"/>) is the trigger's own object, though, shared by reference: read it with
     /// <see cref="TriggerMemory.TryGetCustom{T}"/> and change nothing in it. Reading progress again from here (of
     /// any action) works and leaves the outer read alone; an exception reaches the caller of
     /// <see cref="InputUser.GetTriggerProgress(EnhancedInputAction)"/>.

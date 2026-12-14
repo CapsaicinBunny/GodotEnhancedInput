@@ -56,7 +56,7 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
 
     /// <summary>
     /// A copy of a modifier's memory for one binding (smoothing histories and the like), or null: changing it changes
-    /// nothing (diagnostics observe, never steer). A custom modifier's own <see cref="ModifierMemory.Custom"/> object is
+    /// nothing (diagnostics observe, never steer). A custom modifier's own custom state (<see cref="ModifierMemory.GetCustom{T}"/>) is
     /// cloned when it implements <see cref="ICloneable"/>, and otherwise shared: change it and the modifier sees it.
     /// </summary>
     [UserRead]
