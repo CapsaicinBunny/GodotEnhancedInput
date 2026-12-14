@@ -52,14 +52,14 @@ public partial class EnhancedInput : IScriptCalls
 
     // publish_frames: InputLoop.Physics (0) or Process (1); false, with an error, for anything else.
     [IgnoreMember]
-    private bool ScriptPublishFrames(InputLoop loop, string method)
+    private bool ScriptPublishFrames(long loop, string method)
     {
-        if (loop is not (InputLoop.Process or InputLoop.Physics))
+        if (loop is not ((long)InputLoop.Process or (long)InputLoop.Physics))   // the long itself: never cut to its low bits
         {
-            GD.PushError($"[GodotEnhancedInput] {method}: {(int)loop} is not an InputLoop (0 physics, 1 process).");
+            GD.PushError($"[GodotEnhancedInput] {method}: {loop} is not an InputLoop (0 physics, 1 process).");
             return false;
         }
-        PublishFrames(loop);
+        PublishFrames((InputLoop)loop);
         return true;
     }
 

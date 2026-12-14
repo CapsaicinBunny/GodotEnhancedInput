@@ -139,7 +139,7 @@ partial class InputUserHaptics
 
     /// <inheritdoc cref="SetTriggerResistance(TriggerSide, TriggerResistance)"/>
     [UserChange]
-    public bool set_trigger_resistance(int side, Variant resistance)
+    public bool set_trigger_resistance(long side, Variant resistance)
     {
         try { return ScriptSetTriggerResistance(side, resistance, "set_trigger_resistance"); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_trigger_resistance", e)) { return default; }
@@ -147,7 +147,7 @@ partial class InputUserHaptics
 
     /// <inheritdoc cref="SetTriggerResistance(InputDeviceInfo, TriggerSide, TriggerResistance)"/>
     [UserChange]
-    public bool set_trigger_resistance_on(InputDeviceInfo device, int side, Variant resistance)
+    public bool set_trigger_resistance_on(InputDeviceInfo device, long side, Variant resistance)
     {
         try { return ScriptSetTriggerResistanceOn(device, side, resistance, "set_trigger_resistance_on"); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_trigger_resistance_on", e)) { return default; }

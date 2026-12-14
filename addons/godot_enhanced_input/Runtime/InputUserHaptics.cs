@@ -302,17 +302,17 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// and frequency (numbers); null turns it off. False, with an error, for another key or a value of the wrong type.
     /// </summary>
     [IgnoreMember]
-    private bool ScriptSetTriggerResistance(int side, Variant resistance, string method)
+    private bool ScriptSetTriggerResistance(long side, Variant resistance, string method)
         => _a.Open(method) && Resistance(side, resistance, method, out var s, out var r)
            && _a.Answer(method, () => SetTriggerResistance(s, r), false);
 
     /// <summary>GDScript: sets a trigger's resistance on one pad (as <see cref="set_trigger_resistance"/>); false when it is not a connected pad of the user's.</summary>
     [IgnoreMember]
-    private bool ScriptSetTriggerResistanceOn(InputDeviceInfo device, int side, Variant resistance, string method)
+    private bool ScriptSetTriggerResistanceOn(InputDeviceInfo device, long side, Variant resistance, string method)
         => DeviceArg(device, method) && Resistance(side, resistance, method, out var s, out var r)
            && _a.Answer(method, () => SetTriggerResistance(device, s, r), false);
 
-    private bool Resistance(int side, Variant resistance, string method, out TriggerSide trigger, out TriggerResistance r)
+    private bool Resistance(long side, Variant resistance, string method, out TriggerSide trigger, out TriggerResistance r)
     {
         r = TriggerResistance.Off;
         if (!_a.Defined(method, side, out trigger)) return false;

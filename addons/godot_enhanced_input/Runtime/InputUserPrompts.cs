@@ -201,11 +201,11 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
 
     // list / list_for: the prompts as Dictionaries (PromptData), for a device kind (−1: the last used) and a style (−1: the detected one).
     [IgnoreMember]
-    private Godot.Collections.Array<Godot.Collections.Dictionary> ScriptList(Variant action, int kind, string method)
+    private Godot.Collections.Array<Godot.Collections.Dictionary> ScriptList(Variant action, long kind, string method)
         => Listed(method, action, ScriptReads.DeviceKindOrLast(kind), null);
 
     [IgnoreMember]
-    private Godot.Collections.Array<Godot.Collections.Dictionary> ScriptListFor(Variant action, int kind, int style, string method)
+    private Godot.Collections.Array<Godot.Collections.Dictionary> ScriptListFor(Variant action, long kind, long style, string method)
         => Listed(method, action, ScriptReads.DeviceKindOrLast(kind), ScriptReads.StyleOrDetected(style));
 
     private Godot.Collections.Array<Godot.Collections.Dictionary> Listed(string method, Variant action, InputDeviceKind? kind, JoypadStyle? style)

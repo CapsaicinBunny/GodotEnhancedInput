@@ -37,10 +37,10 @@ public sealed partial class InputUser : IScriptActionReader, IScriptCalls
     private bool ScriptFeed(InputEvent @event, string method) => FeedAt(@event, (int)IntakeStage.Direct, method);
 
     [IgnoreMember]
-    private bool ScriptFeedAtStage(InputEvent @event, int stage, string method) => FeedAt(@event, stage, method);
+    private bool ScriptFeedAtStage(InputEvent @event, long stage, string method) => FeedAt(@event, stage, method);
 
     [IgnoreMember]
-    private bool FeedAt(InputEvent @event, int stage, string method)
+    private bool FeedAt(InputEvent @event, long stage, string method)
     {
         if (!Open(method)) return false;
         if (@event == null)
@@ -48,7 +48,7 @@ public sealed partial class InputUser : IScriptActionReader, IScriptCalls
             GD.PushError($"[GodotEnhancedInput] {method} on {this}: no event.");
             return false;
         }
-        if (!Enum.IsDefined((IntakeStage)stage))
+        if (stage is < (long)IntakeStage.Direct or > (long)IntakeStage.Unhandled)   // the long itself: never cut to its low bits
         {
             GD.PushError($"[GodotEnhancedInput] {method} on {this}: no intake stage {stage} (0 direct, 1 early, 2 unhandled).");
             return false;

@@ -35,7 +35,7 @@ partial class InputUserRebinding
 
     /// <inheritdoc cref="FindConflicts"/>
     [UserRead]
-    public Godot.Collections.Array<Godot.Collections.Dictionary> find_conflicts(string id, Variant source, int scope)
+    public Godot.Collections.Array<Godot.Collections.Dictionary> find_conflicts(string id, Variant source, long scope)
     {
         try { return ScriptFindConflicts(id, source, scope, "find_conflicts"); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("find_conflicts", e)) { return new(); }
@@ -99,7 +99,7 @@ partial class InputUserRebinding
 
     /// <inheritdoc cref="Rebind"/>
     [UserChange]
-    public Godot.Collections.Dictionary rebind(string id, Variant source, int policy, int scope)
+    public Godot.Collections.Dictionary rebind(string id, Variant source, long policy, long scope)
     {
         try { return ScriptRebind(id, source, policy, scope, "rebind"); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("rebind", e)) { return default; }
@@ -107,7 +107,7 @@ partial class InputUserRebinding
 
     /// <inheritdoc cref="RebindPart"/>
     [UserChange]
-    public Godot.Collections.Dictionary rebind_part(string id, int part, Variant source, int policy, int scope)
+    public Godot.Collections.Dictionary rebind_part(string id, int part, Variant source, long policy, long scope)
     {
         try { return ScriptRebindPart(id, part, source, policy, scope, "rebind_part"); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("rebind_part", e)) { return default; }

@@ -390,6 +390,29 @@ public sealed class GeneratorTests
         Assert.Contains("public bool has_value(Variant action) => global::GodotEnhancedInput.ScriptActionReads.HasValue(this, action, \"has_value\");", file);
     }
 
+    // A Via adapter that takes the script's number as a long (checking it itself) keeps the member's enum in the
+    // manifest: the parameter is described as the enum it stands for (U-C), as the member's direct form would be.
+    [Fact]
+    public void AViaAdaptersLong_ForTheMembersEnum_IsDescribedAsThatEnum()
+    {
+        var r = Run(Header + """
+            [assembly: ScriptEnum(typeof(Mode), "Mode")]
+            [assembly: ScriptApi(typeof(Thing))]
+            public enum Mode { Off, On }
+            public partial class Thing : RefCounted
+            {
+                [ScriptBind("use", Via = nameof(ScriptUse))] public bool Use(Mode mode, int count) => true;
+                private bool ScriptUse(long mode, long count, string method) => true;
+            }
+            """);
+        Assert.Equal("", Codes(r));
+        Assert.Contains("public bool use(long mode, long count) => ScriptUse(mode, count, \"use\");", r.Files["addons/x/Generated/Thing.Bindings.g.cs"]);
+        var manifest = r.Files.Single(f => f.Key.EndsWith("gdscript.json", StringComparison.Ordinal)).Value;
+        var use = manifest[manifest.IndexOf("\"use\"", StringComparison.Ordinal)..];
+        Assert.Matches("\"name\": \"mode\",\\s*\"type\": \"int\",\\s*\"enum\": \"[A-Za-z.]*Mode\"", use);
+        Assert.Matches("\"name\": \"count\",\\s*\"type\": \"int\"\\s*}", use);   // a long for an int stays an int
+    }
+
     [Fact]
     public void Enums_AreWrittenAsNamedValues_InDotNetsOrder()
     {

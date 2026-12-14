@@ -113,7 +113,7 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="Feed"/>
-    public bool feed_at_stage(InputEvent @event, int stage)
+    public bool feed_at_stage(InputEvent @event, long stage)
     {
         try { return ScriptFeedAtStage(@event, stage, "feed_at_stage"); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("feed_at_stage", e)) { return default; }

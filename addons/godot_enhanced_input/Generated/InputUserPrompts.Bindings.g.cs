@@ -19,7 +19,7 @@ partial class InputUserPrompts
 
     /// <inheritdoc cref="BBCode"/>
     [UserRead]
-    public string bbcode_for(Variant action, int kind, string separator, int height)
+    public string bbcode_for(Variant action, long kind, string separator, int height)
     {
         if (((IUserFeature)this).ScriptAction(action, "bbcode_for") is not { } resolved0) return string.Empty;
         try { return BBCode(resolved0, global::GodotEnhancedInput.ScriptReads.DeviceKindOrLast(kind), separator, height); }
@@ -117,7 +117,7 @@ partial class InputUserPrompts
 
     /// <inheritdoc cref="Icon"/>
     [UserRead]
-    public Texture2D icon_for(Variant action, int kind)
+    public Texture2D icon_for(Variant action, long kind)
     {
         if (((IUserFeature)this).ScriptAction(action, "icon_for") is not { } resolved0) return default;
         try { return Icon(resolved0, global::GodotEnhancedInput.ScriptReads.DeviceKindOrLast(kind)); }
@@ -126,7 +126,7 @@ partial class InputUserPrompts
 
     /// <inheritdoc cref="List"/>
     [UserRead]
-    public Godot.Collections.Array<Godot.Collections.Dictionary> list(Variant action, int kind)
+    public Godot.Collections.Array<Godot.Collections.Dictionary> list(Variant action, long kind)
     {
         try { return ScriptList(action, kind, "list"); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("list", e)) { return new(); }
@@ -134,7 +134,7 @@ partial class InputUserPrompts
 
     /// <inheritdoc cref="List"/>
     [UserRead]
-    public Godot.Collections.Array<Godot.Collections.Dictionary> list_for(Variant action, int kind, int style)
+    public Godot.Collections.Array<Godot.Collections.Dictionary> list_for(Variant action, long kind, long style)
     {
         try { return ScriptListFor(action, kind, style, "list_for"); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("list_for", e)) { return new(); }
@@ -191,7 +191,7 @@ partial class InputUserPrompts
 
     /// <inheritdoc cref="Text"/>
     [UserRead]
-    public string text_for(Variant action, int kind, string separator)
+    public string text_for(Variant action, long kind, string separator)
     {
         if (((IUserFeature)this).ScriptAction(action, "text_for") is not { } resolved0) return string.Empty;
         try { return Text(resolved0, global::GodotEnhancedInput.ScriptReads.DeviceKindOrLast(kind), separator); }

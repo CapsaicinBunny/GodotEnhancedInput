@@ -155,6 +155,15 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
         if (!Enum.IsDefined(value)) throw new ArgumentOutOfRangeException(name, value, $"Not a {typeof(T).Name}.");
     }
 
+    // A script's number as the enum, refused as C# refuses an undefined value (the same exception and message) when the
+    // enum does not define it: a number the enum cannot hold is never cut to its low bits first.
+    private static T Defined<T>(long value, string name) where T : struct, Enum
+    {
+        foreach (var defined in Enum.GetValues<T>())
+            if (Convert.ToInt64(defined) == value) return defined;
+        throw new ArgumentOutOfRangeException(name, value, $"Not a {typeof(T).Name}.");
+    }
+
     /// <summary>Leaves a slot without a source.</summary>
     [UserChange]
     public RebindResult Clear(string id) => _a.Changing().ClearRebind(id);
@@ -290,37 +299,37 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
 
     // find_conflicts: the conflicts as Dictionaries (ConflictData); none for a null source.
     [IgnoreMember]
-    private Godot.Collections.Array<Godot.Collections.Dictionary> ScriptFindConflicts(string id, Variant source, int scope, string method)
+    private Godot.Collections.Array<Godot.Collections.Dictionary> ScriptFindConflicts(string id, Variant source, long scope, string method)
     {
         _ = _a.Live;   // a disposed handle throws first, whatever the arguments
         var all = new Godot.Collections.Array<Godot.Collections.Dictionary>();
         if (SourceOf(source) is not { } s)
         {
-            Defined((ConflictScope)scope, nameof(scope));   // with no source too, an undefined scope is refused as C# refuses it
+            Defined<ConflictScope>(scope, nameof(scope));   // with no source too, an undefined scope is refused as C# refuses it
             return all;
         }
-        foreach (var c in FindConflicts(id, s, (ConflictScope)scope)) all.Add(ConflictData(c));
+        foreach (var c in FindConflicts(id, s, Defined<ConflictScope>(scope, nameof(scope)))) all.Add(ConflictData(c));
         return all;
     }
 
     // rebind / rebind_part: the result as a Dictionary (ResultData).
     [IgnoreMember]
-    private Godot.Collections.Dictionary ScriptRebind(string id, Variant source, int policy, int scope, string method)
+    private Godot.Collections.Dictionary ScriptRebind(string id, Variant source, long policy, long scope, string method)
     {
         // As before generation: a closed user, then an undefined policy or scope, then the source path.
         _a.Changing();
-        Defined((RebindConflictPolicy)policy, nameof(policy));
-        Defined((ConflictScope)scope, nameof(scope));
-        return ResultData(Rebind(id, SourceOf(source), (RebindConflictPolicy)policy, (ConflictScope)scope));
+        var p = Defined<RebindConflictPolicy>(policy, nameof(policy));
+        var sc = Defined<ConflictScope>(scope, nameof(scope));
+        return ResultData(Rebind(id, SourceOf(source), p, sc));
     }
 
     [IgnoreMember]
-    private Godot.Collections.Dictionary ScriptRebindPart(string id, int part, Variant source, int policy, int scope, string method)
+    private Godot.Collections.Dictionary ScriptRebindPart(string id, int part, Variant source, long policy, long scope, string method)
     {
         _a.Changing();
-        Defined((RebindConflictPolicy)policy, nameof(policy));
-        Defined((ConflictScope)scope, nameof(scope));
-        return ResultData(RebindPart(id, part, SourceOf(source), (RebindConflictPolicy)policy, (ConflictScope)scope));
+        var p = Defined<RebindConflictPolicy>(policy, nameof(policy));
+        var sc = Defined<ConflictScope>(scope, nameof(scope));
+        return ResultData(RebindPart(id, part, SourceOf(source), p, sc));
     }
 
     // begin_capture: options are null (the defaults) or a Dictionary of CaptureOptions' settings (CaptureOptionsFrom).

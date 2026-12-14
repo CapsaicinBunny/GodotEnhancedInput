@@ -153,7 +153,7 @@ partial class EnhancedInput
     }
 
     /// <inheritdoc cref="PublishFrames"/>
-    public bool publish_frames(InputLoop loop)
+    public bool publish_frames(long loop)
     {
         try { return ScriptPublishFrames(loop, "publish_frames"); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("publish_frames", e)) { return default; }

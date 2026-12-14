@@ -2637,7 +2637,8 @@
             },
             {
               "name": "stage",
-              "type": "int"
+              "type": "int",
+              "enum": "GEI.IntakeStage"
             }
           ],
           "returns": "bool",
@@ -4216,7 +4217,8 @@
           "parameters": [
             {
               "name": "side",
-              "type": "int"
+              "type": "int",
+              "enum": "GEI.TriggerSide"
             },
             {
               "name": "resistance",
@@ -4236,7 +4238,8 @@
             },
             {
               "name": "side",
-              "type": "int"
+              "type": "int",
+              "enum": "GEI.TriggerSide"
             },
             {
               "name": "resistance",
@@ -5042,7 +5045,8 @@
             },
             {
               "name": "scope",
-              "type": "int"
+              "type": "int",
+              "enum": "GEI.ConflictScope"
             }
           ],
           "returns": "Array[Dictionary]",
@@ -5116,11 +5120,13 @@
             },
             {
               "name": "policy",
-              "type": "int"
+              "type": "int",
+              "enum": "GEI.ConflictPolicy"
             },
             {
               "name": "scope",
-              "type": "int"
+              "type": "int",
+              "enum": "GEI.ConflictScope"
             }
           ],
           "returns": "Dictionary",
@@ -5144,11 +5150,13 @@
             },
             {
               "name": "policy",
-              "type": "int"
+              "type": "int",
+              "enum": "GEI.ConflictPolicy"
             },
             {
               "name": "scope",
-              "type": "int"
+              "type": "int",
+              "enum": "GEI.ConflictScope"
             }
           ],
           "returns": "Dictionary",
