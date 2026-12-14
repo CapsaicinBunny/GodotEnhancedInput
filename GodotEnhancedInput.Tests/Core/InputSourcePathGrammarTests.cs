@@ -645,4 +645,30 @@ public class InputSourcePathGrammarTests
             foreach (var control in layout.Controls)
                 InputSourcePath.Format(control.CreateSource()).Should().Be(control.Path, $"{control.Name} of {layout}");
     }
+
+    [Fact]
+    public void AnIndexBelowAny_StaysInvalid_InItsText()
+    {
+        // -1 is any device and has no index; 0 and up are written; anything below -1 is invalid and is written as it is,
+        // so its text does not parse (it never turns into an any-device source).
+        var sources = new[]
+        {
+            InputSource.ForJoyButton(JoyButton.A, -2), InputSource.ForJoyAxis(JoyAxis.LeftX, -3, JoyAxisRange.Positive),
+            InputSource.ForJoyButtonIndex(12, -2), InputSource.ForJoyStick(JoyStickSide.Left, -2),
+            InputSource.ForJoyTouchpad(TouchpadChannel.Position, -2), InputSource.ForMotion(MotionSensor.Gyroscope, -2),
+            InputSource.ForTouch(TouchChannel.Drag, -2), InputSource.ForDeviceControl("xr", "trigger", -2),
+            InputSource.Pose("xr", "aim", -2), InputSource.Composite(CompositeMode.AnyOf, InputSource.ForKey(Key.A), InputSource.ForJoyButton(JoyButton.B, -2)),
+        };
+        foreach (var source in sources)
+        {
+            InputSource.WhyInvalid(source).Should().NotBeNull();
+            string text = InputSourcePath.Format(source);
+            text.Should().Contain("[-", "the invalid index is written");
+            InputSourcePath.ParseOrNull(text).Should().BeNull($"'{text}' names no input");
+            FluentActions.Invoking(() => InputSourcePath.Parse(text)).Should().Throw<FormatException>();
+        }
+        InputSourcePath.Format(InputSource.ForJoyButton(JoyButton.A, SourceKey.AnyDevice)).Should().Be("pad:a");
+        InputSourcePath.Format(InputSource.ForJoyButton(JoyButton.A, 0)).Should().Be("pad[0]:a");
+        InputSourcePath.Format(InputSource.ForTouch(TouchChannel.Drag, -2)).Should().Be("touch[-2]:drag");
+    }
 }

@@ -114,7 +114,8 @@ window and a pose's *Allow Mixed Devices* are set on the resource (typing a path
 valid source, `Parse(Format(source))` reads the same inputs. Sources that are not inputs have no path: Godot's
 sentinel buttons and axes (`Invalid`, `SdlMax`, `Max`, also when made with `ForJoyButton` or `ForJoyAxis`), a side on a key
 without sides, an index below −1, a composite whose part count does not fit its mode. The validator reports them
-(`invalid-source`).
+(`invalid-source`). `Format` still writes them a text for messages (an index below −1 as it is, `pad[-2]:a`, never
+as any device), and that text does not parse.
 
 ### Value natures
 

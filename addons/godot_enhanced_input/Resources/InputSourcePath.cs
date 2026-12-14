@@ -514,14 +514,17 @@ public static class InputSourcePath
     /// <summary>
     /// The path of a source: its canonical spelling, which <see cref="Parse"/> reads back to a source that reads the same
     /// inputs. A source that is not a valid input — a sentinel button or axis (Invalid, SdlMax, Max), a side on a key
-    /// that has none, a composite whose part count does not fit its mode, one that holds itself or nests too deep (the
-    /// validator's <c>invalid-source</c>, <c>source-cycle</c> and <c>source-too-deep</c>) — still gets a text, for
-    /// messages, but it does not parse back.
+    /// that has none, a device or finger index below −1 (written as it is, <c>pad[-2]:a</c>, never as "any"), a composite
+    /// whose part count does not fit its mode, one that holds itself or nests too deep (the validator's
+    /// <c>invalid-source</c>, <c>source-cycle</c> and <c>source-too-deep</c>) — still gets a text, for messages, but it
+    /// does not parse back.
     /// </summary>
     public static string Format(InputSource source)
     {
         if (source == null) return "none";
-        string Index(int index) => index >= 0 ? $"[{index.ToString(CultureInfo.InvariantCulture)}]" : string.Empty;
+        // −1 is any device and has no index; every other index is written, so an invalid one (below −1) stays invalid
+        // in its text instead of turning into "any".
+        string Index(int index) => index != SourceKey.AnyDevice ? $"[{index.ToString(CultureInfo.InvariantCulture)}]" : string.Empty;
         string Pad() => "pad" + Index(source.Device);
         string Name(object value) => InputPrompts.Snake(value.ToString());
         switch (source.Kind)
@@ -597,7 +600,7 @@ public static class InputSourcePath
     {
         // pose(@xr:aim/*), ray(@xr:aim/*): the parts InputSource.Pose / Ray make for a backend pose.
         if (source.CompositeMode is CompositeMode.Pose or CompositeMode.Ray && BackendPose(source) is { } pose)
-            return $"{(source.CompositeMode == CompositeMode.Pose ? "pose" : "ray")}(@{Quote(pose.DeviceType)}{(pose.Device >= 0 ? $"[{pose.Device.ToString(CultureInfo.InvariantCulture)}]" : string.Empty)}:{PoseName(pose.Name)}/*)";
+            return $"{(source.CompositeMode == CompositeMode.Pose ? "pose" : "ray")}(@{Quote(pose.DeviceType)}{(pose.Device != SourceKey.AnyDevice ? $"[{pose.Device.ToString(CultureInfo.InvariantCulture)}]" : string.Empty)}:{PoseName(pose.Name)}/*)";
 
         var parts = new List<string>();
         bool infix = IsInfix(source);
