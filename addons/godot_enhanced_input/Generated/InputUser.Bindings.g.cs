@@ -486,35 +486,35 @@ partial class InputUser
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("on", e)) { return default; }
     }
 
-    /// <inheritdoc cref="OnCanceled(EnhancedInputAction, Action{ActionEventArgs})"/>
+    /// <inheritdoc cref="OnCanceled(EnhancedInputAction, System.Action{GodotEnhancedInput.ActionEventArgs})"/>
     public ActionSubscription on_canceled(Variant action, Variant callable)
     {
         try { return ScriptOnCanceled(action, callable, "on_canceled"); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("on_canceled", e)) { return default; }
     }
 
-    /// <inheritdoc cref="OnCompleted(EnhancedInputAction, Action{ActionEventArgs})"/>
+    /// <inheritdoc cref="OnCompleted(EnhancedInputAction, System.Action{GodotEnhancedInput.ActionEventArgs})"/>
     public ActionSubscription on_completed(Variant action, Variant callable)
     {
         try { return ScriptOnCompleted(action, callable, "on_completed"); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("on_completed", e)) { return default; }
     }
 
-    /// <inheritdoc cref="OnOngoing(EnhancedInputAction, Action{ActionEventArgs})"/>
+    /// <inheritdoc cref="OnOngoing(EnhancedInputAction, System.Action{GodotEnhancedInput.ActionEventArgs})"/>
     public ActionSubscription on_ongoing(Variant action, Variant callable)
     {
         try { return ScriptOnOngoing(action, callable, "on_ongoing"); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("on_ongoing", e)) { return default; }
     }
 
-    /// <inheritdoc cref="OnStarted(EnhancedInputAction, Action{ActionEventArgs})"/>
+    /// <inheritdoc cref="OnStarted(EnhancedInputAction, System.Action{GodotEnhancedInput.ActionEventArgs})"/>
     public ActionSubscription on_started(Variant action, Variant callable)
     {
         try { return ScriptOnStarted(action, callable, "on_started"); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("on_started", e)) { return default; }
     }
 
-    /// <inheritdoc cref="OnTriggered(EnhancedInputAction, Action{ActionEventArgs})"/>
+    /// <inheritdoc cref="OnTriggered(EnhancedInputAction, System.Action{GodotEnhancedInput.ActionEventArgs})"/>
     public ActionSubscription on_triggered(Variant action, Variant callable)
     {
         try { return ScriptOnTriggered(action, callable, "on_triggered"); }

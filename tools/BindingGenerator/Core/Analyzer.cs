@@ -589,18 +589,32 @@ internal sealed class Analyzer
         // A property's binding carries the user-feature marks too: on a user feature, its getter reads and its setter changes.
         if (spec.Symbol is IPropertySymbol && IsUserFeature(type))
             attributes.Insert(0, m.Parameters.Count == 0 ? "UserRead" : "UserChange");
-        return m with { Attributes = attributes, Cref = Cref(spec.Symbol) };
+        return m with { Attributes = attributes, Cref = Cref(spec.Symbol, type) };
     }
 
-    // The cref of a member: its name, with the parameter types when it has overloads (Read{T}(EnhancedInputAction)).
-    private static string Cref(ISymbol member)
+    // The cref of a member: its name, with the parameter types when it has overloads (Read{T}(EnhancedInputAction)),
+    // and its type's name when it is placed on another type (On = typeof(...): InputMapBridge.Enabled). A generated
+    // file imports only Godot, so a parameter type from another namespace is written in full (System.Action{...}).
+    private static string Cref(ISymbol member, INamedTypeSymbol onType)
     {
-        if (member is not IMethodSymbol m || member.ContainingType.GetMembers(member.Name).Length == 1) return member.Name;
+        string owner = SymbolEqualityComparer.Default.Equals(member.ContainingType, onType) ? "" : member.ContainingType.Name + ".";
+        if (member is not IMethodSymbol m || member.ContainingType.GetMembers(member.Name).Length == 1) return owner + member.Name;
         string generic = m.IsGenericMethod ? "{" + string.Join(",", m.TypeParameters.Select(t => t.Name)) + "}" : "";
         var format = SymbolDisplayFormat.MinimallyQualifiedFormat.WithMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.UseSpecialTypes);
+        var full = new SymbolDisplayFormat(typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces,
+            genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters, miscellaneousOptions: SymbolDisplayMiscellaneousOptions.UseSpecialTypes);
+        bool imported(ITypeSymbol t) => t switch
+        {
+            _ when t.SpecialType != SpecialType.None => true,
+            ITypeParameterSymbol => true,
+            IArrayTypeSymbol a => imported(a.ElementType),
+            INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } n => imported(n.TypeArguments[0]),
+            INamedTypeSymbol { IsGenericType: true } => false,
+            _ => t.ContainingNamespace?.ToDisplayString() is "GodotEnhancedInput" or "Godot",
+        };
         string Param(IParameterSymbol p) => (p.RefKind == RefKind.Out ? "out " : p.RefKind == RefKind.Ref ? "ref " : p.RefKind == RefKind.In ? "in " : "")
-                                            + p.Type.ToDisplayString(format).Replace('<', '{').Replace('>', '}');
-        return $"{m.Name}{generic}({string.Join(", ", m.Parameters.Select(Param))})";
+                                            + p.Type.ToDisplayString(imported(p.Type) ? format : full).Replace('<', '{').Replace('>', '}');
+        return $"{owner}{m.Name}{generic}({string.Join(", ", m.Parameters.Select(Param))})";
     }
 
     // D7: on a type with the shared script-call contract (IScriptCalls) every form reports a caller error instead of

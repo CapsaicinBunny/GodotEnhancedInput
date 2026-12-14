@@ -306,7 +306,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
         => _a.Open(method) && Resistance(side, resistance, method, out var s, out var r)
            && _a.Answer(method, () => SetTriggerResistance(s, r), false);
 
-    /// <summary>GDScript: sets a trigger's resistance on one pad (as <see cref=method/>); false when it is not a connected pad of the user's.</summary>
+    /// <summary>GDScript: sets a trigger's resistance on one pad (as <see cref="set_trigger_resistance"/>); false when it is not a connected pad of the user's.</summary>
     [IgnoreMember]
     private bool ScriptSetTriggerResistanceOn(InputDeviceInfo device, int side, Variant resistance, string method)
         => DeviceArg(device, method) && Resistance(side, resistance, method, out var s, out var r)
@@ -334,7 +334,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     private bool ScriptSetForceFeedback(Variant force, string method)
         => _a.Open(method) && Force(force, method, out var f) && _a.Answer(method, () => SetForceFeedback(f), false);
 
-    /// <summary>GDScript: sets one wheel's force feedback (as <see cref=method/>); false when it is not a connected joypad of the user's.</summary>
+    /// <summary>GDScript: sets one wheel's force feedback (as <see cref="set_force_feedback"/>); false when it is not a connected joypad of the user's.</summary>
     [IgnoreMember]
     private bool ScriptSetForceFeedbackOn(InputDeviceInfo device, Variant force, string method)
         => DeviceArg(device, method) && Force(force, method, out var f)

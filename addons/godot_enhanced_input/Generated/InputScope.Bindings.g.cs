@@ -27,19 +27,19 @@ partial class InputScope
     /// <inheritdoc cref="On"/>
     public ActionSubscription on(Variant action, Variant events, Variant callable) => ScriptOn(action, events, callable, "on");
 
-    /// <inheritdoc cref="OnCanceled(EnhancedInputAction, Action{ActionEventArgs})"/>
+    /// <inheritdoc cref="OnCanceled(EnhancedInputAction, System.Action{GodotEnhancedInput.ActionEventArgs})"/>
     public ActionSubscription on_canceled(Variant action, Variant callable) => ScriptOnCanceled(action, callable, "on_canceled");
 
-    /// <inheritdoc cref="OnCompleted(EnhancedInputAction, Action{ActionEventArgs})"/>
+    /// <inheritdoc cref="OnCompleted(EnhancedInputAction, System.Action{GodotEnhancedInput.ActionEventArgs})"/>
     public ActionSubscription on_completed(Variant action, Variant callable) => ScriptOnCompleted(action, callable, "on_completed");
 
-    /// <inheritdoc cref="OnOngoing(EnhancedInputAction, Action{ActionEventArgs})"/>
+    /// <inheritdoc cref="OnOngoing(EnhancedInputAction, System.Action{GodotEnhancedInput.ActionEventArgs})"/>
     public ActionSubscription on_ongoing(Variant action, Variant callable) => ScriptOnOngoing(action, callable, "on_ongoing");
 
-    /// <inheritdoc cref="OnStarted(EnhancedInputAction, Action{ActionEventArgs})"/>
+    /// <inheritdoc cref="OnStarted(EnhancedInputAction, System.Action{GodotEnhancedInput.ActionEventArgs})"/>
     public ActionSubscription on_started(Variant action, Variant callable) => ScriptOnStarted(action, callable, "on_started");
 
-    /// <inheritdoc cref="OnTriggered(EnhancedInputAction, Action{ActionEventArgs})"/>
+    /// <inheritdoc cref="OnTriggered(EnhancedInputAction, System.Action{GodotEnhancedInput.ActionEventArgs})"/>
     public ActionSubscription on_triggered(Variant action, Variant callable) => ScriptOnTriggered(action, callable, "on_triggered");
 
     /// <inheritdoc cref="PlayHaptic(HapticEffect, float, bool)"/>

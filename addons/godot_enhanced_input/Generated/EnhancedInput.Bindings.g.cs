@@ -24,7 +24,7 @@ partial class EnhancedInput
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("describe_state", e)) { return string.Empty; }
     }
 
-    /// <inheritdoc cref="ForDevices(InputDeviceInfo[])"/>
+    /// <inheritdoc cref="InputRoute.ForDevices(InputDeviceInfo[])"/>
     public InputRoute device_route(Variant devices_or_filter)
     {
         try { return ScriptDeviceRoute(devices_or_filter, "device_route"); }
@@ -80,7 +80,7 @@ partial class EnhancedInput
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_joypad_device", e)) { return default; }
     }
 
-    /// <inheritdoc cref="GetMirroredStrength"/>
+    /// <inheritdoc cref="InputMapBridge.GetMirroredStrength"/>
     public float get_mirrored_strength(string action)
     {
         try { return InputMapBridge.GetMirroredStrength(action); }
@@ -116,7 +116,7 @@ partial class EnhancedInput
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_users", e)) { return new(); }
     }
 
-    /// <inheritdoc cref="Enabled"/>
+    /// <inheritdoc cref="InputMapBridge.Enabled"/>
     public bool is_input_map_mirroring()
     {
         try { return InputMapBridge.Enabled; }
@@ -137,7 +137,7 @@ partial class EnhancedInput
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_joypad_reconnect_pending", e)) { return default; }
     }
 
-    /// <inheritdoc cref="Manual"/>
+    /// <inheritdoc cref="InputRoute.Manual"/>
     public InputRoute manual_route()
     {
         try { return InputRoute.Manual(); }
@@ -189,7 +189,7 @@ partial class EnhancedInput
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_device_pose", e)) { return default; }
     }
 
-    /// <inheritdoc cref="Enabled"/>
+    /// <inheritdoc cref="InputMapBridge.Enabled"/>
     public void set_input_map_mirroring(bool enabled)
     {
         try { InputMapBridge.Enabled = enabled; }
@@ -218,7 +218,7 @@ partial class EnhancedInput
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("verify_connected_devices", e)) { return; }
     }
 
-    /// <inheritdoc cref="ForWindow"/>
+    /// <inheritdoc cref="InputRoute.ForWindow"/>
     public InputRoute window_route(Window window)
     {
         try { return InputRoute.ForWindow(window); }
