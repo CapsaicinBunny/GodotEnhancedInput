@@ -45,9 +45,30 @@ internal static class JsonIO
     internal static Vector4 ToVector4TrimW(JsonNode node)
         => node is JsonArray a && a.Count >= 3 ? new Vector4(Component(a[0]), Component(a[1]), Component(a[2]), a.Count >= 4 ? Component(a[3]) : 0f) : Vector4.Zero;
 
-    // A vector's component: a number. A null one (JSON null) is malformed, as a string is: InvalidOperationException,
-    // which the readers report, where the cast alone would throw NullReferenceException.
-    private static float Component(JsonNode node) => node is null ? throw new InvalidOperationException("a vector component is null") : (float)node;
+    // A vector's component: a finite number (FiniteFloat). A null one (JSON null) is malformed, as a string is.
+    private static float Component(JsonNode node) => FiniteFloat(node) ?? throw new InvalidOperationException("a vector component is null");
+
+    // ---- finite numbers --------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A number that is finite, or null for a missing node. A number too large for a double (1e400) reads as infinity,
+    /// which JSON cannot hold, so what was read could never be written again: it is malformed, as a string is
+    /// (InvalidOperationException, which the readers report).
+    /// </summary>
+    internal static double? FiniteDouble(JsonNode node)
+    {
+        if (node is null) return null;
+        double value = (double)node;
+        return double.IsFinite(value) ? value : throw new InvalidOperationException($"{node.ToJsonString()} is out of range");
+    }
+
+    /// <summary>As <see cref="FiniteDouble"/>, for a float: a number past a float's range (1e39) is malformed too.</summary>
+    internal static float? FiniteFloat(JsonNode node)
+    {
+        if (node is null) return null;
+        float value = (float)node;
+        return float.IsFinite(value) ? value : throw new InvalidOperationException($"{node.ToJsonString()} is out of range");
+    }
 
     // ---- whole numbers ---------------------------------------------------------------------------------------------
 

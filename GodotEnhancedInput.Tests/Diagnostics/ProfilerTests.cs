@@ -333,6 +333,8 @@ public class ProfilerTests
     [InlineData("{\"frames\":[],\"frames\":[]}")]
     [InlineData("{\"frames\":[{\"tick\":1,\"tick\":2}]}")]
     [InlineData("{\"frames\":[{\"actions\":[{\"a\":\"jump\",\"v\":[null,0,0,0]}]}]}")]
+    [InlineData("{\"frames\":[{\"dt\":1e400}]}")]
+    [InlineData("{\"frames\":[{\"actions\":[{\"a\":\"jump\",\"v\":[1e39,0,0,0]}]}]}")]
     public void ATraceWithARepeatedKeyOrANullComponent_IsRefused_NotThrown(string text)
     {
         var act = () => InputProfiler.FromJson(text);

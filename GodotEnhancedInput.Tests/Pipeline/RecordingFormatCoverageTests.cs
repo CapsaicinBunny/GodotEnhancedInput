@@ -350,6 +350,26 @@ public class RecordingFormatCoverageTests
     }
 
     [Fact]
+    public void ANumberTooLargeForItsType_SkipsItsEntry_SoTheRecordingStillSaves()
+    {
+        var loaded = InputRecording.FromJson(Json(string.Join(",",
+            "{\"t\":\"virtual\",\"name\":\"a\",\"v\":[1e400,0,0]}",
+            "{\"t\":\"pad_axis\",\"axis\":0,\"value\":1e39}",
+            "{\"t\":\"virtual\",\"name\":\"kept\",\"v\":[1,2,3]}")));
+        loaded.Should().NotBeNull();
+        loaded.Ticks[0].Inputs.Should().ContainSingle().Which.Name.Should().Be("kept");
+        loaded.Invoking(r => r.ToJson()).Should().NotThrow("JSON has no infinity: an infinite value could never be saved again");
+    }
+
+    [Fact]
+    public void ATickTimeTooLargeForADouble_IsReported_NotLoaded()
+    {
+        var act = () => InputRecording.FromJson($"{{\"format\":{InputRecording.FormatVersion},\"ticks\":[{{\"dt\":1e400}}]}}");
+        act.Should().NotThrow();
+        act().Should().BeNull("an infinite time step could never be saved again");
+    }
+
+    [Fact]
     public void TicksThatAreNotObjects_AreLeftOut()
     {
         var loaded = InputRecording.FromJson($"{{\"format\":{InputRecording.FormatVersion},\"ticks\":[1,{{\"dt\":0.1}},\"x\",null]}}");
