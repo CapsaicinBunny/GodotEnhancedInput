@@ -168,3 +168,29 @@ if user.get_phase(jump) == GEI.TriggerPhase.TRIGGERED:
 | `get_user()`, `set_user(user)`, `get_host()`, `set_host(host)`, `refresh()`, `get_text()`, `get_history()` | on an `InputDebugOverlay`: the user to show (null: its `UserNode`'s, else every user of the host); the host whose users it shows (null: the autoload) |
 
 Signals keep their C# names (`Closed`, `ActionTriggered`): Godot does not rename them.
+
+## Dictionaries
+
+Structured values and records reach GDScript as dictionaries with these keys (an enum is its name as a String where
+the table says so, otherwise its int). `ScriptSchemaTests` checks every key and field against the C# value.
+
+| Dictionary | Keys |
+|---|---|
+| every structured value (`get_pose`, `get_pose2d`, `get_ray`, `get_touch`, `get_pen`, `get_skeleton`, `get_custom`, a value) | `present`, `valid`, `actuated`, `flags` (int), `timestamp` (seconds), and its own keys below |
+| a value | `kind` (String), `value` (Vector4), `lanes` (four Vector4) |
+| a pose (`get_pose`) | `position`, `rotation` (Quaternion), `linear_velocity`, `angular_velocity`, `tracking` (int flags), `state` (String), `transform` (Transform3D) |
+| a 2D pose (`get_pose2d`) | `position`, `heading`, `velocity`, `angular_velocity`, `tracking` (int flags), `transform` (Transform2D) |
+| a ray (`get_ray`) | `origin`, `direction`, `has_origin` |
+| a touch (`get_touch`) | `finger`, `position`, `delta`, `velocity`, `velocity_valid`, `pressure`, `phase` (String) |
+| a pen (`get_pen`) | `position`, `delta`, `pressure`, `tilt`, `eraser`, `in_contact`, `hovering`, `barrel_rotation` |
+| a skeleton (`get_skeleton`) | `layout` (String), `root` (Transform3D), `joints` (each `name`, `position`, `rotation`, `radius`, `tracked`) |
+| a custom value (`get_custom`) | `type` (String), `lanes`, `payload` |
+| a sample (`get_sample`) | `value` (a value), `tracked`, `valid`, `timestamp` |
+| an action's state (`get_state`) | `action`, `phase`, `previous_phase`, `end_reason` (Strings), `value` (a value), `is_input_down`, `input_edges`, `events` (int flags), `event_log` (each `event`, `time`, `end_reason`, `binding`, `device`, `device_id`), `press_count`, `release_count`, `started_count`, `triggered_count`, `completed_count`, `canceled_count`, `dropped_event_count`, `event_log_truncated`, `elapsed_seconds`, `triggered_seconds`, `last_triggered_time`, `activation_count`, `binding`, `context`, `device`, `device_id`, `is_tracked` |
+| a trigger's progress (`get_trigger_progress`) | `trigger`, `binding`, `context`, `phase` (String), `elapsed`, `duration`, `remaining`, `fraction`, `count`, `target` |
+| an event (`on` callbacks) | `user`, `action`, `event`, `phase`, `end_reason` (Strings), `value` (a value), `elapsed_seconds`, `triggered_seconds`, `timestamp`, `binding`, `device` |
+| an explicit owner (`ownership.get_owner`) | `kind` (`"none"`, `"binding"`, `"injection"`), `context`, `binding_id` |
+| a prompt (`prompts.list`, `list_for`) | `text`, `source_text`, `chord_text`, `icon_key`, `device_kind` (int), `style` (int), `binding`, `context` |
+| a rebind slot (`rebinding.get_slots`, `get_slot`) | `id`, `display_name`, `category`, `action`, `default_source`, `current_source`, `is_overridden` |
+| a rebind conflict (`find_conflicts`, a result's `conflicts`) | `context`, `binding`, `source`, `rebind_id` |
+| a rebind result (`rebind`, `rebind_part`) | `id`, `applied`, `source`, `previous_source`, `conflicts`, `changed_slots`, `failure_reason` |
