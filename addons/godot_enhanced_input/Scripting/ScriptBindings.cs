@@ -43,10 +43,9 @@ using GodotEnhancedInput;
 [assembly: ScriptBind(typeof(InputUserOptions), nameof(InputUserOptions.MirrorsToInputMap), "mirrors_to_input_map", Property = true)]
 [assembly: ScriptBind(typeof(InputUserOptions), nameof(InputUserOptions.RouteGameActionEvents), "route_game_action_events", Property = true)]
 
-// Pending the owner (discrepancy): C# Process and Physics throw a NullReferenceException for a user with no runtime
-// (InputUser.new()); the script properties answer null.
-[assembly: ScriptBind(typeof(InputUser), nameof(InputUser.Process), "process", Property = true, Via = "ScriptProcess")]
-[assembly: ScriptBind(typeof(InputUser), nameof(InputUser.Physics), "physics", Property = true, Via = "ScriptPhysics")]
+// The loops' frames (null for a user made with InputUser.new(), as C# answers since the owner's decision 2, G4).
+[assembly: ScriptBind(typeof(InputUser), nameof(InputUser.Process), "process", Property = true)]
+[assembly: ScriptBind(typeof(InputUser), nameof(InputUser.Physics), "physics", Property = true)]
 
 // Typed reads (D6): one list for every reader of actions (InputUser, InputFrame). A reader's generic Read<T> carries
 // [ScriptReads]; each entry is a script getter: the action read as the type (InputSample through its converter), or a

@@ -74,14 +74,6 @@ public sealed partial class InputUser : IScriptActionReader, IScriptCalls
         return true;
     }
 
-    // process / physics: the user's frames of a loop (null for a user with no runtime; C# throws: a recorded
-    // discrepancy, pending the owner).
-    [IgnoreMember]
-    private InputFrame ScriptProcess(string method) => Live?.Frame(InputLoop.Process);
-
-    [IgnoreMember]
-    private InputFrame ScriptPhysics(string method) => Live?.Frame(InputLoop.Physics);
-
     // ------------------------------------------------------------------
     //  Changes: on a closed user, an error and a neutral result
     // ------------------------------------------------------------------

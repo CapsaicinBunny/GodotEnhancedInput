@@ -172,13 +172,19 @@ public sealed partial class InputUser
             : new InputFrameSnapshot(state, runtime.TickCount, runtime.InputTime, runtime.LastDelta, runtime.AllSnapshots());
     }
 
-    /// <summary>The process loop's view: what happened between two rendered frames.</summary>
+    /// <summary>
+    /// The process loop's view: what happened between two rendered frames. Null for a user made with
+    /// <c>new InputUser()</c>, which belongs to no host and reads as closed.
+    /// </summary>
     [IgnoreMember]
-    public InputFrame Process => Live.Frame(InputLoop.Process);
+    public InputFrame Process => Live?.Frame(InputLoop.Process);
 
-    /// <summary>The physics loop's view: what happened between two physics steps.</summary>
+    /// <summary>
+    /// The physics loop's view: what happened between two physics steps. Null for a user made with
+    /// <c>new InputUser()</c>, which belongs to no host and reads as closed.
+    /// </summary>
     [IgnoreMember]
-    public InputFrame Physics => Live.Frame(InputLoop.Physics);
+    public InputFrame Physics => Live?.Frame(InputLoop.Physics);
 
     // ------------------------------------------------------------------
     //  Events

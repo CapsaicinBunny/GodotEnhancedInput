@@ -536,7 +536,7 @@ partial class InputUser
     {
         get
         {
-            try { return ScriptPhysics("physics"); }
+            try { return Physics; }
             catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("physics", e)) { return default; }
         }
     }
@@ -546,7 +546,7 @@ partial class InputUser
     {
         get
         {
-            try { return ScriptProcess("process"); }
+            try { return Process; }
             catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("process", e)) { return default; }
         }
     }
