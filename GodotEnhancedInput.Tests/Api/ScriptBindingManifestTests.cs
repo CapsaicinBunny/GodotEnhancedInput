@@ -115,46 +115,65 @@ public sealed class ScriptBindingManifestTests
     }
 
     /// <summary>
-    /// Everything Godot lets a script reach on each script-facing type, as the running engine reports it, against the
-    /// committed Api/ScriptSurface.txt. Godot exposes every method, property and field of a C# script class whose types it
-    /// can marshal, whatever its C# access, unless it is marked [IgnoreMember]: every nonpublic one is (the generator's
-    /// SB052 requires it), but for its one rule: a [Tool] class's fields and properties stay registered, because the
-    /// editor's reload saves and restores exactly what Godot registers (marked "kept" here). This lists the snake_case
-    /// methods (the script API, as in the manifest), the public C# members and the signals, and fails on any other
-    /// nonpublic member. Rewrite it on purpose with GEI_WRITE_API=1.
+    /// Everything Godot lets a script reach on every class the plugin ships to games (each script class under
+    /// addons/godot_enhanced_input but the editor-only ones, whose file is all #if TOOLS; the demo and the samples are
+    /// not the plugin, as for the generator), as the running engine reports it, against the committed Api/ScriptSurface.txt,
+    /// each member with why it is reachable: <c>script</c> (the generated API, as in the manifest), <c>signal</c>,
+    /// <c>export</c> (an [Export]: the inspector and saved files), <c>engine callback</c> (a <c>_</c> name),
+    /// <c>native</c> (an override of an engine or .NET member, ToString say), <c>virtual</c> (a member a C# subclass
+    /// overrides: the Extension API), <c>editor</c> (a [Tool] class's nonpublic data: the editor's reload saves and restores
+    /// what Godot registers), <c>inspector heading</c> (an export group) or <c>accepted: …</c> (kept by a recorded decision, [ScriptReachable]). A member with none of
+    /// these, a nonpublic one but a [Tool] class's data, or a snake_case method the manifest lacks fails: the
+    /// generator's SB052 and SB053 hide them. This reads the engine; the generator reads the source, so the two check
+    /// each other. Rewrite it on purpose with GEI_WRITE_API=1.
     /// </summary>
     [Fact]
-    public void WhatScriptsCanReach_IsTheCommittedSurface()
+    public void WhatScriptsCanReach_IsTheCommittedSurface_EachMemberClassified()
     {
+        var manifest = Manifest();
         var lines = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var name in Manifest().Keys)
+        var problems = new List<string>();
+        var shipped = typeof(EnhancedInput).Assembly.GetTypes()
+            .Where(t => t.GetCustomAttribute<ScriptPathAttribute>(inherit: false) is { } path && Shipped(path.Path))
+            .OrderBy(t => t.FullName, StringComparer.Ordinal);
+        foreach (var type in shipped)
         {
-            var type = ClrType(name);
             var script = ResourceLoader.Load<Script>(type.GetCustomAttribute<ScriptPathAttribute>(inherit: false)!.Path);
+            // The generated API of the class and of the plugin classes it extends (a base class's forms are listed under it).
+            var api = new HashSet<string>(StringComparer.Ordinal);
+            for (var t = type; t != null && t.Assembly == typeof(EnhancedInput).Assembly; t = t.BaseType)
+                if (manifest.TryGetValue(t.Name, out var m)) api.UnionWith(m.Methods.Select(x => x.Name));
             foreach (var d in script.GetScriptMethodList())
             {
                 var method = d["name"].AsString();
-                lines.Add(method.Length > 0 && char.IsLower(method[0]) ? $"{name}.{method}() script" : $"{name}.{method}() {Access(type, method)}");
+                var why = method.Length > 0 && char.IsLower(method[0]) ? (api.Contains(method) ? "script" : null) : Why(type, method, isProperty: false);
+                lines.Add($"{type.Name}.{method}() {Access(type, method)} {why ?? "UNCLASSIFIED"}");
             }
             foreach (var d in script.GetScriptPropertyList())
             {
                 var property = d["name"].AsString();
+                var usage = (PropertyUsageFlags)d["usage"].AsInt64();
+                if ((usage & (PropertyUsageFlags.Group | PropertyUsageFlags.Subgroup | PropertyUsageFlags.Category)) != 0)
+                {
+                    // An [ExportGroup]/[ExportSubgroup]/[ExportCategory] heading: the inspector's layout, not a value.
+                    lines.Add($"{type.Name}.{property} inspector heading");
+                    continue;
+                }
                 var member = Member(type, property);
                 bool writable = member switch { PropertyInfo p => p.SetMethod != null, FieldInfo f => !f.IsInitOnly, _ => false };
-                string access = member == null ? "script" : Access(type, property);
-                bool kept = member != null && access != "public" && IsTool(member.DeclaringType!);
-                lines.Add($"{name}.{property} {access} {(writable ? "read-write" : "read-only")}{(kept ? " kept: [Tool] reload" : "")}");
+                var why = api.Contains(property) ? "script" : member == null ? null : Why(type, property, isProperty: true);
+                lines.Add($"{type.Name}.{property} {(member == null ? "script" : Access(type, property))} {(writable ? "read-write" : "read-only")} {why ?? "UNCLASSIFIED"}");
             }
-            foreach (var d in script.GetScriptSignalList()) lines.Add($"{name}.{d["name"].AsString()} signal");
+            foreach (var d in script.GetScriptSignalList()) lines.Add($"{type.Name}.{d["name"].AsString()} signal");
         }
 
-        // Nonpublic members are [IgnoreMember] (the generator's SB052): scripts reach only the public API, and a [Tool]
-        // class's data, which the editor's reload needs.
-        var nonPublic = lines.Where(l => System.Text.RegularExpressions.Regex.IsMatch(l, @" (private|internal|protected)\b") && !l.EndsWith(" kept: [Tool] reload", StringComparison.Ordinal)).ToList();
-        Assert.True(nonPublic.Count == 0, $"{nonPublic.Count} nonpublic members scripts can reach:\n" + string.Join("\n", nonPublic));
+        // Nonpublic members are [IgnoreMember] (SB052) but for a [Tool] class's data; a public one needs a reason (SB053).
+        problems.AddRange(lines.Where(l => l.EndsWith(" UNCLASSIFIED", StringComparison.Ordinal)
+                                           || System.Text.RegularExpressions.Regex.IsMatch(l, @" (private|internal|protected)\b") && !l.EndsWith(" editor", StringComparison.Ordinal)));
+        Assert.True(problems.Count == 0, $"{problems.Count} members scripts can reach without a reason:\n" + string.Join("\n", problems));
 
         string path = Path.Combine(PublicApiTests.SnapshotDirectory, "ScriptSurface.txt");
-        string text = "# What scripts can reach on each script-facing type (see ScriptBindingManifestTests). Generated: GEI_WRITE_API=1.\n"
+        string text = "# What scripts can reach on every class a game ships, and why (see ScriptBindingManifestTests). Generated: GEI_WRITE_API=1.\n"
                       + string.Join("\n", lines) + "\n";
         if (System.Environment.GetEnvironmentVariable("GEI_WRITE_API") == "1") File.WriteAllText(path, text);
         Assert.True(File.Exists(path), $"No script surface at {path}: run once with GEI_WRITE_API=1.");
@@ -163,6 +182,41 @@ public sealed class ScriptBindingManifestTests
         var removed = committed.Except(lines).ToList();
         Assert.True(added.Count + removed.Count == 0, "What scripts can reach changed. If that is intended, run with GEI_WRITE_API=1 and review "
             + "the diff of Api/ScriptSurface.txt.\n" + string.Join("\n", added.Select(l => "+ " + l).Concat(removed.Select(l => "- " + l))));
+    }
+
+    // A class the plugin ships to games: under the plugin's folder (not the demo's or a sample's) and not editor-only
+    // (an editor-only file is all #if TOOLS, so no game build has it).
+    private static bool Shipped(string scriptPath)
+        => scriptPath.StartsWith("res://addons/godot_enhanced_input/", StringComparison.Ordinal)
+           && File.ReadLines(ProjectSettings.GlobalizePath(scriptPath)).FirstOrDefault()?.Trim() != "#if TOOLS";
+
+    // Why a member Godot registers under its C# name stays reachable, or null (see the test's summary).
+    private static string Why(Type type, string name, bool isProperty)
+    {
+        // A [Tool] class's data first: the editor's reload saves and restores every field and property Godot registers,
+        // whatever its name or access, so a nonpublic one there stays (SB052 exempts it).
+        if (isProperty && IsTool(type) && Access(type, name) != "public") return "editor";
+        if (name.StartsWith('_')) return "engine callback";
+        for (var t = type; t != null && t.Assembly == typeof(EnhancedInput).Assembly; t = t.BaseType)
+        {
+            var found = t.GetMember(name, All).Where(x => x.GetCustomAttribute<IgnoreMemberAttribute>() == null
+                                                       && (isProperty ? x is PropertyInfo or FieldInfo : x is MethodInfo)).ToArray();
+            if (found.Length == 0) continue;
+            if (found.Any(x => x.GetCustomAttribute<ExportAttribute>() != null)) return "export";
+            var reachable = found.Select(x => x.GetCustomAttribute<ScriptReachableAttribute>()).FirstOrDefault(a => a != null) ?? t.GetCustomAttribute<ScriptReachableAttribute>();
+            if (reachable != null) return "accepted: " + reachable.Reason;
+            var accessors = found.SelectMany(x => x switch
+            {
+                MethodInfo mi => new[] { mi },
+                PropertyInfo p => new[] { p.GetMethod, p.SetMethod }.Where(a => a != null),
+                _ => Array.Empty<MethodInfo>(),
+            }).ToList();
+            if (accessors.Any(a => a.GetBaseDefinition().DeclaringType is { } root && root != a.DeclaringType && root.Assembly != typeof(EnhancedInput).Assembly)) return "native";
+            if (accessors.Any(a => a.IsVirtual && !a.IsFinal)) return "virtual";
+            if (isProperty && IsTool(type)) return "editor";
+            return null;
+        }
+        return null;
     }
 
     // Godot runs a class in the editor when it has [Tool] itself (not inherited) or is nested in such a class.
