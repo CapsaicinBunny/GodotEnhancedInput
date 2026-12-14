@@ -25,7 +25,12 @@ internal static class Report
                $"{hand.Count(m => m.Reproduction == Reproduction.Signature)} with another signature); {model.Enums.Count} script enums.";
     }
 
-    public static string Markdown(ApiModel model, IReadOnlyList<Diagnostic> diagnostics)
+    /// <summary>The nonpublic members Godot still registers for scripts, by rule (SB052's exceptions), one line each.</summary>
+    public static string Kept(IReadOnlyList<ScriptSurface.Exposed> kept)
+        => kept.Count == 0 ? "" : $"{kept.Count} nonpublic member(s) stay registered for scripts by rule ({string.Join(", ",
+            kept.GroupBy(k => k.Kept).Select(g => $"{g.Count()}: {g.Key}"))}).";
+
+    public static string Markdown(ApiModel model, IReadOnlyList<Diagnostic> diagnostics, IReadOnlyList<ScriptSurface.Exposed>? kept = null)
     {
         var text = new StringBuilder();
         text.Append("# Script binding report\n\n").Append(Summary(model)).Append("\n\n");
@@ -36,6 +41,14 @@ internal static class Report
         {
             text.Append("## Diagnostics\n\n");
             foreach (var d in diagnostics) text.Append("- ").Append(d.ToString().Replace("|", "\\|", StringComparison.Ordinal)).Append('\n');
+            text.Append('\n');
+        }
+        if (kept is { Count: > 0 })
+        {
+            text.Append("## Nonpublic members kept registered\n\n").Append(Kept(kept)).Append("\n\n| Class | Member | Access | Reason |\n|---|---|---|---|\n");
+            foreach (var k in kept.OrderBy(k => k.Type.ToDisplayString(), StringComparer.Ordinal).ThenBy(k => k.Member.Name, StringComparer.Ordinal))
+                text.Append("| ").Append(k.Type.ToDisplayString()).Append(" | `").Append(k.Member.Name).Append("` | ")
+                    .Append(k.Member.DeclaredAccessibility.ToString().ToLowerInvariant()).Append(" | ").Append(k.Kept).Append(" |\n");
             text.Append('\n');
         }
         foreach (var type in model.Types)

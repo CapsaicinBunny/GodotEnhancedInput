@@ -83,11 +83,15 @@ The Godot API it compiles against is the plugin's own version: `BindingGenerator
 What Godot's generators register is what scripts can reach. Godot registers every method, property and field of a C#
 script class whose types it can marshal, private ones included: a script could call them, and read and write the
 fields. Scripts use the public API, so every nonpublic member Godot would register on a class the exported game has
-must be marked `[IgnoreMember]` (`SB052`; `--migrate` adds the mark). A private method Godot calls by name
-(`CallDeferred(MethodName.X)`) then fails to compile (`SB050`): call it through a delegate instead
-(`Callable.From(X).CallDeferred()`). Editor-only classes are left out. One consequence in the editor: a `[Tool]`
-script's ignored fields are not saved across a C# rebuild (as no field Godot cannot marshal ever was), so they start
-from their initial values again.
+must be marked `[IgnoreMember]` (`SB052`; `--migrate` adds the mark). A private method the plugin calls by its Godot
+name (`CallDeferred(MethodName.X)`) then fails to compile (`SB050`): call it through a delegate instead
+(`Callable.From(X).CallDeferred()`). Editor-only classes are left out.
+
+One rule keeps nonpublic members registered: the fields and properties of a `[Tool]` class (or of a class nested in
+one). When the editor rebuilds the C# assembly it saves and restores exactly the members Godot registers
+(`SaveGodotObjectData`/`RestoreGodotObjectData`, which Godot's generators write from the same list), so hiding them would
+reset a live editor instance's state, such as its child controls, on every rebuild. The generator lists them as kept
+(the summary line and `--report`); a `[Tool]` class's methods are hidden like any other.
 
 What Godot really binds is also checked against the running engine, in the plugin's test suite:
 
@@ -95,7 +99,8 @@ What Godot really binds is also checked against the running engine, in the plugi
   them, signatures included.
 - `WhatScriptsCanReach_IsTheCommittedSurface` writes everything a script can reach on each script-facing type to
   `GodotEnhancedInput.Tests/Api/ScriptSurface.txt`, with the C# access of each member, and fails on any nonpublic
-  one. A new member shows up in its diff. Rewrite it on purpose with `GEI_WRITE_API=1`.
+  one but a `[Tool]` class's data (marked kept). A new member shows up in its diff. Rewrite it on purpose with
+  `GEI_WRITE_API=1`.
 - `GdscriptValidationTests` calls every snake_case method from GDScript with hostile arguments, an undefined enum value
   among them, and requires each to be refused with a report.
 

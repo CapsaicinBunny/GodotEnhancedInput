@@ -8,6 +8,9 @@ internal sealed record GeneratorResult(ApiModel Model, IReadOnlyList<Diagnostic>
 {
     /// <summary>The nonpublic members Godot registers for scripts that need [IgnoreMember] (SB052), for --migrate.</summary>
     public IReadOnlyList<ScriptSurface.Exposed> ToHide { get; init; } = Array.Empty<ScriptSurface.Exposed>();
+
+    /// <summary>The nonpublic members Godot registers that stay registered, each with the rule's reason (a [Tool] class's data).</summary>
+    public IReadOnlyList<ScriptSurface.Exposed> Kept { get; init; } = Array.Empty<ScriptSurface.Exposed>();
 }
 
 /// <summary>Analysis, then every output (the C# bindings and each target's files), then the comparison with the disk.</summary>
@@ -38,9 +41,10 @@ internal static class Generator
         var diagnostics = (List<Diagnostic>)result.Diagnostics;
         var runs = checks.Select(c => c.GetAwaiter().GetResult()).ToList();
         foreach (var run in runs) diagnostics.AddRange(run.found);
-        var toHide = Shipped(runs.Select(r => r.Exposed), runs.Single(r => r.configuration == BuildConfiguration.ExportRelease).Built);
+        var shipped = Shipped(runs.Select(r => r.Exposed), runs.Single(r => r.configuration == BuildConfiguration.ExportRelease).Built);
+        var toHide = shipped.Where(e => e.Kept == null).ToList();
         diagnostics.AddRange(toHide.Select(ScriptSurface.ToDiagnostic));
-        return result with { ToHide = toHide };
+        return result with { ToHide = toHide, Kept = shipped.Where(e => e.Kept != null).ToList() };
     }
 
     private static IEnumerable<(string, string)> CSharpFiles(GeneratorResult result)

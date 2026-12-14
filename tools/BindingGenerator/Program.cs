@@ -58,9 +58,10 @@ internal static class Program
         var result = Generator.Run(root, new AnalyzerOptions { Strict = strict }, targets);
         foreach (var d in result.Diagnostics.OrderBy(d => d.Severity).ThenBy(d => d.Location, StringComparer.Ordinal)) Console.WriteLine(d);
         Console.WriteLine(Report.Summary(result.Model));
+        if (Report.Kept(result.Kept) is { Length: > 0 } kept) Console.WriteLine(kept);
         if (report != null)
         {
-            File.WriteAllText(report, Report.Markdown(result.Model, result.Diagnostics));
+            File.WriteAllText(report, Report.Markdown(result.Model, result.Diagnostics, result.Kept));
             Console.WriteLine($"Report: {report}");
         }
 

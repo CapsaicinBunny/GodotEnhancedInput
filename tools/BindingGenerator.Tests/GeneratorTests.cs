@@ -543,6 +543,39 @@ public sealed class GeneratorTests
         finally { dir.Delete(recursive: true); }
     }
 
+    // One rule keeps a nonpublic member registered: a [Tool] class's (or its nested class's) fields and properties, which
+    // the editor's reload saves and restores through the registration. Its methods are hidden like any other.
+    [Fact]
+    public void ToolClassData_StaysRegistered_WithItsReason()
+    {
+        const string source = Header + """
+            [assembly: ScriptApi(typeof(Thing))]
+            [Tool]
+            public partial class Thing : Node
+            {
+                public bool IsOpen => _open;
+                private bool _open;
+                internal string Label { get; set; }
+                private void Rebuild() { }
+                public partial class Part : RefCounted { private int _count; }
+            }
+            public partial class Other : RefCounted
+            {
+                private int _state;
+                private void Later() { }
+            }
+            """;
+        var (built, trees, _) = Sources(source).AsBuilt(Array.Empty<(string, string)>());
+        var all = ScriptSurface.NonPublic(built, trees).Select(e => $"{e.Type.Name}.{e.Member.Name}={e.Kept ?? "hide"}").Order(StringComparer.Ordinal);
+        Assert.Equal(new[]
+        {
+            "Other.Later=hide", "Other._state=hide",
+            "Part._count=[Tool] class: the editor's reload restores it",
+            "Thing.Label=[Tool] class: the editor's reload restores it", "Thing.Rebuild=hide",
+            "Thing._open=[Tool] class: the editor's reload restores it",
+        }, all);
+    }
+
     // A script member only the editor build has: the export builds would compile other bindings than the committed ones.
     [Fact]
     public void AScriptMemberUnderToolsOnly_FailsTheConfigurationCheck()
