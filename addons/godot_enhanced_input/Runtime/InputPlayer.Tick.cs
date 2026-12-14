@@ -562,7 +562,7 @@ internal partial class InputPlayer
         if (!resolved.Enabled || (_activeMode != null && !_activeMode.Allows(resolved.GroupList)))
         {
             slot = null;
-            if (resolved.Enabled) LeaveWithScheme(entry, binding, index, action);
+            LeavePlan(entry, binding, index, action, resolved.Enabled ? InputEndReason.ControlSchemeChanged : _replacedReason);
             return;
         }
 
@@ -612,15 +612,16 @@ internal partial class InputPlayer
         _plan.Add(compiled);
     }
 
-    // A binding the active control scheme leaves out: if it was giving its action input, the action is cut off as
-    // ControlSchemeChanged (not released: the key is still down), and its memory is kept as hidden, so input still held
-    // when the scheme comes back was held all along (InputPlayer.PrimeResumed), not a new press.
-    private void LeaveWithScheme(ContextEntry entry, ActionBinding binding, int index, EnhancedInputAction action)
+    // A binding the active control scheme leaves out, or the layout disables: if it was giving its action input, the
+    // action is cut off with the reason (ControlSchemeChanged; LayoutChanged or BindingChanged) — not released: the key is
+    // still down — and its memory is kept as hidden, so input still held when the binding comes back was held all along
+    // (InputPlayer.PrimeResumed), not a new press, and its modifiers start afresh.
+    private void LeavePlan(ContextEntry entry, ActionBinding binding, int index, EnhancedInputAction action, InputEndReason reason)
     {
         var memory = entry.Memories[index];
         if (memory == null || memory.Suppressed || !ReferenceEquals(memory.Binding, binding)) return;
         if (memory.Held && _states.TryGetValue(action, out var state) && state.Phase != TriggerPhase.Idle)
-            _schemeCuts.TryAdd(action, InputEndReason.ControlSchemeChanged);
+            _schemeCuts.TryAdd(action, reason);
         memory.Held = false;
         memory.Reset();
         memory.Suppressed = true;
