@@ -58,7 +58,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
 
     /// <summary>
     /// Input buffering (<see cref="InputUser.TryConsumeBufferedTrigger"/>): keep a buffered press when the action is
-    /// cut off (its context removed, the action disabled, focus lost…). Off by default: a cut-off forgets it.
+    /// cut off (the last active context binding it removed, the action disabled, focus lost…). Off by default: a cut-off forgets it.
     /// </summary>
     [Export] public bool KeepBufferedWhenCanceled { get; set; }
 

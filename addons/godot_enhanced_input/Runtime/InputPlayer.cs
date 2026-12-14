@@ -594,8 +594,23 @@ internal partial class InputPlayer : Node, ISourceReader
         if (entry == null) return false;
         entry.Removed = true;
         _entries.Remove(entry);
+        // The context's actions are cut off with it, and their buffered activations with them: those still bound in another
+        // active context are not cut (they go on there), so their buffered activations stay.
         CollectContextBindings(context, _bindingScratch);
-        foreach (var binding in _bindingScratch) ForgetBuffered(binding?.Action);
+        if (_bindingScratch.Count != 0)
+        {
+            var removed = new HashSet<EnhancedInputAction>();
+            foreach (var binding in _bindingScratch)
+                if (binding?.Action is { } action) removed.Add(action);
+            foreach (var other in _entries)
+            {
+                if (removed.Count == 0) break;
+                CollectContextBindings(other.Context, _bindingScratch);
+                foreach (var binding in _bindingScratch)
+                    if (binding?.Action is { } action) removed.Remove(action);
+            }
+            foreach (var action in removed) ForgetBuffered(action);
+        }
         _bindingScratch.Clear();
         _planDirty = true;
         InvalidatePrompts();
