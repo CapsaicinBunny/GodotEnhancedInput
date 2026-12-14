@@ -63,6 +63,8 @@
           href: recording-and-tools.md
         - name: Platforms and hardware
           href: platforms-and-hardware.md
+        - name: Support and compatibility policy
+          href: support-policy.md
         - name: Supported features
           href: features.md
 - name: API reference

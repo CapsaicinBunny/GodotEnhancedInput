@@ -1,0 +1,98 @@
+# Support and compatibility policy
+
+What each release of Godot Enhanced Input runs on, what it promises about files saved by earlier releases, and where
+the API stands. The table below is checked by a test (`SupportPolicyTests`) against the project file, the test
+project, the CI setup and the README, so it cannot drift from what the build really uses.
+
+## Godot and .NET
+
+<!-- support-policy: checked by GodotEnhancedInput.Tests/Compatibility/SupportPolicyTests.cs -->
+```text
+godot-minimum = 4.8
+godot-tested = 4.8
+dotnet = net10.0
+dotnet-sdk = 10.0
+platforms = linux, windows, macos
+```
+
+- **Godot**: the minimum is Godot 4.8 (.NET edition only) for every 1.x release. The add-on is built against
+  GodotSharp of the minimum version, which is what lets one build load on that version and every later one. When a
+  newer Godot (4.9, ...) comes out, later releases test on it too (`godot-tested` lists them) and may use what it adds
+  only behind a check, so 4.8 keeps working. An earlier version than the minimum cannot load the add-on. Raising the
+  minimum is a major release.
+- **.NET**: the target framework is the one that Godot version's GodotSharp requires (`net10.0`), built with a
+  .NET 10.0 SDK. CI pins one SDK of that family (`.github/actions/setup-dotnet`); the policy names the family, not the
+  patch, and any later SDK of the same family builds the add-on too. Moving to another SDK family or target framework
+  is a policy change, not a routine upgrade.
+- **Platforms**: the tests run on Linux, Windows and macOS in CI (macOS on every push to a ready pull request).
+  Passing tests there is what "supported" means; behavior the tests cannot reach is verified by hand before a release
+  (see *Saving files* below). Mobile and web exports are not verified; see
+  [platforms and hardware](platforms-and-hardware.md).
+- **Tools**: the GDScript binding generator (`tools/BindingGenerator`) is a development tool for working on the
+  add-on. It is not shipped with it, and games do not need it.
+
+## Saving files
+
+Every file the plugin saves (profiles, recordings, touch layouts, profiler traces, input captures, diagnostics
+reports, the debugger tab's exports, the editor's generated classes) is written to a new temporary file beside the
+target, read back and compared byte for byte, and only then moved over the old file. A save that cannot be completed
+(a full disk, a folder that cannot be written) returns an error and leaves the old file as it was, with no temporary
+file behind. What this does not promise:
+
+- **Power loss**: saves are not flushed to the disk device, so a power cut or crash of the operating system right after
+  a save may still lose it.
+- **One atomic step everywhere**: where a rename cannot replace a file in one step, the old file is first moved aside,
+  then the new one put in its place; if that fails the old one is moved back, and if even that fails it is left beside
+  the target under a `.old` name (reported as an error), never deleted.
+- **Platforms**: this has been verified on Linux. Windows and macOS (replacing a file, a file another program holds
+  open, permissions, a failed replace, an interrupted save, backups, temporary files) must be verified before 1.0.0-rc.1.
+
+A file the current version cannot read (written by a newer version, or damaged) is never saved over unseen: before a
+profile, recording, touch layout or profiler trace replaces it, it is kept, byte for byte, as `<file>.format<N>.bak`
+(a newer format `N`) or `<file>.unreadable.bak`. When that name holds a different backup, the next free one of
+`.2.bak` ... `.100.bak` is used; the same content is kept only once; backups are never overwritten or deleted. A
+backup that cannot be written refuses the save, and so do 100 backups of other content (the limit is provisional).
+
+## Files saved by earlier releases
+
+From 1.0.0-rc.1 on, files saved by a release keep loading in every later version:
+
+- **Resources and scenes** (actions, contexts, configurations, modifiers, triggers, layouts, sequences, touch
+  controls...): every stored property keeps its name, or a renamed property is still read under its old name; a
+  renamed or moved class keeps a script at its old path and its old uid, so both files saved at run time (scripts
+  named by path) and files saved by the editor (scripts named by uid) load; an enum number keeps its meaning; a
+  default does not change unnoticed (Godot leaves a property at its default out of a file).
+- **JSON files** (profiles, recordings, touch layouts, profiler traces): every file has a format number. A file of a
+  newer format than the running version reads is refused, never guessed at. When a format changes after rc.1, its
+  number is raised and the new version still reads the old number, tested on a committed file of it.
+- **Dropping** support for an old file format, or a property's old name, happens only in a major release, and is
+  listed in the changelog.
+
+How it is enforced:
+
+- A generated snapshot of everything a file can hold, with each property's default
+  (`GodotEnhancedInput.Tests/Compatibility/SavedSchema.txt`), shows every change in review; rewrite it with
+  `GEI_WRITE_API=1` and review its diff. A change that would stop an old file from loading must be listed in
+  `Compatibility/SavedSchemaChanges.cs` and still read.
+- Committed fixtures (`Compatibility/Fixtures`): `current-format/` holds reviewed files of every saved type and
+  format as they are now, and from rc.1 each release adds a folder of what its own code saved
+  (`tools/compat/capture-fixtures.sh v<version>`). Every test run loads all of them with the current code: resources
+  and scenes with every value, by path and by uid; scenarios with their whole tree of sub-resources; readable JSON
+  files without a warning and writing back byte for byte while their format number is unchanged; written-only JSON
+  (input captures, diagnostics reports) equal to what the current code writes from the same input. Each folder's
+  `SHA256SUMS` locks it: a fixture is never edited, and a folder is never captured over. `current-format/` changes only
+  in an approved format-change commit.
+- Hand-written damaged files (`Compatibility/MalformedJson`, with the outcome each must have in `expected.tsv`) are
+  read on every run.
+
+Files saved by pre-releases (alphas and betas) are not kept compatible: a pre-release may change any saved format
+without a migration, and the plugin does not read files of an earlier pre-release format.
+
+## Where the API stands
+
+- **Alpha 6** finalizes the foundations: the approved API corrections, generated GDScript bindings, safe saving and
+  reading, and the checks above. The API is not frozen yet.
+- **The API freeze** is intended at beta 1 (beta 2 at the latest, if something was missed). After the freeze, a
+  breaking change to the public API needs the project owner's approval; pre-releases then bring bug fixes and
+  performance work.
+- **Saved-file compatibility** starts at 1.0.0-rc.1, as described above.
