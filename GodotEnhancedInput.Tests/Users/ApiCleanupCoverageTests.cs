@@ -539,8 +539,8 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
         s.Profiles.ApplyPreset("good").Should().Be(ProfileLoadStatus.Loaded);
         s.Profiles.Current.GetSetting("zoom").Should().Be(2);
         s.Profiles.LastLoadStatus.Should().Be(ProfileLoadStatus.None, "presets are not loads of the user's profile");
-        s.Profiles.apply_preset("future", false).Should().Be((int)ProfileLoadStatus.UnsupportedFormat);
-        s.Profiles.apply_preset(garbage, true).Should().Be((int)ProfileLoadStatus.NotAProfile);
+        s.Profiles.apply_preset("future", false).Should().Be(ProfileLoadStatus.UnsupportedFormat);
+        s.Profiles.apply_preset(garbage, true).Should().Be(ProfileLoadStatus.NotAProfile);
         s.Profiles.Current.GetSetting("zoom").Should().Be(2, "a replace that does not load keeps the profile");
     }
 
@@ -551,7 +551,7 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
         foreach (var name in new[] { null, "", "   ", "a/b", "a\\b", "c:d", "../x" })
         {
             s.Profiles.Delete(name).Should().Be(Error.InvalidParameter, name ?? "null");
-            s.Profiles.delete(name).Should().Be((int)Error.InvalidParameter, name ?? "null");
+            s.Profiles.delete(name).Should().Be(Error.InvalidParameter, name ?? "null");
         }
         s.Profiles.Delete("never_saved").Should().Be(Error.FileNotFound);
 

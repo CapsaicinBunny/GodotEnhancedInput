@@ -41,6 +41,7 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
 
     /// <summary>Stops profiling and returns the profiler with what it kept.</summary>
     [UserChange]
+    [ScriptBind("stop_profiling", Via = nameof(ScriptStopProfiling), Refused = "Error.Unavailable")]
     public InputProfiler StopProfiling() => _a.Changing().StopProfiling();
 
     /// <summary>The attached hardware monitor, or null. C# only.</summary>
@@ -92,22 +93,22 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
     /// <summary>Whether the scene tree is paused for the user's runtime.</summary>
     public bool IsTreePaused => _a.Reading?.IsTreePaused ?? false;
 
-    /// <summary>GDScript: stops profiling and saves what it kept as JSON to <paramref name="path"/> ("" to drop it); Godot's error code.</summary>
-    [UserChange]
-    public int stop_profiling(string path)
+    // GDScript: InputProfiler is a plain C# object, so stop_profiling saves what it kept as JSON to path ("" to drop it)
+    // and answers Godot's error code (ERR_DOES_NOT_EXIST when nothing was profiled; ERR_UNAVAILABLE on a closed user).
+    [IgnoreMember]
+    private Error ScriptStopProfiling(string path, string method)
     {
-        if (!_a.Open("stop_profiling")) return (int)Error.Unavailable;
         var profiler = StopProfiling();
-        if (profiler == null) return (int)Error.DoesNotExist;
-        if (string.IsNullOrEmpty(path)) return (int)Error.Ok;
+        if (profiler == null) return Error.DoesNotExist;
+        if (string.IsNullOrEmpty(path)) return Error.Ok;
         string json;
         try { json = profiler.ToJson(); }
         catch (System.ArgumentException e)   // a NaN or infinity it kept: System.Text.Json refuses them
         {
-            _a.Error("stop_profiling", $"the trace could not be written: {e.Message}");
-            return (int)Error.InvalidData;
+            _a.Error(method, $"the trace could not be written: {e.Message}");
+            return Error.InvalidData;
         }
         // Written beside the target, then renamed over it: a crash mid-write never leaves a half-written profile.
-        return (int)TextFiles.Write(path, json, atomic: true);
+        return TextFiles.Write(path, json, atomic: true);
     }
 }

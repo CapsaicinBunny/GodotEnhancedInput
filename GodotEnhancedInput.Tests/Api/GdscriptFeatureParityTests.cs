@@ -533,7 +533,7 @@ public sealed class GdscriptFeatureParityTests
         Assert.False(user.Ownership.select_injection(jump));
         Assert.Null(user.Rebinding.begin_session(null));
         Assert.False(user.Haptics.set_force_feedback(new Godot.Collections.Dictionary { ["spring"] = 1 }));
-        Assert.Equal((int)Error.Unavailable, user.Profiles.save(""));
+        Assert.Equal(Error.Unavailable, user.Profiles.save(""));
         Assert.All(features, f => Assert.Equal(user.Id, Assert.IsType<InputUser>(f.Call("get_user").AsGodotObject()).Id));
     }
 }

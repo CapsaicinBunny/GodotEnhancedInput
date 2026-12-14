@@ -112,4 +112,12 @@ partial class InputUserDiagnostics
         try { StopHardwareMonitor(); return true; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("stop_hardware_monitor", e)) { return default; }
     }
+
+    /// <inheritdoc cref="StopProfiling"/>
+    [UserChange]
+    public Error stop_profiling(string path)
+    {
+        try { return ScriptStopProfiling(path, "stop_profiling"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("stop_profiling", e)) { return Error.Unavailable; }
+    }
 }

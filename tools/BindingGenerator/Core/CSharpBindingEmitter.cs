@@ -38,7 +38,7 @@ internal static class CSharpBindingEmitter
                 first = false;
                 text.Append("    /// <inheritdoc cref=\"").Append(m.Cref ?? m.Member).Append("\"/>\n");
                 foreach (var attribute in m.Attributes) text.Append("    [").Append(attribute).Append("]\n");
-                text.Append("    public ").Append(m.CSharpReturn).Append(' ').Append(m.Name);
+                text.Append("    public ").Append(m.CSharpReturn).Append(' ').Append(Analyzer.Escape(m.Name));
                 if (m.IsProperty)
                 {
                     // A script property (D14): read as object.name.

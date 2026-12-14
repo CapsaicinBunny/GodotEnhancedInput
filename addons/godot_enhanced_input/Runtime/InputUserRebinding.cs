@@ -96,6 +96,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
 
     /// <summary>The rebind slots: one per rebind id in the active and registered contexts, with their default and current sources.</summary>
     [UserRead]
+    [ScriptBind("get_slots", Via = nameof(ScriptGetSlots))]
     public IReadOnlyList<RebindSlot> GetSlots() => _a.Reading?.GetRebindSlots() ?? new List<RebindSlot>();
 
     /// <summary>One slot, or null.</summary>
@@ -109,6 +110,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     /// Shift + S. <see cref="Rebind"/>, <see cref="RebindPart"/> and captures judge conflicts the same way.
     /// </summary>
     [UserRead]
+    [ScriptBind("find_conflicts", Via = nameof(ScriptFindConflicts))]
     public IReadOnlyList<RebindConflict> FindConflicts(string id, InputSource source, ConflictScope scope = ConflictScope.SameContext)
     {
         Defined(scope, nameof(scope));
@@ -120,6 +122,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     /// <paramref name="policy"/> or <paramref name="scope"/> throws <see cref="ArgumentOutOfRangeException"/>.
     /// </summary>
     [UserChange]
+    [ScriptBind("rebind", Via = nameof(ScriptRebind))]
     public RebindResult Rebind(string id, InputSource source, RebindConflictPolicy policy = RebindConflictPolicy.Reject, ConflictScope scope = ConflictScope.SameContext)
     {
         var runtime = _a.Changing();
@@ -134,6 +137,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     /// slot the part this one had.
     /// </summary>
     [UserChange]
+    [ScriptBind("rebind_part", Via = nameof(ScriptRebindPart))]
     public RebindResult RebindPart(string id, int part, InputSource source, RebindConflictPolicy policy = RebindConflictPolicy.Reject, ConflictScope scope = ConflictScope.SameContext)
     {
         var runtime = _a.Changing();
@@ -187,6 +191,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     /// ends as <see cref="RebindCaptureStatus.Replaced"/>.
     /// </summary>
     [UserChange]
+    [ScriptBind("begin_capture", Via = nameof(ScriptBeginCapture))]
     public RebindCapture BeginCapture(string id, CaptureOptions options = null, int part = -1)
     {
         var runtime = _a.Changing();
@@ -220,43 +225,39 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
 
     // ------------------------------------------------------------------
     //  GDScript: a source is an InputSource, its text path ("key:space"), or null to clear; a policy and a scope
-    //  are their enum values
+    //  are their enum values. Generated from the members above; the forms that take a source, the slot list and
+    //  capture options go through these adapters.
     // ------------------------------------------------------------------
 
-    private bool Defined(int policy, int scope, string method)
-        => _a.Defined(method, policy, out RebindConflictPolicy _) && _a.Defined(method, scope, out ConflictScope _);
-
-    private InputSource Source(Variant source, string method, out bool ok)
+    // A source from GDScript: null, the resource, or its text path; an ArgumentException for anything else.
+    private static InputSource SourceOf(Variant source)
     {
-        ok = true;
         switch (source.VariantType)
         {
             case Variant.Type.Nil: return null;
             case Variant.Type.Object when source.AsGodotObject() is InputSource resource: return resource;
             case Variant.Type.String or Variant.Type.StringName:
                 try { return InputSourcePath.Parse(source.AsString()); }
-                catch (FormatException e) { _a.Error(method, e.Message); }
-                break;
-            default:
-                _a.Error(method, "expected an InputSource, a path or null.");
-                break;
+                catch (FormatException e) { throw new ArgumentException(e.Message, nameof(source), e); }
+            default: throw new ArgumentException("expected an InputSource, a path or null.", nameof(source));
         }
-        ok = false;
-        return null;
     }
 
+    // The slots' dictionary schema (D5): id, display_name, category, action, default_source, current_source, is_overridden.
     internal static Godot.Collections.Dictionary SlotData(RebindSlot s) => s == null ? null : new Godot.Collections.Dictionary
     {
         ["id"] = s.Id, ["display_name"] = s.DisplayName ?? string.Empty, ["category"] = s.Category ?? string.Empty, ["action"] = s.Action,
         ["default_source"] = s.DefaultSource, ["current_source"] = s.CurrentSource, ["is_overridden"] = s.IsOverridden,
     };
 
+    // A conflict's schema (D5): context, binding, source, rebind_id.
     private static Godot.Collections.Dictionary ConflictData(RebindConflict c) => new()
     {
         ["context"] = c.Context, ["binding"] = c.Binding, ["source"] = c.Source, ["rebind_id"] = c.RebindId ?? string.Empty,
     };
 
-    private static Godot.Collections.Dictionary ResultData(RebindResult r)
+    // A result's schema (D5): id, applied, source, previous_source, conflicts, changed_slots, failure_reason.
+    internal static Godot.Collections.Dictionary ResultData(RebindResult r)
     {
         if (r == null) return null;
         var conflicts = new Godot.Collections.Array();
@@ -268,91 +269,47 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
         };
     }
 
-    /// <summary>GDScript: begins a rebinding session (<paramref name="close_with"/>: a node whose leaving the tree cancels it, or null). Null, with an error, while one is open (the user's, or another user's on a profile they share).</summary>
-    [UserChange]
-    public InputRebindSession begin_session(Node close_with)
-    {
-        if (!_a.Open("begin_session")) return null;
-        if (Session != null || InputRebindSession.OpenOn(_a.Live.Runtime.Profile) != null)
-        {
-            _a.Error("begin_session", "a session is already open on this user or its profile; commit or cancel it first.");
-            return null;
-        }
-        return _a.Answer("begin_session", () => BeginSession(close_with), null);
-    }
-
-    /// <summary>GDScript: the slots, as Dictionaries (id, display_name, category, action, default_source, current_source, is_overridden).</summary>
-    [UserRead]
-    public Godot.Collections.Array<Godot.Collections.Dictionary> get_slots()
+    // get_slots: the slots as Dictionaries (SlotData).
+    [IgnoreMember]
+    private Godot.Collections.Array<Godot.Collections.Dictionary> ScriptGetSlots(string method)
     {
         var all = new Godot.Collections.Array<Godot.Collections.Dictionary>();
         foreach (var slot in GetSlots()) all.Add(SlotData(slot));
         return all;
     }
 
-    /// <summary>GDScript: one slot, or null.</summary>
-    [UserRead]
-    public Godot.Collections.Dictionary get_slot(string id) => SlotData(GetSlot(id));
-
-    /// <summary>GDScript: the conflicts a source would have in a slot (<paramref name="scope"/>: 0 its contexts, 1 every known one).</summary>
-    [UserRead]
-    public Godot.Collections.Array<Godot.Collections.Dictionary> find_conflicts(string id, Variant source, int scope)
+    // find_conflicts: the conflicts as Dictionaries (ConflictData); none for a null source.
+    [IgnoreMember]
+    private Godot.Collections.Array<Godot.Collections.Dictionary> ScriptFindConflicts(string id, Variant source, int scope, string method)
     {
         _ = _a.Live;   // a disposed handle throws first, whatever the arguments
         var all = new Godot.Collections.Array<Godot.Collections.Dictionary>();
-        var s = Source(source, "find_conflicts", out bool ok);
-        if (!ok || s == null || !Defined(0, scope, "find_conflicts")) return all;
+        if (SourceOf(source) is not { } s) return all;
         foreach (var c in FindConflicts(id, s, (ConflictScope)scope)) all.Add(ConflictData(c));
         return all;
     }
 
-    /// <summary>GDScript: gives a slot a source (null clears it); <paramref name="policy"/> is a <see cref="RebindConflictPolicy"/>. The result as a Dictionary, or null with an error.</summary>
-    [UserChange]
-    public Godot.Collections.Dictionary rebind(string id, Variant source, int policy, int scope)
+    // rebind / rebind_part: the result as a Dictionary (ResultData).
+    [IgnoreMember]
+    private Godot.Collections.Dictionary ScriptRebind(string id, Variant source, int policy, int scope, string method)
     {
-        if (!_a.Open("rebind") || !Defined(policy, scope, "rebind")) return null;
-        var s = Source(source, "rebind", out bool ok);
-        return ok ? _a.Answer("rebind", () => ResultData(Rebind(id, s, (RebindConflictPolicy)policy, (ConflictScope)scope)), null) : null;
+        _a.Changing();   // a closed user is reported before the arguments
+        return ResultData(Rebind(id, SourceOf(source), (RebindConflictPolicy)policy, (ConflictScope)scope));
     }
 
-    /// <summary>GDScript: gives one part of a composite slot a source.</summary>
-    [UserChange]
-    public Godot.Collections.Dictionary rebind_part(string id, int part, Variant source, int policy, int scope)
+    [IgnoreMember]
+    private Godot.Collections.Dictionary ScriptRebindPart(string id, int part, Variant source, int policy, int scope, string method)
     {
-        if (!_a.Open("rebind_part") || !Defined(policy, scope, "rebind_part")) return null;
-        var s = Source(source, "rebind_part", out bool ok);
-        return ok ? _a.Answer("rebind_part", () => ResultData(RebindPart(id, part, s, (RebindConflictPolicy)policy, (ConflictScope)scope)), null) : null;
+        _a.Changing();
+        return ResultData(RebindPart(id, part, SourceOf(source), (RebindConflictPolicy)policy, (ConflictScope)scope));
     }
 
-    /// <summary>GDScript: leaves a slot without a source.</summary>
-    [UserChange]
-    public Godot.Collections.Dictionary clear(string id) => _a.Answer("clear", () => ResultData(Clear(id)), null);
-
-    /// <summary>GDScript: lists a context's slots while it is not active.</summary>
-    [UserChange]
-    public bool register_context(Variant context)
-        => _a.ChangeContext("register_context", context, RegisterContext);
-
-    /// <summary>GDScript: stops listing a context's slots while it is not active.</summary>
-    [UserChange]
-    public bool unregister_context(Variant context)
-        => _a.ChangeContext("unregister_context", context, UnregisterContext);
-
-    /// <summary>
-    /// GDScript: <see cref="BeginCapture"/>: captures the next press for a slot (<paramref name="part"/> −1: the whole slot) and returns the capture's handle. Options: null (the
-    /// defaults), or a Dictionary with any of <see cref="CaptureOptions"/>' settings: keyboard, mouse, joypad, any_joypad,
-    /// wait_for_release, allow_chords (bools); axis_threshold, timeout_seconds (numbers); key_match (a
-    /// <see cref="KeyMatch"/>), conflict_policy (a <see cref="RebindConflictPolicy"/>), conflict_scope (a
-    /// <see cref="ConflictScope"/>), as ints; cancel_keys, excluded_keys (arrays of <see cref="Key"/> ints),
-    /// cancel_joy_buttons, excluded_joy_buttons (arrays of <see cref="JoyButton"/> ints); filter (a Callable taking the
-    /// captured InputSource and returning whether to use it). Null when the slot or part is unknown, and, with an error,
-    /// on a closed user, for another key or a value of the wrong type.
-    /// </summary>
-    [UserChange]
-    public RebindCapture begin_capture(string id, Variant options, int part)
+    // begin_capture: options are null (the defaults) or a Dictionary of CaptureOptions' settings (CaptureOptionsFrom).
+    [IgnoreMember]
+    private RebindCapture ScriptBeginCapture(string id, Variant options, int part, string method)
     {
-        if (!_a.Open("begin_capture") || !CaptureOptionsFrom(options, out var o, "begin_capture")) return null;
-        return _a.Answer("begin_capture", () => BeginCapture(id, o, part), null);
+        if (!_a.Open(method) || !CaptureOptionsFrom(options, out var o, method)) return null;
+        return BeginCapture(id, o, part);
     }
 
     // A GDScript callable as a capture filter. Called through the engine, as the Variant it came in: a C# Callable

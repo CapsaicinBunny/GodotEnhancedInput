@@ -45,14 +45,17 @@ public sealed partial class InputUserRecording : RefCounted, IUserFeature
 
     /// <summary>Starts recording the user's input from the next tick.</summary>
     [UserChange]
+    [ScriptBind("start", Via = nameof(ScriptStart))]
     public InputRecording Start(string notes = null) => _a.Changing().StartRecording(notes);
 
     /// <summary>Stops recording and returns what was recorded (null when nothing was).</summary>
     [UserChange]
+    [ScriptBind("stop", Via = nameof(ScriptStop), Refused = "Error.Unavailable")]
     public InputRecording Stop() => _a.Changing().StopRecording();
 
     /// <summary>Replays a recording into the user, one recorded tick per tick; live input is ignored until it ends.</summary>
     [UserChange]
+    [ScriptBind("replay_file", Via = nameof(ScriptReplayFile))]
     public void StartReplay(InputRecording recording)
     {
         ArgumentNullException.ThrowIfNull(recording);
@@ -63,34 +66,39 @@ public sealed partial class InputUserRecording : RefCounted, IUserFeature
     [UserChange]
     public void StopReplay() => _a.Changing().StopReplay();
 
-    /// <summary>GDScript: starts recording (<paramref name="notes"/> may be empty). False, with an error, on a closed user.</summary>
-    [UserChange]
-    public bool start(string notes) => _a.Change("start", () => Start(string.IsNullOrEmpty(notes) ? null : notes));
+    // ------------------------------------------------------------------
+    //  GDScript: InputRecording is a plain C# object, so scripts record to and replay from files. Generated from the
+    //  members above through these adapters; a closed user answers false or ERR_UNAVAILABLE, with an error.
+    // ------------------------------------------------------------------
 
-    /// <summary>
-    /// GDScript: stops recording and saves it to <paramref name="path"/> ("" to drop it). Godot's error code: OK when
-    /// saved or dropped, ERR_DOES_NOT_EXIST when nothing was recorded, ERR_UNAVAILABLE on a closed user.
-    /// </summary>
-    [UserChange]
-    public int stop(string path)
+    // start: notes may be empty (none); whether recording started.
+    [IgnoreMember]
+    private bool ScriptStart(string notes, string method)
     {
-        if (!_a.Open("stop")) return (int)Error.Unavailable;
-        var recording = Stop();
-        if (recording == null) return (int)Error.DoesNotExist;
-        return string.IsNullOrEmpty(path) ? (int)Error.Ok : (int)recording.Save(path);
+        Start(string.IsNullOrEmpty(notes) ? null : notes);
+        return true;
     }
 
-    /// <summary>GDScript: replays a recording file into the user. False, with an error, when it cannot be read.</summary>
-    [UserChange]
-    public bool replay_file(string path)
+    // stop: stops recording and saves it to path ("": not saved); ERR_DOES_NOT_EXIST when nothing was recorded, else the save's error code.
+    [IgnoreMember]
+    private Error ScriptStop(string path, string method)
     {
-        if (!_a.Open("replay_file")) return false;
-        var recording = InputRecording.Load(path);
-        if (recording == null)
+        var recording = Stop();
+        if (recording == null) return Error.DoesNotExist;
+        return string.IsNullOrEmpty(path) ? Error.Ok : recording.Save(path);
+    }
+
+    // replay_file: replays a recording read from a file; false, with an error, when none could be read.
+    [IgnoreMember]
+    private bool ScriptReplayFile(string path, string method)
+    {
+        _a.Changing();
+        if (InputRecording.Load(path) is not { } recording)
         {
-            _a.Error("replay_file", $"no recording could be read from \"{path}\".");
+            _a.Error(method, $"no recording could be read from \"{path}\".");
             return false;
         }
-        return _a.Change("replay_file", () => StartReplay(recording));
+        StartReplay(recording);
+        return true;
     }
 }

@@ -17,6 +17,15 @@ partial class InputUserLayouts
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_available", e)) { return new(); }
     }
 
+    /// <inheritdoc cref="GetBindings"/>
+    [UserRead]
+    public Godot.Collections.Array<ActionBinding> get_bindings(Variant context)
+    {
+        if (((IUserFeature)this).ScriptContext(context, "get_bindings") is not { } resolved0) return new();
+        try { return new Godot.Collections.Array<ActionBinding>(GetBindings(resolved0)); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_bindings", e)) { return new(); }
+    }
+
     /// <inheritdoc cref="Id"/>
     [UserRead]
     public string get_id()
@@ -39,6 +48,30 @@ partial class InputUserLayouts
     {
         try { return User; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_user", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Resolve"/>
+    [UserRead]
+    public Godot.Collections.Dictionary resolve(Variant context, ActionBinding binding)
+    {
+        try { return ScriptResolve(context, binding, "resolve"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("resolve", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="ResolveAction"/>
+    [UserRead]
+    public Godot.Collections.Dictionary resolve_action(Variant action)
+    {
+        try { return ScriptResolveAction(action, "resolve_action"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("resolve_action", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Set(InputBindingLayout)"/>
+    [UserChange]
+    public bool set_layout(Variant layout)
+    {
+        try { return ScriptSetLayout(layout, "set_layout"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_layout", e)) { return default; }
     }
 
     /// <inheritdoc cref="UseBase"/>

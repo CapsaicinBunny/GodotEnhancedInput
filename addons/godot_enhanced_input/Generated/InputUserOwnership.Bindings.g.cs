@@ -18,12 +18,28 @@ partial class InputUserOwnership
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("clear", e)) { return default; }
     }
 
+    /// <inheritdoc cref="Get"/>
+    [UserRead]
+    public Godot.Collections.Dictionary get_owner(Variant action)
+    {
+        try { return ScriptGetOwner(action, "get_owner"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_owner", e)) { return default; }
+    }
+
     /// <inheritdoc cref="User"/>
     [UserRead]
     public InputUser get_user()
     {
         try { return User; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_user", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="SelectBinding"/>
+    [UserChange]
+    public bool select_binding(Variant action, Variant context, string binding_id)
+    {
+        try { return ScriptSelectBinding(action, context, binding_id, "select_binding"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("select_binding", e)) { return default; }
     }
 
     /// <inheritdoc cref="SelectInjection"/>

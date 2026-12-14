@@ -248,11 +248,11 @@ public sealed class OverrideHandOutTests
             profile.Save(blank).Should().Be(Error.InvalidParameter);
             InputProfile.Load(blank).Should().BeNull();
             if (blank.Length == 0) continue;   // "" is the default path in GDScript's load and save
-            p.apply_preset(blank, true).Should().Be((int)ProfileLoadStatus.InvalidName);
-            p.load(blank).Should().Be((int)ProfileLoadStatus.InvalidName);
-            p.save(blank).Should().Be((int)Error.InvalidParameter);
+            p.apply_preset(blank, true).Should().Be(ProfileLoadStatus.InvalidName);
+            p.load(blank).Should().Be(ProfileLoadStatus.InvalidName);
+            p.save(blank).Should().Be(Error.InvalidParameter);
         }
-        p.apply_preset("", false).Should().Be((int)ProfileLoadStatus.InvalidName);
+        p.apply_preset("", false).Should().Be(ProfileLoadStatus.InvalidName);
         p.Current.Should().BeSameAs(profile, "nothing was loaded");
         s.User.Rebinding.GetSlot("jump_key").CurrentSource.Key.Should().Be(Key.K, "nor applied");
         p.Folder.Should().NotBeNullOrWhiteSpace();

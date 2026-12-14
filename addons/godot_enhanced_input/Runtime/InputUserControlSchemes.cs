@@ -91,13 +91,4 @@ public sealed partial class InputUserControlSchemes : RefCounted, IUserFeature
         ArgumentNullException.ThrowIfNull(scheme);
         return _a.Reading?.RequiredDevicesAvailable(scheme) ?? false;
     }
-
-    /// <summary>GDScript: activates a control scheme (null: none) and keeps it.</summary>
-    [UserChange]
-    public bool @lock(InputControlScheme scheme) => _a.Change("lock", () => Lock(scheme));
-
-    /// <summary>GDScript: whether the active control scheme allows a binding in a context (the resource, its id or its name).</summary>
-    [UserRead]
-    public bool is_binding_active(Variant context, ActionBinding binding)
-        => _a.Binding(binding, context, "is_binding_active", out var c) && IsBindingActive(c, binding);
 }

@@ -41,12 +41,29 @@ partial class InputUserControlSchemes
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_user", e)) { return default; }
     }
 
+    /// <inheritdoc cref="IsBindingActive"/>
+    [UserRead]
+    public bool is_binding_active(Variant context, ActionBinding binding)
+    {
+        if (((IUserFeature)this).ScriptContext(context, "is_binding_active") is not { } resolved0) return default;
+        try { return IsBindingActive(resolved0, binding); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_binding_active", e)) { return default; }
+    }
+
     /// <inheritdoc cref="IsLocked"/>
     [UserRead]
     public bool is_locked()
     {
         try { return IsLocked; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_locked", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Lock"/>
+    [UserChange]
+    public bool @lock(InputControlScheme scheme)
+    {
+        try { Lock(scheme); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("lock", e)) { return default; }
     }
 
     /// <inheritdoc cref="RequiredDevicesAvailable"/>

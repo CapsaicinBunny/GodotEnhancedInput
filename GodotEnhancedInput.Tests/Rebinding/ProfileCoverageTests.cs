@@ -569,24 +569,24 @@ public sealed class ProfileCoverageTests
         p.save("").Should().Be((int)Error.Ok);
         File.Exists(ProjectSettings.GlobalizePath(p.DefaultPath)).Should().BeTrue("\"\" is the default path");
         s.User.Rebinding.ResetAll();
-        p.load("").Should().Be((int)ProfileLoadStatus.Loaded);
+        p.load("").Should().Be(ProfileLoadStatus.Loaded);
         s.Bound("jump_key").Should().Be(Key.Y);
 
-        p.save_as("../out").Should().Be((int)Error.InvalidParameter);
-        p.save_as("slot1").Should().Be((int)Error.Ok);
+        p.save_as("../out").Should().Be(Error.InvalidParameter);
+        p.save_as("slot1").Should().Be(Error.Ok);
         p.list().Should().Equal("slot1");
-        p.load_named("slot1").Should().Be((int)ProfileLoadStatus.Loaded);
-        p.load_named("a:b").Should().Be((int)ProfileLoadStatus.InvalidName);
+        p.load_named("slot1").Should().Be(ProfileLoadStatus.Loaded);
+        p.load_named("a:b").Should().Be(ProfileLoadStatus.InvalidName);
         p.get_last_load_status().Should().Be(ProfileLoadStatus.InvalidName);
-        p.delete("slot1").Should().Be((int)Error.Ok);
-        p.delete("slot1").Should().Be((int)Error.FileNotFound, "gone already");
+        p.delete("slot1").Should().Be(Error.Ok);
+        p.delete("slot1").Should().Be(Error.FileNotFound, "gone already");
         p.list().Should().BeEmpty();
 
         var exported = s.PathOf("exp.json");
-        p.save(exported).Should().Be((int)Error.Ok);
-        p.apply_preset(exported, true).Should().Be((int)ProfileLoadStatus.Loaded);
-        p.apply_preset("nothing-like-it", false).Should().NotBe((int)ProfileLoadStatus.Loaded);
-        p.apply_preset(s.PathOf("none.json"), false).Should().Be((int)ProfileLoadStatus.Missing);
+        p.save(exported).Should().Be(Error.Ok);
+        p.apply_preset(exported, true).Should().Be(ProfileLoadStatus.Loaded);
+        p.apply_preset("nothing-like-it", false).Should().NotBe(ProfileLoadStatus.Loaded);
+        p.apply_preset(s.PathOf("none.json"), false).Should().Be(ProfileLoadStatus.Missing);
     }
 
     [Fact]
@@ -616,12 +616,12 @@ public sealed class ProfileCoverageTests
         Assert.Throws<ObjectDisposedException>(() => p.Save("x"));
         Assert.Throws<ObjectDisposedException>(() => p.Current = new InputProfile());
 
-        p.save("").Should().Be((int)Error.Unavailable);
-        p.save_as("x").Should().Be((int)Error.Unavailable);
-        p.save("x").Should().Be((int)Error.Unavailable);
-        p.load("").Should().Be((int)ProfileLoadStatus.None);
-        p.load_named("x").Should().Be((int)ProfileLoadStatus.None);
-        p.delete("x").Should().Be((int)Error.Unavailable);
+        p.save("").Should().Be(Error.Unavailable);
+        p.save_as("x").Should().Be(Error.Unavailable);
+        p.save("x").Should().Be(Error.Unavailable);
+        p.load("").Should().Be(ProfileLoadStatus.None);
+        p.load_named("x").Should().Be(ProfileLoadStatus.None);
+        p.delete("x").Should().Be(Error.Unavailable);
         p.apply_preset("x", false).Should().Be((int)ProfileLoadStatus.None);
         p.apply_preset("x", false).Should().Be((int)ProfileLoadStatus.None);
         p.get_id().Should().BeEmpty();

@@ -3708,7 +3708,8 @@
           "parameters": [
             {
               "name": "context",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
             },
             {
               "name": "binding",
@@ -3716,7 +3717,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "IsBindingActive"
         },
         {
@@ -3735,7 +3736,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Lock"
         },
         {
@@ -3899,7 +3900,8 @@
             }
           ],
           "returns": "int",
-          "binding": "hand-written",
+          "returnsEnum": "Error",
+          "binding": "generated",
           "member": "StopProfiling"
         }
       ],
@@ -4293,11 +4295,12 @@
           "parameters": [
             {
               "name": "context",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
             }
           ],
           "returns": "Array[ActionBinding]",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "GetBindings"
         },
         {
@@ -4334,7 +4337,7 @@
             }
           ],
           "returns": "Dictionary",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Resolve"
         },
         {
@@ -4346,7 +4349,7 @@
             }
           ],
           "returns": "Dictionary",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "ResolveAction"
         },
         {
@@ -4358,8 +4361,8 @@
             }
           ],
           "returns": "bool",
-          "binding": "manual",
-          "member": "Set, TrySet"
+          "binding": "generated",
+          "member": "Set"
         },
         {
           "name": "use_base",
@@ -4369,7 +4372,12 @@
           "member": "UseBase"
         }
       ],
-      "csharpOnly": []
+      "csharpOnly": [
+        {
+          "member": "TrySet",
+          "reason": "set_layout takes an id or a name and answers false where TrySet does"
+        }
+      ]
     },
     {
       "name": "InputUserNode",
@@ -4420,7 +4428,7 @@
             }
           ],
           "returns": "Dictionary",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Get"
         },
         {
@@ -4447,7 +4455,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "SelectBinding"
         },
         {
@@ -4484,7 +4492,8 @@
             }
           ],
           "returns": "int",
-          "binding": "hand-written",
+          "returnsEnum": "GEI.ProfileLoadStatus",
+          "binding": "generated",
           "member": "ApplyPreset"
         },
         {
@@ -4496,7 +4505,8 @@
             }
           ],
           "returns": "int",
-          "binding": "hand-written",
+          "returnsEnum": "Error",
+          "binding": "generated",
           "member": "Delete"
         },
         {
@@ -4572,7 +4582,8 @@
             }
           ],
           "returns": "int",
-          "binding": "hand-written",
+          "returnsEnum": "GEI.ProfileLoadStatus",
+          "binding": "generated",
           "member": "Load"
         },
         {
@@ -4584,7 +4595,8 @@
             }
           ],
           "returns": "int",
-          "binding": "hand-written",
+          "returnsEnum": "GEI.ProfileLoadStatus",
+          "binding": "generated",
           "member": "LoadNamed"
         },
         {
@@ -4596,7 +4608,8 @@
             }
           ],
           "returns": "int",
-          "binding": "hand-written",
+          "returnsEnum": "Error",
+          "binding": "generated",
           "member": "Save"
         },
         {
@@ -4608,7 +4621,8 @@
             }
           ],
           "returns": "int",
-          "binding": "hand-written",
+          "returnsEnum": "Error",
+          "binding": "generated",
           "member": "SaveAs"
         }
       ],
@@ -4926,7 +4940,7 @@
             }
           ],
           "returns": "RebindCapture",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "BeginCapture"
         },
         {
@@ -4938,7 +4952,7 @@
             }
           ],
           "returns": "InputRebindSession",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "BeginSession"
         },
         {
@@ -4950,7 +4964,7 @@
             }
           ],
           "returns": "Dictionary",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Clear"
         },
         {
@@ -4970,7 +4984,7 @@
             }
           ],
           "returns": "Array[Dictionary]",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "FindConflicts"
         },
         {
@@ -5010,14 +5024,14 @@
             }
           ],
           "returns": "Dictionary",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "GetSlot"
         },
         {
           "name": "get_slots",
           "parameters": [],
           "returns": "Array[Dictionary]",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "GetSlots"
         },
         {
@@ -5048,7 +5062,7 @@
             }
           ],
           "returns": "Dictionary",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Rebind"
         },
         {
@@ -5076,7 +5090,7 @@
             }
           ],
           "returns": "Dictionary",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "RebindPart"
         },
         {
@@ -5084,11 +5098,12 @@
           "parameters": [
             {
               "name": "context",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "RegisterContext"
         },
         {
@@ -5115,11 +5130,12 @@
           "parameters": [
             {
               "name": "context",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "UnregisterContext"
         }
       ],
@@ -5172,7 +5188,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "StartReplay"
         },
         {
@@ -5184,7 +5200,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Start"
         },
         {
@@ -5196,7 +5212,8 @@
             }
           ],
           "returns": "int",
-          "binding": "hand-written",
+          "returnsEnum": "Error",
+          "binding": "generated",
           "member": "Stop"
         },
         {

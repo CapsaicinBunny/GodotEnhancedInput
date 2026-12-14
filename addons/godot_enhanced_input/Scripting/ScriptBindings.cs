@@ -18,9 +18,6 @@ using GodotEnhancedInput;
     typeof(InputUserSettings), typeof(RebindCapture), typeof(RuleScope))]
 
 // Members whose script methods are written by hand, under other names than the rules give or doing more than forwarding.
-[assembly: ScriptManual(typeof(InputUserLayouts), nameof(InputUserLayouts.Set), "set_layout")]          // a script method named set hides Object.set
-[assembly: ScriptManual(typeof(InputUserLayouts), nameof(InputUserLayouts.TrySet), "set_layout")]       // set_layout answers false where TrySet does
-[assembly: ScriptManual(typeof(InputUserOwnership), nameof(InputUserOwnership.Get), "get_owner")]       // a script method named get hides Object.get
 [assembly: ScriptManual(typeof(InputTester), nameof(InputTester.Press), "press_key", "press_mouse", "press_button")]
 [assembly: ScriptManual(typeof(InputTester), nameof(InputTester.Release), "release_key", "release_mouse", "release_button")]
 [assembly: ScriptManual(typeof(InputTester), nameof(InputTester.Tap), "tap_key")]
@@ -89,7 +86,6 @@ using GodotEnhancedInput;
 
 // C# members whose script form takes another kind of argument.
 [assembly: ScriptManual(typeof(InputScope), nameof(InputScope.On), "on")]                               // a Callable where C# takes a delegate
-[assembly: ScriptManual(typeof(InputUserRecording), nameof(InputUserRecording.StartReplay), "replay_file")]   // a file where C# takes an InputRecording
 
 // Script methods with no C# member of their own.
 [assembly: ScriptOnly(typeof(InputRouteConflict), "get_message", "the conflict as text (ToString in C#)")]
@@ -182,6 +178,8 @@ using GodotEnhancedInput;
 [assembly: ScriptReturn(typeof(Godot.Basis?), "ScriptValues.OrNull")]
 [assembly: ScriptReturn(typeof(Godot.Transform2D?), "ScriptValues.OrNull")]
 [assembly: ScriptReturn(typeof(JoypadStyle?), "ScriptValues.OrNull")]
+[assembly: ScriptReturn(typeof(RebindSlot), "InputUserRebinding.SlotData")]
+[assembly: ScriptReturn(typeof(RebindResult), "InputUserRebinding.ResultData")]
 
 // Converters (D5, shared): a context is the resource, its id or its name; a priority is a whole number or null (its
 // default); options are null or a Dictionary of known keys; an end reason is its int or its name. Each throws an

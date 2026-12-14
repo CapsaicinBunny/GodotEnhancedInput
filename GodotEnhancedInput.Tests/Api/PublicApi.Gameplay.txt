@@ -2369,6 +2369,9 @@ sealed class GodotEnhancedInput.InputUserProfiles : Godot.RefCounted
   public Godot.Error Delete(string name)
   public Godot.Error Save(string path = null)
   public Godot.Error SaveAs(string name)
+  public Godot.Error delete(string name)
+  public Godot.Error save(string path)
+  public Godot.Error save_as(string name)
   public GodotEnhancedInput.InputProfile Current { get; set; }
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
@@ -2376,18 +2379,15 @@ sealed class GodotEnhancedInput.InputUserProfiles : Godot.RefCounted
   public GodotEnhancedInput.ProfileLoadStatus LastLoadStatus { get; }
   public GodotEnhancedInput.ProfileLoadStatus Load(string path = null)
   public GodotEnhancedInput.ProfileLoadStatus LoadNamed(string name)
+  public GodotEnhancedInput.ProfileLoadStatus apply_preset(string name_or_path, bool replace)
   public GodotEnhancedInput.ProfileLoadStatus get_last_load_status()
+  public GodotEnhancedInput.ProfileLoadStatus load(string path)
+  public GodotEnhancedInput.ProfileLoadStatus load_named(string name)
   public System.Collections.Generic.IReadOnlyList<string> GetPresets()
   public System.Collections.Generic.IReadOnlyList<string> LastLoadWarnings { get; }
   public System.Collections.Generic.IReadOnlyList<string> List()
   public bool IsIdPersistent { get; }
   public bool is_id_persistent()
-  public int apply_preset(string name_or_path, bool replace)
-  public int delete(string name)
-  public int load(string path)
-  public int load_named(string name)
-  public int save(string path)
-  public int save_as(string name)
   public string DefaultPath { get; }
   public string Folder { get; }
   public string Id { get; }
@@ -2487,6 +2487,7 @@ delegate GodotEnhancedInput.InputUserRebinding.RebindCaptureCanceledEventHandler
 delegate GodotEnhancedInput.InputUserRebinding.RebindCapturedEventHandler(string rebindId, GodotEnhancedInput.InputSource source) -> void
 sealed class GodotEnhancedInput.InputUserRecording : Godot.RefCounted
   public .ctor()
+  public Godot.Error stop(string path)
   public GodotEnhancedInput.InputRecording Start(string notes = null)
   public GodotEnhancedInput.InputRecording Stop()
   public GodotEnhancedInput.InputUser User { get; }
@@ -2501,7 +2502,6 @@ sealed class GodotEnhancedInput.InputUserRecording : Godot.RefCounted
   public event GodotEnhancedInput.InputUserRecording.ReplayFinishedEventHandler ReplayFinished
   public int ReplayPosition { get; }
   public int get_replay_position()
-  public int stop(string path)
   public void StartReplay(GodotEnhancedInput.InputRecording recording)
   public void StopReplay()
 delegate GodotEnhancedInput.InputUserRecording.ReplayFinishedEventHandler() -> void

@@ -244,6 +244,9 @@ internal interface IUserFeature : IScriptCalls
     /// <summary>A generated script binding's action argument: the resource, its id or its name, looked up as the user looks it up.</summary>
     EnhancedInputAction ScriptAction(Variant action, string method) => Access.Action(action, method);
 
+    /// <summary>A generated script binding's context argument: the resource, its id or its name, looked up among the user's contexts.</summary>
+    EnhancedInputMappingContext ScriptContext(Variant context, string method) => Access.Context(context, method);
+
     /// <summary>
     /// A generated script binding's refusal, under the feature's script name ("settings.set_flag: …"). A disposed handle's
     /// exception is let through: it throws on every member.

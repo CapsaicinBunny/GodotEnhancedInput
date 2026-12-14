@@ -9,6 +9,22 @@ namespace GodotEnhancedInput;
 
 partial class InputUserProfiles
 {
+    /// <inheritdoc cref="ApplyPreset"/>
+    [UserChange]
+    public ProfileLoadStatus apply_preset(string name_or_path, bool replace)
+    {
+        try { return ScriptApplyPreset(name_or_path, replace, "apply_preset"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("apply_preset", e)) { return ProfileLoadStatus.None; }
+    }
+
+    /// <inheritdoc cref="Delete"/>
+    [UserChange]
+    public Error delete(string name)
+    {
+        try { return Delete(name); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("delete", e)) { return Error.Unavailable; }
+    }
+
     /// <inheritdoc cref="DefaultPath"/>
     [UserRead]
     public string get_default_path()
@@ -79,5 +95,37 @@ partial class InputUserProfiles
     {
         try { return [.. List()]; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("list", e)) { return System.Array.Empty<string>(); }
+    }
+
+    /// <inheritdoc cref="Load"/>
+    [UserChange]
+    public ProfileLoadStatus load(string path)
+    {
+        try { return ScriptLoad(path, "load"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("load", e)) { return ProfileLoadStatus.None; }
+    }
+
+    /// <inheritdoc cref="LoadNamed"/>
+    [UserChange]
+    public ProfileLoadStatus load_named(string name)
+    {
+        try { return LoadNamed(name); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("load_named", e)) { return ProfileLoadStatus.None; }
+    }
+
+    /// <inheritdoc cref="Save"/>
+    [UserChange]
+    public Error save(string path)
+    {
+        try { return ScriptSave(path, "save"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("save", e)) { return Error.Unavailable; }
+    }
+
+    /// <inheritdoc cref="SaveAs"/>
+    [UserChange]
+    public Error save_as(string name)
+    {
+        try { return SaveAs(name); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("save_as", e)) { return Error.Unavailable; }
     }
 }

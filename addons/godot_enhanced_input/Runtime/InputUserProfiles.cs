@@ -60,6 +60,7 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
 
     /// <summary>Saves the profile as JSON to <paramref name="path"/> (null: <see cref="DefaultPath"/>), also to share it or back it up; a write never leaves a half-written file.</summary>
     [UserChange]
+    [ScriptBind("save", Via = nameof(ScriptSave), Refused = "Error.Unavailable")]
     public Error Save(string path = null) => _a.Changing().SaveProfile(path);
 
     /// <summary>
@@ -69,6 +70,7 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     /// <see cref="Error.InvalidParameter"/> for one).
     /// </summary>
     [UserChange]
+    [ScriptBind("load", Via = nameof(ScriptLoad), Refused = "ProfileLoadStatus.None")]
     public ProfileLoadStatus Load(string path = null) => _a.Changing().LoadProfile(path);
 
     /// <summary>The names of the user's saved named profiles.</summary>
@@ -80,6 +82,7 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     /// <see cref="Error.InvalidParameter"/> for a blank name or one with a folder separator or colon.
     /// </summary>
     [UserChange]
+    [ScriptBind("save_as", Refused = "Error.Unavailable")]
     public Error SaveAs(string name) => _a.Changing().SaveProfileAs(name);
 
     /// <summary>
@@ -87,6 +90,7 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     /// have); anything but Loaded keeps the current profile.
     /// </summary>
     [UserChange]
+    [ScriptBind("load_named", Refused = "ProfileLoadStatus.None")]
     public ProfileLoadStatus LoadNamed(string name) => _a.Changing().LoadProfileNamed(name);
 
     /// <summary>
@@ -94,6 +98,7 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     /// <see cref="Error.InvalidParameter"/> for a name no profile can have, or the file system's error.
     /// </summary>
     [UserChange]
+    [ScriptBind("delete", Refused = "Error.Unavailable")]
     public Error Delete(string name) => _a.Changing().DeleteProfile(name);
 
     /// <summary>The presets the configuration offers.</summary>
@@ -107,43 +112,27 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     /// <see cref="ProfileLoadStatus.InvalidName"/> for a blank name (empty or only white space, as for a named profile).
     /// </summary>
     [UserChange]
+    [ScriptBind("apply_preset", Via = nameof(ScriptApplyPreset), Refused = "ProfileLoadStatus.None")]
     public ProfileLoadStatus ApplyPreset(string nameOrPath, bool replace = false) => _a.Changing().ApplyPreset(nameOrPath, replace);
 
     // ------------------------------------------------------------------
-    //  GDScript: a path of "" means the default
+    //  GDScript: a path of "" means the default. Generated from the members above (a closed user answers
+    //  ERR_UNAVAILABLE or ProfileLoadStatus.None, with an error); save, load and apply_preset go through these adapters.
     // ------------------------------------------------------------------
 
     private static string PathOrDefault(string path) => string.IsNullOrEmpty(path) ? null : path;
 
-    /// <summary>GDScript: saves the profile ("" for the default path); the error code (0 when saved). ERR_UNAVAILABLE on a closed user.</summary>
-    [UserChange]
-    public int save(string path) => (int)_a.Answer("save", () => Save(PathOrDefault(path)), Error.Unavailable);
+    [IgnoreMember]
+    private Error ScriptSave(string path, string method) => Save(PathOrDefault(path));
 
-    /// <summary>GDScript: loads a profile ("" for the default path); a <see cref="ProfileLoadStatus"/> (1 loaded). 0 on a closed user.</summary>
-    [UserChange]
-    public int load(string path) => (int)_a.Answer("load", () => Load(PathOrDefault(path)), ProfileLoadStatus.None);
+    [IgnoreMember]
+    private ProfileLoadStatus ScriptLoad(string path, string method) => Load(PathOrDefault(path));
 
-    /// <summary>GDScript: saves under a name; the error code.</summary>
-    [UserChange]
-    public int save_as(string name) => (int)_a.Answer("save_as", () => SaveAs(name), Error.Unavailable);
-
-    /// <summary>GDScript: loads a named profile; a <see cref="ProfileLoadStatus"/> (1 loaded). 0 on a closed user.</summary>
-    [UserChange]
-    public int load_named(string name) => (int)_a.Answer("load_named", () => LoadNamed(name), ProfileLoadStatus.None);
-
-    /// <summary>GDScript: deletes a named profile; the error code (0 when deleted). ERR_UNAVAILABLE on a closed user.</summary>
-    [UserChange]
-    public int delete(string name) => (int)_a.Answer("delete", () => Delete(name), Error.Unavailable);
-
-    /// <summary>GDScript: applies a preset by name or path; a <see cref="ProfileLoadStatus"/>.</summary>
-    [UserChange]
-    public int apply_preset(string name_or_path, bool replace)
-        => NamedLoad("apply_preset", name_or_path, "preset name or path", () => ApplyPreset(name_or_path, replace));
-
-    // A load from a name or path the script must give: None on a closed user, InvalidName (with an error) for a blank
-    // one ("" or only white space), as in C#.
-    private int NamedLoad(string method, string name, string what, Func<ProfileLoadStatus> load)
-        => !_a.Open(method) ? (int)ProfileLoadStatus.None
-        : !_a.NotBlank(method, name, what) ? (int)ProfileLoadStatus.InvalidName
-        : (int)_a.Answer(method, load, ProfileLoadStatus.None);
+    // A blank name or path ("" or only white space) is InvalidName, as in C#, reported as an error.
+    [IgnoreMember]
+    private ProfileLoadStatus ScriptApplyPreset(string nameOrPath, bool replace, string method)
+    {
+        _a.Changing();
+        return _a.NotBlank(method, nameOrPath, "preset name or path") ? ApplyPreset(nameOrPath, replace) : ProfileLoadStatus.InvalidName;
+    }
 }

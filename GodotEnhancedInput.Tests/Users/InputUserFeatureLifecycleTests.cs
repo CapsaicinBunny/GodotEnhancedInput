@@ -190,8 +190,8 @@ public sealed class InputUserFeatureLifecycleTests
                         Assert.True(error is ObjectDisposedException, $"{Name(feature, m)}, a change, on a closed user: {error?.GetType().Name ?? "no error"}");
                     else
                         // The neutral result: false, null, ERR_UNAVAILABLE (a GDScript save returns Godot's Error), or
-                        // ProfileLoadStatus.None (a GDScript load returns how it went).
-                        Assert.True(error == null && (result is null or false || result is int code
+                        // ProfileLoadStatus.None (a GDScript load returns how it went); scripts get either as an int.
+                        Assert.True(error == null && (result is null or false || result is int or Error or ProfileLoadStatus && Convert.ToInt32(result) is var code
                                 && (code == (int)Error.Unavailable || (LoadsAProfile(m) && code == (int)ProfileLoadStatus.None))),
                             $"{Name(feature, m)}, a GDScript change, on a closed user gave {result} / {error}");
                 }

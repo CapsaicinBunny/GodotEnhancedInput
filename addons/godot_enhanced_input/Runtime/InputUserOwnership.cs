@@ -37,6 +37,7 @@ public sealed partial class InputUserOwnership : RefCounted, IUserFeature
     /// <exception cref="InvalidOperationException">The action's ownership is not <see cref="BindingOwnership.Explicit"/>.</exception>
     /// <exception cref="ArgumentException">The address is not a binding of that action in the user's configuration or active contexts.</exception>
     [UserChange]
+    [ScriptBind("select_binding", Via = nameof(ScriptSelectBinding))]
     public void SelectBinding(EnhancedInputAction action, BindingAddress binding)
     {
         var runtime = Explicit(action);
@@ -60,6 +61,7 @@ public sealed partial class InputUserOwnership : RefCounted, IUserFeature
 
     /// <summary>The selection for an action (none on a closed user).</summary>
     [UserRead]
+    [ScriptBind("get_owner", Via = nameof(ScriptGetOwner))]
     public ExplicitOwner Get(EnhancedInputAction action)
     {
         ArgumentNullException.ThrowIfNull(action);
@@ -106,20 +108,27 @@ public sealed partial class InputUserOwnership : RefCounted, IUserFeature
         return false;
     }
 
-    /// <summary>GDScript: makes the binding <paramref name="binding_id"/> of a context the owner. False, with an error, when it cannot.</summary>
-    [UserChange]
-    public bool select_binding(Variant action, Variant context, string binding_id)
-        => _a.Open("select_binding") && _a.Action(action, "select_binding") is { } a && _a.Context(context, "select_binding") is { } c
-           && _a.Named("select_binding", binding_id, "binding id") && _a.Change("select_binding", () => SelectBinding(a, new BindingAddress(c, binding_id)));
+    // ------------------------------------------------------------------
+    //  GDScript: a binding is named by its context and id; the selection reads as a Dictionary. Generated from the
+    //  members above through these adapters.
+    // ------------------------------------------------------------------
 
-    /// <summary>
-    /// GDScript: the selection as a Dictionary: kind ("none", "binding", "injection"), context and binding_id. Named
-    /// <c>get_owner</c>, not <c>get</c>: a script method named <c>get</c> hides Godot's own <c>Object.get</c> from typed code.
-    /// </summary>
-    [UserRead]
-    public Godot.Collections.Dictionary get_owner(Variant action)
+    // select_binding: makes the binding binding_id of a context the owner; false, with an error, when it cannot.
+    [IgnoreMember]
+    private bool ScriptSelectBinding(Variant action, Variant context, string bindingId, string method)
     {
-        var owner = _a.Action(action, "get_owner") is { } a ? Get(a) : default;
+        _a.Changing();   // a closed user is reported before the arguments
+        if (_a.Action(action, method) is not { } a || _a.Context(context, method) is not { } c || !_a.Named(method, bindingId, "binding id")) return false;
+        SelectBinding(a, new BindingAddress(c, bindingId));
+        return true;
+    }
+
+    // get_owner (not get, which would hide Godot's Object.get from typed code): the selection's schema (D5): kind
+    // ("none", "binding", "injection"), context and binding_id; none for an unknown action.
+    [IgnoreMember]
+    private Godot.Collections.Dictionary ScriptGetOwner(Variant action, string method)
+    {
+        var owner = _a.Action(action, method) is { } a ? Get(a) : default;
         return new Godot.Collections.Dictionary
         {
             ["kind"] = owner.Kind.ToString().ToLowerInvariant(), ["context"] = owner.Binding.Context, ["binding_id"] = owner.Binding.BindingId ?? string.Empty,

@@ -41,6 +41,30 @@ partial class InputUserRecording
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_replaying", e)) { return default; }
     }
 
+    /// <inheritdoc cref="StartReplay"/>
+    [UserChange]
+    public bool replay_file(string path)
+    {
+        try { return ScriptReplayFile(path, "replay_file"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("replay_file", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Start"/>
+    [UserChange]
+    public bool start(string notes)
+    {
+        try { return ScriptStart(notes, "start"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("start", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Stop"/>
+    [UserChange]
+    public Error stop(string path)
+    {
+        try { return ScriptStop(path, "stop"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("stop", e)) { return Error.Unavailable; }
+    }
+
     /// <inheritdoc cref="StopReplay"/>
     [UserChange]
     public bool stop_replay()
