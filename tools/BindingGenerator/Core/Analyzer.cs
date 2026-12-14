@@ -599,7 +599,9 @@ internal sealed class Analyzer
         bool asNumber = type != getter.CSharpReturn;
         return getter with
         {
-            Writable = true, Setter = setter, CSharpReturn = type,
+            Writable = true,
+            Setter = setter,
+            CSharpReturn = type,
             Body = asNumber ? $"({type}){getter.Body}" : getter.Body,
         };
     }
