@@ -160,7 +160,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     private static T Defined<T>(long value, string name) where T : struct, Enum
     {
         foreach (var defined in Enum.GetValues<T>())
-            if (Convert.ToInt64(defined) == value) return defined;
+            if (Convert.ToInt64(defined, System.Globalization.CultureInfo.InvariantCulture) == value) return defined;
         throw new ArgumentOutOfRangeException(name, value, $"Not a {typeof(T).Name}.");
     }
 
