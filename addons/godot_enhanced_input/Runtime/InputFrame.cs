@@ -172,7 +172,7 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
     /// frame published is used up: an activation that came after the publication is still there for the next one, so a
     /// physics step never takes a press its frame has not shown yet. False for a closed or closing user.
     /// </summary>
-    public bool TryConsumeBufferedTrigger(EnhancedInputAction action, double withinSeconds = 0.0)
+    public bool TryConsumeBufferedTrigger(EnhancedInputAction action, double withinSeconds)
     {
         if (!Buffered(action, withinSeconds, out var state, out ulong activation) || _owner is { IsOpen: false }) return false;
         if (state.ConsumedActivation < activation) state.ConsumedActivation = activation;

@@ -62,7 +62,7 @@ public sealed partial class InputUser
     /// (or now) that was not consumed yet. The buffer belongs to the user, not to a loop: an activation consumed in
     /// physics is gone for process too. False on a closed user.
     /// </summary>
-    public bool TryConsumeBufferedTrigger(EnhancedInputAction action, double withinSeconds = 0.0)
+    public bool TryConsumeBufferedTrigger(EnhancedInputAction action, double withinSeconds)
         => Reading(action) is { } runtime && IsOpen && runtime.TryConsumeBufferedTrigger(action, withinSeconds);
 
     /// <summary>The action's phase now.</summary>

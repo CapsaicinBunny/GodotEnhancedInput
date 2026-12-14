@@ -233,7 +233,7 @@ in both loops' frames.
 
 Phases and events are not changed — the release still completes the action, so a variable jump height
 read from the release keeps working. To buffer in data instead, put a `BufferTrigger` on the binding:
-the action then stays triggered for the window and `jump.TryConsumeBufferedTrigger()` needs no window.
+the action then stays triggered for the window, so `user.TryConsumeBufferedTrigger(jump, 0)` ("triggered now") is enough.
 `ActionSnapshot.ActivationCount` and `LastTriggeredTime` hold the activation count and time.
 
 In `_PhysicsProcess`, read the buffer through the loop's frame: `user.Physics.TryConsumeBufferedTrigger(jumpAction, 0.15)` (GDScript
