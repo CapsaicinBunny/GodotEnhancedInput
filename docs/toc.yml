@@ -39,6 +39,8 @@
           href: conditions.md
         - name: Sequences
           href: sequences.md
+        - name: Time and determinism
+          href: timing.md
         - name: Workload limits
           href: limits.md
     - name: Player input
