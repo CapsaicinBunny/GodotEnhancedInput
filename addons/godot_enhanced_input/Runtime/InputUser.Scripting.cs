@@ -7,23 +7,8 @@ namespace GodotEnhancedInput;
 // nothing, where C# throws.
 public sealed partial class InputUser : IScriptActionReader
 {
-    /// <summary>GDScript: whether the user is open.</summary>
-    public bool is_open() => IsOpen;
-
     /// <summary>GDScript: the user's id in its short form ("user 0.1@1"); equal for the same user, kept after close.</summary>
     public string get_id() => Id.ToString();
-
-    /// <summary>GDScript: the user's label.</summary>
-    public string get_name() => Name;
-
-    /// <summary>GDScript: sets the user's label.</summary>
-    public void set_name(string name) => Name = name;
-
-    /// <summary>GDScript: the host, or null once closed.</summary>
-    public EnhancedInput get_host() => Host;
-
-    /// <summary>GDScript: how events reach the user.</summary>
-    public InputRoute get_route() => Route;
 
     /// <summary>
     /// GDScript: takes a new route (<see cref="SetRoute"/>). False, with an error, on a conflict (nothing changes) or
@@ -63,18 +48,6 @@ public sealed partial class InputUser : IScriptActionReader
             return null;
         }
     }
-
-    /// <summary>GDScript: whether anything gives the user input from Godot (<see cref="HasDevices"/>).</summary>
-    public bool has_devices() => HasDevices;
-
-    /// <summary>GDScript: the devices the user owns now (<see cref="GetOwnedDevices"/>).</summary>
-    public Godot.Collections.Array<InputDeviceInfo> get_owned_devices() => new(GetOwnedDevices());
-
-    /// <summary>GDScript: the connected devices the user may read now (<see cref="GetUsableDevices"/>).</summary>
-    public Godot.Collections.Array<InputDeviceInfo> get_usable_devices() => new(GetUsableDevices());
-
-    /// <summary>GDScript: ends the user (idempotent).</summary>
-    public void close() => Close();
 
     /// <summary>
     /// GDScript: gives the user an event at the direct intake stage (<see cref="Feed"/>). True when it was given (unlike
@@ -277,9 +250,6 @@ public sealed partial class InputUser : IScriptActionReader
     public bool load_configuration(EnhancedInputConfig config, bool activate_startup_contexts)
         => Change("load_configuration", () => LoadConfiguration(config, activate_startup_contexts));
 
-    /// <summary>GDScript: the configuration.</summary>
-    public EnhancedInputConfig get_configuration() => Configuration;
-
     /// <summary>GDScript: an action by id or name (null, with an error, for a name that matches several).</summary>
     public EnhancedInputAction find_action(string id_or_name)
     {
@@ -383,9 +353,6 @@ public sealed partial class InputUser : IScriptActionReader
     public bool set_context_priority(Variant context, Variant priority)
         => Try("set_context_priority", () => SetContextPriority(Context(context), Priority(priority) ?? throw new ArgumentException("the priority is an int; got null.")));
 
-    /// <summary>GDScript: the active contexts, highest priority first.</summary>
-    public Godot.Collections.Array<EnhancedInputMappingContext> get_contexts() => new(Contexts);
-
     /// <summary>GDScript: an active context's priority, or null.</summary>
     public Variant get_context_priority(Variant context)
     {
@@ -465,9 +432,6 @@ public sealed partial class InputUser : IScriptActionReader
 
     /// <summary>GDScript: ends every subscription to one action, whoever made it (forceful: release your own subscription or scope to end only yours).</summary>
     public bool force_unbind_all(Variant action) => A(action, "force_unbind_all") is { } a && Change("force_unbind_all", () => ForceUnbindAll(a));
-
-    /// <summary>GDScript: whether the action signals are emitted.</summary>
-    public bool get_emit_action_signals() => EmitActionSignals;
 
     /// <summary>GDScript: emit the action signals or not.</summary>
     public bool set_emit_action_signals(bool emit) => Change("set_emit_action_signals", () => EmitActionSignals = emit);

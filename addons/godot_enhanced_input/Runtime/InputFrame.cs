@@ -237,9 +237,6 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
     /// <summary>GDScript: the action's state at the publication, with the frame's counts and event log, as a Dictionary.</summary>
     public Godot.Collections.Dictionary get_state(Variant action) => ScriptActionReads.State(this, action);
 
-    /// <summary>GDScript: an immutable copy of this loop's latest publication (<see cref="Capture"/>).</summary>
-    public InputFrameSnapshot capture() => Capture();
-
     /// <summary>GDScript: <c>Read&lt;bool&gt;</c> at the publication.</summary>
     public bool get_bool(Variant action) => ScriptActionReads.Get<bool>(this, action);
 
@@ -299,9 +296,6 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
 
     /// <summary>GDScript: the whole value at the publication, as a Dictionary.</summary>
     public Godot.Collections.Dictionary read(Variant action) => ScriptActionReads.Value(this, action);
-
-    /// <summary>GDScript: the user this frame reads (null for a user's frame).</summary>
-    public InputUser get_user() => User;
 
     /// <summary>GDScript: the loop (0 physics, 1 process).</summary>
     public int get_loop() => (int)Loop;

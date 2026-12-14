@@ -40,7 +40,8 @@ internal static class CSharpBindingEmitter
                 foreach (var attribute in m.Attributes) text.Append("    [").Append(attribute).Append("]\n");
                 text.Append("    public ").Append(m.CSharpReturn).Append(' ').Append(m.Name).Append('(')
                     .Append(string.Join(", ", m.Parameters.Select(p => $"{p.CSharpType} {Analyzer.Escape(p.Name)}")))
-                    .Append(") => ").Append(m.Body).Append(";\n");
+                    .Append(')');
+                Body(text, m);
             }
             text.Append("}\n");
             var path = $"{addonRelative}/{SourceSet.GeneratedFolder}/{type.Name}.Bindings{SourceSet.GeneratedSuffix}";
@@ -49,6 +50,33 @@ internal static class CSharpBindingEmitter
             files[path + ".uid"] = Uid(path) + "\n";
         }
         return files;
+    }
+
+    // A plain forwarder is one expression; a form with checks or a guard is a block: the checks, then the call.
+    private static void Body(StringBuilder text, ScriptMethod m)
+    {
+        bool returnsVoid = m.CSharpReturn == "void";
+        if (m.Pre.Count == 0 && m.Guard == Guard.None)
+        {
+            text.Append(" => ").Append(m.Body).Append(";\n");
+            return;
+        }
+        string refused = returnsVoid ? "return;" : $"return {m.Refused ?? "default"};";
+        text.Append("\n    {\n");
+        foreach (var check in m.Pre) text.Append("        ").Append(check.Replace("{refused}", refused, StringComparison.Ordinal)).Append('\n');
+        string call = m.VoidAsBool ? $"{m.Body}; return true;" : returnsVoid ? $"{m.Body};" : $"return {m.Body};";
+        if (m.Guard == Guard.None)
+        {
+            text.Append("        ").Append(call).Append('\n');
+        }
+        else
+        {
+            if (m.Guard == Guard.Change) text.Append("        if (!").Append(Analyzer.ScriptCalls).Append(".ScriptOpen(\"").Append(m.Name).Append("\")) ").Append(refused).Append('\n');
+            text.Append("        try { ").Append(call).Append(" }\n");
+            text.Append("        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e)) { ")
+                .Append(Analyzer.ScriptCalls).Append(".ScriptRefused(\"").Append(m.Name).Append("\", e); ").Append(refused).Append(" }\n");
+        }
+        text.Append("    }\n");
     }
 
     /// <summary>A Godot resource uid ("uid://…") derived from <paramref name="seed"/>, in Godot's text form.</summary>

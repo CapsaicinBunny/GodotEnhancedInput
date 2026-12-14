@@ -116,26 +116,6 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
         return _a.Reading;
     }
 
-    // ------------------------------------------------------------------
-    //  GDScript: a context is the resource, its id or its name
-    // ------------------------------------------------------------------
-
-    /// <summary>GDScript: the user.</summary>
-    [UserRead]
-    public InputUser get_user() => User;
-
-    /// <summary>GDScript: the layout, or null.</summary>
-    [UserRead]
-    public InputBindingLayout get_layout() => Layout;
-
-    /// <summary>GDScript: the layout's id ("" for the base bindings).</summary>
-    [UserRead]
-    public string get_id() => Id;
-
-    /// <summary>GDScript: the layouts the configuration offers.</summary>
-    [UserRead]
-    public Godot.Collections.Array<InputBindingLayout> get_available() => new(Available);
-
     /// <summary>
     /// GDScript: switches to a layout, given as the resource, its id or its name ("" or null for the base bindings).
     /// False, with an error, when there is none or the user is not open. Named <c>set_layout</c>, not <c>set</c>: a

@@ -115,18 +115,6 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
 
     private static string PathOrDefault(string path) => string.IsNullOrEmpty(path) ? null : path;
 
-    /// <summary>GDScript: the user.</summary>
-    [UserRead]
-    public InputUser get_user() => User;
-
-    /// <summary>GDScript: the profile id.</summary>
-    [UserRead]
-    public string get_id() => Id;
-
-    /// <summary>GDScript: whether the profile id was given and so lasts from run to run (<see cref="IsIdPersistent"/>).</summary>
-    [UserRead]
-    public bool is_id_persistent() => IsIdPersistent;
-
     /// <summary>GDScript: how the last load went (<see cref="LastLoadStatus"/>: 0 none, 1 loaded, 2 missing, 3 unreadable, 4 not a profile, 5 unsupported format, 6 invalid name).</summary>
     [UserRead]
     public int get_last_load_status() => (int)LastLoadStatus;
@@ -134,14 +122,6 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     /// <summary>GDScript: what the last load warned about (<see cref="LastLoadWarnings"/>).</summary>
     [UserRead]
     public string[] get_last_load_warnings() => new List<string>(LastLoadWarnings).ToArray();
-
-    /// <summary>GDScript: the default path.</summary>
-    [UserRead]
-    public string get_default_path() => DefaultPath;
-
-    /// <summary>GDScript: the folder of named profiles.</summary>
-    [UserRead]
-    public string get_folder() => Folder;
 
     /// <summary>GDScript: saves the profile ("" for the default path); the error code (0 when saved). ERR_UNAVAILABLE on a closed user.</summary>
     [UserChange]

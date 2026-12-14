@@ -119,20 +119,8 @@ public sealed partial class ActionSubscription : RefCounted
         EnhancedInput.EndScriptConnections(this, Fired);
     }
 
-    /// <summary>GDScript: ends the subscription (<see cref="Release"/>).</summary>
-    public void release() => Release();
-
-    /// <summary>GDScript: whether it is still active.</summary>
-    public bool is_active() => IsActive;
-
-    /// <summary>GDScript: the action it listens to.</summary>
-    public EnhancedInputAction get_action() => Action;
-
     /// <summary>GDScript: the events it is called for (<see cref="Events"/>, the <see cref="ActionEvents"/> flags as an int).</summary>
     public int get_events() => (int)Events;
-
-    /// <summary>GDScript: the user it belongs to (null for a user's).</summary>
-    public InputUser get_user() => User;
 
     public override string ToString()
         => $"{ActionKey} {EventMask}{(!IsInstanceValid(this) ? " (disposed handle)" : Active ? "" : " (released)")}";

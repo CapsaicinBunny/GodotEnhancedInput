@@ -322,9 +322,6 @@ public sealed partial class InputTester : RefCounted
     /// <summary>GDScript: loads a configuration on the user (its startup contexts become active). False, with an error, once closed.</summary>
     public bool load_configuration(EnhancedInputConfig configuration) => Script("load_configuration", () => _user.LoadConfiguration(configuration));
 
-    /// <summary>GDScript: the seconds one tick covers.</summary>
-    public double get_step_seconds() => StepSeconds;
-
     /// <summary>GDScript: sets the seconds one tick covers. False, with an error, for a negative or infinite step (nothing changes).</summary>
     public bool set_step_seconds(double seconds)
     {
@@ -401,18 +398,6 @@ public sealed partial class InputTester : RefCounted
     /// <summary>GDScript: disconnects a virtual device. False, with an error, once closed.</summary>
     public bool remove_device(InputDeviceInfo device) => Script("remove_device", () => RemoveDevice(device));
 
-    /// <summary>GDScript: whether each tick keeps a capture.</summary>
-    public bool get_capture_every_tick() => CaptureEveryTick;
-
-    /// <summary>GDScript: sets whether each tick keeps a capture.</summary>
-    public void set_capture_every_tick(bool capture) => CaptureEveryTick = capture;
-
     /// <summary>GDScript: the captures kept.</summary>
     public Godot.Collections.Array<InputFrameSnapshot> get_captures() => new(_captures);
-
-    /// <summary>GDScript: forgets the captures kept.</summary>
-    public void clear_captures() => ClearCaptures();
-
-    /// <summary>GDScript: frees the tester's host.</summary>
-    public void close() => Close();
 }

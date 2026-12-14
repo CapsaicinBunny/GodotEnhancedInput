@@ -411,7 +411,7 @@ internal sealed class Analyzer
                 if (m.IsGenericMethod) { Fail($"{entry.Type}.{m.Name} is generic: give scripts typed forms by hand ([ScriptManual])."); return null; }
                 var parameters = new List<BindingParameter>();
                 var arguments = new List<string>();
-                var resolved = new List<string>();
+                var pre = new List<string>();
                 foreach (var p in m.Parameters)
                 {
                     if (p.RefKind != RefKind.None) { Fail($"{entry.Type}.{m.Name} has a {p.RefKind.ToString().ToLowerInvariant()} parameter ({p.Name})."); return null; }
@@ -426,31 +426,38 @@ internal sealed class Analyzer
                                  $"{type.Name} has no {resolverName}(Variant, string) returning {p.Type.Name}.");
                             return null;
                         }
-                        string local = "resolved" + resolved.Count;
-                        resolved.Add($"{resolver}({Escape(name)}, \"{form}\") is {{ }} {local}");
+                        string local = "resolved" + pre.Count;
+                        pre.Add($"if ({resolver}({Escape(name)}, \"{form}\") is not {{ }} {local}) {{refused}}");
                         parameters.Add(new BindingParameter(name, BindingType.Variant, "Variant") { Accepts = p.Type.Name });
                         arguments.Add(local);
                         continue;
                     }
                     var t = TypeMapper.Map(p.Type, out var why);
                     if (t == null) { Fail($"{entry.Type}.{m.Name} cannot be generated: parameter {p.Name}: {why}."); return null; }
+                    if (p.Type.TypeKind == TypeKind.Enum)
+                    {
+                        // An enum crosses as a 64-bit int: one its type cannot hold is refused (D8); which values the member
+                        // accepts is the member's own contract, so no other check is added here.
+                        string local = "enum" + pre.Count;
+                        pre.Add($"if (!global::GodotEnhancedInput.ScriptArguments.Enum({Escape(name)}, \"{form}\", \"{name}\", out {TypeMapper.CSharpName(p.Type)} {local})) {{refused}}");
+                        parameters.Add(new BindingParameter(name, t, "long"));
+                        arguments.Add(local);
+                        continue;
+                    }
                     parameters.Add(new BindingParameter(name, t, TypeMapper.CSharpName(p.Type)));
                     arguments.Add(Escape(name));
-                    // An enum crosses as an int, so any number can arrive: one the enum does not define is refused.
-                    if (p.Type.TypeKind == TypeKind.Enum)
-                        resolved.Add($"global::GodotEnhancedInput.ScriptArguments.Defined({Escape(name)}, \"{form}\", \"{name}\")");
                 }
                 var call = $"{Self(m)}({string.Join(", ", arguments)})";
                 var method = Returning(m.ReturnType, call, parameters, m.Name);
-                if (method == null || resolved.Count == 0) return method;
+                if (method == null || pre.Count == 0) return method;
                 if (m.ReturnsVoid)
                 {
                     Fail($"{entry.Type}.{m.Name} returns nothing, so a script cannot tell a refused argument (an action it cannot resolve, " +
-                         "a number its enum does not define) from a call: write its form by hand ([ScriptManual]).");
+                         "a number its enum cannot hold) from a call: write its form by hand ([ScriptManual]).");
                     return null;
                 }
-                // Unresolved or undefined (reported): the neutral value, without calling the member.
-                return method with { Body = $"{string.Join(" && ", resolved)} ? {method.Body} : default" };
+                // Unresolved or refused (reported): the neutral value, without calling the member.
+                return method with { Pre = pre };
             }
             default:
                 return null;
@@ -556,6 +563,9 @@ internal sealed class Analyzer
             if (OwnTier(type.GetMembers(name).FirstOrDefault()) is { } tier) return tier;
         return null;
     }
+
+    /// <summary>How generated code reaches its type's shared script-call contract (D7).</summary>
+    public const string ScriptCalls = "((global::GodotEnhancedInput.IScriptCalls)this)";
 
     private static string Self(ISymbol member) => member.IsStatic ? $"{member.ContainingType.Name}.{member.Name}" : member.Name;
 

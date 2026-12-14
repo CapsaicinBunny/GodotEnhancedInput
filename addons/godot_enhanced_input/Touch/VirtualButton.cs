@@ -21,9 +21,6 @@ public partial class VirtualButton : TouchControl
     /// <summary>Whether a finger is on the button.</summary>
     public bool IsPressed => Pointers.Count > 0;
 
-    /// <summary>GDScript: whether a pointer holds the button now (<see cref="IsPressed"/>).</summary>
-    public bool is_pressed() => IsPressed;
-
     /// <summary>Creates a button.</summary>
     public VirtualButton()
     {

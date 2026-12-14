@@ -323,12 +323,6 @@ public partial class EnhancedInput
         }
     }
 
-    /// <summary>GDScript: the open users, in creation order.</summary>
-    public Godot.Collections.Array<InputUser> get_users() => new(Users);
-
-    /// <summary>GDScript: the open users a device reaches (<see cref="GetDeviceUsers"/>).</summary>
-    public Godot.Collections.Array<InputUser> get_device_users(InputDeviceInfo device) => new(GetDeviceUsers(device));
-
     /// <summary>GDScript: moves a device to a user (<see cref="TransferDevice"/>). False, with an error, when it cannot.</summary>
     public bool transfer_device(InputDeviceInfo device, InputUser user)
     {
@@ -343,12 +337,6 @@ public partial class EnhancedInput
             return false;
         }
     }
-
-    /// <summary>GDScript: the devices the host knows, connected or not.</summary>
-    public Godot.Collections.Array<InputDeviceInfo> get_devices() => new(Devices);
-
-    /// <summary>GDScript: a device by its id ("keyboard_mouse", "joypad:…"), or null.</summary>
-    public InputDeviceInfo get_device(string id) => GetDevice(id);
 
     /// <summary>GDScript: a route that receives nothing from Godot (<see cref="InputRoute.Manual"/>).</summary>
     public InputRoute manual_route() => InputRoute.Manual();

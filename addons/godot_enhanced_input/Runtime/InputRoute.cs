@@ -253,23 +253,8 @@ public sealed partial class InputRoute : RefCounted
     /// <summary>GDScript: this route plus Godot's InputMap, polled (<see cref="WithInputMap"/>).</summary>
     public InputRoute with_input_map() => Scripted(WithInputMap, "with_input_map");
 
-    /// <summary>GDScript: the pointer region, or null.</summary>
-    public Control get_pointer_region() => PointerRegion;
-
     /// <summary>GDScript: whether the route polls Godot's InputMap.</summary>
     public bool polls_input_map() => PollsInputMap;
-
-    /// <summary>GDScript: this route, shared (<see cref="Shared"/>).</summary>
-    public InputRoute shared() => Shared();
-
-    /// <summary>GDScript: whether the route takes nothing from Godot.</summary>
-    public bool is_manual() => IsManual;
-
-    /// <summary>GDScript: whether the route is shared.</summary>
-    public bool is_shared() => IsShared;
-
-    /// <summary>GDScript: the claimed window, or null.</summary>
-    public Window get_window() => Window;
 
     /// <summary>GDScript: the devices claimed explicitly.</summary>
     public Godot.Collections.Array<InputDeviceInfo> get_devices() => new(_devices);

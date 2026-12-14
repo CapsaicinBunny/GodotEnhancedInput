@@ -122,29 +122,8 @@ public sealed partial class HapticHandle : RefCounted
         finally { base.Dispose(disposing); }
     }
 
-    /// <summary>GDScript: stops this effect (<see cref="Stop"/>).</summary>
-    public void stop() => Stop();
-
-    /// <summary>GDScript: whether it is still playing.</summary>
-    public bool is_playing() => IsPlaying;
-
-    /// <summary>GDScript: the strength multiplier.</summary>
-    public float get_strength() => Strength;
-
-    /// <summary>GDScript: changes the strength multiplier while it plays (0…1).</summary>
-    public void set_strength(float strength) => Strength = strength;
-
-    /// <summary>GDScript: the effect.</summary>
-    public HapticEffect get_effect() => Effect;
-
-    /// <summary>GDScript: the device it plays on (null: every device of the user's).</summary>
-    public InputDeviceInfo get_device() => Device;
-
     /// <summary>GDScript: whether it repeats until stopped.</summary>
     public bool is_looping() => IsLooping;
-
-    /// <summary>GDScript: seconds since it started.</summary>
-    public double get_time() => Time;
 
     public override string ToString()
         => $"{Played?.ResourceName ?? "(effect)"}{(!IsInstanceValid(this) ? " (disposed handle)" : Playing ? "" : " (stopped)")}";

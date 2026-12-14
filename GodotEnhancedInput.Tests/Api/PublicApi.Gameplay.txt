@@ -1913,7 +1913,7 @@ sealed class GodotEnhancedInput.InputTester : Godot.RefCounted
   public void Close()
   public void clear_captures()
   public void close()
-  public void set_capture_every_tick(bool capture)
+  public void set_capture_every_tick(bool capture_every_tick)
 class GodotEnhancedInput.InputUIAdapter : Godot.Node
   protected void EmitSignalCanceled()
   protected void EmitSignalFocusChanged(Godot.Control control)
@@ -1944,7 +1944,7 @@ class GodotEnhancedInput.InputUIAdapter : Godot.Node
   public bool RememberFocus { get; set; }
   public bool focus_control(Godot.Control control)
   public bool is_listening()
-  public bool move_focus(Godot.Side side)
+  public bool move_focus(long side)
   public event GodotEnhancedInput.InputUIAdapter.CanceledEventHandler Canceled
   public event GodotEnhancedInput.InputUIAdapter.FocusChangedEventHandler FocusChanged
   public event GodotEnhancedInput.InputUIAdapter.SubmittedEventHandler Submitted

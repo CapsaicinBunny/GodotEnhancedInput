@@ -652,38 +652,7 @@ public partial class InputUIAdapter : Node
         return null;
     }
 
-    // ------------------------------------------------------------------
-    //  GDScript
-    // ------------------------------------------------------------------
-
-    /// <summary>GDScript: the user set in code (<see cref="User"/>), or null.</summary>
-    public InputUser get_user() => User;
-
-    /// <summary>GDScript: the open user the node uses now (<see cref="TargetUser"/>: <see cref="User"/>, else the user node's), or null.</summary>
-    public InputUser get_target_user() => TargetUser;
-
-    /// <summary>GDScript: sets the user whose input drives the UI (null: the <see cref="UserNode"/>'s).</summary>
-    public void set_user(InputUser user) => User = user;
-
-    /// <summary>GDScript: whether the adapter listens now.</summary>
-    public bool is_listening() => IsListening;
-
-    /// <summary>GDScript: the control the adapter has focused, or null.</summary>
-    public Control get_focused() => Focused;
-
-    /// <summary>GDScript: the control focus moves within, or null.</summary>
-    public Control get_focus_root() => FocusRoot;
-
-    /// <summary>GDScript: moves focus one step toward a side (<c>SIDE_TOP</c>…).</summary>
-    public bool move_focus(Side side) => MoveFocus(side);
-
-    /// <summary>GDScript: focuses a control of the root (null: none).</summary>
-    public bool focus_control(Control control) => FocusControl(control);
-
     /// <summary>GDScript: a UI context for the actions (see <see cref="CreateContext"/>; each may be null).</summary>
     public EnhancedInputMappingContext create_context(EnhancedInputAction navigate, EnhancedInputAction submit, EnhancedInputAction cancel, EnhancedInputAction scroll)
         => CreateContext(navigate, submit, cancel, scroll);
-
-    /// <summary>GDScript: starts or stops listening to match the adapter's state now (<see cref="Refresh"/>).</summary>
-    public void refresh() => Refresh();
 }

@@ -68,6 +68,21 @@ internal sealed record ScriptMethod(
     /// <summary>For a generated form: the C# expression it forwards to, in terms of its parameters.</summary>
     public string? Body { get; init; }
 
+    /// <summary>
+    /// For a generated form: the checks that run before the call, each a statement that returns <see cref="Refused"/>
+    /// when an argument is refused (an action that does not resolve, a number the enum's type cannot hold).
+    /// </summary>
+    public IReadOnlyList<string> Pre { get; init; } = Array.Empty<string>();
+
+    /// <summary>For a generated form: how the call is guarded (the type's shared script-call contract, D7).</summary>
+    public Guard Guard { get; init; }
+
+    /// <summary>For a generated form of a void member on a guarded type: the script form answers whether it ran.</summary>
+    public bool VoidAsBool { get; init; }
+
+    /// <summary>For a generated form: what it returns when it refuses (null: <c>default</c>).</summary>
+    public string? Refused { get; init; }
+
     /// <summary>Attributes a generated form carries, copied from its member ([UserRead], [UserChange], [ApiTier]).</summary>
     public IReadOnlyList<string> Attributes { get; init; } = Array.Empty<string>();
 
@@ -106,6 +121,17 @@ internal enum Reproduction
     Custom,
     /// <summary>The signature differs from what the generator writes.</summary>
     Signature,
+}
+
+/// <summary>How a generated form runs its member (the type's <c>IScriptCalls</c>, when it has one).</summary>
+internal enum Guard
+{
+    /// <summary>A plain call: whatever the member throws reaches the script.</summary>
+    None,
+    /// <summary>A caller error (ArgumentException, InvalidOperationException) is reported and answered with the refused value.</summary>
+    Catch,
+    /// <summary>A change ([UserChange], a setter): refused unless the user is open, then as <see cref="Catch"/>.</summary>
+    Change,
 }
 
 internal enum MemberClass { Generated, Manual, CSharpOnly }

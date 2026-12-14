@@ -157,28 +157,6 @@ public partial class InputDebugOverlay : CanvasLayer
         while (_history.Count > HistoryLength) _history.RemoveAt(0);
     }
 
-    // ------------------------------------------------------------------
-    //  GDScript
-    // ------------------------------------------------------------------
-
-    /// <summary>GDScript: the user set in code, or null.</summary>
-    public InputUser get_user() => User;
-
-    /// <summary>GDScript: shows one user (null: the <see cref="UserNode"/>'s, else every user of the host).</summary>
-    public void set_user(InputUser user) => User = user;
-
-    /// <summary>GDScript: the host set in code, or null (the autoload).</summary>
-    public EnhancedInput get_host() => Host;
-
-    /// <summary>GDScript: the host whose users are shown when no user is set (null: the autoload).</summary>
-    public void set_host(EnhancedInput host) => Host = host;
-
-    /// <summary>GDScript: rebuilds the text from the current state (<see cref="Refresh"/>), also while hidden.</summary>
-    public void refresh() => Refresh();
-
-    /// <summary>GDScript: the text shown, as of the last refresh (<see cref="Text"/>).</summary>
-    public string get_text() => Text;
-
     /// <summary>GDScript: the recent events, oldest first (<see cref="History"/>), a copy.</summary>
     public string[] get_history() => _history.ToArray();
 }
