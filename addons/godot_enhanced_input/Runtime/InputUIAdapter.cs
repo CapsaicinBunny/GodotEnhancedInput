@@ -227,6 +227,7 @@ public partial class InputUIAdapter : Node
     [Signal] public delegate void CanceledEventHandler();
 
     /// <summary>The user whose input drives the UI, set in code; wins over <see cref="UserNode"/>.</summary>
+    [IgnoreMember]
     public InputUser User
     {
         get => _target.User;
@@ -237,18 +238,22 @@ public partial class InputUIAdapter : Node
     }
 
     /// <summary>The open user the adapter listens to now (<see cref="User"/>, else <see cref="UserNode"/>'s), or null.</summary>
+    [IgnoreMember]
     public InputUser TargetUser => _target.Resolve();
 
     /// <summary>The control focus moves within, or null.</summary>
+    [IgnoreMember]
     public Control FocusRoot => _root;
 
     /// <summary>Whether the adapter listens now: in the tree, <see cref="Active"/>, its root visible, with a user.</summary>
+    [IgnoreMember]
     public bool IsListening => _bound != null && _bound.IsOpen;
 
     /// <summary>
     /// The control the adapter has focused, while it can still have focus: valid, in the root, visible and taking
     /// keyboard focus. Null: none yet, or it was freed, hidden or left the root.
     /// </summary>
+    [IgnoreMember]
     public Control Focused => CanFocus(_focused) ? _focused : null;
 
     /// <summary>
@@ -257,6 +262,7 @@ public partial class InputUIAdapter : Node
     /// (0.4 s, then every 0.1 s, skipping the steps a long frame missed); Enter, keypad Enter and the pad's south button submit; Escape and the east button
     /// cancel; the right stick scrolls. It blocks lower-priority contexts, so gameplay stays quiet while it is held.
     /// </summary>
+    [IgnoreMember]
     [ScriptBind("create_context", Via = nameof(ScriptCreateContext))]
     public static EnhancedInputMappingContext CreateContext(EnhancedInputAction navigate, EnhancedInputAction submit,
         EnhancedInputAction cancel, EnhancedInputAction scroll = null)
@@ -319,6 +325,7 @@ public partial class InputUIAdapter : Node
     }
 
     /// <summary>Starts or stops listening to match the adapter's state (called on every change).</summary>
+    [IgnoreMember]
     public void Refresh()
     {
         if (!IsInstanceValid(this)) return;
@@ -598,6 +605,7 @@ public partial class InputUIAdapter : Node
     /// layout decide which control). With nothing focused yet, focuses the root's first focusable control. False when
     /// focus did not move.
     /// </summary>
+    [IgnoreMember]
     public bool MoveFocus(Side side)
     {
         if (_root == null || !IsInstanceValid(_root)) return false;
@@ -612,6 +620,7 @@ public partial class InputUIAdapter : Node
     /// Focuses a control of the root (null: none). False when it is not one of the root's, or cannot have focus
     /// (hidden, or not taking keyboard focus). A disabled button may be focused this way; navigation skips it.
     /// </summary>
+    [IgnoreMember]
     public bool FocusControl(Control control)
     {
         if (control != null && !CanFocus(control)) return false;

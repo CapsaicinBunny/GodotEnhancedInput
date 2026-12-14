@@ -68,6 +68,7 @@ public partial class EnhancedInput : Node
     [Export] public EnhancedInputConfig Configuration { get; set; }
 
     /// <summary>An action of <see cref="Configuration"/> by id, else by name (null: none, or a name several share).</summary>
+    [IgnoreMember]
     [ScriptBind("find_action", Via = nameof(ScriptFindAction))]
     public EnhancedInputAction FindAction(string idOrName) => FindAction(idOrName, out _);
 
@@ -97,6 +98,7 @@ public partial class EnhancedInput : Node
     [Export] public bool ReleaseStuckInput { get; set; } = true;
 
     /// <summary>How many stuck keys or buttons <see cref="ReleaseStuckInput"/> has released (diagnostics).</summary>
+    [IgnoreMember]
     [ApiTier(ApiTier.Tooling)]
     public int StuckInputReleased { get; private set; }
 
@@ -158,9 +160,11 @@ public partial class EnhancedInput : Node
     [Export] public bool ResetInputOnFocusLoss { get; set; } = true;
 
     /// <summary>Cuts off all held input of every user (their actions end on the next tick).</summary>
+    [IgnoreMember]
     public void ResetAllInput() => ResetAllInput(InputEndReason.Cleared);
 
     /// <summary>Cuts off all held input of every user for a reason (release triggers do not fire).</summary>
+    [IgnoreMember]
     [ScriptBind("reset_all_input", Via = nameof(ScriptResetAllInput))]
     public void ResetAllInput(InputEndReason reason)
     {
@@ -260,6 +264,7 @@ public partial class EnhancedInput : Node
     /// users claiming that window, a joypad's or a backend device's to the users claiming or selecting it. Returns
     /// true when a user's running rebind capture took it.
     /// </summary>
+    [IgnoreMember]
     [ScriptBind("feed_event", Via = nameof(ScriptFeedEvent))]
     public bool FeedEvent(InputEvent @event, IntakeStage stage = IntakeStage.Direct) => FeedEvent(@event, stage, MainWindow, viaRelay: false);
 
@@ -286,6 +291,7 @@ public partial class EnhancedInput : Node
     }
 
     /// <summary>Every open user's <see cref="InputUserDiagnostics.DescribeState"/>, plus the host's settings.</summary>
+    [IgnoreMember]
     [ApiTier(ApiTier.Tooling)]
     public string DescribeState(bool onlyActive = false)
     {
@@ -301,6 +307,7 @@ public partial class EnhancedInput : Node
     }
 
     /// <summary>Ticks every user (call it in <see cref="TickMode.Manual"/>; the host ticks itself otherwise).</summary>
+    [IgnoreMember]
     public void Tick(double delta)
     {
         PollBackends(delta);
@@ -380,6 +387,7 @@ public partial class EnhancedInput : Node
     /// after any tick in that loop, whatever the <see cref="TickMode"/>.
     /// </summary>
     /// <exception cref="System.ArgumentOutOfRangeException">Not a loop (<see cref="InputLoop.Process"/> or <see cref="InputLoop.Physics"/>).</exception>
+    [IgnoreMember]
     [ScriptBind("publish_frames", Via = nameof(ScriptPublishFrames))]
     public void PublishFrames(InputLoop loop)
     {

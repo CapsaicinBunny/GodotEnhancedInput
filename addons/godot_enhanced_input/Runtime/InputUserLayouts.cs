@@ -33,12 +33,15 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
     [Signal] public delegate void LayoutChangedEventHandler(string layoutId);
 
     /// <summary>The user (its tombstone once closed).</summary>
+    [IgnoreMember]
     public InputUser User => _a.User;
 
     /// <summary>The layout the user uses, or null for the base bindings.</summary>
+    [IgnoreMember]
     public InputBindingLayout Layout => _a.Reading?.Layout;
 
     /// <summary>The id of the layout the user uses (empty: the base bindings).</summary>
+    [IgnoreMember]
     public string Id => _a.Reading?.LayoutId ?? string.Empty;
 
     /// <summary>The layouts the user's configuration offers.</summary>
@@ -46,6 +49,7 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
 
     /// <summary>Switches to a layout of the user's configuration by id or display name (empty: the base bindings).</summary>
     /// <exception cref="ArgumentException">The configuration has no such layout (nothing changes).</exception>
+    [IgnoreMember]
     [UserChange]
     [ScriptIgnore("scripts pass the layout, its id or its name to set_layout")]
     public void Set(string idOrName)
@@ -54,16 +58,19 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
     }
 
     /// <summary>Switches to a layout of the user's configuration by id or display name (empty: the base bindings). False, and nothing changes, when there is none.</summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptIgnore("set_layout takes an id or a name and answers false where TrySet does")]
     public bool TrySet(string idOrName) => _a.Changing().SetLayout(idOrName);
 
     /// <summary>Switches to a layout (null: the base bindings). Held bindings it changes end as <see cref="InputEndReason.LayoutChanged"/>.</summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("set_layout", Via = nameof(ScriptSetLayout))]
     public void Set(InputBindingLayout layout) => _a.Changing().SetLayout(layout);
 
     /// <summary>Back to the base bindings (no layout).</summary>
+    [IgnoreMember]
     [UserChange]
     public void UseBase() => _a.Changing().ResetLayout();
 

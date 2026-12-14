@@ -30,33 +30,42 @@ public sealed partial class InputUser
     // ------------------------------------------------------------------
 
     /// <summary>Whether the action is triggered now.</summary>
+    [IgnoreMember]
     public bool IsTriggered(EnhancedInputAction action) => Reading(action)?.IsTriggered(action) ?? false;
 
     /// <summary>Whether the action's input is down now (its bindings' combined value is not zero), whatever its triggers do.</summary>
+    [IgnoreMember]
     public bool IsInputDown(EnhancedInputAction action) => Reading(action)?.IsInputDown(action) ?? false;
 
     /// <summary>True on the tick the action's input went down, whatever its triggers do. For the triggers' lifecycle read <see cref="WasStarted"/>.</summary>
+    [IgnoreMember]
     public bool WasPressed(EnhancedInputAction action) => Reading(action)?.WasPressed(action) ?? false;
 
     /// <summary>True on the tick the action's input was let go. Input taken away (a context removed, a device lost) is not a release.</summary>
+    [IgnoreMember]
     public bool WasReleased(EnhancedInputAction action) => Reading(action)?.WasReleased(action) ?? false;
 
     /// <summary>True on the tick the action started (left idle).</summary>
+    [IgnoreMember]
     public bool WasStarted(EnhancedInputAction action) => Reading(action)?.WasStarted(action) ?? false;
 
     /// <summary>True on the tick the action triggered.</summary>
+    [IgnoreMember]
     public bool WasTriggered(EnhancedInputAction action) => Reading(action)?.WasTriggered(action) ?? false;
 
     /// <summary>True on the tick the action completed (went idle after triggering).</summary>
+    [IgnoreMember]
     public bool WasCompleted(EnhancedInputAction action) => Reading(action)?.WasCompleted(action) ?? false;
 
     /// <summary>True on the tick the action was canceled or cut off.</summary>
+    [IgnoreMember]
     public bool WasCanceled(EnhancedInputAction action) => Reading(action)?.WasCanceled(action) ?? false;
 
     /// <summary>
     /// Whether the action became triggered within the last <paramref name="withinSeconds"/> of input time, or is triggered
     /// now, and that activation was not consumed by <see cref="TryConsumeBufferedTrigger"/>.
     /// </summary>
+    [IgnoreMember]
     public bool HasBufferedTrigger(EnhancedInputAction action, double withinSeconds) => Reading(action)?.HasBufferedTrigger(action, withinSeconds) ?? false;
 
     /// <summary>
@@ -64,10 +73,12 @@ public sealed partial class InputUser
     /// (or now) that was not consumed yet. The buffer belongs to the user, not to a loop: an activation consumed in
     /// physics is gone for process too. False on a closed user.
     /// </summary>
+    [IgnoreMember]
     public bool TryConsumeBufferedTrigger(EnhancedInputAction action, double withinSeconds)
         => Reading(action) is { } runtime && IsOpen && runtime.TryConsumeBufferedTrigger(action, withinSeconds);
 
     /// <summary>The action's phase now.</summary>
+    [IgnoreMember]
     public TriggerPhase GetPhase(EnhancedInputAction action) => Reading(action)?.GetPhase(action) ?? TriggerPhase.Idle;
 
     /// <summary>The action's value now (the zero value of its kind when it has none).</summary>
@@ -149,6 +160,7 @@ public sealed partial class InputUser
     /// </summary>
     /// <exception cref="InvalidOperationException">Called from a callback during one of the user's ticks, when the
     /// frame is only partly evaluated.</exception>
+    [IgnoreMember]
     public InputFrameSnapshot CaptureTick()
     {
         var state = Live;
@@ -161,9 +173,11 @@ public sealed partial class InputUser
     }
 
     /// <summary>The process loop's view: what happened between two rendered frames.</summary>
+    [IgnoreMember]
     public InputFrame Process => Live.Frame(InputLoop.Process);
 
     /// <summary>The physics loop's view: what happened between two physics steps.</summary>
+    [IgnoreMember]
     public InputFrame Physics => Live.Frame(InputLoop.Physics);
 
     // ------------------------------------------------------------------
@@ -189,6 +203,7 @@ public sealed partial class InputUser
     [Signal] public delegate void SequenceEventEventHandler(EnhancedInputAction action, StringName name);
 
     /// <summary>Emit the action signals as well as the C# callbacks (on by default). Off saves a signal per event.</summary>
+    [IgnoreMember]
     [UserChange]
     public bool EmitActionSignals
     {
@@ -267,6 +282,7 @@ public sealed partial class InputUser
     /// Ends every subscription to one action, whoever made it. A forceful operation: to end only your own callbacks, release
     /// their <see cref="ActionSubscription"/> or the <see cref="InputScope"/> that keeps them.
     /// </summary>
+    [IgnoreMember]
     [UserChange]
     public void ForceUnbindAll(EnhancedInputAction action)
     {
@@ -283,6 +299,7 @@ public sealed partial class InputUser
     /// route). True when a running capture took it. What it holds is the game's: the host's stuck-input check
     /// (<see cref="EnhancedInput.ReleaseStuckInput"/>) never lets it go, so feed the release too.
     /// </summary>
+    [IgnoreMember]
     [ScriptBind("feed", Via = nameof(ScriptFeed))]
     [ScriptBind("feed_at_stage", Via = nameof(ScriptFeedAtStage))]
     public bool Feed(InputEvent @event, IntakeStage stage = IntakeStage.Direct)
@@ -301,25 +318,32 @@ public sealed partial class InputUser
     /// action's own still apply). Injected from a callback, it applies from the next tick. Values given from code must be
     /// finite numbers: a NaN or an infinity is refused with an error, and nothing is injected.
     /// </summary>
+    [IgnoreMember]
     [ScriptBind("inject", Via = "ScriptInject")]
     public void Inject(EnhancedInputAction action, ActionValue value) => Injecting(action).InjectInput(action, value);
 
     /// <inheritdoc cref="Inject(EnhancedInputAction, ActionValue)"/>
+    [IgnoreMember]
     public void Inject(EnhancedInputAction action, bool value) => Injecting(action).InjectInput(action, value);
 
     /// <inheritdoc cref="Inject(EnhancedInputAction, ActionValue)"/>
+    [IgnoreMember]
     public void Inject(EnhancedInputAction action, float value) => Injecting(action).InjectInput(action, value);
 
     /// <inheritdoc cref="Inject(EnhancedInputAction, ActionValue)"/>
+    [IgnoreMember]
     public void Inject(EnhancedInputAction action, Vector2 value) => Injecting(action).InjectInput(action, value);
 
     /// <inheritdoc cref="Inject(EnhancedInputAction, ActionValue)"/>
+    [IgnoreMember]
     public void Inject(EnhancedInputAction action, Vector3 value) => Injecting(action).InjectInput(action, value);
 
     /// <inheritdoc cref="Inject(EnhancedInputAction, ActionValue)"/>
+    [IgnoreMember]
     public void Inject(EnhancedInputAction action, Vector4 value) => Injecting(action).InjectInput(action, value);
 
     /// <inheritdoc cref="Inject(EnhancedInputAction, ActionValue)"/>
+    [IgnoreMember]
     public void Inject(EnhancedInputAction action, Quaternion value) => Injecting(action).InjectInput(action, value);
 
     // The shared continuous slot: one per action, which StopInjecting ends for everyone. Internal since alpha 6: replays and
@@ -367,11 +391,13 @@ public sealed partial class InputUser
     /// alone. While a replay plays, the handle comes back inactive (live input is ignored).
     /// </summary>
     /// <remarks>A value with a number that is NaN or an infinity is refused with an error: the handle comes back inactive.</remarks>
+    [IgnoreMember]
     [ScriptBind("begin_injection", Via = "ScriptBeginInjection")]
     public InjectionHandle BeginInjection(EnhancedInputAction action, ActionValue value) => Injecting(action).BeginInjection(action, value);
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, ActionValue)"/>
     /// <exception cref="ArgumentException">The action is a structured kind (other than an option) that numbers cannot make.</exception>
+    [IgnoreMember]
     public InjectionHandle BeginInjection(EnhancedInputAction action, Vector4 value)
     {
         var runtime = Injecting(action);
@@ -379,18 +405,23 @@ public sealed partial class InputUser
     }
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
+    [IgnoreMember]
     public InjectionHandle BeginInjection(EnhancedInputAction action, bool value) => BeginInjection(action, Lanes.Of(value));
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
+    [IgnoreMember]
     public InjectionHandle BeginInjection(EnhancedInputAction action, float value) => BeginInjection(action, Lanes.Of(value));
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
+    [IgnoreMember]
     public InjectionHandle BeginInjection(EnhancedInputAction action, Vector2 value) => BeginInjection(action, Lanes.Of(value));
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
+    [IgnoreMember]
     public InjectionHandle BeginInjection(EnhancedInputAction action, Vector3 value) => BeginInjection(action, Lanes.Of(value));
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
+    [IgnoreMember]
     public InjectionHandle BeginInjection(EnhancedInputAction action, Quaternion value) => BeginInjection(action, Lanes.Of(value));
 
     [IgnoreMember]
@@ -402,36 +433,45 @@ public sealed partial class InputUser
 
     /// <summary>Sets a named virtual control (an on-screen stick, a test), held until changed or canceled.</summary>
     /// <remarks>A number that is NaN or an infinity is refused with an error: the control is left as it was.</remarks>
+    [IgnoreMember]
     [ScriptBind("set_virtual_control", Via = "ScriptSetVirtualControl")]
     public void SetVirtualControl(string name, Vector4 value) => Changing().SetVirtualControl(name, value);
 
     /// <inheritdoc cref="SetVirtualControl(string, Vector4)"/>
+    [IgnoreMember]
     public void SetVirtualControl(string name, Vector3 value) => Changing().SetVirtualControl(name, value);
 
     /// <inheritdoc cref="SetVirtualControl(string, Vector4)"/>
+    [IgnoreMember]
     public void SetVirtualControl(string name, Vector2 value) => Changing().SetVirtualControl(name, value);
 
     /// <inheritdoc cref="SetVirtualControl(string, Vector4)"/>
+    [IgnoreMember]
     public void SetVirtualControl(string name, float value) => Changing().SetVirtualControl(name, value);
 
     /// <inheritdoc cref="SetVirtualControl(string, Vector4)"/>
+    [IgnoreMember]
     public void SetVirtualControl(string name, Quaternion value) => Changing().SetVirtualControl(name, value);
 
     /// <summary>Adds to a virtual control for the current tick only, alongside its held value (a drag's delta).</summary>
     /// <remarks>A number that is NaN or an infinity is refused with an error: the control is left as it was.</remarks>
+    [IgnoreMember]
     [ScriptBind("add_to_virtual_control", Via = "ScriptAddToVirtualControl")]
     public void AddToVirtualControl(string name, Vector4 delta) => Changing().AddToVirtualControl(name, delta);
 
     /// <inheritdoc cref="AddToVirtualControl(string, Vector4)"/>
+    [IgnoreMember]
     public void AddToVirtualControl(string name, Vector3 delta) => Changing().AddToVirtualControl(name, delta);
 
     /// <inheritdoc cref="AddToVirtualControl(string, Vector4)"/>
+    [IgnoreMember]
     public void AddToVirtualControl(string name, Vector2 delta) => Changing().AddToVirtualControl(name, delta);
 
     /// <summary>
     /// Cuts a virtual control off: what it held ends canceled with <paramref name="reason"/>, never released. Every handle
     /// holding it (<see cref="HoldVirtualControl(string, Vector4)"/>) ends too; to let one go, cancel its handle.
     /// </summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("cancel_virtual_control", "cancel_virtual_control_with_reason")]
     public void CancelVirtualControl(string name, InputEndReason reason = InputEndReason.Cleared) => Changing().CancelVirtualControl(name, reason);
@@ -443,22 +483,28 @@ public sealed partial class InputUser
     /// back inactive (live input is ignored).
     /// </summary>
     /// <remarks>A value with a number that is NaN or an infinity is refused with an error: the handle comes back inactive.</remarks>
+    [IgnoreMember]
     [ScriptBind("hold_virtual_control", Via = "ScriptHoldVirtualControl")]
     public VirtualControlHandle HoldVirtualControl(string name, Vector4 value) => Changing().HoldVirtualControl(name, value);
 
     /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
+    [IgnoreMember]
     public VirtualControlHandle HoldVirtualControl(string name, float value) => HoldVirtualControl(name, Lanes.Of(value));
 
     /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
+    [IgnoreMember]
     public VirtualControlHandle HoldVirtualControl(string name, Vector2 value) => HoldVirtualControl(name, Lanes.Of(value));
 
     /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
+    [IgnoreMember]
     public VirtualControlHandle HoldVirtualControl(string name, Vector3 value) => HoldVirtualControl(name, Lanes.Of(value));
 
     /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
+    [IgnoreMember]
     public VirtualControlHandle HoldVirtualControl(string name, Quaternion value) => HoldVirtualControl(name, Lanes.Of(value));
 
     /// <summary>Cuts off everything the user holds (raw input, injections, virtual controls): actions end canceled with <paramref name="reason"/>.</summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("clear_input", "clear_input_with_reason")]
     public void ClearInput(InputEndReason reason = InputEndReason.Cleared) => Changing().ClearRawInput(reason);
@@ -467,6 +513,7 @@ public sealed partial class InputUser
     /// Turns one action off or on without touching contexts. A disabled action receives no input: held input ends
     /// canceled (<see cref="InputEndReason.Blocked"/>), and it stays idle until enabled.
     /// </summary>
+    [IgnoreMember]
     [UserChange]
     public void SetActionEnabled(EnhancedInputAction action, bool enabled)
     {
@@ -475,5 +522,6 @@ public sealed partial class InputUser
     }
 
     /// <summary>Whether an action is enabled (false on a closed user).</summary>
+    [IgnoreMember]
     public bool IsActionEnabled(EnhancedInputAction action) => Reading(action)?.IsActionEnabled(action) ?? false;
 }

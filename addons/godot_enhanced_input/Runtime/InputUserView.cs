@@ -24,9 +24,11 @@ public sealed partial class InputUserView : RefCounted, IUserFeature
     StringName[] IUserFeature.Signals => Array.Empty<StringName>();
 
     /// <summary>The user (its tombstone once closed).</summary>
+    [IgnoreMember]
     public InputUser User => _a.User;
 
     /// <summary>The camera view-relative input turns with (null: the viewport's).</summary>
+    [IgnoreMember]
     public Camera3D Camera
     {
         get => _a.Reading?.ViewCamera;
@@ -55,6 +57,7 @@ public sealed partial class InputUserView : RefCounted, IUserFeature
     }
 
     /// <summary>The viewport pointer positions are read in (null: the host's).</summary>
+    [IgnoreMember]
     public Viewport PointerViewport
     {
         get => _a.Reading?.PointerViewport;
@@ -83,10 +86,12 @@ public sealed partial class InputUserView : RefCounted, IUserFeature
     }
 
     /// <summary>The camera in use (<see cref="Camera"/>, else the viewport's), or null.</summary>
+    [IgnoreMember]
     [UserRead]
     public Camera3D ResolveCamera() => _a.Reading?.GetViewCamera();
 
     /// <summary>The view basis in use.</summary>
+    [IgnoreMember]
     [UserRead]
     public Basis ResolveBasis() => _a.Reading?.GetViewBasis() ?? Basis.Identity;
 
@@ -95,10 +100,12 @@ public sealed partial class InputUserView : RefCounted, IUserFeature
     public float? ResolveFov() => _a.Reading?.GetViewFov();
 
     /// <summary>The viewport size in use.</summary>
+    [IgnoreMember]
     [UserRead]
     public Vector2 ResolveViewportSize() => _a.Reading?.GetViewportSize() ?? Vector2.Zero;
 
     /// <summary>The canvas transform in use.</summary>
+    [IgnoreMember]
     [UserRead]
     public Transform2D ResolveCanvasTransform() => _a.Reading?.GetCanvasTransform() ?? Transform2D.Identity;
 }

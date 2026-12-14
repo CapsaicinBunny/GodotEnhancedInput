@@ -26,17 +26,21 @@ public sealed partial class InputUserSettings : RefCounted, IUserFeature
     StringName[] IUserFeature.Signals => Array.Empty<StringName>();
 
     /// <summary>The user (its tombstone once closed).</summary>
+    [IgnoreMember]
     public InputUser User => _a.User;
 
     /// <summary>A setting: the profile's, else the active control scheme's default, else the configuration's (<see cref="EnhancedInputConfig.DefaultSettings"/>), else <paramref name="fallback"/>.</summary>
+    [IgnoreMember]
     [UserRead]
     public double GetValue(string name, double fallback = 0) => _a.Reading?.GetSetting(name, fallback) ?? fallback;
 
     /// <summary>A flag (a setting that is 0 or 1), looked up as <see cref="GetValue"/> does, else <paramref name="fallback"/>.</summary>
+    [IgnoreMember]
     [UserRead]
     public bool GetFlag(string name, bool fallback = false) => _a.Reading?.GetFlag(name, fallback) ?? fallback;
 
     /// <summary>Sets a setting in the user's profile (a sensitivity, a deadzone…): it wins over the control scheme's default.</summary>
+    [IgnoreMember]
     [UserChange]
     public void SetValue(string name, double value)
     {
@@ -45,6 +49,7 @@ public sealed partial class InputUserSettings : RefCounted, IUserFeature
     }
 
     /// <summary>Sets a flag (a setting of 0 or 1) in the user's profile.</summary>
+    [IgnoreMember]
     [UserChange]
     public void SetFlag(string name, bool value)
     {
@@ -53,6 +58,7 @@ public sealed partial class InputUserSettings : RefCounted, IUserFeature
     }
 
     /// <summary>Removes a setting or flag from the user's profile, so the control scheme's or configuration's default applies again. False when it had none.</summary>
+    [IgnoreMember]
     [UserChange]
     public bool Remove(string name)
     {
@@ -61,6 +67,7 @@ public sealed partial class InputUserSettings : RefCounted, IUserFeature
     }
 
     /// <summary>Makes a hold action toggle instead (accessibility): pressing it once holds it, pressing again lets go.</summary>
+    [IgnoreMember]
     [UserChange]
     public void SetHoldToToggle(EnhancedInputAction action, bool toggle)
     {
@@ -69,6 +76,7 @@ public sealed partial class InputUserSettings : RefCounted, IUserFeature
     }
 
     /// <summary>Whether a hold action toggles for the user.</summary>
+    [IgnoreMember]
     [UserRead]
     public bool IsHoldToToggle(EnhancedInputAction action)
     {

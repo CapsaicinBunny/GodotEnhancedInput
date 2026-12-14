@@ -47,6 +47,7 @@ public sealed partial class InputUser : RefCounted
     public InputUserId Id => Live?.Id ?? default;
 
     /// <summary>A label for diagnostics and pickers. Settable after <see cref="Close"/> too.</summary>
+    [IgnoreMember]
     public string Name
     {
         get => Live?.Name ?? string.Empty;
@@ -54,12 +55,15 @@ public sealed partial class InputUser : RefCounted
     }
 
     /// <summary>The host the user belongs to; null once the user is closed or the host is gone.</summary>
+    [IgnoreMember]
     public EnhancedInput Host => Live?.Host is { } host && IsInstanceValid(host) ? host : null;
 
     /// <summary>False from the moment <see cref="Close"/> starts.</summary>
+    [IgnoreMember]
     public bool IsOpen => Live?.IsOpen ?? false;
 
     /// <summary>How events reach the user; kept after <see cref="Close"/>.</summary>
+    [IgnoreMember]
     public InputRoute Route => Live?.Route;
 
     /// <summary>Raised when the user's route changed (<see cref="SetRoute"/>, <see cref="EnhancedInput.TransferDevice"/>), after the change.</summary>
@@ -81,6 +85,7 @@ public sealed partial class InputUser : RefCounted
     /// Whether anything gives the user input from Godot: its window, the InputMap, or at least one connected device its
     /// route claims or selects. False for a manual route and for a closed user.
     /// </summary>
+    [IgnoreMember]
     public bool HasDevices => Live is { IsOpen: true } state && state.HasDevices;
 
     /// <summary>
@@ -104,6 +109,7 @@ public sealed partial class InputUser : RefCounted
     /// <exception cref="ArgumentException">An empty route, or a device of another host.</exception>
     /// <exception cref="InputRouteConflictException">Another user claims what the route claims.</exception>
     /// <exception cref="ObjectDisposedException">The user is closing or closed.</exception>
+    [IgnoreMember]
     [UserChange]
     public void SetRoute(InputRoute route)
     {
@@ -128,6 +134,7 @@ public sealed partial class InputUser : RefCounted
     /// the user's own action callback, the user evaluates nothing after that step and raises no other callback; the
     /// teardown runs when its tick ends.
     /// </summary>
+    [IgnoreMember]
     public void Close() => Live?.Host?.CloseUser(Live);
 
     /// <summary>Rejects a change once the user is closing or closed.</summary>

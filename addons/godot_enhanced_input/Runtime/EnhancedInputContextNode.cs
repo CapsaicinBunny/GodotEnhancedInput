@@ -80,6 +80,7 @@ public partial class EnhancedInputContextNode : Node
     }
 
     /// <summary>The user that holds the context, set in code; wins over <see cref="UserNode"/>. Changing it moves the context.</summary>
+    [IgnoreMember]
     public InputUser User
     {
         get => _target.User;
@@ -90,9 +91,11 @@ public partial class EnhancedInputContextNode : Node
     }
 
     /// <summary>Whether the context is active through this node now.</summary>
+    [IgnoreMember]
     public bool IsHolding => _handle != null && _handle.IsActive;
 
     /// <summary>The open user the node holds the context on now (<see cref="User"/>, else <see cref="UserNode"/>'s), or null.</summary>
+    [IgnoreMember]
     public InputUser TargetUser => _target.Resolve();
 
     /// <inheritdoc/>
@@ -139,6 +142,7 @@ public partial class EnhancedInputContextNode : Node
         => _watchedCanvas != null ? _watchedCanvas.IsVisibleInTree() : _watched3D == null || _watched3D.IsVisibleInTree();
 
     /// <summary>Activates or releases the context to match the node's state (called on every change).</summary>
+    [IgnoreMember]
     public void Refresh()
     {
         bool want = IsInsideTree() && _active && _context != null && (!OnlyWhileParentVisible || ParentVisible());

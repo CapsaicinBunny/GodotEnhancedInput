@@ -34,21 +34,26 @@ public sealed partial class InputRouteConflict : RefCounted
     }
 
     /// <summary>Why the claim cannot be made.</summary>
+    [IgnoreMember]
     public InputRouteConflictReason Reason { get; }
 
     /// <summary>The user holding the claim.</summary>
+    [IgnoreMember]
     public InputUser Holder { get; }
 
     /// <summary>The device in conflict, or null (a window or a filter).</summary>
+    [IgnoreMember]
     public InputDeviceInfo Device { get; }
 
     /// <summary>The window in conflict, or null.</summary>
+    [IgnoreMember]
     public Window Window { get; }
 
     /// <summary>The holder's filter, for <see cref="InputRouteConflictReason.FiltersOverlap"/>.</summary>
     public DeviceFilter? Filter { get; }
 
     /// <summary>What is in conflict, for messages: a device id, a window name or a filter.</summary>
+    [IgnoreMember]
     public string What => Device != null ? Device.Id
         : Window != null ? (IsInstanceValid(Window) ? $"window {Window.Name}" : "a freed window")
         : Reason == InputRouteConflictReason.InputMapPolled ? "the InputMap"

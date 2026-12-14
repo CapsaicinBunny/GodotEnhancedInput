@@ -48,27 +48,34 @@ public sealed partial class InputFrameSnapshot : RefCounted
     }
 
     /// <summary>The user captured (its tombstone once closed).</summary>
+    [IgnoreMember]
     public InputUser User => _owner?.View();
 
     /// <summary>
     /// True when this is a loop's publication (<see cref="InputFrame.Capture"/>): what <see cref="Loop"/>'s frame read,
     /// events since the publication before it. False when it is the latest tick (<see cref="InputUser.CaptureTick"/>).
     /// </summary>
+    [IgnoreMember]
     public bool IsPublication { get; }
 
     /// <summary>The loop whose publication this is (meaningful only when <see cref="IsPublication"/>).</summary>
+    [IgnoreMember]
     public InputLoop Loop { get; }
 
     /// <summary>The publication's <see cref="InputFrame.Epoch"/> (0 for a tick capture, and before the first publication).</summary>
+    [IgnoreMember]
     public ulong Epoch { get; }
 
     /// <summary>The user's tick count when it was captured, or for a publication the tick it was made after (0 before the first tick, and for a closed user).</summary>
+    [IgnoreMember]
     public ulong Tick { get; }
 
     /// <summary>The user's input time, in seconds (the sum of tick deltas).</summary>
+    [IgnoreMember]
     public double InputTime { get; }
 
     /// <summary>The latest tick's delta, in seconds.</summary>
+    [IgnoreMember]
     public double Delta { get; }
 
     /// <summary>Every action the user held a state for (for a publication: when its loop published), in the order the user lists them.</summary>
@@ -84,6 +91,7 @@ public sealed partial class InputFrameSnapshot : RefCounted
     }
 
     /// <summary>One line per action that is not idle or changed this tick, after a heading with the tick and its time.</summary>
+    [IgnoreMember]
     public string ToText()
     {
         var text = new System.Text.StringBuilder();

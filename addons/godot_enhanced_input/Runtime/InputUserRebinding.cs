@@ -70,6 +70,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     }
 
     /// <summary>The user (its tombstone once closed).</summary>
+    [IgnoreMember]
     public InputUser User => _a.User;
 
     /// <summary>
@@ -80,6 +81,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     /// <exception cref="InvalidOperationException">A session of the user's is already open, or another user's on the
     /// profile they share.</exception>
     /// <exception cref="ObjectDisposedException">The user is closed.</exception>
+    [IgnoreMember]
     [UserChange]
     public InputRebindSession BeginSession(Node closeWith = null)
     {
@@ -92,6 +94,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     }
 
     /// <summary>The user's open rebinding session, or null.</summary>
+    [IgnoreMember]
     public InputRebindSession Session => _a.Reading != null && _a.Live.RebindSession is { IsOpen: true } session ? session : null;
 
     /// <summary>The rebind slots: one per rebind id in the active and registered contexts, with their default and current sources.</summary>
@@ -157,14 +160,17 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     public RebindResult Clear(string id) => _a.Changing().ClearRebind(id);
 
     /// <summary>Puts a slot back to its default source. False when it had none of its own.</summary>
+    [IgnoreMember]
     [UserChange]
     public bool Reset(string id) => _a.Changing().ResetRebind(id);
 
     /// <summary>Puts every slot back to its default.</summary>
+    [IgnoreMember]
     [UserChange]
     public void ResetAll() => _a.Changing().ResetAllRebinds();
 
     /// <summary>Lists a context's slots for rebinding even while it is not active (a settings menu).</summary>
+    [IgnoreMember]
     [UserChange]
     public void RegisterContext(EnhancedInputMappingContext context)
     {
@@ -173,6 +179,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     }
 
     /// <summary>Stops listing a context's slots while it is not active.</summary>
+    [IgnoreMember]
     [UserChange]
     public void UnregisterContext(EnhancedInputMappingContext context)
     {
@@ -214,6 +221,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     /// operation, for closing every settings screen at once: a screen cancels its own capture with
     /// <see cref="RebindCapture.Cancel"/> on the handle <see cref="BeginCapture"/> gave it, which never ends a newer one.
     /// </summary>
+    [IgnoreMember]
     [UserChange]
     public void ForceCancelCapture() => _a.Changing().CancelCapture(RebindCaptureStatus.Canceled);
 
@@ -221,6 +229,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     /// The capture running now (its slot, part, countdown and status), or null when none is: the same handle
     /// <see cref="BeginCapture"/> returned to whoever began it.
     /// </summary>
+    [IgnoreMember]
     public RebindCapture CurrentCapture => _a.Reading?.RunningCapture;
 
     // ------------------------------------------------------------------

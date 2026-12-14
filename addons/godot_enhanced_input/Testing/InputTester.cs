@@ -69,12 +69,15 @@ public sealed partial class InputTester : RefCounted, IScriptCalls
     }
 
     /// <summary>The tester's host (ticked only by <see cref="Tick"/>).</summary>
+    [IgnoreMember]
     public EnhancedInput Host => Live._host;
 
     /// <summary>The tester's user: push contexts, read actions, inject values, record.</summary>
+    [IgnoreMember]
     public InputUser User => Live._user;
 
     /// <summary>The seconds one <see cref="Tick"/> covers (1/60 by default).</summary>
+    [IgnoreMember]
     [UserChange]
     public double StepSeconds
     {
@@ -90,6 +93,7 @@ public sealed partial class InputTester : RefCounted, IScriptCalls
     private double _step = 1.0 / 60.0;
 
     /// <summary>When true, each <see cref="Tick"/> keeps an <see cref="InputFrameSnapshot"/> in <see cref="Captures"/>.</summary>
+    [IgnoreMember]
     public bool CaptureEveryTick { get; set; }
 
     /// <summary>The captures kept since the last <see cref="ClearCaptures"/> (see <see cref="CaptureEveryTick"/>).</summary>
@@ -97,6 +101,7 @@ public sealed partial class InputTester : RefCounted, IScriptCalls
     public IReadOnlyList<InputFrameSnapshot> Captures => _capturesView;
 
     /// <summary>Forgets the captures kept so far.</summary>
+    [IgnoreMember]
     public void ClearCaptures() => _captures.Clear();
 
     [IgnoreMember]
@@ -115,6 +120,7 @@ public sealed partial class InputTester : RefCounted, IScriptCalls
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="ticks"/> is negative.</exception>
     /// <exception cref="InvalidOperationException">Called from a callback during one of the tester's own ticks.</exception>
+    [IgnoreMember]
     [UserChange]
     public InputTester Tick(int ticks = 1)
     {
@@ -151,6 +157,7 @@ public sealed partial class InputTester : RefCounted, IScriptCalls
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="seconds"/> is negative, not a number, infinite, or
     /// more steps than a tick count holds.</exception>
+    [IgnoreMember]
     [UserChange]
     public InputTester TickFor(double seconds)
     {
@@ -167,45 +174,54 @@ public sealed partial class InputTester : RefCounted, IScriptCalls
     // ------------------------------------------------------------------
 
     /// <summary>Presses a key (by its physical location, as bindings read keys by default).</summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("press_key")]
     public InputTester Press(Key key) => Feed(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = true });
 
     /// <summary>Releases a key.</summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("release_key")]
     public InputTester Release(Key key) => Feed(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = false });
 
     /// <summary>Presses a key for one tick: press, tick, release, tick.</summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("tap_key")]
     public InputTester Tap(Key key) => Press(key).Tick().Release(key).Tick();
 
     /// <summary>Presses a mouse button.</summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("press_mouse")]
     public InputTester Press(MouseButton button) => Feed(new InputEventMouseButton { ButtonIndex = button, Pressed = true });
 
     /// <summary>Releases a mouse button.</summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("release_mouse")]
     public InputTester Release(MouseButton button) => Feed(new InputEventMouseButton { ButtonIndex = button, Pressed = false });
 
     /// <summary>Moves the mouse by <paramref name="relative"/> pixels.</summary>
+    [IgnoreMember]
     [UserChange]
     public InputTester MoveMouse(Vector2 relative) => Feed(new InputEventMouseMotion { Relative = relative, ScreenRelative = relative });
 
     /// <summary>Presses a pad button on pad <paramref name="pad"/>.</summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("press_button")]
     public InputTester Press(JoyButton button, int pad = 0) => Feed(new InputEventJoypadButton { ButtonIndex = button, Pressed = true, Device = pad });
 
     /// <summary>Releases a pad button.</summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("release_button")]
     public InputTester Release(JoyButton button, int pad = 0) => Feed(new InputEventJoypadButton { ButtonIndex = button, Pressed = false, Device = pad });
 
     /// <summary>Sets a pad axis (−1…1 for a stick, 0…1 for a trigger).</summary>
+    [IgnoreMember]
     [UserChange]
     public InputTester SetAxis(JoyAxis axis, float value, int pad = 0)
     {
@@ -214,6 +230,7 @@ public sealed partial class InputTester : RefCounted, IScriptCalls
     }
 
     /// <summary>Gives the user any event, as the methods above do.</summary>
+    [IgnoreMember]
     [UserChange]
     public InputTester Feed(InputEvent @event)
     {
@@ -230,6 +247,7 @@ public sealed partial class InputTester : RefCounted, IScriptCalls
     /// Connects a virtual device of <paramref name="deviceType"/> ("wheel", "pedals"…): bindings read its controls with
     /// <c>@type:control</c> sources. Optionally a <paramref name="guid"/>, to test a device's identity across reconnects.
     /// </summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("add_device", Via = nameof(ScriptAddDevice))]
     public InputDeviceInfo AddDevice(string deviceType, string name = null, string guid = null)
@@ -240,6 +258,7 @@ public sealed partial class InputTester : RefCounted, IScriptCalls
     }
 
     /// <summary>Sets a control of a virtual device (a button 0 or 1, an axis, up to four components).</summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("set_control", Via = nameof(ScriptSetControl))]
     public InputTester SetControl(InputDeviceInfo device, string control, Vector4 value)
@@ -250,12 +269,15 @@ public sealed partial class InputTester : RefCounted, IScriptCalls
     }
 
     /// <inheritdoc cref="SetControl(InputDeviceInfo, string, Vector4)"/>
+    [IgnoreMember]
     public InputTester SetControl(InputDeviceInfo device, string control, float value) => SetControl(device, control, new Vector4(value, 0f, 0f, 0f));
 
     /// <inheritdoc cref="SetControl(InputDeviceInfo, string, Vector4)"/>
+    [IgnoreMember]
     public InputTester SetControl(InputDeviceInfo device, string control, Vector2 value) => SetControl(device, control, new Vector4(value.X, value.Y, 0f, 0f));
 
     /// <summary>Disconnects a virtual device: actions reading it end, as for an unplugged pad.</summary>
+    [IgnoreMember]
     [UserChange]
     public InputTester RemoveDevice(InputDeviceInfo device)
     {
@@ -302,6 +324,7 @@ public sealed partial class InputTester : RefCounted, IScriptCalls
     /// Frees the tester's host (and so its user). Every member throws afterwards. Calling it again does nothing. From a
     /// callback during a tick, the host is freed once that tick returns.
     /// </summary>
+    [IgnoreMember]
     public void Close()
     {
         if (_ticking)

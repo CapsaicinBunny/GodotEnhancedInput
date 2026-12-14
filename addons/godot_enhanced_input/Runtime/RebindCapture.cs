@@ -71,25 +71,30 @@ public sealed partial class RebindCapture : RefCounted
     }
 
     /// <summary>The slot the capture is for.</summary>
+    [IgnoreMember]
     public string Id { get; }
 
     /// <summary>The part of the slot it is for, or −1 for the whole slot.</summary>
+    [IgnoreMember]
     public int Part { get; }
 
     /// <summary>
     /// How it stands. It changes before any signal of its end is raised, so a listener of the handle's or the user's
     /// signals reads how it ended. A capture whose runtime went without ending it reads as <see cref="RebindCaptureStatus.Canceled"/>.
     /// </summary>
+    [IgnoreMember]
     public RebindCaptureStatus Status
         => _status == RebindCaptureStatus.Waiting && !IsRunning ? RebindCaptureStatus.Canceled : _status;
 
     /// <summary>Whether it is still waiting for a press.</summary>
+    [IgnoreMember]
     public bool IsWaiting => Status == RebindCaptureStatus.Waiting;
 
     [IgnoreMember]
     private bool IsRunning => _runtime != null && IsInstanceValid(_runtime) && _runtime.RunningCapture == this;
 
     /// <summary>The press it captured (a copy of what the slot was given), or null.</summary>
+    [IgnoreMember]
     public InputSource Source => _source == null ? null : (InputSource)_source.Duplicate();
 
     [IgnoreMember]
@@ -100,15 +105,19 @@ public sealed partial class RebindCapture : RefCounted
     public RebindResult Result { get; private set; }
 
     /// <summary>Its time limit, in seconds (0: none).</summary>
+    [IgnoreMember]
     public double TimeoutSeconds { get; }
 
     /// <summary>Seconds of input time it has waited (frozen once it ended).</summary>
+    [IgnoreMember]
     public double Elapsed => IsRunning ? _runtime.CaptureElapsed : _endedElapsed;
 
     /// <summary>Seconds left before it times out (0 with no limit or once ended), for a countdown on the screen.</summary>
+    [IgnoreMember]
     public double Remaining => TimeoutSeconds > 0 && IsWaiting ? System.Math.Max(0, TimeoutSeconds - Elapsed) : 0;
 
     /// <summary>Ends it without a change, if it is still waiting (raises <see cref="Canceled"/>). False when it had ended.</summary>
+    [IgnoreMember]
     public bool Cancel()
     {
         if (!IsRunning) return false;

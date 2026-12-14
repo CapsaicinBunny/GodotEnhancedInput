@@ -204,7 +204,8 @@ public sealed class InputUserScriptTests
             var out := {"before": user.layouts.get_id(), "set": user.layouts.set_layout("alt"), "after": user.layouts.get_id(),
                 "missing": user.layouts.set_layout("nothing"), "prompt": user.prompts.text("jump"),
                 "available": user.layouts.get_available().size(), "modes": user.control_schemes.get_available().size()}
-            out["object_set"] = user.layouts.get("Id")
+            out["object_set"] = user.layouts.get_id()
+            out["csharp_name"] = user.layouts.get("Id")  # the C# name is not a second script surface (D12)
             var typed: InputUserLayouts = user.layouts
             out["typed_set"] = typed.set_layout("")      # a statically typed call
             typed.set("metadata/tag", 7)                 # Godot's own Object.set stays reachable from typed code
@@ -238,6 +239,7 @@ public sealed class InputUserScriptTests
             Assert.False(string.IsNullOrEmpty(r["prompt"].AsString()));
             Assert.Equal(1, r["available"].AsInt32());
             Assert.Equal("alt", r["object_set"].AsString());
+            Assert.Equal(Variant.Type.Nil, r["csharp_name"].VariantType);
             Assert.True(r["typed_set"].AsBool());
             Assert.Equal("", r["typed_after"].AsString());
             Assert.Equal(7, r["meta"].AsInt32());

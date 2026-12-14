@@ -38,6 +38,7 @@ public sealed partial class InputScope : RefCounted
         : throw new ObjectDisposedException(nameof(InputScope), "This scope handle was disposed (which released it).");
 
     /// <summary>The user the scope belongs to (null only for an internal runtime's scope).</summary>
+    [IgnoreMember]
     public InputUser User => Live._user?.View();
 
     [IgnoreMember]
@@ -48,6 +49,7 @@ public sealed partial class InputScope : RefCounted
     internal int KeptCount => _items.Count;
 
     /// <summary>False once released.</summary>
+    [IgnoreMember]
     public bool IsActive => Live._active;
 
     [IgnoreMember]
@@ -106,6 +108,7 @@ public sealed partial class InputScope : RefCounted
         => Live.Keep(_user != null ? _user.View().PushContext(context, priority, options) : _runtime.PushContext(context, priority, options));
 
     /// <summary>Starts an injection (<see cref="InputUser.BeginInjection(EnhancedInputAction, ActionValue)"/>) released when the scope ends.</summary>
+    [IgnoreMember]
     [ScriptBind("begin_injection", Via = nameof(ScriptBeginInjection))]
     public InjectionHandle BeginInjection(EnhancedInputAction action, ActionValue value)
     {
@@ -116,6 +119,7 @@ public sealed partial class InputScope : RefCounted
     }
 
     /// <inheritdoc cref="InputUser.BeginInjection(EnhancedInputAction, Vector4)"/>
+    [IgnoreMember]
     public InjectionHandle BeginInjection(EnhancedInputAction action, Vector4 value)
     {
         ArgumentNullException.ThrowIfNull(action);
@@ -123,46 +127,58 @@ public sealed partial class InputScope : RefCounted
     }
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
+    [IgnoreMember]
     public InjectionHandle BeginInjection(EnhancedInputAction action, bool value) => BeginInjection(action, Lanes.Of(value));
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
+    [IgnoreMember]
     public InjectionHandle BeginInjection(EnhancedInputAction action, float value) => BeginInjection(action, Lanes.Of(value));
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
+    [IgnoreMember]
     public InjectionHandle BeginInjection(EnhancedInputAction action, Vector2 value) => BeginInjection(action, Lanes.Of(value));
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
+    [IgnoreMember]
     public InjectionHandle BeginInjection(EnhancedInputAction action, Vector3 value) => BeginInjection(action, Lanes.Of(value));
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
+    [IgnoreMember]
     public InjectionHandle BeginInjection(EnhancedInputAction action, Quaternion value) => BeginInjection(action, Lanes.Of(value));
 
     /// <summary>Holds a virtual control (<see cref="InputUser.HoldVirtualControl(string, Vector4)"/>) until the scope ends.</summary>
+    [IgnoreMember]
     [ScriptBind("hold_virtual_control", Via = nameof(ScriptHoldVirtualControl))]
     public VirtualControlHandle HoldVirtualControl(string name, Vector4 value)
         => Live.Keep(_user != null ? _user.View().HoldVirtualControl(name, value) : _runtime.HoldVirtualControl(name, value));
 
     /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
+    [IgnoreMember]
     public VirtualControlHandle HoldVirtualControl(string name, float value) => HoldVirtualControl(name, Lanes.Of(value));
 
     /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
+    [IgnoreMember]
     public VirtualControlHandle HoldVirtualControl(string name, Vector2 value) => HoldVirtualControl(name, Lanes.Of(value));
 
     /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
+    [IgnoreMember]
     public VirtualControlHandle HoldVirtualControl(string name, Vector3 value) => HoldVirtualControl(name, Lanes.Of(value));
 
     /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
+    [IgnoreMember]
     public VirtualControlHandle HoldVirtualControl(string name, Quaternion value) => HoldVirtualControl(name, Lanes.Of(value));
 
     /// <summary>
     /// Plays a haptic effect on every device of the user's (<see cref="InputUserHaptics.Play(HapticEffect, float, bool)"/>)
     /// and stops it when the scope ends if it still plays: a looping effect cannot outlive the node that started it.
     /// </summary>
+    [IgnoreMember]
     [ScriptBind("play_haptic", Via = nameof(ScriptPlayHaptic))]
     public HapticHandle PlayHaptic(HapticEffect effect, float strength = 1f, bool loop = false)
         => Live.KeepHaptic(_user != null ? _user.View().Haptics.Play(effect, strength, loop) : _runtime.PlayHaptic(effect, strength, SourceKey.AnyDevice, loop));
 
     /// <summary>Plays a haptic effect on one device of the user's until it finishes or the scope ends (null when the device is skipped).</summary>
+    [IgnoreMember]
     [ScriptBind("play_haptic_on", Via = nameof(ScriptPlayHapticOn))]
     public HapticHandle PlayHaptic(InputDeviceInfo device, HapticEffect effect, float strength = 1f, bool loop = false)
     {
@@ -202,6 +218,7 @@ public sealed partial class InputScope : RefCounted
     /// Releases everything in the scope (once), newest first: subscriptions end, holds are released. Every item is
     /// released even when one throws; the errors are thrown together afterwards (an <see cref="AggregateException"/>).
     /// </summary>
+    [IgnoreMember]
     [ScriptBind("release", Via = nameof(ScriptRelease))]
     public void Release()
     {

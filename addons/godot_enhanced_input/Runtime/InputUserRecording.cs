@@ -32,15 +32,19 @@ public sealed partial class InputUserRecording : RefCounted, IUserFeature
     [Signal] public delegate void ReplayFinishedEventHandler();
 
     /// <summary>The user (its tombstone once closed).</summary>
+    [IgnoreMember]
     public InputUser User => _a.User;
 
     /// <summary>Whether the user's input is being recorded.</summary>
+    [IgnoreMember]
     public bool IsRecording => _a.Reading?.IsRecording ?? false;
 
     /// <summary>Whether a recording is being replayed into the user.</summary>
+    [IgnoreMember]
     public bool IsReplaying => _a.Reading?.IsReplaying ?? false;
 
     /// <summary>How many recorded ticks the replay has played.</summary>
+    [IgnoreMember]
     public int ReplayPosition => _a.Reading?.ReplayPosition ?? 0;
 
     /// <summary>Starts recording the user's input from the next tick.</summary>
@@ -63,6 +67,7 @@ public sealed partial class InputUserRecording : RefCounted, IUserFeature
     }
 
     /// <summary>Stops a replay; what it held is released.</summary>
+    [IgnoreMember]
     [UserChange]
     public void StopReplay() => _a.Changing().StopReplay();
 

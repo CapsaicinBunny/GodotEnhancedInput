@@ -82,17 +82,21 @@ public sealed partial class InputRebindSession : RefCounted, IScriptCalls
     [Signal] public delegate void EndedEventHandler(bool committed);
 
     /// <summary>The user (its tombstone once closed); null for a session made by Godot.</summary>
+    [IgnoreMember]
     public InputUser User => _state?.View();
 
     /// <summary>
     /// True until <see cref="Commit"/>, <see cref="Cancel"/>, the user closing or another profile replacing the user's.
     /// </summary>
+    [IgnoreMember]
     public bool IsOpen => CheckOpen();
 
     /// <summary>Whether the rebinds differ from those the user had when the session began.</summary>
+    [IgnoreMember]
     public bool HasChanges => IsOpen && !Same(_begin, _last);   // _last follows every change: no copy per read
 
     /// <summary>How many changes <see cref="Undo"/> can take back.</summary>
+    [IgnoreMember]
     public int UndoCount => IsOpen ? _undo.Count : 0;
 
     /// <summary>The rebind ids whose source differs from when the session began, sorted.</summary>
@@ -110,6 +114,7 @@ public sealed partial class InputRebindSession : RefCounted, IScriptCalls
     }
 
     /// <summary>Takes back the latest change made while the session was open. False when there is none.</summary>
+    [IgnoreMember]
     public bool Undo()
     {
         ThrowIfRestoring();
@@ -122,6 +127,7 @@ public sealed partial class InputRebindSession : RefCounted, IScriptCalls
     }
 
     /// <summary>Ends the session, keeping the rebinds. False when it had already ended.</summary>
+    [IgnoreMember]
     public bool Commit()
     {
         ThrowIfRestoring();
@@ -132,6 +138,7 @@ public sealed partial class InputRebindSession : RefCounted, IScriptCalls
     }
 
     /// <summary>Ends the session, putting back the rebinds the user had when it began. False when it had already ended.</summary>
+    [IgnoreMember]
     public bool Cancel()
     {
         ThrowIfRestoring();

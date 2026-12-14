@@ -45,21 +45,25 @@ public sealed partial class VirtualControlHandle : RefCounted
         : throw new ObjectDisposedException(nameof(VirtualControlHandle), "This virtual control handle was disposed (which released it).");
 
     /// <summary>The user the control belongs to (null only for an internal runtime's handle).</summary>
+    [IgnoreMember]
     public InputUser User => Live._owner?.View();
 
     /// <summary>The virtual control's name.</summary>
+    [IgnoreMember]
     public string ControlName => Live._name;
 
     [IgnoreMember]
     internal string ControlKey => _name;
 
     /// <summary>The value this handle gives (the last one set, also once it has ended).</summary>
+    [IgnoreMember]
     public Vector4 Value => Live.HeldValue;
 
     /// <summary>
     /// True while the handle holds the control: false once released or canceled, once the control or all input was cut
     /// off, once its user closed, and for a handle made while a replay played (live input is ignored then).
     /// </summary>
+    [IgnoreMember]
     public bool IsActive => Live.Holds;
 
     [IgnoreMember]
@@ -67,30 +71,37 @@ public sealed partial class VirtualControlHandle : RefCounted
 
     /// <summary>Changes the value this handle gives. False (and nothing changes) when the handle is not active.</summary>
     /// <remarks>A value with a number that is NaN or an infinity is refused with an error: false, and nothing changes.</remarks>
+    [IgnoreMember]
     [ScriptBind("set_value", Via = nameof(ScriptSetValue))]
     public bool SetValue(Vector4 value) => Live.Holds && _runtime.UpdateVirtualHold(this, value);
 
     /// <inheritdoc cref="SetValue(Vector4)"/>
+    [IgnoreMember]
     public bool SetValue(float value) => SetValue(Lanes.Of(value));
 
     /// <inheritdoc cref="SetValue(Vector4)"/>
+    [IgnoreMember]
     public bool SetValue(Vector2 value) => SetValue(Lanes.Of(value));
 
     /// <inheritdoc cref="SetValue(Vector4)"/>
+    [IgnoreMember]
     public bool SetValue(Vector3 value) => SetValue(Lanes.Of(value));
 
     /// <inheritdoc cref="SetValue(Vector4)"/>
+    [IgnoreMember]
     public bool SetValue(Quaternion value) => SetValue(Lanes.Of(value));
 
     /// <summary>
     /// Lets go (once): the control gives what the other contributors hold, or zero (a release) when none does.
     /// </summary>
+    [IgnoreMember]
     public void Release() => Live.End(null);
 
     /// <summary>
     /// Lets go (once), cut off: when nothing else holds the control, it ends canceled with <paramref name="reason"/>,
     /// so release-based triggers do not fire.
     /// </summary>
+    [IgnoreMember]
     [ScriptBind("cancel", Via = nameof(ScriptCancel))]
     [ScriptBind("cancel_with_reason", Via = nameof(ScriptCancelWithReason))]
     public void Cancel(InputEndReason reason = InputEndReason.Cleared) => Live.End(reason);

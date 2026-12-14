@@ -31,6 +31,7 @@ public partial class EnhancedInput
     /// not the main host.</exception>
     /// <exception cref="InputRouteConflictException">Another user claims what the route claims.</exception>
     /// <exception cref="InvalidOperationException">The host is being deleted.</exception>
+    [IgnoreMember]
     public InputUser CreateUser(InputRoute route, InputUserOptions options = null)
     {
         CheckRoute(route);

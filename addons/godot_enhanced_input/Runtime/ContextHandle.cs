@@ -40,6 +40,7 @@ public sealed partial class ContextHandle : RefCounted
         : throw new ObjectDisposedException(nameof(ContextHandle), "This context handle was disposed (which released its hold).");
 
     /// <summary>The user the context is active on (null only for an internal runtime's handle).</summary>
+    [IgnoreMember]
     public InputUser User => Live._owner?.View();
 
     [IgnoreMember]
@@ -48,6 +49,7 @@ public sealed partial class ContextHandle : RefCounted
     internal UserState Owner => _owner;
 
     /// <summary>The context.</summary>
+    [IgnoreMember]
     public EnhancedInputMappingContext Context => Live._context;
 
     [IgnoreMember]
@@ -63,18 +65,21 @@ public sealed partial class ContextHandle : RefCounted
     /// the activation's state, so settling a priority conflict with <see cref="InputUser.SetContextPriority"/> (or any later
     /// change) leaves it as it was.
     /// </summary>
+    [IgnoreMember]
     public ContextConflict Conflict => Live._conflict;
 
     /// <summary>
     /// True while this handle holds the context: false once released, once the context was removed another way
     /// (<see cref="InputUser.ForceRemoveContext"/>, <see cref="InputUser.ClearAllContexts"/>, a forced switch), and once its user closed.
     /// </summary>
+    [IgnoreMember]
     public bool IsActive => Live.Holds;
 
     [IgnoreMember]
     internal bool Holds => !_released && (_owner == null || _owner.IsOpen) && InputPlayer.IsHeld(_activation);
 
     /// <summary>Releases this hold (once); the context is removed when nothing else holds it.</summary>
+    [IgnoreMember]
     public void Release()
     {
         if (Live.ReleaseHold()) _owner?.RaiseContextsChanged();

@@ -28,6 +28,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     StringName[] IUserFeature.Signals => Array.Empty<StringName>();
 
     /// <summary>The user (its tombstone once closed).</summary>
+    [IgnoreMember]
     public InputUser User => _a.User;
 
     // Every command has two forms: without a device it reaches every device of the user's (its route's pads and backend
@@ -43,6 +44,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// </summary>
     /// <exception cref="ArgumentNullException">No effect.</exception>
     /// <exception cref="ArgumentOutOfRangeException">An effect whose Duration, Attack, Release or Gap is NaN or infinite (<see cref="HapticEffect.Loop"/> plays until stopped).</exception>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("play")]
     public HapticHandle Play(HapticEffect effect, float strength = 1f, bool loop = false)
@@ -55,6 +57,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// Plays an effect on one of the user's devices: a pad, or a backend device. Null when the device is disconnected,
     /// is not the user's to use, belongs to another host, or is neither a pad nor a backend device.
     /// </summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("play_on")]
     public HapticHandle Play(InputDeviceInfo device, HapticEffect effect, float strength = 1f, bool loop = false)
@@ -67,6 +70,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     }
 
     /// <summary>Plays an effect each time an action raises one of <paramref name="events"/>, until the subscription is released.</summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("bind", Via = "ScriptBindHaptic")]
     public ActionSubscription Bind(EnhancedInputAction action, ActionEvents events, HapticEffect effect, float strength = 1f)
@@ -77,16 +81,19 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     }
 
     /// <summary>Stops one playing effect (the same as <see cref="HapticHandle.Stop"/>).</summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("stop", Via = "ScriptStop")]
     public void Stop(HapticHandle handle) => _a.Changing().StopHaptic(handle);
 
     /// <summary>Stops every playing instance of an effect, whoever played it.</summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("stop_effect", Via = "ScriptStopEffect")]
     public void StopEffect(HapticEffect effect) => _a.Changing().StopHaptic(effect);
 
     /// <summary>Stops every effect.</summary>
+    [IgnoreMember]
     [UserChange]
     public void StopAll() => _a.Changing().StopAllHaptics();
 
@@ -98,6 +105,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
 
     /// <summary>Rumbles every device of the user's for <paramref name="seconds"/> (0: until stopped).</summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="seconds"/> is NaN or infinite.</exception>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("rumble")]
     public HapticHandle Rumble(float weak, float strong, float seconds) => _a.Changing().Rumble(weak, strong, seconds, SourceKey.AnyDevice);
@@ -106,6 +114,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// Rumbles one of the user's devices (a pad, or a backend device) for <paramref name="seconds"/>. Null when the
     /// device is disconnected, is not the user's to use, belongs to another host, or is neither a pad nor a backend device.
     /// </summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("rumble_on")]
     public HapticHandle Rumble(InputDeviceInfo device, float weak, float strong, float seconds)
@@ -117,11 +126,13 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     }
 
     /// <summary>Stops rumbling every device of the user's.</summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("stop_rumble")]
     public void StopRumble() => _a.Changing().StopRumble(SourceKey.AnyDevice);
 
     /// <summary>Stops rumbling one of the user's devices (a pad, or a backend device). False when the device is skipped.</summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("stop_rumble_on")]
     public bool StopRumble(InputDeviceInfo device)
@@ -141,6 +152,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// Sets the light of every pad of the user's that has one. True when it went to at least one pad; false when none of
     /// the user's pads reports a light (or there is no output).
     /// </summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("set_light")]
     public bool SetLight(Color color) => _a.Changing().SetJoypadLight(color, SourceKey.AnyDevice) > 0;
@@ -148,6 +160,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// <summary>
     /// Sets the light of one of the user's pads. False when it is not a connected pad of the user's, or reports no light.
     /// </summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("set_light_on")]
     public bool SetLight(InputDeviceInfo device, Color color) => OnPad(device, (runtime, pad) => runtime.SetJoypadLight(color, pad) > 0);
@@ -174,6 +187,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// Vibrates the handheld device the game runs on (a phone), if the user has the touchscreen. False when the user has
     /// no touchscreen, the vibration strength setting is 0, or there is no output.
     /// </summary>
+    [IgnoreMember]
     [UserChange]
     public bool VibrateHandheld(int milliseconds = 200, float amplitude = -1f) => _a.Changing().VibrateHandheld(milliseconds, amplitude);
 
@@ -232,6 +246,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     }
 
     /// <summary>The user setting that scales vibration.</summary>
+    [IgnoreMember]
     public string VibrationStrengthSetting
     {
         get => _a.Reading?.VibrationStrengthSetting ?? string.Empty;
@@ -239,6 +254,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     }
 
     /// <summary>The user setting that scales force feedback.</summary>
+    [IgnoreMember]
     public string ForceFeedbackStrengthSetting
     {
         get => _a.Reading?.ForceFeedbackStrengthSetting ?? string.Empty;
@@ -246,6 +262,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     }
 
     /// <summary>How often a slowly changing effect is sent again, in seconds.</summary>
+    [IgnoreMember]
     public float RefreshSeconds
     {
         get => _a.Reading?.HapticRefreshSeconds ?? 0f;

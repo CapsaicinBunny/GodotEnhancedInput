@@ -65,6 +65,7 @@ public partial class EnhancedInput
     private readonly Dictionary<(InputBackend Backend, string Type, int Local), int> _runtimeIndex = new();
 
     /// <summary>A backend device by its type and runtime index (the index bindings and channels use); the connected one first.</summary>
+    [IgnoreMember]
     [ScriptBind("get_custom_device", Via = nameof(ScriptGetCustomDevice))]
     public InputDeviceInfo GetCustomDevice(string deviceType, int index) => GetCustomDevice(deviceType.AsSpan(), index);
 
@@ -190,11 +191,13 @@ public partial class EnhancedInput
     /// Writes a control value of a backend device (by its runtime index) and routes it to the users whose
     /// <see cref="InputRoute"/> claims the device; when none does, it reaches no user (see <see cref="UnclaimedDeviceUsed"/>).
     /// </summary>
+    [IgnoreMember]
     [ApiTier(ApiTier.Extension)]
     public void SetDeviceControl(string deviceType, int index, string control, Vector3 value)
         => SetDeviceControl(deviceType, index, control, Lanes.Of(value));
 
     /// <summary>Sets a control of a backend device (up to four components, e.g. a rotation as x, y, z, w).</summary>
+    [IgnoreMember]
     [ApiTier(ApiTier.Extension)]
     [ScriptBind("set_device_control", Via = nameof(ScriptSetDeviceControl))]
     public void SetDeviceControl(string deviceType, int index, string control, Vector4 value)

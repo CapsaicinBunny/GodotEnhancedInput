@@ -27,6 +27,7 @@ public sealed partial class InputUserOwnership : RefCounted, IUserFeature
     StringName[] IUserFeature.Signals => Array.Empty<StringName>();
 
     /// <summary>The user (its tombstone once closed).</summary>
+    [IgnoreMember]
     public InputUser User => _a.User;
 
     /// <summary>
@@ -48,10 +49,12 @@ public sealed partial class InputUserOwnership : RefCounted, IUserFeature
 
     /// <summary>Makes the injected input the owner of the action: only injected values reach it.</summary>
     /// <exception cref="InvalidOperationException">The action's ownership is not <see cref="BindingOwnership.Explicit"/>.</exception>
+    [IgnoreMember]
     [UserChange]
     public void SelectInjection(EnhancedInputAction action) => Explicit(action).SetExplicitOwner(action, default, injection: true);
 
     /// <summary>Selects no owner: no binding gives the action a value, and injected input neither.</summary>
+    [IgnoreMember]
     [UserChange]
     public void Clear(EnhancedInputAction action)
     {

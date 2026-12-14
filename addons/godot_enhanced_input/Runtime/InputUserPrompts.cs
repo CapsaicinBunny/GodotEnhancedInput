@@ -58,6 +58,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     /// How many times <see cref="Changed"/> was raised: a UI that polls instead of connecting compares it with the
     /// value it drew with. 0 on a closed user.
     /// </summary>
+    [IgnoreMember]
     public ulong Version => _a.Reading?.PromptsVersion ?? 0;
 
     /// <summary>
@@ -66,6 +67,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     /// bindings (after editing a source in place, use <see cref="InputUser.RefreshBindings"/>, which also raises it).
     /// </summary>
     /// <exception cref="ObjectDisposedException">The user is closed.</exception>
+    [IgnoreMember]
     [UserChange]
     public void Refresh() => _a.Changing().InvalidatePrompts();
 
@@ -90,6 +92,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     }
 
     /// <summary>The user (its tombstone once closed).</summary>
+    [IgnoreMember]
     public InputUser User => _a.User;
 
     /// <summary>The action's prompts: the sources that drive it now, for one device kind (by default the last used one).</summary>
@@ -131,6 +134,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     }
 
     /// <summary>The icons prompts are drawn with.</summary>
+    [IgnoreMember]
     public PromptIconSet IconSet
     {
         get => _a.Reading?.PromptIcons;
@@ -138,15 +142,19 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     }
 
     /// <summary>The kind of device the user last used deliberately.</summary>
+    [IgnoreMember]
     public InputDeviceKind LastDeviceKind => _a.Reading?.LastDeviceKind ?? default;
 
     /// <summary>The joypad the user last used, or −1.</summary>
+    [IgnoreMember]
     public int LastJoypad => _a.Reading?.LastJoypad ?? -1;
 
     /// <summary>The device the user uses now, or null.</summary>
+    [IgnoreMember]
     public InputDeviceInfo CurrentDevice => _a.Reading?.CurrentDevice;
 
     /// <summary>The style of the joypad the user uses.</summary>
+    [IgnoreMember]
     public JoypadStyle JoypadStyle => _a.Reading?.JoypadStyle ?? default;
 
     /// <summary>Forces a joypad style for the user's prompts (null: detected).</summary>
@@ -162,6 +170,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     internal bool HasOtherJoypad(int except) => _a.Reading?.HasOtherJoypad(except) ?? false;
 
     /// <summary>Mouse motion below this many pixels does not count as using the mouse.</summary>
+    [IgnoreMember]
     public float MouseMotionThreshold
     {
         get => _a.Reading?.MouseMotionThreshold ?? 0f;
@@ -169,6 +178,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     }
 
     /// <summary>Stick motion below this does not count as using the pad.</summary>
+    [IgnoreMember]
     public float JoyAxisThreshold
     {
         get => _a.Reading?.JoyAxisThreshold ?? 0f;

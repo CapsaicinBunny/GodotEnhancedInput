@@ -1,8 +1,9 @@
 # GDScript
 
-The plugin is written in C#, and GDScript uses it through snake_case methods. (Godot also lets a script call the
-C# PascalCase methods, but it tells overloads apart only by their number of arguments, so a C# overload called from
-GDScript can run the wrong one: call the snake_case forms.) The `EnhancedInput` autoload (the
+The plugin is written in C#, and GDScript uses it through snake_case methods. On the classes those methods belong to,
+a script reaches only them (and the signals, exported properties and engine callbacks, which keep their C# names): the
+C# PascalCase methods and properties are not registered for scripts, since Godot tells overloads apart only by their
+number of arguments and a C# overload called from GDScript could run the wrong one. The `EnhancedInput` autoload (the
 host) makes users, and a user reads actions, holds contexts, takes subscriptions and input from code, and has a view
 per loop. The host reads no actions and takes no player index. An action or a context is given as the resource, its
 id or its name (an id first, then a name; a name two of them share is an error). Every method takes all its

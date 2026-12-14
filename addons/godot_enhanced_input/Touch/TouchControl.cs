@@ -165,10 +165,11 @@ public abstract partial class TouchControl : Control
         MouseFilter = MouseFilterEnum.Ignore;
         if (!Engine.IsEditorHint() && Visibility == TouchControlVisibility.TouchscreenOnly && !DisplayServer.IsTouchscreenAvailable())
             Hide();
-        if (!Engine.IsEditorHint() && KeepInSafeArea) CallDeferred(MethodName.FitToSafeArea);
+        if (!Engine.IsEditorHint() && KeepInSafeArea) Callable.From(FitToSafeArea).CallDeferred();
     }
 
     /// <summary>The safe area in viewport pixels (the whole viewport when the platform reports none; empty out of the tree).</summary>
+    [IgnoreMember]
     public Rect2 GetSafeArea()
     {
         if (SafeAreaOverride.HasValue) return SafeAreaOverride.Value;
@@ -184,6 +185,7 @@ public abstract partial class TouchControl : Control
     }
 
     /// <summary>Moves (and if needed shrinks) the control so it lies inside the safe area.</summary>
+    [IgnoreMember]
     public void FitToSafeArea()
     {
         var safe = GetSafeArea();
@@ -222,6 +224,7 @@ public abstract partial class TouchControl : Control
     /// Processes a touch or mouse event (positions in viewport pixels). Returns true when the control
     /// used it. Called from <c>_Input</c>; public so tests and custom routing can drive it.
     /// </summary>
+    [IgnoreMember]
     public bool HandlePointerEvent(InputEvent @event)
     {
         if (!IsVisibleInTree() || Editing) return false;
@@ -307,6 +310,7 @@ public abstract partial class TouchControl : Control
     }
 
     /// <summary>Stops following every pointer (as if they were all released).</summary>
+    [IgnoreMember]
     public void ReleaseAll()
     {
         if (Pointers.Count == 0) return;

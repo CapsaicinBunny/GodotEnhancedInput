@@ -24,9 +24,11 @@ public sealed partial class InputUserSensors : RefCounted, IUserFeature
     StringName[] IUserFeature.Signals => Array.Empty<StringName>();
 
     /// <summary>The user (its tombstone once closed).</summary>
+    [IgnoreMember]
     public InputUser User => _a.User;
 
     /// <summary>Whether the motion sensors of the user's pads are polled each tick.</summary>
+    [IgnoreMember]
     public bool Poll
     {
         get => _a.Reading?.PollMotionSensors ?? false;
@@ -34,6 +36,7 @@ public sealed partial class InputUserSensors : RefCounted, IUserFeature
     }
 
     /// <summary>How fast the fused orientation is pulled back to gravity, per second.</summary>
+    [IgnoreMember]
     public float OrientationGravityRate
     {
         get => _a.Reading?.OrientationGravityRate ?? 0f;
@@ -41,10 +44,12 @@ public sealed partial class InputUserSensors : RefCounted, IUserFeature
     }
 
     /// <summary>Sets a pad's fused orientation back to the identity (any device: all).</summary>
+    [IgnoreMember]
     [UserChange]
     public void ResetOrientation(int device = SourceKey.AnyDevice) => _a.Changing().ResetOrientation(device);
 
     /// <summary>A pad's fused orientation (the identity when there is none).</summary>
+    [IgnoreMember]
     [UserRead]
     public Quaternion GetOrientation(int device) => _a.Reading?.GetOrientation(device) ?? Quaternion.Identity;
 

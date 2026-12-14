@@ -47,23 +47,28 @@ public sealed partial class ActionSubscription : RefCounted
         : throw new ObjectDisposedException(nameof(ActionSubscription), "This subscription handle was disposed (which released it).");
 
     /// <summary>The user the callback is registered with (null only for an internal runtime's).</summary>
+    [IgnoreMember]
     public InputUser User => Live._owner?.View();
 
     [IgnoreMember]
     internal InputPlayer Player => Live._owner == null ? _runtime : null;
 
     /// <summary>The action it listens to.</summary>
+    [IgnoreMember]
     public EnhancedInputAction Action => Live.ActionKey;
 
     /// <summary>The events it is called for.</summary>
+    [IgnoreMember]
     public ActionEvents Events => Live.EventMask;
 
     internal Action<ActionEventArgs> Callback { get; private set; }
 
     /// <summary>False once released (also when its user closed or its scope ended).</summary>
+    [IgnoreMember]
     public bool IsActive => Live.Active;
 
     /// <summary>Ends the subscription (once).</summary>
+    [IgnoreMember]
     public void Release()
     {
         _ = Live;

@@ -80,9 +80,11 @@ public sealed partial class HapticHandle : RefCounted
     private readonly InputDeviceInfo _device;
 
     /// <summary>The effect playing.</summary>
+    [IgnoreMember]
     public HapticEffect Effect => Live.Played;
 
     /// <summary>The device it plays on, as the device API gives it; null when it plays on every device of the user's.</summary>
+    [IgnoreMember]
     public InputDeviceInfo Device => Live._device;
 
     /// <summary>The joypad index it plays on, or −1 (internal: the public identity is <see cref="Device"/>).</summary>
@@ -94,6 +96,7 @@ public sealed partial class HapticHandle : RefCounted
     internal string DeviceId { get; }
 
     /// <summary>Multiplier for the effect's strengths (0…1, clamped; NaN is 0); can be changed while playing (engine revs).</summary>
+    [IgnoreMember]
     public float Strength
     {
         get => Live.Scale;
@@ -105,22 +108,26 @@ public sealed partial class HapticHandle : RefCounted
     internal static float ClampStrength(float strength) => float.IsNaN(strength) ? 0f : Mathf.Clamp(strength, 0f, 1f);
 
     /// <summary>Whether it repeats until stopped.</summary>
+    [IgnoreMember]
     [ScriptBind("is_looping")]
     public bool IsLooping => Live.Loops;
 
     /// <summary>Seconds since it started.</summary>
+    [IgnoreMember]
     public double Time => Live.Elapsed;
 
     /// <summary>
     /// Whether it is still playing: false once it finished or was stopped, once its scope ended or its user closed, and
     /// once the device it was aimed at left the user (a disconnect or a transfer).
     /// </summary>
+    [IgnoreMember]
     public bool IsPlaying => Live.Playing;
 
     [IgnoreMember]
     internal float Intensity;
 
     /// <summary>Stops this effect (only this instance). Does nothing once it stopped.</summary>
+    [IgnoreMember]
     public void Stop() => Live.End();
 
     // Stops the playback (once). Never throws: a scope ends its kept handles with it, disposed or not.

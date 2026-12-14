@@ -46,9 +46,11 @@ public sealed partial class InjectionHandle : RefCounted
         : throw new ObjectDisposedException(nameof(InjectionHandle), "This injection handle was disposed (which released it).");
 
     /// <summary>The user the action is injected on (null only for an internal runtime's handle).</summary>
+    [IgnoreMember]
     public InputUser User => Live._owner?.View();
 
     /// <summary>The action injected.</summary>
+    [IgnoreMember]
     public EnhancedInputAction Action => Live._action;
 
     [IgnoreMember]
@@ -61,6 +63,7 @@ public sealed partial class InjectionHandle : RefCounted
     /// True while the handle injects: false once released or canceled, once <see cref="InputUser.ClearInput"/> cut
     /// everything off, once its user closed, and for a handle begun while a replay played (live input is ignored then).
     /// </summary>
+    [IgnoreMember]
     public bool IsActive => Live.Injects;
 
     [IgnoreMember]
@@ -68,6 +71,7 @@ public sealed partial class InjectionHandle : RefCounted
 
     /// <summary>Changes the value given from the next tick on. False (and nothing changes) when the handle is not active.</summary>
     /// <remarks>A value with a number that is NaN or an infinity is refused with an error: false, and nothing changes.</remarks>
+    [IgnoreMember]
     [ScriptBind("update", Via = nameof(ScriptUpdate))]
     public bool Update(ActionValue value) => Live.Injects && _runtime.UpdateInjection(this, value);
 
@@ -76,33 +80,41 @@ public sealed partial class InjectionHandle : RefCounted
     /// False when the handle is not active (checked first). A structured action other than an option takes a whole <see cref="ActionValue"/>.
     /// </summary>
     /// <exception cref="ArgumentException">The action is a structured kind numbers cannot make.</exception>
+    [IgnoreMember]
     public bool Update(Vector4 value) => Live.Injects && Update(FromNumbers(_action, value));
 
     /// <inheritdoc cref="Update(Vector4)"/>
+    [IgnoreMember]
     public bool Update(bool value) => Update(Lanes.Of(value));
 
     /// <inheritdoc cref="Update(Vector4)"/>
+    [IgnoreMember]
     public bool Update(float value) => Update(Lanes.Of(value));
 
     /// <inheritdoc cref="Update(Vector4)"/>
+    [IgnoreMember]
     public bool Update(Vector2 value) => Update(Lanes.Of(value));
 
     /// <inheritdoc cref="Update(Vector4)"/>
+    [IgnoreMember]
     public bool Update(Vector3 value) => Update(Lanes.Of(value));
 
     /// <inheritdoc cref="Update(Vector4)"/>
+    [IgnoreMember]
     public bool Update(Quaternion value) => Update(Lanes.Of(value));
 
     /// <summary>
     /// Stops injecting (once): the action ends as when its input is let go, unless another contributor still holds it.
     /// A press that started this tick is still seen once.
     /// </summary>
+    [IgnoreMember]
     public void Release() => Live.End(null);
 
     /// <summary>
     /// Stops injecting (once), cut off: when nothing else holds the action, it ends canceled with
     /// <paramref name="reason"/>, so release-based triggers do not fire.
     /// </summary>
+    [IgnoreMember]
     [ScriptBind("cancel", Via = nameof(ScriptCancel))]
     [ScriptBind("cancel_with_reason", Via = nameof(ScriptCancelWithReason))]
     public void Cancel(InputEndReason reason = InputEndReason.Cleared) => Live.End(reason);

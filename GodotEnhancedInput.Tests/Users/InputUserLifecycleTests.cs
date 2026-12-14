@@ -359,7 +359,7 @@ public sealed class InputUserLifecycleTests
             user.Closed.connect(func() -> void: closed += 1)
             var id = user.get_id()
             user.set_name("gd")
-            var out := {"open": user.is_open(), "name": user.get_name(), "manual": user.get_route().IsManual,
+            var out := {"open": user.is_open(), "name": user.get_name(), "manual": user.get_route().is_manual(),
                 "fed": user.feed(InputEventKey.new()), "listed": host.get_users().size(), "same_host": user.get_host() == host}
             user.close()
             user.close()

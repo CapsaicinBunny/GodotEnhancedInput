@@ -25,6 +25,7 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     StringName[] IUserFeature.Signals => Array.Empty<StringName>();
 
     /// <summary>The user (its tombstone once closed).</summary>
+    [IgnoreMember]
     public InputUser User => _a.User;
 
     /// <summary>
@@ -38,27 +39,33 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     }
 
     /// <summary>The profile id the user's files are named after (fixed when the user is created).</summary>
+    [IgnoreMember]
     public string Id => _a.Reading?.ProfileId ?? string.Empty;
 
     /// <summary>
     /// Whether <see cref="Id"/> was given (<see cref="InputUserOptions.ProfileId"/>, <see cref="InputUserNode.ProfileId"/>)
     /// and so names the same profile in every run. False for an id made from the user's slot: saving under it warns once.
     /// </summary>
+    [IgnoreMember]
     public bool IsIdPersistent => _a.Reading is { } runtime && !runtime.ProfileIdGenerated;
 
     /// <summary>How the last <see cref="Load"/> or <see cref="LoadNamed"/> went (<see cref="ProfileLoadStatus.None"/> before any).</summary>
+    [IgnoreMember]
     public ProfileLoadStatus LastLoadStatus => _a.Reading?.LastProfileLoadStatus ?? ProfileLoadStatus.None;
 
     /// <summary>What the last load warned about: entries it skipped, or why it loaded nothing.</summary>
     public IReadOnlyList<string> LastLoadWarnings => _a.Reading?.LastProfileLoadWarnings ?? System.Array.Empty<string>();
 
     /// <summary>Where <see cref="Save"/> and <see cref="Load"/> write and read by default.</summary>
+    [IgnoreMember]
     public string DefaultPath => _a.Reading?.DefaultProfilePath ?? string.Empty;
 
     /// <summary>The folder of the user's named profiles.</summary>
+    [IgnoreMember]
     public string Folder => _a.Reading?.ProfileFolder ?? string.Empty;
 
     /// <summary>Saves the profile as JSON to <paramref name="path"/> (null: <see cref="DefaultPath"/>), also to share it or back it up; a write never leaves a half-written file.</summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("save", Via = nameof(ScriptSave), Refused = "Error.Unavailable")]
     public Error Save(string path = null) => _a.Changing().SaveProfile(path);
@@ -69,6 +76,7 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     /// <see cref="ProfileLoadStatus.InvalidName"/> for a blank path, as <see cref="Save"/> answers
     /// <see cref="Error.InvalidParameter"/> for one).
     /// </summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("load", Via = nameof(ScriptLoad), Refused = "ProfileLoadStatus.None")]
     public ProfileLoadStatus Load(string path = null) => _a.Changing().LoadProfile(path);
@@ -81,6 +89,7 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     /// Saves the profile under a name in <see cref="Folder"/>; the profile takes the name only when saved.
     /// <see cref="Error.InvalidParameter"/> for a blank name or one with a folder separator or colon.
     /// </summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("save_as", Refused = "Error.Unavailable")]
     public Error SaveAs(string name) => _a.Changing().SaveProfileAs(name);
@@ -89,6 +98,7 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     /// Loads a named profile and says how it went (<see cref="ProfileLoadStatus.InvalidName"/> for a name no profile can
     /// have); anything but Loaded keeps the current profile.
     /// </summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("load_named", Refused = "ProfileLoadStatus.None")]
     public ProfileLoadStatus LoadNamed(string name) => _a.Changing().LoadProfileNamed(name);
@@ -97,6 +107,7 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     /// Deletes a named profile file: <see cref="Error.Ok"/>, <see cref="Error.FileNotFound"/> when there is none,
     /// <see cref="Error.InvalidParameter"/> for a name no profile can have, or the file system's error.
     /// </summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("delete", Refused = "Error.Unavailable")]
     public Error Delete(string name) => _a.Changing().DeleteProfile(name);
@@ -111,6 +122,7 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     /// changes nothing; <see cref="ProfileLoadStatus.Missing"/> when there is none, and
     /// <see cref="ProfileLoadStatus.InvalidName"/> for a blank name (empty or only white space, as for a named profile).
     /// </summary>
+    [IgnoreMember]
     [UserChange]
     [ScriptBind("apply_preset", Via = nameof(ScriptApplyPreset), Refused = "ProfileLoadStatus.None")]
     public ProfileLoadStatus ApplyPreset(string nameOrPath, bool replace = false) => _a.Changing().ApplyPreset(nameOrPath, replace);

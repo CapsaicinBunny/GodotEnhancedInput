@@ -43,7 +43,7 @@ public sealed class LatencyTests(EngineFixture fixture)
             func _process(delta: float) -> void:
                 frame += 1
                 if tick_manually:
-                    EnhancedInput.Tick(delta)
+                    EnhancedInput.tick(delta)
                 if seen_in_process < 0 and user.is_triggered("latency_probe") and user.was_pressed("latency_probe"):
                     seen_in_process = frame
                 if press_late and pressed_at < 0:

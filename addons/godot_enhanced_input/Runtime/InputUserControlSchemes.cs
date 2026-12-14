@@ -34,12 +34,14 @@ public sealed partial class InputUserControlSchemes : RefCounted, IUserFeature
     [Signal] public delegate void ControlSchemeChangedEventHandler(InputControlScheme scheme);
 
     /// <summary>The user (its tombstone once closed).</summary>
+    [IgnoreMember]
     public InputUser User => _a.User;
 
     /// <summary>The control schemes the user can be in (its configuration's).</summary>
     public IReadOnlyList<InputControlScheme> Available => _a.Reading is { } runtime ? new List<InputControlScheme>(runtime.ControlSchemes) : new List<InputControlScheme>();
 
     /// <summary>The active control scheme, or null (every binding group).</summary>
+    [IgnoreMember]
     public InputControlScheme Active
     {
         get => _a.Reading?.ActiveMode;
@@ -47,6 +49,7 @@ public sealed partial class InputUserControlSchemes : RefCounted, IUserFeature
     }
 
     /// <summary>Whether the control scheme follows the device the user uses (unless locked).</summary>
+    [IgnoreMember]
     public bool AutoSwitch
     {
         get => _a.Reading?.AutoSwitchModes ?? false;
@@ -54,17 +57,21 @@ public sealed partial class InputUserControlSchemes : RefCounted, IUserFeature
     }
 
     /// <summary>Whether the control scheme is locked (<see cref="Lock"/>).</summary>
+    [IgnoreMember]
     public bool IsLocked => _a.Reading?.IsModeLocked ?? false;
 
     /// <summary>Activates a control scheme and keeps it until <see cref="Unlock"/>, whatever device is used.</summary>
+    [IgnoreMember]
     [UserChange]
     public void Lock(InputControlScheme scheme) => _a.Changing().LockMode(scheme);
 
     /// <summary>Lets the control scheme follow the device again.</summary>
+    [IgnoreMember]
     [UserChange]
     public void Unlock() => _a.Changing().UnlockMode();
 
     /// <summary>Whether the active control scheme allows a binding (its groups as the user's layout has them in <paramref name="context"/>).</summary>
+    [IgnoreMember]
     [UserRead]
     public bool IsBindingActive(EnhancedInputMappingContext context, ActionBinding binding)
     {
@@ -85,6 +92,7 @@ public sealed partial class InputUserControlSchemes : RefCounted, IUserFeature
     internal IReadOnlyList<InputDeviceInfo> GetUsableDevices() => _a.Reading?.GetUsableDevices() ?? new List<InputDeviceInfo>();
 
     /// <summary>Whether the devices a control scheme requires are connected and usable by the user.</summary>
+    [IgnoreMember]
     [UserRead]
     public bool RequiredDevicesAvailable(InputControlScheme scheme)
     {

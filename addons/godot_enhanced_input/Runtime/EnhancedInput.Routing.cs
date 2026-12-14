@@ -306,6 +306,7 @@ public partial class EnhancedInput
     /// manual.
     /// </exception>
     /// <exception cref="ObjectDisposedException">The user is closing or closed.</exception>
+    [IgnoreMember]
     [UserChange]
     public void TransferDevice(InputDeviceInfo device, InputUser to)
     {

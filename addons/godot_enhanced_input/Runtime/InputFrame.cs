@@ -53,15 +53,18 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
     private bool Reads => _owner == null || _owner.Lifecycle != UserLifecycle.Closed;
 
     /// <summary>The user this frame reads (null only for an internal runtime's frame).</summary>
+    [IgnoreMember]
     public InputUser User => Live != null && _owner != null ? _owner.View() : null;
 
     [IgnoreMember]
     internal InputPlayer Player => Live != null && _owner == null ? _runtime : null;
 
     /// <summary>The loop this frame is for.</summary>
+    [IgnoreMember]
     public InputLoop Loop => Live.Loop;
 
     /// <summary>How many publications there have been (0: none yet, and the frame is empty).</summary>
+    [IgnoreMember]
     public ulong Epoch => Live.Epoch;
 
     private FrameData.Entry Entry(EnhancedInputAction action)
@@ -78,30 +81,39 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
     private InputEdges Edges(EnhancedInputAction action) => Entry(action)?.Edges ?? InputEdges.None;
 
     /// <summary>The action's input went down at least once since the previous publication, whatever its triggers do.</summary>
+    [IgnoreMember]
     public bool WasPressed(EnhancedInputAction action) => (Edges(action) & InputEdges.Pressed) != 0;
 
     /// <summary>The action's input was let go at least once since the previous publication (taken away is not let go).</summary>
+    [IgnoreMember]
     public bool WasReleased(EnhancedInputAction action) => (Edges(action) & InputEdges.Released) != 0;
 
     /// <summary>The action started at least once since the previous publication.</summary>
+    [IgnoreMember]
     public bool WasStarted(EnhancedInputAction action) => (Events(action) & ActionEvents.Started) != 0;
 
     /// <summary>The action fired at least once since the previous publication.</summary>
+    [IgnoreMember]
     public bool WasTriggered(EnhancedInputAction action) => (Events(action) & ActionEvents.Triggered) != 0;
 
     /// <summary>The action completed at least once since the previous publication.</summary>
+    [IgnoreMember]
     public bool WasCompleted(EnhancedInputAction action) => (Events(action) & ActionEvents.Completed) != 0;
 
     /// <summary>The action was canceled or cut off at least once since the previous publication.</summary>
+    [IgnoreMember]
     public bool WasCanceled(EnhancedInputAction action) => (Events(action) & ActionEvents.Canceled) != 0;
 
     /// <summary>The action was triggered at the publication.</summary>
+    [IgnoreMember]
     public bool IsTriggered(EnhancedInputAction action) => GetPhase(action) == TriggerPhase.Triggered;
 
     /// <summary>The action's input was down at the publication.</summary>
+    [IgnoreMember]
     public bool IsInputDown(EnhancedInputAction action) => Facts(action).IsInputDown;
 
     /// <summary>The action's phase at the publication.</summary>
+    [IgnoreMember]
     public TriggerPhase GetPhase(EnhancedInputAction action) => Facts(action).Phase;
 
     /// <summary>The action's value at the publication (the zero value of its kind when there is none).</summary>
@@ -151,6 +163,7 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
     /// change. <see cref="InputUser.CaptureTick"/> captures the latest tick instead, which a loop may not have
     /// published yet. Opt-in and allocating; a closed user's capture is empty.
     /// </summary>
+    [IgnoreMember]
     public InputFrameSnapshot Capture()
     {
         var data = Live;
@@ -173,6 +186,7 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
     /// input time before the publication (or was triggered at it), and that activation has not been consumed. The
     /// consumption is the user's, shared with <see cref="InputUser.TryConsumeBufferedTrigger"/> and the other loop's frame.
     /// </summary>
+    [IgnoreMember]
     public bool HasBufferedTrigger(EnhancedInputAction action, double withinSeconds) => Buffered(action, withinSeconds, out _, out _);
 
     /// <summary>
@@ -181,6 +195,7 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
     /// frame published is used up: an activation that came after the publication is still there for the next one, so a
     /// physics step never takes a press its frame has not shown yet. False for a closed or closing user.
     /// </summary>
+    [IgnoreMember]
     public bool TryConsumeBufferedTrigger(EnhancedInputAction action, double withinSeconds)
     {
         if (!Buffered(action, withinSeconds, out var state, out ulong activation) || _owner is { IsOpen: false }) return false;

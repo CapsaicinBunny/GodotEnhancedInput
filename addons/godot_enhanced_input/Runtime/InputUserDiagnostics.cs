@@ -23,9 +23,11 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
     StringName[] IUserFeature.Signals => Array.Empty<StringName>();
 
     /// <summary>The user (its tombstone once closed).</summary>
+    [IgnoreMember]
     public InputUser User => _a.User;
 
     /// <summary>The user's state as text: devices, contexts, a running capture, profile overrides and every action.</summary>
+    [IgnoreMember]
     [UserRead]
     public string DescribeState(bool onlyActive = false) => _a.Reading?.DescribeState(onlyActive) ?? $"{_a.User} (closed)";
 
@@ -33,6 +35,7 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
     public InputProfiler Profiler => _a.Reading?.Profiler;
 
     /// <summary>Whether a profiler is attached and recording.</summary>
+    [IgnoreMember]
     public bool IsProfiling => _a.Reading?.IsProfiling ?? false;
 
     /// <summary>Attaches a profiler keeping the last <paramref name="capacity"/> ticks and starts it.</summary>
@@ -73,24 +76,31 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
     public Vector4 ReadRaw(SourceKey key) => _a.Reading?.Raw.GetCurrent(key) ?? Vector4.Zero;
 
     /// <summary>How many ticks the user has run.</summary>
+    [IgnoreMember]
     public ulong TickCount => _a.Reading?.TickCount ?? 0;
 
     /// <summary>The last tick's delta, in seconds.</summary>
+    [IgnoreMember]
     public double LastDelta => _a.Reading?.LastDelta ?? 0;
 
     /// <summary>The evaluation steps the last tick ran.</summary>
+    [IgnoreMember]
     public int LastTickSteps => _a.Reading?.LastTickSteps ?? 0;
 
     /// <summary>How many times the user's bindings were compiled.</summary>
+    [IgnoreMember]
     public int PlanCompileCount => _a.Reading?.PlanCompileCount ?? 0;
 
     /// <summary>How many ticks started from inside a tick were ignored.</summary>
+    [IgnoreMember]
     public int ReentrantTicksIgnored => _a.Reading?.ReentrantTicksIgnored ?? 0;
 
     /// <summary>The user's input time, in seconds.</summary>
+    [IgnoreMember]
     public double InputTime => _a.Reading?.InputTime ?? 0;
 
     /// <summary>Whether the scene tree is paused for the user's runtime.</summary>
+    [IgnoreMember]
     public bool IsTreePaused => _a.Reading?.IsTreePaused ?? false;
 
     // GDScript: InputProfiler is a plain C# object, so stop_profiling saves what it kept as JSON to path ("" to drop it)

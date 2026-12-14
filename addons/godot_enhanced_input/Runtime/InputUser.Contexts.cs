@@ -13,6 +13,7 @@ public sealed partial class InputUser
     [Signal] public delegate void ContextsChangedEventHandler();
 
     /// <summary>The configuration the user loaded (read-only: <see cref="LoadConfiguration"/> changes it). Kept after close.</summary>
+    [IgnoreMember]
     public EnhancedInputConfig Configuration => Live?.Configuration;
 
     /// <summary>
@@ -21,6 +22,7 @@ public sealed partial class InputUser
     /// configuration. Loading another configuration releases those holds and only those; contexts the game pushed
     /// stay as long as the new configuration still contains them (a context it does not contain is removed).
     /// </summary>
+    [IgnoreMember]
     [UserChange]
     public void LoadConfiguration(EnhancedInputConfig config, bool activateStartupContexts = true)
     {
@@ -62,6 +64,7 @@ public sealed partial class InputUser
     /// then a name. Null when there is none.
     /// </summary>
     /// <exception cref="ArgumentException">The name matches several different contexts.</exception>
+    [IgnoreMember]
     public EnhancedInputMappingContext FindContext(string idOrName)
     {
         if (string.IsNullOrEmpty(idOrName)) return null;
@@ -80,6 +83,7 @@ public sealed partial class InputUser
     /// then the configuration's; an exact id (or former id) first, then a name. Null when there is none.
     /// </summary>
     /// <exception cref="ArgumentException">The name matches several different actions.</exception>
+    [IgnoreMember]
     public EnhancedInputAction FindAction(string idOrName)
     {
         if (string.IsNullOrEmpty(idOrName)) return null;
@@ -200,6 +204,7 @@ public sealed partial class InputUser
     /// <see cref="ContextHandle"/> or the <see cref="InputScope"/> that keeps it.
     /// </summary>
     /// <exception cref="ArgumentNullException">No context.</exception>
+    [IgnoreMember]
     public bool ForceRemoveContext(EnhancedInputMappingContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -212,6 +217,7 @@ public sealed partial class InputUser
     /// Ends every context's activation, for every holder, whoever pushed it. A forceful operation (a reset, a return to the
     /// title screen): to end only your own holds, release their handles or the <see cref="InputScope"/> that keeps them.
     /// </summary>
+    [IgnoreMember]
     [UserChange]
     public void ClearAllContexts()
     {
@@ -228,6 +234,7 @@ public sealed partial class InputUser
     /// its push got and keeps reporting it: settling the priority this way does not change it.
     /// </summary>
     /// <exception cref="ArgumentNullException">No context.</exception>
+    [IgnoreMember]
     [ScriptBind("set_context_priority", Via = "ScriptSetContextPriority")]
     public bool SetContextPriority(EnhancedInputMappingContext context, int priority)
     {
@@ -255,6 +262,7 @@ public sealed partial class InputUser
     /// A set of subscriptions and context holds released together (<see cref="InputScope.Release"/>), and when
     /// <paramref name="owner"/> leaves the tree. Closing the user releases it.
     /// </summary>
+    [IgnoreMember]
     public InputScope CreateScope(Node owner = null)
     {
         var scope = Changing().CreateScope(owner);
@@ -263,6 +271,7 @@ public sealed partial class InputUser
     }
 
     /// <summary>After editing a binding of an active context in place: the user compiles its bindings again.</summary>
+    [IgnoreMember]
     [UserChange]
     public void RefreshBindings() => Changing().RefreshBindings();
 }

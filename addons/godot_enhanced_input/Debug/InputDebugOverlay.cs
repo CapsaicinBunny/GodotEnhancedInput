@@ -36,6 +36,7 @@ public partial class InputDebugOverlay : CanvasLayer
     private UserRef _user;
 
     /// <summary>The user to show, set in code; wins over <see cref="UserNode"/>. Kept by its id: a disposed handle does not lose it.</summary>
+    [IgnoreMember]
     public InputUser User
     {
         get => _user.Get();
@@ -43,9 +44,11 @@ public partial class InputDebugOverlay : CanvasLayer
     }
 
     /// <summary>The host whose users are shown when no user is set; defaults to <see cref="EnhancedInput.Instance"/>.</summary>
+    [IgnoreMember]
     public EnhancedInput Host { get; set; }
 
     /// <summary>The text shown (also when hidden, after <see cref="Refresh"/>).</summary>
+    [IgnoreMember]
     public string Text { get; private set; } = string.Empty;
 
     /// <summary>Recent events, oldest first.</summary>
@@ -97,6 +100,7 @@ public partial class InputDebugOverlay : CanvasLayer
     }
 
     /// <summary>Rebuilds <see cref="Text"/> (and the label) from the current state.</summary>
+    [IgnoreMember]
     public void Refresh()
     {
         _targets.Clear();

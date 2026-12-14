@@ -1,59 +1,31 @@
 # What scripts can reach on each script-facing type (see ScriptBindingManifestTests). Generated: GEI_WRITE_API=1.
-ActionSubscription.Action public read-only
-ActionSubscription.Events public read-only
-ActionSubscription.IsActive public read-only
-ActionSubscription.Release() public
 ActionSubscription.ToString() public
-ActionSubscription.User public read-only
 ActionSubscription.get_action() script
 ActionSubscription.get_events() script
 ActionSubscription.get_user() script
 ActionSubscription.is_active() script
 ActionSubscription.release() script
-ContextHandle.Conflict public read-only
-ContextHandle.Context public read-only
-ContextHandle.IsActive public read-only
-ContextHandle.Release() public
 ContextHandle.ToString() public
-ContextHandle.User public read-only
 ContextHandle.get_conflict() script
 ContextHandle.get_context() script
 ContextHandle.get_user() script
 ContextHandle.is_active() script
 ContextHandle.release() script
 EnhancedInput.Configuration public read-write
-EnhancedInput.CreateUser() public
-EnhancedInput.DescribeState() public
 EnhancedInput.DeviceCheckSeconds public read-write
 EnhancedInput.DeviceConnectionChanged signal
 EnhancedInput.DeviceProfiles public read-write
-EnhancedInput.FeedEvent() public
-EnhancedInput.FindAction() public
-EnhancedInput.GetCustomDevice() public
-EnhancedInput.GetDevice() public
-EnhancedInput.GetJoypadDevice() public
 EnhancedInput.GuiPolicy public read-write
-EnhancedInput.IsJoypadReconnectCorrectable() public
-EnhancedInput.IsJoypadReconnectPending() public
 EnhancedInput.IsMainHost public read-write
 EnhancedInput.JoypadReconnectAmbiguous signal
-EnhancedInput.NotifyJoypadConnection() public
-EnhancedInput.PublishFrames() public
 EnhancedInput.ReconnectWithoutSerial public read-write
 EnhancedInput.ReleaseStuckInput public read-write
-EnhancedInput.ResetAllInput() public
 EnhancedInput.ResetInputOnFocusLoss public read-write
-EnhancedInput.ResolveJoypadReconnect() public
-EnhancedInput.SetDeviceControl() public
 EnhancedInput.StopHapticsWhenInactive public read-write
-EnhancedInput.StuckInputReleased public read-write
-EnhancedInput.Tick() public
 EnhancedInput.TickMode public read-write
-EnhancedInput.TransferDevice() public
 EnhancedInput.UnclaimedDeviceUsed signal
 EnhancedInput.UserClosed signal
 EnhancedInput.UserCreated signal
-EnhancedInput.VerifyConnectedDevices() public
 EnhancedInput._EnterTree() public
 EnhancedInput._ExitTree() public
 EnhancedInput._Input() public
@@ -94,13 +66,9 @@ EnhancedInput.window_route() script
 EnhancedInputContextNode.Active public read-write
 EnhancedInputContextNode.Context public read-write
 EnhancedInputContextNode.IgnoreHeldSourcesUntilReleased public read-write
-EnhancedInputContextNode.IsHolding public read-only
 EnhancedInputContextNode.OnlyWhileParentVisible public read-write
 EnhancedInputContextNode.Priority public read-write
-EnhancedInputContextNode.Refresh() public
-EnhancedInputContextNode.TargetUser public read-only
 EnhancedInputContextNode.UseContextPriority public read-write
-EnhancedInputContextNode.User public read-write
 EnhancedInputContextNode.UserNode public read-write
 EnhancedInputContextNode._EnterTree() public
 EnhancedInputContextNode._ExitTree() public
@@ -110,13 +78,6 @@ EnhancedInputContextNode.get_user() script
 EnhancedInputContextNode.is_holding() script
 EnhancedInputContextNode.refresh() script
 EnhancedInputContextNode.set_user() script
-HapticHandle.Device public read-only
-HapticHandle.Effect public read-only
-HapticHandle.IsLooping public read-only
-HapticHandle.IsPlaying public read-only
-HapticHandle.Stop() public
-HapticHandle.Strength public read-write
-HapticHandle.Time public read-only
 HapticHandle.ToString() public
 HapticHandle.get_device() script
 HapticHandle.get_effect() script
@@ -126,13 +87,7 @@ HapticHandle.is_looping() script
 HapticHandle.is_playing() script
 HapticHandle.set_strength() script
 HapticHandle.stop() script
-InjectionHandle.Action public read-only
-InjectionHandle.Cancel() public
-InjectionHandle.IsActive public read-only
-InjectionHandle.Release() public
 InjectionHandle.ToString() public
-InjectionHandle.Update() public
-InjectionHandle.User public read-only
 InjectionHandle.cancel() script
 InjectionHandle.cancel_with_reason() script
 InjectionHandle.get_action() script
@@ -143,13 +98,9 @@ InjectionHandle.release() script
 InjectionHandle.update() script
 InputDebugOverlay.FontSize public read-write
 InputDebugOverlay.HistoryLength public read-write
-InputDebugOverlay.Host public read-write
 InputDebugOverlay.OnlyActiveActions public read-write
-InputDebugOverlay.Refresh() public
 InputDebugOverlay.StartVisible public read-write
-InputDebugOverlay.Text public read-write
 InputDebugOverlay.ToggleKey public read-write
-InputDebugOverlay.User public read-write
 InputDebugOverlay.UserNode public read-write
 InputDebugOverlay._ExitTree() public
 InputDebugOverlay._Input() public
@@ -162,32 +113,7 @@ InputDebugOverlay.get_user() script
 InputDebugOverlay.refresh() script
 InputDebugOverlay.set_host() script
 InputDebugOverlay.set_user() script
-InputDeviceInfo.CanVibrate public read-write
-InputDeviceInfo.ConnectedAtMs public read-write
-InputDeviceInfo.ConnectionCount public read-write
-InputDeviceInfo.DeviceType public read-write
-InputDeviceInfo.DisplayName public read-only
-InputDeviceInfo.Family public read-write
-InputDeviceInfo.Features public read-write
-InputDeviceInfo.Guid public read-write
-InputDeviceInfo.HardwareFeatures public read-write
-InputDeviceInfo.HasLight public read-write
-InputDeviceInfo.HasMotionSensors public read-write
-InputDeviceInfo.Id public read-only
-InputDeviceInfo.Index public read-write
-InputDeviceInfo.IsDeviceConnected public read-write
-InputDeviceInfo.IsJoypad public read-only
-InputDeviceInfo.Kind public read-only
-InputDeviceInfo.ModelKey public read-write
-InputDeviceInfo.Name public read-write
-InputDeviceInfo.PreviousIndex public read-write
-InputDeviceInfo.ProductId public read-write
-InputDeviceInfo.Profile public read-write
-InputDeviceInfo.Role public read-write
-InputDeviceInfo.Serial public read-write
-InputDeviceInfo.Style public read-only
 InputDeviceInfo.ToString() public
-InputDeviceInfo.VendorId public read-write
 InputDeviceInfo.can_vibrate() script
 InputDeviceInfo.get_connected_at_ms() script
 InputDeviceInfo.get_connection_count() script
@@ -213,22 +139,7 @@ InputDeviceInfo.has_light() script
 InputDeviceInfo.has_motion_sensors() script
 InputDeviceInfo.is_device_connected() script
 InputDeviceInfo.is_joypad() script
-InputFrame.Capture() public
-InputFrame.Epoch public read-only
-InputFrame.GetPhase() public
-InputFrame.HasBufferedTrigger() public
-InputFrame.IsInputDown() public
-InputFrame.IsTriggered() public
-InputFrame.Loop public read-only
 InputFrame.ToString() public
-InputFrame.TryConsumeBufferedTrigger() public
-InputFrame.User public read-only
-InputFrame.WasCanceled() public
-InputFrame.WasCompleted() public
-InputFrame.WasPressed() public
-InputFrame.WasReleased() public
-InputFrame.WasStarted() public
-InputFrame.WasTriggered() public
 InputFrame.capture() script
 InputFrame.get_bool() script
 InputFrame.get_custom() script
@@ -264,15 +175,7 @@ InputFrame.was_pressed() script
 InputFrame.was_released() script
 InputFrame.was_started() script
 InputFrame.was_triggered() script
-InputFrameSnapshot.Delta public read-only
-InputFrameSnapshot.Epoch public read-only
-InputFrameSnapshot.InputTime public read-only
-InputFrameSnapshot.IsPublication public read-only
-InputFrameSnapshot.Loop public read-only
-InputFrameSnapshot.Tick public read-only
 InputFrameSnapshot.ToString() public
-InputFrameSnapshot.ToText() public
-InputFrameSnapshot.User public read-only
 InputFrameSnapshot.get_actions() script
 InputFrameSnapshot.get_delta() script
 InputFrameSnapshot.get_epoch() script
@@ -284,7 +187,6 @@ InputFrameSnapshot.get_user() script
 InputFrameSnapshot.is_publication() script
 InputFrameSnapshot.to_text() script
 InputJoinAdapter.ConsumeJoinPress public read-write
-InputJoinAdapter.Host public read-write
 InputJoinAdapter.JoinMode public read-write
 InputJoinAdapter.MaxUsers public read-write
 InputJoinAdapter.UserJoined signal
@@ -293,14 +195,7 @@ InputJoinAdapter._ExitTree() public
 InputJoinAdapter.get_host() script
 InputJoinAdapter.get_users() script
 InputJoinAdapter.set_host() script
-InputRebindSession.Cancel() public
-InputRebindSession.Commit() public
 InputRebindSession.Ended signal
-InputRebindSession.HasChanges public read-only
-InputRebindSession.IsOpen public read-only
-InputRebindSession.Undo() public
-InputRebindSession.UndoCount public read-only
-InputRebindSession.User public read-only
 InputRebindSession.cancel() script
 InputRebindSession.commit() script
 InputRebindSession.get_changed_slots() script
@@ -309,21 +204,7 @@ InputRebindSession.get_user() script
 InputRebindSession.has_changes() script
 InputRebindSession.is_open() script
 InputRebindSession.undo() script
-InputRoute.ForDevices() public
-InputRoute.ForWindow() public
-InputRoute.IsManual public read-write
-InputRoute.IsShared public read-write
-InputRoute.Manual() public
-InputRoute.PointerRegion public read-write
-InputRoute.PollsInputMap public read-write
-InputRoute.Replace() public
-InputRoute.Shared() public
 InputRoute.ToString() public
-InputRoute.Window public read-write
-InputRoute.WithDevices() public
-InputRoute.WithInputMap() public
-InputRoute.WithPointerRegion() public
-InputRoute.WithoutDevices() public
 InputRoute.get_devices() script
 InputRoute.get_filter() script
 InputRoute.get_pointer_region() script
@@ -338,12 +219,7 @@ InputRoute.with_filter() script
 InputRoute.with_input_map() script
 InputRoute.with_pointer_region() script
 InputRoute.without_devices() script
-InputRouteConflict.Device public read-only
-InputRouteConflict.Holder public read-only
-InputRouteConflict.Reason public read-only
 InputRouteConflict.ToString() public
-InputRouteConflict.What public read-only
-InputRouteConflict.Window public read-only
 InputRouteConflict.get_device() script
 InputRouteConflict.get_filter() script
 InputRouteConflict.get_holder() script
@@ -351,13 +227,7 @@ InputRouteConflict.get_message() script
 InputRouteConflict.get_reason() script
 InputRouteConflict.get_what() script
 InputRouteConflict.get_window() script
-InputScope.BeginInjection() public
-InputScope.HoldVirtualControl() public
-InputScope.IsActive public read-only
-InputScope.PlayHaptic() public
-InputScope.Release() public
 InputScope.ToString() public
-InputScope.User public read-only
 InputScope.begin_injection() script
 InputScope.get_user() script
 InputScope.hold_virtual_control() script
@@ -374,23 +244,6 @@ InputScope.play_haptic_on() script
 InputScope.push_context() script
 InputScope.push_context_at() script
 InputScope.release() script
-InputTester.AddDevice() public
-InputTester.CaptureEveryTick public read-write
-InputTester.ClearCaptures() public
-InputTester.Close() public
-InputTester.Feed() public
-InputTester.Host public read-only
-InputTester.MoveMouse() public
-InputTester.Press() public
-InputTester.Release() public
-InputTester.RemoveDevice() public
-InputTester.SetAxis() public
-InputTester.SetControl() public
-InputTester.StepSeconds public read-write
-InputTester.Tap() public
-InputTester.Tick() public
-InputTester.TickFor() public
-InputTester.User public read-only
 InputTester.add_device() script
 InputTester.clear_captures() script
 InputTester.close() script
@@ -421,25 +274,16 @@ InputUIAdapter.Cancel public read-write
 InputUIAdapter.Canceled signal
 InputUIAdapter.Context public read-write
 InputUIAdapter.ContextPriority public read-write
-InputUIAdapter.CreateContext() public
 InputUIAdapter.FocusChanged signal
-InputUIAdapter.FocusControl() public
-InputUIAdapter.FocusRoot public read-only
 InputUIAdapter.FocusRootPath public read-write
-InputUIAdapter.Focused public read-only
 InputUIAdapter.GrabGuiFocus public read-write
 InputUIAdapter.Highlight public read-write
-InputUIAdapter.IsListening public read-only
-InputUIAdapter.MoveFocus() public
 InputUIAdapter.Navigate public read-write
-InputUIAdapter.Refresh() public
 InputUIAdapter.RememberFocus public read-write
 InputUIAdapter.Scroll public read-write
 InputUIAdapter.ScrollSpeed public read-write
 InputUIAdapter.Submit public read-write
 InputUIAdapter.Submitted signal
-InputUIAdapter.TargetUser public read-only
-InputUIAdapter.User public read-write
 InputUIAdapter.UserNode public read-write
 InputUIAdapter._EnterTree() public
 InputUIAdapter._ExitTree() public
@@ -460,68 +304,14 @@ InputUser.ActionCompleted signal
 InputUser.ActionOngoing signal
 InputUser.ActionStarted signal
 InputUser.ActionTriggered signal
-InputUser.AddToVirtualControl() public
-InputUser.BeginInjection() public
-InputUser.CancelVirtualControl() public
-InputUser.CaptureTick() public
-InputUser.ClearAllContexts() public
-InputUser.ClearInput() public
-InputUser.Close() public
 InputUser.Closed signal
-InputUser.Configuration public read-only
 InputUser.ContextsChanged signal
-InputUser.ControlSchemes public read-only
-InputUser.CreateScope() public
 InputUser.DeviceLost signal
 InputUser.DeviceRegained signal
 InputUser.DevicesAvailableChanged signal
-InputUser.Diagnostics public read-only
-InputUser.EmitActionSignals public read-write
-InputUser.Feed() public
-InputUser.FindAction() public
-InputUser.FindContext() public
-InputUser.ForceRemoveContext() public
-InputUser.ForceUnbindAll() public
-InputUser.GetPhase() public
-InputUser.Haptics public read-only
-InputUser.HasBufferedTrigger() public
-InputUser.HasDevices public read-only
-InputUser.HoldVirtualControl() public
-InputUser.Host public read-only
-InputUser.Inject() public
-InputUser.IsActionEnabled() public
-InputUser.IsInputDown() public
-InputUser.IsOpen public read-only
-InputUser.IsTriggered() public
-InputUser.Layouts public read-only
-InputUser.LoadConfiguration() public
-InputUser.Name public read-write
-InputUser.Ownership public read-only
-InputUser.Physics public read-only
-InputUser.Process public read-only
-InputUser.Profiles public read-only
-InputUser.Prompts public read-only
-InputUser.Rebinding public read-only
-InputUser.Recording public read-only
-InputUser.RefreshBindings() public
-InputUser.Route public read-only
 InputUser.RouteChanged signal
-InputUser.Sensors public read-only
 InputUser.SequenceEvent signal
-InputUser.SetActionEnabled() public
-InputUser.SetContextPriority() public
-InputUser.SetRoute() public
-InputUser.SetVirtualControl() public
-InputUser.Settings public read-only
 InputUser.ToString() public
-InputUser.TryConsumeBufferedTrigger() public
-InputUser.View public read-only
-InputUser.WasCanceled() public
-InputUser.WasCompleted() public
-InputUser.WasPressed() public
-InputUser.WasReleased() public
-InputUser.WasStarted() public
-InputUser.WasTriggered() public
 InputUser.add_to_virtual_control() script
 InputUser.begin_injection() script
 InputUser.cancel_virtual_control() script
@@ -621,15 +411,7 @@ InputUser.was_pressed() script
 InputUser.was_released() script
 InputUser.was_started() script
 InputUser.was_triggered() script
-InputUserControlSchemes.Active public read-write
-InputUserControlSchemes.AutoSwitch public read-write
 InputUserControlSchemes.ControlSchemeChanged signal
-InputUserControlSchemes.IsBindingActive() public
-InputUserControlSchemes.IsLocked public read-only
-InputUserControlSchemes.Lock() public
-InputUserControlSchemes.RequiredDevicesAvailable() public
-InputUserControlSchemes.Unlock() public
-InputUserControlSchemes.User public read-only
 InputUserControlSchemes.get_active() script
 InputUserControlSchemes.get_auto_switch() script
 InputUserControlSchemes.get_available() script
@@ -641,16 +423,6 @@ InputUserControlSchemes.required_devices_available() script
 InputUserControlSchemes.set_active() script
 InputUserControlSchemes.set_auto_switch() script
 InputUserControlSchemes.unlock() script
-InputUserDiagnostics.DescribeState() public
-InputUserDiagnostics.InputTime public read-only
-InputUserDiagnostics.IsProfiling public read-only
-InputUserDiagnostics.IsTreePaused public read-only
-InputUserDiagnostics.LastDelta public read-only
-InputUserDiagnostics.LastTickSteps public read-only
-InputUserDiagnostics.PlanCompileCount public read-only
-InputUserDiagnostics.ReentrantTicksIgnored public read-only
-InputUserDiagnostics.TickCount public read-only
-InputUserDiagnostics.User public read-only
 InputUserDiagnostics.describe_state() script
 InputUserDiagnostics.get_input_time() script
 InputUserDiagnostics.get_last_delta() script
@@ -665,19 +437,6 @@ InputUserDiagnostics.start_hardware_monitor() script
 InputUserDiagnostics.start_profiling() script
 InputUserDiagnostics.stop_hardware_monitor() script
 InputUserDiagnostics.stop_profiling() script
-InputUserHaptics.Bind() public
-InputUserHaptics.ForceFeedbackStrengthSetting public read-write
-InputUserHaptics.Play() public
-InputUserHaptics.RefreshSeconds public read-write
-InputUserHaptics.Rumble() public
-InputUserHaptics.SetLight() public
-InputUserHaptics.Stop() public
-InputUserHaptics.StopAll() public
-InputUserHaptics.StopEffect() public
-InputUserHaptics.StopRumble() public
-InputUserHaptics.User public read-only
-InputUserHaptics.VibrateHandheld() public
-InputUserHaptics.VibrationStrengthSetting public read-write
 InputUserHaptics.bind() script
 InputUserHaptics.get_force_feedback_strength_setting() script
 InputUserHaptics.get_playing() script
@@ -703,13 +462,7 @@ InputUserHaptics.stop_effect() script
 InputUserHaptics.stop_rumble() script
 InputUserHaptics.stop_rumble_on() script
 InputUserHaptics.vibrate_handheld() script
-InputUserLayouts.Id public read-only
-InputUserLayouts.Layout public read-only
 InputUserLayouts.LayoutChanged signal
-InputUserLayouts.Set() public
-InputUserLayouts.TrySet() public
-InputUserLayouts.UseBase() public
-InputUserLayouts.User public read-only
 InputUserLayouts.get_available() script
 InputUserLayouts.get_bindings() script
 InputUserLayouts.get_id() script
@@ -745,26 +498,11 @@ InputUserNode._UnhandledInput() public
 InputUserNode._ownHost private read-write kept: [Tool] reload
 InputUserNode.get_host() script
 InputUserNode.get_user() script
-InputUserOwnership.Clear() public
-InputUserOwnership.SelectInjection() public
-InputUserOwnership.User public read-only
 InputUserOwnership.clear() script
 InputUserOwnership.get_owner() script
 InputUserOwnership.get_user() script
 InputUserOwnership.select_binding() script
 InputUserOwnership.select_injection() script
-InputUserProfiles.ApplyPreset() public
-InputUserProfiles.DefaultPath public read-only
-InputUserProfiles.Delete() public
-InputUserProfiles.Folder public read-only
-InputUserProfiles.Id public read-only
-InputUserProfiles.IsIdPersistent public read-only
-InputUserProfiles.LastLoadStatus public read-only
-InputUserProfiles.Load() public
-InputUserProfiles.LoadNamed() public
-InputUserProfiles.Save() public
-InputUserProfiles.SaveAs() public
-InputUserProfiles.User public read-only
 InputUserProfiles.apply_preset() script
 InputUserProfiles.delete() script
 InputUserProfiles.get_default_path() script
@@ -781,17 +519,7 @@ InputUserProfiles.load_named() script
 InputUserProfiles.save() script
 InputUserProfiles.save_as() script
 InputUserPrompts.Changed signal
-InputUserPrompts.CurrentDevice public read-only
-InputUserPrompts.IconSet public read-write
 InputUserPrompts.InputDeviceChanged signal
-InputUserPrompts.JoyAxisThreshold public read-write
-InputUserPrompts.JoypadStyle public read-only
-InputUserPrompts.LastDeviceKind public read-only
-InputUserPrompts.LastJoypad public read-only
-InputUserPrompts.MouseMotionThreshold public read-write
-InputUserPrompts.Refresh() public
-InputUserPrompts.User public read-only
-InputUserPrompts.Version public read-only
 InputUserPrompts.bbcode() script
 InputUserPrompts.bbcode_for() script
 InputUserPrompts.get_current_device() script
@@ -815,18 +543,9 @@ InputUserPrompts.set_joypad_style_override() script
 InputUserPrompts.set_mouse_motion_threshold() script
 InputUserPrompts.text() script
 InputUserPrompts.text_for() script
-InputUserRebinding.BeginSession() public
 InputUserRebinding.BindingsChanged signal
-InputUserRebinding.CurrentCapture public read-only
-InputUserRebinding.ForceCancelCapture() public
 InputUserRebinding.RebindCaptureCanceled signal
 InputUserRebinding.RebindCaptured signal
-InputUserRebinding.RegisterContext() public
-InputUserRebinding.Reset() public
-InputUserRebinding.ResetAll() public
-InputUserRebinding.Session public read-only
-InputUserRebinding.UnregisterContext() public
-InputUserRebinding.User public read-only
 InputUserRebinding.begin_capture() script
 InputUserRebinding.begin_session() script
 InputUserRebinding.clear() script
@@ -844,12 +563,7 @@ InputUserRebinding.register_context() script
 InputUserRebinding.reset() script
 InputUserRebinding.reset_all() script
 InputUserRebinding.unregister_context() script
-InputUserRecording.IsRecording public read-only
-InputUserRecording.IsReplaying public read-only
 InputUserRecording.ReplayFinished signal
-InputUserRecording.ReplayPosition public read-only
-InputUserRecording.StopReplay() public
-InputUserRecording.User public read-only
 InputUserRecording.get_replay_position() script
 InputUserRecording.get_user() script
 InputUserRecording.is_recording() script
@@ -858,11 +572,6 @@ InputUserRecording.replay_file() script
 InputUserRecording.start() script
 InputUserRecording.stop() script
 InputUserRecording.stop_replay() script
-InputUserSensors.GetOrientation() public
-InputUserSensors.OrientationGravityRate public read-write
-InputUserSensors.Poll public read-write
-InputUserSensors.ResetOrientation() public
-InputUserSensors.User public read-only
 InputUserSensors.get_orientation() script
 InputUserSensors.get_orientation_gravity_rate() script
 InputUserSensors.get_poll() script
@@ -870,14 +579,6 @@ InputUserSensors.get_user() script
 InputUserSensors.reset_orientation() script
 InputUserSensors.set_orientation_gravity_rate() script
 InputUserSensors.set_poll() script
-InputUserSettings.GetFlag() public
-InputUserSettings.GetValue() public
-InputUserSettings.IsHoldToToggle() public
-InputUserSettings.Remove() public
-InputUserSettings.SetFlag() public
-InputUserSettings.SetHoldToToggle() public
-InputUserSettings.SetValue() public
-InputUserSettings.User public read-only
 InputUserSettings.get_flag() script
 InputUserSettings.get_user() script
 InputUserSettings.get_value() script
@@ -886,13 +587,6 @@ InputUserSettings.remove() script
 InputUserSettings.set_flag() script
 InputUserSettings.set_hold_to_toggle() script
 InputUserSettings.set_value() script
-InputUserView.Camera public read-write
-InputUserView.PointerViewport public read-write
-InputUserView.ResolveBasis() public
-InputUserView.ResolveCamera() public
-InputUserView.ResolveCanvasTransform() public
-InputUserView.ResolveViewportSize() public
-InputUserView.User public read-only
 InputUserView.get_basis_override() script
 InputUserView.get_camera() script
 InputUserView.get_canvas_transform_override() script
@@ -913,17 +607,8 @@ InputUserView.set_fov_override() script
 InputUserView.set_pointer_viewport() script
 InputUserView.set_screen_dpi_override() script
 InputUserView.set_viewport_size_override() script
-RebindCapture.Cancel() public
 RebindCapture.Canceled signal
 RebindCapture.Completed signal
-RebindCapture.Elapsed public read-only
-RebindCapture.Id public read-only
-RebindCapture.IsWaiting public read-only
-RebindCapture.Part public read-only
-RebindCapture.Remaining public read-only
-RebindCapture.Source public read-only
-RebindCapture.Status public read-only
-RebindCapture.TimeoutSeconds public read-only
 RebindCapture.ToString() public
 RebindCapture.cancel() script
 RebindCapture.get_elapsed() script
@@ -958,11 +643,7 @@ RuleScope.value() script
 TouchControl.AcceptMouse public read-write
 TouchControl.ControlName public read-write
 TouchControl.Editing public read-write
-TouchControl.FitToSafeArea() public
-TouchControl.GetSafeArea() public
-TouchControl.HandlePointerEvent() public
 TouchControl.KeepInSafeArea public read-write
-TouchControl.ReleaseAll() public
 TouchControl.TargetUser public read-only
 TouchControl.User public read-write
 TouchControl.UserNode public read-write
@@ -988,12 +669,8 @@ TouchControl.set_user() script
 TouchZone.AcceptMouse public read-write
 TouchZone.ControlName public read-write
 TouchZone.Editing public read-write
-TouchZone.FitToSafeArea() public
-TouchZone.GetSafeArea() public
-TouchZone.HandlePointerEvent() public
 TouchZone.KeepInSafeArea public read-write
 TouchZone.PressedControlName public read-write
-TouchZone.ReleaseAll() public
 TouchZone.Sensitivity public read-write
 TouchZone.ShowOutline public read-write
 TouchZone.TargetUser public read-only
@@ -1025,14 +702,10 @@ TouchZone.set_user() script
 VirtualButton.AcceptMouse public read-write
 VirtualButton.ControlName public read-write
 VirtualButton.Editing public read-write
-VirtualButton.FitToSafeArea() public
-VirtualButton.GetSafeArea() public
-VirtualButton.HandlePointerEvent() public
 VirtualButton.IdleColor public read-write
 VirtualButton.IsPressed public read-only
 VirtualButton.KeepInSafeArea public read-write
 VirtualButton.PressedColor public read-write
-VirtualButton.ReleaseAll() public
 VirtualButton.TargetUser public read-only
 VirtualButton.Text public read-write
 VirtualButton.User public read-write
@@ -1059,14 +732,7 @@ VirtualButton.release_all() script
 VirtualButton.set_editing() script
 VirtualButton.set_safe_area_override() script
 VirtualButton.set_user() script
-VirtualControlHandle.Cancel() public
-VirtualControlHandle.ControlName public read-only
-VirtualControlHandle.IsActive public read-only
-VirtualControlHandle.Release() public
-VirtualControlHandle.SetValue() public
 VirtualControlHandle.ToString() public
-VirtualControlHandle.User public read-only
-VirtualControlHandle.Value public read-only
 VirtualControlHandle.cancel() script
 VirtualControlHandle.cancel_with_reason() script
 VirtualControlHandle.get_control_name() script
@@ -1079,14 +745,10 @@ VirtualJoystick.AcceptMouse public read-write
 VirtualJoystick.BaseColor public read-write
 VirtualJoystick.ControlName public read-write
 VirtualJoystick.Editing public read-write
-VirtualJoystick.FitToSafeArea() public
 VirtualJoystick.Floating public read-write
-VirtualJoystick.GetSafeArea() public
-VirtualJoystick.HandlePointerEvent() public
 VirtualJoystick.KeepInSafeArea public read-write
 VirtualJoystick.KnobColor public read-write
 VirtualJoystick.Radius public read-write
-VirtualJoystick.ReleaseAll() public
 VirtualJoystick.TargetUser public read-only
 VirtualJoystick.User public read-write
 VirtualJoystick.UserNode public read-write

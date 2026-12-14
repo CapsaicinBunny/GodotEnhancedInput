@@ -40,10 +40,12 @@ public sealed partial class InputRoute : RefCounted, IScriptCalls
     private bool _built;   // made by a factory below, not by Godot's parameterless constructor
 
     /// <summary>A route that receives nothing from Godot: only what is fed or injected through the user.</summary>
+    [IgnoreMember]
     public static InputRoute Manual() => new() { IsManual = true, _built = true };
 
     /// <summary>A window's keyboard, mouse, touch, pen and InputEventAction events, as the window receives them.</summary>
     /// <exception cref="ArgumentNullException">No window.</exception>
+    [IgnoreMember]
     public static InputRoute ForWindow(Window window)
     {
         ArgumentNullException.ThrowIfNull(window);
@@ -55,18 +57,22 @@ public sealed partial class InputRoute : RefCounted, IScriptCalls
     /// one: they come with a window (<see cref="ForWindow"/>).
     /// </summary>
     /// <exception cref="ArgumentException">A null device, or one that is not a joypad or a backend device.</exception>
+    [IgnoreMember]
     [ScriptBind("device_route", Via = "ScriptDeviceRoute", On = typeof(EnhancedInput))]
     public static InputRoute ForDevices(params InputDeviceInfo[] devices)
         => new() { _devices = Checked(devices), _built = true };
 
     /// <summary>The devices a filter selects, re-evaluated as devices come and go and claims change.</summary>
+    [IgnoreMember]
     [ScriptIgnore("device_route takes a filter name as well as an array of devices")]
     public static InputRoute ForDevices(DeviceFilter filter) => new() { Filter = filter, _built = true };
 
     /// <summary>Whether the route takes nothing from Godot.</summary>
+    [IgnoreMember]
     public bool IsManual { get; private init; }
 
     /// <summary>The window whose events the route claims, or null.</summary>
+    [IgnoreMember]
     public Window Window { get; private init; }
 
     private System.Collections.ObjectModel.ReadOnlyCollection<InputDeviceInfo> _devicesView;
@@ -82,12 +88,15 @@ public sealed partial class InputRoute : RefCounted, IScriptCalls
     internal bool FilterYields { get; private init; }
 
     /// <summary>Whether the route's claims may overlap other shared claims (sharing is mutual, §2.2 rule 2).</summary>
+    [IgnoreMember]
     public bool IsShared { get; private init; }
 
     /// <summary>The region its window's pointer events must start in to reach the user, or null (the whole window).</summary>
+    [IgnoreMember]
     public Control PointerRegion { get; private init; }
 
     /// <summary>Whether the user polls Godot's InputMap (<see cref="WithInputMap"/>).</summary>
+    [IgnoreMember]
     [ScriptBind("polls_input_map")]
     public bool PollsInputMap { get; private init; }
 
@@ -99,6 +108,7 @@ public sealed partial class InputRoute : RefCounted, IScriptCalls
     /// </summary>
     /// <exception cref="ArgumentNullException">No region.</exception>
     /// <exception cref="ArgumentException">The route claims no window.</exception>
+    [IgnoreMember]
     public InputRoute WithPointerRegion(Control region)
     {
         ArgumentNullException.ThrowIfNull(region);
@@ -112,6 +122,7 @@ public sealed partial class InputRoute : RefCounted, IScriptCalls
     /// route at a time.
     /// </summary>
     /// <exception cref="ArgumentException">A manual route, which receives nothing from Godot.</exception>
+    [IgnoreMember]
     public InputRoute WithInputMap()
     {
         if (IsManual) throw new ArgumentException("A manual route receives nothing from Godot, InputMap included.");
@@ -120,6 +131,7 @@ public sealed partial class InputRoute : RefCounted, IScriptCalls
 
     /// <summary>This route plus more devices, claimed explicitly.</summary>
     /// <exception cref="ArgumentException">A manual route, or a device that cannot be claimed (see <see cref="ForDevices(InputDeviceInfo[])"/>).</exception>
+    [IgnoreMember]
     [ScriptBind("with_devices", Via = nameof(ScriptWithDevices))]
     public InputRoute WithDevices(params InputDeviceInfo[] devices)
     {
@@ -136,6 +148,7 @@ public sealed partial class InputRoute : RefCounted, IScriptCalls
     /// single-player route. Its claims conflict like the window's and the filter's would apart.
     /// </summary>
     /// <exception cref="ArgumentException">A manual route.</exception>
+    [IgnoreMember]
     [ScriptBind("with_filter", Via = nameof(ScriptWithFilter))]
     public InputRoute WithDevices(DeviceFilter filter)
     {
@@ -162,6 +175,7 @@ public sealed partial class InputRoute : RefCounted, IScriptCalls
     };
 
     /// <summary>This route without these devices (a device it does not claim is ignored).</summary>
+    [IgnoreMember]
     [ScriptBind("without_devices", Via = nameof(ScriptWithoutDevices))]
     public InputRoute WithoutDevices(params InputDeviceInfo[] devices)
     {
@@ -172,6 +186,7 @@ public sealed partial class InputRoute : RefCounted, IScriptCalls
 
     /// <summary>This route with one device in place of another (the new one at the old one's place).</summary>
     /// <exception cref="ArgumentException">The route does not claim <paramref name="from"/>, or <paramref name="to"/> cannot be claimed.</exception>
+    [IgnoreMember]
     public InputRoute Replace(InputDeviceInfo from, InputDeviceInfo to)
     {
         int at = Array.IndexOf(_devices, from);
@@ -184,6 +199,7 @@ public sealed partial class InputRoute : RefCounted, IScriptCalls
     }
 
     /// <summary>This route, with claims that may overlap other shared claims.</summary>
+    [IgnoreMember]
     public InputRoute Shared() => new()
     {
         IsManual = IsManual, Window = Window, _devices = _devices, Filter = Filter, FilterYields = FilterYields, IsShared = true, _built = _built,

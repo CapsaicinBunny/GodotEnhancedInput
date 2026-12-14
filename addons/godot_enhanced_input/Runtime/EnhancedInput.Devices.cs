@@ -83,6 +83,7 @@ public partial class EnhancedInput
     }
 
     /// <summary>The device with an id, or null.</summary>
+    [IgnoreMember]
     public InputDeviceInfo GetDevice(string id)
     {
         EnsureBuiltinDevices();
@@ -92,6 +93,7 @@ public partial class EnhancedInput
     }
 
     /// <summary>The joypad device currently at a Godot device index, or null.</summary>
+    [IgnoreMember]
     public InputDeviceInfo GetJoypadDevice(int index)
     {
         EnsureBuiltinDevices();

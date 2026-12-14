@@ -33,6 +33,7 @@ public partial class InputJoinAdapter : Node
     [Signal] public delegate void UserJoinedEventHandler(InputUser user, InputDeviceInfo device);
 
     /// <summary>The host to listen to (null: <see cref="EnhancedInput.Instance"/>, as the node enters the tree).</summary>
+    [IgnoreMember]
     [ScriptBind("get_host", Via = nameof(ScriptGetHost))]
     public EnhancedInput Host { get; set; }
 
