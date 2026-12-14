@@ -384,6 +384,140 @@ public sealed class BackendContractTests
         else events.Should().Contain("Completed", "the device was released: a real release");
     }
 
+    // ------------------------------------------------------------------
+    //  Refused posts, case by case (Step 6 follow-ups, owner decision 6). The built-in backends (XR, eye tracker, MIDI)
+    //  never post: they write on the main thread in Poll or HandleEvent, so no post of theirs can be refused.
+    // ------------------------------------------------------------------
+
+    // What one test sees of the pedal action: its starts and how it ended.
+    private static List<string> Lifecycle(Setup s)
+    {
+        var events = new List<string>();
+        s.User.On(s.Press, ActionEvents.Started | ActionEvents.Completed | ActionEvents.Canceled, e => events.Add(e.EndReason is { } reason ? $"{e.Event} {reason}" : e.Event.ToString()));
+        return events;
+    }
+
+    /// <summary>A backend that writes its whole cached state at every poll needs nothing more: a refused post heals at the next poll.</summary>
+    [Fact]
+    public void ARefusedPost_ToABackendThatWritesItsCachedStateEveryPoll_HealsAtTheNextPoll()
+    {
+        using var s = new Setup();
+        s.Backend.Limit = 1;
+        var events = Lifecycle(s);
+        float cached = 0f;
+        s.Backend.OnPoll = b => b.Write(cached);
+        s.Host.Tick(Rig.Dt);
+        cached = 1f;
+        s.Backend.TryLater(() => s.Backend.Write(1f)).Should().BeTrue();
+        cached = 0f;
+        s.Backend.TryLater(() => s.Backend.Write(0f)).Should().BeFalse("the release is refused");
+        s.Host.Tick(Rig.Dt);
+        s.Host.Tick(Rig.Dt);
+        s.Value.Should().Be(0f);
+        events.Should().Equal("Started", "Completed Released");
+    }
+
+    /// <summary>
+    /// A backend that posts only changes recovers as the contract says, however many posts were refused in a row and
+    /// across ticks, and when more are refused after a recovery (the queue full again before the next poll).
+    /// </summary>
+    [Fact]
+    public void ManyRefusedPosts_AndRefusalsAfterARecovery_AreEachRecoveredByTheNextPoll_WithNothingInvented()
+    {
+        using var s = new Setup();
+        s.Backend.Limit = 1;
+        var events = Lifecycle(s);
+        float hardware = 0f;
+        long refusalsSeen = 0;
+        int recoveries = 0;
+        s.Backend.OnPoll = b =>
+        {
+            if (b.Refused == refusalsSeen) return;
+            refusalsSeen = b.Refused;
+            recoveries++;
+            b.Write(hardware);
+        };
+        s.Host.Tick(Rig.Dt);
+
+        void Change(float value)
+        {
+            hardware = value;
+            s.Backend.TryLater(() => s.Backend.Write(value));
+        }
+
+        // Pressed, then five changes refused within one tick, ending released.
+        Change(1f);
+        for (int i = 0; i < 5; i++) Change(i % 2 == 0 ? 0f : 1f);
+        s.Backend.Refused.Should().Be(5);
+        s.Host.Tick(Rig.Dt);
+        s.Value.Should().Be(0f, "the device ended released");
+        // Refused again before the next poll: pressed (accepted), released and pressed refused: held at the end.
+        Change(1f);
+        Change(0f);
+        Change(1f);
+        s.Host.Tick(Rig.Dt);
+        s.Host.Tick(Rig.Dt);
+        s.Value.Should().Be(1f, "the device ended held");
+        recoveries.Should().Be(2);
+        events.Should().Equal(new[] { "Started", "Completed Released", "Started" }, "what the actions saw is real transitions only");
+    }
+
+    /// <summary>
+    /// A refused release, then the backend removed before it could recover: the removal ends the device's input as
+    /// cut off (never as a release the runtime made up), and what was posted is dropped. Added again, it is a new
+    /// attachment: refusals count from zero, and the device starts at rest.
+    /// </summary>
+    [Fact]
+    public void ARefusedRelease_ThenARemoval_EndsTheInputAsCutOff_AndAReattachStartsClean()
+    {
+        using var s = new Setup();
+        s.Backend.Limit = 1;
+        var events = Lifecycle(s);
+        s.Host.Tick(Rig.Dt);
+        s.Backend.TryLater(() => s.Backend.Write(1f)).Should().BeTrue();
+        s.Host.Tick(Rig.Dt);
+        s.Value.Should().Be(1f);
+        s.Backend.TryLater(() => s.Backend.Write(1f)).Should().BeTrue();
+        s.Backend.TryLater(() => s.Backend.Write(0f)).Should().BeFalse("the release is refused");
+        s.Backend.Refused.Should().Be(1);
+
+        s.Host.RemoveBackend(s.Backend);
+        s.Host.Tick(Rig.Dt);
+        s.Value.Should().Be(0f);
+        events.Should().Equal("Started", "Canceled DeviceDisconnected");
+        s.Backend.Waiting.Should().Be(0, "what was posted for the old attachment is dropped");
+
+        s.Host.AddBackend(s.Backend);
+        s.Backend.Refused.Should().Be(0, "a new attachment counts its own refusals");
+        s.Host.Tick(Rig.Dt);
+        s.Value.Should().Be(0f, "the device starts at rest");
+        events.Should().HaveCount(2, "nothing held over from the old attachment");
+    }
+
+    /// <summary>
+    /// A reading thread that kept the old attachment posts after the backend was removed and added again: refused, not
+    /// counted against the new attachment, and nothing it posted reaches the device.
+    /// </summary>
+    [Fact]
+    public void PostsThroughAStaleAttachment_AreRefused_NotCounted_AndChangeNothing()
+    {
+        using var s = new Setup();
+        var events = Lifecycle(s);
+        s.Host.Tick(Rig.Dt);
+        var stale = s.Backend.Current;
+        s.Host.RemoveBackend(s.Backend);
+        s.Host.AddBackend(s.Backend);
+        s.Host.Tick(Rig.Dt);
+        stale.IsActive.Should().BeFalse();
+        stale.Post(() => s.Backend.Write(1f)).Should().BeFalse();
+        stale.PostLatest("press", () => s.Backend.Write(1f)).Should().BeFalse();
+        s.Backend.Refused.Should().Be(0, "a stale post is not a refusal of the current attachment");
+        s.Backend.Waiting.Should().Be(0);
+        s.Host.Tick(Rig.Dt);
+        s.Value.Should().Be(0f);
+        events.Should().BeEmpty();
+    }
+
     [Fact]
     public void InvalidSamples_KeepTheLastValidValue_UntilTheBackendReportsTheFailure()
     {

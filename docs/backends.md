@@ -84,6 +84,18 @@ now. Writing a value a control already has changes nothing, so this invents no i
 meanwhile ends with a real release, and one held all along stays held, without a second press or a cut-off. A backend
 that ignores refusals can leave a control held until the device next changes it.
 
+What that asks of a backend, case by case (each is tested in `BackendContractTests`):
+
+| Backend | What it does after a refusal |
+|---|---|
+| Writes its whole cached state in every `Poll` | Nothing more: the next poll writes the current state anyway. |
+| Posts only changes from its thread | In `Poll`, read `RefusedPosts` first; if it grew since the last poll, write the latest reading of every control. Many refusals in a row, or new ones after a recovery, need nothing more: each poll that sees the count grow writes the current state once. Reading the count before writing means a refusal that happens during the write is seen at the next poll. |
+| Is removed with a refusal not yet recovered | Nothing: the removal ends its devices' input as cut off (`DeviceDisconnected`), never as a release, and drops what was posted. Added again, it is a new attachment whose refusals count from zero, and its devices start at rest. |
+| Has a thread still holding an old `BackendAttachment` | Nothing: posts through it are refused, are not counted against the new attachment and never reach a device. |
+
+The built-in backends (XR, eye tracker, MIDI) write on the main thread in `Poll` or `HandleEvent` and never post, so a
+refused post cannot happen to them.
+
 A backend that only reads in `Poll` needs no `Post`.
 
 ## Time
