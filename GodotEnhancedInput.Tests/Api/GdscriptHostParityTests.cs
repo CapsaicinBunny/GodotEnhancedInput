@@ -50,6 +50,16 @@ public sealed class GdscriptHostParityTests
                 "connected": device.is_device_connected(),
             }
 
+        func find_actions(host, user) -> Dictionary:
+            return {
+                "host_shared": host.find_action("jump"),
+                "user_shared": user.find_action("jump"),
+                "host_id_over_name": host.find_action("fire"),
+                "user_id_over_name": user.find_action("fire"),
+                "host_former": host.find_action("old_fire"),
+                "user_former": user.find_action("old_fire"),
+            }
+
         func invoke(target, method: String, args: Array):
             return target.callv(method, args)
 
@@ -119,6 +129,44 @@ public sealed class GdscriptHostParityTests
             // A closed user's id finds nothing, as C#'s GetUser.
             Assert.Null(Invoke(script, host, "get_user", closedId).AsGodotObject());
             Assert.Null(host.GetUser(closed.Id));
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void FindAction_OnTheHost_FollowsTheUsersLookupRules()
+    {
+        var first = Make.Action("jump");
+        first.Id = "first_jump";
+        var second = Make.Action("jump");
+        second.Id = "second_jump";
+        var named = Make.Action("fire");
+        named.Id = "named_fire";
+        var byId = Make.Action("shoot");
+        byId.Id = "fire";
+        byId.FormerIds = new[] { "old_fire" };
+        var config = new EnhancedInputConfig();
+        foreach (var action in new[] { first, second, named, byId }) config.Actions.Add(action);
+        var host = NewHost();
+        host.Configuration = config;
+        try
+        {
+            var user = host.CreateUser(InputRoute.Manual());
+            Assert.Same(config, user.Configuration);
+            Assert.Throws<ArgumentException>(() => user.FindAction("jump"));
+            Assert.Null(host.FindAction("jump"));   // documented: null for a name several share
+            Assert.Same(byId, user.FindAction("fire"));
+            Assert.Same(byId, host.FindAction("fire"));   // an id before a name, as the user looks
+            Assert.Same(first, host.FindAction("first_jump"));
+
+            using var script = Script();
+            using var found = script.Call("find_actions", host, user).AsGodotDictionary();
+            Assert.Null(found["host_shared"].AsGodotObject());
+            Assert.Null(found["user_shared"].AsGodotObject());
+            Assert.Same(byId, found["host_id_over_name"].AsGodotObject());
+            Assert.Same(byId, found["user_id_over_name"].AsGodotObject());
+            Assert.Same(byId, found["host_former"].AsGodotObject());
+            Assert.Same(byId, found["user_former"].AsGodotObject());
         }
         finally { host.Free(); }
     }

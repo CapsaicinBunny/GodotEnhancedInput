@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 
@@ -65,7 +66,23 @@ public partial class EnhancedInput : Node
     [Export] public EnhancedInputConfig Configuration { get; set; }
 
     /// <summary>An action of <see cref="Configuration"/> by id, else by name (null: none, or a name several share).</summary>
-    public EnhancedInputAction FindAction(string idOrName) => string.IsNullOrEmpty(idOrName) ? null : Configuration?.FindAction(idOrName);
+    public EnhancedInputAction FindAction(string idOrName) => FindAction(idOrName, out _);
+
+    // The user's lookup rules (InputUser.Lookup) over the configuration's actions and the ones its contexts bind: an
+    // exact id, then a former id, then a name; a name two actions share finds none (ambiguous).
+    internal EnhancedInputAction FindAction(string idOrName, out bool ambiguous)
+    {
+        ambiguous = false;
+        if (string.IsNullOrEmpty(idOrName) || Configuration is not { } config) return null;
+        var candidates = new List<EnhancedInputAction>();
+        foreach (var action in config.Actions) candidates.Add(action);
+        foreach (var context in config.Contexts)
+            if (context != null)
+                foreach (var binding in context.Bindings)
+                    if (binding?.Action != null) candidates.Add(binding.Action);
+        try { return InputUser.Lookup(candidates, idOrName, a => a.Id, a => a.FormerIds, a => a.Name, "action"); }
+        catch (ArgumentException) { ambiguous = true; return null; }
+    }
 
     /// <summary>
     /// Release keys and buttons that Godot's <c>Input</c> no longer reports as held — when game code
