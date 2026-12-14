@@ -33,7 +33,7 @@ public enum BindingTraceStatus
     IgnoredUntilReleased,
     /// <summary>The tree is paused and the action does not run while paused.</summary>
     Paused,
-    /// <summary>The action is disabled (by the active mode, or explicitly).</summary>
+    /// <summary>The action is disabled (by the active control scheme, or explicitly).</summary>
     Disabled,
 }
 

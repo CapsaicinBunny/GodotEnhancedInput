@@ -17,7 +17,7 @@ public sealed partial class InputUser
 
     /// <summary>
     /// Loads a configuration: its contexts become known for lookups and rebinding, its control schemes the user's
-    /// modes, and, unless <paramref name="activateStartupContexts"/> is off, its startup contexts are held by the
+    /// control schemes, and, unless <paramref name="activateStartupContexts"/> is off, its startup contexts are held by the
     /// configuration. Loading another configuration releases those holds and only those; contexts the game pushed
     /// stay as long as the new configuration still contains them (a context it does not contain is removed).
     /// </summary>

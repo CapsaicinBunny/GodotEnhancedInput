@@ -113,7 +113,7 @@ public partial class RuleScope : RefCounted
     /// <summary>The family of the controller in use ("PlayStation", "Xbox"…; "Unknown" when none is known).</summary>
     public string family() => (Player?.CurrentDevice?.Family ?? ControllerFamily.Unknown).ToString();
 
-    /// <summary>The active control scheme's (input mode's) id ("" without one).</summary>
+    /// <summary>The active control scheme's id ("" without one).</summary>
     public string scheme() => Player?.ActiveMode?.Id ?? string.Empty;
 
     /// <summary>Whether a mapping context is active, by id or name.</summary>
