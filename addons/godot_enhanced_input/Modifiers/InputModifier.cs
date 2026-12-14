@@ -222,6 +222,7 @@ public abstract partial class InputModifier : Resource
     /// kind, whether it names at least one field the kind has. The runtime skips a modifier on a kind it does not
     /// support, and <see cref="BindingValidator"/> reports it.
     /// </summary>
+    [IgnoreMember]
     public bool SupportsValueKind(ActionValueKind kind)
         => ValueFields.IsStructured(kind) ? (ValueFields.ResolveSet(kind, SupportedFieldsFor(kind)) & ValueFields.Of(kind)) != ValueField.None
             : (SupportedFieldsFor(kind) & ValueField.Primary) != ValueField.None;
@@ -231,6 +232,7 @@ public abstract partial class InputModifier : Resource
     /// A numeric kind has only the whole value: <see cref="ValueField.Primary"/> or <see cref="ValueField.None"/>, as
     /// <see cref="SupportsValueKind"/> says.
     /// </summary>
+    [IgnoreMember]
     public bool Supports(ActionValueKind kind, ValueField field)
     {
         if (!ValueFields.IsStructured(kind))

@@ -62,6 +62,7 @@ public partial class ActionStatusCondition : InputCondition
     [Export] public string Joint { get; set; } = string.Empty;
 
     /// <summary>A condition asking about an action's reading.</summary>
+    [IgnoreMember]
     public static ActionStatusCondition Of(EnhancedInputAction action, ActionStatus status, string joint = "")
         => new() { Action = action, Status = status, Joint = joint ?? string.Empty };
 

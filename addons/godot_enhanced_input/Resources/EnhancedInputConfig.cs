@@ -83,6 +83,7 @@ public partial class EnhancedInputConfig : EnhancedInputResource
     [Export] public Array<InputBindingLayout> Layouts { get; set; } = new();
 
     /// <summary>A layout by id or display name, or null.</summary>
+    [IgnoreMember]
     public InputBindingLayout FindLayout(string idOrName)
     {
         foreach (var layout in Layouts) if (layout != null && layout.Id == idOrName) return layout;
@@ -97,6 +98,7 @@ public partial class EnhancedInputConfig : EnhancedInputResource
     [Export(PropertyHint.MultilineText)] public string Description { get; set; } = string.Empty;
 
     /// <summary>An action by id, name or former id, or null.</summary>
+    [IgnoreMember]
     public EnhancedInputAction FindAction(string idOrName)
     {
         foreach (var action in Actions) if (action != null && action.Matches(idOrName)) return action;
@@ -108,6 +110,7 @@ public partial class EnhancedInputConfig : EnhancedInputResource
     }
 
     /// <summary>A context by id, name or former id, or null.</summary>
+    [IgnoreMember]
     public EnhancedInputMappingContext FindContext(string idOrName)
     {
         foreach (var context in Contexts) if (context != null && context.Matches(idOrName)) return context;
@@ -116,6 +119,7 @@ public partial class EnhancedInputConfig : EnhancedInputResource
     }
 
     /// <summary>A control scheme by id or name, or null.</summary>
+    [IgnoreMember]
     public InputControlScheme FindControlScheme(string idOrName)
     {
         if (string.IsNullOrEmpty(idOrName)) return null;   // as for actions and contexts: a blank name names nothing
@@ -124,6 +128,7 @@ public partial class EnhancedInputConfig : EnhancedInputResource
     }
 
     /// <summary>A haptic effect by resource name or file name, or null.</summary>
+    [IgnoreMember]
     public HapticEffect FindHapticEffect(string name)
     {
         if (string.IsNullOrEmpty(name)) return null;
@@ -136,6 +141,7 @@ public partial class EnhancedInputConfig : EnhancedInputResource
     }
 
     /// <summary>A touch layout by resource name or file name, or null.</summary>
+    [IgnoreMember]
     public TouchLayout FindTouchLayout(string name)
     {
         if (string.IsNullOrEmpty(name)) return null;

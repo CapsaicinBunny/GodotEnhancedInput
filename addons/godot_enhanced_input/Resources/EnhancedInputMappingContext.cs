@@ -44,6 +44,7 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     [Export] public int DefaultPriority { get; set; }
 
     /// <summary>Whether a text is this context's id, name or a former id.</summary>
+    [IgnoreMember]
     public bool Matches(string idOrName) => MatchesIdentity(idOrName, Id, Name, FormerIds);
 
     internal MappingBindingList BindingList = new();
@@ -77,6 +78,7 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     internal int Version { get; private set; }
 
     /// <summary>Tells users using this context that its bindings changed in place.</summary>
+    [IgnoreMember]
     public void NotifyBindingsChanged() => Version++;
 
     /// <summary>
@@ -97,9 +99,11 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     [Export] public string[] IntentionalIssues { get; set; } = System.Array.Empty<string>();
 
     /// <summary>Creates an empty context in code.</summary>
+    [IgnoreMember]
     public static EnhancedInputMappingContext Create(string name) => new() { Name = name };
 
     /// <summary>Adds a binding built from the arguments and returns it.</summary>
+    [IgnoreMember]
     public ActionBinding Add(EnhancedInputAction action, InputSource source, params Resource[] modifiersAndTriggers)
     {
         var binding = ActionBinding.Create(action, source, modifiersAndTriggers);

@@ -156,6 +156,7 @@ internal partial class InputPlayer
     /// Profile setting that scales all of this player's vibration (0 turns it off, also for effects that
     /// are already playing), for accessibility and comfort settings. Default "vibration_strength".
     /// </summary>
+    [IgnoreMember]
     public string VibrationStrengthSetting { get; set; } = "vibration_strength";
 
     /// <summary>
@@ -163,6 +164,7 @@ internal partial class InputPlayer
     /// motors stop on their own if the game stalls). Finite values are limited to 0.01–1 second.
     /// Invalid or non-positive values use the default 0.2 seconds.
     /// </summary>
+    [IgnoreMember]
     public float HapticRefreshSeconds { get; set; } = 0.2f;
 
     [IgnoreMember]
@@ -224,6 +226,7 @@ internal partial class InputPlayer
     /// Starts a vibration effect on this player's joypads (or one of them) and backend devices. Motors
     /// are commanded at once, not on the next tick. Returns a handle to stop or adjust it.
     /// </summary>
+    [IgnoreMember]
     public HapticHandle PlayHaptic(HapticEffect effect, float strength = 1f, int device = SourceKey.AnyDevice, bool loop = false)
     {
         if (effect == null) return null;
@@ -237,6 +240,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Plays an effect on one backend device this player owns (e.g. one XR hand).</summary>
+    [IgnoreMember]
     public HapticHandle PlayHapticOn(string deviceId, HapticEffect effect, float strength = 1f, bool loop = false)
     {
         if (effect == null || string.IsNullOrEmpty(deviceId) || !OwnedCustomDevices.Contains(deviceId)) return null;
@@ -248,6 +252,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Plays an effect every time an action raises one of the given events (e.g. a click on each press).</summary>
+    [IgnoreMember]
     public ActionSubscription BindHaptic(EnhancedInputAction action, ActionEvents events, HapticEffect effect, float strength = 1f)
     {
         effect?.ThrowIfDurationsNotFinite(nameof(effect));
@@ -270,6 +275,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Stops one effect.</summary>
+    [IgnoreMember]
     public void StopHaptic(HapticHandle handle)
     {
         if (handle == null || !_haptics.Remove(handle)) return;
@@ -278,6 +284,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Stops every playing instance of an effect.</summary>
+    [IgnoreMember]
     public void StopHaptic(HapticEffect effect)
     {
         bool any = false;
@@ -291,6 +298,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Stops every effect of this player.</summary>
+    [IgnoreMember]
     public void StopAllHaptics()
     {
         EndAllHaptics();
@@ -302,6 +310,7 @@ internal partial class InputPlayer
     /// yourself only for players you tick by hand without <see cref="Tick"/>). Does nothing while no
     /// effect plays and no motor is running.
     /// </summary>
+    [IgnoreMember]
     public void UpdateHaptics(double delta)
     {
         if (_releasingHaptics || _updatingHaptics) return;
@@ -623,6 +632,7 @@ internal partial class InputPlayer
     /// <see cref="EnhancedInput.StopHapticsWhenInactive"/>). Resistance and forces are not restored on
     /// return; set them again.
     /// </summary>
+    [IgnoreMember]
     public void ReleaseAllHapticOutputs()
     {
         if (_releasingHaptics) return;
@@ -727,6 +737,7 @@ internal partial class InputPlayer
     /// (0: until stopped; NaN and ±∞ throw <see cref="ArgumentOutOfRangeException"/>), scaled by the player's vibration
     /// strength setting. Mixes with playing effects.
     /// </summary>
+    [IgnoreMember]
     public HapticHandle Rumble(float weak, float strong, float seconds, int device = SourceKey.AnyDevice)
         => PlayHaptic(HapticEffect.Constant(HapticHandle.ClampStrength(weak), HapticHandle.ClampStrength(strong), HapticEffect.RumbleSeconds(seconds, nameof(seconds))), 1f, device);
 
@@ -734,6 +745,7 @@ internal partial class InputPlayer
     /// Stops vibration on one joypad, or everywhere. For one joypad: effects aimed at it stop, and effects
     /// playing on all of the player's devices leave it out from now on (they go on elsewhere).
     /// </summary>
+    [IgnoreMember]
     public void StopRumble(int device = SourceKey.AnyDevice)
     {
         for (int i = _haptics.Count - 1; i >= 0; i--)
@@ -752,6 +764,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Stops vibration on one backend device (e.g. one XR hand); other devices keep their effects.</summary>
+    [IgnoreMember]
     public void StopRumbleOn(string deviceId)
     {
         if (string.IsNullOrEmpty(deviceId)) return;
@@ -769,6 +782,7 @@ internal partial class InputPlayer
     /// use that report a light (unknown pads are tried).
     /// </summary>
     /// <returns>How many pads the command went to.</returns>
+    [IgnoreMember]
     public int SetJoypadLight(Color color, int device = SourceKey.AnyDevice)
     {
         if (HapticsOutput is not { } output) return 0;
@@ -824,6 +838,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Vibrates the handheld device itself (phones), if this player uses the touchscreen. True when the command went out.</summary>
+    [IgnoreMember]
     public bool VibrateHandheld(int milliseconds = 200, float amplitude = -1f)
     {
         if (!AcceptTouch || HapticsOutput is not { } output) return false;

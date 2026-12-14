@@ -109,9 +109,11 @@ public partial class ActionEventEffect : Resource, IEventEffect
     StringName IEventEffect.EventName => Name;
 
     /// <summary>An event.</summary>
+    [IgnoreMember]
     public static ActionEventEffect Named(string name, ActionEventMoment when = ActionEventMoment.Raised) => new() { Name = new StringName(name), When = when };
 
     /// <summary>The event in a few words ("move_left · when a macro fails · event").</summary>
+    [IgnoreMember]
     public string Describe()
     {
         string when = When switch

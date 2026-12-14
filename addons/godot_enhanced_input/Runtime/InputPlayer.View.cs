@@ -6,6 +6,7 @@ namespace GodotEnhancedInput;
 internal partial class InputPlayer
 {
     /// <summary>The camera used for view-dependent modifiers, if any.</summary>
+    [IgnoreMember]
     public Camera3D GetViewCamera()
     {
         if (ViewCamera != null && IsInstanceValid(ViewCamera)) return ViewCamera;
@@ -13,6 +14,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>The view basis (override, camera, or identity).</summary>
+    [IgnoreMember]
     public Basis GetViewBasis()
     {
         if (ViewBasisOverride.HasValue) return ViewBasisOverride.Value;
@@ -39,10 +41,12 @@ internal partial class InputPlayer
     }
 
     /// <summary>The pointer viewport's visible size in pixels (zero when unknown).</summary>
+    [IgnoreMember]
     public Vector2 GetViewportSize()
         => ViewportSizeOverride ?? GetPointerViewport()?.GetVisibleRect().Size ?? Vector2.Zero;
 
     /// <summary>The pointer viewport's canvas transform (camera and canvas offset), or identity.</summary>
+    [IgnoreMember]
     public Transform2D GetCanvasTransform()
         => CanvasTransformOverride ?? GetPointerViewport()?.CanvasTransform ?? Transform2D.Identity;
 }

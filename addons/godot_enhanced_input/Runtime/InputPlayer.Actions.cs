@@ -14,6 +14,7 @@ internal partial class InputPlayer
     /// contacts…) cannot be made from numbers — inject a whole <see cref="ActionValue"/> (plain numbers are
     /// ignored, with a warning).
     /// </summary>
+    [IgnoreMember]
     public void InjectInput(EnhancedInputAction action, Vector4 value)
     {
         if (action == null) return;
@@ -25,6 +26,7 @@ internal partial class InputPlayer
     /// contact, a pen sample, an option) with every field, its flags, phase and sample, as from one more binding.
     /// Injected while a tick runs (from an event callback, a trigger, a fire-action event), it is for the tick after.
     /// </summary>
+    [IgnoreMember]
     public void InjectInput(EnhancedInputAction action, ActionValue value)
     {
         if (action == null || LiveInputBlocked || Refused(value, "Inject")) return;
@@ -34,30 +36,38 @@ internal partial class InputPlayer
     }
 
     /// <inheritdoc cref="InjectInput(EnhancedInputAction, Vector4)"/>
+    [IgnoreMember]
     public void InjectInput(EnhancedInputAction action, Vector3 value) => InjectInput(action, Lanes.Of(value));
 
     /// <inheritdoc cref="InjectInput(EnhancedInputAction, Vector4)"/>
+    [IgnoreMember]
     public void InjectInput(EnhancedInputAction action, Quaternion value) => InjectInput(action, Lanes.Of(value));
 
     /// <inheritdoc cref="InjectInput(EnhancedInputAction, Vector4)"/>
+    [IgnoreMember]
     public void InjectInput(EnhancedInputAction action, Vector2 value) => InjectInput(action, Lanes.Of(value));
 
     /// <inheritdoc cref="InjectInput(EnhancedInputAction, Vector4)"/>
+    [IgnoreMember]
     public void InjectInput(EnhancedInputAction action, float value) => InjectInput(action, Lanes.Of(value));
 
     /// <inheritdoc cref="InjectInput(EnhancedInputAction, Vector4)"/>
+    [IgnoreMember]
     public void InjectInput(EnhancedInputAction action, bool value) => InjectInput(action, value ? 1f : 0f);
 
     /// <summary>Feeds a value to an action on every tick until <see cref="StopInjecting"/>.</summary>
+    [IgnoreMember]
     public void StartInjecting(EnhancedInputAction action, Vector3 value) => StartInjecting(action, Lanes.Of(value));
 
     /// <summary>Feeds a rotation to an action on every tick until <see cref="StopInjecting"/>.</summary>
+    [IgnoreMember]
     public void StartInjecting(EnhancedInputAction action, Quaternion value) => StartInjecting(action, Lanes.Of(value));
 
     /// <summary>
     /// Feeds a value to an action on every tick until <see cref="StopInjecting"/> (numbers as in
     /// <see cref="InjectInput(EnhancedInputAction, Vector4)"/>).
     /// </summary>
+    [IgnoreMember]
     public void StartInjecting(EnhancedInputAction action, Vector4 value)
     {
         if (action == null) return;
@@ -65,6 +75,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Feeds a whole value (see <see cref="InjectInput(EnhancedInputAction, ActionValue)"/>) on every tick until <see cref="StopInjecting"/>.</summary>
+    [IgnoreMember]
     public void StartInjecting(EnhancedInputAction action, ActionValue value)
     {
         if (action == null || LiveInputBlocked || Refused(value, "StartInjecting")) return;
@@ -103,6 +114,7 @@ internal partial class InputPlayer
     /// Stops the plain continuous injection (<see cref="StartInjecting(EnhancedInputAction, ActionValue)"/>). Injection
     /// handles (<see cref="BeginInjection"/>) go on. A press that started this tick is still seen once.
     /// </summary>
+    [IgnoreMember]
     public void StopInjecting(EnhancedInputAction action)
     {
         if (action == null || LiveInputBlocked) return;
@@ -259,6 +271,7 @@ internal partial class InputPlayer
     /// contexts and resets, but not recorded: set it again before replaying a recording. Other policies ignore it (with
     /// a warning).
     /// </summary>
+    [IgnoreMember]
     public void SetBindingOwner(EnhancedInputAction action, ActionBinding binding)
     {
         if (action == null) return;
@@ -274,6 +287,7 @@ internal partial class InputPlayer
     /// the owner of a structured action whose ownership is <see cref="BindingOwnership.Explicit"/>: only injected values
     /// reach it, until <see cref="SetBindingOwner"/> sets a binding (or none). Like that, not recorded.
     /// </summary>
+    [IgnoreMember]
     public void SetInjectedInputOwner(EnhancedInputAction action)
     {
         if (action == null) return;
@@ -296,36 +310,46 @@ internal partial class InputPlayer
         => action != null && TryPeekState(action, out var s) ? s.Value : ActionValue.Zero(action?.ValueKind ?? ActionValueKind.Digital);
 
     /// <summary>The action's phase this tick.</summary>
+    [IgnoreMember]
     public TriggerPhase GetPhase(EnhancedInputAction action)
         => action != null && TryPeekState(action, out var s) ? s.Phase : TriggerPhase.Idle;
 
     /// <summary>The events the action raised on the last tick.</summary>
+    [IgnoreMember]
     public ActionEvents GetEvents(EnhancedInputAction action)
         => action != null && TryPeekState(action, out var s) && s.LastTick == _tick ? s.Events : ActionEvents.None;
 
     /// <summary>The action's input edges on the last tick (its input going down or up, whatever its triggers do).</summary>
+    [IgnoreMember]
     public InputEdges GetInputEdges(EnhancedInputAction action)
         => action != null && TryPeekState(action, out var s) && s.LastTick == _tick ? s.InputEdges : InputEdges.None;
 
     /// <summary>Whether the action's input is down now (see <see cref="ActionState.IsInputDown"/>).</summary>
+    [IgnoreMember]
     public bool IsInputDown(EnhancedInputAction action) => action != null && TryPeekState(action, out var s) && s.IsInputDown;
 
     /// <summary>Whether the action is triggered this tick.</summary>
+    [IgnoreMember]
     public bool IsTriggered(EnhancedInputAction action) => GetPhase(action) == TriggerPhase.Triggered;
 
     /// <summary>Whether the action started on the last tick.</summary>
+    [IgnoreMember]
     public bool WasStarted(EnhancedInputAction action) => (GetEvents(action) & ActionEvents.Started) != 0;
 
     /// <summary>Whether the action was ongoing on the last tick.</summary>
+    [IgnoreMember]
     public bool WasOngoing(EnhancedInputAction action) => (GetEvents(action) & ActionEvents.Ongoing) != 0;
 
     /// <summary>Whether the action triggered on the last tick.</summary>
+    [IgnoreMember]
     public bool WasTriggered(EnhancedInputAction action) => (GetEvents(action) & ActionEvents.Triggered) != 0;
 
     /// <summary>Whether the action completed on the last tick.</summary>
+    [IgnoreMember]
     public bool WasCompleted(EnhancedInputAction action) => (GetEvents(action) & ActionEvents.Completed) != 0;
 
     /// <summary>Whether the action was canceled on the last tick.</summary>
+    [IgnoreMember]
     public bool WasCanceled(EnhancedInputAction action) => (GetEvents(action) & ActionEvents.Canceled) != 0;
 
     /// <summary>
@@ -357,6 +381,7 @@ internal partial class InputPlayer
     /// For triggers that depend on other actions: the other action's phase this tick (evaluating it
     /// first if needed). In a dependency cycle the previous tick's phase is returned.
     /// </summary>
+    [IgnoreMember]
     public TriggerPhase GetPhaseThisTick(EnhancedInputAction action)
     {
         if (action == null) return TriggerPhase.Idle;
@@ -382,6 +407,7 @@ internal partial class InputPlayer
     /// the events of the step being evaluated (so a macro sees its steps in the order they happened, even
     /// within one frame); outside a tick, the last tick's.
     /// </summary>
+    [IgnoreMember]
     public ActionEvents GetEventsThisTick(EnhancedInputAction action)
     {
         if (action == null) return ActionEvents.None;
@@ -421,6 +447,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Removes a subscription.</summary>
+    [IgnoreMember]
     public void Unbind(ActionSubscription subscription)
     {
         if (subscription == null || !subscription.Active) return;
@@ -429,6 +456,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Removes every subscription of an action.</summary>
+    [IgnoreMember]
     public void UnbindAll(EnhancedInputAction action)
     {
         if (action == null || !_subscriptions.TryGetValue(action, out var list)) return;

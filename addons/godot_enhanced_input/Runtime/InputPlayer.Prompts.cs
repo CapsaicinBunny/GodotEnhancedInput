@@ -9,18 +9,23 @@ internal partial class InputPlayer
     [Signal] public delegate void InputDeviceChangedEventHandler(InputDeviceKind kind, int joypad);
 
     /// <summary>Mouse movement (pixels per event) needed to count as using the mouse.</summary>
+    [IgnoreMember]
     public float MouseMotionThreshold { get; set; } = 3f;
 
     /// <summary>Stick or trigger travel needed to count as using a joypad.</summary>
+    [IgnoreMember]
     public float JoyAxisThreshold { get; set; } = 0.5f;
 
     /// <summary>The kind of device the player last gave a deliberate input with.</summary>
+    [IgnoreMember]
     public InputDeviceKind LastDeviceKind { get; private set; }
 
     /// <summary>The joypad last used, or −1.</summary>
+    [IgnoreMember]
     public int LastJoypad { get; private set; } = -1;
 
     /// <summary>The device the player is using now (the one it last gave deliberate input with), when known.</summary>
+    [IgnoreMember]
     public InputDeviceInfo CurrentDevice { get; private set; }
 
     /// <summary>Raised when the player switches to another device (previous, current; either may be null).</summary>
@@ -63,6 +68,7 @@ internal partial class InputPlayer
     internal void InvalidatePrompts() => _promptChanges++;
 
     /// <summary>How many times <see cref="PromptsChanged"/> was raised.</summary>
+    [IgnoreMember]
     public ulong PromptsVersion { get; private set; }
 
     /// <summary>
@@ -119,6 +125,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Whether the player owns or reads a connected joypad other than <paramref name="except"/>.</summary>
+    [IgnoreMember]
     public bool HasOtherJoypad(int except)
     {
         foreach (var d in JoypadsToRead(SourceKey.AnyDevice))
@@ -175,6 +182,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>The style of the joypad the player uses: the last one used, else its first owned one, else generic.</summary>
+    [IgnoreMember]
     public JoypadStyle JoypadStyle
     {
         get
@@ -368,6 +376,7 @@ internal partial class InputPlayer
     /// The icons this player's prompts are drawn with: set here, else the loaded configuration's
     /// (<see cref="EnhancedInputConfig.PromptIcons"/>), else none.
     /// </summary>
+    [IgnoreMember]
     public PromptIconSet PromptIcons
     {
         get => _promptIcons ?? Configuration?.PromptIcons;

@@ -102,6 +102,7 @@ public partial class InputSequence : Resource
     private bool _indexed;
 
     /// <summary>A sequence: start, the steps in order, end.</summary>
+    [IgnoreMember]
     public static InputSequence Chain(params SequenceNode[] steps)
     {
         var sequence = new InputSequence();
@@ -129,6 +130,7 @@ public partial class InputSequence : Resource
     }
 
     /// <summary>Links two nodes by id (once).</summary>
+    [IgnoreMember]
     public void Link(int from, int to)
     {
         foreach (var link in Links)
@@ -138,6 +140,7 @@ public partial class InputSequence : Resource
     }
 
     /// <summary>Wires a modifier node into a step's value, or into another modifier node (once; one wire into each).</summary>
+    [IgnoreMember]
     public void LinkValue(int modifier, int to)
     {
         for (int i = ValueLinks.Count - 1; i >= 0; i--)
@@ -166,6 +169,7 @@ public partial class InputSequence : Resource
     }
 
     /// <summary>An id no node has.</summary>
+    [IgnoreMember]
     [ApiTier(ApiTier.Tooling)]
     public int NextId()
     {
@@ -176,6 +180,7 @@ public partial class InputSequence : Resource
     }
 
     /// <summary>The node with an id, or null.</summary>
+    [IgnoreMember]
     public SequenceNode Find(int id)
     {
         foreach (var node in Nodes)
@@ -329,6 +334,7 @@ public partial class InputSequence : Resource
     }
 
     /// <summary>Forgets the indexed graph (after editing nodes or links in place).</summary>
+    [IgnoreMember]
     public void Invalidate() => _indexed = false;
 
     // Checked each step without allocating: nodes or links added, removed or replaced (in place: Invalidate).

@@ -65,6 +65,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Whether a profiler is attached and recording.</summary>
+    [IgnoreMember]
     public bool IsProfiling => _profiler != null && _profiler.Enabled;
 
     /// <summary>

@@ -198,3 +198,19 @@ internal sealed class ScriptEntryAttribute : Attribute
     /// <summary>What the form answers when it refuses a call (a C# expression), as for <see cref="ScriptBindAttribute.Refused"/>.</summary>
     public string Refused { get; set; }
 }
+
+/// <summary>
+/// Keeps a type's (or a member's) public C# members registered for scripts under their C# names, with the reason
+/// (the generator's SB053 hides the rest; the reason is listed with the members it keeps). For a capability scripts have
+/// only that way, until an owner's decision gives it a generated form. Kept in the assembly (not conditional), so the
+/// engine test that lists what scripts reach reads the same reason.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Property | AttributeTargets.Method | AttributeTargets.Field)]
+internal sealed class ScriptReachableAttribute : Attribute
+{
+    /// <summary>Why scripts keep these members by their C# names.</summary>
+    public ScriptReachableAttribute(string reason) => Reason = reason;
+
+    /// <summary>Why scripts keep these members by their C# names.</summary>
+    public string Reason { get; }
+}

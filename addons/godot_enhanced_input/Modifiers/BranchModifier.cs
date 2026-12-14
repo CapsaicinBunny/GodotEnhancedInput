@@ -183,6 +183,7 @@ public partial class BranchModifier : InputModifier
     public static System.Collections.Generic.List<InputModifier> FindCycle(InputModifier modifier) => ResourceGraph.FindCycle(modifier, Inner);
 
     /// <summary>Whether putting <paramref name="child"/> into one of <paramref name="parent"/>'s chains would make a cycle.</summary>
+    [IgnoreMember]
     public static bool WouldCycle(InputModifier parent, InputModifier child) => ResourceGraph.WouldCycle(parent, child, Inner);
 
     // The modifiers a branch holds directly: each of its chains' (see Chains), in order. Other modifiers hold none.

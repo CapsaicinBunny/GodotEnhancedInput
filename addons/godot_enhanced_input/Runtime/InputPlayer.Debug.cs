@@ -10,6 +10,7 @@ internal partial class InputPlayer
     /// their flags and ignored sources, a running capture, profile overrides, and every action's phase,
     /// value, last events and timings (only non-idle ones with <paramref name="onlyActive"/>).
     /// </summary>
+    [Godot.IgnoreMember]
     public string DescribeState(bool onlyActive = false)
     {
         var text = new StringBuilder();

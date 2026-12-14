@@ -51,6 +51,7 @@ public interface IForceFeedbackOutput
 internal partial class InputPlayer
 {
     /// <summary>Profile setting scaling force feedback (1 when unset; 0 turns it off). Default "force_feedback_strength".</summary>
+    [IgnoreMember]
     public string ForceFeedbackStrengthSetting { get; set; } = "force_feedback_strength";
 
     /// <summary>

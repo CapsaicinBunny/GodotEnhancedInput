@@ -495,6 +495,7 @@ public partial class InputScopeView : VBoxContainer
     }
 
     /// <summary>Adds a control to the end of the toolbar's tools.</summary>
+    [IgnoreMember]
     public void AddToolbarItem(Control control) => GetNodeOrNull<Container>(ToolsPath.TrimEnd('/'))?.AddChild(control);
 
     /// <summary>Shows the parts that are switched on (and keeps the View menu in step).</summary>
@@ -646,6 +647,7 @@ public partial class InputScopeView : VBoxContainer
     private void OnWindowSelected(long index) => S.Group.WindowSeconds = Windows[index];
 
     /// <summary>Freezes the graphs (capturing goes on) or returns them to live.</summary>
+    [IgnoreMember]
     public void SetFrozen(bool frozen)
     {
         S.Group.ViewEnd = frozen ? S.Group.Clock : null;
@@ -682,9 +684,11 @@ public partial class InputScopeView : VBoxContainer
     }
 
     /// <summary>Saves the log (filtered as shown) to a path: CSV for ".csv", JSON otherwise.</summary>
+    [IgnoreMember]
     public Error SaveTo(string path) => S.Capture.Save(path, Filter?.Text);
 
     /// <summary>Feeds an event (what the view does with the events it receives while listening).</summary>
+    [IgnoreMember]
     public void Observe(InputEvent @event, ulong usec) => S.Capture.Observe(@event, usec);
 
     // ------------------------------------------------------------------
@@ -757,6 +761,7 @@ public partial class InputScopeView : VBoxContainer
     /// Graphs the channels of a preset (its index in <see cref="Presets"/>), now and as they appear; −1 returns to
     /// opening sticks, triggers and sensors on their own; −2 closes every graph.
     /// </summary>
+    [IgnoreMember]
     public void ApplyPreset(int index)
     {
         var s = S;
@@ -855,6 +860,7 @@ public partial class InputScopeView : VBoxContainer
     private readonly Dictionary<int, DeviceProfile> _profileCache = new();
 
     /// <summary>The profile calibrating a pad, or null.</summary>
+    [IgnoreMember]
     public DeviceProfile ProfileFor(int pad)
     {
         if (_profileCache.TryGetValue(pad, out var cached)) return cached;
@@ -922,6 +928,7 @@ public partial class InputScopeView : VBoxContainer
     /// values shown, device filter, selected channel and collapsed groups — to keep between sessions
     /// (<see cref="RestoreState"/>). Channels graphed before open again when they next appear.
     /// </summary>
+    [IgnoreMember]
     public Godot.Collections.Dictionary SaveState()
     {
         var s = S;
@@ -951,6 +958,7 @@ public partial class InputScopeView : VBoxContainer
     }
 
     /// <summary>Restores what <see cref="SaveState"/> kept.</summary>
+    [IgnoreMember]
     public void RestoreState(Godot.Collections.Dictionary state)
     {
         if (state == null || state.Count == 0) return;
@@ -1002,6 +1010,7 @@ public partial class InputScopeView : VBoxContainer
     /// Arms a triggered capture: when the channel's first component crosses the threshold (upwards when
     /// <paramref name="rising"/>, else downwards), the graphs freeze with that moment in the middle and marked.
     /// </summary>
+    [IgnoreMember]
     public void ArmTrigger(string channel, bool rising, float threshold)
     {
         var s = S;
@@ -1234,6 +1243,7 @@ public partial class InputScopeView : VBoxContainer
     }
 
     /// <summary>Opens or closes the lane of a channel by id (as the checkbox in the channel list does).</summary>
+    [IgnoreMember]
     public void SetPlotted(string id, bool plotted)
     {
         var channel = S.Capture.Get(id);
@@ -1258,6 +1268,7 @@ public partial class InputScopeView : VBoxContainer
     public List<string> PlottedChannels() => new(S.Lanes.Keys);
 
     /// <summary>Pins a channel (listed first and graphed first) or unpins it.</summary>
+    [IgnoreMember]
     public void SetPinned(string id, bool pinned)
     {
         var s = S;
@@ -1297,6 +1308,7 @@ public partial class InputScopeView : VBoxContainer
     }
 
     /// <summary>Shows a channel's statistics.</summary>
+    [IgnoreMember]
     public void SelectChannel(string id)
     {
         S.Selected = S.Capture.Get(id) != null ? id : null;
@@ -1337,6 +1349,7 @@ public partial class InputScopeView : VBoxContainer
     }
 
     /// <summary>Updates the channel list, the statistics, the cards and the status.</summary>
+    [IgnoreMember]
     public void Refresh()
     {
         var s = S;
@@ -1581,6 +1594,7 @@ public partial class InputScopeView : VBoxContainer
     }
 
     /// <summary>Shows the newest samples (filtered) in the log table.</summary>
+    [IgnoreMember]
     public void RefreshLog()
     {
         var s = S;

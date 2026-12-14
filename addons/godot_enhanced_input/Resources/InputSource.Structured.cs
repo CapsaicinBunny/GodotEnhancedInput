@@ -92,20 +92,25 @@ public partial class InputSource
     public bool IsPointerPosition => Kind == SourceKind.MousePosition || (Kind == SourceKind.Touch && TouchChannel == TouchChannel.Position);
 
     /// <summary>A 3D pose from parts read on one device: position, orientation, linear and angular velocity (later parts optional).</summary>
+    [IgnoreMember]
     public static InputSource Pose(params InputSource[] parts) => Composite(CompositeMode.Pose, parts);
 
     /// <summary>A 3D pose of a backend device: "&lt;pose&gt;/position", "/orientation", "/linear_velocity", "/angular_velocity".</summary>
+    [IgnoreMember]
     public static InputSource Pose(string deviceType, string poseName, int device = SourceKey.AnyDevice)
         => Pose(ForDeviceControl(deviceType, poseName + "/position", device), ForDeviceControl(deviceType, poseName + "/orientation", device),
             ForDeviceControl(deviceType, poseName + "/linear_velocity", device), ForDeviceControl(deviceType, poseName + "/angular_velocity", device));
 
     /// <summary>A 2D pose from parts read on one device: position (X, Y) and heading (radians, in X), then optional velocity and angular velocity.</summary>
+    [IgnoreMember]
     public static InputSource Pose2D(params InputSource[] parts) => Composite(CompositeMode.Pose2D, parts);
 
     /// <summary>A ray from an origin and a direction (or an orientation, pointing along its −Z); or one pointer position projected through the view camera.</summary>
+    [IgnoreMember]
     public static InputSource Ray(params InputSource[] parts) => Composite(CompositeMode.Ray, parts);
 
     /// <summary>A ray along a backend pose: its position and orientation.</summary>
+    [IgnoreMember]
     public static InputSource Ray(string deviceType, string poseName, int device = SourceKey.AnyDevice)
         => Ray(ForDeviceControl(deviceType, poseName + "/position", device), ForDeviceControl(deviceType, poseName + "/orientation", device));
 

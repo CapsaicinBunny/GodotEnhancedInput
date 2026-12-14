@@ -4,6 +4,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>What is fixed when an <see cref="InputUser"/> is created (<see cref="EnhancedInput.CreateUser"/>).</summary>
 [GlobalClass]
+[ScriptReachable("create_user(route, options): scripts set a new user's options by these C# names, the only way they can; a generated form waits on the owner's decision (U-A)")]
 public sealed partial class InputUserOptions : RefCounted
 {
     /// <summary>A label for diagnostics and pickers (empty: one is made from the id).</summary>

@@ -178,12 +178,14 @@ public partial class InputBindingLayout : Resource
     internal int Version { get; private set; }
 
     /// <summary>Tells users using this layout (or one inheriting from it) that it was changed in place.</summary>
+    [IgnoreMember]
     public void NotifyChanged() => Version++;
 
     /// <summary>The name shown in menus.</summary>
     public string Name => string.IsNullOrEmpty(DisplayName) ? Id : DisplayName;
 
     /// <summary>Whether a text is this layout's id or display name.</summary>
+    [IgnoreMember]
     public bool Matches(string idOrName) => !string.IsNullOrEmpty(idOrName) && (idOrName == Id || idOrName == DisplayName);
 
     // ------------------------------------------------------------------
@@ -227,6 +229,7 @@ public partial class InputBindingLayout : Resource
     }
 
     /// <summary>Whether this layout inherits (directly or not) from another.</summary>
+    [IgnoreMember]
     [ApiTier(ApiTier.Tooling)]
     public bool InheritsFrom(InputBindingLayout other)
     {
@@ -280,6 +283,7 @@ public partial class InputBindingLayout : Resource
     /// and its id, so an override for the same binding (or id) in another context never applies here. Null when
     /// <paramref name="context"/> is null.
     /// </summary>
+    [IgnoreMember]
     public BindingLayoutOverride FindOverride(EnhancedInputMappingContext context, ActionBinding binding)
     {
         string id = binding?.Id;
@@ -346,6 +350,7 @@ public partial class InputBindingLayout : Resource
     }
 
     /// <summary>This layout's own override of an action (null when it does not change it).</summary>
+    [IgnoreMember]
     public ActionLayoutOverride FindActionOverride(EnhancedInputAction action)
     {
         if (action == null) return null;
@@ -569,6 +574,7 @@ public partial class InputBindingLayout : Resource
     }
 
     /// <summary>Overrides what a binding reads in this layout.</summary>
+    [IgnoreMember]
     public void SetSource(EnhancedInputMappingContext context, ActionBinding binding, InputSource source)
     {
         if (EditOverride(context, binding, BindingOverrideFields.Source) is { } o) o.Source = source;
@@ -587,24 +593,28 @@ public partial class InputBindingLayout : Resource
     }
 
     /// <summary>Uses or disables a binding in this layout (disabling never removes the binding itself).</summary>
+    [IgnoreMember]
     public void SetEnabled(EnhancedInputMappingContext context, ActionBinding binding, bool enabled)
     {
         if (EditOverride(context, binding, BindingOverrideFields.Enabled) is { } o) o.Enabled = enabled;
     }
 
     /// <summary>Overrides the glyph a binding's prompts show in this layout (null: automatic).</summary>
+    [IgnoreMember]
     public void SetGlyph(EnhancedInputMappingContext context, ActionBinding binding, Texture2D glyph)
     {
         if (EditOverride(context, binding, BindingOverrideFields.Glyph) is { } o) o.PromptGlyph = glyph;
     }
 
     /// <summary>Overrides the binding groups a binding belongs to in this layout (empty: every control scheme).</summary>
+    [IgnoreMember]
     public void SetGroups(EnhancedInputMappingContext context, ActionBinding binding, string[] groups)
     {
         if (EditOverride(context, binding, BindingOverrideFields.Groups) is { } o) o.Groups = groups ?? System.Array.Empty<string>();
     }
 
     /// <summary>Overrides the controllers a binding works on in this layout (none: every controller).</summary>
+    [IgnoreMember]
     public void SetControllers(EnhancedInputMappingContext context, ActionBinding binding, ControllerFamilies controllers)
     {
         if (EditOverride(context, binding, BindingOverrideFields.Controllers) is { } o) o.Controllers = controllers;
@@ -614,6 +624,7 @@ public partial class InputBindingLayout : Resource
     /// Overrides the slot users rebind a binding by in this layout: another id keeps this layout's rebinds apart
     /// from the base's; empty makes it not rebindable here.
     /// </summary>
+    [IgnoreMember]
     public void SetRebindId(EnhancedInputMappingContext context, ActionBinding binding, string rebindId)
     {
         if (EditOverride(context, binding, BindingOverrideFields.RebindId) is { } o) o.RebindId = rebindId ?? string.Empty;
@@ -664,12 +675,14 @@ public partial class InputBindingLayout : Resource
     }
 
     /// <summary>Overrides how an action's bindings add up in this layout.</summary>
+    [IgnoreMember]
     public void SetActionAccumulation(EnhancedInputAction action, ValueAccumulation accumulation)
     {
         if (EditActionOverride(action, ActionOverrideFields.Accumulation) is { } o) o.Accumulation = accumulation;
     }
 
     /// <summary>Inherits some (default: all) of an action's settings again. False when there was nothing to reset.</summary>
+    [IgnoreMember]
     public bool ResetAction(EnhancedInputAction action, ActionOverrideFields fields = (ActionOverrideFields)~0)
     {
         var o = FindActionOverride(action);
@@ -684,6 +697,7 @@ public partial class InputBindingLayout : Resource
     /// Inherits some (default: all) of a binding's properties again: this layout's override of them is removed,
     /// and the override itself when nothing is left of it. False when there was nothing to reset.
     /// </summary>
+    [IgnoreMember]
     public bool Reset(EnhancedInputMappingContext context, ActionBinding binding, BindingOverrideFields fields = (BindingOverrideFields)~0)
     {
         var o = FindOverride(context, binding);
@@ -707,6 +721,7 @@ public partial class InputBindingLayout : Resource
     }
 
     /// <summary>Adds a binding that exists only in this layout (and those inheriting from it), and returns it.</summary>
+    [IgnoreMember]
     public ActionBinding AddBinding(EnhancedInputMappingContext context, ActionBinding binding)
     {
         if (binding == null) return null;
@@ -731,6 +746,7 @@ public partial class InputBindingLayout : Resource
     /// Deletes a binding this layout added (and its overrides here). Bindings of the context itself, or added by
     /// a parent layout, are not deleted: disable them with <see cref="SetEnabled"/>. False when it was not added here.
     /// </summary>
+    [IgnoreMember]
     public bool RemoveAddedBinding(EnhancedInputMappingContext context, ActionBinding binding)
     {
         var own = ForContext(context);
@@ -743,6 +759,7 @@ public partial class InputBindingLayout : Resource
     }
 
     /// <summary>Removes every override and added binding of this layout (it then inherits everything).</summary>
+    [IgnoreMember]
     public void ResetAll()
     {
         Overrides.Clear();
@@ -755,6 +772,7 @@ public partial class InputBindingLayout : Resource
     /// of what it inherits), independent from then on. The modifiers, triggers and sources the copies use are
     /// shared until one of the layouts replaces them.
     /// </summary>
+    [IgnoreMember]
     public InputBindingLayout DuplicateLayout(string id, string displayName = null)
     {
         var copy = new InputBindingLayout { Id = id ?? string.Empty, DisplayName = displayName ?? string.Empty, Description = Description, Parent = Parent };

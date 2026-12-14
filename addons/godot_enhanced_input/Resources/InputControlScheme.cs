@@ -57,6 +57,7 @@ public partial class InputControlScheme : Resource
     [Export] public Dictionary<string, double> SettingDefaults { get; set; } = new();
 
     /// <summary>Whether a binding group is active in this scheme.</summary>
+    [IgnoreMember]
     public bool HasGroup(string group)
     {
         foreach (var g in Groups)
@@ -65,6 +66,7 @@ public partial class InputControlScheme : Resource
     }
 
     /// <summary>Whether a binding with these groups is evaluated in this scheme.</summary>
+    [IgnoreMember]
     public bool Allows(string[] bindingGroups)
     {
         if (bindingGroups == null || bindingGroups.Length == 0) return true;
@@ -74,6 +76,7 @@ public partial class InputControlScheme : Resource
     }
 
     /// <summary>Creates a scheme in code.</summary>
+    [IgnoreMember]
     public static InputControlScheme Create(string name, DeviceKinds required, string[] groups, DeviceKinds switchOn = DeviceKinds.None)
         => new() { Name = name, RequiredDevices = required, Groups = groups ?? System.Array.Empty<string>(), SwitchOn = switchOn };
 

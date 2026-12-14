@@ -37,6 +37,7 @@ public partial class EnhancedInput
 internal partial class WindowInputRelay : Node
 {
     /// <summary>The host the events go to.</summary>
+    [IgnoreMember]
     public EnhancedInput System { get; set; }
 
     // The host's own window reaches it directly: a relay there stands back.

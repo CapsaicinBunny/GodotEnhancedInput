@@ -136,6 +136,7 @@ public partial class DeviceVisualizer : Control
     }
 
     /// <summary>Forgets the stick measurements, the axes and buttons seen and the most keys held.</summary>
+    [IgnoreMember]
     public void ResetMeasurements()
     {
         LeftStick.Clear();
@@ -147,6 +148,7 @@ public partial class DeviceVisualizer : Control
     }
 
     /// <summary>The view used for the device now (<see cref="View"/>, or the one <see cref="DeviceView.Auto"/> picks).</summary>
+    [IgnoreMember]
     public DeviceView EffectiveView()
     {
         if (_view != DeviceView.Auto) return _view;
@@ -180,6 +182,7 @@ public partial class DeviceVisualizer : Control
     private bool Has(string path) => Layout()?.FindControl(path) != null;
 
     /// <summary>Feeds an event (what the visualizer does with the events it receives while visible).</summary>
+    [IgnoreMember]
     public void Observe(InputEvent @event, ulong usec)
     {
         switch (@event)

@@ -42,6 +42,7 @@ internal partial class InputPlayer : Node, ISourceReader
     // ------------------------------------------------------------------
 
     /// <summary>This player's index, for diagnostics and warnings.</summary>
+    [IgnoreMember]
     public int PlayerIndex { get; internal set; }
 
     /// <summary>Whether keyboard and mouse events reach this player.</summary>
@@ -96,6 +97,7 @@ internal partial class InputPlayer : Node, ISourceReader
     public RawInputState Raw { get; } = new();
 
     /// <summary>How analog input between ticks is sampled (see <see cref="RawInputState.AnalogSampling"/>).</summary>
+    [IgnoreMember]
     public AnalogSampling AnalogSampling
     {
         get => Raw.AnalogSampling;
@@ -109,9 +111,11 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     /// <summary>Number of ticks so far.</summary>
+    [IgnoreMember]
     public ulong TickCount => _tick;
 
     /// <summary>Seconds passed to the current (or last) tick.</summary>
+    [IgnoreMember]
     public double LastDelta => _delta;
 
     // ------------------------------------------------------------------
@@ -603,6 +607,7 @@ internal partial class InputPlayer : Node, ISourceReader
     /// become inactive (disposing them later does nothing). Its actions finish normally on the next
     /// tick. Returns false if it was not active.
     /// </summary>
+    [IgnoreMember]
     public bool ForceRemoveContext(EnhancedInputMappingContext context)
     {
         var entry = FindEntry(context);
@@ -670,6 +675,7 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     /// <summary>Removes every context.</summary>
+    [IgnoreMember]
     public void ClearAllContexts()
     {
         // A ContextRemoved handler may remove (or add) other contexts: re-check the index every time.
@@ -677,6 +683,7 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     /// <summary>Whether a context is active.</summary>
+    [IgnoreMember]
     public bool HasContext(EnhancedInputMappingContext context) => FindEntry(context) != null;
 
     /// <summary>The priority of an active context, or null.</summary>
@@ -773,6 +780,7 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     /// <summary>Finds an action by id, name or former id among the active contexts and the loaded configuration.</summary>
+    [IgnoreMember]
     public EnhancedInputAction FindAction(string idOrName)
         => idOrName != null && _actionsByName.TryGetValue(idOrName, out var action) ? action : null;
 
@@ -781,6 +789,7 @@ internal partial class InputPlayer : Node, ISourceReader
     // ------------------------------------------------------------------
 
     /// <summary>Whether this player listens to the device that produced <paramref name="event"/>.</summary>
+    [IgnoreMember]
     public bool Accepts(InputEvent @event) => @event switch
     {
         InputEventKey or InputEventMouse => AcceptKeyboardMouse,
@@ -794,12 +803,14 @@ internal partial class InputPlayer : Node, ISourceReader
     /// Applies an event to this player's raw state right away (tests, replays, custom routing).
     /// Returns true when a running capture took the event instead.
     /// </summary>
+    [IgnoreMember]
     public bool FeedEvent(InputEvent @event) => FeedEvent(@event, IntakeStage.Direct);
 
     /// <summary>
     /// Applies an event as offered from one stage of Godot's input propagation. Returns true when a
     /// running capture took the event instead (it then does not reach any action).
     /// </summary>
+    [IgnoreMember]
     public bool FeedEvent(InputEvent @event, IntakeStage stage)
     {
         if (@event == null || LiveInputBlocked) return false;
@@ -849,6 +860,7 @@ internal partial class InputPlayer : Node, ISourceReader
     /// Sets a named virtual control (on-screen sticks, touch, tests). With handles holding the name
     /// (<see cref="HoldVirtualControl"/>), this is one more contributor: the control gives the strongest of them.
     /// </summary>
+    [IgnoreMember]
     public void SetVirtualControl(string name, Vector4 value)
     {
         if (LiveInputBlocked || Refused(value, "SetVirtualControl")) return;
@@ -962,21 +974,26 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     /// <summary>Sets a named virtual control.</summary>
+    [IgnoreMember]
     public void SetVirtualControl(string name, Vector3 value) => SetVirtualControl(name, Lanes.Of(value));
 
     /// <summary>Sets a named virtual control to a rotation (stored as x, y, z, w).</summary>
+    [IgnoreMember]
     public void SetVirtualControl(string name, Quaternion value) => SetVirtualControl(name, Lanes.Of(value));
 
     /// <summary>Sets a named virtual control.</summary>
+    [IgnoreMember]
     public void SetVirtualControl(string name, Vector2 value) => SetVirtualControl(name, Lanes.Of(value));
 
     /// <summary>Sets a named virtual control.</summary>
+    [IgnoreMember]
     public void SetVirtualControl(string name, float value) => SetVirtualControl(name, Lanes.Of(value));
 
     /// <summary>
     /// Sets a virtual control to zero as cut off (not released): release-based triggers do not fire. Every handle holding
     /// it ends too (to let one contributor go, cancel its handle instead).
     /// </summary>
+    [IgnoreMember]
     public void CancelVirtualControl(string name, InputEndReason reason = InputEndReason.Cleared)
     {
         if (LiveInputBlocked) return;
@@ -985,6 +1002,7 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     /// <summary>Adds to a named virtual control for the next tick only, on top of its held value (drags, flicks).</summary>
+    [IgnoreMember]
     public void AddToVirtualControl(string name, Vector4 delta)
     {
         if (LiveInputBlocked || Refused(delta, "AddToVirtualControl")) return;
@@ -993,15 +1011,18 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     /// <summary>Adds to a named virtual control for the next tick only.</summary>
+    [IgnoreMember]
     public void AddToVirtualControl(string name, Vector3 delta) => AddToVirtualControl(name, Lanes.Of(delta));
 
     /// <summary>Adds to a named virtual control for the next tick only.</summary>
+    [IgnoreMember]
     public void AddToVirtualControl(string name, Vector2 delta) => AddToVirtualControl(name, Lanes.Of(delta));
 
     /// <summary>
     /// Forgets all raw input. Held actions end on the next tick as cut off (<see cref="ActionEvents.Canceled"/>
     /// with <paramref name="reason"/>), so release-based triggers do not fire.
     /// </summary>
+    [IgnoreMember]
     public void ClearRawInput(InputEndReason reason = InputEndReason.Cleared)
     {
         bool replayOwnsIt = _replay != null && !_replayFeeding && reason != InputEndReason.Replay;
@@ -1080,6 +1101,7 @@ internal partial class InputPlayer : Node, ISourceReader
     /// The viewport whose pixels pointer positions are in (for <see cref="PointerSpaceModifier"/>).
     /// Defaults to this player's own viewport; set it for split screen or a SubViewport.
     /// </summary>
+    [IgnoreMember]
     public Viewport PointerViewport { get; set; }
 
     /// <summary>Overrides the pointer viewport's size, in pixels (tests, custom layouts).</summary>

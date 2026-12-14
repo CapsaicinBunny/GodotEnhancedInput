@@ -16,6 +16,7 @@ public partial class BranchCase : Resource
     [Export] public Godot.Collections.Array<InputModifier> Modifiers { get; set; } = new();
 
     /// <summary>A case: <paramref name="modifiers"/> while the action has <paramref name="option"/>.</summary>
+    [IgnoreMember]
     public static BranchCase Create(string option, params InputModifier[] modifiers)
     {
         var item = new BranchCase { Option = option ?? string.Empty };

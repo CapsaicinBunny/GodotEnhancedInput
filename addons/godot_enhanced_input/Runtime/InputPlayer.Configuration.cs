@@ -4,6 +4,7 @@ namespace GodotEnhancedInput;
 internal partial class InputPlayer
 {
     /// <summary>The configuration loaded with <see cref="LoadConfiguration"/>, or null.</summary>
+    [Godot.IgnoreMember]
     public EnhancedInputConfig Configuration { get; private set; }
 
     /// <summary>
@@ -12,6 +13,7 @@ internal partial class InputPlayer
     /// default settings apply where the profile and mode set nothing, and its startup contexts are
     /// activated (unless <paramref name="activateStartupContexts"/> is off). Contexts already active stay.
     /// </summary>
+    [Godot.IgnoreMember]
     public void LoadConfiguration(EnhancedInputConfig configuration, bool activateStartupContexts = true)
     {
         Configuration = configuration;
@@ -39,6 +41,7 @@ internal partial class InputPlayer
     /// A context by id, name or former id: an active one, else one of the loaded configuration, else one
     /// registered for rebinding. Null when unknown.
     /// </summary>
+    [Godot.IgnoreMember]
     public EnhancedInputMappingContext FindContext(string idOrName)
     {
         foreach (var entry in _entries)
@@ -60,6 +63,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Deactivates a context by id or name. False when it was not active.</summary>
+    [Godot.IgnoreMember]
     public bool DeactivateContext(string idOrName)
     {
         var context = FindContext(idOrName);

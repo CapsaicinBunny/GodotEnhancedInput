@@ -77,6 +77,7 @@ public partial class InputSource : Resource
     }
 
     /// <summary>True for the keys that come in a left and a right one: Shift, Ctrl, Alt and Meta.</summary>
+    [IgnoreMember]
     public static bool IsSidedKey(Key key) => key is Key.Shift or Key.Ctrl or Key.Alt or Key.Meta;
 
     /// <summary>
@@ -188,6 +189,7 @@ public partial class InputSource : Resource
     private Godot.Collections.Array<InputSource> _parts;
 
     /// <summary>Whether putting <paramref name="child"/> among <paramref name="parent"/>'s parts would make it hold itself.</summary>
+    [IgnoreMember]
     [ApiTier(ApiTier.Tooling)]
     public static bool WouldCycle(InputSource parent, InputSource child) => ResourceGraph.WouldCycle(parent, child, PartsOf);
 
@@ -371,6 +373,7 @@ public partial class InputSource : Resource
     // ------------------------------------------------------------------
 
     /// <summary>A key (its physical position by default, like WASD on any layout).</summary>
+    [IgnoreMember]
     public static InputSource ForKey(Key key, KeyMatch match = KeyMatch.Physical)
         => new() { Kind = SourceKind.Key, Key = key, KeyMatch = match };
 
@@ -379,6 +382,7 @@ public partial class InputSource : Resource
     /// and a right one: a side on any other key is no input (it would never be pressed), and the validator reports it
     /// (<c>invalid-source</c>).
     /// </summary>
+    [IgnoreMember]
     public static InputSource ForKey(Key key, KeyLocation side, KeyMatch match = KeyMatch.Physical)
         => new() { Kind = SourceKind.Key, Key = key, KeySide = side, KeyMatch = match };
 
@@ -388,20 +392,26 @@ public partial class InputSource : Resource
         => ForKey(key, IsSidedKey(key) && System.Enum.IsDefined(side) ? side : KeyLocation.Unspecified, match);
 
     /// <summary>Two keys as one axis: positive minus negative.</summary>
+    [IgnoreMember]
     public static InputSource ForKeyAxis1D(Key positive, Key negative, KeyMatch match = KeyMatch.Physical)
         => new() { Kind = SourceKind.KeyAxis1D, PositiveKey = positive, NegativeKey = negative, KeyMatch = match };
 
     /// <summary>Four keys as a 2D axis (up is −Y, like sticks).</summary>
+    [IgnoreMember]
     public static InputSource ForKeyAxis2D(Key up, Key down, Key left, Key right, KeyMatch match = KeyMatch.Physical)
         => new() { Kind = SourceKind.KeyAxis2D, UpKey = up, DownKey = down, NegativeKey = left, PositiveKey = right, KeyMatch = match };
 
     /// <summary>A mouse button (wheel directions included).</summary>
+    [IgnoreMember]
     public static InputSource ForMouseButton(MouseButton button) => new() { Kind = SourceKind.MouseButton, MouseButton = button };
     /// <summary>Mouse movement in viewport pixels, summed over the tick.</summary>
+    [IgnoreMember]
     public static InputSource ForMouseMotion() => new() { Kind = SourceKind.MouseMotion };
     /// <summary>Mouse movement in unscaled screen coordinates, summed over the tick. Suitable for captured mouse aim.</summary>
+    [IgnoreMember]
     public static InputSource ForMouseScreenMotion() => new() { Kind = SourceKind.MouseScreenMotion };
     /// <summary>The mouse position in viewport pixels.</summary>
+    [IgnoreMember]
     public static InputSource ForMousePosition() => new() { Kind = SourceKind.MousePosition };
 
     /// <summary>
@@ -410,6 +420,7 @@ public partial class InputSource : Resource
     /// source is no input, and the validator reports it (<c>invalid-source</c>); a button by number is
     /// <see cref="ForJoyButtonIndex"/>.
     /// </summary>
+    [IgnoreMember]
     public static InputSource ForJoyButton(JoyButton button, int device = SourceKey.AnyDevice)
         => new() { Kind = SourceKind.JoyButton, JoyButton = button, Device = device };
 
@@ -418,6 +429,7 @@ public partial class InputSource : Resource
     /// <see cref="JoyAxis.Max"/>) and other values with no name are not axes: such a source is no input, and the
     /// validator reports it (<c>invalid-source</c>); an axis by number is <see cref="ForJoyAxisIndex"/>.
     /// </summary>
+    [IgnoreMember]
     public static InputSource ForJoyAxis(JoyAxis axis, int device = SourceKey.AnyDevice, JoyAxisRange range = JoyAxisRange.Full)
         => new() { Kind = SourceKind.JoyAxis, JoyAxis = axis, Device = device, AxisRange = range };
 
@@ -438,14 +450,18 @@ public partial class InputSource : Resource
         => IsNamedJoyAxis(axis) ? ForJoyAxis(axis, device, range) : axis >= 0 ? ForJoyAxisIndex((int)axis, device, range) : null;
 
     /// <summary>Both axes of a stick, from one pad.</summary>
+    [IgnoreMember]
     public static InputSource ForJoyStick(JoyStickSide side, int device = SourceKey.AnyDevice)
         => new() { Kind = SourceKind.JoyStick, JoyStick = side, Device = device };
 
     /// <summary>A Godot InputMap action, by name.</summary>
+    [IgnoreMember]
     public static InputSource ForInputMapAction(string action) => new() { Kind = SourceKind.InputMapAction, InputMapAction = action };
     /// <summary>A named virtual control, set from code or on-screen controls.</summary>
+    [IgnoreMember]
     public static InputSource ForVirtual(string name) => new() { Kind = SourceKind.Virtual, VirtualName = name };
     /// <summary>No input (for bindings driven only by triggers, like macros).</summary>
+    [IgnoreMember]
     public static InputSource Nothing() => new() { Kind = SourceKind.None };
 
     /// <summary>What kind of quantity this source produces.</summary>
@@ -538,14 +554,18 @@ public partial class InputSource : Resource
     }
 
     /// <summary>A touch channel of any finger or one finger.</summary>
+    [IgnoreMember]
     public static InputSource ForTouch(TouchChannel channel, int finger = SourceKey.AnyDevice)
         => new() { Kind = SourceKind.Touch, TouchChannel = channel, TouchIndex = finger };
 
     /// <summary>Scrolling per tick, wheel and trackpad (down and right positive).</summary>
+    [IgnoreMember]
     public static InputSource ForMouseWheel() => new() { Kind = SourceKind.MouseWheel };
     /// <summary>A touch or trackpad gesture.</summary>
+    [IgnoreMember]
     public static InputSource ForGesture(GestureChannel channel) => new() { Kind = SourceKind.Gesture, GestureChannel = channel };
     /// <summary>A pen channel.</summary>
+    [IgnoreMember]
     public static InputSource ForPen(PenChannel channel) => new() { Kind = SourceKind.Pen, PenChannel = channel };
 
     /// <summary>A motion sensor of the handheld device (<paramref name="joypad"/> null) or of a joypad (an index, or −1 for any).</summary>
@@ -553,22 +573,27 @@ public partial class InputSource : Resource
         => new() { Kind = SourceKind.Motion, MotionSensor = sensor, MotionOfHandheld = joypad == null, Device = joypad ?? SourceKey.AnyDevice };
 
     /// <summary>A channel of a joypad's touchpad (any pad, or one).</summary>
+    [IgnoreMember]
     public static InputSource ForJoyTouchpad(TouchpadChannel channel, int device = SourceKey.AnyDevice, int touchpad = 0)
         => new() { Kind = SourceKind.JoyTouchpad, TouchpadChannel = channel, Device = device, TouchpadIndex = touchpad };
 
     /// <summary>A joypad button by number (any pad, or one).</summary>
+    [IgnoreMember]
     public static InputSource ForJoyButtonIndex(int index, int device = SourceKey.AnyDevice)
         => new() { Kind = SourceKind.JoyButton, RawIndex = index, Device = device };
 
     /// <summary>A joypad axis by number (any pad, or one).</summary>
+    [IgnoreMember]
     public static InputSource ForJoyAxisIndex(int index, int device = SourceKey.AnyDevice, JoyAxisRange range = JoyAxisRange.Full)
         => new() { Kind = SourceKind.JoyAxis, RawIndex = index, Device = device, AxisRange = range };
 
     /// <summary>A named control of a custom device (see <see cref="InputBackend"/>).</summary>
+    [IgnoreMember]
     public static InputSource ForDeviceControl(string deviceType, string control, int device = SourceKey.AnyDevice)
         => new() { Kind = SourceKind.DeviceControl, DeviceType = deviceType, ControlName = control, Device = device };
 
     /// <summary>A composite of other sources.</summary>
+    [IgnoreMember]
     public static InputSource Composite(CompositeMode mode, params InputSource[] parts)
     {
         var source = new InputSource { Kind = SourceKind.Composite, CompositeMode = mode };
@@ -777,6 +802,7 @@ public partial class InputSource : Resource
     /// button, or a joypad axis pushed at least <paramref name="axisThreshold"/> (as the half axis in
     /// the pushed direction). Joypad sources take the event's device unless <paramref name="anyJoypad"/>.
     /// </summary>
+    [IgnoreMember]
     public static InputSource FromEvent(InputEvent @event, KeyMatch keyMatch = KeyMatch.Physical, float axisThreshold = 0.5f, bool anyJoypad = true)
     {
         int device = anyJoypad ? SourceKey.AnyDevice : @event?.Device ?? SourceKey.AnyDevice;
@@ -809,6 +835,7 @@ public partial class InputSource : Resource
     /// Whether two sources read any of the same input channels on the same device (a source reading
     /// any device overlaps every device). Opposite halves of one joypad axis do not overlap.
     /// </summary>
+    [IgnoreMember]
     public bool Overlaps(InputSource other)
     {
         if (other == null) return false;
@@ -940,6 +967,7 @@ public partial class InputSource : Resource
     /// A copy of this source with one part replaced. Key composites stay key composites when the new
     /// part is a key with the same matching; otherwise they become a composite of sources.
     /// </summary>
+    [IgnoreMember]
     public InputSource WithPart(int index, InputSource part)
     {
         var parts = GetParts();
@@ -980,6 +1008,7 @@ public partial class InputSource : Resource
     }
 
     /// <summary>A short human-readable description, e.g. "Key Space" or "Joy LeftX".</summary>
+    [IgnoreMember]
     public string Describe() => Describe(0);
 
     [IgnoreMember]

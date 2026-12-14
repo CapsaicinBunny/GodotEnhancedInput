@@ -26,6 +26,7 @@ public partial class ContextLayoutOverride : Resource
     internal bool IsFor(EnhancedInputMappingContext context) => context != null && context.Matches(ContextId);
 
     /// <summary>The override of a binding (by <see cref="ActionBinding.Id"/>), or null.</summary>
+    [IgnoreMember]
     public BindingLayoutOverride Find(string bindingId)
     {
         if (string.IsNullOrEmpty(bindingId)) return null;

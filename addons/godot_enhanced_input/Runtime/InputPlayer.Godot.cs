@@ -14,15 +14,18 @@ internal partial class InputPlayer
     /// What <c>_PhysicsProcess</c> code should read edges from: the events since the previous physics step,
     /// each seen by exactly one step (see <see cref="InputFrame"/>). <c>player.PhysicsFrame.WasPressed(jump)</c>.
     /// </summary>
+    [IgnoreMember]
     public InputFrame PhysicsFrame => FrameOf(InputLoop.Physics);
 
     /// <summary>What <c>_Process</c> code should read edges from: the events since the previous rendered frame.</summary>
+    [IgnoreMember]
     public InputFrame ProcessFrame => FrameOf(InputLoop.Process);
 
     /// <summary>
     /// Makes both loop views now, so they collect from the next tick on — call it at start-up when the
     /// first read may come after input already happened. (A view made later starts with the latest tick's events.)
     /// </summary>
+    [IgnoreMember]
     public void EnableFrameViews()
     {
         FrameOf(InputLoop.Physics);
@@ -30,6 +33,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>The view of one loop.</summary>
+    [IgnoreMember]
     public InputFrame GetFrame(InputLoop loop) => FrameOf(loop);
 
     // A loop's view: its data made on first use (a new view starts with the latest tick's events, so a first read right
@@ -102,6 +106,7 @@ internal partial class InputPlayer
     [Export] public Control PointerRegion { get; set; }
 
     /// <summary>Whether this player has a pointer region in the tree (split screen).</summary>
+    [IgnoreMember]
     public bool HasPointerRegion => PointerRegion != null && IsInstanceValid(PointerRegion) && PointerRegion.IsInsideTree();
 
     private static bool PointerPosition(InputEvent @event, out Vector2 position)
@@ -132,6 +137,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>A pointer event in this player's region's coordinates, wherever it is (for a captured pointer).</summary>
+    [IgnoreMember]
     public InputEvent ToRegion(InputEvent @event)
     {
         if (!HasPointerRegion || !PointerPosition(@event, out _)) return @event;

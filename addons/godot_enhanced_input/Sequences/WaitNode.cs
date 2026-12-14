@@ -12,6 +12,7 @@ public partial class WaitNode : SequenceNode
     [Export(PropertyHint.Range, "0,30,0.01,or_greater,suffix:s")] public float Seconds { get; set; } = 1f;
 
     /// <summary>A wait.</summary>
+    [IgnoreMember]
     public static WaitNode For(float seconds) => new() { Seconds = seconds };
 
     /// <inheritdoc/>

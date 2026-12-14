@@ -23,6 +23,7 @@ public partial class TouchLayout : Resource
     [Export(PropertyHint.Range, "0.1,1,0.05")] public float Opacity { get; set; } = 1f;
 
     /// <summary>The layout as JSON text.</summary>
+    [IgnoreMember]
     public string ToJson()
     {
         var rects = new JsonObject();
@@ -36,6 +37,7 @@ public partial class TouchLayout : Resource
     /// Reads a layout from JSON text, or returns null when it is not JSON (or an object in it repeats a key). A rect that is not four numbers is skipped;
     /// a scale or opacity that is not a number is ignored, and one out of its range is clamped to it.
     /// </summary>
+    [IgnoreMember]
     public static TouchLayout FromJson(string text)
     {
         if (string.IsNullOrEmpty(text)) return null;
@@ -64,12 +66,14 @@ public partial class TouchLayout : Resource
     }
 
     /// <summary>Saves the layout as JSON (e.g. under user://).</summary>
+    [IgnoreMember]
     public Error SaveJson(string path)
     {
         return TextFiles.Write(path, ToJson());
     }
 
     /// <summary>Loads a layout saved with <see cref="SaveJson"/>, or returns null.</summary>
+    [IgnoreMember]
     public static TouchLayout LoadJson(string path)
     {
         var text = TextFiles.ReadOrNull(path);

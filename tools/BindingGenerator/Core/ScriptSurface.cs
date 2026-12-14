@@ -41,22 +41,19 @@ internal static class ScriptSurface
     public const string ScriptApiAttribute = "GodotEnhancedInput.ScriptApiAttribute";
 
     /// <summary>
-    /// The second surface (D12): the public C# members of a [ScriptApi] type that Godot registers under their C# names,
-    /// beside the generated snake_case API that scripts use. Each must be [IgnoreMember] (SB053), but for what Godot or
-    /// the editor needs by that name: an engine callback (a <c>_</c> name, or an override of an engine member), an
-    /// [Export] (the inspector, saved files), a virtual member (a subclass's override), a [Tool] class's data (the
-    /// editor's reload). Those are kept, with the reason. The generated files (the script API itself) are not looked at.
+    /// The second surface (D12, extended to every class by the owner's U-A): the public C# members of the plugin's
+    /// classes that Godot registers under their C# names, beside the generated snake_case API that scripts use. Each must
+    /// be [IgnoreMember] (SB053), but for what Godot or the editor needs by that name: an engine callback (a <c>_</c>
+    /// name, or an override of an engine member), an [Export] (the inspector, saved files), a virtual member (a
+    /// subclass's override), a [Tool] class's data (the editor's reload), or one kept by a recorded decision
+    /// ([ScriptReachable]). Those are kept, with the reason. The generated files (the script API itself) are not looked
+    /// at; editor-only classes are left out by the caller (Generator.Shipped).
     /// </summary>
     public static List<Exposed> SecondSurface(CSharpCompilation built, IReadOnlyList<SyntaxTree> godotTrees)
     {
         var godot = new HashSet<SyntaxTree>(godotTrees);
-        var api = built.Assembly.GetAttributes()
-            .Where(a => a.AttributeClass?.ToDisplayString() == ScriptApiAttribute)
-            .SelectMany(a => a.ConstructorArguments.SelectMany(c => c.Kind == TypedConstantKind.Array ? c.Values.AsEnumerable() : new[] { c }))
-            .Select(c => c.Value).OfType<INamedTypeSymbol>()
-            .ToHashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
         var found = new List<Exposed>();
-        foreach (var type in Types(built.Assembly.GlobalNamespace).Where(api.Contains))
+        foreach (var type in Types(built.Assembly.GlobalNamespace))
         {
             foreach (var (table, kind) in new[] { ("MethodName", "method"), ("PropertyName", "property") })
             {
@@ -74,10 +71,13 @@ internal static class ScriptSurface
         return found;
     }
 
+    public const string ReachableAttribute = "GodotEnhancedInput.ScriptReachableAttribute";
+
     // Why Godot or the editor needs a public member under its C# name, or null.
     private static string? KeptByName(INamedTypeSymbol type, ISymbol member, string kind, IAssemblySymbol plugin)
     {
         if (member.Name.StartsWith('_')) return "engine callback";
+        if ((Reachable(member) ?? Reachable(type)) is { } reason) return "accepted: " + reason;
         if (member.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "Godot.ExportAttribute")) return "[Export]";
         var overridden = member switch { IMethodSymbol m => (ISymbol?)m.OverriddenMethod, IPropertySymbol p => p.OverriddenProperty, _ => null };
         for (var o = overridden; o != null; o = o switch { IMethodSymbol m => m.OverriddenMethod, IPropertySymbol p => p.OverriddenProperty, _ => null })
@@ -86,6 +86,10 @@ internal static class ScriptSurface
         if (kind == "property" && IsTool(type)) return "[Tool] class: the editor's reload restores it";
         return null;
     }
+
+    // [ScriptReachable("reason")]: kept by an explicit, recorded decision.
+    private static string? Reachable(ISymbol symbol)
+        => symbol.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == ReachableAttribute)?.ConstructorArguments.FirstOrDefault().Value as string;
 
     private static HashSet<string> Table(INamedTypeSymbol type, string table, HashSet<SyntaxTree> godot)
         => type.GetTypeMembers(table)

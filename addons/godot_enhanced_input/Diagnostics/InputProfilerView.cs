@@ -158,6 +158,7 @@ public partial class InputProfilerView : VBoxContainer
     }
 
     /// <summary>Reads the profiler again and redraws.</summary>
+    [IgnoreMember]
     public void Refresh()
     {
         _dirty = false;
@@ -195,6 +196,7 @@ public partial class InputProfilerView : VBoxContainer
     }
 
     /// <summary>Moves the cursor to a sample of the timeline and shows its pipeline.</summary>
+    [IgnoreMember]
     public void Select(int index)
     {
         _timeline.SetCursor(index);

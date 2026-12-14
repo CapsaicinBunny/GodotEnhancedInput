@@ -136,26 +136,34 @@ public partial class HapticEffect : Resource
     // ------------------------------------------------------------------
 
     /// <summary>A very light, very short tick (menu navigation).</summary>
+    [IgnoreMember]
     public static HapticEffect Tap() => new() { Weak = 0.25f, Strong = 0f, Duration = 0.03f, Handheld = false };
 
     /// <summary>A crisp click (confirm, pick up).</summary>
+    [IgnoreMember]
     public static HapticEffect Click() => new() { Weak = 0.6f, Strong = 0.1f, Duration = 0.05f };
 
     /// <summary>A soft bump (landing, light hit).</summary>
+    [IgnoreMember]
     public static HapticEffect Bump() => new() { Weak = 0.3f, Strong = 0.5f, Duration = 0.12f, Release = 0.06f };
 
     /// <summary>A heavy thud (big hit, door slam).</summary>
+    [IgnoreMember]
     public static HapticEffect Thud() => new() { Weak = 0.4f, Strong = 1f, Duration = 0.25f, Release = 0.15f };
 
     /// <summary>Two beats, like a heartbeat (low health).</summary>
+    [IgnoreMember]
     public static HapticEffect Heartbeat() => new() { Weak = 0.1f, Strong = 0.7f, Duration = 0.1f, Release = 0.05f, Repeats = 1, Gap = 0.12f };
 
     /// <summary>A strong hit that fades out (explosion).</summary>
+    [IgnoreMember]
     public static HapticEffect Explosion() => new() { Weak = 0.8f, Strong = 1f, Duration = 0.8f, Release = 0.7f };
 
     /// <summary>A continuous rumble until stopped (engine, drill), with a short fade in.</summary>
+    [IgnoreMember]
     public static HapticEffect Engine(float strength = 0.4f) => new() { Weak = strength * 0.6f, Strong = strength, Duration = 0f, Attack = 0.1f, Handheld = false };
 
     /// <summary>Constant motor strengths for a time (0: until stopped).</summary>
+    [IgnoreMember]
     public static HapticEffect Constant(float weak, float strong, float seconds) => new() { Weak = weak, Strong = strong, Duration = seconds, Handheld = false };
 }

@@ -8,6 +8,7 @@ namespace GodotEnhancedInput;
 internal partial class InputPlayer
 {
     /// <summary>True while the scene tree is paused (only when this player is inside a tree).</summary>
+    [IgnoreMember]
     public bool IsTreePaused => IsInsideTree() && GetTree().Paused;
 
     /// <summary>
@@ -25,6 +26,7 @@ internal partial class InputPlayer
     /// input changed. Changes are placed in time by when they reached the player (see
     /// <see cref="UseEventTimes"/>); Godot does not give events their own timestamps.
     /// </summary>
+    [IgnoreMember]
     public void Tick(double delta)
     {
         if (_ticking || _dispatching)
@@ -155,6 +157,7 @@ internal partial class InputPlayer
     /// deltas passed in are not wall-clock time. Godot delivers most events once per frame; enable
     /// <c>input_devices/buffering/agile_event_flushing</c> for finer arrival times.
     /// </summary>
+    [IgnoreMember]
     public bool UseEventTimes { get; set; }
 
     /// <summary>The clock arrival times are taken from, in microseconds (Godot's monotonic clock by default; tests can set their own).</summary>
@@ -168,6 +171,7 @@ internal partial class InputPlayer
     public const int MaxStepsPerTick = 128;
 
     /// <summary>The evaluation steps the last tick ran: one per input event evaluated, plus the frame itself.</summary>
+    [IgnoreMember]
     public int LastTickSteps { get; private set; }
 
     [IgnoreMember]
@@ -182,6 +186,7 @@ internal partial class InputPlayer
     /// the moment being evaluated). It follows the deltas the player is ticked with, so it pauses with the
     /// game and replays exactly; input buffers and <see cref="ActionState.LastTriggeredTime"/> use it.
     /// </summary>
+    [IgnoreMember]
     public double InputTime => _ticking ? StepInputTime : _inputTime;
 
     [IgnoreMember]
@@ -321,6 +326,7 @@ internal partial class InputPlayer
     /// binding, source, modifier list or trigger list in place while its context is active (adding or
     /// removing bindings, contexts, rebinding and mode changes are noticed on their own).
     /// </summary>
+    [IgnoreMember]
     public void RefreshBindings()
     {
         _planDirty = true;
@@ -328,9 +334,11 @@ internal partial class InputPlayer
     }
 
     /// <summary>How many times the active bindings were compiled (for profiling and tests).</summary>
+    [IgnoreMember]
     public int PlanCompileCount { get; private set; }
 
     /// <summary>How many calls to <see cref="Tick"/> were ignored because they came from inside a tick.</summary>
+    [IgnoreMember]
     public int ReentrantTicksIgnored { get; private set; }
 
     [IgnoreMember]

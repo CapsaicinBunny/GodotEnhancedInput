@@ -58,6 +58,7 @@ public partial class TouchLayoutRoot : Control
     private Vector2 AreaSize => Size.X > 0 && Size.Y > 0 ? Size : GetViewportRect().Size;
 
     /// <summary>Places the controls named in the layout, scales them and sets their opacity.</summary>
+    [IgnoreMember]
     public void Apply()
     {
         if (Layout == null) return;
@@ -77,6 +78,7 @@ public partial class TouchLayoutRoot : Control
     }
 
     /// <summary>Stores the current position and size of every control in the layout (creating one if needed).</summary>
+    [IgnoreMember]
     public TouchLayout Capture()
     {
         Layout ??= new TouchLayout();
@@ -101,6 +103,7 @@ public partial class TouchLayoutRoot : Control
     }
 
     /// <summary>In edit mode, drags controls (public so tests can drive it).</summary>
+    [IgnoreMember]
     public bool HandleEditEvent(InputEvent @event)
     {
         if (!_editMode) return false;

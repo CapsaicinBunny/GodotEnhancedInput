@@ -22,12 +22,15 @@ internal partial class InputPlayer
     private double _replayClock;   // seconds of the replay played so far (stamps replayed samples)
 
     /// <summary>Whether input is being recorded.</summary>
+    [IgnoreMember]
     public bool IsRecording => _recording != null;
 
     /// <summary>Whether a recording is being replayed (live input is ignored meanwhile).</summary>
+    [IgnoreMember]
     public bool IsReplaying => _replay != null;
 
     /// <summary>The next tick of the replay to play (0-based).</summary>
+    [IgnoreMember]
     public int ReplayPosition => _replayIndex;
 
     /// <summary>
@@ -111,6 +114,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Stops a replay early. Live input is accepted again.</summary>
+    [IgnoreMember]
     public void StopReplay()
     {
         if (_replay == null) return;

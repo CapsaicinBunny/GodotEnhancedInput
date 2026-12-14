@@ -251,9 +251,11 @@ public partial class AxisHistoryPlot : Control
     public int ChannelCount => _compare > 0 ? _compare : _channels.Count;
 
     /// <summary>A channel's name.</summary>
+    [IgnoreMember]
     public string ChannelName(int channel) => channel >= 0 && channel < _channels.Count ? _channels[channel].Name : string.Empty;
 
     /// <summary>Sets the channels shown (forgets their history).</summary>
+    [IgnoreMember]
     public void SetChannels(params string[] names)
     {
         _channels.Clear();
@@ -268,6 +270,7 @@ public partial class AxisHistoryPlot : Control
     /// (<see cref="OffsetColor"/>); hovering reads all three. With several components ("X", "Y", "Z"), one is shown
     /// at a time and the legend picks it. Feed it with <see cref="Add(Vector4, Vector4, double)"/>. Forgets the history.
     /// </summary>
+    [IgnoreMember]
     public void SetComparison(params string[] components)
     {
         _channels.Clear();
@@ -280,6 +283,7 @@ public partial class AxisHistoryPlot : Control
     }
 
     /// <summary>Comparing: adds a reading and its correction at a time (seconds), components in order.</summary>
+    [IgnoreMember]
     public void Add(Vector4 raw, Vector4 corrected, double time)
     {
         if (_compare == 0)
@@ -298,6 +302,7 @@ public partial class AxisHistoryPlot : Control
     public float? CorrectedAt(int component, double time) => _compare > 0 && component >= 0 && component < _compare ? ValueAt(_compare + component, time) : null;
 
     /// <summary>Forgets the history and statistics (keeps the channels).</summary>
+    [IgnoreMember]
     public void Clear()
     {
         foreach (var c in _channels)
@@ -321,6 +326,7 @@ public partial class AxisHistoryPlot : Control
     }
 
     /// <summary>Adds a value of a channel at a time (seconds).</summary>
+    [IgnoreMember]
     public void Add(int channel, float value, double time)
     {
         if (channel < 0 || channel >= _channels.Count) return;
@@ -345,6 +351,7 @@ public partial class AxisHistoryPlot : Control
     }
 
     /// <summary>Adds a value to every channel at once (components in channel order).</summary>
+    [IgnoreMember]
     public void Add(Vector4 values, double time)
     {
         for (int i = 0; i < ChannelCount; i++) Add(i, values[i], time);
@@ -364,6 +371,7 @@ public partial class AxisHistoryPlot : Control
     }
 
     /// <summary>The points of a channel kept (for tests and tools).</summary>
+    [IgnoreMember]
     public int PointCount(int channel) => channel >= 0 && channel < _channels.Count ? _channels[channel].Points.Count : 0;
 
     /// <summary>A channel's value at a time (the last value at or before it), or null.</summary>
@@ -392,6 +400,7 @@ public partial class AxisHistoryPlot : Control
     }
 
     /// <summary>The newest time shown (the group's clock or view; the pause moment while paused; else the latest sample).</summary>
+    [IgnoreMember]
     public double Now()
     {
         if (_group != null) return _group.Now;

@@ -18,6 +18,7 @@ internal partial class InputPlayer
     /// The binding layout the player uses, or null for the base bindings (the default layout). Setting it is
     /// <see cref="SetLayout(InputBindingLayout)"/>.
     /// </summary>
+    [IgnoreMember]
     public InputBindingLayout Layout
     {
         get => _layout;
@@ -25,12 +26,14 @@ internal partial class InputPlayer
     }
 
     /// <summary>The id of the layout the player uses (empty: the base bindings).</summary>
+    [IgnoreMember]
     public string LayoutId => _layout?.Id ?? string.Empty;
 
     /// <summary>
     /// Switches to a layout of the loaded configuration by id or display name (empty or null: the base
     /// bindings). False, and nothing changes, when the configuration has no such layout.
     /// </summary>
+    [IgnoreMember]
     public bool SetLayout(string idOrName)
     {
         if (string.IsNullOrEmpty(idOrName))
@@ -50,6 +53,7 @@ internal partial class InputPlayer
     /// keeps its state (a hold under way goes on); one that changed starts afresh, ending as
     /// <see cref="InputEndReason.LayoutChanged"/>. The player's own rebinds still apply on top of the layout.
     /// </summary>
+    [IgnoreMember]
     public void SetLayout(InputBindingLayout layout)
     {
         if (ReferenceEquals(_layout, layout)) return;
@@ -79,6 +83,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Goes back to the base bindings (the default layout).</summary>
+    [IgnoreMember]
     public void ResetLayout() => SetLayout((InputBindingLayout)null);
 
     /// <summary>The layouts the player can switch to: the loaded configuration's.</summary>
@@ -140,10 +145,12 @@ internal partial class InputPlayer
     }
 
     /// <summary>The triggers a binding has in the player's layout. <paramref name="context"/> is the context the binding is read in; only the layout's overrides for that context apply. A null context means the first of the player's known contexts (<see cref="GetKnownContexts"/>) that holds the binding.</summary>
+    [IgnoreMember]
     public Godot.Collections.Array<InputTrigger> GetEffectiveTriggers(ActionBinding binding, EnhancedInputMappingContext context = null)
         => _layout == null || binding == null ? binding?.Triggers : ResolveBinding(binding, context).TriggerList;
 
     /// <summary>The glyph a binding's prompts show in the player's layout (null: automatic). <paramref name="context"/> is the context the binding is read in; only the layout's overrides for that context apply. A null context means the first of the player's known contexts (<see cref="GetKnownContexts"/>) that holds the binding.</summary>
+    [IgnoreMember]
     public Texture2D GetEffectivePromptGlyph(ActionBinding binding, EnhancedInputMappingContext context = null)
         => _layout == null || binding == null ? binding?.PromptGlyph : ResolveBinding(binding, context).PromptGlyph;
 
@@ -161,14 +168,17 @@ internal partial class InputPlayer
     // ------------------------------------------------------------------
 
     /// <summary>The slot a binding is rebound by in the player's layout (empty: not rebindable there). <paramref name="context"/> is the context the binding is read in; only the layout's overrides for that context apply. A null context means the first of the player's known contexts (<see cref="GetKnownContexts"/>) that holds the binding.</summary>
+    [IgnoreMember]
     public string GetEffectiveRebindId(ActionBinding binding, EnhancedInputMappingContext context = null)
         => binding == null ? string.Empty : _layout == null ? binding.RebindId ?? string.Empty : ResolveBinding(binding, context).RebindId;
 
     /// <summary>The input modes a binding belongs to in the player's layout (empty: every mode). <paramref name="context"/> is the context the binding is read in; only the layout's overrides for that context apply. A null context means the first of the player's known contexts (<see cref="GetKnownContexts"/>) that holds the binding.</summary>
+    [IgnoreMember]
     public string[] GetEffectiveGroups(ActionBinding binding, EnhancedInputMappingContext context = null)
         => binding == null ? System.Array.Empty<string>() : _layout == null ? binding.Groups : ResolveBinding(binding, context).GroupList;
 
     /// <summary>The controllers a binding works on in the player's layout (none: every controller). <paramref name="context"/> is the context the binding is read in; only the layout's overrides for that context apply. A null context means the first of the player's known contexts (<see cref="GetKnownContexts"/>) that holds the binding.</summary>
+    [IgnoreMember]
     public ControllerFamilies GetEffectiveControllers(ActionBinding binding, EnhancedInputMappingContext context = null)
         => binding == null ? ControllerFamilies.None : _layout == null ? binding.Controllers : ResolveBinding(binding, context).Controllers;
 

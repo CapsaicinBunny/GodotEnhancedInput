@@ -106,8 +106,10 @@ public partial class DeviceProfile : Resource
     }
 
     /// <summary>The friendly name of a numbered button, or null.</summary>
+    [IgnoreMember]
     public string ButtonName(int index) => ButtonNames != null && ButtonNames.TryGetValue(index, out var n) && !string.IsNullOrEmpty(n) ? n : null;
 
     /// <summary>The friendly name of a numbered axis, or null.</summary>
+    [IgnoreMember]
     public string AxisName(int index) => AxisNames != null && AxisNames.TryGetValue(index, out var n) && !string.IsNullOrEmpty(n) ? n : null;
 }

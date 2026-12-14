@@ -45,6 +45,7 @@ public partial class TriggerNode : InputStepNode
     [Export] public Array<InputTrigger> Triggers { get; set; } = new();
 
     /// <summary>A step for a trigger on an input.</summary>
+    [IgnoreMember]
     public static TriggerNode Of(InputSource input, params InputTrigger[] triggers)
     {
         var node = new TriggerNode { Input = input };

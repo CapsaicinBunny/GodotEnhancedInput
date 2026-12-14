@@ -45,6 +45,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
     [Export] public string[] FormerIds { get; set; } = System.Array.Empty<string>();
 
     /// <summary>Whether a text is this action's id, name or a former id.</summary>
+    [IgnoreMember]
     public bool Matches(string idOrName) => MatchesIdentity(idOrName, Id, Name, FormerIds);
 
     /// <summary>Text for menus and prompts. Falls back to <see cref="Name"/>.</summary>
@@ -279,10 +280,12 @@ public partial class EnhancedInputAction : EnhancedInputResource
     }
 
     /// <summary>Creates an action in code.</summary>
+    [IgnoreMember]
     public static EnhancedInputAction Create(string name, ActionValueKind kind = ActionValueKind.Digital)
         => new() { Name = name, ValueKind = kind };
 
     /// <summary>Text for menus and prompts.</summary>
+    [IgnoreMember]
     public string GetDisplayName() => string.IsNullOrEmpty(DisplayName) ? Name : DisplayName;
 
     /// <inheritdoc/>

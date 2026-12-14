@@ -26,6 +26,7 @@ public partial class EnhancedInputMappingContext
     /// one (<see cref="FormatException"/>) or an extra that is not a modifier or trigger (<see cref="ArgumentException"/>)
     /// adds nothing.
     /// </summary>
+    [IgnoreMember]
     public ActionBinding Add(EnhancedInputAction action, string path, params Resource[] modifiersAndTriggers)
         => Add(action, InputSourcePath.Parse(path), modifiersAndTriggers);
 
@@ -34,6 +35,7 @@ public partial class EnhancedInputMappingContext
     /// read first: when one is not a path (<see cref="FormatException"/>), none is added, so a corrected retry adds
     /// each once.
     /// </summary>
+    [IgnoreMember]
     public EnhancedInputMappingContext Bind(EnhancedInputAction action, params string[] paths)
     {
         if (paths == null || paths.Length == 0) return this;
@@ -52,6 +54,7 @@ public partial class ActionBinding
     /// (use <see cref="When"/> or <see cref="Unless"/>), a null or any other resource throws
     /// <see cref="ArgumentException"/> naming it, and nothing is added.
     /// </summary>
+    [IgnoreMember]
     public ActionBinding With(params Resource[] modifiersAndTriggers)
     {
         AddExtras(modifiersAndTriggers, nameof(modifiersAndTriggers));
@@ -118,37 +121,46 @@ public partial class ActionBinding
     }
 
     /// <summary>Fires once when the input goes down (<see cref="PressedTrigger"/>).</summary>
+    [IgnoreMember]
     public ActionBinding Pressed() => With(new PressedTrigger());
 
     /// <summary>Fires once when the input is let go (<see cref="ReleasedTrigger"/>).</summary>
+    [IgnoreMember]
     public ActionBinding Released() => With(new ReleasedTrigger());
 
     /// <summary>Fires after the input is held for <paramref name="seconds"/> (<see cref="HoldTrigger"/>).</summary>
+    [IgnoreMember]
     public ActionBinding Hold(float seconds = 0.5f, bool oneShot = false) => With(new HoldTrigger { HoldSeconds = seconds, OneShot = oneShot });
 
     /// <summary>
     /// Fires on a release within <paramref name="seconds"/> of the press (<see cref="TapTrigger"/>); with
     /// <paramref name="taps"/> above 1, on the release that completes that many taps (2: a double tap).
     /// </summary>
+    [IgnoreMember]
     public ActionBinding Tap(float seconds = 0.2f, int taps = 1) => With(new TapTrigger { TapSeconds = seconds, Taps = taps });
 
     /// <summary>
     /// Fires only while <paramref name="condition"/> holds (<see cref="ConditionTrigger"/>, Require); with
     /// <paramref name="atPress"/>, only if it already held when the input went down (modifier-first chords).
     /// </summary>
+    [IgnoreMember]
     public ActionBinding When(InputCondition condition, bool atPress = false)
         => With(new ConditionTrigger { Condition = condition, CheckAt = atPress ? ConditionCheck.AtPress : ConditionCheck.Always });
 
     /// <summary>Stays quiet while <paramref name="condition"/> holds (<see cref="ConditionTrigger"/>, Block).</summary>
+    [IgnoreMember]
     public ActionBinding Unless(InputCondition condition)
         => With(new ConditionTrigger { Condition = condition, Mode = ConditionTriggerMode.Block });
 
     /// <summary>Ignores small movement (<see cref="DeadzoneModifier"/>, radial).</summary>
+    [IgnoreMember]
     public ActionBinding Deadzone(float lower = 0.2f, float upper = 1f) => With(new DeadzoneModifier { Lower = lower, Upper = upper });
 
     /// <summary>Multiplies the value, every component of it (<see cref="ScaleModifier"/>, W of 4D values too).</summary>
+    [IgnoreMember]
     public ActionBinding Scale(float factor) => With(new ScaleModifier { Scale = new Vector3(factor, factor, factor), ScaleW = factor });
 
     /// <summary>Flips the value (<see cref="NegateModifier"/>).</summary>
+    [IgnoreMember]
     public ActionBinding Negate() => With(new NegateModifier());
 }

@@ -84,6 +84,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>The default file for this player's profile.</summary>
+    [IgnoreMember]
     public string DefaultProfilePath => $"user://input/{ProfileId}.json";
 
     [IgnoreMember]
@@ -93,6 +94,7 @@ internal partial class InputPlayer
     /// A stable id for this player's saved profile (default <c>player_&lt;n&gt;</c>, given when the player
     /// is created and never changed by re-indexing). Set it to tie a profile to a user or save slot.
     /// </summary>
+    [IgnoreMember]
     public string ProfileId
     {
         get => string.IsNullOrEmpty(_profileId) ? $"player_{PlayerIndex}" : _profileId;
@@ -113,6 +115,7 @@ internal partial class InputPlayer
     internal IReadOnlyList<string> LastProfileLoadWarnings { get; private set; } = System.Array.Empty<string>();
 
     /// <summary>Saves the profile (to <see cref="DefaultProfilePath"/> when no path is given).</summary>
+    [IgnoreMember]
     public Error SaveProfile(string path = null)
     {
         if (path == null) WarnIfProfileIdGenerated();
@@ -135,6 +138,7 @@ internal partial class InputPlayer
     /// keeps the current one; a blank path (empty or only white space) is <see cref="ProfileLoadStatus.InvalidName"/>, as
     /// saving to one is <see cref="Error.InvalidParameter"/>.
     /// </summary>
+    [IgnoreMember]
     public ProfileLoadStatus LoadProfile(string path = null)
     {
         var warnings = new List<string>();
@@ -158,6 +162,7 @@ internal partial class InputPlayer
     /// object itself, so it never leaves the runtime as it is. A public read goes through
     /// <see cref="GetEffectiveSource(ActionBinding, EnhancedInputMappingContext, out bool)"/> and <see cref="HandOut"/>.
     /// </remarks>
+    [IgnoreMember]
     public InputSource GetEffectiveSource(ActionBinding binding, EnhancedInputMappingContext context = null)
         => GetEffectiveSource(binding, context, out _);
 
@@ -257,6 +262,7 @@ internal partial class InputPlayer
     /// Makes a context's rebindable bindings appear in <see cref="GetRebindSlots"/> even while it is not
     /// active (e.g. gameplay bindings listed in a menu).
     /// </summary>
+    [IgnoreMember]
     public void RegisterRebindContext(EnhancedInputMappingContext context)
     {
         if (context == null || _rebindContexts.Contains(context)) return;
@@ -265,6 +271,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Stops listing a context registered with <see cref="RegisterRebindContext"/>.</summary>
+    [IgnoreMember]
     public void UnregisterRebindContext(EnhancedInputMappingContext context) => _rebindContexts.Remove(context);
 
     /// <summary>The active contexts (by priority) followed by the registered ones, without duplicates.</summary>
@@ -490,6 +497,7 @@ internal partial class InputPlayer
     public RebindResult ClearRebind(string id) => Rebind(id, null);
 
     /// <summary>Returns a slot to its default source.</summary>
+    [IgnoreMember]
     public bool ResetRebind(string id)
     {
         if (string.IsNullOrEmpty(id)) return false;
@@ -516,6 +524,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Returns every slot to its default source.</summary>
+    [IgnoreMember]
     public void ResetAllRebinds() => Profile.Clear();
 
     private void SetSlotSource(RebindSlot slot, InputSource source)
@@ -532,6 +541,7 @@ internal partial class InputPlayer
     // ------------------------------------------------------------------
 
     /// <summary>The folder for this player's named profiles: <c>user://input/&lt;ProfileId&gt;</c>.</summary>
+    [IgnoreMember]
     public string ProfileFolder => $"user://input/{ProfileId}";
 
     /// <summary>The names of this player's saved named profiles.</summary>
@@ -562,6 +572,7 @@ internal partial class InputPlayer
     /// Saves the current profile under a name (e.g. "default", "left-handed", "couch"). The profile takes the name only
     /// when the save succeeds. <see cref="Error.InvalidParameter"/> for a name <see cref="IsValidProfileName"/> refuses.
     /// </summary>
+    [IgnoreMember]
     public Error SaveProfileAs(string name)
     {
         if (!IsValidProfileName(name)) return Error.InvalidParameter;
@@ -577,6 +588,7 @@ internal partial class InputPlayer
     /// Loads a named profile. Anything but <see cref="ProfileLoadStatus.Loaded"/> keeps the current one; a name no profile
     /// can have is <see cref="ProfileLoadStatus.InvalidName"/>.
     /// </summary>
+    [IgnoreMember]
     public ProfileLoadStatus LoadProfileNamed(string name)
     {
         if (IsValidProfileName(name)) return LoadProfile($"{ProfileFolder}/{name}.json");
@@ -589,6 +601,7 @@ internal partial class InputPlayer
     /// Deletes a named profile file: <see cref="Error.Ok"/>, <see cref="Error.FileNotFound"/> when there is none,
     /// <see cref="Error.InvalidParameter"/> for a name no profile can have, or the file system's error.
     /// </summary>
+    [IgnoreMember]
     public Error DeleteProfile(string name)
     {
         if (!IsValidProfileName(name)) return Error.InvalidParameter;
@@ -601,6 +614,7 @@ internal partial class InputPlayer
     /// changes nothing; a blank path (empty or only white space) is <see cref="ProfileLoadStatus.InvalidName"/>, as for
     /// <see cref="ApplyPreset"/> and a named profile.
     /// </summary>
+    [IgnoreMember]
     public ProfileLoadStatus ImportPreset(string path, bool replace = false)
     {
         if (string.IsNullOrWhiteSpace(path)) return ProfileLoadStatus.InvalidName;   // no file can have it: nothing to look for
@@ -627,6 +641,7 @@ internal partial class InputPlayer
     /// of the current profile or replacing it. <see cref="ProfileLoadStatus.Missing"/> when there is no such preset,
     /// <see cref="ProfileLoadStatus.InvalidName"/> for a blank one (empty or only white space); anything but Loaded changes nothing.
     /// </summary>
+    [IgnoreMember]
     public ProfileLoadStatus ApplyPreset(string nameOrPath, bool replace = false)
     {
         if (string.IsNullOrWhiteSpace(nameOrPath)) return ProfileLoadStatus.InvalidName;
@@ -638,6 +653,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Writes the current profile to any path, to share as a preset.</summary>
+    [IgnoreMember]
     public Error ExportProfile(string path) => Profile.Save(path);
 
     // ------------------------------------------------------------------
@@ -645,15 +661,19 @@ internal partial class InputPlayer
     // ------------------------------------------------------------------
 
     /// <summary>Whether a capture is waiting for a press.</summary>
+    [IgnoreMember]
     public bool IsCapturing => _captureId != null;
 
     /// <summary>The slot being captured, or null.</summary>
+    [IgnoreMember]
     public string CaptureId => _captureId;
 
     /// <summary>The part being captured (see <see cref="RebindPart"/>), or −1 for the whole slot.</summary>
+    [IgnoreMember]
     public int CapturePart => _capturePart;
 
     /// <summary>Whether the last capture ended because its time ran out.</summary>
+    [IgnoreMember]
     public bool LastCaptureTimedOut { get; private set; }
 
     [IgnoreMember]
@@ -729,6 +749,7 @@ internal partial class InputPlayer
     /// it ended with (<see cref="RebindCaptureStatus.Canceled"/>, <see cref="RebindCaptureStatus.TimedOut"/> or
     /// <see cref="RebindCaptureStatus.Replaced"/>).
     /// </summary>
+    [IgnoreMember]
     public void CancelCapture(RebindCaptureStatus reason = RebindCaptureStatus.Canceled)
     {
         if (_captureId == null) return;

@@ -13,6 +13,7 @@ public partial class NotCondition : InputCondition
     [Export] public InputCondition Condition { get; set; }
 
     /// <summary>The opposite of a condition.</summary>
+    [IgnoreMember]
     public static NotCondition Of(InputCondition condition) => new() { Condition = condition };
 
     /// <inheritdoc/>

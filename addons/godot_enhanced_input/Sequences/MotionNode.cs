@@ -121,10 +121,12 @@ public partial class MotionNode : InputStepNode
     private bool _flickTowardsDirection;
 
     /// <summary>A rotation of a stick.</summary>
+    [IgnoreMember]
     public static MotionNode Rotate(InputSource stick, float degrees, TurnSense sense)
         => new() { Input = stick, Kind = MotionKind.Rotation, Degrees = degrees, Sense = sense };
 
     /// <summary>A motion of a stick.</summary>
+    [IgnoreMember]
     public static MotionNode Of(InputSource stick, MotionKind kind, Vector2 direction, TurnSense sense = TurnSense.Clockwise)
         => new() { Input = stick, Kind = kind, Direction = direction, Sense = sense };
 

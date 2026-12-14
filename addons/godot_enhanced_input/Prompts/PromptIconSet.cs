@@ -19,6 +19,7 @@ public partial class PromptIconSet : Resource
     [Export] public PromptIconSet Fallback { get; set; }
 
     /// <summary>The icon for a key in a style, or null. A <see cref="Fallback"/> chain that loops back is followed once.</summary>
+    [IgnoreMember]
     public Texture2D GetIcon(string iconKey, JoypadStyle style = JoypadStyle.Generic)
     {
         if (string.IsNullOrEmpty(iconKey)) return null;
@@ -42,6 +43,7 @@ public partial class PromptIconSet : Resource
     /// wins while the binding is not rebound (a rebound source gets the icon of what it was rebound to). The family is the
     /// one of the controllers the user's layout limits the binding to (<see cref="ActionPrompt.Controllers"/>).
     /// </summary>
+    [IgnoreMember]
     public Texture2D GetIcon(ActionPrompt prompt)
     {
         if (prompt.LayoutSetsGlyph) return prompt.LayoutGlyph ?? GetIcon(prompt.IconKey, prompt.Style);

@@ -543,6 +543,7 @@ public partial class CalibrationWizard : PanelContainer
     // ------------------------------------------------------------------
 
     /// <summary>A controller's name for menus: its recognised model and its own name ("DualShock 4 — PS4 Controller (#0)").</summary>
+    [IgnoreMember]
     public static string DeviceLabel(int device)
     {
         string name = Input.GetJoyName(device);
@@ -559,6 +560,7 @@ public partial class CalibrationWizard : PanelContainer
     public const int PenDevice = -12;
 
     /// <summary>Whether this device (a phone or tablet) reports motion sensors.</summary>
+    [IgnoreMember]
     public static bool HasHandheldSensors()
         => Input.GetAccelerometer() != Vector3.Zero || Input.GetGyroscope() != Vector3.Zero || Input.GetGravity() != Vector3.Zero;
 
@@ -582,6 +584,7 @@ public partial class CalibrationWizard : PanelContainer
     }
 
     /// <summary>Lists the devices by name (call when controllers connect or disconnect).</summary>
+    [IgnoreMember]
     public void RefreshDevices()
     {
         if (_devicePicker == null) return;
@@ -624,6 +627,7 @@ public partial class CalibrationWizard : PanelContainer
     }
 
     /// <summary>What a device can calibrate: this device's sensors, a pen's pressure, a controller's sticks, triggers, axes and sensors.</summary>
+    [IgnoreMember]
     public static bool Offers(int device, CalibrationTarget target) => device switch
     {
         SourceKey.Handheld => target is CalibrationTarget.Gyroscope or CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer,
@@ -837,6 +841,7 @@ public partial class CalibrationWizard : PanelContainer
     }
 
     /// <summary>Starts a calibration of <see cref="Target"/> on <see cref="Device"/>.</summary>
+    [IgnoreMember]
     public void Begin()
     {
         ConfigureView();
@@ -875,6 +880,7 @@ public partial class CalibrationWizard : PanelContainer
     // ------------------------------------------------------------------
 
     /// <summary>Applies the result (writes it into <see cref="Profile"/> when set). A rejected result is not applied.</summary>
+    [IgnoreMember]
     public void Apply()
     {
         var result = Result;
@@ -898,6 +904,7 @@ public partial class CalibrationWizard : PanelContainer
     /// Goes back to the calibration applied before; <see cref="Profile"/>, when set, gets back what it held before
     /// the last <see cref="Apply"/>.
     /// </summary>
+    [IgnoreMember]
     public void Revert()
     {
         Applied = _previouslyApplied;
@@ -913,6 +920,7 @@ public partial class CalibrationWizard : PanelContainer
     }
 
     /// <summary>Discards the measurement and what was applied (a profile already written keeps what it has).</summary>
+    [IgnoreMember]
     public void Reset()
     {
         Session = null;
@@ -924,6 +932,7 @@ public partial class CalibrationWizard : PanelContainer
     }
 
     /// <summary>The result as text, with the modifiers that apply it on a binding (sensors and pens are calibrated there).</summary>
+    [IgnoreMember]
     public string ResultText()
     {
         var result = Result;
@@ -952,6 +961,7 @@ public partial class CalibrationWizard : PanelContainer
     private void CopyResult() => DisplayServer.ClipboardSet(ResultText());
 
     /// <summary>Marks the result as saved (the editor calls it after writing the device profile).</summary>
+    [IgnoreMember]
     public void MarkSaved()
     {
         Saved = true;
@@ -966,6 +976,7 @@ public partial class CalibrationWizard : PanelContainer
     /// The corrected reading: the result's calibration (centre and range per axis), then the inner and outer
     /// deadzone (radial for sticks); the gyroscope's bias removed. The raw reading when there is no result.
     /// </summary>
+    [IgnoreMember]
     public Vector4 Correct(Vector4 raw)
     {
         var result = Result;
@@ -1008,6 +1019,7 @@ public partial class CalibrationWizard : PanelContainer
     }
 
     /// <summary>Feeds one reading to the running session (what <c>_Process</c> does with the device).</summary>
+    [IgnoreMember]
     public void Feed(Vector4 reading, double delta)
     {
         Session?.Update(reading, delta);
@@ -1160,6 +1172,7 @@ public partial class CalibrationWizard : PanelContainer
     /// Goes on from the current step once its requirement is met: starts the calibration, accepts the range, applies
     /// the validated result, then asks to save it (<see cref="SaveRequested"/>).
     /// </summary>
+    [IgnoreMember]
     public void Continue()
     {
         var stage = Session?.Stage ?? CalibrationStage.Idle;

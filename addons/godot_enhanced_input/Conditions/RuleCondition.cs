@@ -60,6 +60,7 @@ public partial class RuleCondition : InputCondition
     }
 
     /// <summary>A condition from a rule.</summary>
+    [IgnoreMember]
     public static RuleCondition Of(string rule) => new() { Rule = rule };
 
     /// <summary>Why the rule does not parse, or null when it does.</summary>

@@ -52,6 +52,7 @@ public partial class EventNode : SequenceNode, IEventEffect
     [Export] public float Value { get; set; } = 1f;
 
     /// <summary>A named event.</summary>
+    [IgnoreMember]
     public static EventNode Named(string name) => new() { EventName = new StringName(name) };
 
     /// <inheritdoc/>

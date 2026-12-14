@@ -599,10 +599,11 @@ public sealed class GeneratorTests
         }, all);
     }
 
-    // D12: on a [ScriptApi] type Godot also registers the public C# members under their C# names, beside the generated
-    // snake_case API. Each must be [IgnoreMember] (SB053), but for what Godot or the editor needs by that name.
+    // D12, and U-A for every class: Godot also registers the public C# members under their C# names, beside the
+    // generated snake_case API. Each must be [IgnoreMember] (SB053), but for what Godot or the editor needs by that name
+    // or what a recorded decision keeps ([ScriptReachable]).
     [Fact]
-    public void ThePascalCaseSecondSurface_OfAScriptType_MustBeIgnored_ButForWhatGodotNeeds()
+    public void ThePascalCaseSecondSurface_OfEveryClass_MustBeIgnored_ButForWhatGodotNeeds()
     {
         const string source = Header + """
             [assembly: ScriptApi(typeof(Thing))]
@@ -617,11 +618,13 @@ public sealed class GeneratorTests
                 public virtual void Customize() { }
             }
             public partial class NotScriptFacing : RefCounted { public void Open() { } }
+            public partial class Kept : Resource { [ScriptReachable("decided")] public int Size { get; set; } }
             """;
         var (built, trees, _) = Sources(source).AsBuilt(Array.Empty<(string, string)>());
         var all = ScriptSurface.SecondSurface(built, trees).Select(e => $"{e.Type.Name}.{e.Member.Name}={e.Kept ?? "hide"}").Order(StringComparer.Ordinal);
         Assert.Equal(new[]
         {
+            "Kept.Size=accepted: decided", "NotScriptFacing.Open=hide",
             "Thing.Close=hide", "Thing.Count=[Export]", "Thing.Customize=virtual", "Thing.IsOpen=hide",
             "Thing.ToString=overrides an engine or .NET member", "Thing._Ready=engine callback",
         }, all);

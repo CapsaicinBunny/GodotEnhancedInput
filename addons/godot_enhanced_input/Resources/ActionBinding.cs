@@ -66,6 +66,7 @@ public partial class ActionBinding : Resource
     internal bool HasOwnId => !string.IsNullOrEmpty(_id);
 
     /// <summary>A new unique binding id ("b_3f9c2a71").</summary>
+    [IgnoreMember]
     [ApiTier(ApiTier.Tooling)]
     public static string NewId() => "b_" + System.Guid.NewGuid().ToString("N")[..8];
 
@@ -130,6 +131,7 @@ public partial class ActionBinding : Resource
     /// The glyph this binding shows in a glyph <paramref name="family"/>: that family's override, else
     /// <see cref="PromptGlyph"/>, else null (automatic).
     /// </summary>
+    [IgnoreMember]
     public Texture2D PromptGlyphFor(string family)
         => !string.IsNullOrEmpty(family) && PromptGlyphsByFamily != null && PromptGlyphsByFamily.TryGetValue(family, out var glyph) && glyph != null
             ? glyph
@@ -164,6 +166,7 @@ public partial class ActionBinding : Resource
     [Export] public string OptionId { get; set; } = string.Empty;
 
     /// <summary>Makes the binding select an enum option and returns it (for code-built contexts).</summary>
+    [IgnoreMember]
     public ActionBinding Selects(string optionId)
     {
         OptionId = optionId ?? string.Empty;
@@ -189,6 +192,7 @@ public partial class ActionBinding : Resource
     }
 
     /// <summary>Puts the binding in groups and returns it (for code-built contexts).</summary>
+    [IgnoreMember]
     public ActionBinding InGroups(params string[] groups)
     {
         Groups = groups ?? System.Array.Empty<string>();
@@ -216,6 +220,7 @@ public partial class ActionBinding : Resource
     public bool IsRebindable => !string.IsNullOrEmpty(RebindId);
 
     /// <summary>Makes the binding rebindable and returns it (for code-built contexts).</summary>
+    [IgnoreMember]
     public ActionBinding Rebindable(string id, string displayName = null, string category = null)
     {
         RebindId = id ?? string.Empty;
@@ -229,6 +234,7 @@ public partial class ActionBinding : Resource
     /// Creates a binding in code. Extra arguments may be modifiers and triggers, in order; anything else (a condition:
     /// use <see cref="When"/> or <see cref="Unless"/>) throws <see cref="System.ArgumentException"/> naming it.
     /// </summary>
+    [IgnoreMember]
     public static ActionBinding Create(EnhancedInputAction action, InputSource source, params Resource[] modifiersAndTriggers)
     {
         var binding = new ActionBinding { Action = action, Source = source };

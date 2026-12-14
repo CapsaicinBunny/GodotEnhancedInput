@@ -101,9 +101,11 @@ public partial class PressNode : InputStepNode
     public ActionEvents AnyOfEvents { get; set; } = ActionEvents.Triggered;
 
     /// <summary>A press of an input.</summary>
+    [IgnoreMember]
     public static PressNode Of(InputSource input, PressMoment moment = PressMoment.Press) => new() { Input = input, Moment = moment };
 
     /// <summary>A moment of an action (by default: it becomes triggered).</summary>
+    [IgnoreMember]
     public static PressNode Of(EnhancedInputAction action, ActionStepMoment moment = ActionStepMoment.Triggered)
         => new() { Source = StepSource.Action, Action = action, ActionMoment = moment };
 

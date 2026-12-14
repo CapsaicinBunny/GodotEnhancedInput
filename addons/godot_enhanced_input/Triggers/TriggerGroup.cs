@@ -85,6 +85,7 @@ public partial class TriggerGroup : InputTrigger
     private TriggerRole _groupRole = TriggerRole.Explicit;
 
     /// <summary>A group of triggers combined by <paramref name="mode"/>.</summary>
+    [IgnoreMember]
     public static TriggerGroup Of(TriggerGroupMode mode, params InputTrigger[] triggers)
     {
         var group = new TriggerGroup { Mode = mode };

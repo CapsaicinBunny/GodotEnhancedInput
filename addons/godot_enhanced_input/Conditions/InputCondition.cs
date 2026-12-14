@@ -117,6 +117,7 @@ public abstract partial class InputCondition : Resource
     /// tick. Conditions that read the user are false when it is null or closed.
     /// </summary>
     /// <exception cref="ObjectDisposedException">The user's handle was disposed.</exception>
+    [IgnoreMember]
     public bool Evaluate(InputUser user, EnhancedInputAction action = null)
         => Evaluate(new ConditionContext(InputUser.OpenRuntime(user), action));
 

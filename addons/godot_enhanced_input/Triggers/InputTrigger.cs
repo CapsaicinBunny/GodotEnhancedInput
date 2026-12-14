@@ -386,15 +386,18 @@ public abstract partial class InputTrigger : Resource
     }
 
     /// <summary>Whether a value reaches <see cref="ActuationThreshold"/> (and is non-zero).</summary>
+    [IgnoreMember]
     public bool IsActuated(Vector3 value) => IsActuated(value.Length());
 
     /// <summary>Whether a magnitude reaches <see cref="ActuationThreshold"/> (and is non-zero).</summary>
+    [IgnoreMember]
     public bool IsActuated(float magnitude) => magnitude > 0f && magnitude >= ActuationThreshold;
 
     /// <summary>
     /// Whether a magnitude counts as actuated, given whether it was: a pressed value stays pressed down to
     /// <see cref="ReleaseThreshold"/> when that is set below <see cref="ActuationThreshold"/>.
     /// </summary>
+    [IgnoreMember]
     public bool IsActuated(float magnitude, bool wasActuated)
     {
         if (magnitude <= 0f) return false;

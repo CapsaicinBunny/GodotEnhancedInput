@@ -16,6 +16,7 @@ public partial class ModifierNode : SequenceNode
     [Export] public InputModifier Modifier { get; set; }
 
     /// <summary>A node for a modifier.</summary>
+    [IgnoreMember]
     public static ModifierNode Of(InputModifier modifier) => new() { Modifier = modifier };
 
     /// <inheritdoc/>
