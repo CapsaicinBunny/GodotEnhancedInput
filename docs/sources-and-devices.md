@@ -3,7 +3,7 @@
 An `InputSource` says what a binding reads. Make one in the Inspector (type a path in a mapping's
 *Input* box, or *New Input Source* and set its fields), in code
 (`InputSource.ForKey(Key.Space)`, `InputSource.ForJoyStick(JoyStickSide.Left)`…), or from a short
-text path (`InputSourcePath.Parse("pad:left_stick")`).
+text path (`InputSourcePath.Parse("pad:left_stick")`, see [source paths](#source-paths)).
 
 ## Opposing inputs
 
@@ -59,7 +59,7 @@ gravity (pointing to the ground at rest).
 | `Composite` | other sources combined (below) | `key:ctrl + key:s`, `mouse:left \| pad:rt`, `axis1d(pad:lt, pad:rt)` | from its parts |
 | `None` | nothing — e.g. a binding that only carries a macro (a Sequence trigger) | `none` | — |
 
-Joypad sources with device −1 (`pad:`) read any pad the player owns; `pad2:` reads pad 2 only.
+Joypad sources with device −1 (`pad:a`) read any pad the player owns; `pad[2]:a` reads pad 2 only.
 Button and axis names follow Godot's enum names, case- and underscore-insensitive, with position
 aliases (`south`, `east`, `west`, `north`) and shoulder aliases (`lb`, `rb`, `lt`, `rt`). A stick
 pressed in is `pad:left_stick_press` / `pad:right_stick_press` (or `l3` / `r3`): `pad:left_stick` is
@@ -71,6 +71,50 @@ number depends on the hardware (a wheel's steering is usually axis 0, a flight s
 throttle axis 3; a hat reads as the d-pad). Listen in the editor finds the one you move, the Devices workspace
 shows them all, and a [device profile](#device-profiles) can name them for prompts. The editor's input list
 (`InputControlCatalog`) offers these usual layouts and every axis and button by number.
+
+### Source paths
+
+A path is a source as text: `InputSourcePath.Parse(text)` reads one (a `FormatException` says what is wrong),
+`InputSourcePath.Format(source)` writes one. The editor's *Input* boxes and input list, `BindingShortcuts`,
+device layouts, the input catalog and the GDScript rebinding methods all take the same paths.
+
+- **Device and control:** `<device>:<control>` — `key:space`, `pad:a`, `mouse:left`, `touch:drag`, `pen:pressure`,
+  `gesture:pinch`, `device:gyroscope` (the handheld's own sensor), `inputmap:jump`, `virtual:touch_move`, and
+  `@<type>:<control>` for a backend's device (`@wheel:steering`, `@midi:cc/64`).
+- **Keys:** `key:` by position, `keycode:` by key code, `keylabel:` by printed label; `key:left_shift`,
+  `key:right_ctrl` for one side (only Shift, Ctrl, Alt and Meta have sides: a side on another key, from `ForKey(Key.A, KeyLocation.Left)`
+  or left in the Inspector, is no input and the validator's `invalid-source` error). Two or four keys as an axis:
+  `keys:a/d`, `keys:w/s/a/d`, and `keycodes:` / `keylabels:` for the other matches; `wasd` and `arrows` are short
+  for `keys:w/s/a/d` and `keys:up/down/left/right`. A key with no name of its own (a label such as 'é') is written
+  by its code in hexadecimal: `keylabel:0xe9`.
+- **Device indices:** in brackets after the device, the same for pads, fingers and backend devices:
+  `pad[2]:a`, `touch[1]:drag`, `@xr[1]:trigger`, `@ps5[0]:trigger`. No brackets is any device. A pad's second
+  touchpad is part of the control (`pad[0]:touchpad1/fingers`); buttons and axes by number are `pad:button12`,
+  `pad:axis7+`, `mouse:button12`.
+- **Half axes:** `+` or `-` right after an axis, `pad:left_x+`, `pad:axis3-`.
+- **Composites:** `a + b` (held modifiers, then the value), `a | b` (the strongest); `+` binds tighter than `|`,
+  and parentheses group: `(key:a | key:b) + key:c`. Every mode also has a function form, named after it:
+  `anyof(…)`, `withmodifiers(…)` (written so only with fewer than two parts), `axis1d(…)` to `axis4d(…)`
+  (exactly 2, 4, 6, 8 parts), `pose(…)` and `pose2d(…)` (1 to 4), `ray(…)` (1 or 2). `none` is no input, or a
+  part not set. `pose(@xr:aim/*)` and `ray(@xr:aim/*)` are every part of a backend pose (`aim/position`,
+  `aim/orientation`… as `InputSource.Pose("xr", "aim")` makes them); `pose(@tracker:position)` is a pose of that one
+  control. `skeleton(@xr:hand)` is the same as `@xr:hand`.
+- **Names:** the words the plugin knows (devices, controls, composites) are Godot's enum names in any case, with or
+  without underscores. Names a project chooses — InputMap actions, virtual controls, a backend's device type and
+  control — are kept exactly, case included (`@XR:trigger` is not `@xr:trigger`: device types match exactly at run
+  time). They are written as they are when they hold only letters, digits and `_ - . /`, and in double quotes
+  otherwise, with `\"` for a quote and `\\` for a backslash: `inputmap:"move left"`, `virtual:"a | b"`,
+  `@"my rig"[0]:"knob, left"`.
+- **Spaces** between the parts are allowed (`key:ctrl+key:s` reads as `key:ctrl + key:s`). `Format` writes one
+  canonical spelling: `Format(Parse(text))` gives it back unchanged, aliases (`pad:south`, `pad:lt`, `wasd`)
+  become the names they stand for.
+
+A path names what a source reads, not its settings: the opposing-input rules, a contact's selection and release
+window and a pose's *Allow Mixed Devices* are set on the resource (typing a path over a source keeps them). For every
+valid source, `Parse(Format(source))` reads the same inputs. Sources that are not inputs have no path: Godot's
+sentinel buttons and axes (`Invalid`, `SdlMax`, `Max`, also when made with `ForJoyButton` or `ForJoyAxis`), a side on a key
+without sides, an index below −1, a composite whose part count does not fit its mode. The validator reports them
+(`invalid-source`).
 
 ### Value natures
 

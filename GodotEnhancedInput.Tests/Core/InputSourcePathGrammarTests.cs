@@ -519,6 +519,27 @@ public class InputSourcePathGrammarTests
         InputSourcePath.Format(InputSourcePath.Parse("virtual:\"plain\"")).Should().Be("virtual:plain");
     }
 
+    [Fact]
+    public void RetypingAPath_KeepsTheSettingsAPathDoesNotSpellOut()
+    {
+        var contact = InputSource.ForTouch(TouchChannel.Contact);
+        contact.ContactSelection = ContactSelection.Latest;
+        contact.ReleaseVelocityWindow = 0.3f;
+        var retyped = BindingEditing.KeepSettings(InputSourcePath.Parse(InputSourcePath.Format(contact)), contact);
+        InputSourceJson.SameInput(retyped, contact).Should().BeTrue("the contact's selection and release window are kept");
+
+        var pose = InputSource.Pose(InputSource.ForDeviceControl("ctl", "aim/position", 0), InputSource.ForDeviceControl("ctl", "aim/orientation", 1));
+        pose.AllowMixedDevices = true;
+        retyped = BindingEditing.KeepSettings(InputSourcePath.Parse(InputSourcePath.Format(pose)), pose);
+        InputSourceJson.SameInput(retyped, pose).Should().BeTrue("Allow Mixed Devices is kept");
+
+        var axis = InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D, KeyMatch.Label);
+        axis.Opposing = OpposingInputs.LastWins;
+        axis.OpposingVertical = OpposingInputs.NegativeWins;
+        retyped = BindingEditing.KeepSettings(InputSourcePath.Parse(InputSourcePath.Format(axis)), axis);
+        InputSourceJson.SameInput(retyped, axis).Should().BeTrue("the opposing rules are kept");
+    }
+
     // ------------------------------------------------------------------
     //  Every path the repository writes
     // ------------------------------------------------------------------
