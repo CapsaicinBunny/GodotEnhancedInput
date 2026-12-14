@@ -82,7 +82,12 @@ internal partial class InputPlayer
                     bindingTrace.Sample = input;
                     trace.Bindings.Add(bindingTrace);
                 }
-                if (memory.Suppressed) memory.Resume(held: input.IsActuated);
+                if (memory.Suppressed)
+                {
+                    // Shown again: input held now was held all along (see PrimeResumed).
+                    memory.Suppressed = false;
+                    if (compiled.HasTriggers) PrimeResumed(compiled.Triggers, memory.Triggers, input.IsActuated);
+                }
                 bool bindingTracked = false;
                 for (int k = 0; k < compiled.Keys.Length && !bindingTracked; k++)
                     bindingTracked = Raw.IsTracked(compiled.Keys[k]);

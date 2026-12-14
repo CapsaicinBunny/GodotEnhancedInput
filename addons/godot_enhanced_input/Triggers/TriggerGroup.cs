@@ -185,6 +185,18 @@ public partial class TriggerGroup : InputTrigger
         finally { Leave(); }
     }
 
+    // The triggers in the group primed as held all along (TriggerSet.Prime), their memories made as an evaluation makes them.
+    internal void Prime(TriggerMemory memory, float magnitude, bool? sampleActuated)
+    {
+        if (!Enter()) return;
+        try
+        {
+            var triggers = Triggers;
+            TriggerSet.Prime(triggers, GroupMemory.Of(memory).For(triggers, triggers?.Count ?? 0), magnitude, sampleActuated);
+        }
+        finally { Leave(); }
+    }
+
     private bool Enter() => ReentryGuard<TriggerGroup>.Enter(this);
 
     private static void Leave() => ReentryGuard<TriggerGroup>.Leave();
