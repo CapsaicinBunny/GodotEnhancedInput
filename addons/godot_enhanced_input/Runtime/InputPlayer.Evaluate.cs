@@ -180,8 +180,10 @@ internal partial class InputPlayer : IChannelMask
                     var shaped = ActionValue.Shape(kind, value);
                     input = Accumulate(kind, input, shaped, mode);
                     if (kind != ActionValueKind.Euler) value = shaped;
+                    int depthRefusals = ReentryGuard.DepthRefusals;
                     value = ApplyModifiers(compiled.Modifiers, memory.Modifiers, value, kind, source?.Nature ?? ValueNature.State,
                         bindingTrace != null && compiled.Modifiers.Length != 0 ? bindingTrace.Modifiers : null);
+                    if (ReentryGuard.DepthRefusals != depthRefusals) value = CutTooDeep(action);
                     if (kind == ActionValueKind.Euler) value = ActionValue.Shape(kind, value);
                     raw = Accumulate(kind, raw, value, mode);
                     memory.Held = !ActionValue.IsZeroOf(kind, value);   // after its modifiers: a stick inside its deadzone gives nothing
@@ -194,6 +196,11 @@ internal partial class InputPlayer : IChannelMask
                     {
                         var phases = bindingTrace == null ? null : TracePhases(compiled.Triggers.Length);
                         var phase = TriggerSet.Evaluate(compiled.Triggers, memory.Triggers, value, kind, _delta, this, action, phases, compiled.PairedTapDistance);
+                        if (ReentryGuard.DepthRefusals != depthRefusals)
+                        {
+                            CutTooDeep(action);
+                            phase = TriggerPhase.Idle;
+                        }
                         if (phase > bindingPhase) bindingPhase = phase;
                         fires = phase == TriggerPhase.Triggered;
                         if (fires) firing = Accumulate(kind, firing, value, mode);
@@ -289,8 +296,10 @@ internal partial class InputPlayer : IChannelMask
                 // What the combined value is: the nature of the bindings that gave it (an idle alternate binding does
                 // not turn motion into held state), else of every binding evaluated. Mixed natures count as held state.
                 if (trace != null) trace.Combined = firing;
+                int actionDepthRefusals = ReentryGuard.DepthRefusals;
                 var value = Trim(kind, ApplyModifiers(actionModifiers, state.ModifierMemories, firing, kind, firingNature ?? nature ?? ValueNature.State,
                     trace != null && (actionModifiers?.Count ?? 0) != 0 ? trace.Modifiers : null));
+                if (ReentryGuard.DepthRefusals != actionDepthRefusals) value = CutTooDeep(action);
                 // Whole numbers are rounded (and limited) after the action's modifiers, the way the action says.
                 if (kind == ActionValueKind.Integer) value = new Vector4(action.ToInteger(value.X), 0f, 0f, 0f);
                 TriggerPhase finalPhase;
@@ -305,7 +314,12 @@ internal partial class InputPlayer : IChannelMask
                     var phases = trace == null ? null : TracePhases(actionTriggers.Count);
                     finalPhase = TriggerSet.Evaluate(actionTriggers, state.TriggerMemories, value, kind, _delta, this, action, phases);
                     if (trace != null) CopyTriggerPhases(actionTriggers, trace.Triggers);
-                    if (finalPhase == TriggerPhase.Idle && bindingPhase == TriggerPhase.Ongoing) finalPhase = TriggerPhase.Ongoing;
+                    if (ReentryGuard.DepthRefusals != actionDepthRefusals)
+                    {
+                        CutTooDeep(action);
+                        finalPhase = TriggerPhase.Idle;
+                    }
+                    else if (finalPhase == TriggerPhase.Idle && bindingPhase == TriggerPhase.Ongoing) finalPhase = TriggerPhase.Ongoing;
                 }
                 else
                 {
@@ -737,6 +751,19 @@ internal partial class InputPlayer : IChannelMask
 
     /// <summary>A channel consumed by a mapping limited to some controllers.</summary>
     private readonly record struct LimitedConsumption(SourceKey Key, int Rank, ControllerFamilies Controllers);
+
+    // A binding (or an action's own stages) whose graph nests deeper than ReentryGuard.MaxDepth was evaluated only down to
+    // there: it gives nothing, rather than a value or phase a part of the graph made.
+    [IgnoreMember]
+    private Vector4 CutTooDeep(EnhancedInputAction action)
+    {
+        if (_warnedTooDeep.Add(action))
+            GD.PushWarning($"[GodotEnhancedInput] The stages of {action} nest more than {ReentryGuard.MaxDepth} deep (trigger groups, branches or macros): its binding gives nothing.");
+        return Vector4.Zero;
+    }
+
+    [IgnoreMember]
+    private readonly HashSet<EnhancedInputAction> _warnedTooDeep = new();
 
     /// <summary>
     /// Runs a modifier chain on a numeric value, in order, skipping the modifiers that do not support the action's kind

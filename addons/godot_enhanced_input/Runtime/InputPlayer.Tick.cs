@@ -1336,11 +1336,27 @@ internal sealed class ReadCollector
         Actions.Clear();
         Inputs.Clear();
         _visiting.Clear();
+        _depth = 0;
         Known = true;
     }
 
     // A disabled trigger is still scheduled (unlike a disabled modifier): Enabled can be switched at run time without
     // a new plan, and a trigger switched back on must already be evaluated at the steps it needs.
+    // How deep the walk is in macros, branches and conditions: past ReentryGuard.MaxDepth, what they read is not known
+    // (the action is evaluated at every step), rather than walking as deep as they nest.
+    private int _depth;
+
+    private bool Deeper()
+    {
+        if (_depth >= ReentryGuard.MaxDepth)
+        {
+            Known = false;
+            return false;
+        }
+        _depth++;
+        return true;
+    }
+
     public void Trigger(InputTrigger trigger)
     {
         // A group's triggers can be edited after the plan is made (adding a chord to it), which no plan would notice:
@@ -1352,7 +1368,12 @@ internal sealed class ReadCollector
         }
         if (trigger == null || !trigger.ReadsOtherActions) return;
         var type = trigger.GetType();
-        if (type == typeof(SequenceTrigger)) Sequence(((SequenceTrigger)trigger).Sequence);
+        if (type == typeof(SequenceTrigger))
+        {
+            if (!Deeper()) return;
+            try { Sequence(((SequenceTrigger)trigger).Sequence); }
+            finally { _depth--; }
+        }
         else if (type == typeof(ConditionTrigger)) Condition(((ConditionTrigger)trigger).Condition);
 
         else Known = false;   // a cooldown's own timing, or a trigger of the project's own
@@ -1371,9 +1392,14 @@ internal sealed class ReadCollector
             if (!_visiting.Add(branch)) return;   // inside itself: walked once
             if (branch.UsesAction) Actions.Add(branch.Action);
             if (branch.Mix == BranchMix.Switch && branch.Condition == BranchCondition.Condition) Condition(branch.When);
-            foreach (var chain in branch.Chains())
-                if (chain != null)
-                    foreach (var inner in chain) Modifier(inner);
+            if (!Deeper()) return;
+            try
+            {
+                foreach (var chain in branch.Chains())
+                    if (chain != null)
+                        foreach (var inner in chain) Modifier(inner);
+            }
+            finally { _depth--; }
         }
         else Known = false;
     }
@@ -1402,7 +1428,12 @@ internal sealed class ReadCollector
             return;
         }
         var children = _children.ToArray();
-        foreach (var child in children) Condition(child);
+        if (!Deeper()) return;
+        try
+        {
+            foreach (var child in children) Condition(child);
+        }
+        finally { _depth--; }
     }
 
     public void Sequence(InputSequence sequence)

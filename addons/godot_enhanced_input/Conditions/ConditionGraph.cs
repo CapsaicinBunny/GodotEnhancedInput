@@ -26,6 +26,9 @@ public static class ConditionGraph
         return path.GetRange(start, path.Count - start);
     }
 
+    /// <summary>Whether conditions nest inside <paramref name="root"/> more than <see cref="ConditionGuard.MaxDepth"/> deep (never asked whole).</summary>
+    internal static bool NestsTooDeep(InputCondition root) => ResourceGraph.ExceedsDepth(root, ChildrenOf, ConditionGuard.MaxDepth);
+
     /// <summary>Whether <paramref name="target"/> is <paramref name="root"/> or held by it, at any depth (safe on cycles).</summary>
     public static bool Contains(InputCondition root, InputCondition target) => ResourceGraph.Reaches(root, target, ChildrenOf);
 

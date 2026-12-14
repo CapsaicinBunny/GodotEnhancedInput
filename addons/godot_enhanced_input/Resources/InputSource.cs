@@ -273,10 +273,31 @@ public partial class InputSource : Resource
     [IgnoreMember]
     private static int DepthOf(InputSource source)
     {
-        if (source == null || source._kind != SourceKind.Composite || source.Parts == null) return 0;
-        int deepest = 0;
-        foreach (var part in source.Parts) deepest = System.Math.Max(deepest, DepthOf(part));
-        return deepest + 1;
+        // Without recursion, and each shared part once: called only on a source that holds no cycle (CompositeDepth),
+        // which may still nest deeper than the thread's stack or share parts at every level.
+        if (!IsComposite(source)) return 0;
+        var depth = new System.Collections.Generic.Dictionary<InputSource, int>(ReferenceEqualityComparer.Instance);
+        var pending = new System.Collections.Generic.Stack<(InputSource Node, bool PartsDone)>();
+        pending.Push((source, false));
+        while (pending.Count > 0)
+        {
+            var (node, partsDone) = pending.Pop();
+            if (depth.ContainsKey(node)) continue;
+            if (!partsDone)
+            {
+                pending.Push((node, true));
+                foreach (var part in node._parts)
+                    if (IsComposite(part) && !depth.ContainsKey(part)) pending.Push((part, false));
+                continue;
+            }
+            int deepest = 0;
+            foreach (var part in node._parts)
+                if (IsComposite(part)) deepest = System.Math.Max(deepest, depth[part]);
+            depth[node] = deepest + 1;
+        }
+        return depth[source];
+
+        static bool IsComposite(InputSource s) => s != null && s._kind == SourceKind.Composite && s._parts != null;
     }
 
     /// <summary>Why a source cannot be saved or used whole (it holds itself, or nests too deep), or null when it can.</summary>

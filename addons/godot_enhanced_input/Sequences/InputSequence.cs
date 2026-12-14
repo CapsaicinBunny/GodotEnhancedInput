@@ -401,6 +401,10 @@ public partial class InputSequence : Resource
     [ApiTier(ApiTier.Tooling)]
     public List<InputSequence> FindNestedCycle() => ResourceGraph.FindCycle(this, Nested);
 
+    /// <summary>Whether macros nest inside this one more than <see cref="ReentryGuard.MaxDepth"/> deep (deeper ones never run).</summary>
+    [IgnoreMember]
+    internal bool NestsTooDeep() => ResourceGraph.ExceedsDepth(this, Nested, ReentryGuard.MaxDepth);
+
     // The sequences a sequence holds directly: those of the Sequence triggers on its Trigger steps, in order.
     private static IEnumerable<InputSequence> Nested(InputSequence sequence)
     {

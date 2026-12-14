@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using System;
 using Godot;
 
@@ -141,18 +143,30 @@ public partial class BranchModifier : InputModifier
             if (BuiltInTypes.MayReadOtherActions(this)) return true;   // a project's subclass: what it reads is not known
             if (Action != null && UsesAction) return true;
             if (_mix == BranchMix.Switch && _condition == BranchCondition.Condition && When != null && When.ReadsOtherActions) return true;
-            if (!Enter()) return false;   // inside itself: what it reads is already being asked
+            // A branch already answered in this question answered no (a yes ends the question): one that several chains
+            // share is asked once, not once for every way down to it, which took time exponential in the nesting.
+            bool first = _readsAsking++ == 0;
             try
             {
-                if (ChainReadsOtherActions(Then) || ChainReadsOtherActions(Else)) return true;
-                if (Cases != null)
-                    foreach (var item in Cases)
-                        if (item != null && ChainReadsOtherActions(item.Modifiers)) return true;
-                return false;
+                if (first) (_readsAnswered ??= new(ReferenceEqualityComparer.Instance)).Clear();
+                if (!_readsAnswered.Add(this) || !Enter()) return false;   // answered, or inside itself: already being asked
+                try
+                {
+                    if (ChainReadsOtherActions(Then) || ChainReadsOtherActions(Else)) return true;
+                    if (Cases != null)
+                        foreach (var item in Cases)
+                            if (item != null && ChainReadsOtherActions(item.Modifiers)) return true;
+                    return false;
+                }
+                finally { Leave(); }
             }
-            finally { Leave(); }
+            finally { _readsAsking--; }
         }
     }
+
+    // The branches asked so far in the outermost ReadsOtherActions question on this thread, and how deep it is.
+    [System.ThreadStatic] private static System.Collections.Generic.HashSet<BranchModifier> _readsAnswered;
+    [System.ThreadStatic] private static int _readsAsking;
 
     [IgnoreMember]
     private static bool ChainReadsOtherActions(Godot.Collections.Array<InputModifier> chain)
@@ -181,6 +195,11 @@ public partial class BranchModifier : InputModifier
     /// </summary>
     [ApiTier(ApiTier.Tooling)]
     public static System.Collections.Generic.List<InputModifier> FindCycle(InputModifier modifier) => ResourceGraph.FindCycle(modifier, Inner);
+
+    /// <summary>Whether branches nest inside <paramref name="modifier"/> more than <see cref="ReentryGuard.MaxDepth"/> deep (deeper ones pass their value through).</summary>
+    [IgnoreMember]
+    internal static bool NestsTooDeep(InputModifier modifier)
+        => ResourceGraph.ExceedsDepth(modifier, static m => Inner(m).Where(static inner => inner is BranchModifier), ReentryGuard.MaxDepth);
 
     /// <summary>Whether putting <paramref name="child"/> into one of <paramref name="parent"/>'s chains would make a cycle.</summary>
     [IgnoreMember]
@@ -283,7 +302,8 @@ public partial class BranchModifier : InputModifier
         if (!Enter())
         {
             // Met inside itself (the validator reports the cycle): passing the value through ends it.
-            if (WarnOnce.First(ref _warnedCycle))
+            // Too deep: the player gives nothing from the binding and says so (InputPlayer.CutTooDeep).
+            if (!ReentryGuard.AtLimit && WarnOnce.First(ref _warnedCycle))
                 GD.PushWarning("[GodotEnhancedInput] A Branch modifier holds itself in one of its chains; there it passes its value through.");
             return value;
         }

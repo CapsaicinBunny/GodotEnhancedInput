@@ -147,6 +147,7 @@ public static class BindingValidator
                 Add(binding.IsRebindable ? IssueSeverity.Info : IssueSeverity.Warning, IssueRules.NoInput,
                     binding.IsRebindable ? "No default input (left for the player to choose)." : "The binding has no input.");
 
+            BeginWalk();
             CheckLists(binding.Modifiers, binding.Triggers, binding.Action, bound, Add);
             if (binding.Action != null) CheckStructuredBinding(binding, Add);
 
@@ -221,6 +222,7 @@ public static class BindingValidator
             else if (names.TryGetValue(action.Name, out var other) && other != action) Add(IssueSeverity.Warning, IssueRules.DuplicateActionName, $"Two different actions are named \"{action.Name}\".");
             else names[action.Name] = action;
 
+            BeginWalk();
             CheckLists(action.Modifiers, action.Triggers, action, bound, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
             CheckStructuredAction(action, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
             if (action.Events != null)
@@ -374,6 +376,16 @@ public static class BindingValidator
         return false;
     }
 
+    // The branches (with the kind they receive) and groups already checked in the walk of one binding's or action's
+    // lists. A branch or group that several chains share is checked once, where it is first met: walking it again for
+    // every way down to it took time exponential in how deep shared branches nest.
+    [System.ThreadStatic] private static HashSet<(object Stage, ActionValueKind? Kind)> _walked;
+
+    private static void BeginWalk() => (_walked ??= new()).Clear();
+
+    // False when the walk of these lists already checked this branch or group for this kind.
+    private static bool FirstVisit(object stage, ActionValueKind? kind) => _walked?.Add((stage, kind)) ?? true;
+
     private static void CheckLists(
         Godot.Collections.Array<InputModifier> modifiers,
         Godot.Collections.Array<InputTrigger> triggers,
@@ -397,7 +409,8 @@ public static class BindingValidator
                 // A disabled trigger is not part of the configuration now: what it holds is checked by validations run while it is enabled.
                 // A group that holds itself is still a broken resource, enabled or not.
                 case TriggerGroup { Enabled: false } group:
-                    if (FindGroupCycle(group) is { } disabledCycle) ReportGroupCycle(disabledCycle, at, add);
+                    if (GroupNestsTooDeep(group)) ReportNestingTooDeep("Trigger groups", at, add);
+                    else if (FindGroupCycle(group) is { } disabledCycle) ReportGroupCycle(disabledCycle, at, add);
                     break;
                 case { Enabled: false }:
                     break;
@@ -423,12 +436,26 @@ public static class BindingValidator
     private static List<InputTrigger> FindGroupCycle(TriggerGroup group)
         => ResourceGraph.FindCycle<InputTrigger>(group, t => t is TriggerGroup g ? g.Triggers : System.Array.Empty<InputTrigger>());
 
+    // Groups nested inside groups, deeper than players evaluate them (they stay idle there). Checked before the cycle
+    // walk, which would otherwise recurse as deep as the groups go.
+    private static bool GroupNestsTooDeep(TriggerGroup group)
+        => ResourceGraph.ExceedsDepth<InputTrigger>(group, t => t is TriggerGroup g ? g.Triggers.Where(static c => c is TriggerGroup) : System.Array.Empty<InputTrigger>(), ReentryGuard.MaxDepth);
+
+    private static void ReportNestingTooDeep(string what, string at, AddIssue add)
+        => add(IssueSeverity.Error, IssueRules.NestingTooDeep, $"{what} nest more than {ReentryGuard.MaxDepth} deep: players stop there and the binding gives nothing.", at);
+
     private static void ReportGroupCycle(List<InputTrigger> cycle, string at, AddIssue add)
         => add(IssueSeverity.Error, IssueRules.TriggerGroupCycle, $"A trigger group holds itself ({string.Join(" → ", cycle.ConvertAll(InputProfiler.NameOf))}): it stays idle.", at);
 
     // A group must not hold itself, should combine something, and its triggers are checked as a set's are.
     private static void CheckGroup(TriggerGroup group, string at, EnhancedInputAction self, HashSet<EnhancedInputAction> bound, AddIssue add)
     {
+        if (GroupNestsTooDeep(group))
+        {
+            ReportNestingTooDeep("Trigger groups", at, add);
+            return;
+        }
+        if (!FirstVisit(group, null)) return;
         if (FindGroupCycle(group) is { } cycle)
         {
             ReportGroupCycle(cycle, at, add);
@@ -454,6 +481,7 @@ public static class BindingValidator
         }
         if (sequence.FindNestedCycle() is { } nested)
             add(IssueSeverity.Error, IssueRules.SequenceNestedCycle, $"The macro contains itself through a Trigger step's Sequence trigger ({DescribeCycle(nested)}): that step never fires.", at);
+        else if (sequence.NestsTooDeep()) ReportNestingTooDeep("Macros (Sequence triggers on Trigger steps)", at, add);
         var start = sequence.Start;
         if (start == null)
         {
@@ -718,6 +746,12 @@ public static class BindingValidator
             add(IssueSeverity.Error, IssueRules.ConditionCycle, $"{owner}'s condition holds itself ({ConditionGraph.Describe(cycle)}): it never holds.", at);
             return;
         }
+        // Too deep to ask whole: reported once, at the top, and not walked (the walk would go as deep as the conditions).
+        if (ConditionGraph.NestsTooDeep(condition))
+        {
+            add(IssueSeverity.Error, IssueRules.NestingTooDeep, $"{owner}'s conditions nest more than {ConditionGuard.MaxDepth} deep: players stop there and it never holds.", at);
+            return;
+        }
         CheckConditionParts(condition, at, owner, self, bound, add);
     }
 
@@ -835,6 +869,9 @@ public static class BindingValidator
             case LatchModifier { Mode: LatchMode.Sample } latch:
                 (needs, needed, what) = (true, latch.Action, "A Latch modifier in Sample mode");
                 break;
+            case BranchModifier branch when BranchModifier.NestsTooDeep(branch):
+                ReportNestingTooDeep("Branch modifiers", at, add);
+                return;
             case BranchModifier branch when BranchModifier.FindCycle(branch) is { } cycle:
                 // Not walked further: its chains would lead back to it without end.
                 add(IssueSeverity.Error, IssueRules.ModifierCycle, $"A Branch modifier holds itself ({DescribeCycle(cycle)}): there it passes its value through.", at);
@@ -886,6 +923,7 @@ public static class BindingValidator
     // A branch's options must be its Enum action's, and the chains it runs are checked like any list.
     private static void CheckBranch(BranchModifier branch, string at, EnhancedInputAction self, HashSet<EnhancedInputAction> bound, AddIssue add, ActionValueKind? seen)
     {
+        if (!FirstVisit(branch, seen)) return;
         bool blend = branch.Mix == BranchMix.Blend;
         bool cases = !blend && branch.Condition == BranchCondition.OptionCases;
         if (!blend && branch.Condition == BranchCondition.Condition)
@@ -1154,6 +1192,7 @@ internal static class IssueRules
 
     /// <summary>A composite input nests composites deeper than <see cref="InputSource.MaxCompositeDepth"/>.</summary>
     public const string SourceTooDeep = "source-too-deep";
+    public const string NestingTooDeep = "nesting-too-deep";
 
     /// <summary>
     /// An input that is not one (a sentinel joypad button or axis, a side on a key that has none, a composite whose part
@@ -1235,6 +1274,7 @@ internal static class IssueRules
         [StatusKindMismatch] = "Status the action's kind never has",
         [SourceCycle] = "Input holds itself",
         [SourceTooDeep] = "Input nested too deep",
+        [NestingTooDeep] = "Nested too deep",
         [InvalidSource] = "Input is not an input",
         [ModifierCycle] = "Branch holds itself",
         [SequenceNestedCycle] = "Macro holds itself",
