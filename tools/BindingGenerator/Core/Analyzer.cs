@@ -141,7 +141,7 @@ internal sealed class Analyzer
                         var existing = HandWritten(on).GetValueOrDefault(form);
                         if (existing == null)
                             Error("SB010", $"{entry.Type}.{entry.Member} is [ScriptManual] with \"{form}\", but {on.Name} has no method {form}.", Where(symbols[0]));
-                        else methods[on].AddRange(existing.Select(m => Describe(on, m, FormOrigin.Manual, entry.Member, null)));
+                        else methods[on].AddRange(existing.Select(m => Describe(on, m, FormOrigin.Manual, entry.Member, entry.Reason)));
                     }
                     continue;
                 }
@@ -165,12 +165,7 @@ internal sealed class Analyzer
                             Reproduction = generated == null ? Reproduction.Custom : Compare(hand, generated, spec.Symbol),
                         };
                         methods[on].Add(described);
-                        // Strict: a hand-written form the generator would write the same is redundant code to keep in step.
-                        // One that does more (validation, another failure contract, Variant arguments) is a deliberate override.
-                        if (_options.Strict && !described.IsProperty
-                            && described.Reproduction is Reproduction.Exact or Reproduction.ParameterNames or Reproduction.EnumAsInt or Reproduction.Attributes)
-                            Error("SB011", $"{on.Name}.{form} is written by hand for {entry.Type}.{entry.Member}, and the generator writes it the same: " +
-                                           "delete it (dotnet run --project tools/BindingGenerator -- --migrate), then run --write.", described.Location);
+
                     }
                 }
             }
@@ -234,6 +229,19 @@ internal sealed class Analyzer
                 if (!claimed.Contains((type, name)))
                     Error("SB014", $"{type.Name}.{name} is a script method with no C# member: bind it to the member it stands for " +
                                    $"([ScriptManual(\"{name}\")] on it), or mark it [ScriptOnly(reason)] if scripts alone need it.", Where(list[0]));
+
+        // D16: no public script method is written by hand. One is an error under --strict (a warning otherwise), unless it
+        // is an allow-listed exception: [ScriptManual] with a Reason and a Plan, listed every run until it is generated.
+        foreach (var (type, list) in methods)
+            foreach (var m in list.Where(m => m.Origin is FormOrigin.HandWritten or FormOrigin.Manual or FormOrigin.ScriptOnly))
+            {
+                if (m.Origin == FormOrigin.Manual && m.Reason != null)
+                    _diagnostics.Add(new Diagnostic(Severity.Warning, "SB051", $"{type.Name}.{m.Name} is written by hand, an allow-listed exception: {m.Reason}.", m.Location ?? ""));
+                else
+                    _diagnostics.Add(new Diagnostic(_options.Strict ? Severity.Error : Severity.Warning, "SB051",
+                        $"{type.Name}.{m.Name} is written by hand ({m.Origin}): generate it ([ScriptBind], through an adapter with Via if scripts pass " +
+                        "it differently, or [ScriptEntry] for a script-only capability), or allow-list it ([ScriptManual] with Reason and Plan).", m.Location ?? ""));
+            }
 
         // Godot binds a script class's methods whatever their C# access: an internal snake_case method is still one
         // scripts can call (has_method is true), so it is part of what they see until it is renamed or removed.
@@ -404,7 +412,9 @@ internal sealed class Analyzer
         {
             var forms = Strings();
             if (forms.Length == 0) Error("SB009", $"[ScriptManual] on {type.Name}.{member} names no script method.", Where(a));
-            c = new Classification(MemberClass.Manual, forms, null, null, NamedType("On"), Where(a));
+            // D16: a hand-written binding is an allow-listed exception only with why it is one and how it goes away.
+            string? why = Named("Reason"), plan = Named("Plan");
+            c = new Classification(MemberClass.Manual, forms, why != null && plan != null ? $"{why} (plan: {plan})" : null, null, NamedType("On"), Where(a));
         }
         else c = new Classification(MemberClass.Generated, Strings(), null, Named("Setter"), NamedType("On"), Where(a))
         {

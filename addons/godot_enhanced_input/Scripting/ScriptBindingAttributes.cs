@@ -113,6 +113,15 @@ internal sealed class ScriptManualAttribute : Attribute
 
     /// <summary>The type that holds the script methods, when not the member's own (scripts call no C# statics).</summary>
     public Type On { get; set; }
+
+    /// <summary>
+    /// Why the binding cannot be generated yet. With <see cref="Plan"/>, it makes the form an allow-listed exception (D16,
+    /// approved by the owner one by one): listed by every run, and not an error under --strict.
+    /// </summary>
+    public string Reason { get; set; }
+
+    /// <summary>How the exception goes away (what the generator needs to write the form).</summary>
+    public string Plan { get; set; }
 }
 
 /// <summary>The member is C# only: scripts reach the same another way, or its type cannot cross into a script.</summary>

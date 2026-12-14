@@ -9,7 +9,8 @@ namespace BindingGenerator;
 ///   --write   rewrite every generated file (and delete stale ones); refuses while the source breaks a rule.
 ///   --report  also write a Markdown report: every member's classification, every hand-written method and how close the
 ///             generator's version of it is.
-///   --strict  a hand-written method for a member the generator binds is an error (on once the migration is done).
+///   --strict  a public script method written by hand is an error (D16), unless it is an allow-listed exception
+///             ([ScriptManual] with a Reason and a Plan), and so is a nonpublic member Godot registers for scripts.
 ///   --migrate delete the hand-written methods the generator writes the same (exact forwarders) and mark [IgnoreMember]
 ///             the nonpublic members Godot would register for scripts (SB052); then run --write.
 /// </summary>

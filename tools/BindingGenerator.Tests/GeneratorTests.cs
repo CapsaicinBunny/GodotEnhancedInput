@@ -168,8 +168,9 @@ public sealed class GeneratorTests
         Assert.Equal(Reproduction.Custom, Method(r, "Thing", "close").Reproduction);
         Assert.Equal(Reproduction.ParameterNames, Method(r, "Thing", "count").Reproduction);
         Assert.False(r.Files.ContainsKey("addons/x/Generated/Thing.Bindings.g.cs"));   // nothing left to generate
-        // Strict fails on the redundant ones (exact, other parameter names), not on close, which does more.
-        Assert.Equal("SB011 SB011", Codes(Run(Header + """
+        Assert.Equal("SB051 SB051 SB051", Codes(r, Severity.Warning));   // each one listed
+        // Strict (D16): every public script method written by hand is an error, the forwarders and close, which does more.
+        Assert.Equal("SB051 SB051 SB051", Codes(Run(Header + """
             [assembly: ScriptApi(typeof(Thing))]
             public partial class Thing : RefCounted
             {
@@ -181,6 +182,28 @@ public sealed class GeneratorTests
                 public int count(int n) => Count(n);
             }
             """, strict: true)));
+    }
+
+    // D16: a hand-written form is an exception only with a reason and a plan; strict still lists it, without failing.
+    [Fact]
+    public void Strict_AllowsAHandWrittenForm_OnlyWithAReasonAndAPlan()
+    {
+        const string Source = Header + """
+            [assembly: ScriptApi(typeof(Thing))]
+            [assembly: ScriptManual(typeof(Thing), nameof(Thing.Close), "close", Reason = "why", Plan = "how")]
+            [assembly: ScriptManual(typeof(Thing), nameof(Thing.Open), "open", Reason = "why")]
+            public partial class Thing : RefCounted
+            {
+                public void Close() { }
+                public void close() => Close();
+                public void Open() { }
+                public void open() => Open();
+            }
+            """;
+        var r = Run(Source, strict: true);
+        Assert.Equal("SB051", Codes(r));                    // open: a reason without a plan is no exception
+        Assert.Equal("SB051", Codes(r, Severity.Warning));  // close: allow-listed, and listed
+        Assert.Contains(r.Diagnostics, d => d.Code == "SB051" && d.Severity == Severity.Warning && d.Message.Contains("why (plan: how)"));
     }
 
     // How a stale form slipped through before: the C# member went away (or became internal), its script form stayed.
