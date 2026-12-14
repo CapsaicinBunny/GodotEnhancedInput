@@ -321,8 +321,9 @@ public sealed class InputProfile
     public Error Save(string path)
     {
         if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(path.GetFile())) return Error.InvalidParameter;
-        // Written to a temporary file, then moved over the old one, so a crash never leaves half a profile.
-        return TextFiles.Write(path, ToJson(), atomic: true);
+        // Written to a new temporary file, checked, then moved over the old one (TextFiles.Write): a failed save leaves
+        // the old profile as it was.
+        return TextFiles.Write(path, ToJson());
     }
 
     /// <summary>Reads a profile file, or returns null if it is missing or unreadable, or the path is blank (warnings are pushed to Godot's log).</summary>

@@ -378,6 +378,7 @@ user.profiles.apply_preset("res://input/presets/southpaw.json", false)
 Profiles hold player settings as well as rebinding choices ([control schemes and accessibility](modes-and-accessibility.md)).
 Several changes made inside `user.Profiles.Current.Batch(() => { … })` raise `BindingsChanged` once.
 
-Files are written to a temporary file first and then moved over the old one, so a crash or power
-loss mid-save leaves the previous profile intact. Entries that cannot be read (an unknown source, say) are
+Files are written to a new temporary file first, checked, and then moved over the old one, so a save that fails (a
+full disk, a crash mid-write) leaves the previous profile intact and returns an error. The file is not flushed to the
+disk device, so a power loss right after a save is not covered. Entries that cannot be read (an unknown source, say) are
 skipped with a warning instead of failing the whole load; a file in a newer format version is refused.

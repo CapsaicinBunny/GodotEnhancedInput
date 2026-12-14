@@ -76,11 +76,9 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
             if (match.Success) @namespace = match.Groups[1].Value;
         }
         var code = InputCodeGenerator.Generate(config, className, @namespace, path);
-        using (var file = FileAccess.Open(target, FileAccess.ModeFlags.Write))
-        {
-            if (file == null) return $"Could not write {target}: {FileAccess.GetOpenError()}";
-            file.StoreString(code);
-        }
+        // Through the plugin's safe writer: a failed write leaves the class that was there as it was.
+        var written = TextFiles.Write(target, code);
+        if (written != Error.Ok) return $"Could not write {target}: {written}";
         EditorInterface.Singleton.GetResourceFilesystem().UpdateFile(target);
         return $"Wrote {target} (class {className}). Build the project to use it.";
     }

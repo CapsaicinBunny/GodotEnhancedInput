@@ -121,7 +121,7 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
             _a.Error(method, $"the trace could not be written: {e.Message}");
             return Error.InvalidData;
         }
-        // Written beside the target, then renamed over it: a crash mid-write never leaves a half-written profile.
-        return TextFiles.Write(path, json, atomic: true);
+        // Written beside the target, checked, then renamed over it (TextFiles.Write): a failed save leaves the old file.
+        return TextFiles.Write(path, json);
     }
 }

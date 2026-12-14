@@ -1,41 +1,58 @@
+using System;
 using Godot;
 
 namespace GodotEnhancedInput;
 
 /// <summary>
 /// Whole-file text reads and writes through Godot's <see cref="FileAccess"/>, so <c>user://</c> and <c>res://</c> paths
-/// work. Every save in the plugin (profiles, recordings, reports, captures, layouts) goes through here.
+/// work. Every save in the plugin (profiles, recordings, touch layouts, profiler traces, captures, reports, the
+/// debugger tab's exports, the editor's generated classes) goes through <see cref="Write"/>.
 /// </summary>
 internal static class TextFiles
 {
     /// <summary>
-    /// Writes <paramref name="text"/> to <paramref name="path"/>, creating its folder first. With
-    /// <paramref name="atomic"/> the text goes to a temporary file beside the target that is then renamed over it, so a
-    /// crash never leaves half a file, and a folder that cannot be created is an error; otherwise the file is written in
-    /// place and a failed folder creation shows up as the open error. An empty path (or, atomic, one without a file
-    /// name) is <see cref="Error.InvalidParameter"/>.
+    /// Writes <paramref name="text"/> to <paramref name="path"/>, creating its folder first, without ever writing over
+    /// the file that is there: the text goes to a new temporary file beside the target (same folder, so the same file
+    /// system), is read back and compared, and only then replaces the target. A write that fails, or fails part way (a
+    /// full disk), returns its error and leaves the target exactly as it was, with the temporary file removed.
+    /// <para>
+    /// A blank path, one whose file name is blank, one without a file name or one holding a NUL character is
+    /// <see cref="Error.InvalidParameter"/>; spaces inside a name are fine. A folder that cannot be created is that
+    /// error.
+    /// </para>
+    /// <para>
+    /// The replacement is a rename. Where the platform will not rename over an existing file, the old file is first
+    /// moved aside under a new name and put back when the new one cannot take its place; if even that fails, the old
+    /// content stays in the moved-aside file (named in a pushed error) rather than being deleted. The text is not
+    /// flushed to the disk device (no fsync): a power loss right after a save is not covered.
+    /// </para>
     /// </summary>
-    internal static Error Write(string path, string text, bool atomic = false)
+    internal static Error Write(string path, string text)
     {
-        if (string.IsNullOrEmpty(path) || (atomic && string.IsNullOrEmpty(path.GetFile()))) return Error.InvalidParameter;
-        var made = MakeFolder(path, atomic);
+        if (!IsWritablePath(path)) return Error.InvalidParameter;
+        var made = MakeFolder(path);
         if (made != Error.Ok) return made;
-        if (!atomic) return Store(path, text);
 
-        string temporary = path + ".tmp";
-        var stored = Store(temporary, text);
-        if (stored != Error.Ok) return stored;
-        string target = ProjectSettings.GlobalizePath(path);
+        string temporary = FreeName(path, "tmp");
+        if (temporary == null) return Error.AlreadyExists;
         string source = ProjectSettings.GlobalizePath(temporary);
-        var moved = DirAccess.RenameAbsolute(source, target);
-        if (moved != Error.Ok && FileAccess.FileExists(target))
+        var stored = Store(temporary, text);
+        if (stored != Error.Ok)
         {
-            DirAccess.RemoveAbsolute(target);
-            moved = DirAccess.RenameAbsolute(source, target);
+            DirAccess.RemoveAbsolute(source);   // the file this call created, and nothing else
+            return stored;
         }
-        if (moved != Error.Ok) DirAccess.RemoveAbsolute(source);   // no stray .tmp beside a target it could not replace
-        return moved;
+        var replaced = Replace(source, ProjectSettings.GlobalizePath(path), path);
+        if (replaced != Error.Ok && FileAccess.FileExists(temporary)) DirAccess.RemoveAbsolute(source);
+        return replaced;
     }
+
+    /// <summary>
+    /// A path <see cref="Write"/> accepts: not blank, with a file name that is not blank, and no NUL character (Godot
+    /// would cut the name there and write another file).
+    /// </summary>
+    internal static bool IsWritablePath(string path)
+        => !string.IsNullOrWhiteSpace(path) && path.IndexOf('\0') < 0 && !string.IsNullOrWhiteSpace(path.GetFile());
 
     /// <summary>The whole file as text: <see cref="Error.FileNotFound"/> when it does not exist, the open error when it cannot be read.</summary>
     internal static Error Read(string path, out string text)
@@ -51,25 +68,106 @@ internal static class TextFiles
     /// <summary>The whole file as text, or null when it is missing or cannot be opened.</summary>
     internal static string ReadOrNull(string path) => Read(path, out var text) == Error.Ok ? text : null;
 
-    // Creates the folder that holds path. Strict: only when it is missing, and a failure is returned; otherwise ignored.
-    private static Error MakeFolder(string path, bool strict)
+    /// <summary>The file's exact bytes: <see cref="Error.FileNotFound"/> when it does not exist, the open error when it cannot be read.</summary>
+    internal static Error ReadBytes(string path, out byte[] bytes)
+    {
+        bytes = null;
+        if (!FileAccess.FileExists(path)) return Error.FileNotFound;
+        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
+        if (file == null) return FileAccess.GetOpenError();
+        bytes = file.GetBuffer((long)file.GetLength());
+        return Error.Ok;
+    }
+
+    /// <summary>
+    /// A name beside <paramref name="path"/> that no file has: <c>&lt;file&gt;.&lt;8 hex digits&gt;.&lt;suffix&gt;</c>.
+    /// A fresh name each time, so a temporary file never writes over a file of the user's (or a temporary file another
+    /// save is still writing). Null in the unlikely case that every try is taken.
+    /// </summary>
+    internal static string FreeName(string path, string suffix)
+    {
+        for (int i = 0; i < 16; i++)
+        {
+            string name = $"{path}.{System.Random.Shared.Next():x8}.{suffix}";
+            if (!FileAccess.FileExists(name) && !DirAccess.DirExistsAbsolute(ProjectSettings.GlobalizePath(name))) return name;
+        }
+        return null;
+    }
+
+    // Moves the finished temporary file over the target. Where the rename cannot replace an existing file, the target
+    // is moved aside first and put back when the new file cannot take its place; it is never deleted before the new file
+    // is in place, and if putting it back fails too, it stays recoverable in the moved-aside file.
+    private static Error Replace(string source, string target, string path)
+    {
+        var moved = Faults.RenameOverExistingFails && FileAccess.FileExists(target) ? Error.Failed : DirAccess.RenameAbsolute(source, target);
+        if (moved == Error.Ok || !FileAccess.FileExists(target)) return moved;
+
+        string aside = FreeName(target, "old");
+        if (aside == null || DirAccess.RenameAbsolute(target, aside) != Error.Ok) return moved;
+        moved = Faults.SecondRenameFails ? Error.Failed : DirAccess.RenameAbsolute(source, target);
+        if (moved == Error.Ok)
+        {
+            DirAccess.RemoveAbsolute(aside);
+            return Error.Ok;
+        }
+        if (Faults.RestoreFails || DirAccess.RenameAbsolute(aside, target) != Error.Ok)
+            GD.PushError($"[GodotEnhancedInput] {path} could not be replaced or put back; its previous content is in {aside}.");
+        return moved;
+    }
+
+    // Creates the folder that holds path when it is missing; a failure is returned.
+    private static Error MakeFolder(string path)
     {
         var folder = path.GetBaseDir();
         if (string.IsNullOrEmpty(folder)) return Error.Ok;
         var absolute = ProjectSettings.GlobalizePath(folder);
-        if (!strict)
-        {
-            DirAccess.MakeDirRecursiveAbsolute(absolute);
-            return Error.Ok;
-        }
         return DirAccess.DirExistsAbsolute(absolute) ? Error.Ok : DirAccess.MakeDirRecursiveAbsolute(absolute);
     }
 
+    // Writes the text to a new file and checks that all of it reached the file: the write's own result, the file's
+    // error after flushing, and the bytes read back after it is closed (Godot buffers writes, so a full disk can show
+    // only there). Anything short of the whole text is Error.FileCantWrite, never Ok.
     private static Error Store(string path, string text)
     {
-        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
-        if (file == null) return FileAccess.GetOpenError();
-        file.StoreString(text);
-        return Error.Ok;
+        byte[] expected = System.Text.Encoding.UTF8.GetBytes(text ?? string.Empty);
+        using (var file = FileAccess.Open(path, FileAccess.ModeFlags.Write))
+        {
+            if (file == null) return FileAccess.GetOpenError();
+            // Faults.WriteLimit stands in for a disk that fills up part way: the write "succeeds", but only that many bytes
+            // reach the file, which only the check below can see.
+            byte[] stored = Faults.WriteLimit is { } limit && limit < expected.Length ? expected[..limit] : expected;
+            if (!file.StoreBuffer(stored)) return Error.FileCantWrite;
+            file.Flush();
+            if (file.GetError() is not (Error.Ok or Error.FileEof)) return Error.FileCantWrite;
+        }
+        return ReadBytes(path, out var written) == Error.Ok && written.AsSpan().SequenceEqual(expected) ? Error.Ok : Error.FileCantWrite;
+    }
+
+    /// <summary>
+    /// Failures the tests inject where a real one cannot be made on demand on every platform (a full disk, a rename
+    /// that cannot replace an existing file, as on some Windows setups). Off unless a test sets them; never set by the
+    /// plugin.
+    /// </summary>
+    internal static class Faults
+    {
+        /// <summary>Only this many bytes of a write reach the file, though the write reports success.</summary>
+        internal static int? WriteLimit;
+
+        /// <summary>The rename of the new file over an existing target fails.</summary>
+        internal static bool RenameOverExistingFails;
+
+        /// <summary>After the target was moved aside, the rename of the new file into its place fails too.</summary>
+        internal static bool SecondRenameFails;
+
+        /// <summary>Putting the moved-aside target back fails.</summary>
+        internal static bool RestoreFails;
+
+        internal static void Reset()
+        {
+            WriteLimit = null;
+            RenameOverExistingFails = false;
+            SecondRenameFails = false;
+            RestoreFails = false;
+        }
     }
 }
