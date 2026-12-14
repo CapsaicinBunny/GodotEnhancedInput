@@ -303,6 +303,48 @@ public partial class ReleasedCompatibilityTests
             $"Files {version} saved{(byUid ? " (scripts by uid)" : "")} that do not load as saved:\n" + string.Join("\n", problems));
     }
 
+    /// <summary>
+    /// Every scenario a version saved (a configuration with its contexts, bindings, actions, nested sources, modifiers,
+    /// triggers and sequence inside it) loads without an error or warning and holds its whole tree of values as saved
+    /// (scenarios/&lt;name&gt;.txt): what a single resource per file cannot show, shared and nested sub-resources.
+    /// </summary>
+    [Theory, MemberData(nameof(Versions))]
+    public void Released_scenarios_load_with_their_whole_tree(string version)
+    {
+        string from = System.IO.Path.Combine(FolderOf(version), "scenarios");
+        var files = System.IO.Directory.Exists(from) ? System.IO.Directory.GetFiles(from, "*.tres").OrderBy(f => f, StringComparer.Ordinal).ToList() : new();
+        Assert.True(files.Count > 0, $"no scenarios in {from}");
+        string scratch = $"user://gei_compat/{version}/scenarios";
+        DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(scratch));
+        var problems = new List<string>();
+        foreach (var file in files)
+        {
+            string name = System.IO.Path.GetFileNameWithoutExtension(file), path = $"{scratch}/{name}.tres";
+            System.IO.File.WriteAllText(ProjectSettings.GlobalizePath(path), System.IO.File.ReadAllText(file));
+            var log = new EngineErrorLog();
+            OS.AddLogger(log);
+            Resource loaded;
+            try { loaded = ResourceLoader.Load(path, "", ResourceLoader.CacheMode.IgnoreDeep); }
+            finally { OS.RemoveLogger(log); }
+            foreach (var entry in log.Entries.Where(e => e.OnMainThread)) problems.Add($"{name}: loading reported \"{entry.Message}\"");
+            if (loaded == null)
+            {
+                problems.Add($"{name}: did not load");
+                continue;
+            }
+            var want = System.IO.File.ReadAllLines(System.IO.Path.ChangeExtension(file, ".txt"));
+            var got = SavedTree.Of(loaded);
+            for (int i = 0; i < Math.Max(want.Length, got.Count); i++)
+            {
+                string w = i < want.Length ? want[i] : "(nothing)", g = i < got.Count ? got[i] : "(nothing)";
+                if (w == g) continue;
+                problems.Add($"{name}: line {i + 1} saved \"{w}\", loaded \"{g}\"");
+                break;
+            }
+        }
+        Assert.True(problems.Count == 0, $"Scenarios {version} saved that do not load as saved:\n" + string.Join("\n", problems));
+    }
+
     // Each script reference as the editor writes it: uid="..." with the path after it; the path is made wrong on
     // purpose, so only the uid can find the script.
     private static string ByUid(string text, Dictionary<string, SavedSchema.SavedType> schema)

@@ -60,13 +60,104 @@ public class FixtureCapture
             finally { SavedSchema.Free(obj); }
         }
         System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "values.txt"), values.ToString());
+        CaptureScenarios(System.IO.Path.Combine(folder, "scenarios"));
         CaptureJson(System.IO.Path.Combine(folder, "json"));
     }
 
-    // One file of each JSON format, through the API every captured version has.
+    // ---- scenarios: resources as a game puts them together ------------------------------------------------------------
+
+    /// <summary>
+    /// The resources a game really saves are graphs, not one object each: a configuration holding contexts, their
+    /// bindings holding actions (shared with the configuration), sources nesting composites, modifiers and triggers
+    /// nesting others, a sequence of nodes. Each scenario is saved as one file with its sub-resources inside, and its
+    /// whole tree of values is written beside it (&lt;name&gt;.txt) for <see cref="ReleasedCompatibilityTests"/> to compare.
+    /// </summary>
+    private static void CaptureScenarios(string folder)
+    {
+        System.IO.Directory.CreateDirectory(folder);
+        foreach (var (name, resource) in Scenarios())
+        {
+            string file = System.IO.Path.Combine(folder, name + ".tres");
+            var saved = ResourceSaver.Save(resource, file);
+            if (saved != Error.Ok) throw new InvalidOperationException($"scenario {name} was not saved: {saved}");
+            System.IO.File.WriteAllText(System.IO.Path.Combine(folder, name + ".txt"), string.Join("\n", SavedTree.Of(resource)) + "\n");
+        }
+    }
+
+    internal static IEnumerable<(string Name, Resource Resource)> Scenarios()
+    {
+        // An action of every value kind, each bound to a virtual control of its name.
+        var everyKind = EnhancedInputMappingContext.Create("every_kind");
+        var actions = new List<EnhancedInputAction>();
+        foreach (ActionValueKind kind in Enum.GetValues<ActionValueKind>())
+        {
+            var action = kind == ActionValueKind.Enum
+                ? EnhancedInputAction.Enum("kind_enum", "walk", "run", "sneak")
+                : EnhancedInputAction.Create("kind_" + kind.ToString().ToLowerInvariant(), kind);
+            actions.Add(action);
+            everyKind.Bindings.Add(ActionBinding.Create(action, InputSource.ForVirtual(action.Name)));
+        }
+
+        // A context of bindings that carry modifiers and triggers, nested where they nest.
+        var move = EnhancedInputAction.Create("move", ActionValueKind.Axis2D);
+        var jump = EnhancedInputAction.Create("jump");
+        var fire = EnhancedInputAction.Create("fire");
+        var dash = EnhancedInputAction.Create("dash");
+        actions.AddRange(new[] { move, jump, fire, dash });
+        var keys = InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D);
+        var stick = InputSource.ForJoyStick(JoyStickSide.Left);
+        var either = new InputSource { Kind = SourceKind.Composite, CompositeMode = CompositeMode.AnyOf };
+        either.Parts.Add(keys);
+        either.Parts.Add(stick);
+        var shifted = new InputSource { Kind = SourceKind.Composite, CompositeMode = CompositeMode.WithModifiers };
+        shifted.Parts.Add(InputSource.ForKey(Key.Shift));
+        shifted.Parts.Add(either);   // a composite inside a composite
+        var gameplay = EnhancedInputMappingContext.Create("gameplay");
+        gameplay.DefaultPriority = 5;
+        gameplay.Bindings.Add(ActionBinding.Create(move, either, new DeadzoneModifier(), new ScaleModifier { Scale = new Vector3(2, 0.5f, 1) }));
+        gameplay.Bindings.Add(ActionBinding.Create(dash, shifted, new HoldTrigger { HoldSeconds = 0.3f, OneShot = true }));
+        gameplay.Bindings.Add(ActionBinding.Create(jump, InputSource.ForKey(Key.Space),
+            TriggerGroup.Of(TriggerGroupMode.Any, new TapTrigger(), new HoldTrigger { HoldSeconds = 0.8f })));
+        var branch = new BranchModifier { Action = dash };
+        branch.Then.Add(new NegateModifier());
+        branch.Else.Add(new ScaleModifier { Scale = new Vector3(0.5f, 0.5f, 0.5f) });
+        gameplay.Bindings.Add(ActionBinding.Create(fire, InputSource.ForMouseButton(MouseButton.Left), branch, new PressedTrigger()));
+
+        // A macro: jump, then fire within half a second, as a sequence trigger on its own action.
+        var combo = EnhancedInputAction.Create("combo");
+        actions.Add(combo);
+        var first = PressNode.Of(jump, ActionStepMoment.Started);
+        var second = PressNode.Of(fire, ActionStepMoment.Started);
+        second.MaxSeconds = 0.5f;
+        var sequence = InputSequence.Chain(first, second);
+        sequence.ToleranceSeconds = 0.05f;
+        gameplay.Bindings.Add(ActionBinding.Create(combo, InputSource.ForVirtual("combo"), new SequenceTrigger { Sequence = sequence }));
+
+        // A configuration holding all of it, with control schemes and settings.
+        var config = new EnhancedInputConfig { Name = "fixture_game", Description = "Every scenario together" };
+        foreach (var action in actions) config.Actions.Add(action);
+        config.Contexts.Add(everyKind);
+        config.Contexts.Add(gameplay);
+        config.StartupContexts.Add(gameplay);
+        var keyboard = InputControlScheme.Create("keyboard", DeviceKinds.KeyboardMouse, new[] { "kbm" }, DeviceKinds.KeyboardMouse);
+        keyboard.SettingDefaults["look_sensitivity"] = 1.5;
+        var pad = InputControlScheme.Create("pad", DeviceKinds.Joypad, new[] { "pad" }, DeviceKinds.Joypad);
+        config.ControlSchemes.Add(keyboard);
+        config.ControlSchemes.Add(pad);
+        config.DefaultControlScheme = keyboard;
+        config.DefaultSettings["look_sensitivity"] = 1.0;
+        config.DefaultSettings["invert_y"] = 0.0;
+        yield return ("config", config);
+        yield return ("gameplay_context", gameplay);
+        yield return ("nested_source", shifted);
+    }
+
+    // One file of each JSON format, through the API every captured version has; the formats only written (an input
+    // capture, a diagnostics report) from fixed input, so <see cref="SavedJsonFixtureTests"/> can write them again.
     private static void CaptureJson(string folder)
     {
         System.IO.Directory.CreateDirectory(folder);
+        void Write(string name, string text) => System.IO.File.WriteAllText(System.IO.Path.Combine(folder, name), text);
         var profile = new InputProfile { Name = "fixture" };
         profile.SetOverride("act_jump", InputSource.ForKey(Key.J));
         profile.SetOverride("act_fire", InputSource.ForMouseButton(MouseButton.Right));
@@ -85,27 +176,153 @@ public class FixtureCapture
             source.Set("RawIndex", -1);   // a raw index replaces the named joypad axis or button: keep the names in play
             profile.SetOverride("kind_" + kind.ToString().ToLowerInvariant(), source);
         }
-        System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "profile.json"), profile.ToJson());
+        // A composite override with a composite inside it.
+        var inner = new InputSource { Kind = SourceKind.Composite, CompositeMode = CompositeMode.AnyOf };
+        inner.Parts.Add(InputSource.ForKeyAxis2D(Key.Up, Key.Down, Key.Left, Key.Right));
+        inner.Parts.Add(InputSource.ForJoyStick(JoyStickSide.Right));
+        var outer = new InputSource { Kind = SourceKind.Composite, CompositeMode = CompositeMode.WithModifiers };
+        outer.Parts.Add(InputSource.ForKey(Key.Ctrl));
+        outer.Parts.Add(inner);
+        profile.SetOverride("nested_composite", outer);
+        Write("profile.json", profile.ToJson());
 
         var layout = new TouchLayout { Scale = 1.25f, Opacity = 0.6f };
         layout.Rects["jump"] = new Rect2(10, 20, 64, 48);
         layout.Rects["stick"] = new Rect2(-5.5f, 300, 128, 128);
-        System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "touch_layout.json"), layout.ToJson());
+        Write("touch_layout.json", layout.ToJson());
 
         var jump = Make.Action("jump");
         var move = Make.Action("move", ActionValueKind.Axis2D);
-        using var rig = new Rig().Add(Make.Context("fixture", Make.Bind(jump, Key.Space),
-            Make.Bind(move, InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D))));
+        var context = Make.Context("fixture", Make.Bind(jump, Key.Space), Make.Bind(move, InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D)));
+        // An action of every structured kind, each given a value by an injection (one tick's, or held).
+        var kinds = new Dictionary<ActionValueKind, EnhancedInputAction>();
+        foreach (ActionValueKind kind in Enum.GetValues<ActionValueKind>())
+        {
+            var action = kind == ActionValueKind.Enum ? EnhancedInputAction.Enum("kind_enum", "walk", "run", "sneak") : Make.Action("kind_" + kind.ToString().ToLowerInvariant(), kind);
+            kinds[kind] = action;
+            context.Bindings.Add(Make.Bind(action, InputSource.ForVirtual(action.Name)));
+        }
+        using var rig = new Rig().Add(context);
         rig.Tick();
         rig.Player.StartRecording();
         rig.Player.StartProfiling();
         rig.Press(Key.Space).Tick().Press(Key.W).Press(Key.D).Tick(2).Release(Key.Space).Tick().Release(Key.W).Tick(1, 0.05);
+        rig.Player.SetVirtualControl("kind_axis3d", new Vector3(0.1f, 0.2f, 0.3f));
+        foreach (var (kind, value) in StructuredValues()) rig.Player.InjectInput(kinds[kind], value);
+        rig.Tick();
+        rig.Player.StartInjecting(kinds[ActionValueKind.TouchContact],
+            ActionValue.FromTouch(new TouchContact { FingerId = 1, Position = new Vector2(4, 5), Pressure = 0.25f, Phase = ContactPhase.Moved }));
+        rig.Tick(2);
+        rig.Player.StopInjecting(kinds[ActionValueKind.TouchContact]);
         rig.Player.ClearRawInput(InputEndReason.FocusLost);
         rig.Tick();
         var recording = rig.Player.StopRecording();
         recording.Notes = "fixture";
-        System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "recording.json"), recording.ToJson());
-        System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "profiler_trace.json"), rig.Player.StopProfiling().ToJson());
+        Write("recording.json", recording.ToJson());
+        Write("profiler_trace.json", rig.Player.StopProfiling().ToJson());
+        Write("recording-every-entry.json", EveryEntryRecording().ToJson());
+
+        Write("input_capture.json", CaptureScenario().ToJson());
+        Write("diagnostics_report.json", ReportScenario().ToJson());
+    }
+
+    // A value of every structured kind but Custom (a custom payload needs a reader the game registers).
+    internal static IEnumerable<(ActionValueKind Kind, ActionValue Value)> StructuredValues()
+    {
+        var hand = new InputSkeleton.Builder(SkeletonLayout.XRHand);
+        hand.SetJoint("wrist", new Vector3(0, 1, 0), Quaternion.Identity, TrackingFlags.Position | TrackingFlags.Rotation, 0.02f);
+        yield return (ActionValueKind.Pose3D, ActionValue.FromPose(new InputPose
+        { Position = new Vector3(0, 1.7f, 0), Rotation = Quaternion.Identity, Tracking = TrackingFlags.Position | TrackingFlags.Rotation }));
+        yield return (ActionValueKind.Pose2D, ActionValue.FromPose2D(new InputPose2D { Position = new Vector2(3, 4), Heading = 0.5f, Tracking = TrackingFlags.Position }));
+        yield return (ActionValueKind.Ray3D, ActionValue.FromRay(new Vector3(0, 1, 0), new Vector3(0, 0, -1)));
+        yield return (ActionValueKind.TouchContact, ActionValue.FromTouch(new TouchContact { FingerId = 2, Position = new Vector2(10, 20), Pressure = 0.5f, Phase = ContactPhase.Began }));
+        yield return (ActionValueKind.PenSample, ActionValue.FromPen(new PenSample { Position = new Vector2(5, 6), Pressure = 0.8f, InContact = true, Eraser = true }));
+        yield return (ActionValueKind.Skeleton, ActionValue.FromSkeleton(hand.Build()));
+        yield return (ActionValueKind.Enum, ActionValue.FromOption(1, actuated: true));
+        yield return (ActionValueKind.Integer, ActionValue.FromInt(7));
+        yield return (ActionValueKind.Quaternion, new ActionValue(Quaternion.FromEuler(new Vector3(0, 0.5f, 0))));
+        yield return (ActionValueKind.Euler, ActionValue.From(ActionValueKind.Euler, new Vector3(0.1f, 0.5f, 0)));
+        yield return (ActionValueKind.Axis4D, ActionValue.From(ActionValueKind.Axis4D, new Vector4(0.1f, 0.2f, 0.3f, 0.4f)));
+        yield return (ActionValueKind.Axis1D, ActionValue.From(ActionValueKind.Axis1D, new Vector4(0.25f, 0, 0, 0)));
+    }
+
+    // A recording holding one entry of every kind, every field it stores set (the fields RecordingFormatCoverageTests
+    // checks one by one).
+    private static InputRecording EveryEntryRecording()
+    {
+        var v = new Vector4(0.1f, -0.2f, 0.3f, 0f);
+        var w = new Vector4(1f, 2f, 3f, 0f);
+        var hand = new InputSkeleton.Builder(SkeletonLayout.XRHand);
+        hand.SetJoint("wrist", new Vector3(0, 1, 0), Quaternion.Identity, TrackingFlags.Position | TrackingFlags.Rotation, 0.02f);
+        var recording = new InputRecording { Notes = "every entry" };
+        var tick = new RecordedTick { Delta = 0.02 };
+        tick.Inputs.AddRange(new[]
+        {
+            new RecordedInput { Kind = RecordedInputKind.Event, Event = new InputEventKey { PhysicalKeycode = Key.A, Keycode = Key.Q, Pressed = true, Location = KeyLocation.Left } },
+            new RecordedInput { Kind = RecordedInputKind.Event, Event = new InputEventJoypadMotion { Axis = JoyAxis.TriggerRight, AxisValue = -0.75f, Device = 1 }, Stage = IntakeStage.Unhandled },
+            new RecordedInput { Kind = RecordedInputKind.Event, Event = new InputEventScreenDrag { Index = 1, Position = new Vector2(1, 1), Relative = new Vector2(2, 2), Pressure = 0.4f } },
+            new RecordedInput { Kind = RecordedInputKind.Virtual, Name = "stick", Value = w },
+            new RecordedInput { Kind = RecordedInputKind.VirtualDelta, Name = "wheel", Value = v },
+            new RecordedInput { Kind = RecordedInputKind.Inject, Name = "jump", Value = new Vector4(1, 0, 0, 0) },
+            new RecordedInput
+            {
+                Kind = RecordedInputKind.InjectHold, Name = "touch", Value = new Vector4(1, 2, 0, 0), ValueKind = (int)ActionValueKind.TouchContact,
+                Lane1 = new Vector4(0, 1, 0, 0), Lane2 = new Vector4(0.5f, 0, 0, 0), Flags = 7, Phase = ContactPhase.Moved, Sequence = 9, SourceId = 11,
+            },
+            new RecordedInput { Kind = RecordedInputKind.InjectStart, Name = "aim", Value = v },
+            new RecordedInput { Kind = RecordedInputKind.InjectStop, Name = "aim" },
+            new RecordedInput { Kind = RecordedInputKind.InjectCut, Name = "touch", Reason = InputEndReason.TakenOver },
+            new RecordedInput { Kind = RecordedInputKind.DeviceControl, Name = "steering", Device = 2, Value = v, Tracked = true },
+            new RecordedInput { Kind = RecordedInputKind.Sensor, Sensor = MotionSensor.Accelerometer, Device = 1, Value = v },
+            new RecordedInput { Kind = RecordedInputKind.Cancel, ChannelKind = RawKind.JoyAxis, Code = 5, Device = 3, Name = "n", Reason = InputEndReason.DeviceDisconnected },
+            new RecordedInput { Kind = RecordedInputKind.Channel, ChannelKind = RawKind.MouseWheel, Code = 0, Device = -1, Name = "", Value = v },
+            new RecordedInput
+            {
+                Kind = RecordedInputKind.Pose, Name = "aim", Device = 1, Value = v, Lane1 = w, Lane2 = new Vector4(5, 6, 7, 0), Lane3 = new Vector4(8, 9, 10, 0), Flags = 3, Sequence = 42,
+            },
+            new RecordedInput { Kind = RecordedInputKind.EnumInitial, Name = "gear", ValueKind = 2 },
+            new RecordedInput { Kind = RecordedInputKind.Skeleton, Name = "hand", Device = 1, Sequence = 4, Payload = hand.Build() },
+            new RecordedInput { Kind = RecordedInputKind.Skeleton, Name = "hand", Device = 1, Sequence = 5 },
+            new RecordedInput { Kind = RecordedInputKind.Custom, Name = "glove", Device = 0, Value = v, Lane1 = w, Flags = 1, Sequence = 2 },
+            new RecordedInput { Kind = RecordedInputKind.ClearAll, Reason = InputEndReason.FocusLost },
+        });
+        recording.Ticks.Add(tick);
+        return recording;
+    }
+
+    /// <summary>An input capture of fixed samples (a button, a stick, a sensor), at fixed moments.</summary>
+    internal static InputCapture CaptureScenario()
+    {
+        var capture = new InputCapture(64);
+        capture.Record("pad 0", "a", CaptureKind.Button, 1, "", new Vector3(1, 0, 0), 1_000_000);
+        capture.Record("pad 0", "left stick", CaptureKind.Axis, 2, "", new Vector3(0.5f, -0.25f, 0), 1_016_000);
+        capture.Record("pad 0", "left stick", CaptureKind.Axis, 2, "", new Vector3(0.75f, -0.5f, 0), 1_033_000);
+        capture.Record("pad 0", "a", CaptureKind.Button, 1, "", Vector3.Zero, 1_050_000);
+        capture.Record("phone", "accelerometer", CaptureKind.Sensor, 3, "m/s²", new Vector3(0, 9.8f, 0.1f), 1_060_000);
+        return capture;
+    }
+
+    /// <summary>A diagnostics report with fixed contents: the keyboard and mouse (with their controls), a pad, a user.</summary>
+    internal static DiagnosticsReport ReportScenario()
+    {
+        var report = DiagnosticsReport.Capture();
+        report.Devices.RemoveAll(d => d.Kind != InputDeviceKind.KeyboardMouse);   // whatever joypads this machine has
+        report.Created = "2026-01-01T00:00:00Z";
+        report.Engine = "fixture engine";
+        report.OperatingSystem = "fixture os";
+        report.PluginVersion = "fixture";
+        report.Notes = "fixture";
+        report.Devices.Add(new DeviceReportEntry
+        {
+            Id = "joypad:0", Name = "Fixture Pad", DisplayName = "Fixture Pad", Kind = InputDeviceKind.Joypad, Role = DeviceRole.Gamepad,
+            Index = 0, Connected = true, VendorId = 0x054c, ProductId = 0x0ce6, Guid = "fixture-guid", CanVibrate = true, HasLight = true,
+        });
+        report.Devices[^1].Users.Add("player 1");
+        var user = new UserReportEntry { Id = "user:1", Name = "player 1", Route = "devices", Mode = "keyboard", LastDeviceKind = InputDeviceKind.Joypad };
+        user.Devices.Add("joypad:0");
+        user.Contexts.Add(("gameplay", 5));
+        report.Users.Add(user);
+        return report;
     }
 
     // ---- values that are not the defaults -----------------------------------------------------------------------------
@@ -275,4 +492,66 @@ internal static class SavedValues
 
     private static string ClassOf(GodotObject obj)
         => obj.GetType().Assembly == SavedSchema.Plugin ? obj.GetType().Name : obj.GetClass();
+}
+
+/// <summary>
+/// The whole tree of stored values under a resource, one "path = value" line each: a plugin object's stored properties
+/// by name, its sub-resources and the items of its arrays and dictionaries followed down. An object met again on the
+/// way down from itself (a cycle) is named, not followed. What a scenario file must still hold once loaded.
+/// </summary>
+internal static class SavedTree
+{
+    private const int MaxDepth = 24;
+
+    internal static List<string> Of(GodotObject root)
+    {
+        var lines = new List<string>();
+        Walk(root, "", lines, new List<GodotObject>());
+        return lines;
+    }
+
+    private static void Walk(GodotObject obj, string path, List<string> lines, List<GodotObject> above)
+    {
+        if (above.Count > MaxDepth) throw new InvalidOperationException($"{path}: deeper than {MaxDepth}");
+        above.Add(obj);
+        try
+        {
+            var names = new List<string>();
+            foreach (var info in SavedSchema.StoredProperties(obj)) names.Add((string)info["name"]);
+            names.Sort(StringComparer.Ordinal);
+            foreach (var name in names) Value(obj.Get(name), path.Length == 0 ? name : path + "." + name, lines, above);
+        }
+        finally { above.RemoveAt(above.Count - 1); }
+    }
+
+    private static void Value(Variant value, string path, List<string> lines, List<GodotObject> above)
+    {
+        switch (value.VariantType)
+        {
+            case Variant.Type.Object when value.AsGodotObject() is { } obj && obj.GetType().Assembly == SavedSchema.Plugin:
+                lines.Add($"{path} = <{obj.GetType().Name}>");
+                if (above.Contains(obj)) lines.Add($"{path} (cycle: held above)");
+                else Walk(obj, path, lines, above);
+                return;
+            case Variant.Type.Array:
+            {
+                var array = value.AsGodotArray();
+                lines.Add($"{path} = [{array.Count}]");
+                for (int i = 0; i < array.Count; i++) Value(array[i], $"{path}[{i}]", lines, above);
+                return;
+            }
+            case Variant.Type.Dictionary:
+            {
+                var pairs = new List<(string Key, Variant Value)>();
+                foreach (var pair in value.AsGodotDictionary()) pairs.Add((SavedValues.Text(pair.Key), pair.Value));
+                pairs.Sort((a, b) => StringComparer.Ordinal.Compare(a.Key, b.Key));
+                lines.Add($"{path} = {{{pairs.Count}}}");
+                foreach (var (key, item) in pairs) Value(item, $"{path}[{key}]", lines, above);
+                return;
+            }
+            default:
+                lines.Add($"{path} = {SavedValues.Text(value)}");
+                return;
+        }
+    }
 }

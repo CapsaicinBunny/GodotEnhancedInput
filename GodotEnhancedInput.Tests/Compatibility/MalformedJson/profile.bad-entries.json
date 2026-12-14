@@ -1,0 +1,1 @@
+{"format":1,"name":"bad entries","overrides":[{"source":{"kind":"Key","key":"J"}},{"id":"fire","source":{"kind":"NoSuchKind"}},{"id":"ok","source":{"kind":"Key","key":"Space"}}],"settings":{"look":"fast"}}
