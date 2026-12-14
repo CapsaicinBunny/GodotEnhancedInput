@@ -201,7 +201,7 @@ public partial class InputUIAdapter : Node
         }
     }
 
-    /// <summary>Raised when the adapter's focus moved (null: none).</summary>
+    /// <summary>Raised when the adapter's focus moved, with the control now focused (null: none).</summary>
     [Signal] public delegate void FocusChangedEventHandler(Control control);
 
     /// <summary>Raised when <see cref="Submit"/> pressed a control (after pressing it, when it is a button).</summary>
