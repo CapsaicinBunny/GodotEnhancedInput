@@ -41,6 +41,20 @@ internal sealed partial class RawInputState
         }
     }
 
+    /// <summary>How many changes wait on all channels together (diagnostics and tests).</summary>
+    internal int QueuedChanges
+    {
+        get
+        {
+            int total = 0;
+            for (int i = 0; i < _active.Count; i++) total += _active[i].Count;
+            return total;
+        }
+    }
+
+    /// <summary>How many channels have changes waiting (diagnostics and tests).</summary>
+    internal int QueuedChannels => _active.Count;
+
     /// <summary>One queued change: the channel's whole state after it, with its place in the order of input events.</summary>
     private struct QueuedChange
     {

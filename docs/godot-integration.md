@@ -68,7 +68,7 @@ Input.parse_input_event(event)
 
 ---
 
-No press is lost between ticks. Polling reads Godot's global input state, which ignores device
+Below the [input limits](limits.md#input), no press is lost between ticks. Polling reads Godot's global input state, which ignores device
 filters and what the GUI accepted; a route without `WithInputMap()` uses only the events its user receives.
 
 ## Focus loss

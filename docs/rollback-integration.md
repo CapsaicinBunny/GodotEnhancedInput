@@ -27,7 +27,7 @@ The other way, restoring the evaluator's own state to an earlier tick, is the la
 
 | Need | Guarantee | Where |
 |---|---|---|
-| One press, one command | Each press is in exactly one tick's events, a tap inside one tick too. A tick that is read once never loses or repeats a press. | `RollbackIntegrationTests.CommandsReadOncePerTick_HoldEveryPressOnce`, [time](timing.md) |
+| One press, one command | Each press is in exactly one tick's events, a tap inside one tick too. A tick that is read once never repeats a press, and below the [input limits](limits.md#input) never loses one. | `RollbackIntegrationTests.CommandsReadOncePerTick_HoldEveryPressOnce`, [time](timing.md) |
 | Fixed-step time | Holds, taps and timers run on the delta passed to `Tick`, not the wall clock. | [time](timing.md) |
 | The same input gives the same commands | A replay of the same input gives the same commands tick by tick, whatever the live delta, so peers can compare command hashes to find desyncs. Exact on the build that recorded it. | `RollbackIntegrationTests.TheSameInput_GivesTheSameCommands_SoPeersCanCheckForDesyncs` |
 | No side effects from reading | Reads (`IsTriggered`, `Read`, `CaptureTick`) change nothing and allocate nothing, except `CaptureTick`, which allocates a copy. | `RollbackIntegrationTests.ReadingAgain_ChangesNothing`, `RollbackIntegrationTests.Reads_AllocateNothing` |

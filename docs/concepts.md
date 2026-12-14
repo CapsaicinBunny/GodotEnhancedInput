@@ -191,7 +191,7 @@ from the input at each step, so the context below loses it at the very event it 
    scrolling, drags, gestures, injections). Held actions raise their steady events here — `Triggered`
    again, still `Ongoing` — **at most once per frame**, however many other events arrived.
 
-**No press is lost or delayed, and time is real.** Each action's time advances by exactly the frame's
+**Below the [input limits](limits.md#input), no press is lost or delayed, and time is real.** Each action's time advances by exactly the frame's
 delta over the tick, split at the moments its input changed: a key pressed 50 ms into a slow frame
 and released 400 ms later was held 0.4 s, so it is not a tap and a 0.3 s hold completes. Changes are
 placed by when they reached the player (see [event times](godot-integration.md#event-times)). A press

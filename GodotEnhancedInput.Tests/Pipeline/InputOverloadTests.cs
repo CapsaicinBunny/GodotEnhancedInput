@@ -396,4 +396,123 @@ public class InputOverloadTests
         }
         seen.Should().Equal((0.3f, 0f), (0.3f, 1f), (0.7f, 1f));
     }
+
+    // ------------------------------------------------------------------
+    //  A global flood: many devices and channels at once (Step 6 follow-ups, owner decision 6)
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Eight pads (four buttons, six axes each) and forty keys, every channel changed 400 times before one tick, with
+    /// pad 7 cut off (disconnected) half way while its buttons are down: 48,000 input events. The backlog stays within
+    /// a channel's bound on every channel (so the whole backlog within channels × 256), is gone two ticks later, every
+    /// channel ends in the last state written, no action starts more often than its input was pressed (merging invents
+    /// nothing), and pad 7's held buttons end as cut off, not released. Measured figures go to the test output.
+    /// </summary>
+    [Fact]
+    public void AGlobalFlood_OnManyDevicesAndChannels_StaysBounded_DrainsInTwoTicks_AndEndsInEveryChannelsLastState()
+    {
+        const int Pads = 8, Rounds = 400, CutRound = 200, CutPad = 7;
+        var buttons = new[] { JoyButton.A, JoyButton.B, JoyButton.X, JoyButton.Y };
+        var axes = new[] { JoyAxis.LeftX, JoyAxis.LeftY, JoyAxis.RightX, JoyAxis.RightY, JoyAxis.TriggerLeft, JoyAxis.TriggerRight };
+        var keys = Enumerable.Range(0, 26).Select(i => Key.A + i).Concat(Enumerable.Range(0, 10).Select(i => Key.Key0 + i))
+            .Concat(new[] { Key.F1, Key.F2, Key.F3, Key.F4 }).ToArray();
+        int channels = Pads * (buttons.Length + axes.Length) + keys.Length;
+
+        var context = Make.Context("Flood");
+        var keyActions = keys.Select(k => (Key: k, Action: Make.Action($"key {k}"))).ToArray();
+        foreach (var (key, action) in keyActions) context.Add(action, InputSource.ForKey(key));
+        var padActions = new List<(int Pad, JoyButton Button, EnhancedInputAction Action)>();
+        for (int pad = 0; pad < Pads; pad++)
+            foreach (var button in buttons)
+            {
+                var action = Make.Action($"pad {pad} {button}");
+                context.Add(action, InputSource.ForJoyButton(button, pad));
+                padActions.Add((pad, button, action));
+            }
+        using var rig = new Rig().Add(context);
+        var started = new Dictionary<EnhancedInputAction, int>();
+        var lastEnd = new Dictionary<EnhancedInputAction, InputEndReason?>();
+        foreach (var action in keyActions.Select(k => k.Action).Concat(padActions.Select(p => p.Action)))
+        {
+            started[action] = 0;
+            rig.Player.Bind(action, ActionEvents.Started | ActionEvents.Completed | ActionEvents.Canceled, e =>
+            {
+                if (e.Event == ActionEvents.Started) started[action]++;
+                else lastEnd[action] = e.EndReason;
+            });
+        }
+        rig.Tick();
+
+        long memoryBefore = System.GC.GetTotalMemory(forceFullCollection: true);
+        int mostWaiting = 0, mostOnOneChannel = 0;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        for (int round = 0; round < Rounds; round++)
+        {
+            bool down = round % 2 == 0;   // after round r a button has toggled r + 1 times
+            float value = (round % 10) / 10f;
+            for (int pad = 0; pad < Pads; pad++)
+            {
+                if (pad == CutPad && round > CutRound) continue;   // pad 7 is gone
+                foreach (var button in buttons)
+                    rig.Player.FeedEvent(new InputEventJoypadButton { Device = pad, ButtonIndex = button, Pressed = down, Pressure = down ? 1f : 0f });
+                foreach (var axis in axes)
+                    rig.Player.FeedEvent(new InputEventJoypadMotion { Device = pad, Axis = axis, AxisValue = value });
+                if (pad == CutPad && round == CutRound)
+                {
+                    foreach (var button in buttons) rig.Player.Raw.Cancel(SourceKey.ForJoyButton(button, pad), InputEndReason.DeviceDisconnected);
+                    foreach (var axis in axes) rig.Player.Raw.Cancel(SourceKey.ForJoyAxis(axis, pad), InputEndReason.DeviceDisconnected);
+                }
+            }
+            foreach (var key in keys)
+                if (down) rig.Press(key);
+                else rig.Release(key);
+            mostWaiting = System.Math.Max(mostWaiting, rig.Player.Raw.QueuedChanges);
+            mostOnOneChannel = System.Math.Max(mostOnOneChannel, rig.Player.Raw.LongestQueue);
+        }
+        long feedTicks = watch.ElapsedTicks;
+        long memoryFlooded = System.GC.GetTotalMemory(forceFullCollection: true);
+        int waitingChannels = rig.Player.Raw.QueuedChannels;
+
+        int ticks = 0;
+        watch.Restart();
+        while (rig.Player.Raw.HasPendingChanges && ticks < 10)
+        {
+            rig.Tick();
+            ticks++;
+        }
+        long drainTicks = watch.ElapsedTicks;
+        rig.Tick();
+
+        TestContext.Current.TestOutputHelper?.WriteLine(
+            $"global flood: {channels} channels, {Rounds} changes each; most waiting {mostWaiting} (bound {channels * RawInputState.MaxQueuedChanges}), " +
+            $"most on one channel {mostOnOneChannel}, channels waiting {waitingChannels}; managed memory {memoryBefore / 1024} KiB -> {memoryFlooded / 1024} KiB; " +
+            $"feeding {feedTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency:F1} ms, drained in {ticks} ticks ({drainTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency:F1} ms); " +
+            $"merged {rig.Player.Raw.CoalescedChanges} changes, lost {rig.Player.Raw.LostTransitions} transitions, overloads {rig.Player.Raw.Overloads}");
+
+        mostOnOneChannel.Should().BeLessThanOrEqualTo(RawInputState.MaxQueuedChanges);
+        mostWaiting.Should().BeLessThanOrEqualTo(channels * RawInputState.MaxQueuedChanges);
+        ticks.Should().BeLessThanOrEqualTo(2, "input waits at most one extra tick");
+        rig.Player.Raw.Overloads.Should().BeGreaterThan(0);
+
+        bool lastDown = (Rounds - 1) % 2 == 0;
+        float lastValue = ((Rounds - 1) % 10) / 10f;
+        foreach (var (key, action) in keyActions)
+        {
+            rig.Player.IsTriggered(action).Should().Be(lastDown, $"{key} ends as last written");
+            started[action].Should().BeInRange(1, Rounds / 2, $"{key}: merging invents no press");
+        }
+        foreach (var (pad, button, action) in padActions)
+        {
+            started[action].Should().BeLessThanOrEqualTo(Rounds / 2, "merging invents no press");
+            if (pad == CutPad)
+            {
+                rig.Player.IsTriggered(action).Should().BeFalse($"pad {pad} was cut off");
+                lastEnd.GetValueOrDefault(action).Should().Be(InputEndReason.DeviceDisconnected, $"pad {pad} {button} was down when it was cut off: never a release");
+                continue;
+            }
+            rig.Player.IsTriggered(action).Should().Be(lastDown, $"pad {pad} {button} ends as last written");
+            foreach (var axis in axes)
+                rig.Player.Raw.Read(SourceKey.ForJoyAxis(axis, pad)).X.Should().BeApproximately(lastValue, 1e-6f, $"pad {pad} {axis} ends as last written");
+        }
+    }
 }

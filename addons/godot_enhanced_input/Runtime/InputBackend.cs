@@ -98,7 +98,7 @@ public abstract class InputBackend
     /// <summary>
     /// <see cref="Post"/> for a continuous reading whose latest value is all that matters (a stick, a pose, a gaze
     /// point): when an action posted with the same <paramref name="key"/> still waits, this one replaces it, in its place
-    /// in the order. Post every change of a button with <see cref="Post"/> instead, so no press is lost.
+    /// in the order. Post every change of a button with <see cref="Post"/> instead, so every press is posted.
     /// </summary>
     protected bool PostLatest(object key, Action write)
     {
