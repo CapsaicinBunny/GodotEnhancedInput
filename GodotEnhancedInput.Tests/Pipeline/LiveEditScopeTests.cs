@@ -167,4 +167,110 @@ public class LiveEditScopeTests
         rig.Press(Key.Tab).Press(Key.J).Tick();
         rig.Player.IsTriggered(jump).Should().BeTrue("the J press is a later step than the Tab press whose callback moved jump to J");
     }
+
+    // ------------------------------------------------------------------
+    //  Copies kept across compiles (a context switch compiles every binding again, but copies only lists not yet watched)
+    // ------------------------------------------------------------------
+
+    // A context whose bindings hand their trigger lists out (each then watched), and those lists.
+    private static (EnhancedInputMappingContext Context, Godot.Collections.Array<InputTrigger>[] Lists) HandedOut(string name, EnhancedInputAction action, int count)
+    {
+        var context = EnhancedInputMappingContext.Create(name);
+        var lists = new Godot.Collections.Array<InputTrigger>[count];
+        for (int i = 0; i < count; i++) lists[i] = context.Add(action, InputSource.ForKey(Key.K)).Triggers;
+        return (context, lists);
+    }
+
+    [Fact]
+    public void AListEditedWhileItsContextIsOut_IsSeenWhenTheContextComesBack()
+    {
+        var jump = Make.Action("jump");
+        var (switched, lists) = HandedOut("switched", jump, 1);
+        using var rig = new Rig().Add(switched, 1);
+        rig.Tick();
+        rig.Player.ForceRemoveContext(switched);
+        rig.Tick();
+        lists[0].Add(new HoldTrigger { HoldSeconds = 0.5f });   // through the alias while no plan reads it
+        rig.Tick();
+        rig.Player.AddContext(switched, 1);
+        rig.Press(Key.K).Tick();
+        rig.Player.IsTriggered(jump).Should().BeFalse("the hold added while the context was out applies: K must be held first");
+        rig.TickFor(0.6);
+        rig.Player.IsTriggered(jump).Should().BeTrue();
+    }
+
+    [Fact]
+    public void ASameCountReplacementWhileTheContextIsOut_IsSeenWhenItComesBack()
+    {
+        var jump = Make.Action("jump");
+        var (switched, lists) = HandedOut("switched", jump, 1);
+        lists[0].Add(new PressedTrigger());
+        using var rig = new Rig().Add(switched, 1);
+        rig.Tick();
+        rig.Player.ForceRemoveContext(switched);
+        rig.Player.AddContext(Make.Context("other", Make.Bind(Make.Action("other"), Key.O)));
+        rig.Tick();
+        lists[0][0] = new HoldTrigger { HoldSeconds = 0.5f };   // same count, another trigger
+        rig.Player.AddContext(switched, 1);   // back in the same tick: no tick compared the lists in between
+        rig.Press(Key.K).Tick();
+        rig.Player.IsTriggered(jump).Should().BeFalse("the replacement applies: K must be held first");
+        rig.TickFor(0.6);
+        rig.Player.IsTriggered(jump).Should().BeTrue();
+    }
+
+    [Fact]
+    public void SwitchingAContextInAndOut_CompilesOncePerSwitchAndNotAtEveryTickAfter()
+    {
+        var jump = Make.Action("jump");
+        var (kept, _) = HandedOut("kept", jump, 3);
+        var (switched, lists) = HandedOut("switched", jump, 3);
+        using var rig = new Rig().Add(kept, 0);
+        rig.Tick();
+        for (int round = 0; round < 3; round++)
+        {
+            rig.Player.AddContext(switched, 1);
+            rig.Tick();
+            int compiles = rig.Player.PlanCompileCount;
+            rig.Tick(3);
+            rig.Player.PlanCompileCount.Should().Be(compiles, "kept copies still match their lists, so nothing looks edited");
+            rig.Player.ForceRemoveContext(switched);
+            rig.Tick();
+            compiles = rig.Player.PlanCompileCount;
+            rig.Tick(3);
+            rig.Player.PlanCompileCount.Should().Be(compiles, "the lists of the context taken out are unchanged");
+        }
+        // An in-place edit after all those switches is still seen.
+        rig.Player.AddContext(switched, 1);
+        rig.Tick();
+        lists[2].Add(new HoldTrigger { HoldSeconds = 0.5f });
+        rig.Press(Key.K).Tick();
+        rig.Player.IsTriggered(jump).Should().BeTrue("the two other bindings of the switched context still trigger on K");
+        int after = rig.Player.PlanCompileCount;
+        rig.Tick(3);
+        rig.Player.PlanCompileCount.Should().Be(after, "after the edit is compiled, its new copy matches again");
+    }
+
+    [Fact]
+    public void ManyListsLeavingThePlan_AreDroppedAndTheRestAreStillWatched()
+    {
+        var jump = Make.Action("jump");
+        var fire = Make.Action("fire");
+        var (kept, keptLists) = HandedOut("kept", jump, 4);
+        // Each kept binding also hands out a modifier list holding its own (neutral) modifier, so no two copies are alike
+        // and a copy kept for the wrong list after the drop would not match.
+        foreach (var binding in kept.Bindings) binding.Modifiers.Add(new ScaleModifier { Scale = Vector3.One });
+        var (big, _) = HandedOut("big", fire, 150);   // more unused lists than used ones, and more than 64: dropped
+        using var rig = new Rig().Add(kept, 0).Add(big, 1);
+        rig.Tick();
+        rig.Player.ForceRemoveContext(big);
+        rig.Tick();
+        int compiles = rig.Player.PlanCompileCount;
+        rig.Tick(3);
+        rig.Player.PlanCompileCount.Should().Be(compiles, "the lists kept after the drop still match their copies");
+        foreach (var list in keptLists) list.Add(new HoldTrigger { HoldSeconds = 0.5f });
+        rig.Press(Key.K).Tick();
+        rig.Player.IsTriggered(jump).Should().BeFalse("the holds added through the aliases apply: K must be held first");
+        rig.TickFor(0.6);
+        rig.Player.IsTriggered(jump).Should().BeTrue();
+    }
 }

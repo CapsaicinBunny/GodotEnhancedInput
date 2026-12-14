@@ -51,6 +51,11 @@ Elsewhere they rebuild the same plan.
   seen. An in-place list edit made from a callback during a tick takes effect at the next tick.
 - Lists that were never handed out cannot be edited this way and are not compared. A list handed out after the
   bindings were compiled is compared item by item with what was compiled the first time, then watched like the rest.
+- Copies are kept across compiles, so a context switch (which compiles every binding again) copies only lists the user
+  was not watching yet. Before each compile the same exact comparison runs once; if any list no longer matches its
+  copy, every list is copied afresh. Lists of a context taken out stay compared until they outnumber the lists in use
+  (and there are more than 64): an edit to one then costs one needless compile, and a context switched back in finds
+  its lists already copied.
 
 ## How this is checked
 
@@ -74,6 +79,9 @@ Elsewhere they rebuild the same plan.
   context. A reorder leaves a held action held.
 - `LiveEditScopeTests`: a composite's parts moved, replaced or added in place, lists handed out before the bindings
   were compiled, a binding shared by several users, and edits that no user reads or that belong to another context.
+  Kept copies: a list edited (or replaced item for item) while its context was out is seen when the context comes
+  back, switching a context in and out compiles once per switch, and after many lists leave the plan the rest are
+  still watched.
 - `ThePage_ClaimsLiveEditsOnlyForWhatTheseTestsEdit` checks this page against the code: every resource and property
   the table names exists, a row may say edits are seen without a refresh only for types these tests edit, every type
   they edit has such a row, and every test the page names exists.

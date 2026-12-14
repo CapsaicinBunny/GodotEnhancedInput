@@ -424,13 +424,26 @@ internal partial class InputPlayer
     private long _tickStarts, _aliasesCheckedAt = -1;
 
     // The lists the plan compiled that may change through an alias (modifier and trigger lists handed out, a
-    // composite's parts), and a copy of each as compiled.
+    // composite's parts), and a copy of each as compiled. Kept across compiles (see BeginWatching): a context switch
+    // compiles every binding again, and copying every list each time made one cost about ten times what it did.
     [IgnoreMember]
-    private readonly Godot.Collections.Array _watchedLists = new();
+    private Godot.Collections.Array _watchedLists = new();
     [IgnoreMember]
-    private readonly Godot.Collections.Array _watchedSnapshot = new();
+    private Godot.Collections.Array _watchedSnapshot = new();
     [IgnoreMember]
     private int _watchedListsVersion = -1;
+
+    // Each watched list (by reference) with its slot in the two arrays above and the last compile that read it.
+    [IgnoreMember]
+    private readonly Dictionary<object, WatchedList> _watchedByList = new(ReferenceEqualityComparer.Instance);
+    [IgnoreMember]
+    private int _watchCompile, _liveWatched;
+
+    private sealed class WatchedList
+    {
+        public int Slot;
+        public int UsedBy;
+    }
 
     [IgnoreMember]
     private readonly List<InputSource> _sourceScratch = new();
@@ -448,8 +461,13 @@ internal partial class InputPlayer
             compiled.SourceVersions = Array.Empty<int>();
             return;
         }
-        compiled.SourceNodes = _sourceScratch.ToArray();
-        compiled.SourceVersions = new int[_sourceScratch.Count];
+        // The same sources as compiled last time (the usual case: a context switch compiles every binding again) keep
+        // their arrays; only the edit counts are taken again.
+        if (!CollectionsMarshal.AsSpan(_sourceScratch).SequenceEqual(compiled.SourceNodes))
+        {
+            compiled.SourceNodes = _sourceScratch.ToArray();
+            compiled.SourceVersions = new int[_sourceScratch.Count];
+        }
         for (int i = 0; i < _sourceScratch.Count; i++)
         {
             var node = _sourceScratch[i];
@@ -468,11 +486,73 @@ internal partial class InputPlayer
         foreach (var part in parts) CollectSourceNodes(part, depth + 1);
     }
 
+    // A list the plan compiled, compared once a tick with its copy (PlanIsStale). A list already watched keeps its copy,
+    // which BeginWatching found still exact; a new one is copied as it is now, which is what was just compiled.
     private void Watch<[MustBeVariant] T>(Godot.Collections.Array<T> list)
     {
-        _watchedLists.Add(Variant.From(list));
-        _watchedSnapshot.Add(Variant.From(list.Duplicate()));
+        ref var watched = ref CollectionsMarshal.GetValueRefOrAddDefault(_watchedByList, list, out bool known);
+        if (!known)
+        {
+            watched = new WatchedList { Slot = _watchedLists.Count, UsedBy = _watchCompile - 1 };
+            _watchedLists.Add(Variant.From(list));
+            _watchedSnapshot.Add(Variant.From(list.Duplicate()));
+        }
+        if (watched.UsedBy == _watchCompile) return;
+        watched.UsedBy = _watchCompile;
+        _liveWatched++;
     }
+
+    // Before a compile: the copies are kept only while every watched list still holds exactly what its copy holds (one
+    // native pass, the same comparison as at every tick). Otherwise (a list edited through an alias, the usual reason for
+    // this compile) every list is copied afresh as the compile reads it.
+    [IgnoreMember]
+    private void BeginWatching()
+    {
+        _watchCompile++;
+        _liveWatched = 0;
+        if (_watchedLists.Count != 0 && !_watchedLists.RecursiveEqual(_watchedSnapshot)) ForgetWatched();
+    }
+
+    [IgnoreMember]
+    private void ForgetWatched()
+    {
+        _watchedByList.Clear();
+        _watchedLists.Clear();
+        _watchedSnapshot.Clear();
+    }
+
+    // After a compile: lists no binding of the plan reads any more (a context removed, a binding replaced) are still
+    // compared, which is harmless (a change there costs one needless compile, which copies afresh) and lets a context
+    // switched back in find them still copied. Once they outnumber the lists in use they are dropped, so neither the
+    // comparison nor the references held grow without end.
+    [IgnoreMember]
+    private void EndWatching()
+    {
+        int unused = _watchedByList.Count - _liveWatched;
+        if (unused <= 64 || unused <= _liveWatched) return;
+        var lists = new Godot.Collections.Array();
+        var copies = new Godot.Collections.Array();
+        _staleWatched.Clear();
+        foreach (var (list, watched) in _watchedByList)
+        {
+            if (watched.UsedBy != _watchCompile)
+            {
+                _staleWatched.Add(list);
+                continue;
+            }
+            int slot = watched.Slot;
+            watched.Slot = lists.Count;
+            lists.Add(_watchedLists[slot]);
+            copies.Add(_watchedSnapshot[slot]);
+        }
+        foreach (var list in _staleWatched) _watchedByList.Remove(list);
+        _staleWatched.Clear();
+        _watchedLists = lists;
+        _watchedSnapshot = copies;
+    }
+
+    [IgnoreMember]
+    private readonly List<object> _staleWatched = new();
 
     /// <summary>
     /// Reads every active binding once — its action, effective source, the channels it reads, and its
@@ -501,8 +581,7 @@ internal partial class InputPlayer
         _sensorSources.Clear();
         _pollMouseRay = _pollTouchRay = false;
         _consumptionDirty = true;
-        _watchedLists.Clear();
-        _watchedSnapshot.Clear();
+        BeginWatching();
         _watchedListsVersion = ActionBinding.SharedListsVersion;
         _seenSourceVersion = InputSource.EditVersion;
         _aliasesCheckedAt = _tickStarts;
@@ -554,7 +633,7 @@ internal partial class InputPlayer
                 removed.State = null;
             }
         _keyActions.Clear();
-
+        EndWatching();
     }
 
     private readonly List<EnhancedInputAction> _keyActions = new();
