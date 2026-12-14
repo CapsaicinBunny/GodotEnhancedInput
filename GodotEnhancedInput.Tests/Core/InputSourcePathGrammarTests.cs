@@ -562,8 +562,9 @@ public class InputSourcePathGrammarTests
                                 && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
                 : Enumerable.Empty<string>();
 
-        // Code spans of the docs, README and changelog-free pages.
-        var markdown = Files("docs", "*.md").Concat(Directory.EnumerateFiles(root, "*.md").Where(f => !f.EndsWith("CHANGELOG.md")));
+        // Code spans of the docs, READMEs and other pages (not the changelog: it quotes old spellings).
+        var markdown = Files("docs", "*.md").Concat(Files("samples", "*.md")).Concat(Files("addons", "*.md"))
+            .Concat(Directory.EnumerateFiles(root, "*.md").Where(f => !f.EndsWith("CHANGELOG.md")));
         foreach (var file in markdown)
             foreach (Match m in Regex.Matches(File.ReadAllText(file), @"`([^`\n]+)`"))
                 yield return (file, m.Groups[1].Value.Replace("\\|", "|"));
@@ -601,6 +602,36 @@ public class InputSourcePathGrammarTests
         if (failures.Count > 0)
             throw new Xunit.Sdk.XunitException("Every source path the repository writes must parse (old spellings such as pad2:a are pad[2]:a now):\n" + string.Join("\n", failures));
         checkedPaths.Should().BeGreaterThan(200);
+    }
+
+    [Fact]
+    public void EverySourceInTheRepositorysResources_IsAnInput_AndRoundTrips()
+    {
+        int sources = 0;
+        var seen = new HashSet<ulong>();
+        void Walk(GodotObject node)
+        {
+            if (node == null || !seen.Add(node.GetInstanceId())) return;
+            if (node is InputSource source) { AssertRoundTrips(source); sources++; }
+            foreach (var property in node.GetPropertyList())
+            {
+                if ((property["usage"].AsInt64() & (long)PropertyUsageFlags.Storage) == 0) continue;
+                var value = node.Get(property["name"].AsStringName());
+                if (value.VariantType == Variant.Type.Object && value.AsGodotObject() is Resource child) Walk(child);
+                else if (value.VariantType == Variant.Type.Array)
+                    foreach (var item in value.AsGodotArray())
+                        if (item.VariantType == Variant.Type.Object && item.AsGodotObject() is Resource element) Walk(element);
+            }
+        }
+        foreach (var file in Directory.EnumerateFiles(RepoRoot, "*.tres", SearchOption.AllDirectories))
+        {
+            string relative = Path.GetRelativePath(RepoRoot, file).Replace(Path.DirectorySeparatorChar, '/');
+            if (relative.StartsWith(".godot/") || relative.Contains("/bin/") || relative.Contains("/obj/")) continue;
+            var resource = ResourceLoader.Load("res://" + relative, null, ResourceLoader.CacheMode.IgnoreDeep);
+            resource.Should().NotBeNull($"{relative} loads");
+            Walk(resource);
+        }
+        sources.Should().BeGreaterThan(20, "the demo and the samples bind inputs");
     }
 
     [Fact]
