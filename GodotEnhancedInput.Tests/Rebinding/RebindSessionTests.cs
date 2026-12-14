@@ -34,6 +34,19 @@ public sealed class RebindSessionTests
     }
 
     [Fact]
+    public void BeginCapture_ForAPartOfASlotWithNoSource_IsNull()
+    {
+        using var s = new Setup();
+        var empty = Make.Context("session_empty");
+        empty.Add(Make.Action("session_empty_action"), (InputSource)null).Rebindable("empty_slot");
+        s.Rebinding.RegisterContext(empty);
+        s.Rebinding.GetSlot("empty_slot").Should().NotBeNull();
+        s.Rebinding.BeginCapture("empty_slot", part: 0).Should().BeNull("a slot without a source has no parts");
+        s.Rebinding.IsCapturing.Should().BeFalse();
+        s.Rebinding.BeginCapture("empty_slot").Should().NotBeNull("the whole slot can still be captured");
+    }
+
+    [Fact]
     public void ChangesApplyAtOnce_AndCancel_PutsBackWhatWasThere()
     {
         using var s = new Setup();
