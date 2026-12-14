@@ -83,7 +83,8 @@ public partial class TouchLayout : Resource
     [IgnoreMember]
     public static TouchLayout LoadJson(string path)
     {
-        var text = TextFiles.ReadOrNull(path);
+        var read = TextFiles.Read(path, SavedJsonFormats.TouchLayout.MaxBytes, out var text);
+        if (read == Error.ParameterRangeError) GD.PushWarning($"[GodotEnhancedInput] {path}: larger than the {SavedJsonFormats.TouchLayout.MaxSize} a touch layout may be; not loaded.");
         return text == null ? null : FromJson(text);
     }
 }

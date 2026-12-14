@@ -30,6 +30,9 @@ internal enum SavedJsonStatus
 
     /// <summary>A format number older than this version reads (an earlier pre-release format, or 0 or less).</summary>
     Older,
+
+    /// <summary>More than <see cref="SavedJsonFormat.MaxBytes"/> of UTF-8: refused before it is parsed.</summary>
+    TooLarge,
 }
 
 /// <summary>
@@ -44,8 +47,9 @@ internal enum SavedJsonStatus
 /// </summary>
 internal sealed class SavedJsonFormat
 {
-    internal SavedJsonFormat(string name, string noun, int current, int oldest, string requiredKey = null)
+    internal SavedJsonFormat(string name, string noun, int current, int oldest, long maxBytes, string requiredKey = null)
     {
+        MaxBytes = maxBytes;
         Name = name;
         Noun = noun;
         Current = current;
@@ -65,6 +69,24 @@ internal sealed class SavedJsonFormat
     /// <summary>The oldest format number this version reads.</summary>
     internal int Oldest { get; }
 
+    /// <summary>
+    /// The most UTF-8 bytes a file of this format may hold (Step 6 D9, provisional). Readers refuse more before parsing
+    /// (and before reading more of the file than that), and saves refuse to write more, leaving the file there as it
+    /// was, so the plugin never writes a file it would not read back. Reading parses the whole document: a file at the
+    /// limit can take about 30 times its size in memory while it is read.
+    /// </summary>
+    internal long MaxBytes { get; }
+
+    /// <summary>The limit in words, for messages ("32 MiB").</summary>
+    internal string MaxSize => $"{MaxBytes / (1024 * 1024)} MiB";
+
+    /// <summary>Whether <paramref name="text"/> takes more than <see cref="MaxBytes"/> as UTF-8 (counted without copying it).</summary>
+    internal bool IsTooLarge(string text)
+    {
+        if (text == null || text.Length * 3L <= MaxBytes) return false;   // a UTF-16 unit takes at most 3 UTF-8 bytes
+        return text.Length > MaxBytes || System.Text.Encoding.UTF8.GetByteCount(text) > MaxBytes;   // and at least 1
+    }
+
     /// <summary>A key every file of this format has at the top level (null: none besides the format number).</summary>
     internal string RequiredKey { get; }
 
@@ -78,6 +100,11 @@ internal sealed class SavedJsonFormat
     {
         root = null;
         format = 0;
+        if (IsTooLarge(text))
+        {
+            problem = $"larger than the {MaxSize} {Noun} may be";
+            return SavedJsonStatus.TooLarge;
+        }
         JsonNode parsed;
         try { parsed = JsonNode.Parse(text ?? string.Empty); }
         catch (JsonException e)
@@ -129,10 +156,17 @@ internal sealed class SavedJsonFormat
 /// <summary>The saved JSON formats the plugin reads back. Input captures and diagnostics reports are written, never read.</summary>
 internal static class SavedJsonFormats
 {
-    internal static readonly SavedJsonFormat Profile = new("profile", "an input profile", InputProfile.FormatVersion, oldest: 1);
-    internal static readonly SavedJsonFormat Recording = new("recording", "an input recording", InputRecording.FormatVersion, oldest: InputRecording.FormatVersion, requiredKey: "ticks");
-    internal static readonly SavedJsonFormat TouchLayout = new("touch layout", "a touch layout", GodotEnhancedInput.TouchLayout.FormatVersion, oldest: GodotEnhancedInput.TouchLayout.FormatVersion);
-    internal static readonly SavedJsonFormat ProfilerTrace = new("profiler trace", "a profiler trace", InputProfiler.FormatVersion, oldest: InputProfiler.FormatVersion, requiredKey: "frames");
+    private const long MiB = 1024 * 1024;
+
+    // Size budgets (D9, provisional desktop defaults, not format guarantees). Profiles and touch layouts hold settings:
+    // the largest committed fixture is far below 4 MiB. Recordings and profiler traces both take about 30 times their
+    // size in memory while read (measured, Step 5 and Step 6), so 32 MiB keeps a load near 1 GB. A trace writes every
+    // traced action every frame (about 240 bytes per action per frame, measured): 32 MiB holds the editor's 3,000 frames
+    // for about 45 actions, or the default 600 frames for about 230; a larger trace is refused when saved.
+    internal static readonly SavedJsonFormat Profile = new("profile", "an input profile", InputProfile.FormatVersion, oldest: 1, maxBytes: 4 * MiB);
+    internal static readonly SavedJsonFormat Recording = new("recording", "an input recording", InputRecording.FormatVersion, oldest: InputRecording.FormatVersion, maxBytes: 32 * MiB, requiredKey: "ticks");
+    internal static readonly SavedJsonFormat TouchLayout = new("touch layout", "a touch layout", GodotEnhancedInput.TouchLayout.FormatVersion, oldest: GodotEnhancedInput.TouchLayout.FormatVersion, maxBytes: 4 * MiB);
+    internal static readonly SavedJsonFormat ProfilerTrace = new("profiler trace", "a profiler trace", InputProfiler.FormatVersion, oldest: InputProfiler.FormatVersion, maxBytes: 32 * MiB, requiredKey: "frames");
 
     /// <summary>Every format above, for the tests that walk them all.</summary>
     internal static readonly SavedJsonFormat[] All = [Profile, Recording, TouchLayout, ProfilerTrace];

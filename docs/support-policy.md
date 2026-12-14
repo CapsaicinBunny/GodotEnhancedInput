@@ -58,6 +58,28 @@ profile, recording, touch layout or profiler trace replaces it, it is kept, byte
 `.2.bak` ... `.100.bak` is used; the same content is kept only once; backups are never overwritten or deleted. A
 backup that cannot be written refuses the save, and so do 100 backups of other content (the limit is provisional).
 
+### Size budgets
+
+Each file the plugin reads back has a size budget (provisional desktop defaults, not format guarantees): profiles and
+touch layouts 4 MiB, recordings and profiler traces 32 MiB.
+
+- **Reading**: a larger file is refused (a warning, or `ProfileLoadStatus.Unreadable` for profiles) before it is parsed.
+  At most the budget and one more byte are read from the file, whatever length the system reports, so a file that grows
+  while it is read is refused too. A file within the budget is still parsed whole: a 32 MiB recording or trace can take
+  about 1 GB of memory while it is read (about 30 times its size, measured). Streaming reads are planned for beta 1.
+- **Saving**: a save larger than the budget is refused with `Error.ParameterRangeError` and an error, and the file at
+  the path stays as it was, so the plugin never writes a file it would not read back. A file at the path that is itself
+  over the budget is not saved over either (it is too large to keep a backup of; move it away to save there).
+- **Recordings** stop growing at their budget. The size counted is an upper bound of the saved text, measured with the
+  writer's own encoding of each entry as it is recorded, so a full recording always saves and reads back. It keeps the
+  whole ticks recorded until then (never part of a tick), records nothing more until it is stopped, and warns once.
+  Notes set after recording started are not counted until the save.
+- **Profiler traces** write every traced action every frame: about 240 bytes per action per frame (measured), so 32 MiB
+  holds the editor's 3,000 frames for about 45 actions, or the default 600 frames for about 230. A larger trace is
+  refused when saved; profile fewer frames (a smaller capacity) to save it.
+- Text is decoded as Godot does: a UTF-8 byte order mark is skipped and the text ends at the first NUL byte. Bytes that
+  are not valid UTF-8 become replacement characters (.NET's rules, which can differ from Godot's in how many).
+
 ## Files saved by earlier releases
 
 From 1.0.0-rc.1 on, files saved by a release keep loading in every later version:

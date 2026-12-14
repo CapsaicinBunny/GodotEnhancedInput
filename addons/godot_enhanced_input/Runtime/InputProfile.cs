@@ -247,6 +247,7 @@ public sealed class InputProfile
         {
             warnings?.Add(problem);
             if (opened is SavedJsonStatus.Newer or SavedJsonStatus.Older) status = ProfileLoadStatus.UnsupportedFormat;
+            else if (opened == SavedJsonStatus.TooLarge) status = ProfileLoadStatus.Unreadable;
             return null;
         }
         status = ProfileLoadStatus.Loaded;
@@ -321,7 +322,7 @@ public sealed class InputProfile
             status = ProfileLoadStatus.InvalidName;   // no file can have it, as Save refuses it: nothing to look for
             return null;
         }
-        var read = TextFiles.Read(path, out var text);
+        var read = TextFiles.Read(path, SavedJsonFormats.Profile.MaxBytes, out var text);
         if (read == Error.FileNotFound)
         {
             status = ProfileLoadStatus.Missing;
@@ -330,8 +331,11 @@ public sealed class InputProfile
         if (read != Error.Ok)
         {
             status = ProfileLoadStatus.Unreadable;
-            warnings?.Add($"could not open the file ({read})");
-            GD.PushWarning($"[GodotEnhancedInput] {path}: could not open the file ({read})");
+            string why = read == Error.ParameterRangeError
+                ? $"larger than the {SavedJsonFormats.Profile.MaxSize} a profile may be; not read"
+                : $"could not open the file ({read})";
+            warnings?.Add(why);
+            GD.PushWarning($"[GodotEnhancedInput] {path}: {why}");
             return null;
         }
 

@@ -330,7 +330,8 @@ public sealed class InputRecording
     /// <summary>Loads a recording saved with <see cref="Save"/>, or returns null.</summary>
     public static InputRecording Load(string path)
     {
-        var text = TextFiles.ReadOrNull(path);
+        var read = TextFiles.Read(path, SavedJsonFormats.Recording.MaxBytes, out var text);
+        if (read == Error.ParameterRangeError) GD.PushWarning($"[GodotEnhancedInput] {path}: larger than the {SavedJsonFormats.Recording.MaxSize} a recording may be; not loaded.");
         return text == null ? null : FromJson(text);
     }
 
@@ -344,6 +345,40 @@ public sealed class InputRecording
         var node = WriteInputCore(input);
         if (node != null && input.At > 0) node["at"] = Math.Round(input.At, 6);
         return node;
+    }
+
+    // ------------------------------------------------------------------
+    //  Size budget (Step 6 D9): what a recording being made may still take
+    // ------------------------------------------------------------------
+
+    // The most an entry's place in the order ("at", written when a tick closes) and its comma add: ,"at":0.123456 and ,
+    private const int EntryExtraBytes = 15;
+
+    /// <summary>The most a tick adds to the saved text besides its entries: <c>{"dt":…,"in":[]},</c> with any number.</summary>
+    internal const int TickBytesBound = 48;
+
+    /// <summary>
+    /// The most <paramref name="input"/> can add to the saved text, measured with the writer itself (the entry as written
+    /// now, plus the most its place in the tick can add when the tick closes). An entry the writer cannot write (a NaN)
+    /// counts as 64 bytes; the save refuses it anyway.
+    /// </summary>
+    internal static long EntryBytesBound(RecordedInput input)
+    {
+        try
+        {
+            var node = WriteInputCore(input);
+            return node == null ? 0 : System.Text.Encoding.UTF8.GetByteCount(node.ToJsonString(JsonIO.Compact)) + EntryExtraBytes;
+        }
+        catch (ArgumentException) { return 64; }
+    }
+
+    /// <summary>The saved size of everything but the ticks (format, notes, controllers), with room for 4 KiB more controllers.</summary>
+    internal long HeaderBytesBound()
+    {
+        var root = new JsonObject { ["format"] = FormatVersion, ["notes"] = Notes, ["ticks"] = new JsonArray() };
+        if (Pads.Count > 0) root["pads"] = JsonIO.EnumMap(Pads);
+        if (XRControllers.Count > 0) root["xr"] = JsonIO.EnumMap(XRControllers);
+        return System.Text.Encoding.UTF8.GetByteCount(root.ToJsonString(JsonIO.Compact)) + 4096;
     }
 
     private static RecordedInput ReadInput(JsonObject node)

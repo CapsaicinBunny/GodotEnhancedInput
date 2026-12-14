@@ -31,6 +31,12 @@ internal static class SavedFileBackups
     internal static Error Save(SavedJsonFormat format, string path, string text)
     {
         if (!TextFiles.IsWritablePath(path)) return Error.InvalidParameter;
+        if (format.IsTooLarge(text))
+        {
+            // Never written: the plugin would not read it back. Whatever is at the path stays as it was.
+            GD.PushError($"[GodotEnhancedInput] {format.Noun} larger than {format.MaxSize} (the most this version reads back) was not saved to {path}; the file there was left as it was.");
+            return Error.ParameterRangeError;
+        }
         var kept = KeepIfUnreadable(format, path);
         return kept != Error.Ok ? kept : TextFiles.Write(path, text);
     }
@@ -42,7 +48,13 @@ internal static class SavedFileBackups
     internal static Error KeepIfUnreadable(SavedJsonFormat format, string path)
     {
         if (!FileAccess.FileExists(path)) return Error.Ok;
-        var read = TextFiles.ReadBytes(path, out var bytes);
+        var read = TextFiles.ReadBytes(path, format.MaxBytes, out var bytes);
+        if (read == Error.ParameterRangeError)
+        {
+            // Too large to keep a copy of (it is not read into memory): not saved over, so nothing is lost.
+            GD.PushError($"[GodotEnhancedInput] {path} holds a file larger than {format.MaxSize}, more than this version reads as {format.Noun}; it was not saved over. Move it away to save there.");
+            return read;
+        }
         if (read != Error.Ok) return read;
         var status = format.Open(System.Text.Encoding.UTF8.GetString(bytes), out _, out int number, out _);
         if (status == SavedJsonStatus.Ok) return Error.Ok;
@@ -59,7 +71,7 @@ internal static class SavedFileBackups
                 free ??= name;
                 continue;
             }
-            if (TextFiles.ReadBytes(name, out var held) == Error.Ok && held.AsSpan().SequenceEqual(bytes)) return Error.Ok;   // already kept
+            if (TextFiles.ReadBytes(name, bytes.Length, out var held) == Error.Ok && held.AsSpan().SequenceEqual(bytes)) return Error.Ok;   // already kept
         }
         if (free == null)
         {

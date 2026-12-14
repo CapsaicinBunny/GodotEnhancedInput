@@ -63,28 +63,53 @@ internal static class TextFiles
     internal static bool IsWritablePath(string path)
         => !string.IsNullOrWhiteSpace(path) && path.IndexOf('\0') < 0 && !string.IsNullOrWhiteSpace(path.GetFile());
 
-    /// <summary>The whole file as text: <see cref="Error.FileNotFound"/> when it does not exist, the open error when it cannot be read.</summary>
-    internal static Error Read(string path, out string text)
+    /// <summary>
+    /// The whole file as text, read only up to <paramref name="maxBytes"/>: <see cref="Error.FileNotFound"/> when it does
+    /// not exist, the open error when it cannot be read, <see cref="Error.ParameterRangeError"/> when it is longer (see
+    /// <see cref="ReadBytes(string, long, out byte[])"/>). The text is decoded the way Godot's <c>get_as_text</c> does: a
+    /// UTF-8 byte order mark at the start is skipped and the text ends at the first NUL byte.
+    /// </summary>
+    internal static Error Read(string path, long maxBytes, out string text)
     {
         text = null;
-        if (!FileAccess.FileExists(path)) return Error.FileNotFound;
-        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
-        if (file == null) return FileAccess.GetOpenError();
-        text = file.GetAsText();
+        var read = ReadBytes(path, maxBytes, out var bytes);
+        if (read != Error.Ok) return read;
+        int start = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? 3 : 0;
+        int end = System.Array.IndexOf(bytes, (byte)0, start);
+        if (end < 0) end = bytes.Length;
+        text = System.Text.Encoding.UTF8.GetString(bytes, start, end - start);
         return Error.Ok;
     }
 
-    /// <summary>The whole file as text, or null when it is missing or cannot be opened.</summary>
-    internal static string ReadOrNull(string path) => Read(path, out var text) == Error.Ok ? text : null;
-
-    /// <summary>The file's exact bytes: <see cref="Error.FileNotFound"/> when it does not exist, the open error when it cannot be read.</summary>
-    internal static Error ReadBytes(string path, out byte[] bytes)
+    /// <summary>
+    /// The file's exact bytes, read only up to <paramref name="maxBytes"/>: <see cref="Error.FileNotFound"/> when it does
+    /// not exist, the open error when it cannot be read, and <see cref="Error.ParameterRangeError"/> when it holds more.
+    /// The file is read in pieces and at most <paramref name="maxBytes"/> + 1 bytes are taken, whatever length the system
+    /// reports: a file that grows while it is read is still refused before it is all in memory.
+    /// </summary>
+    internal static Error ReadBytes(string path, long maxBytes, out byte[] bytes)
     {
         bytes = null;
         if (!FileAccess.FileExists(path)) return Error.FileNotFound;
         using var file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
         if (file == null) return FileAccess.GetOpenError();
-        bytes = file.GetBuffer((long)file.GetLength());
+        const long Piece = 1 << 20;
+        var parts = new System.Collections.Generic.List<byte[]>();
+        long total = 0;
+        while (total <= maxBytes)
+        {
+            long want = System.Math.Min(Piece, maxBytes + 1 - total);
+            var part = file.GetBuffer(want);
+            if (part.Length > 0) { parts.Add(part); total += part.Length; }
+            if (part.Length < want) break;   // the end of the file
+        }
+        if (total > maxBytes) return Error.ParameterRangeError;
+        bytes = parts.Count == 1 ? parts[0] : new byte[total];
+        if (parts.Count != 1)
+        {
+            long at = 0;
+            foreach (var part in parts) { System.Buffer.BlockCopy(part, 0, bytes, (int)at, part.Length); at += part.Length; }
+        }
         return Error.Ok;
     }
 
@@ -148,7 +173,7 @@ internal static class TextFiles
             file.Flush();
             if (file.GetError() is not (Error.Ok or Error.FileEof)) return Error.FileCantWrite;
         }
-        return ReadBytes(path, out var written) == Error.Ok && written.AsSpan().SequenceEqual(expected) ? Error.Ok : Error.FileCantWrite;
+        return ReadBytes(path, expected.Length, out var written) == Error.Ok && written.AsSpan().SequenceEqual(expected) ? Error.Ok : Error.FileCantWrite;
     }
 
     /// <summary>
