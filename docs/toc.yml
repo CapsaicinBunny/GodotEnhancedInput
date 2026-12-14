@@ -45,6 +45,8 @@
           href: timing.md
         - name: Workload limits
           href: limits.md
+        - name: Rollback and networking
+          href: rollback-integration.md
     - name: Player input
       href: manual.md#player-input
       items:
