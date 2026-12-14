@@ -49,8 +49,8 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     /// <see cref="RebindCapture.Status"/>: <see cref="RebindCaptureStatus.Canceled"/> for a cancel key or button, its
     /// handle's <see cref="RebindCapture.Cancel"/>, <see cref="ForceCancelCapture"/> or the session it ran in ending;
     /// <see cref="RebindCaptureStatus.TimedOut"/> for its timeout; <see cref="RebindCaptureStatus.Replaced"/> for another
-    /// capture beginning. The capture is already over (<see cref="CurrentCapture"/> is null, or the capture that replaced
-    /// it) and its handle's status is final; the handle's own <see cref="RebindCapture.Canceled"/> follows. Not raised
+    /// capture beginning. The capture is already over (<see cref="CurrentCapture"/> is null, also when another capture
+    /// replaces it) and its handle's status is final; the handle's own <see cref="RebindCapture.Canceled"/> follows. Not raised
     /// when the user closes (the handle's signal still is, as Canceled).
     /// </summary>
     [Signal] public delegate void RebindCaptureCanceledEventHandler(string rebindId, RebindCaptureStatus reason);
