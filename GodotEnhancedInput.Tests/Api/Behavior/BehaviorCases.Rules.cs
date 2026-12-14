@@ -269,6 +269,28 @@ public static partial class BehaviorCases
             },
             arrange: w => w.Other.PushContext(w.Menu));
 
+        // context: a context the user knows (its loaded configuration has it) but has not activated is not active.
+        // FindContext finds such a context, so the rule must still ask whether it is active.
+        yield return RuleRow(new[] { "context" }, "context: known from the configuration but not active",
+            new[]
+            {
+                new[]
+                {
+                    Check("context(\"stored\")", false, w => w.User.FindContext("stored") is { } found && w.User.Contexts.Contains(found)),
+                    Check("context(\"probing\")", true),
+                    Check("held(\"jump\")", true),
+                },
+            },
+            arrange: w =>
+            {
+                // Every context the user holds stays (a configuration that lacks one removes it), and "stored" is only known.
+                var config = new EnhancedInputConfig();
+                foreach (var context in w.User.Contexts) config.Contexts.Add(context);
+                config.Contexts.Add(Make.Context("stored", Make.Bind(Make.Action("kept"), Key.K)));
+                w.User.LoadConfiguration(config, activateStartupContexts: false);
+                if (w.User.FindContext("stored") == null) throw new InvalidOperationException("the configuration's context is not known");
+            });
+
         // Isolation: the other user holding a key does not make this user's action held or triggered.
         yield return RuleRow(new[] { "held", "triggered" }, "another user's input is not this user's",
             new[] { new[] { Check("held(\"fire\")", false, w => w.User.IsInputDown(w.Fire)), Check("triggered(\"fire\")", false), Check("held(\"jump\")", true) } },
