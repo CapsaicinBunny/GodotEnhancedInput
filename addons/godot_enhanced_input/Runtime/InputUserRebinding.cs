@@ -114,7 +114,11 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
         return runtime.Rebind(id, source, policy, scope);
     }
 
-    /// <summary>Gives one part of a composite slot a source (an undefined policy or scope throws, as for <see cref="Rebind"/>).</summary>
+    /// <summary>
+    /// Gives one part of a composite slot a source (an undefined policy or scope throws, as for <see cref="Rebind"/>). The
+    /// policy applies to the new part's conflicts, not to those the slot's other parts already had; a swap gives the other
+    /// slot the part this one had.
+    /// </summary>
     [UserChange]
     public RebindResult RebindPart(string id, int part, InputSource source, RebindConflictPolicy policy = RebindConflictPolicy.Reject, ConflictScope scope = ConflictScope.SameContext)
     {
