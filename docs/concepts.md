@@ -183,7 +183,10 @@ from the input at each step, so the context below loses it at the very event it 
    apply **binding modifiers** then **binding triggers**, combine the bindings, apply the action's
    **modifiers** then its **triggers**, move the phase. Phase changes (started, triggered, completed,
    canceled) are raised at once, in order. Actions whose triggers read other actions (chords, macros,
-   blockers, code) are evaluated at every event, so they see the others' changes in order.
+   blockers, code) are evaluated at every event, so they see the others' changes in order. An action whose input
+   a consuming binding above can take is evaluated at an event that changes what is taken from it (a key with
+   modifiers completed or let go above, the device an input on any device reads moving), and not at an event that
+   changes nothing it sees: a one-shot below a half-pressed chord still ends at the next frame.
 2. **the frame:** every action once more, with the frame's per-frame amounts (mouse motion,
    scrolling, drags, gestures, injections). Held actions raise their steady events here — `Triggered`
    again, still `Ongoing` — **at most once per frame**, however many other events arrived.

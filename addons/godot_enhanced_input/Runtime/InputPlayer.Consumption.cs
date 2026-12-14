@@ -31,6 +31,8 @@ internal partial class InputPlayer
         public ActionValueKind CompiledKind;   // the action's kind it was compiled for (a pose reads as one sample only for pose actions)
         public ActionProgram[] Dependents = System.Array.Empty<ActionProgram>();
         public StructuredReadMemory PeekMemory;   // what a sample reading follows before the binding has read once
+        public bool FollowsMemory;       // takes the device or finger a sample reading follows (its memory changes as it reads)
+        public ulong CheckedAt;          // the event ClaimsChange last looked at it for
     }
 
     /// <summary>A leaf of a claimant's program that reads a channel.</summary>
@@ -39,6 +41,14 @@ internal partial class InputPlayer
     // Tests: every action is evaluated at every input event while a claim exists (what Claimant.Dependents narrows down).
     [IgnoreMember]
     internal bool EvaluateEveryActionAtEachEvent;
+    // Tests: instead of the claimants' Dependents, every action is asked at each event whether its input claimed from
+    // above changes (AddEveryActionWhoseClaimsChange).
+    [IgnoreMember]
+    internal bool CheckEveryActionsClaimsAtEachEvent;
+    [IgnoreMember]
+    private ulong _claimChecked;
+    [IgnoreMember]
+    private readonly List<SourceKey> _claimedAfter = new(), _claimedBefore = new();
 
     [IgnoreMember]
     private readonly List<Claimant> _claimants = new();
@@ -128,7 +138,7 @@ internal partial class InputPlayer
             }
             var program = claimant.Program;
             claimant.Rank = binding.Entry.Rank;
-            claimant.HasAllOf = claimant.Conditional = claimant.Frame = false;
+            claimant.HasAllOf = claimant.Conditional = claimant.Frame = claimant.FollowsMemory = false;
             bool any = false;
             for (int i = 0; i < program.Length; i++) claimant.Parent[i] = -1;
             for (int i = 0; i < program.Length; i++)
@@ -140,6 +150,7 @@ internal partial class InputPlayer
                     if (node.Op == ClaimOp.AllOf) claimant.HasAllOf = true;
                     if (node.Op == ClaimOp.Unit) claimant.Conditional = true;
                 }
+                if (node.Sample || node.Test == ClaimTest.FingerDown) claimant.FollowsMemory = true;
                 if (node.Op != ClaimOp.Leaf) continue;
                 any = true;
                 if (node.SelectsDevice || node.Test == ClaimTest.FingerDown) claimant.Conditional = true;
@@ -287,14 +298,142 @@ internal partial class InputPlayer
             for (int i = 0; i < _planActions.Count; i++) AddAffected(_planActions[i]);
             return;
         }
+        if (CheckEveryActionsClaimsAtEachEvent)
+        {
+            AddEveryActionWhoseClaimsChange();
+            return;
+        }
         if (_conditionalByChannel.Count == 0) return;
+        _claimChecked++;
         for (int i = 0; i < _stepKeys.Count; i++)
         {
             if (!_conditionalByChannel.TryGetValue(ClaimChannel(_stepKeys[i]), out var claimants)) continue;
             for (int c = 0; c < claimants.Count; c++)
             {
-                var dependents = claimants[c].Dependents;
-                for (int d = 0; d < dependents.Length; d++) AddAffected(dependents[d]);
+                var claimant = claimants[c];
+                if (claimant.CheckedAt == _claimChecked) continue;
+                claimant.CheckedAt = _claimChecked;
+                // A claim that follows a sample reading's memory is known only once its binding has read this event:
+                // the actions below it are evaluated at every event on what it reads.
+                if (claimant.FollowsMemory)
+                {
+                    foreach (var dependent in claimant.Dependents) AddAffected(dependent);
+                    continue;
+                }
+                // Otherwise only where what it claims changes with this event, and of the actions below only those whose
+                // input claimed from above changes with it: an action evaluated at an event that changes nothing it sees
+                // would end a one-shot or split its time there instead of at the frame.
+                if (!ClaimsChange(claimant)) continue;
+                var dependents = claimant.Dependents;
+                for (int d = 0; d < dependents.Length; d++)
+                    if (dependents[d].AffectedAt != _affectedAt && HiddenChanges(dependents[d])) AddAffected(dependents[d]);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether what a claimant claims (which channels, on which devices) differs before and after the event being
+    /// evaluated: worked out under each view of the input (RawInputState.ObserveBefore, ObserveStep).
+    /// </summary>
+    [IgnoreMember]
+    private bool ClaimsChange(Claimant claimant)
+    {
+        var after = _claimedAfter;
+        var before = _claimedBefore;
+        after.Clear();
+        before.Clear();
+        ClaimedBy(claimant, after);
+        Raw.ObserveBefore();
+        ClaimedBy(claimant, before);
+        Raw.ObserveStep();
+        bool changed = !System.Runtime.InteropServices.CollectionsMarshal.AsSpan(after).SequenceEqual(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(before));
+        after.Clear();
+        before.Clear();
+        return changed;
+    }
+
+    /// <summary>The exact channels a claimant claims now, in its program's order (on any device: device by device).</summary>
+    [IgnoreMember]
+    private void ClaimedBy(Claimant claimant, List<SourceKey> into)
+    {
+        var program = claimant.Program;
+        for (int i = 0; i < program.Length; i++)
+        {
+            if (program[i].Op != ClaimOp.Leaf) continue;
+            var own = Raw.PhysicalOf(program[i].Key);
+            var claim = new ClaimRef(claimant, i, claimant.Rank);
+            if (!own.IsPerDevice || own.Device != SourceKey.AnyDevice)
+            {
+                if (RawInUse(own) && Claims(claim, own)) into.Add(own);
+                continue;
+            }
+            var devices = Raw.DeviceList(own.Kind);
+            for (int n = 0; n < devices.Count; n++)
+            {
+                var exact = own with { Device = devices[n] };
+                if (RawInUse(exact) && Claims(claim, exact)) into.Add(exact);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Tests: at an event, every action whose input claimed from above (on any channel it reads, any device) differs
+    /// before and after, found by asking every one (what the claimants' Dependents and ClaimsChange narrow down).
+    /// </summary>
+    [IgnoreMember]
+    private void AddEveryActionWhoseClaimsChange()
+    {
+        foreach (var program in _planActions)
+            if (HiddenChanges(program)) AddAffected(program);
+        // A claim following a sample reading's memory is known only once its binding has read this event: as above.
+        for (int i = 0; i < _stepKeys.Count; i++)
+        {
+            if (!_conditionalByChannel.TryGetValue(ClaimChannel(_stepKeys[i]), out var claimants)) continue;
+            foreach (var claimant in claimants)
+                if (claimant.FollowsMemory)
+                    foreach (var dependent in claimant.Dependents) AddAffected(dependent);
+        }
+    }
+
+    /// <summary>Whether the input claimed from above that an action reads (any channel, any device) differs before and after the event.</summary>
+    [IgnoreMember]
+    private bool HiddenChanges(ActionProgram program)
+    {
+        var after = _claimedAfter;
+        var before = _claimedBefore;
+        after.Clear();
+        before.Clear();
+        HiddenFrom(program, after);
+        Raw.ObserveBefore();
+        HiddenFrom(program, before);
+        Raw.ObserveStep();
+        bool changed = !System.Runtime.InteropServices.CollectionsMarshal.AsSpan(after).SequenceEqual(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(before));
+        after.Clear();
+        before.Clear();
+        return changed;
+    }
+
+    /// <summary>The exact channels an action reads that are claimed from above now, binding by binding (on any device: device by device).</summary>
+    [IgnoreMember]
+    private void HiddenFrom(ActionProgram program, List<SourceKey> into)
+    {
+        foreach (var binding in program.Bindings)
+        {
+            if (!binding.ClaimAbove) continue;
+            foreach (var key in binding.Keys)
+            {
+                var physical = Raw.PhysicalOf(key);
+                if (!physical.IsPerDevice || physical.Device != SourceKey.AnyDevice)
+                {
+                    if (ClaimedAbove(binding.Entry.Rank, physical)) into.Add(physical);
+                    continue;
+                }
+                var devices = Raw.DeviceList(physical.Kind);
+                for (int n = 0; n < devices.Count; n++)
+                {
+                    var exact = physical with { Device = devices[n] };
+                    if (ClaimedAbove(binding.Entry.Rank, exact)) into.Add(exact);
+                }
             }
         }
     }
