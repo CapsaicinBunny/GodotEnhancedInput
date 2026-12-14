@@ -2,7 +2,7 @@
 
 ![Godot Inspector showing the InputUserNode settings](../../assets/editor/InputUserNode.png)
 
-An optional adapter (api-proposal.md §6): a node that creates an `InputUser` when it enters the tree and closes it when it leaves. A single-player game puts one in its main scene and reads `InputUserNode.User`; the action signals of the user are forwarded by the node. Built only on the public API: the same as `EnhancedInput.Instance.CreateUser(route)` and `InputUser.Close`.
+An optional adapter (api-proposal.md §6): a node that creates an `InputUser` when it enters the tree and closes it when it leaves. A single-player game puts one in its main scene and reads `InputUserNode.User`; the action signals of the user are forwarded by the node. It does what `EnhancedInput.Instance.CreateUser(route)` and `InputUser.Close` do; only the **Single Player** route's pads, which yield to every other route, have no public `InputRoute` builder.
 
 Enable **Own Host** to run an editor or tool input host. For a plugin that forwards viewport input, see [Editor and headless input](../../users-routing.md#editor-and-headless-input).
 

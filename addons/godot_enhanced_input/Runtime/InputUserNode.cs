@@ -135,8 +135,9 @@ internal sealed class UserTarget
 /// <summary>
 /// An optional adapter: a node that creates an <see cref="InputUser"/> when it enters the tree and
 /// closes it when it leaves. A single-player game puts one in its main scene and reads <see cref="User"/>; the action
-/// signals of the user are forwarded by the node. Built only on the public API: the same as
-/// <c>EnhancedInput.Instance.CreateUser(route)</c> and <see cref="InputUser.Close"/>.
+/// signals of the user are forwarded by the node. It does what <c>EnhancedInput.Instance.CreateUser(route)</c> and
+/// <see cref="InputUser.Close"/> do; only the <see cref="InputUserNodeRoute.SinglePlayer"/> route's pads, which yield
+/// to every other route, have no public <see cref="InputRoute"/> builder.
 /// <para>
 /// With <see cref="OwnHost"/> it runs a host of its own (<see cref="EnhancedInput.IsMainHost"/> off) for <c>@tool</c>
 /// scripts and editor plugins, where the autoload does not run: the node ticks it in <c>_Process</c>
