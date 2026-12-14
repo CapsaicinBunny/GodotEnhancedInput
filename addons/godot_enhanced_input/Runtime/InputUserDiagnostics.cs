@@ -54,7 +54,10 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
     [UserChange]
     public InputChannelMonitor StartHardwareMonitor() => _a.Changing().StartHardwareMonitor();
 
-    /// <summary>Stops the hardware monitor and returns it with what it measured.</summary>
+    /// <summary>
+    /// Stops the hardware monitor and returns it with what it measured (null when none ran). The monitor is C# only:
+    /// GDScript's <c>stop_hardware_monitor</c> returns true once the call ran, with or without a monitor.
+    /// </summary>
     [UserChange]
     public InputChannelMonitor StopHardwareMonitor() => _a.Changing().StopHardwareMonitor();
 

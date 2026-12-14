@@ -2,8 +2,9 @@
 # Each row listed here runs and must still differ by exactly the kinds recorded; if it agrees, or differs otherwise, the
 # test fails: the finding is resolved or changed, and this file is updated by hand with the review.
 # Classes: U1 covers an API the owner has not approved; U2 sets up through one; B1 the script refuses what C# accepts
-# (approved script-boundary checks, D7/D8); B3 the error names the C# feature method; S3 a null String; G1-G4 genuine
-# discrepancies. S1, S2 and B2 (101 rows) were the harness expecting PR 100's full-struct dictionaries: the rows now
+# (approved script-boundary checks, D7/D8); S3 a null String (approved Godot limitation); A1 a documented script
+# contract that differs from C#'s on purpose; G4 a genuine discrepancy (a C# defect, reported). B3, G2 and G3 were fixed
+# in the script adapters. S1, S2 and B2 (101 rows) were the harness expecting PR 100's full-struct dictionaries: the rows now
 # compare against ApprovedSchema, the documented schema written out independently, and agree.
 # row<TAB>class<TAB>kinds<TAB>reason
 apply_preset of a blank name	B1	script-refused	script refuses what C# accepts (null or empty argument): profiles.apply_preset: no preset name or path.
@@ -44,12 +45,12 @@ prompts.text_for of an undefined kind	B1	returned,script-refused	script refuses 
 scope keep: null	B1	script-refused	script refuses what C# accepts (null or empty argument): keep: expected a ContextHandle, HapticHandle, ActionSubscription, InjectionHandle, VirtualControlHandle or another InputScope; got null.
 scope on: no events	B1	returned,script-refused	script refuses what C# accepts (events value): on: events must be a name (started, ongoing, triggered, completed, canceled), an array of names, or flags; got 0.
 virtual control cancel_with_reason: an undefined number	B1	returned,script-refused	script refuses what C# accepts (undefined enum value): cancel_with_reason: no end reason "999".
-feed a press	G1	returned	return differs: C# false, GDScript true (feed and feed_at_stage: the script form returns whether the event was taken, C# whether it was handled; kept by its adapter)
-feed_at_stage early	G1	returned	return differs: C# false, GDScript true (feed and feed_at_stage: the script form returns whether the event was taken, C# whether it was handled; kept by its adapter)
-feed_at_stage unhandled	G1	returned	return differs: C# false, GDScript true (feed and feed_at_stage: the script form returns whether the event was taken, C# whether it was handled; kept by its adapter)
-stop_hardware_monitor with none running	G1	returned	return differs: C# false, GDScript true
-physics of a user made by new()	G4	row-threw	C# throws NullReferenceException for a user made with new() (no host); the script form reports it (kept by its adapter, see the differences log)
-process of a user made by new()	G4	row-threw	C# throws NullReferenceException for a user made with new() (no host); the script form reports it (kept by its adapter, see the differences log)
+feed a press	A1	returned	return differs: C# false, GDScript true: feed and feed_at_stage return whether the event was given, C# Feed whether a capture took it, as at 412ac615 (documented in docs/gdscript.md and on Feed)
+feed_at_stage early	A1	returned	return differs: C# false, GDScript true: feed and feed_at_stage return whether the event was given, C# Feed whether a capture took it, as at 412ac615 (documented in docs/gdscript.md and on Feed)
+feed_at_stage unhandled	A1	returned	return differs: C# false, GDScript true: feed and feed_at_stage return whether the event was given, C# Feed whether a capture took it, as at 412ac615 (documented in docs/gdscript.md and on Feed)
+stop_hardware_monitor with none running	A1	returned	return differs: C# false, GDScript true: the monitor is C# only; stop_hardware_monitor returns true once it ran, as at 412ac615 (documented in docs/gdscript.md and on StopHardwareMonitor)
+physics of a user made by new()	G4	row-threw	C# throws NullReferenceException for a user made with new() (no host), which reads as closed; the script form returns null, as at 412ac615 (documented). C# defect reported, correction pending the owner
+process of a user made by new()	G4	row-threw	C# throws NullReferenceException for a user made with new() (no host), which reads as closed; the script form returns null, as at 412ac615 (documented). C# defect reported, correction pending the owner
 virtual control hold made by VirtualControlHandle.new(): holds nothing	S3	returned	a null C# string reaches scripts as an empty String (Godot has no null String): get_control_name
 add_backend is case-sensitive, as source paths are	U1	engine-error,error-name	covers a member not in the approved API: EnhancedInput.add_backend
 add_backend of an empty kind	U1	engine-error,error-name	covers a member not in the approved API: EnhancedInput.add_backend

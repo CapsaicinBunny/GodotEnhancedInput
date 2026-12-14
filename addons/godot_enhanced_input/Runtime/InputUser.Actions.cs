@@ -297,7 +297,9 @@ public sealed partial class InputUser
     /// <summary>
     /// Gives the user an event, as if its route had delivered it (the only intake of a <see cref="InputRoute.Manual"/>
     /// route). True when a running capture took it. What it holds is the game's: the host's stuck-input check
-    /// (<see cref="EnhancedInput.ReleaseStuckInput"/>) never lets it go, so feed the release too.
+    /// (<see cref="EnhancedInput.ReleaseStuckInput"/>) never lets it go, so feed the release too. GDScript's
+    /// <c>feed</c> and <c>feed_at_stage</c> return whether the event was given (false, with an error, for no event, an
+    /// unknown stage or a closed user), not whether a capture took it.
     /// </summary>
     [IgnoreMember]
     [ScriptBind("feed", Via = nameof(ScriptFeed))]

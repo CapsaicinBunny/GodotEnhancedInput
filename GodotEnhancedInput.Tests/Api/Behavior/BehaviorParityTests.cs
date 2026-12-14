@@ -76,9 +76,9 @@ public sealed class BehaviorParityTests
 
     /// <summary>
     /// The Step 4 audit of the rows that differ (row, class, kinds of difference, reason). Classes: U1/U2, the row needs
-    /// an API the owner has not approved (it covers one, or sets up through one); B1-B3, a script-boundary contract the
-    /// owner approved (the script refuses or reports what C# accepts or reports otherwise); S1/S2, a dictionary schema
-    /// kept as it is (D5); G1-G4, a genuine discrepancy, reported. None is fixed by changing the API.
+    /// an API the owner has not approved (it covers one, or sets up through one); B1, a script-boundary check the owner
+    /// approved (the script refuses what C# accepts); S3, Godot has no null String; A1, a documented script contract that
+    /// differs from C#'s on purpose; G4, a genuine discrepancy, reported. None is fixed by changing the API.
     /// </summary>
     internal static readonly Lazy<Dictionary<string, Known>> KnownDifferences = new(() =>
         File.ReadAllLines(Path.Combine(PublicApiTests.SnapshotDirectory, "Behavior", "KnownDifferences.tsv"))
