@@ -343,16 +343,8 @@ internal static class CSharpOnlyRows
     //  RebindCapture.get_result (Result)
     // ------------------------------------------------------------------
 
-    // The fields of a rebind result, by the names rebind's dictionary uses.
-    private static object Fields(RebindResult r) => r == null ? null : new Godot.Collections.Dictionary
-    {
-        ["id"] = r.Id, ["applied"] = r.Applied, ["source"] = r.Source, ["previous_source"] = r.PreviousSource,
-        ["conflicts"] = new Godot.Collections.Array(r.Conflicts.Select(c => (Variant)new Godot.Collections.Dictionary
-        {
-            ["action"] = c.Action, ["context"] = c.Context, ["binding"] = c.Binding, ["source"] = c.Source, ["rebind_id"] = c.RebindId ?? "",
-        })),
-        ["changed_slots"] = r.ChangedSlots.ToArray(), ["failure_reason"] = r.FailureReason ?? "",
-    };
+    // A rebind result in the approved schema (ApprovedSchema): its conflicts leave out the action.
+    private static object Fields(RebindResult r) => ApprovedSchema.Result(r);
 
     private static void Slots(ParityWorld w)
     {

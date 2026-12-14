@@ -48,10 +48,12 @@ public static partial class BehaviorCases
         Assert.True(missing.Count == 0, $"{type.Name} has fields the GDScript dictionary does not carry: {string.Join(", ", missing)}");
     }
 
-    private static Dictionary<string, object> Source(SourceKey? source)
-        => source is { } s ? new() { ["kind"] = s.Kind, ["code"] = s.Code, ["device"] = s.Device, ["name"] = s.Name ?? "" } : null;
+    // The C# value projected into the approved GDScript schema (ApprovedSchema, written from docs/gdscript.md). Mapped
+    // lists every public field of the C# type: the ones the schema carries and the ones it leaves out on purpose (D5), so
+    // a field C# adds later fails here until someone decides whether scripts need it.
 
-    // What get_state's dictionary must hold: every field of the C# ActionSnapshot, enums as their numbers.
+    // get_state: ExplicitOwner, the provenance's address, source and pass-through, and an event record's EndReason
+    // details beyond its name are not in the schema; event times are Clock.
     private static Dictionary<string, object> Snapshot(ActionSnapshot s)
     {
         Mapped(typeof(ActionSnapshot), "Action", "Phase", "PreviousPhase", "Value", "IsInputDown", "InputEdges", "Events", "EventLog",
@@ -59,153 +61,78 @@ public static partial class BehaviorCases
                "EventLogTruncated", "EndReason", "ElapsedSeconds", "TriggeredSeconds", "LastTriggeredTime", "ActivationCount",
                "Provenance", "IsTracked", "ExplicitOwner");
         Mapped(typeof(ActionEventRecord), "Event", "Time", "EndReason", "Provenance");
-        Mapped(typeof(ExplicitOwner), "Kind", "Binding");
-        var data = new Dictionary<string, object>
-        {
-            ["action"] = s.Action, ["phase"] = s.Phase, ["previous_phase"] = s.PreviousPhase, ["value"] = Value(s.Value),
-            ["is_input_down"] = s.IsInputDown, ["input_edges"] = s.InputEdges, ["events"] = s.Events,
-            ["event_log"] = s.EventLog.Select(r => Provenance(new Dictionary<string, object>
-            { ["event"] = r.Event, ["time"] = Clock(r.Time), ["end_reason"] = r.EndReason }, r.Provenance)).ToList(),
-            ["press_count"] = s.PressCount, ["release_count"] = s.ReleaseCount, ["started_count"] = s.StartedCount,
-            ["triggered_count"] = s.TriggeredCount, ["completed_count"] = s.CompletedCount, ["canceled_count"] = s.CanceledCount,
-            ["dropped_event_count"] = s.DroppedEventCount, ["event_log_truncated"] = s.EventLogTruncated, ["end_reason"] = s.EndReason,
-            ["elapsed_seconds"] = s.ElapsedSeconds, ["triggered_seconds"] = s.TriggeredSeconds, ["last_triggered_time"] = s.LastTriggeredTime,
-            ["activation_count"] = (long)s.ActivationCount, ["is_tracked"] = s.IsTracked,
-            ["explicit_owner"] = new Dictionary<string, object>
-            {
-                ["kind"] = s.ExplicitOwner.Kind, ["context"] = s.ExplicitOwner.Binding.Context, ["binding_id"] = s.ExplicitOwner.Binding.BindingId ?? "",
-            },
-        };
-        return Provenance(data, s.Provenance);
-    }
-
-    private static Dictionary<string, object> Provenance(Dictionary<string, object> into, InputProvenance p)
-    {
         Mapped(typeof(InputProvenance), "Binding", "Context", "Address", "Source", "Device", "DeviceId", "PassThrough");
-        into["binding"] = p.Binding;
-        into["context"] = p.Context;
-        into["binding_id"] = p.Address.BindingId ?? "";
-        into["source"] = Source(p.Source);
-        into["device"] = p.Device;
-        into["device_id"] = p.DeviceId;
-        into["pass_through"] = p.PassThrough;
-        return into;
+        var data = ApprovedSchema.State(s);
+        foreach (Dictionary<string, object> r in (List<object>)data["event_log"]) r["time"] = Clock((double)r["time"]);
+        return data;
     }
 
-    // What read's dictionary must hold: every field of ActionValue but its payload (get_skeleton, get_custom read that).
+    // a value: Phase, Magnitude, Strength, IsNonZero, the sample's sequence and source id, and Payload are not in the schema
     private static Dictionary<string, object> Value(ActionValue v)
     {
         Mapped(typeof(ActionValue), "Kind", "Flags", "Phase", "Raw", "Lane1", "Lane2", "Lane3", "Sample", "Payload", "IsNonZero",
                "Magnitude", "Strength", "IsPresent", "IsValid", "IsActuated");
         Mapped(typeof(InputSampleInfo), "TimestampUsec", "TimestampSeconds", "Sequence", "SourceId");
-        return new()
-        {
-            ["kind"] = v.Kind, ["flags"] = v.Flags, ["phase"] = v.Phase, ["value"] = v.Raw,
-            ["lanes"] = new List<object> { v.Raw, v.Lane1, v.Lane2, v.Lane3 },
-            ["present"] = v.IsPresent, ["valid"] = v.IsValid, ["actuated"] = v.IsActuated, ["magnitude"] = v.Magnitude, ["strength"] = v.Strength,
-            ["timestamp"] = v.Sample.TimestampSeconds, ["sequence"] = (long)v.Sample.Sequence, ["source_id"] = v.Sample.SourceId,
-        };
+        return ApprovedSchema.Value(v);
     }
 
-    // The keys every structured getter starts from.
-    private static Dictionary<string, object> Common(ActionValue v) => new()
-    {
-        ["present"] = v.IsPresent, ["valid"] = v.IsValid, ["actuated"] = v.IsActuated, ["flags"] = v.Flags, ["timestamp"] = v.Sample.TimestampSeconds,
-    };
-
-    // The structured getters' dictionaries, from the C# struct each reads as (every field of it).
     private static Dictionary<string, object> Pose(ActionValue v)
     {
         Mapped(typeof(InputPose), "Position", "Rotation", "LinearVelocity", "AngularVelocity", "Tracking", "State", "Transform");
-        v.TryAsPose(out var p);
-        var d = Common(v);
-        d["position"] = p.Position; d["rotation"] = p.Rotation; d["linear_velocity"] = p.LinearVelocity; d["angular_velocity"] = p.AngularVelocity;
-        d["tracking"] = p.Tracking; d["state"] = p.State; d["transform"] = p.Transform;
-        return d;
+        return ApprovedSchema.Pose(v);
     }
 
     private static Dictionary<string, object> Pose2D(ActionValue v)
     {
         Mapped(typeof(InputPose2D), "Position", "Heading", "Velocity", "AngularVelocity", "Tracking", "Transform");
-        v.TryAsPose2D(out var p);
-        var d = Common(v);
-        d["position"] = p.Position; d["heading"] = p.Heading; d["velocity"] = p.Velocity; d["angular_velocity"] = p.AngularVelocity;
-        d["tracking"] = p.Tracking; d["transform"] = p.Transform;
-        return d;
+        return ApprovedSchema.Pose2D(v);
     }
 
+    // a ray: IsValid is the common valid, HasDirection is not in the schema
     private static Dictionary<string, object> Ray(ActionValue v)
     {
         Mapped(typeof(InputRay), "Origin", "Direction", "IsValid", "HasOrigin", "HasDirection");
-        v.TryAsRay(out var r);
-        var d = Common(v);
-        d["origin"] = r.Origin; d["direction"] = r.Direction; d["has_origin"] = r.HasOrigin; d["has_direction"] = r.HasDirection; d["valid"] = r.IsValid;
-        return d;
+        return ApprovedSchema.Ray(v);
     }
 
+    // a touch: TimestampUsec is the common timestamp, IsDown is not in the schema
     private static Dictionary<string, object> Touch(ActionValue v)
     {
         Mapped(typeof(TouchContact), "FingerId", "Position", "Delta", "Velocity", "VelocityValid", "Pressure", "Phase", "TimestampUsec", "IsDown");
-        v.TryAsTouch(out var t);
-        var d = Common(v);
-        d["finger"] = t.FingerId; d["position"] = t.Position; d["delta"] = t.Delta; d["velocity"] = t.Velocity; d["velocity_valid"] = t.VelocityValid;
-        d["pressure"] = t.Pressure; d["phase"] = t.Phase; d["is_down"] = t.IsDown; d["timestamp"] = t.TimestampUsec / 1_000_000.0;
-        return d;
+        return ApprovedSchema.Touch(v);
     }
 
+    // a pen: TimestampUsec is the common timestamp
     private static Dictionary<string, object> Pen(ActionValue v)
     {
         Mapped(typeof(PenSample), "Position", "Delta", "Pressure", "Tilt", "Eraser", "InContact", "Hovering", "BarrelRotation", "TimestampUsec");
-        v.TryAsPen(out var p);
-        var d = Common(v);
-        d["position"] = p.Position; d["delta"] = p.Delta; d["pressure"] = p.Pressure; d["tilt"] = p.Tilt; d["eraser"] = p.Eraser;
-        d["in_contact"] = p.InContact; d["hovering"] = p.Hovering; d["barrel_rotation"] = p.BarrelRotation; d["timestamp"] = p.TimestampUsec / 1_000_000.0;
-        return d;
+        return ApprovedSchema.Pen(v);
     }
 
-    private static Dictionary<string, object> Skeleton(ActionValue v)
-    {
-        var d = Common(v);
-        var s = v.AsSkeleton();
-        d["layout"] = s?.Layout.Name ?? ""; d["root"] = s?.RootTransform ?? Transform3D.Identity; d["joints"] = new List<object>();
-        return d;
-    }
+    private static Dictionary<string, object> Skeleton(ActionValue v) => ApprovedSchema.Skeleton(v);
 
-    private static Dictionary<string, object> CustomValue(ActionValue v)
-    {
-        var d = Common(v);
-        d["type"] = ""; d["lanes"] = new List<object> { v.Raw, v.Lane1, v.Lane2, v.Lane3 }; d["payload"] = null;
-        return d;
-    }
+    private static Dictionary<string, object> CustomValue(ActionValue v) => ApprovedSchema.Custom(v);
 
     private static Dictionary<string, object> Sample(InputSample s)
     {
         Mapped(typeof(InputSample), "Value", "IsTracked", "IsValid", "Timestamp");
-        return new() { ["value"] = Value(s.Value), ["tracked"] = s.IsTracked, ["valid"] = s.IsValid, ["timestamp"] = Clock(s.Timestamp) };
+        var data = ApprovedSchema.Sample(s);
+        data["timestamp"] = Clock(s.Timestamp);
+        return data;
     }
 
     private static Dictionary<string, object> Progress(TriggerProgress p)
     {
         Mapped(typeof(TriggerProgress), "Trigger", "Binding", "Context", "Phase", "Elapsed", "Duration", "Count", "Target", "Remaining", "Fraction");
-        return new()
-        {
-            ["trigger"] = p.Trigger, ["binding"] = p.Binding, ["context"] = p.Context, ["phase"] = p.Phase, ["elapsed"] = p.Elapsed,
-            ["duration"] = p.Duration, ["remaining"] = p.Remaining, ["fraction"] = p.Fraction, ["count"] = p.Count, ["target"] = p.Target,
-        };
+        return ApprovedSchema.Progress(p);
     }
 
-    // What on's callback dictionary must hold: every field of ActionEventArgs.
+    // an event: the binding's address and the source are not in the schema
     private static Dictionary<string, object> Event(ActionEventArgs e)
     {
         Mapped(typeof(ActionEventArgs), "Binding", "BindingAddress", "Source", "Device", "Timestamp", "EndReason", "User", "Action", "Event",
                "Value", "Phase", "ElapsedSeconds", "TriggeredSeconds");
-        return new()
-        {
-            ["user"] = e.User, ["action"] = e.Action, ["event"] = e.Event, ["phase"] = e.Phase, ["value"] = Value(e.Value),
-            ["elapsed_seconds"] = e.ElapsedSeconds, ["triggered_seconds"] = e.TriggeredSeconds, ["end_reason"] = e.EndReason,
-            ["timestamp"] = e.Timestamp, ["binding"] = e.Binding, ["context"] = e.BindingAddress.Context,
-            ["binding_id"] = e.BindingAddress.BindingId ?? "", ["source"] = Source(e.Source), ["device"] = e.Device,
-        };
+        return ApprovedSchema.Event(e);
     }
 
     // Event times are the engine's clock when the event arrived, which differs between the two worlds: both sides compare
@@ -847,19 +774,15 @@ public static partial class BehaviorCases
     //  Subscriptions, action switches, action signals
     // ------------------------------------------------------------------
 
-    // What on()'s dictionary must hold: every field of the C# ActionEventArgs, enums as numbers, the time as Clock.
+    // What on()'s dictionary must hold (the approved schema's event), the time as Clock.
     private static Dictionary<string, object> EventData(ActionEventArgs e)
     {
         Mapped(typeof(ActionEventArgs), "Binding", "BindingAddress", "Source", "Device", "Timestamp", "EndReason", "User", "Action", "Event",
                "Value", "Phase", "ElapsedSeconds", "TriggeredSeconds");
         Mapped(typeof(BindingAddress), "Context", "BindingId", "IsValid");
-        return new()
-        {
-            ["user"] = e.User, ["action"] = e.Action, ["event"] = e.Event, ["phase"] = e.Phase, ["value"] = Value(e.Value),
-            ["elapsed_seconds"] = e.ElapsedSeconds, ["triggered_seconds"] = e.TriggeredSeconds, ["end_reason"] = e.EndReason,
-            ["timestamp"] = Clock(e.Timestamp), ["binding"] = e.Binding, ["context"] = e.BindingAddress.Context,
-            ["binding_id"] = e.BindingAddress.BindingId ?? "", ["source"] = Source(e.Source), ["device"] = e.Device,
-        };
+        var data = ApprovedSchema.Event(e);
+        data["timestamp"] = Clock(e.Timestamp);
+        return data;
     }
 
     // GDScript's side of EventData's Clock: "log.append(ev.call(e))".

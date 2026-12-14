@@ -540,14 +540,8 @@ public static partial class BehaviorCases
         w.Press(w.User, Key.Space, true);
     }
 
-    // What the GDScript forms give for C#'s structs: the same fields, by snake_case name.
-    private static Godot.Collections.Dictionary PromptData(ActionPrompt p) => new()
-    {
-        ["text"] = p.Text, ["source_text"] = p.SourceText, ["chord_text"] = p.ChordText, ["icon_key"] = p.IconKey,
-        ["device_kind"] = (int)p.DeviceKind, ["style"] = (int)p.Style, ["binding"] = p.Binding, ["context"] = p.Context,
-        ["action"] = p.Action, ["source"] = p.Source, ["controllers"] = (long)p.Controllers, ["layout_sets_glyph"] = p.LayoutSetsGlyph,
-        ["layout_glyph"] = p.LayoutGlyph,
-    };
+    // A prompt in the approved schema (ApprovedSchema): Action, Source, Controllers and the layout glyphs are left out.
+    private static Dictionary<string, object> PromptData(ActionPrompt p) => ApprovedSchema.Prompt(p);
 
     // Every public property of a resolved binding or action, by reflection, so a field C# adds must reach the script's
     // dictionary too: snake_case keys, enums as numbers, "" or an empty array for a null string or string array.
@@ -624,14 +618,14 @@ public static partial class BehaviorCases
         yield return Case.Same(P + "icon", "prompts.icon of jump in the alt layout (its glyph)",
             w => w.User.Prompts.Icon(w.Jump), "return w.user.prompts.icon(w.jump)", w => { UsedKeys(w); w.User.Layouts.Set("alt"); });
         // refusals: an unknown action, an undefined kind or style
-        yield return Case.Same(P + "list", "prompts.list of an unknown action", w => w.User.Prompts.List(w.User.FindAction("no_such_action")), "return w.user.prompts.list(\"no_such_action\", null)", UsedKeys);
-        yield return Case.Same(P + "list", "prompts.list refuses -1, which is no kind (null is the last used)", w => w.User.Prompts.List(w.Jump, (InputDeviceKind)(-1)), "return w.user.prompts.list(w.jump, -1)", UsedKeys);
-        yield return Case.Same(P + "list_for", "prompts.list_for refuses -1 as a style", w => w.User.Prompts.List(w.Jump, null, (JoypadStyle)(-1)), "return w.user.prompts.list_for(w.jump, null, -1)", UsedKeys);
+        yield return Case.Same(P + "list", "prompts.list of an unknown action", w => w.User.Prompts.List(w.User.FindAction("no_such_action")).Select(PromptData).ToList(), "return w.user.prompts.list(\"no_such_action\", null)", UsedKeys);
+        yield return Case.Same(P + "list", "prompts.list of -1 as a kind, the last used one (C# null)", w => w.User.Prompts.List(w.Jump, null).Select(PromptData).ToList(), "return w.user.prompts.list(w.jump, -1)", UsedKeys);
+        yield return Case.Same(P + "list_for", "prompts.list_for of -1 as a style, the detected one (C# null)", w => w.User.Prompts.List(w.Jump, null, null).Select(PromptData).ToList(), "return w.user.prompts.list_for(w.jump, null, -1)", UsedKeys);
         yield return Case.Same(P + "text_for", "prompts.text_for refuses a kind by name", w => w.User.Prompts.Text(w.Jump, (InputDeviceKind)(-1), " / "), "return w.user.prompts.text_for(w.jump, \"keyboard\", \" / \")", UsedKeys);
-        yield return Case.Same(P + "list", "prompts.list of an undefined kind", w => w.User.Prompts.List(w.Jump, (InputDeviceKind)9), "return w.user.prompts.list(w.jump, 9)", UsedKeys);
-        yield return Case.Same(P + "list_for", "prompts.list_for of an unknown action", w => w.User.Prompts.List(null, null, null), "return w.user.prompts.list_for(\"no_such_action\", null, null)", UsedKeys);
+        yield return Case.Same(P + "list", "prompts.list of an undefined kind", w => w.User.Prompts.List(w.Jump, (InputDeviceKind)9).Select(PromptData).ToList(), "return w.user.prompts.list(w.jump, 9)", UsedKeys);
+        yield return Case.Same(P + "list_for", "prompts.list_for of an unknown action", w => w.User.Prompts.List(null, null, null).Select(PromptData).ToList(), "return w.user.prompts.list_for(\"no_such_action\", null, null)", UsedKeys);
         yield return Case.Same(P + "list_for", "prompts.list_for of an undefined style",
-            w => w.User.Prompts.List(w.Jump, InputDeviceKind.Joypad, (JoypadStyle)9), "return w.user.prompts.list_for(w.jump, 2, 9)", UsedKeys);
+            w => w.User.Prompts.List(w.Jump, InputDeviceKind.Joypad, (JoypadStyle)9).Select(PromptData).ToList(), "return w.user.prompts.list_for(w.jump, 2, 9)", UsedKeys);
         yield return Case.Same(P + "text", "prompts.text of an unknown action", w => w.User.Prompts.Text(null), "return w.user.prompts.text(\"no_such_action\")", UsedKeys);
         yield return Case.Same(P + "text", "prompts.text of a context (not an action)", w => w.User.Prompts.Text(null), "return w.user.prompts.text(w.game)", UsedKeys);
         yield return Case.Same(P + "text_for", "prompts.text_for of an unknown action", w => w.User.Prompts.Text(null, null, " / "), "return w.user.prompts.text_for(\"no_such_action\", null, \" / \")", UsedKeys);

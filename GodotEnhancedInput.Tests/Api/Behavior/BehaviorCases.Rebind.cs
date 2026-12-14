@@ -80,6 +80,11 @@ public static partial class BehaviorCases
         switch (value)
         {
             case null: return null;
+            // the dictionaries with an approved schema (ApprovedSchema): a slot leaves out its bindings and context, a
+            // conflict its action
+            case RebindSlot slot: return ApprovedSchema.Slot(slot);
+            case RebindConflict conflict: return ApprovedSchema.Conflict(conflict);
+            case RebindResult result: return ApprovedSchema.Result(result);
             case string or GodotObject or Enum or bool or int or long or double or float: return value;
             case ITuple pair when pair.Length == 2 && pair[0] is EnhancedInputMappingContext:
                 return new Dictionary<string, object> { ["context"] = pair[0], ["binding"] = pair[1] };
@@ -901,8 +906,7 @@ public static partial class BehaviorCases
     private static EnhancedInputAction Grip(ParityWorld w) => (EnhancedInputAction)w.Objects["grip"];
     private static EnhancedInputMappingContext HandsOf(ParityWorld w) => (EnhancedInputMappingContext)w.Objects["hands"];
 
-    private static object Owner(ExplicitOwner o)
-        => new Dictionary<string, object> { ["kind"] = o.Kind, ["context"] = o.Binding.Context, ["binding_id"] = o.Binding.BindingId ?? "" };
+    private static object Owner(ExplicitOwner o) => ApprovedSchema.Owner(o);
 
     [CaseSet]
     private static IEnumerable<BehaviorCase> RebindOwnership()
@@ -976,7 +980,8 @@ public static partial class BehaviorCases
         yield return Case.Same("InputUserOwnership.get_owner", "get_owner with none selected",
             w => Owner(w.User.Ownership.Get(Grip(w))), "return w.user.ownership.get_owner(w.grip)", Hands);
         yield return Case.Same("InputUserOwnership.get_owner", "get_owner of an unknown action",
-            w => Owner(w.User.Ownership.Get(w.User.FindAction("no_such_action"))), "return w.user.ownership.get_owner(\"no_such_action\")", Left);
+            w => Owner(w.User.Ownership.Get(w.User.FindAction("no_such_action"))), "return w.user.ownership.get_owner(\"no_such_action\")", Left,
+            neutral: Owner(default));
         yield return Case.Same("InputUserOwnership.get_owner", "get_owner on a closed user",
             w => Owner(w.User.Ownership.Get(Grip(w))), "return w.user.ownership.get_owner(w.grip)", ClosedHands);
     }

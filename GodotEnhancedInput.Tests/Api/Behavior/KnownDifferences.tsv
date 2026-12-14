@@ -2,9 +2,9 @@
 # Each row listed here runs and must still differ by exactly the kinds recorded; if it agrees, or differs otherwise, the
 # test fails: the finding is resolved or changed, and this file is updated by hand with the review.
 # Classes: U1 covers an API the owner has not approved; U2 sets up through one; B1 the script refuses what C# accepts
-# (approved script-boundary checks, D7/D8); B2 the script's refusal value is the default value's dictionary; B3 the
-# error names the C# feature method; S1 a dictionary leaves out fields of its C# value; S2 an enum is a String in the
-# dictionary (D5 schema); S3 a null String; G1-G4 genuine discrepancies (reported, not fixed).
+# (approved script-boundary checks, D7/D8); B3 the error names the C# feature method; S3 a null String; G1-G4 genuine
+# discrepancies. S1, S2 and B2 (101 rows) were the harness expecting PR 100's full-struct dictionaries: the rows now
+# compare against ApprovedSchema, the documented schema written out independently, and agree.
 # row<TAB>class<TAB>kinds<TAB>reason
 apply_preset of a blank name	B1	script-refused	script refuses what C# accepts (null or empty argument): profiles.apply_preset: no preset name or path.
 cancel_virtual_control_with_reason of a number that is no reason	B1	observed,returned,script-refused	script refuses what C# accepts (undefined enum value): cancel_virtual_control_with_reason on p1 (user 0.1@967): no end reason "99".
@@ -44,12 +44,6 @@ prompts.text_for of an undefined kind	B1	returned,script-refused	script refuses 
 scope keep: null	B1	script-refused	script refuses what C# accepts (null or empty argument): keep: expected a ContextHandle, HapticHandle, ActionSubscription, InjectionHandle, VirtualControlHandle or another InputScope; got null.
 scope on: no events	B1	returned,script-refused	script refuses what C# accepts (events value): on: events must be a name (started, ongoing, triggered, completed, canceled), an array of names, or flags; got 0.
 virtual control cancel_with_reason: an undefined number	B1	returned,script-refused	script refuses what C# accepts (undefined enum value): cancel_with_reason: no end reason "999".
-get_owner of an unknown action	B2	not-neutral	C# throws ArgumentNullException; the script reports an error and returns the default value as a dictionary, which the harness does not count as neutral
-get_pose of a button	B2	not-neutral	C# throws ArgumentException; the script reports an error and returns the default value as a dictionary, which the harness does not count as neutral
-get_pose of an unknown name	B2	not-neutral	C# throws ArgumentNullException; the script reports an error and returns the default value as a dictionary, which the harness does not count as neutral
-get_ray of a button	B2	not-neutral	C# throws ArgumentException; the script reports an error and returns the default value as a dictionary, which the harness does not count as neutral
-get_sample of an unknown name	B2	not-neutral	C# throws ArgumentNullException; the script reports an error and returns the default value as a dictionary, which the harness does not count as neutral
-get_touch of a button	B2	not-neutral	C# throws ArgumentException; the script reports an error and returns the default value as a dictionary, which the harness does not count as neutral
 scope play_haptic: an effect whose duration is not finite	B3	error-name	C# throws ArgumentOutOfRangeException; the script reports it under haptics.play, not play_haptic
 scope play_haptic: its user closed	B3	error-name	C# throws ObjectDisposedException; the script reports it under haptics.play, not play_haptic
 scope play_haptic_on: its user closed	B3	error-name	C# throws ObjectDisposedException; the script reports it under haptics.play_on, not play_haptic_on
@@ -62,101 +56,6 @@ host: adapter move_focus refuses an unknown side	G2	engine-error	engine error: I
 find_conflicts with no source and an undefined scope	G3	error-name	C# throws ArgumentOutOfRangeException (Not a ConflictScope. (Parameter 'scope')); the script reports no error naming find_conflicts
 physics of a user made by new()	G4	row-threw	C# throws NullReferenceException for a user made with new() (no host); the script form reports it (kept by its adapter, see the differences log)
 process of a user made by new()	G4	row-threw	C# throws NullReferenceException for a user made with new() (no host); the script form reports it (kept by its adapter, see the differences log)
-begin_injection of a Vector2, by name	S1	returned	dictionary keys differ: C# expectation has magnitude,phase,sequence,source_id,strength
-begin_injection of a bool	S1	returned	dictionary keys differ: C# expectation has magnitude,phase,sequence,source_id,strength
-begin_injection of a pose	S1	returned	dictionary keys differ: C# expectation has magnitude,phase,sequence,source_id,strength
-find_conflicts in every known context	S1	returned	dictionary keys differ: C# expectation has action
-find_conflicts of a fixed binding's key, as a resource	S1	returned	dictionary keys differ: C# expectation has action
-find_conflicts of another slot's key	S1	returned	dictionary keys differ: C# expectation has action
-get_all_states after a press	S1	returned	dictionary keys differ: C# expectation has binding_id,code,explicit_owner,magnitude,name,pass_through,sequence,source,source_id,strength
-get_ray of a ray	S1	returned	dictionary keys differ: C# expectation has has_direction
-get_sample of a button	S1	returned	dictionary keys differ: C# expectation has magnitude,phase,sequence,source_id,strength
-get_sample of a pose	S1	returned	dictionary keys differ: C# expectation has magnitude,phase,sequence,source_id,strength
-get_sample on a closed user	S1	returned	dictionary keys differ: C# expectation has magnitude,phase,sequence,source_id,strength
-get_slot of a composite slot	S1	returned	dictionary keys differ: C# expectation has binding,bindings,context
-get_slot of a rebound slot	S1	returned	dictionary keys differ: C# expectation has binding,bindings,context
-get_slots, with two rebound	S1	returned	dictionary keys differ: C# expectation has binding,bindings,context
-get_state after a cut off	S1	returned	dictionary keys differ: C# expectation has binding_id,code,explicit_owner,magnitude,name,pass_through,sequence,source,source_id,strength
-get_state after a tap, by name	S1	returned	dictionary keys differ: C# expectation has binding_id,code,explicit_owner,magnitude,name,pass_through,sequence,source,source_id,strength
-get_state of an injection	S1	returned	dictionary keys differ: C# expectation has binding_id,explicit_owner,magnitude,pass_through,sequence,source,source_id,strength
-get_state on a closed user	S1	returned	dictionary keys differ: C# expectation has binding_id,explicit_owner,magnitude,pass_through,sequence,source,source_id,strength
-get_state on a press	S1	returned	dictionary keys differ: C# expectation has binding_id,code,explicit_owner,magnitude,name,pass_through,sequence,source,source_id,strength
-get_touch of a contact	S1	returned	dictionary keys differ: C# expectation has is_down
-on completed and canceled, as flags, by the action's name	S1	returned	dictionary keys differ: C# expectation has binding_id,code,context,magnitude,name,sequence,source,source_id,strength
-on one event name, cut off with a reason	S1	returned	dictionary keys differ: C# expectation has binding_id,code,context,magnitude,name,sequence,source,source_id,strength
-on started and triggered, by names	S1	returned	dictionary keys differ: C# expectation has binding_id,code,context,magnitude,name,sequence,source,source_id,strength
-prompts.list of jump, last used on the keyboard	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list of jump, last used on the pad	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list of move for kind -1	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list of move for kind 0	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list of move for kind 1	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list of move for kind 2	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list of move for kind 3	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list of move for kind 4	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list of move for kind 5	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list refuses -1, which is no kind (null is the last used)	S1	returned	dictionary keys differ: C# expectation has  / GDScript has binding,chord_text,context,device_kind,icon_key,source_text,style,text
-prompts.list_for of jump for kind -1, style -1	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind -1, style 0	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind -1, style 1	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind -1, style 2	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind -1, style 3	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind -1, style 4	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 0, style -1	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 0, style 0	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 0, style 1	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 0, style 2	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 0, style 3	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 0, style 4	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 1, style -1	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 1, style 0	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 1, style 1	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 1, style 2	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 1, style 3	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 1, style 4	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 2, style -1	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 2, style 0	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 2, style 1	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 2, style 2	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 2, style 3	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 2, style 4	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 3, style -1	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 3, style 0	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 3, style 1	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 3, style 2	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 3, style 3	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 3, style 4	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 4, style -1	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 4, style 0	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 4, style 1	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 4, style 2	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 4, style 3	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 4, style 4	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 5, style -1	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 5, style 0	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 5, style 1	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 5, style 2	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 5, style 3	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for of jump for kind 5, style 4	S1	returned	dictionary keys differ: C# expectation has action,controllers,layout_glyph,layout_sets_glyph,source
-prompts.list_for refuses -1 as a style	S1	returned	dictionary keys differ: C# expectation has  / GDScript has binding,chord_text,context,device_kind,icon_key,source_text,style,text
-read of a 2D axis	S1	returned	dictionary keys differ: C# expectation has magnitude,phase,sequence,source_id,strength
-read of a touch	S1	returned	dictionary keys differ: C# expectation has magnitude,phase,sequence,source_id,strength
-read on a closed user	S1	returned	dictionary keys differ: C# expectation has magnitude,phase,sequence,source_id,strength
-rebind across every known context	S1	returned	dictionary keys differ: C# expectation has action
-rebind allowed despite a conflict	S1	returned	dictionary keys differ: C# expectation has action
-rebind clearing the conflicting slot	S1	returned	dictionary keys differ: C# expectation has action
-rebind refused by a conflict	S1	returned	dictionary keys differ: C# expectation has action
-rebind swapping with the conflicting slot	S1	returned	dictionary keys differ: C# expectation has action
-rebind_part refused by a conflict	S1	returned	dictionary keys differ: C# expectation has action
-rebind_part swapping	S1	returned	dictionary keys differ: C# expectation has action
-get_owner of a selected binding	S2	returned	dictionary values differ: kind: 1 vs "binding"
-get_owner of injected input	S2	returned	dictionary values differ: kind: 2 vs "injection"
-get_owner on a closed user	S2	returned	dictionary values differ: kind: 0 vs "none"
-get_owner with none selected	S2	returned	dictionary values differ: kind: 0 vs "none"
-get_pose of a pose	S2	returned	dictionary values differ: state: 2 vs "Tracked"
-get_pose of an absent pose	S2	returned	dictionary values differ: state: 0 vs "Unavailable"
-get_pose on a closed user	S2	returned	dictionary values differ: state: 0 vs "Unavailable"
-get_trigger_progress by name	S2	returned	dictionary values differ: phase: 1 vs "Ongoing"
-get_trigger_progress of a hold	S2	returned	dictionary values differ: phase: 1 vs "Ongoing"
 virtual control hold made by VirtualControlHandle.new(): holds nothing	S3	returned	a null C# string reaches scripts as an empty String (Godot has no null String): get_control_name
 add_backend is case-sensitive, as source paths are	U1	engine-error,error-name	covers a member not in the approved API: EnhancedInput.add_backend
 add_backend of an empty kind	U1	engine-error,error-name	covers a member not in the approved API: EnhancedInput.add_backend

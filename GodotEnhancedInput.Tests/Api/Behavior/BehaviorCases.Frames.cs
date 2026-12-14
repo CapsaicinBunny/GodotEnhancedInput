@@ -128,7 +128,7 @@ public static partial class BehaviorCases
     private static object NoCSharpForm(string why) => throw new ArgumentException("no C# form: " + why);
 
     // Times on the wall clock (an event's arrival, a sample's change) differ between the two worlds, which run one after
-    // the other: both sides compare whether there is one (Plain on the C# side, ScrubTimes on the script's).
+    // the other: both sides compare whether there is one (Scrubbed on the C# side, ScrubTimes on the script's).
     private const string ScrubTimes = "var scrub := func(v, me):\n\tif v is Dictionary:\n\t\tfor k in v.keys():\n\t\t\tif k == \"time\" or k == \"timestamp\":\n"
         + "\t\t\t\tv[k] = v[k] > 0\n\t\t\telse:\n\t\t\t\tme.call(v[k], me)\n\telif v is Array:\n\t\tfor x in v:\n\t\t\tme.call(x, me)\n\treturn v\n";
 
@@ -141,26 +141,6 @@ public static partial class BehaviorCases
         lines[^1] = "return scrub.call(" + last["return ".Length..] + ", scrub)";
         return row with { Gd = ScrubTimes + string.Join("\n", lines) };
     }
-
-    // What the script gets, from the C# value: the plugin's own dictionaries (ScriptValues, whose keys and formats the
-    // InputUser rows check on their own), made plain C# with their wall-clock times scrubbed as the script's are.
-    private static Dictionary<string, object> Plain(Godot.Collections.Dictionary data)
-    {
-        var plain = new Dictionary<string, object>();
-        foreach (var (key, value) in data)
-        {
-            string name = key.AsString();
-            plain[name] = name is "time" or "timestamp" && value.VariantType is Variant.Type.Float or Variant.Type.Int ? value.AsDouble() > 0 : PlainValue(value);
-        }
-        return plain;
-    }
-
-    private static object PlainValue(Variant value) => value.VariantType switch
-    {
-        Variant.Type.Dictionary => Plain(value.AsGodotDictionary()),
-        Variant.Type.Array => value.AsGodotArray().Select(PlainValue).ToList(),
-        _ => value,
-    };
 
     // A neutral value made once the engine runs (a row's neutral is built with the table, before it does).
     private sealed class Later : IDictionary
@@ -186,29 +166,43 @@ public static partial class BehaviorCases
         public void CopyTo(Array array, int index) => Made.CopyTo(array, index);
     }
 
-    private static Dictionary<string, object> ValueOf(in ActionValue v) => Plain(ScriptValues.ValueData(v));
+    // What the script gets, from the C# value: the approved schema's projection (ApprovedSchema, not the plugin's own
+    // converters, which these rows test), with wall-clock times scrubbed as the script's are.
+    private static Dictionary<string, object> Scrubbed(Dictionary<string, object> data)
+    {
+        if (data == null) return null;
+        var plain = new Dictionary<string, object>();
+        foreach (var (name, value) in data)
+            plain[name] = name is "time" or "timestamp" && value is double or float or long or int ? Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture) > 0
+                : value is Dictionary<string, object> d ? Scrubbed(d)
+                : value is List<object> list ? list.Select(x => x is Dictionary<string, object> e ? Scrubbed(e) : x).ToList()
+                : value;
+        return plain;
+    }
 
-    private static Dictionary<string, object> SampleOf(in InputSample s) => Plain(ScriptValues.SampleData(s));
+    private static Dictionary<string, object> ValueOf(in ActionValue v) => Scrubbed(ApprovedSchema.Value(v));
 
-    private static Dictionary<string, object> PoseOf(in ActionValue v) => Plain(ScriptValues.PoseData(v));
+    private static Dictionary<string, object> SampleOf(in InputSample s) => Scrubbed(ApprovedSchema.Sample(s));
 
-    private static Dictionary<string, object> Pose2DOf(in ActionValue v) => Plain(ScriptValues.Pose2DData(v));
+    private static Dictionary<string, object> PoseOf(in ActionValue v) => Scrubbed(ApprovedSchema.Pose(v));
 
-    private static Dictionary<string, object> RayOf(in ActionValue v) => Plain(ScriptValues.RayData(v));
+    private static Dictionary<string, object> Pose2DOf(in ActionValue v) => Scrubbed(ApprovedSchema.Pose2D(v));
 
-    private static Dictionary<string, object> TouchOf(in ActionValue v) => Plain(ScriptValues.TouchData(v));
+    private static Dictionary<string, object> RayOf(in ActionValue v) => Scrubbed(ApprovedSchema.Ray(v));
 
-    private static Dictionary<string, object> PenOf(in ActionValue v) => Plain(ScriptValues.PenData(v));
+    private static Dictionary<string, object> TouchOf(in ActionValue v) => Scrubbed(ApprovedSchema.Touch(v));
 
-    private static Dictionary<string, object> SkeletonOf(in ActionValue v) => Plain(ScriptValues.SkeletonData(v));
+    private static Dictionary<string, object> PenOf(in ActionValue v) => Scrubbed(ApprovedSchema.Pen(v));
 
-    private static Dictionary<string, object> CustomOf(in ActionValue v) => Plain(ScriptValues.CustomData(v));
+    private static Dictionary<string, object> SkeletonOf(in ActionValue v) => Scrubbed(ApprovedSchema.Skeleton(v));
+
+    private static Dictionary<string, object> CustomOf(in ActionValue v) => Scrubbed(ApprovedSchema.Custom(v));
 
     // An ActionSnapshot under the keys get_state gives.
-    private static Dictionary<string, object> StateOf(ActionSnapshot s) => s == null ? null : Plain(ScriptValues.SnapshotData(s));
+    private static Dictionary<string, object> StateOf(ActionSnapshot s) => Scrubbed(ApprovedSchema.State(s));
 
     // What an `on` callable gets, from what the C# delegate gets.
-    private static Dictionary<string, object> EventOf(in ActionEventArgs e) => Plain(ScriptValues.EventData(e));
+    private static Dictionary<string, object> EventOf(in ActionEventArgs e) => Scrubbed(ApprovedSchema.Event(e));
 
     // ------------------------------------------------------------------
     //  InputFrame: reads at the publication, per loop
