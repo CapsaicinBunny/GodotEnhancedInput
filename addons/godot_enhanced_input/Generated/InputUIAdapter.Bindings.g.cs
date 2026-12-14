@@ -31,11 +31,7 @@ partial class InputUIAdapter
     public bool is_listening() => IsListening;
 
     /// <inheritdoc cref="MoveFocus"/>
-    public bool move_focus(long side)
-    {
-        if (!global::GodotEnhancedInput.ScriptArguments.Enum(side, "move_focus", "side", out Side enum0)) return default;
-        return MoveFocus(enum0);
-    }
+    public bool move_focus(long side) => ScriptMoveFocus(side, "move_focus");
 
     /// <inheritdoc cref="Refresh"/>
     public void refresh() => Refresh();

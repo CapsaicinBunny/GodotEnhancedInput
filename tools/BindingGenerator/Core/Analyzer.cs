@@ -839,6 +839,11 @@ internal sealed class Analyzer
                 string? accepts = p.Type.SpecialType == SpecialType.None && TypeMapper.CSharpName(p.Type) == "Variant"
                                   && (spec.Symbol as IMethodSymbol)?.Parameters.FirstOrDefault(q => q.Name == p.Name) is { } own
                                   && own.Type.TypeKind == TypeKind.Class && _parameterAdapters.ContainsKey(own.Type) ? own.Type.Name : null;
+                // A long the adapter reads as the member's own enum parameter of that name (checking that the enum can
+                // hold it) is documented as that enum, as the member's direct form would be.
+                if (p.Type.SpecialType == SpecialType.System_Int64
+                    && (spec.Symbol as IMethodSymbol)?.Parameters.FirstOrDefault(q => q.Name == p.Name) is { Type.TypeKind: TypeKind.Enum } named)
+                    t = TypeMapper.Map(named.Type, out _)!;
                 parameters.Add(new BindingParameter(Naming.Parameter(p.Name), t, TypeMapper.CSharpName(p.Type)) { Accepts = accepts });
             }
             string arguments = string.Concat(parameters.Select(p => Escape(p.Name) + ", ")) + $"\"{form}\"";

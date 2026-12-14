@@ -606,6 +606,7 @@ public partial class InputUIAdapter : Node
     /// focus did not move.
     /// </summary>
     [IgnoreMember]
+    [ScriptBind("move_focus", Via = nameof(ScriptMoveFocus))]
     public bool MoveFocus(Side side)
     {
         if (_root == null || !IsInstanceValid(_root)) return false;
@@ -614,6 +615,17 @@ public partial class InputUIAdapter : Node
         if (to == null || to == from) return false;
         SetFocus(to, grab: GrabGuiFocus);
         return true;
+    }
+
+    // move_focus: a side Godot has (left, top, right, bottom), or false with an error: Godot's focus search reads its
+    // neighbors by the side as an index, so another number would reach an engine index error.
+    [IgnoreMember]
+    private bool ScriptMoveFocus(long side, string method)
+    {
+        if (!ScriptArguments.Enum(side, method, nameof(side), out Side to)) return false;
+        if (to is Side.Left or Side.Top or Side.Right or Side.Bottom) return MoveFocus(to);
+        GD.PushError($"[GodotEnhancedInput] {method}: no side {side}.");
+        return false;
     }
 
     /// <summary>
