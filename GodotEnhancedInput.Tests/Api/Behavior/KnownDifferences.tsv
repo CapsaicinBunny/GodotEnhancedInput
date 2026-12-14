@@ -11,7 +11,6 @@ cancel_virtual_control_with_reason of a number that is no reason	B1	observed,ret
 clear_input_with_reason of a number that is no reason	B1	observed,returned,script-refused	script refuses what C# accepts (undefined enum value): clear_input_with_reason on p1 (user 0.1@1419): no end reason "99".
 feed null	B1	script-refused	script refuses what C# accepts (null or empty argument): feed on p1 (user 0.1@2484): no event.
 feed_at_stage of an unknown stage	B1	observed,script-refused,signals,state	script refuses what C# accepts (other): feed_at_stage on p1 (user 0.1@883): no intake stage 7 (0 direct, 1 early, 2 unhandled).
-get_context_priority on a closed user	B1	script-refused	script refuses what C# accepts (closed user): get_context_priority on p1 (user 0.1@3233): the user is not open.
 haptics.bind an empty array of events	B1	returned,script-refused	script refuses what C# accepts (events value): haptics.bind: events must be a name, an array of names, or flags.
 haptics.bind flags that are no events	B1	returned,script-refused	script refuses what C# accepts (events value): haptics.bind: events must be a name, an array of names, or flags.
 haptics.bind no events	B1	returned,script-refused	script refuses what C# accepts (events value): haptics.bind: events must be a name, an array of names, or flags.

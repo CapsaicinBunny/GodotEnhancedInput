@@ -829,7 +829,12 @@ internal sealed class Analyzer
             {
                 var t = TypeMapper.Map(p.Type, out var why);
                 if (t == null || p.RefKind != RefKind.None) { Fail($"{entry.Type}.{entry.Member}: the adapter {spec.Via} takes {p.Name}, which scripts cannot pass: {why}."); return null; }
-                parameters.Add(new BindingParameter(Naming.Parameter(p.Name), t, TypeMapper.CSharpName(p.Type)));
+                // A Variant the adapter resolves as the member's own parameter of that name (a context, an action) is
+                // documented as what it accepts, as the member's direct form would be.
+                string? accepts = p.Type.SpecialType == SpecialType.None && TypeMapper.CSharpName(p.Type) == "Variant"
+                                  && (spec.Symbol as IMethodSymbol)?.Parameters.FirstOrDefault(q => q.Name == p.Name) is { } own
+                                  && own.Type.TypeKind == TypeKind.Class && _parameterAdapters.ContainsKey(own.Type) ? own.Type.Name : null;
+                parameters.Add(new BindingParameter(Naming.Parameter(p.Name), t, TypeMapper.CSharpName(p.Type)) { Accepts = accepts });
             }
             string arguments = string.Concat(parameters.Select(p => Escape(p.Name) + ", ")) + $"\"{form}\"";
             var call = instance ? $"{spec.Via}({arguments})" : $"global::GodotEnhancedInput.{spec.Via}(this, {arguments})";

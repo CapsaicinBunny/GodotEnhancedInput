@@ -1134,7 +1134,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "int",
@@ -1275,7 +1276,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "bool",
@@ -1805,7 +1807,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "value",
@@ -1863,7 +1866,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "events",
@@ -1883,7 +1887,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "callable",
@@ -1899,7 +1904,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "callable",
@@ -1915,7 +1921,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "callable",
@@ -1931,7 +1938,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "callable",
@@ -1947,7 +1955,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "callable",
@@ -2007,7 +2016,8 @@
           "parameters": [
             {
               "name": "context",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
             }
           ],
           "returns": "ContextHandle",
@@ -2019,7 +2029,8 @@
           "parameters": [
             {
               "name": "context",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
             },
             {
               "name": "priority",
@@ -2494,7 +2505,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "value",
@@ -2933,7 +2945,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "int",
@@ -3109,7 +3122,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "bool",
@@ -3137,7 +3151,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "value",
@@ -3223,7 +3238,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "events",
@@ -3243,7 +3259,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "callable",
@@ -3259,7 +3276,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "callable",
@@ -3275,7 +3293,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "callable",
@@ -3291,7 +3310,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "callable",
@@ -3307,7 +3327,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "callable",
@@ -3460,7 +3481,8 @@
           "parameters": [
             {
               "name": "context",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
             },
             {
               "name": "priority",
@@ -3966,7 +3988,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "events",
@@ -4361,7 +4384,8 @@
           "parameters": [
             {
               "name": "context",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
             },
             {
               "name": "binding",
@@ -4377,7 +4401,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "Dictionary",
@@ -4456,7 +4481,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "Dictionary",
@@ -4475,7 +4501,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "context",
@@ -4675,7 +4702,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "height",
@@ -4820,7 +4848,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "kind",
@@ -4836,7 +4865,8 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "kind",

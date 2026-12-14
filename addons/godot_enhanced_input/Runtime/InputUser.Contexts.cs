@@ -252,6 +252,7 @@ public sealed partial class InputUser
         => Live?.Runtime is { } runtime ? runtime.GetContexts() : Array.Empty<EnhancedInputMappingContext>();
 
     /// <summary>The priority of an active context, or null.</summary>
+    [ScriptBind("get_context_priority", Via = "ScriptGetContextPriority")]
     public int? GetContextPriority(EnhancedInputMappingContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

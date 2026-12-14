@@ -187,7 +187,7 @@ partial class InputUser
     /// <inheritdoc cref="GetContextPriority"/>
     public Variant get_context_priority(Variant context)
     {
-        try { return ScriptValues.OrNull(GetContextPriority(ScriptContext(context))); }
+        try { return ScriptValues.OrNull(ScriptGetContextPriority(context, "get_context_priority")); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_context_priority", e)) { return default; }
     }
 

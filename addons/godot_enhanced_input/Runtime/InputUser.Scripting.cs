@@ -95,11 +95,22 @@ public sealed partial class InputUser : IScriptActionReader, IScriptCalls
     }
 
     // A context given as the resource, its id or its name (the converter of every context parameter, [ScriptParameter]):
-    // throws ArgumentException, which the binding reports, otherwise.
+    // throws ArgumentException, which the binding reports, otherwise. Every context parameter but a query's is a change,
+    // refused first on a user that is not open, as the hand-written forms did.
     [IgnoreMember]
     private EnhancedInputMappingContext ScriptContext(Variant context)
     {
         if (!IsOpen) throw new InvalidOperationException("the user is not open.");
+        return ScriptFindContext(context);
+    }
+
+    // get_context_priority (Via): a query, answered on a closed user as C# answers it (null), as before generation.
+    [IgnoreMember]
+    private int? ScriptGetContextPriority(Variant context, string method) => GetContextPriority(ScriptFindContext(context));
+
+    [IgnoreMember]
+    private EnhancedInputMappingContext ScriptFindContext(Variant context)
+    {
         if (context.VariantType == Variant.Type.Object)
             return context.AsGodotObject() as EnhancedInputMappingContext
                    ?? throw new ArgumentException("expected an EnhancedInputMappingContext, its id or its name.");
