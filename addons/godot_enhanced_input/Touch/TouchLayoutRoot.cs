@@ -104,6 +104,8 @@ public partial class TouchLayoutRoot : Control
     public bool HandleEditEvent(InputEvent @event)
     {
         if (!_editMode) return false;
+        // A click emulated from a touch comes just before the touch itself: the finger drags, as for the controls.
+        if (@event is InputEventMouse { Device: (int)InputEvent.DeviceIdEmulation }) return false;
         switch (@event)
         {
             case InputEventScreenTouch { Pressed: true } touch: return BeginDrag(touch.Index, touch.Position);
