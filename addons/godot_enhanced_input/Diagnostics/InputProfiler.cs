@@ -771,7 +771,8 @@ public sealed class InputProfiler
                 if (f is JsonObject o) profiler.AddFrame(FrameFromJson(o));
             return profiler;
         }
-        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException)
+        // ArgumentException: an object that repeats a key throws it when first read, not when the text is parsed.
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or ArgumentException)
         {
             return null;
         }

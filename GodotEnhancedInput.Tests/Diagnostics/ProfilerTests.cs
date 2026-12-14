@@ -329,4 +329,32 @@ public class ProfilerTests
             finally { view.Free(); }
         }
     }
+    [Theory]
+    [InlineData("{\"frames\":[],\"frames\":[]}")]
+    [InlineData("{\"frames\":[{\"tick\":1,\"tick\":2}]}")]
+    [InlineData("{\"frames\":[{\"actions\":[{\"a\":\"jump\",\"v\":[null,0,0,0]}]}]}")]
+    public void ATraceWithARepeatedKeyOrANullComponent_IsRefused_NotThrown(string text)
+    {
+        var act = () => InputProfiler.FromJson(text);
+        act.Should().NotThrow("a hand-edited trace is a damaged file, not a crash");
+        InputProfiler.FromJson(text).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("{\"frames\":[],\"frames\":[]}")]
+    [InlineData("{\"frames\":[{\"tick\":1,\"tick\":2}]}")]
+    [InlineData("{\"frames\":[{\"actions\":[{\"a\":\"jump\",\"v\":[null,0,0,0]}]}]}")]
+    [InlineData("{\"frames\":[],\"dropped\":\"many\"}")]
+    [InlineData("{\"frames\":[],\"arrivals\":[{\"device\":5}]}")]
+    public void TheDebuggerTab_ReportsAMessageItCannotRead_NotThrows(string text)
+    {
+        var tab = new EnhancedInputDebuggerTab();
+        try
+        {
+            tab.Setup(null, 0);
+            var act = () => tab.Receive(EnhancedInput.DebuggerCapture + ":frames", text);
+            act.Should().NotThrow();
+        }
+        finally { tab.Free(); }
+    }
 }
