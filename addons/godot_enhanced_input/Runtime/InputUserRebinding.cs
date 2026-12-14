@@ -294,7 +294,11 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     {
         _ = _a.Live;   // a disposed handle throws first, whatever the arguments
         var all = new Godot.Collections.Array<Godot.Collections.Dictionary>();
-        if (SourceOf(source) is not { } s) return all;
+        if (SourceOf(source) is not { } s)
+        {
+            Defined((ConflictScope)scope, nameof(scope));   // with no source too, an undefined scope is refused as C# refuses it
+            return all;
+        }
         foreach (var c in FindConflicts(id, s, (ConflictScope)scope)) all.Add(ConflictData(c));
         return all;
     }
