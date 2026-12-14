@@ -15,7 +15,7 @@ var load_status := -1
 
 func _ready() -> void:
 	var user: InputUser = player.get_user()
-	# 1 is ProfileLoadStatus.Loaded; a first run gives Missing (0) and keeps the defaults.
+	# 1 is ProfileLoadStatus.Loaded; a first run gives Missing (2) and keeps the defaults.
 	load_status = user.profiles.load("")
 	var scope := user.create_scope(self)
 	scope.on_triggered("jump", func(): jumps += 1)
