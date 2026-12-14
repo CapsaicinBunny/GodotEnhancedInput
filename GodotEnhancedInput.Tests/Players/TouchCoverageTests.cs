@@ -202,6 +202,31 @@ public class TouchCoverageTests(EngineFixture fixture)
         finally { Free(zone); }
     }
 
+    [Fact]
+    public void Zone_RenamedWhileDragged_KeepsMovingTheNameItBeganWith()
+    {
+        var look = Make.Action("look", ActionValueKind.Axis2D);
+        var other = Make.Action("other", ActionValueKind.Axis2D);
+        using var rig = new UserRig().Add(Make.Context("C", Make.Bind(look, InputSource.ForVirtual("touch_look")), Make.Bind(other, InputSource.ForVirtual("touch_other"))));
+        var zone = Place(new TouchZone(), rig, Vector2.Zero, new Vector2(400, 400));
+        try
+        {
+            zone.HandlePointerEvent(Touch(0, 100, 100)).Should().BeTrue();
+            zone.ControlName = "touch_other";
+            zone.HandlePointerEvent(Drag(0, 103, 100, 3, 0));
+            rig.Tick();
+            rig.User.Read(look).AsVector2().Should().Be(new Vector2(3, 0), "the drag writes the name it began with, as the cut-off cancels");
+            rig.User.Read(other).AsVector2().Should().Be(Vector2.Zero);
+
+            zone.HandlePointerEvent(Touch(0, 103, 100, pressed: false));
+            zone.HandlePointerEvent(Touch(0, 100, 100)).Should().BeTrue();
+            zone.HandlePointerEvent(Drag(0, 104, 100, 4, 0));
+            rig.Tick();
+            rig.User.Read(other).AsVector2().Should().Be(new Vector2(4, 0), "the next drag writes the new name");
+        }
+        finally { Free(zone); }
+    }
+
     // ------------------------------------------------------------------
     //  Cut off, never released
     // ------------------------------------------------------------------
