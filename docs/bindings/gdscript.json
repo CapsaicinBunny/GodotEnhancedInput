@@ -4479,7 +4479,7 @@
           "kind": "property",
           "parameters": [],
           "returns": "int",
-          "returnsEnum": "AnalogSampling",
+          "returnsEnum": "GEI.AnalogSampling",
           "binding": "generated",
           "member": "AnalogSampling"
         },
@@ -6321,6 +6321,10 @@
     {
       "name": "ActionValueKind",
       "csharp": "ActionValueKind"
+    },
+    {
+      "name": "AnalogSampling",
+      "csharp": "AnalogSampling"
     },
     {
       "name": "BindingOverrideFields",

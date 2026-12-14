@@ -59,6 +59,12 @@ enum ActionValueKind {
 	CUSTOM = 15,
 }
 
+enum AnalogSampling {
+	LATEST = 0,
+	EXTREMES = 1,
+	ALL = 2,
+}
+
 ## Flags: combine with |.
 enum BindingOverrideFields {
 	NONE = 0,

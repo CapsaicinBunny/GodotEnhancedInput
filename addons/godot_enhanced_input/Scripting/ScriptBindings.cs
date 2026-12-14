@@ -114,6 +114,7 @@ using GodotEnhancedInput;
 [assembly: ScriptEnum(typeof(ActionOverrideFields), "ActionOverrideFields")]
 [assembly: ScriptEnum(typeof(ActionValueFlags), "ActionValueFlags")]
 [assembly: ScriptEnum(typeof(ActionValueKind), "ActionValueKind")]
+[assembly: ScriptEnum(typeof(AnalogSampling), "AnalogSampling")]
 [assembly: ScriptEnum(typeof(BindingOverrideFields), "BindingOverrideFields")]
 [assembly: ScriptEnum(typeof(CalibrationTarget), "CalibrationTarget")]
 [assembly: ScriptEnum(typeof(RebindConflictPolicy), "ConflictPolicy")]

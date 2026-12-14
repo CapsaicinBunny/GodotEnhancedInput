@@ -114,6 +114,23 @@ public sealed class GdscriptConstantsTests
         }
         foreach (var (type, where) in PassedAsInts)
             if (!named.Contains(type)) missing.Add($"{type.Name} ({where})");
+        // The generated members, properties included, as the binding manifest records them: an enum it gives as a bare
+        // C# name (not GEI.…) is one of the plugin's without a GEI name. Godot's own enums (Key, JoyButton, Error…)
+        // have Godot's constants.
+        using (var manifest = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(PublicApiTests.SnapshotDirectory, "..", "..", "docs", "bindings", "gdscript.json"))))
+            foreach (var type in manifest.RootElement.GetProperty("types").EnumerateArray())
+                foreach (var member in type.GetProperty("methods").EnumerateArray())
+                {
+                    string where = $"{type.GetProperty("name").GetString()}.{member.GetProperty("name").GetString()}";
+                    if (member.TryGetProperty("returnsEnum", out var returned)) CheckManifest(returned.GetString(), where);
+                    foreach (var parameter in member.GetProperty("parameters").EnumerateArray())
+                        if (parameter.TryGetProperty("enum", out var taken)) CheckManifest(taken.GetString(), $"{where}({parameter.GetProperty("name").GetString()})");
+                }
+        void CheckManifest(string name, string where)
+        {
+            if (name.StartsWith("GEI.", StringComparison.Ordinal)) return;
+            if (typeof(EnhancedInput).Assembly.GetType("GodotEnhancedInput." + name) is { IsEnum: true } type) Check(type, where);
+        }
         Assert.True(missing.Count == 0, "GDScript gets these enums as ints without a GEI name:\n" + string.Join("\n", missing));
     }
 

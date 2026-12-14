@@ -97,7 +97,7 @@ public static partial class BehaviorCases
             Configured);
         yield return Case.Same("InputUserOptions.analog_sampling", "analog_sampling Latest",
             w => { var o = new InputUserOptions { AnalogSampling = AnalogSampling.Latest }; return new object[] { o.AnalogSampling, Create(w, o) != null }; },
-            "var o = InputUserOptions.new()\no.analog_sampling = 0\n" + create + "return [o.analog_sampling, u != null]");
+            "var o = InputUserOptions.new()\no.analog_sampling = GEI.AnalogSampling.LATEST\n" + create + "return [o.analog_sampling, u != null]");
         yield return Case.Same("InputUserOptions.mirrors_to_input_map", "mirrors_to_input_map on",
             w => { var o = new InputUserOptions { MirrorsToInputMap = true }; return o.MirrorsToInputMap; },
             "var o = InputUserOptions.new()\no.mirrors_to_input_map = true\nreturn o.mirrors_to_input_map");
