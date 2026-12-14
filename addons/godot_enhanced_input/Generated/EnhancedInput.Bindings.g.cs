@@ -24,6 +24,34 @@ partial class EnhancedInput
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("describe_state", e)) { return string.Empty; }
     }
 
+    /// <inheritdoc cref="ForDevices(InputDeviceInfo[])"/>
+    public InputRoute device_route(Variant devices_or_filter)
+    {
+        try { return ScriptDeviceRoute(devices_or_filter, "device_route"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("device_route", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="FeedEvent(InputEvent, IntakeStage)"/>
+    public bool feed_event(InputEvent @event)
+    {
+        try { return ScriptFeedEvent(@event, "feed_event"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("feed_event", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="FindAction(string)"/>
+    public EnhancedInputAction find_action(Variant action)
+    {
+        try { return ScriptFindAction(action, "find_action"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("find_action", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="GetCustomDevice(string, int)"/>
+    public InputDeviceInfo get_custom_device(string device_type, int index)
+    {
+        try { return ScriptGetCustomDevice(device_type, index, "get_custom_device"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_custom_device", e)) { return default; }
+    }
+
     /// <inheritdoc cref="GetDevice"/>
     public InputDeviceInfo get_device(string id)
     {
@@ -52,6 +80,13 @@ partial class EnhancedInput
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_joypad_device", e)) { return default; }
     }
 
+    /// <inheritdoc cref="GetMirroredStrength"/>
+    public float get_mirrored_strength(string action)
+    {
+        try { return InputMapBridge.GetMirroredStrength(action); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_mirrored_strength", e)) { return default; }
+    }
+
     /// <inheritdoc cref="GetReconnectCandidates"/>
     public Godot.Collections.Array<InputUser> get_reconnect_candidates(InputDeviceInfo device)
     {
@@ -67,11 +102,25 @@ partial class EnhancedInput
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_stuck_input_released", e)) { return default; }
     }
 
+    /// <inheritdoc cref="GetUser"/>
+    public InputUser get_user(string id)
+    {
+        try { return ScriptGetUser(id, "get_user"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_user", e)) { return default; }
+    }
+
     /// <inheritdoc cref="Users"/>
     public Godot.Collections.Array<InputUser> get_users()
     {
         try { return new Godot.Collections.Array<InputUser>(Users); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_users", e)) { return new(); }
+    }
+
+    /// <inheritdoc cref="Enabled"/>
+    public bool is_input_map_mirroring()
+    {
+        try { return InputMapBridge.Enabled; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_input_map_mirroring", e)) { return default; }
     }
 
     /// <inheritdoc cref="IsJoypadReconnectCorrectable"/>
@@ -88,11 +137,63 @@ partial class EnhancedInput
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_joypad_reconnect_pending", e)) { return default; }
     }
 
+    /// <inheritdoc cref="Manual"/>
+    public InputRoute manual_route()
+    {
+        try { return InputRoute.Manual(); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("manual_route", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="NotifyJoypadConnection(int, bool, string, string, string)"/>
+    [ApiTier(ApiTier.Extension)]
+    public bool notify_joypad_connection(int device, bool connected, string guid, string serial, string name)
+    {
+        try { return ScriptNotifyJoypadConnection(device, connected, guid, serial, name, "notify_joypad_connection"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("notify_joypad_connection", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="PublishFrames"/>
+    public bool publish_frames(InputLoop loop)
+    {
+        try { return ScriptPublishFrames(loop, "publish_frames"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("publish_frames", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="ResetAllInput(InputEndReason)"/>
+    public bool reset_all_input(Variant reason)
+    {
+        try { return ScriptResetAllInput(reason, "reset_all_input"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("reset_all_input", e)) { return default; }
+    }
+
     /// <inheritdoc cref="ResolveJoypadReconnect"/>
     public bool resolve_joypad_reconnect(InputDeviceInfo device, InputUser user)
     {
         try { return ResolveJoypadReconnect(device, user); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("resolve_joypad_reconnect", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="SetDeviceControl(string, int, string, Vector4)"/>
+    [ApiTier(ApiTier.Extension)]
+    public bool set_device_control(string device_type, int index, string control, Variant value)
+    {
+        try { return ScriptSetDeviceControl(device_type, index, control, value, "set_device_control"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_device_control", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="SetDevicePose(string, int, string, in InputPose)"/>
+    [ApiTier(ApiTier.Extension)]
+    public bool set_device_pose(string device_type, int index, string pose_name, Godot.Collections.Dictionary pose)
+    {
+        try { return ScriptSetDevicePose(device_type, index, pose_name, pose, "set_device_pose"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_device_pose", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Enabled"/>
+    public void set_input_map_mirroring(bool enabled)
+    {
+        try { InputMapBridge.Enabled = enabled; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_input_map_mirroring", e)) { return; }
     }
 
     /// <inheritdoc cref="Tick"/>
@@ -115,5 +216,12 @@ partial class EnhancedInput
     {
         try { VerifyConnectedDevices(); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("verify_connected_devices", e)) { return; }
+    }
+
+    /// <inheritdoc cref="ForWindow"/>
+    public InputRoute window_route(Window window)
+    {
+        try { return InputRoute.ForWindow(window); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("window_route", e)) { return default; }
     }
 }

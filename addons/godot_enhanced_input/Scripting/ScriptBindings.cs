@@ -21,13 +21,7 @@ using GodotEnhancedInput;
 [assembly: ScriptManual(typeof(InputTester), nameof(InputTester.Press), "press_key", "press_mouse", "press_button")]
 [assembly: ScriptManual(typeof(InputTester), nameof(InputTester.Release), "release_key", "release_mouse", "release_button")]
 [assembly: ScriptManual(typeof(InputTester), nameof(InputTester.Tap), "tap_key")]
-[assembly: ScriptManual(typeof(InputScope), nameof(InputScope.Keep), "keep")]
 [assembly: ScriptManual(typeof(HapticHandle), nameof(HapticHandle.IsLooping), "is_looping")]
-[assembly: ScriptManual(typeof(EnhancedInput), nameof(EnhancedInput.GetUser), "get_user")]              // by the id's string form
-[assembly: ScriptManual(typeof(EnhancedInput), nameof(EnhancedInput.FeedEvent), "feed_event")]
-[assembly: ScriptManual(typeof(InputRoute), nameof(InputRoute.ForDevices), "device_route", On = typeof(EnhancedInput))]   // scripts call no C# statics
-[assembly: ScriptManual(typeof(InputRoute), nameof(InputRoute.ForWindow), "window_route", On = typeof(EnhancedInput))]
-[assembly: ScriptManual(typeof(InputRoute), nameof(InputRoute.Manual), "manual_route", On = typeof(EnhancedInput))]
 [assembly: ScriptManual(typeof(InputRoute), nameof(InputRoute.PollsInputMap), "polls_input_map")]
 [assembly: ScriptManual(typeof(TouchControl), nameof(TouchControl.Editing), "is_editing", "set_editing")]
 [assembly: ScriptManual(typeof(InputRoute), nameof(InputRoute.Filter), "get_filter", "with_filter")]   // the filter by name
@@ -77,15 +71,12 @@ using GodotEnhancedInput;
 
 // Optional C# arguments: scripts have no default values, so the full form is a second method.
 [assembly: ScriptManual(typeof(InputUser), nameof(InputUser.Feed), "feed", "feed_at_stage")]
-[assembly: ScriptManual(typeof(InputScope), nameof(InputScope.PushContext), "push_context", "push_context_at")]
 [assembly: ScriptManual(typeof(InjectionHandle), nameof(InjectionHandle.Cancel), "cancel", "cancel_with_reason")]
 [assembly: ScriptManual(typeof(VirtualControlHandle), nameof(VirtualControlHandle.Cancel), "cancel", "cancel_with_reason")]
 
 // One device rather than all the user's: the _on form, with the script failure contract for a device the user cannot use.
-[assembly: ScriptManual(typeof(InputScope), nameof(InputScope.PlayHaptic), "play_haptic", "play_haptic_on")]
 
 // C# members whose script form takes another kind of argument.
-[assembly: ScriptManual(typeof(InputScope), nameof(InputScope.On), "on")]                               // a Callable where C# takes a delegate
 
 // Script methods with no C# member of their own.
 [assembly: ScriptOnly(typeof(InputRouteConflict), "get_message", "the conflict as text (ToString in C#)")]
@@ -95,6 +86,14 @@ using GodotEnhancedInput;
 // C# only, each with why: scripts reach the same through another method, or the type cannot cross into a script.
 [assembly: ScriptIgnore(typeof(InputUser), nameof(InputUser.ActionEvent), "a C# event; scripts have the Action* signals and on(…)")]
 [assembly: ScriptIgnore(typeof(InputUser), nameof(InputUser.SequenceEventRaised), "a C# event; scripts have the SequenceEvent signal")]
+// Host forwarders (D4): scripts call no C# statics, so the host holds their forms.
+[assembly: ScriptBind(typeof(InputRoute), nameof(InputRoute.Manual), "manual_route", On = typeof(EnhancedInput))]
+[assembly: ScriptBind(typeof(InputRoute), nameof(InputRoute.ForWindow), "window_route", On = typeof(EnhancedInput))]
+[assembly: ScriptBind(typeof(InputMapBridge), nameof(InputMapBridge.Enabled), "is_input_map_mirroring", Setter = "set_input_map_mirroring", On = typeof(EnhancedInput))]
+[assembly: ScriptBind(typeof(InputMapBridge), nameof(InputMapBridge.GetMirroredStrength), "get_mirrored_strength", On = typeof(EnhancedInput))]
+[assembly: ScriptIgnore(typeof(EnhancedInput), nameof(EnhancedInput.ResetAllInput), "reset_all_input takes null for Cleared")]
+[assembly: ScriptIgnore(typeof(EnhancedInput), nameof(EnhancedInput.NotifyJoypadConnection), "notify_joypad_connection takes \"\" for an unknown GUID, serial or name")]
+[assembly: ScriptIgnore(typeof(EnhancedInput), nameof(EnhancedInput.SetDeviceControl), "a typed overload: scripts pass any value to set_device_control")]
 [assembly: ScriptIgnore(typeof(EnhancedInput), nameof(EnhancedInput.Instance), "static; scripts use the autoload by name")]
 [assembly: ScriptIgnore(typeof(EnhancedInput), nameof(EnhancedInput.AddBackend), "InputBackend is a plain C# class")]
 [assembly: ScriptIgnore(typeof(EnhancedInput), nameof(EnhancedInput.RemoveBackend), "InputBackend is a plain C# class")]
@@ -163,6 +162,13 @@ using GodotEnhancedInput;
 [assembly: ScriptIgnore(typeof(InputUser), nameof(InputUser.OnOngoing), "a callback without arguments: scripts' callables take none")]
 [assembly: ScriptIgnore(typeof(InputUser), nameof(InputUser.OnCompleted), "a callback without arguments: scripts' callables take none")]
 [assembly: ScriptIgnore(typeof(InputUser), nameof(InputUser.OnCanceled), "a callback without arguments: scripts' callables take none")]
+[assembly: ScriptIgnore(typeof(InputScope), nameof(InputScope.BeginInjection), "a typed overload: scripts pass any value to begin_injection")]
+[assembly: ScriptIgnore(typeof(InputScope), nameof(InputScope.HoldVirtualControl), "a typed overload: scripts pass any value to hold_virtual_control")]
+[assembly: ScriptIgnore(typeof(InputScope), nameof(InputScope.OnTriggered), "a callback without arguments: scripts' callables take none")]
+[assembly: ScriptIgnore(typeof(InputScope), nameof(InputScope.OnStarted), "a callback without arguments: scripts' callables take none")]
+[assembly: ScriptIgnore(typeof(InputScope), nameof(InputScope.OnOngoing), "a callback without arguments: scripts' callables take none")]
+[assembly: ScriptIgnore(typeof(InputScope), nameof(InputScope.OnCompleted), "a callback without arguments: scripts' callables take none")]
+[assembly: ScriptIgnore(typeof(InputScope), nameof(InputScope.OnCanceled), "a callback without arguments: scripts' callables take none")]
 
 // Adapters: an action parameter is a Variant in scripts (the resource, its id or its name), resolved by the reader's
 // ScriptAction, which reports an unknown one; a snapshot reaches scripts as its dictionary.

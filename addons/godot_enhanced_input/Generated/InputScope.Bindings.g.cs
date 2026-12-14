@@ -9,9 +9,51 @@ namespace GodotEnhancedInput;
 
 partial class InputScope
 {
+    /// <inheritdoc cref="BeginInjection(EnhancedInputAction, ActionValue)"/>
+    public InjectionHandle begin_injection(Variant action, Variant value) => ScriptBeginInjection(action, value, "begin_injection");
+
     /// <inheritdoc cref="User"/>
     public InputUser get_user() => User;
 
+    /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
+    public VirtualControlHandle hold_virtual_control(string name, Variant value) => ScriptHoldVirtualControl(name, value, "hold_virtual_control");
+
     /// <inheritdoc cref="IsActive"/>
     public bool is_active() => IsActive;
+
+    /// <inheritdoc cref="Keep"/>
+    public GodotObject keep(GodotObject item) => ScriptKeep(item, "keep");
+
+    /// <inheritdoc cref="On"/>
+    public ActionSubscription on(Variant action, Variant events, Variant callable) => ScriptOn(action, events, callable, "on");
+
+    /// <inheritdoc cref="OnCanceled(EnhancedInputAction, Action{ActionEventArgs})"/>
+    public ActionSubscription on_canceled(Variant action, Variant callable) => ScriptOnCanceled(action, callable, "on_canceled");
+
+    /// <inheritdoc cref="OnCompleted(EnhancedInputAction, Action{ActionEventArgs})"/>
+    public ActionSubscription on_completed(Variant action, Variant callable) => ScriptOnCompleted(action, callable, "on_completed");
+
+    /// <inheritdoc cref="OnOngoing(EnhancedInputAction, Action{ActionEventArgs})"/>
+    public ActionSubscription on_ongoing(Variant action, Variant callable) => ScriptOnOngoing(action, callable, "on_ongoing");
+
+    /// <inheritdoc cref="OnStarted(EnhancedInputAction, Action{ActionEventArgs})"/>
+    public ActionSubscription on_started(Variant action, Variant callable) => ScriptOnStarted(action, callable, "on_started");
+
+    /// <inheritdoc cref="OnTriggered(EnhancedInputAction, Action{ActionEventArgs})"/>
+    public ActionSubscription on_triggered(Variant action, Variant callable) => ScriptOnTriggered(action, callable, "on_triggered");
+
+    /// <inheritdoc cref="PlayHaptic(HapticEffect, float, bool)"/>
+    public HapticHandle play_haptic(HapticEffect effect, float strength, bool loop) => ScriptPlayHaptic(effect, strength, loop, "play_haptic");
+
+    /// <inheritdoc cref="PlayHaptic(InputDeviceInfo, HapticEffect, float, bool)"/>
+    public HapticHandle play_haptic_on(InputDeviceInfo device, HapticEffect effect, float strength, bool loop) => ScriptPlayHapticOn(device, effect, strength, loop, "play_haptic_on");
+
+    /// <inheritdoc cref="PushContext"/>
+    public ContextHandle push_context(Variant context) => ScriptPushContext(context, "push_context");
+
+    /// <inheritdoc cref="PushContext"/>
+    public ContextHandle push_context_at(Variant context, Variant priority, Variant options) => ScriptPushContextAt(context, priority, options, "push_context_at");
+
+    /// <inheritdoc cref="Release"/>
+    public void release() => ScriptRelease("release");
 }

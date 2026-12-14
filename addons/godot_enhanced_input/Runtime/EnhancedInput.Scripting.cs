@@ -16,23 +16,28 @@ public partial class EnhancedInput : IScriptCalls
         return true;
     }
 
-    /// <summary>GDScript: an action of the host's configuration (the resource, its id or its name), or null (with an error for a name that matches several).</summary>
-    public EnhancedInputAction find_action(Variant action)
+    // ------------------------------------------------------------------
+    //  The host's script forms are generated from its members (and, as host forwarders, from InputRoute's factories
+    //  and InputMapBridge, D4); these adapters keep the forms whose arguments or answers scripts give differently.
+    // ------------------------------------------------------------------
+
+    // find_action: the resource, its id or its name; null, with an error for a name that matches several.
+    [IgnoreMember]
+    private EnhancedInputAction ScriptFindAction(Variant action, string method)
     {
         if (action.VariantType == Variant.Type.Object) return action.AsGodotObject() as EnhancedInputAction;
         var found = FindAction(action.AsString(), out bool ambiguous);
-        if (ambiguous) GD.PushError($"[GodotEnhancedInput] find_action: \"{action}\" names more than one action: use its id.");
+        if (ambiguous) GD.PushError($"[GodotEnhancedInput] {method}: \"{action}\" names more than one action: use its id.");
         return found;
     }
 
-    /// <summary>GDScript: offers an event to the users the routes give it to (<see cref="FeedEvent(InputEvent, IntakeStage)"/>).</summary>
-    public bool feed_event(InputEvent @event) => FeedEvent(@event);
+    // feed_event: offers an event to the users the routes give it to, at the Direct stage.
+    [IgnoreMember]
+    private bool ScriptFeedEvent(InputEvent @event, string method) => FeedEvent(@event);
 
-    /// <summary>
-    /// GDScript: the open user whose <c>get_id()</c> is <paramref name="id"/>, or null (a closed user, another host's,
-    /// no such id) (<see cref="GetUser"/>).
-    /// </summary>
-    public InputUser get_user(string id)
+    // get_user: the open user whose get_id() is id, or null (a closed user, another host's, no such id).
+    [IgnoreMember]
+    private InputUser ScriptGetUser(string id, string method)
     {
         if (string.IsNullOrEmpty(id)) return null;
         foreach (var state in _world.Open)
@@ -40,91 +45,78 @@ public partial class EnhancedInput : IScriptCalls
         return null;
     }
 
-    /// <summary>GDScript: a backend device by its type and runtime index, the connected one first, or null (<see cref="GetCustomDevice"/>).</summary>
-    public InputDeviceInfo get_custom_device(string device_type, int index)
-        => string.IsNullOrEmpty(device_type) ? null : GetCustomDevice(device_type, index);
+    // get_custom_device: null for no device type.
+    [IgnoreMember]
+    private InputDeviceInfo ScriptGetCustomDevice(string deviceType, int index, string method)
+        => string.IsNullOrEmpty(deviceType) ? null : GetCustomDevice(deviceType, index);
 
-    /// <summary>
-    /// GDScript: starts a new frame of a loop for every user (<see cref="PublishFrames"/>): with
-    /// <see cref="TickMode.Manual"/>, after <c>tick</c>. <paramref name="loop"/> is an <see cref="InputLoop"/>
-    /// (<c>0</c> physics, <c>1</c> process); false, with an error, for anything else.
-    /// </summary>
-    public bool publish_frames(InputLoop loop)
+    // publish_frames: InputLoop.Physics (0) or Process (1); false, with an error, for anything else.
+    [IgnoreMember]
+    private bool ScriptPublishFrames(InputLoop loop, string method)
     {
         if (loop is not (InputLoop.Process or InputLoop.Physics))
         {
-            GD.PushError($"[GodotEnhancedInput] publish_frames: {(int)loop} is not an InputLoop (0 physics, 1 process).");
+            GD.PushError($"[GodotEnhancedInput] {method}: {(int)loop} is not an InputLoop (0 physics, 1 process).");
             return false;
         }
         PublishFrames(loop);
         return true;
     }
 
-    /// <summary>
-    /// GDScript: cuts off all held input of every user (<see cref="ResetAllInput(InputEndReason)"/>): the reason is an
-    /// <see cref="InputEndReason"/> as an int or by name ("FocusLost"), null for <see cref="InputEndReason.Cleared"/>.
-    /// False, with an error, for no such reason (nothing is cut off then).
-    /// </summary>
-    public bool reset_all_input(Variant reason)
+    // reset_all_input: an InputEndReason as an int or by name ("FocusLost"), null for Cleared; false, with an error,
+    // for no such reason (nothing is cut off then).
+    [IgnoreMember]
+    private bool ScriptResetAllInput(Variant reason, string method)
     {
-        var why = reason.VariantType == Variant.Type.Nil ? InputEndReason.Cleared : ScriptReads.EndReason(reason, "reset_all_input");
+        var why = reason.VariantType == Variant.Type.Nil ? InputEndReason.Cleared : ScriptReads.EndReason(reason, method);
         if (why is not { } given) return false;
         ResetAllInput(given);
         return true;
     }
 
-    /// <summary>
-    /// GDScript: a joypad connecting or disconnecting (<see cref="NotifyJoypadConnection(int, bool, string, string, string)"/>),
-    /// for tests and tools; Godot's own pads are followed without it. <c>""</c> for a GUID, serial or name not known (a
-    /// connected pad's are then read from Godot). False, with an error, for a negative index.
-    /// </summary>
-    [ApiTier(ApiTier.Extension)]
-    public bool notify_joypad_connection(int device, bool connected, string guid, string serial, string name)
+    // notify_joypad_connection: "" for a GUID, serial or name not known (a connected pad's are then read from Godot);
+    // false, with an error, for a negative index.
+    [IgnoreMember]
+    private bool ScriptNotifyJoypadConnection(int device, bool connected, string guid, string serial, string name, string method)
     {
         if (device < 0)
         {
-            GD.PushError($"[GodotEnhancedInput] notify_joypad_connection: {device} is not a joypad index.");
+            GD.PushError($"[GodotEnhancedInput] {method}: {device} is not a joypad index.");
             return false;
         }
         NotifyJoypadConnection(device, connected, NullIfEmpty(guid), NullIfEmpty(serial), NullIfEmpty(name));
         return true;
     }
 
-    /// <summary>
-    /// GDScript: sets a control of a backend device by its type and runtime index (<see cref="SetDeviceControl(string, int, string, Vector4)"/>):
-    /// a bool, a number, a Vector2, Vector3 or Vector4, or a Quaternion (as x, y, z, w). False, with an error, for no
-    /// device type or control name, a negative index or another value.
-    /// </summary>
-    [ApiTier(ApiTier.Extension)]
-    public bool set_device_control(string device_type, int index, string control, Variant value)
+    // set_device_control: a bool, a number, a Vector2, Vector3 or Vector4, or a Quaternion (as x, y, z, w); false, with
+    // an error, for no device type or control name, a negative index or another value.
+    [IgnoreMember]
+    private bool ScriptSetDeviceControl(string deviceType, int index, string control, Variant value, string method)
     {
-        if (!DeviceArguments("set_device_control", device_type, index, control)) return false;
+        if (!DeviceArguments(method, deviceType, index, control)) return false;
         if (!ScriptReads.Numbers(value, out var rotation, out var numbers))
         {
-            GD.PushError($"[GodotEnhancedInput] set_device_control: expected a bool, a number, a Vector2, Vector3, Vector4 or a Quaternion; got {value.VariantType}.");
+            GD.PushError($"[GodotEnhancedInput] {method}: expected a bool, a number, a Vector2, Vector3, Vector4 or a Quaternion; got {value.VariantType}.");
             return false;
         }
-        SetDeviceControl(device_type, index, control, rotation is { } r ? ActionValue.FromQuaternion(r) : numbers);
+        SetDeviceControl(deviceType, index, control, rotation is { } r ? ActionValue.FromQuaternion(r) : numbers);
         return true;
     }
 
-    /// <summary>
-    /// GDScript: commits a whole pose of a backend device as one sample (<see cref="SetDevicePose"/>), from a dictionary
-    /// with the keys <c>get_pose</c> returns (<c>position</c>, <c>rotation</c>, <c>linear_velocity</c>,
-    /// <c>angular_velocity</c>, <c>tracking</c>; missing keys are neutral; <c>"present": false</c> or no tracking clears
-    /// it). False, with an error, for no device type or pose name, a negative index or a key of the wrong type.
-    /// </summary>
-    [ApiTier(ApiTier.Extension)]
-    public bool set_device_pose(string device_type, int index, string pose_name, Godot.Collections.Dictionary pose)
+    // set_device_pose: a whole pose as one sample, from a dictionary with the keys get_pose returns (position, rotation,
+    // linear_velocity, angular_velocity, tracking; missing keys are neutral; "present": false or no tracking clears it).
+    // False, with an error, for no device type or pose name, a negative index or a key of the wrong type.
+    [IgnoreMember]
+    private bool ScriptSetDevicePose(string deviceType, int index, string poseName, Godot.Collections.Dictionary pose, string method)
     {
-        if (!DeviceArguments("set_device_pose", device_type, index, pose_name)) return false;
+        if (!DeviceArguments(method, deviceType, index, poseName)) return false;
         if (!ScriptSamples.TryFrom(ActionValueKind.Pose3D, pose ?? new Godot.Collections.Dictionary(), out var value, out var error))
         {
-            GD.PushError($"[GodotEnhancedInput] set_device_pose: {error}.");
+            GD.PushError($"[GodotEnhancedInput] {method}: {error}.");
             return false;
         }
         value.TryAsPose(out var sample);   // a Pose3D always gives its fields; untracked ones clear the pose
-        SetDevicePose(device_type, index, pose_name, sample);
+        SetDevicePose(deviceType, index, poseName, sample);
         return true;
     }
 

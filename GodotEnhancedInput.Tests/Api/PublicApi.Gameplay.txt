@@ -881,6 +881,7 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public bool ResolveJoypadReconnect(GodotEnhancedInput.InputDeviceInfo device, GodotEnhancedInput.InputUser user)
   public bool StopHapticsWhenInactive { get; set; }
   public bool feed_event(Godot.InputEvent event)
+  public bool is_input_map_mirroring()
   public bool is_joypad_reconnect_correctable(GodotEnhancedInput.InputDeviceInfo device)
   public bool is_joypad_reconnect_pending(GodotEnhancedInput.InputDeviceInfo device)
   public bool publish_frames(GodotEnhancedInput.InputLoop loop)
@@ -893,6 +894,7 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public event GodotEnhancedInput.EnhancedInput.UnclaimedDeviceUsedEventHandler UnclaimedDeviceUsed
   public event GodotEnhancedInput.EnhancedInput.UserClosedEventHandler UserClosed
   public event GodotEnhancedInput.EnhancedInput.UserCreatedEventHandler UserCreated
+  public float get_mirrored_strength(string action)
   public override void _EnterTree()
   public override void _ExitTree()
   public override void _Input(Godot.InputEvent event)
@@ -909,6 +911,7 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public void Tick(double delta)
   public void TransferDevice(GodotEnhancedInput.InputDeviceInfo device, GodotEnhancedInput.InputUser to)
   public void VerifyConnectedDevices()
+  public void set_input_map_mirroring(bool enabled)
   public void tick(double delta)
   public void verify_connected_devices()
 delegate GodotEnhancedInput.EnhancedInput.DeviceConnectionChangedEventHandler(GodotEnhancedInput.InputDeviceInfo device, bool connected) -> void

@@ -66,6 +66,7 @@ public partial class EnhancedInput : Node
     [Export] public EnhancedInputConfig Configuration { get; set; }
 
     /// <summary>An action of <see cref="Configuration"/> by id, else by name (null: none, or a name several share).</summary>
+    [ScriptBind("find_action", Via = nameof(ScriptFindAction))]
     public EnhancedInputAction FindAction(string idOrName) => FindAction(idOrName, out _);
 
     // The user's lookup rules (InputUser.Lookup) over the configuration's actions and the ones its contexts bind: an
@@ -150,6 +151,7 @@ public partial class EnhancedInput : Node
     public void ResetAllInput() => ResetAllInput(InputEndReason.Cleared);
 
     /// <summary>Cuts off all held input of every user for a reason (release triggers do not fire).</summary>
+    [ScriptBind("reset_all_input", Via = nameof(ScriptResetAllInput))]
     public void ResetAllInput(InputEndReason reason)
     {
         foreach (var runtime in UserRuntimes()) runtime.ClearRawInput(reason);
@@ -247,6 +249,7 @@ public partial class EnhancedInput : Node
     /// users claiming that window, a joypad's or a backend device's to the users claiming or selecting it. Returns
     /// true when a user's running rebind capture took it.
     /// </summary>
+    [ScriptBind("feed_event", Via = nameof(ScriptFeedEvent))]
     public bool FeedEvent(InputEvent @event, IntakeStage stage = IntakeStage.Direct) => FeedEvent(@event, stage, MainWindow, viaRelay: false);
 
     /// <summary>
@@ -364,6 +367,7 @@ public partial class EnhancedInput : Node
     /// after any tick in that loop, whatever the <see cref="TickMode"/>.
     /// </summary>
     /// <exception cref="System.ArgumentOutOfRangeException">Not a loop (<see cref="InputLoop.Process"/> or <see cref="InputLoop.Physics"/>).</exception>
+    [ScriptBind("publish_frames", Via = nameof(ScriptPublishFrames))]
     public void PublishFrames(InputLoop loop)
     {
         if (loop is not (InputLoop.Process or InputLoop.Physics))

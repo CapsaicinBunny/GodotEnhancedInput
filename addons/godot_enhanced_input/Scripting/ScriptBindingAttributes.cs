@@ -62,6 +62,12 @@ internal sealed class ScriptBindAttribute : Attribute
     public string SetterVia { get; set; }
 
     /// <summary>
+    /// For a static member: the script type that holds its forms (scripts call no C# statics), a host forwarder (the
+    /// host's <c>manual_route</c> for <c>InputRoute.Manual</c>). The member's type need not be [ScriptApi].
+    /// </summary>
+    public Type On { get; set; }
+
+    /// <summary>
     /// What the form answers when it refuses a call (a C# expression), where the neutral value (false, 0, null, an empty
     /// list) would read as an answer: <c>try_set_route</c>'s empty list means "no conflict", so a refusal is null.
     /// </summary>

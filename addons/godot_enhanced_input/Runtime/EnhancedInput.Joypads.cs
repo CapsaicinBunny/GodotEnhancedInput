@@ -38,6 +38,7 @@ public partial class EnhancedInput
     /// <see cref="JoypadReconnectAmbiguous"/>.
     /// </summary>
     [ApiTier(ApiTier.Extension)]
+    [ScriptBind("notify_joypad_connection", Via = nameof(ScriptNotifyJoypadConnection))]
     public void NotifyJoypadConnection(int device, bool connected, string guid, string serial, string name)
     {
         _connectedJoypadsValid = false;

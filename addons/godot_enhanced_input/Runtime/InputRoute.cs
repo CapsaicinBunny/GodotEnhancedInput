@@ -53,10 +53,12 @@ public sealed partial class InputRoute : RefCounted, IScriptCalls
     /// one: they come with a window (<see cref="ForWindow"/>).
     /// </summary>
     /// <exception cref="ArgumentException">A null device, or one that is not a joypad or a backend device.</exception>
+    [ScriptBind("device_route", Via = "ScriptDeviceRoute", On = typeof(EnhancedInput))]
     public static InputRoute ForDevices(params InputDeviceInfo[] devices)
         => new() { _devices = Checked(devices), _built = true };
 
     /// <summary>The devices a filter selects, re-evaluated as devices come and go and claims change.</summary>
+    [ScriptIgnore("device_route takes a filter name as well as an array of devices")]
     public static InputRoute ForDevices(DeviceFilter filter) => new() { Filter = filter, _built = true };
 
     /// <summary>Whether the route takes nothing from Godot.</summary>

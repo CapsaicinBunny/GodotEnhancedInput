@@ -48,6 +48,7 @@ public sealed partial class InputScope : RefCounted
     private bool _active = true;
 
     /// <summary>Calls <paramref name="callback"/> for the given events of an action until the scope ends.</summary>
+    [ScriptBind("on", Via = nameof(ScriptOn))]
     public ActionSubscription On(EnhancedInputAction action, ActionEvents events, Action<ActionEventArgs> callback)
         => Live.Keep(_user != null ? _user.View().On(action, events, callback) : _runtime.Bind(action, events, callback));
 
@@ -64,18 +65,23 @@ public sealed partial class InputScope : RefCounted
     public ActionSubscription OnCanceled(EnhancedInputAction action, Action callback) => On(action, ActionEvents.Canceled, Bare(callback));
 
     /// <summary>Subscribes to the Triggered event with its arguments until the scope ends.</summary>
+    [ScriptBind("on_triggered", Via = nameof(ScriptOnTriggered))]
     public ActionSubscription OnTriggered(EnhancedInputAction action, Action<ActionEventArgs> callback) => On(action, ActionEvents.Triggered, callback);
 
     /// <summary>Subscribes to the Started event with its arguments until the scope ends.</summary>
+    [ScriptBind("on_started", Via = nameof(ScriptOnStarted))]
     public ActionSubscription OnStarted(EnhancedInputAction action, Action<ActionEventArgs> callback) => On(action, ActionEvents.Started, callback);
 
     /// <summary>Subscribes to the Ongoing event with its arguments until the scope ends.</summary>
+    [ScriptBind("on_ongoing", Via = nameof(ScriptOnOngoing))]
     public ActionSubscription OnOngoing(EnhancedInputAction action, Action<ActionEventArgs> callback) => On(action, ActionEvents.Ongoing, callback);
 
     /// <summary>Subscribes to the Completed event with its arguments until the scope ends.</summary>
+    [ScriptBind("on_completed", Via = nameof(ScriptOnCompleted))]
     public ActionSubscription OnCompleted(EnhancedInputAction action, Action<ActionEventArgs> callback) => On(action, ActionEvents.Completed, callback);
 
     /// <summary>Subscribes to the Canceled event with its arguments until the scope ends.</summary>
+    [ScriptBind("on_canceled", Via = nameof(ScriptOnCanceled))]
     public ActionSubscription OnCanceled(EnhancedInputAction action, Action<ActionEventArgs> callback) => On(action, ActionEvents.Canceled, callback);
 
     /// <summary>Calls the callback for each ongoing event until the scope ends.</summary>
@@ -88,10 +94,13 @@ public sealed partial class InputScope : RefCounted
     }
 
     /// <summary>Holds a context until the scope ends (without a priority, at the context's <see cref="EnhancedInputMappingContext.DefaultPriority"/>).</summary>
+    [ScriptBind("push_context", Via = nameof(ScriptPushContext))]
+    [ScriptBind("push_context_at", Via = nameof(ScriptPushContextAt))]
     public ContextHandle PushContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions? options = null)
         => Live.Keep(_user != null ? _user.View().PushContext(context, priority, options) : _runtime.PushContext(context, priority, options));
 
     /// <summary>Starts an injection (<see cref="InputUser.BeginInjection(EnhancedInputAction, ActionValue)"/>) released when the scope ends.</summary>
+    [ScriptBind("begin_injection", Via = nameof(ScriptBeginInjection))]
     public InjectionHandle BeginInjection(EnhancedInputAction action, ActionValue value)
     {
         _ = Live;
@@ -123,6 +132,7 @@ public sealed partial class InputScope : RefCounted
     public InjectionHandle BeginInjection(EnhancedInputAction action, Quaternion value) => BeginInjection(action, Lanes.Of(value));
 
     /// <summary>Holds a virtual control (<see cref="InputUser.HoldVirtualControl(string, Vector4)"/>) until the scope ends.</summary>
+    [ScriptBind("hold_virtual_control", Via = nameof(ScriptHoldVirtualControl))]
     public VirtualControlHandle HoldVirtualControl(string name, Vector4 value)
         => Live.Keep(_user != null ? _user.View().HoldVirtualControl(name, value) : _runtime.HoldVirtualControl(name, value));
 
@@ -142,10 +152,12 @@ public sealed partial class InputScope : RefCounted
     /// Plays a haptic effect on every device of the user's (<see cref="InputUserHaptics.Play(HapticEffect, float, bool)"/>)
     /// and stops it when the scope ends if it still plays: a looping effect cannot outlive the node that started it.
     /// </summary>
+    [ScriptBind("play_haptic", Via = nameof(ScriptPlayHaptic))]
     public HapticHandle PlayHaptic(HapticEffect effect, float strength = 1f, bool loop = false)
         => Live.KeepHaptic(_user != null ? _user.View().Haptics.Play(effect, strength, loop) : _runtime.PlayHaptic(effect, strength, SourceKey.AnyDevice, loop));
 
     /// <summary>Plays a haptic effect on one device of the user's until it finishes or the scope ends (null when the device is skipped).</summary>
+    [ScriptBind("play_haptic_on", Via = nameof(ScriptPlayHapticOn))]
     public HapticHandle PlayHaptic(InputDeviceInfo device, HapticEffect effect, float strength = 1f, bool loop = false)
     {
         _ = Live;
@@ -165,6 +177,7 @@ public sealed partial class InputScope : RefCounted
     /// Keeps a handle, a subscription or anything disposable in the scope: released (or disposed) with it. Kept after
     /// the scope ended, it is released at once.
     /// </summary>
+    [ScriptBind("keep", Via = nameof(ScriptKeep))]
     public T Keep<T>(T item) where T : class
     {
         _ = Live;
@@ -182,6 +195,7 @@ public sealed partial class InputScope : RefCounted
     /// Releases everything in the scope (once), newest first: subscriptions end, holds are released. Every item is
     /// released even when one throws; the errors are thrown together afterwards (an <see cref="AggregateException"/>).
     /// </summary>
+    [ScriptBind("release", Via = nameof(ScriptRelease))]
     public void Release()
     {
         _ = Live;
@@ -249,32 +263,35 @@ public sealed partial class InputScope : RefCounted
     }
 
     // ------------------------------------------------------------------
-    //  GDScript (api-proposal.md §5): every argument is required, null for "none"
+    //  GDScript (api-proposal.md §5): every argument is required, null for "none". Generated from the members above
+    //  through these adapters: a script's callables, contexts and values go through the user's script forms, and what
+    //  they return is kept in the scope.
     // ------------------------------------------------------------------
 
-    /// <summary>GDScript: calls <paramref name="callable"/> with each event of <paramref name="events"/> (as <see cref="InputUser.on"/>) until the scope ends.</summary>
-    public ActionSubscription on(Variant action, Variant events, Variant callable)
-        => ForUser("on", callable) is { } user ? Keep(user.on(action, events, callable)) : null;
+    // on / on_triggered / ...: calls the callable (as the user's on forms do) until the scope ends.
+    [IgnoreMember]
+    private ActionSubscription ScriptOn(Variant action, Variant events, Variant callable, string method)
+        => ForUser(method, callable) is { } user ? Keep(user.on(action, events, callable)) : null;
 
-    /// <summary>GDScript: calls <paramref name="callable"/> (no arguments) each time the action fires, until the scope ends.</summary>
-    public ActionSubscription on_triggered(Variant action, Variant callable)
-        => ForUser("on_triggered", callable) is { } user ? Keep(user.on_triggered(action, callable)) : null;
+    [IgnoreMember]
+    private ActionSubscription ScriptOnTriggered(Variant action, Variant callable, string method)
+        => ForUser(method, callable) is { } user ? Keep(user.on_triggered(action, callable)) : null;
 
-    /// <summary>GDScript: calls <paramref name="callable"/> when the action starts, until the scope ends.</summary>
-    public ActionSubscription on_started(Variant action, Variant callable)
-        => ForUser("on_started", callable) is { } user ? Keep(user.on_started(action, callable)) : null;
+    [IgnoreMember]
+    private ActionSubscription ScriptOnStarted(Variant action, Variant callable, string method)
+        => ForUser(method, callable) is { } user ? Keep(user.on_started(action, callable)) : null;
 
-    /// <summary>GDScript: subscribes to ongoing events until the scope ends.</summary>
-    public ActionSubscription on_ongoing(Variant action, Variant callable)
-        => ForUser("on_ongoing", callable) is { } user ? Keep(user.on_ongoing(action, callable)) : null;
+    [IgnoreMember]
+    private ActionSubscription ScriptOnOngoing(Variant action, Variant callable, string method)
+        => ForUser(method, callable) is { } user ? Keep(user.on_ongoing(action, callable)) : null;
 
-    /// <summary>GDScript: calls <paramref name="callable"/> when the action completes, until the scope ends.</summary>
-    public ActionSubscription on_completed(Variant action, Variant callable)
-        => ForUser("on_completed", callable) is { } user ? Keep(user.on_completed(action, callable)) : null;
+    [IgnoreMember]
+    private ActionSubscription ScriptOnCompleted(Variant action, Variant callable, string method)
+        => ForUser(method, callable) is { } user ? Keep(user.on_completed(action, callable)) : null;
 
-    /// <summary>GDScript: calls <paramref name="callable"/> when the action is canceled or cut off, until the scope ends.</summary>
-    public ActionSubscription on_canceled(Variant action, Variant callable)
-        => ForUser("on_canceled", callable) is { } user ? Keep(user.on_canceled(action, callable)) : null;
+    [IgnoreMember]
+    private ActionSubscription ScriptOnCanceled(Variant action, Variant callable, string method)
+        => ForUser(method, callable) is { } user ? Keep(user.on_canceled(action, callable)) : null;
 
     // The user the scope's GDScript forms go through (it disposes the callable's Variant). A player's scope has none:
     // an error, and the callable is released here.
@@ -287,60 +304,64 @@ public sealed partial class InputScope : RefCounted
         return null;
     }
 
-    /// <summary>GDScript: holds a context (the resource, its id or its name) until the scope ends (see <see cref="InputUser.push_context"/>).</summary>
-    public ContextHandle push_context(Variant context) => ForUser("push_context", default) is { } user ? Keep(user.push_context(context)) : null;
+    // push_context / push_context_at: holds a context (the resource, its id or its name) until the scope ends.
+    [IgnoreMember]
+    private ContextHandle ScriptPushContext(Variant context, string method)
+        => ForUser(method, default) is { } user ? Keep(user.push_context(context)) : null;
 
-    /// <summary>GDScript: holds a context at a priority, with options, until the scope ends (see <see cref="InputUser.push_context_at"/>).</summary>
-    public ContextHandle push_context_at(Variant context, Variant priority, Variant options)
-        => ForUser("push_context_at", default) is { } user ? Keep(user.push_context_at(context, priority, options)) : null;
+    [IgnoreMember]
+    private ContextHandle ScriptPushContextAt(Variant context, Variant priority, Variant options, string method)
+        => ForUser(method, default) is { } user ? Keep(user.push_context_at(context, priority, options)) : null;
 
-    /// <summary>GDScript: starts an injection (see <see cref="InputUser.begin_injection"/>) released when the scope ends.</summary>
-    public InjectionHandle begin_injection(Variant action, Variant value)
-        => ForUser("begin_injection", default) is { } user ? Keep(user.begin_injection(action, value)) : null;
+    // begin_injection: any value scripts pass to the user's begin_injection, released when the scope ends.
+    [IgnoreMember]
+    private InjectionHandle ScriptBeginInjection(Variant action, Variant value, string method)
+        => ForUser(method, default) is { } user ? Keep(user.begin_injection(action, value)) : null;
 
-    /// <summary>GDScript: holds a virtual control (see <see cref="InputUser.hold_virtual_control"/>) until the scope ends.</summary>
-    public VirtualControlHandle hold_virtual_control(string name, Variant value)
-        => ForUser("hold_virtual_control", default) is { } user ? Keep(user.hold_virtual_control(name, value)) : null;
+    // hold_virtual_control: any value scripts pass to the user's hold_virtual_control, until the scope ends.
+    [IgnoreMember]
+    private VirtualControlHandle ScriptHoldVirtualControl(string name, Variant value, string method)
+        => ForUser(method, default) is { } user ? Keep(user.hold_virtual_control(name, value)) : null;
 
-    /// <summary>GDScript: plays a haptic effect on every device of the user's until it finishes or the scope ends (see <see cref="InputUserHaptics.play"/>).</summary>
-    public HapticHandle play_haptic(HapticEffect effect, float strength, bool loop)
+    // play_haptic / play_haptic_on: through the user's haptics forms; null, with an error, for no effect.
+    [IgnoreMember]
+    private HapticHandle ScriptPlayHaptic(HapticEffect effect, float strength, bool loop, string method)
     {
-        if (ForUser("play_haptic", default) is not { } user) return null;
+        if (ForUser(method, default) is not { } user) return null;
         if (effect != null) return KeepHaptic(user.Haptics.play(effect, strength, loop));
-        GD.PushError("[GodotEnhancedInput] play_haptic: no effect.");
+        GD.PushError($"[GodotEnhancedInput] {method}: no effect.");
         return null;
     }
 
-    /// <summary>GDScript: plays an effect on one device of the user's until it finishes or the scope ends (<see cref="PlayHaptic(InputDeviceInfo, HapticEffect, float, bool)"/>); null when the device is skipped, and with an error for no device or no effect.</summary>
-    public HapticHandle play_haptic_on(InputDeviceInfo device, HapticEffect effect, float strength, bool loop)
+    [IgnoreMember]
+    private HapticHandle ScriptPlayHapticOn(InputDeviceInfo device, HapticEffect effect, float strength, bool loop, string method)
     {
-        if (ForUser("play_haptic_on", default) is not { } user) return null;
+        if (ForUser(method, default) is not { } user) return null;
         if (effect != null) return KeepHaptic(user.Haptics.play_on(device, effect, strength, loop));
-        GD.PushError("[GodotEnhancedInput] play_haptic_on: no effect.");
+        GD.PushError($"[GodotEnhancedInput] {method}: no effect.");
         return null;
     }
 
-    /// <summary>
-    /// GDScript: keeps a handle in the scope (<see cref="Keep{T}"/>): a context hold, a subscription, an injection or
-    /// virtual control handle, or another scope, released with it (at once when the scope has ended). Returns the
-    /// item; null, with an error, for anything else.
-    /// </summary>
-    public GodotObject keep(GodotObject item)
+    // keep: a context hold, a subscription, an injection or virtual control handle, a haptic handle or another scope;
+    // the item, or null with an error for anything else.
+    [IgnoreMember]
+    private GodotObject ScriptKeep(GodotObject item, string method)
     {
         _ = Live;   // a disposed handle throws, as every member does
         if (item is not (ContextHandle or HapticHandle or ActionSubscription or InjectionHandle or VirtualControlHandle or InputScope) || ReferenceEquals(item, this))
         {
-            GD.PushError($"[GodotEnhancedInput] keep: expected a ContextHandle, HapticHandle, ActionSubscription, InjectionHandle, VirtualControlHandle or another InputScope; got {(item == null ? "null" : item.GetClass())}.");
+            GD.PushError($"[GodotEnhancedInput] {method}: expected a ContextHandle, HapticHandle, ActionSubscription, InjectionHandle, VirtualControlHandle or another InputScope; got {(item == null ? "null" : item.GetClass())}.");
             return null;
         }
         return Keep(item);
     }
 
-    /// <summary>GDScript: releases everything in the scope (<see cref="Release"/>).</summary>
-    public void release()
+    // release: what kept items threw is reported, not thrown.
+    [IgnoreMember]
+    private void ScriptRelease(string method)
     {
         try { Release(); }
-        catch (AggregateException e) { GD.PushError($"[GodotEnhancedInput] scope.release: {e.Message}"); }
+        catch (AggregateException e) { GD.PushError($"[GodotEnhancedInput] scope.{method}: {e.Message}"); }
     }
 
     public override string ToString() => $"scope of {(_user != null ? _user.Id.ToString() : "a player")}{(!IsInstanceValid(this) ? " (disposed handle)" : _active ? "" : " (released)")}";

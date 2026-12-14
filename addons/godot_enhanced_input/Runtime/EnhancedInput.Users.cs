@@ -89,6 +89,7 @@ public partial class EnhancedInput
     }
 
     /// <summary>The open user with this id, or null (a closed user, another host's id).</summary>
+    [ScriptBind("get_user", Via = nameof(ScriptGetUser))]
     public InputUser GetUser(InputUserId id) => _world.Find(id) is { IsOpen: true } state ? state.View() : null;
 
     /// <summary>The world's identity for diagnostics and tests.</summary>
@@ -308,42 +309,30 @@ public partial class EnhancedInput
     //  GDScript (api-proposal.md §5)
     // ------------------------------------------------------------------
 
-    /// <summary>GDScript: a route that receives nothing from Godot (<see cref="InputRoute.Manual"/>).</summary>
-    public InputRoute manual_route() => InputRoute.Manual();
-
-    /// <summary>GDScript: a window's keyboard, mouse, touch, pen and action events (<see cref="InputRoute.ForWindow"/>).</summary>
-    public InputRoute window_route(Window window)
-    {
-        if (window != null) return InputRoute.ForWindow(window);
-        GD.PushError("[GodotEnhancedInput] window_route: no window.");
-        return null;
-    }
-
-    /// <summary>
-    /// GDScript: a device route (<see cref="InputRoute.ForDevices(InputDeviceInfo[])"/>) from an array of devices,
-    /// or a filter route (<see cref="InputRoute.ForDevices(DeviceFilter)"/>) from a filter name: "any_joypad",
-    /// "unclaimed_joypads", "any_xr" or "any_backend_device". Null, with an error, for anything else.
-    /// </summary>
-    public InputRoute device_route(Variant devices_or_filter)
+    // GDScript: device_route, a device route (InputRoute.ForDevices(InputDeviceInfo[])) from an array of devices, or a
+    // filter route (InputRoute.ForDevices(DeviceFilter)) from a filter name: "any_joypad", "unclaimed_joypads", "any_xr"
+    // or "any_backend_device". Null, with an error, for anything else. manual_route and window_route are generated.
+    [IgnoreMember]
+    private InputRoute ScriptDeviceRoute(Variant devicesOrFilter, string method)
     {
         try
         {
-            switch (devices_or_filter.VariantType)
+            switch (devicesOrFilter.VariantType)
             {
                 case Variant.Type.String:
                 case Variant.Type.StringName:
-                    if (InputRoute.ParseFilter(devices_or_filter.AsString()) is { } filter) return InputRoute.ForDevices(filter);
+                    if (InputRoute.ParseFilter(devicesOrFilter.AsString()) is { } filter) return InputRoute.ForDevices(filter);
                     break;
                 case Variant.Type.Array:
-                    return InputRoute.ForDevices(DevicesOf(devices_or_filter.AsGodotArray()));
+                    return InputRoute.ForDevices(DevicesOf(devicesOrFilter.AsGodotArray()));
             }
         }
         catch (ArgumentException e)
         {
-            GD.PushError($"[GodotEnhancedInput] device_route: {e.Message}");
+            GD.PushError($"[GodotEnhancedInput] {method}: {e.Message}");
             return null;
         }
-        GD.PushError($"[GodotEnhancedInput] device_route: expected an array of InputDeviceInfo or a filter name (any_joypad, unclaimed_joypads, any_xr, any_backend_device), got {devices_or_filter}.");
+        GD.PushError($"[GodotEnhancedInput] {method}: expected an array of InputDeviceInfo or a filter name (any_joypad, unclaimed_joypads, any_xr, any_backend_device), got {devicesOrFilter}.");
         return null;
     }
 

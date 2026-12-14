@@ -133,7 +133,7 @@
             }
           ],
           "returns": "InputRoute",
-          "binding": "manual",
+          "binding": "generated",
           "member": "ForDevices"
         },
         {
@@ -145,7 +145,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "FeedEvent"
         },
         {
@@ -157,7 +157,7 @@
             }
           ],
           "returns": "EnhancedInputAction",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "FindAction"
         },
         {
@@ -173,7 +173,7 @@
             }
           ],
           "returns": "InputDeviceInfo",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "GetCustomDevice"
         },
         {
@@ -220,6 +220,18 @@
           "member": "GetJoypadDevice"
         },
         {
+          "name": "get_mirrored_strength",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "String"
+            }
+          ],
+          "returns": "float",
+          "binding": "generated",
+          "member": "GetMirroredStrength"
+        },
+        {
           "name": "get_reconnect_candidates",
           "parameters": [
             {
@@ -248,7 +260,7 @@
             }
           ],
           "returns": "InputUser",
-          "binding": "manual",
+          "binding": "generated",
           "member": "GetUser"
         },
         {
@@ -257,6 +269,13 @@
           "returns": "Array[InputUser]",
           "binding": "generated",
           "member": "Users"
+        },
+        {
+          "name": "is_input_map_mirroring",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Enabled"
         },
         {
           "name": "is_joypad_reconnect_correctable",
@@ -286,7 +305,7 @@
           "name": "manual_route",
           "parameters": [],
           "returns": "InputRoute",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Manual"
         },
         {
@@ -314,7 +333,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "tier": "Extension",
           "member": "NotifyJoypadConnection"
         },
@@ -328,7 +347,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "PublishFrames"
         },
         {
@@ -340,7 +359,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "ResetAllInput"
         },
         {
@@ -380,7 +399,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "tier": "Extension",
           "member": "SetDeviceControl"
         },
@@ -405,9 +424,21 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "tier": "Extension",
           "member": "SetDevicePose"
+        },
+        {
+          "name": "set_input_map_mirroring",
+          "parameters": [
+            {
+              "name": "enabled",
+              "type": "bool"
+            }
+          ],
+          "returns": "void",
+          "binding": "generated",
+          "member": "Enabled"
         },
         {
           "name": "tick",
@@ -453,7 +484,7 @@
             }
           ],
           "returns": "InputRoute",
-          "binding": "manual",
+          "binding": "generated",
           "member": "ForWindow"
         }
       ],
@@ -1781,7 +1812,7 @@
             }
           ],
           "returns": "InjectionHandle",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "BeginInjection"
         },
         {
@@ -1804,7 +1835,7 @@
             }
           ],
           "returns": "VirtualControlHandle",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "HoldVirtualControl"
         },
         {
@@ -1823,7 +1854,7 @@
             }
           ],
           "returns": "GodotObject",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Keep"
         },
         {
@@ -1843,7 +1874,7 @@
             }
           ],
           "returns": "ActionSubscription",
-          "binding": "manual",
+          "binding": "generated",
           "member": "On"
         },
         {
@@ -1859,7 +1890,7 @@
             }
           ],
           "returns": "ActionSubscription",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "OnCanceled"
         },
         {
@@ -1875,7 +1906,7 @@
             }
           ],
           "returns": "ActionSubscription",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "OnCompleted"
         },
         {
@@ -1891,7 +1922,7 @@
             }
           ],
           "returns": "ActionSubscription",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "OnOngoing"
         },
         {
@@ -1907,7 +1938,7 @@
             }
           ],
           "returns": "ActionSubscription",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "OnStarted"
         },
         {
@@ -1923,7 +1954,7 @@
             }
           ],
           "returns": "ActionSubscription",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "OnTriggered"
         },
         {
@@ -1943,7 +1974,7 @@
             }
           ],
           "returns": "HapticHandle",
-          "binding": "manual",
+          "binding": "generated",
           "member": "PlayHaptic"
         },
         {
@@ -1967,7 +1998,7 @@
             }
           ],
           "returns": "HapticHandle",
-          "binding": "manual",
+          "binding": "generated",
           "member": "PlayHaptic"
         },
         {
@@ -1979,7 +2010,7 @@
             }
           ],
           "returns": "ContextHandle",
-          "binding": "manual",
+          "binding": "generated",
           "member": "PushContext"
         },
         {
@@ -1999,14 +2030,14 @@
             }
           ],
           "returns": "ContextHandle",
-          "binding": "manual",
+          "binding": "generated",
           "member": "PushContext"
         },
         {
           "name": "release",
           "parameters": [],
           "returns": "void",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Release"
         }
       ],

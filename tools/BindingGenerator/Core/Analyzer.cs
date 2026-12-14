@@ -32,6 +32,9 @@ internal sealed class Analyzer
     private readonly Dictionary<ITypeSymbol, string> _parameterAdapters = new(SymbolEqualityComparer.Default);
     private readonly Dictionary<ITypeSymbol, (string Call, ITypeSymbol Returns)> _returnAdapters = new(SymbolEqualityComparer.Default);
 
+    // Types that are not [ScriptApi] whose static members have forms placed on a script type (host forwarders, D4).
+    private readonly HashSet<INamedTypeSymbol> _hosts = new(SymbolEqualityComparer.Default);
+
     private sealed record Classification(MemberClass Class, string[] Forms, string? Reason, string? Setter, INamedTypeSymbol? On, string Location)
     {
         public bool Property { get; init; }
@@ -108,6 +111,9 @@ internal sealed class Analyzer
         var members = new Dictionary<INamedTypeSymbol, List<(MemberEntry Entry, ISymbol[] Symbols, List<FormSpec> Specs)>>(SymbolEqualityComparer.Default);
         foreach (var type in types)
             members[type] = PublicMembers(type).Select(group => Classify(type, group)).ToList();
+        // A host's forwarded members only: the rest of a type that is not [ScriptApi] is not script API.
+        foreach (var type in _hosts)
+            members[type] = PublicMembers(type).Where(g => _classified.ContainsKey((type, g[0].Name))).Select(group => Classify(type, group)).ToList();
 
         // Pass 2: each type's script methods: hand-written ones and the ones to generate.
         var handWritten = new Dictionary<INamedTypeSymbol, Dictionary<string, List<ISymbol>>>(SymbolEqualityComparer.Default);
@@ -120,7 +126,7 @@ internal sealed class Analyzer
 
         var methods = new Dictionary<INamedTypeSymbol, List<ScriptMethod>>(SymbolEqualityComparer.Default);
         var claimed = new HashSet<(INamedTypeSymbol, string)>(new KeyComparer());
-        foreach (var type in types)
+        foreach (var type in types.Concat(_hosts))
             foreach (var (entry, symbols, specs) in members[type])
             {
                 if (entry.Class == MemberClass.CSharpOnly) continue;
@@ -144,7 +150,8 @@ internal sealed class Analyzer
                     claimed.Add((on, form));
                     var existing = HandWritten(on).GetValueOrDefault(form);
                     // Generated: by the rules or by [ScriptBind].
-                    var generated = Generate(type, entry, spec, report: existing == null);
+                    // A form placed on another type (a host forwarder) is that type's: its guard and adapters are the host's.
+                    var generated = Generate(entry.FormsOn != null ? on : type, entry, spec, report: existing == null);
                     if (existing == null)
                     {
                         if (generated != null) methods[on].Add(generated);
@@ -213,8 +220,10 @@ internal sealed class Analyzer
                 string tier = tiers.GetValueOrDefault(t) ?? "Unsupported";
                 var list = Merge(methods.GetValueOrDefault(t) ?? new List<ScriptMethod>())
                     .Select(m => MemberTier(t, m) is { } own && own != tier ? m with { Tier = own } : m).ToList();
+                var own = members[t].Select(m => m.Entry)
+                    .Concat(_hosts.SelectMany(h => members[h].Select(m => m.Entry).Where(e => e.FormsOn == t.Name)));
                 return new TypeEntry(t.Name, t.BaseType?.Name ?? "", BaseChain(t),
-                    members[t].Select(m => m.Entry).OrderBy(m => m.Member, StringComparer.Ordinal).ToList(), list)
+                    own.OrderBy(m => m.Member, StringComparer.Ordinal).ThenBy(m => m.Type, StringComparer.Ordinal).ToList(), list)
                 { Tier = tier };
             })
             .OrderBy(t => t.Name, StringComparer.Ordinal)
@@ -280,8 +289,12 @@ internal sealed class Analyzer
                     AddScriptOnly(type, member, (string?)rest.FirstOrDefault().Value, Where(a));
                     continue;
                 }
-                if (!types.Contains(type, SymbolEqualityComparer.Default))
+                // A static member's forms may be placed on a script type (On): a host forwarder (D4), from any type.
+                bool hosted = Is(a, _bind) && a.NamedArguments.Any(n => n.Key == "On")
+                              && type.GetMembers(member).Where(m => m.DeclaredAccessibility == Accessibility.Public).All(m => m.IsStatic);
+                if (!types.Contains(type, SymbolEqualityComparer.Default) && !hosted)
                     Error("SB005", $"[{attribute!.Name}] names {type.Name}.{member}, but {type.Name} is not [ScriptApi].", Where(a));
+                if (hosted && !types.Contains(type, SymbolEqualityComparer.Default)) _hosts.Add(type);
                 if (!type.GetMembers(member).Any(m => m.DeclaredAccessibility == Accessibility.Public))
                 {
                     Error("SB006", $"[{attribute!.Name}] names {type.Name}.{member}, which is not a public member: update the classification.", Where(a));
@@ -359,7 +372,7 @@ internal sealed class Analyzer
             if (forms.Length == 0) Error("SB009", $"[ScriptManual] on {type.Name}.{member} names no script method.", Where(a));
             c = new Classification(MemberClass.Manual, forms, null, null, NamedType("On"), Where(a));
         }
-        else c = new Classification(MemberClass.Generated, Strings(), null, Named("Setter"), null, Where(a))
+        else c = new Classification(MemberClass.Generated, Strings(), null, Named("Setter"), NamedType("On"), Where(a))
         {
             Property = a.NamedArguments.FirstOrDefault(n => n.Key == "Property").Value.Value is true,
             Via = Named("Via"),
@@ -466,7 +479,11 @@ internal sealed class Analyzer
                 return (new MemberEntry(type.Name, first.Name, kind, MemberClass.CSharpOnly, Array.Empty<string>(), "unclassified", null, false), group, specs);
         }
         bool explicitly = c != null || group.Any(o => _overloads.ContainsKey(o));
-        return (new MemberEntry(type.Name, first.Name, kind, MemberClass.Generated, specs.Select(f => f.Name).ToList(), null, null, explicitly), group, specs);
+        // A static member's forms on another script type (On): every bound form must be a static's.
+        var on = c?.On ?? group.Select(o => _overloads.GetValueOrDefault(o)?.On).FirstOrDefault(t => t != null);
+        if (on != null && specs.Any(f => !f.Symbol.IsStatic))
+            Error("SB048", $"{type.Name}.{first.Name} places its forms on {on.Name}, but is not static: only a static member's forms can be placed on another type.", c?.Location ?? Where(first));
+        return (new MemberEntry(type.Name, first.Name, kind, MemberClass.Generated, specs.Select(f => f.Name).ToList(), null, on?.Name, explicitly), group, specs);
     }
 
     // The forms of one method (or overload): by the rules, the names [ScriptBind] gives (two: the short form, without the

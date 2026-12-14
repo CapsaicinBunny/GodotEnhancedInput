@@ -65,6 +65,7 @@ public partial class EnhancedInput
     private readonly Dictionary<(InputBackend Backend, string Type, int Local), int> _runtimeIndex = new();
 
     /// <summary>A backend device by its type and runtime index (the index bindings and channels use); the connected one first.</summary>
+    [ScriptBind("get_custom_device", Via = nameof(ScriptGetCustomDevice))]
     public InputDeviceInfo GetCustomDevice(string deviceType, int index) => GetCustomDevice(deviceType.AsSpan(), index);
 
     // By a span of the type, so a channel's "type/control" name finds its device without a substring.
@@ -189,6 +190,7 @@ public partial class EnhancedInput
 
     /// <summary>Sets a control of a backend device (up to four components, e.g. a rotation as x, y, z, w).</summary>
     [ApiTier(ApiTier.Extension)]
+    [ScriptBind("set_device_control", Via = nameof(ScriptSetDeviceControl))]
     public void SetDeviceControl(string deviceType, int index, string control, Vector4 value)
         => RouteDeviceControl(deviceType, index, control, value, tracked: false, clear: false);
 
@@ -224,6 +226,7 @@ public partial class EnhancedInput
     /// <see cref="InputBackend.SetPose"/>) and routes it like a control. A pose with no tracking clears it.
     /// </summary>
     [ApiTier(ApiTier.Extension)]
+    [ScriptBind("set_device_pose", Via = nameof(ScriptSetDevicePose))]
     public void SetDevicePose(string deviceType, int index, string poseName, in InputPose pose)
     {
         if (HasUsers) RouteDevicePose(GetCustomDevice(deviceType, index), deviceType, index, poseName, pose);
