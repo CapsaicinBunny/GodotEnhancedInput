@@ -30,7 +30,7 @@ partial class InputUserRebinding
     public Godot.Collections.Array<EnhancedInputMappingContext> get_known_contexts()
     {
         try { return new Godot.Collections.Array<EnhancedInputMappingContext>(GetKnownContexts()); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_known_contexts", e)) { return default; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_known_contexts", e)) { return new(); }
     }
 
     /// <inheritdoc cref="Session"/>

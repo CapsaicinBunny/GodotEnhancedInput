@@ -27,7 +27,7 @@ partial class InputRebindSession
     public string[] get_changed_slots()
     {
         try { return [.. GetChangedSlots()]; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_changed_slots", e)) { return default; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_changed_slots", e)) { return System.Array.Empty<string>(); }
     }
 
     /// <inheritdoc cref="UndoCount"/>

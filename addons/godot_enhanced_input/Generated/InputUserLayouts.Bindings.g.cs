@@ -14,7 +14,7 @@ partial class InputUserLayouts
     public Godot.Collections.Array<InputBindingLayout> get_available()
     {
         try { return new Godot.Collections.Array<InputBindingLayout>(Available); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_available", e)) { return default; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_available", e)) { return new(); }
     }
 
     /// <inheritdoc cref="Id"/>

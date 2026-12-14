@@ -30,7 +30,7 @@ partial class InputUserControlSchemes
     public Godot.Collections.Array<InputControlScheme> get_available()
     {
         try { return new Godot.Collections.Array<InputControlScheme>(Available); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_available", e)) { return default; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_available", e)) { return new(); }
     }
 
     /// <inheritdoc cref="User"/>

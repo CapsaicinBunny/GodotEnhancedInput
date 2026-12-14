@@ -35,14 +35,14 @@ partial class EnhancedInput
     public Godot.Collections.Array<InputUser> get_device_users(InputDeviceInfo device)
     {
         try { return new Godot.Collections.Array<InputUser>(GetDeviceUsers(device)); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_device_users", e)) { return default; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_device_users", e)) { return new(); }
     }
 
     /// <inheritdoc cref="Devices"/>
     public Godot.Collections.Array<InputDeviceInfo> get_devices()
     {
         try { return new Godot.Collections.Array<InputDeviceInfo>(Devices); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_devices", e)) { return default; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_devices", e)) { return new(); }
     }
 
     /// <inheritdoc cref="GetJoypadDevice"/>
@@ -56,7 +56,7 @@ partial class EnhancedInput
     public Godot.Collections.Array<InputUser> get_reconnect_candidates(InputDeviceInfo device)
     {
         try { return new Godot.Collections.Array<InputUser>(GetReconnectCandidates(device)); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_reconnect_candidates", e)) { return default; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_reconnect_candidates", e)) { return new(); }
     }
 
     /// <inheritdoc cref="StuckInputReleased"/>
@@ -71,7 +71,7 @@ partial class EnhancedInput
     public Godot.Collections.Array<InputUser> get_users()
     {
         try { return new Godot.Collections.Array<InputUser>(Users); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_users", e)) { return default; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_users", e)) { return new(); }
     }
 
     /// <inheritdoc cref="IsJoypadReconnectCorrectable"/>

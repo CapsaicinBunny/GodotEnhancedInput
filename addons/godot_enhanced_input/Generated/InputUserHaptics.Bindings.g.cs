@@ -22,7 +22,7 @@ partial class InputUserHaptics
     public Godot.Collections.Array<HapticHandle> get_playing()
     {
         try { return new Godot.Collections.Array<HapticHandle>(Playing); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_playing", e)) { return default; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_playing", e)) { return new(); }
     }
 
     /// <inheritdoc cref="RefreshSeconds"/>

@@ -13,7 +13,7 @@ partial class InputRoute
     public Godot.Collections.Array<InputDeviceInfo> get_devices()
     {
         try { return new Godot.Collections.Array<InputDeviceInfo>(Devices); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_devices", e)) { return default; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_devices", e)) { return new(); }
     }
 
     /// <inheritdoc cref="PointerRegion"/>

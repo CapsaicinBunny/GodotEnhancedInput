@@ -28,6 +28,14 @@ internal static class ScriptArguments
         return false;
     }
 
+    /// <summary>A list of C# values as an Array of their dictionaries (snapshots, trigger progress), in order.</summary>
+    internal static Godot.Collections.Array ArrayOf<T>(System.Collections.Generic.IEnumerable<T> items, Func<T, Godot.Collections.Dictionary> convert)
+    {
+        var all = new Godot.Collections.Array();
+        foreach (var item in items) all.Add(convert(item));
+        return all;
+    }
+
     private static class Underlying<T> where T : struct, Enum
     {
         public static readonly TypeCode Code = Type.GetTypeCode(System.Enum.GetUnderlyingType(typeof(T)));

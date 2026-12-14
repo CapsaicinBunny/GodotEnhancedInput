@@ -57,6 +57,12 @@ internal sealed class ScriptBindAttribute : Attribute
     /// name.
     /// </summary>
     public string Via { get; set; }
+
+    /// <summary>
+    /// What the form answers when it refuses a call (a C# expression), where the neutral value (false, 0, null, an empty
+    /// list) would read as an answer: <c>try_set_route</c>'s empty list means "no conflict", so a refusal is null.
+    /// </summary>
+    public string Refused { get; set; }
 }
 
 /// <summary>

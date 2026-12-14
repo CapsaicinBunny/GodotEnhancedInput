@@ -392,6 +392,12 @@ internal static class ScriptValues
     }
 
     /// <summary>One trigger's progress, as GDScript reads it.</summary>
+    /// <summary>A user's id in its short form ("user 0.1@1"), as scripts compare it.</summary>
+    public static string IdText(InputUserId id) => id.ToString();
+
+    /// <summary>An optional int: the int, or null.</summary>
+    public static Variant OrNull(int? value) => value is { } v ? Variant.From(v) : default;
+
     public static Godot.Collections.Dictionary ProgressData(in TriggerProgress p) => new()
     {
         ["trigger"] = p.Trigger,

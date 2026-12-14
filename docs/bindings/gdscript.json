@@ -2454,7 +2454,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "AddToVirtualControl"
         },
         {
@@ -2470,7 +2470,7 @@
             }
           ],
           "returns": "InjectionHandle",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "BeginInjection"
         },
         {
@@ -2482,7 +2482,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "CancelVirtualControl"
         },
         {
@@ -2494,18 +2494,19 @@
             },
             {
               "name": "reason",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "InputEndReason"
             }
           ],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "CancelVirtualControl"
         },
         {
           "name": "capture_tick",
           "parameters": [],
           "returns": "InputFrameSnapshot",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "CaptureTick"
         },
         {
@@ -2519,7 +2520,7 @@
           "name": "clear_input",
           "parameters": [],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "ClearInput"
         },
         {
@@ -2527,11 +2528,12 @@
           "parameters": [
             {
               "name": "reason",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "InputEndReason"
             }
           ],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "ClearInput"
         },
         {
@@ -2627,11 +2629,12 @@
           "parameters": [
             {
               "name": "context",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "ForceRemoveContext"
         },
         {
@@ -2639,15 +2642,17 @@
           "parameters": [
             {
               "name": "from",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
             },
             {
               "name": "to",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
             }
           ],
           "returns": "ContextHandle",
-          "binding": "manual",
+          "binding": "generated",
           "member": "ForceSwitchContext"
         },
         {
@@ -2655,23 +2660,27 @@
           "parameters": [
             {
               "name": "from",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
             },
             {
               "name": "to",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
             },
             {
               "name": "priority",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "int?"
             },
             {
               "name": "options",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "ContextOptions?"
             }
           ],
           "returns": "ContextHandle",
-          "binding": "manual",
+          "binding": "generated",
           "member": "ForceSwitchContext"
         },
         {
@@ -2691,7 +2700,7 @@
           "name": "get_all_states",
           "parameters": [],
           "returns": "Array",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "GetAllStates"
         },
         {
@@ -2719,11 +2728,12 @@
           "parameters": [
             {
               "name": "context",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
             }
           ],
           "returns": "Variant",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "GetContextPriority"
         },
         {
@@ -2777,7 +2787,7 @@
           "name": "get_id",
           "parameters": [],
           "returns": "String",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Id"
         },
         {
@@ -2976,11 +2986,12 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "Array",
-          "binding": "manual",
+          "binding": "generated",
           "member": "GetTriggerProgress"
         },
         {
@@ -3086,7 +3097,7 @@
             }
           ],
           "returns": "VirtualControlHandle",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "HoldVirtualControl"
         },
         {
@@ -3102,7 +3113,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Inject"
         },
         {
@@ -3192,7 +3203,7 @@
             }
           ],
           "returns": "ActionSubscription",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "On"
         },
         {
@@ -3208,7 +3219,7 @@
             }
           ],
           "returns": "ActionSubscription",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "OnCanceled"
         },
         {
@@ -3224,7 +3235,7 @@
             }
           ],
           "returns": "ActionSubscription",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "OnCompleted"
         },
         {
@@ -3240,7 +3251,7 @@
             }
           ],
           "returns": "ActionSubscription",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "OnOngoing"
         },
         {
@@ -3256,7 +3267,7 @@
             }
           ],
           "returns": "ActionSubscription",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "OnStarted"
         },
         {
@@ -3272,7 +3283,7 @@
             }
           ],
           "returns": "ActionSubscription",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "OnTriggered"
         },
         {
@@ -3320,11 +3331,12 @@
           "parameters": [
             {
               "name": "context",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
             }
           ],
           "returns": "ContextHandle",
-          "binding": "manual",
+          "binding": "generated",
           "member": "PushContext"
         },
         {
@@ -3332,19 +3344,22 @@
           "parameters": [
             {
               "name": "context",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
             },
             {
               "name": "priority",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "int?"
             },
             {
               "name": "options",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "ContextOptions?"
             }
           ],
           "returns": "ContextHandle",
-          "binding": "manual",
+          "binding": "generated",
           "member": "PushContext"
         },
         {
@@ -3421,7 +3436,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "SetContextPriority"
         },
         {
@@ -3457,7 +3472,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "SetRoute"
         },
         {
@@ -3473,7 +3488,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "SetVirtualControl"
         },
         {
@@ -3493,11 +3508,12 @@
             },
             {
               "name": "to",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
             }
           ],
           "returns": "ContextHandle",
-          "binding": "manual",
+          "binding": "generated",
           "member": "SwitchContext"
         },
         {
@@ -3509,19 +3525,22 @@
             },
             {
               "name": "to",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
             },
             {
               "name": "priority",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "int?"
             },
             {
               "name": "options",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "ContextOptions?"
             }
           ],
           "returns": "ContextHandle",
-          "binding": "manual",
+          "binding": "generated",
           "member": "SwitchContext"
         },
         {
@@ -3550,7 +3569,7 @@
             }
           ],
           "returns": "Array[InputRouteConflict]",
-          "binding": "manual",
+          "binding": "generated",
           "member": "TrySetRoute"
         },
         {

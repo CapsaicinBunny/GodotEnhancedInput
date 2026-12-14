@@ -36,6 +36,7 @@ internal sealed class Analyzer
     {
         public bool Property { get; init; }
         public string? Via { get; init; }
+        public string? Refused { get; init; }
         public bool Reads { get; init; }
     }
 
@@ -47,6 +48,7 @@ internal sealed class Analyzer
     {
         public ReadEntry? Read { get; init; }
         public string? Via { get; init; }
+        public string? Refused { get; init; }
         /// <summary>For a method whose overloads are not classified one by one: how many it has (it cannot be generated).</summary>
         public int Overloads { get; init; }
     }
@@ -357,6 +359,7 @@ internal sealed class Analyzer
         {
             Property = a.NamedArguments.FirstOrDefault(n => n.Key == "Property").Value.Value is true,
             Via = Named("Via"),
+            Refused = Named("Refused"),
         };
 
         foreach (var form in c.Forms.Append(c.Setter).Where(f => f != null))
@@ -393,12 +396,12 @@ internal sealed class Analyzer
         string kind = first switch { IMethodSymbol => "method", IPropertySymbol => "property", IEventSymbol => "event", _ => "field" };
         var specs = new List<FormSpec>();
         _classified.TryGetValue((type, first.Name), out var c);
-        if (c != null && c.Class != MemberClass.Generated)
-        {
-            foreach (var o in group.Where(o => _overloads.ContainsKey(o)))
-                Error("SB046", $"{type.Name}.{first.Name} is classified as a whole and on an overload.", _overloads[o].Location);
+        bool ownOverloads = group.Length > 1 && group.Any(o => _overloads.ContainsKey(o));
+        if (c != null && c.Class == MemberClass.Manual && ownOverloads)
+            Error("SB046", $"{type.Name}.{first.Name} is [ScriptManual] as a whole and classified on an overload.", c.Location);
+        // [ScriptIgnore] on the name of an overloaded member with overloads of its own: the reason of the others.
+        if (c != null && c.Class != MemberClass.Generated && !(c.Class == MemberClass.CSharpOnly && ownOverloads))
             return (new MemberEntry(type.Name, first.Name, kind, c.Class, c.Forms, c.Reason, c.On?.Name, true), group, specs);
-        }
 
         // Generated, by the rules or [ScriptBind].
         switch (first)
@@ -415,7 +418,7 @@ internal sealed class Analyzer
             case IMethodSymbol:
             {
                 // Overloads: scripts have none, so each overload names its own forms ([ScriptBind] or [ScriptIgnore] on it).
-                if (c != null) Error("SB046", $"{type.Name}.{first.Name} has {group.Length} overloads: classify each one on itself, not the name.", c.Location);
+                if (c != null && c.Class != MemberClass.CSharpOnly) Error("SB046", $"{type.Name}.{first.Name} has {group.Length} overloads: classify each one on itself, not the name.", c.Location);
                 if (!group.Any(o => _overloads.ContainsKey(o)))
                 {
                     // None classified: one form by the rules, which cannot be generated (its hand-written form stays custom).
@@ -425,12 +428,13 @@ internal sealed class Analyzer
                 var reasons = new List<string>();
                 foreach (var o in group.Cast<IMethodSymbol>())
                 {
-                    if (!_overloads.TryGetValue(o, out var oc))
+                    if (!_overloads.TryGetValue(o, out var oc) && c?.Class != MemberClass.CSharpOnly)
                     {
                         Error("SB021", $"{type.Name}.{o.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat)} is one of {group.Length} overloads, " +
                                        "and scripts have no overloads: give it its own [ScriptBind(names)] or [ScriptIgnore(reason)].", Where(o));
                         continue;
                     }
+                    oc ??= c!;
                     if (oc.Class == MemberClass.CSharpOnly) { reasons.Add(oc.Reason ?? ""); continue; }
                     specs.AddRange(MethodForms(o, oc, null));
                 }
@@ -468,11 +472,11 @@ internal sealed class Analyzer
         {
             if (!m.Parameters.Any(p => p.HasExplicitDefaultValue))
                 Error("SB047", $"[ScriptBind] gives {m.ContainingType.Name}.{m.Name} a short and a full form, but it has no optional parameter.", c?.Location);
-            list.Add(new FormSpec(names[0], m, FormKind.Short) { Via = c?.Via });
-            list.Add(new FormSpec(names[1], m, FormKind.Full) { Via = c?.Via });
+            list.Add(new FormSpec(names[0], m, FormKind.Short) { Via = c?.Via, Refused = c?.Refused });
+            list.Add(new FormSpec(names[1], m, FormKind.Full) { Via = c?.Via, Refused = c?.Refused });
             return list;
         }
-        list.Add(new FormSpec(names[0], m, FormKind.Full) { Via = c?.Via });
+        list.Add(new FormSpec(names[0], m, FormKind.Full) { Via = c?.Via, Refused = c?.Refused });
         return list;
     }
 
@@ -538,6 +542,7 @@ internal sealed class Analyzer
     {
         var generated = GenerateCall(type, entry, spec, report, guard);
         if (generated != null && spec.Kind == FormKind.Property) generated = generated with { IsProperty = true };
+        if (generated != null && spec.Refused != null) generated = generated with { Refused = spec.Refused };
         if (generated == null || guard == Guard.None) return generated;
         // A void change answers whether it ran: false when an argument or the member refused it. So does one that returns
         // its own object for chaining (a tester's Tick(): scripts do not chain).
@@ -602,7 +607,20 @@ internal sealed class Analyzer
                     if (p.IsParams) { Fail($"{entry.Type}.{m.Name} takes params ({p.Name})."); return null; }
                     // A full form takes every argument (script methods keep every argument explicit).
                     var name = Naming.Parameter(p.Name);
-                    if (_parameterAdapters.TryGetValue(p.Type, out var resolverName))
+                    if (_parameterAdapters.TryGetValue(p.Type, out var resolverName) && Converter(type, resolverName, p.Type) is { } converter)
+                    {
+                        // A converter (Variant) -> T that throws a caller error for a value it refuses: inside the guard,
+                        // which reports it and answers the neutral value (D7). Only a guarded type can take one.
+                        if (guard == Guard.None)
+                        {
+                            Fail($"{entry.Type}.{m.Name}: {p.Name} is converted by {resolverName}, which throws for a refused value, and {type.Name} has no script-call guard (IScriptCalls).");
+                            return null;
+                        }
+                        parameters.Add(new BindingParameter(name, BindingType.Variant, "Variant") { Accepts = TypeMapper.CSharpName(p.Type) });
+                        arguments.Add($"{converter}({Escape(name)})");
+                        continue;
+                    }
+                    if (_parameterAdapters.TryGetValue(p.Type, out resolverName))
                     {
                         if (Resolver(type, resolverName, p.Type) is not { } resolver)
                         {
@@ -666,6 +684,11 @@ internal sealed class Analyzer
             if (_returnAdapters.TryGetValue(returnType, out var adapter) && TypeMapper.Map(adapter.Returns, out _) is { } adapted)
                 return new ScriptMethod(type.Name, form, parameters, adapted, FormOrigin.Generated, member, null)
                 { Body = $"{adapter.Call}({expression})", CSharpReturn = TypeMapper.CSharpName(adapter.Returns) };
+            // A list of values with a converter (snapshots): an Array of the converted values.
+            if (TypeMapper.ElementOfList(returnType) is { } element && _returnAdapters.TryGetValue(element, out var each)
+                && TypeMapper.Map(each.Returns, out _) is { Kind: VariantKind.Dictionary })
+                return new ScriptMethod(type.Name, form, parameters, new BindingType(VariantKind.Array, "Array"), FormOrigin.Generated, member, null)
+                { Body = $"global::GodotEnhancedInput.ScriptArguments.ArrayOf({expression}, x => {each.Call}(x))", CSharpReturn = "Godot.Collections.Array" };
             // A change whose result cannot reach a script (a C#-only object) answers whether it ran.
             if (guard == Guard.Change)
                 return new ScriptMethod(type.Name, form, parameters, BindingType.Void, FormOrigin.Generated, member, null) { Body = expression, CSharpReturn = "void" };
@@ -678,24 +701,32 @@ internal sealed class Analyzer
         // script method's name, are the script parameters; it answers what the form returns.
         ScriptMethod? Adapted()
         {
+            // Type.Method: static, taking the object first. Method: an instance method of the type (private: it is the
+            // type's own conversion), taking the script arguments and the method name.
             int split = spec.Via!.LastIndexOf('.');
-            var adapter = split <= 0 ? null : AllTypes().Where(t => t.Name == spec.Via[..split])
-                .SelectMany(t => t.GetMembers(spec.Via[(split + 1)..]).OfType<IMethodSymbol>())
-                .FirstOrDefault(a => a.IsStatic && a.Parameters.Length >= 2 && a.Parameters[^1].Type.SpecialType == SpecialType.System_String
-                                     && _source.Compilation.ClassifyConversion(type, a.Parameters[0].Type).IsImplicit);
+            var adapter = split <= 0
+                ? type.GetMembers(spec.Via).OfType<IMethodSymbol>()
+                    .FirstOrDefault(a => !a.IsStatic && a.Parameters.Length >= 1 && a.Parameters[^1].Type.SpecialType == SpecialType.System_String)
+                : AllTypes().Where(t => t.Name == spec.Via[..split])
+                    .SelectMany(t => t.GetMembers(spec.Via[(split + 1)..]).OfType<IMethodSymbol>())
+                    .FirstOrDefault(a => a.IsStatic && a.Parameters.Length >= 2 && a.Parameters[^1].Type.SpecialType == SpecialType.System_String
+                                         && _source.Compilation.ClassifyConversion(type, a.Parameters[0].Type).IsImplicit);
             if (adapter == null)
             {
-                Fail($"{entry.Type}.{entry.Member}: Via names {spec.Via}, which is not a static Type.Method taking the {type.Name}, the script arguments and the method name.");
+                Fail($"{entry.Type}.{entry.Member}: Via names {spec.Via}, which is not a static Type.Method taking the {type.Name}, the script arguments " +
+                     $"and the method name, or an instance method of {type.Name} taking the script arguments and the method name.");
                 return null;
             }
+            bool instance = !adapter.IsStatic;
             var parameters = new List<BindingParameter>();
-            foreach (var p in adapter.Parameters.Skip(1).SkipLast(1))
+            foreach (var p in adapter.Parameters.Skip(instance ? 0 : 1).SkipLast(1))
             {
                 var t = TypeMapper.Map(p.Type, out var why);
                 if (t == null || p.RefKind != RefKind.None) { Fail($"{entry.Type}.{entry.Member}: the adapter {spec.Via} takes {p.Name}, which scripts cannot pass: {why}."); return null; }
                 parameters.Add(new BindingParameter(Naming.Parameter(p.Name), t, TypeMapper.CSharpName(p.Type)));
             }
-            var call = $"global::GodotEnhancedInput.{spec.Via}(this, {string.Concat(parameters.Select(p => Escape(p.Name) + ", "))}\"{form}\")";
+            string arguments = string.Concat(parameters.Select(p => Escape(p.Name) + ", ")) + $"\"{form}\"";
+            var call = instance ? $"{spec.Via}({arguments})" : $"global::GodotEnhancedInput.{spec.Via}(this, {arguments})";
             return Returning(adapter.ReturnType, call, parameters, entry.Member);
         }
 
@@ -733,7 +764,7 @@ internal sealed class Analyzer
     {
         foreach (var a in AssemblyAttributes(_parameter))
         {
-            if (a.ConstructorArguments is [{ Value: ITypeSymbol type }, { Value: string resolver }] && SyntaxFacts.IsValidIdentifier(resolver))
+            if (a.ConstructorArguments is [{ Value: ITypeSymbol type }, { Value: string resolver }] && resolver.Split('.').All(SyntaxFacts.IsValidIdentifier))
             {
                 if (!_parameterAdapters.TryAdd(type, resolver)) Error("SB042", $"{type.Name} has two [ScriptParameter] adapters.", Where(a));
             }
@@ -753,6 +784,23 @@ internal sealed class Analyzer
             if (method == null) Error("SB043", $"[ScriptReturn] for {type.Name}: no static {converter}({type.Name}).", Where(a));
             else if (!_returnAdapters.TryAdd(type, (converter, method.ReturnType))) Error("SB043", $"{type.Name} has two [ScriptReturn] converters.", Where(a));
         }
+    }
+
+    // A converter of a script Variant to the parameter type, (Variant) -> T: static (Type.Method), or an instance method of
+    // the type or of an interface it implements. Null when there is none of that shape.
+    private string? Converter(INamedTypeSymbol type, string name, ITypeSymbol returns)
+    {
+        bool Fits(IMethodSymbol m) => m.Parameters.Length == 1 && m.Parameters[0].Type.ToDisplayString() == "Godot.Variant"
+                                      && SymbolEqualityComparer.Default.Equals(m.ReturnType, returns);
+        int split = name.LastIndexOf('.');
+        if (split > 0)
+            return AllTypes().Where(t => t.Name == name[..split]).SelectMany(t => t.GetMembers(name[(split + 1)..]).OfType<IMethodSymbol>())
+                .Any(m => m.IsStatic && Fits(m)) ? "global::GodotEnhancedInput." + name : null;
+        for (var t = type; t != null; t = t.BaseType)
+            if (t.GetMembers(name).OfType<IMethodSymbol>().Any(m => !m.IsStatic && Fits(m))) return name;
+        foreach (var i in type.AllInterfaces)
+            if (i.GetMembers(name).OfType<IMethodSymbol>().Any(m => !m.IsStatic && Fits(m))) return $"(({i.Name})this).{name}";
+        return null;
     }
 
     // How generated code inside the type calls a resolver: by name, or through the interface that declares it

@@ -122,6 +122,7 @@ public sealed partial class InputUser
     /// then the action's own. Empty for a closed user or an action with no such trigger. Allocates a list: a UI that
     /// reads it every frame passes its own to <see cref="GetTriggerProgress(EnhancedInputAction, List{TriggerProgress})"/>.
     /// </summary>
+    [ScriptBind("get_trigger_progress")]
     public IReadOnlyList<TriggerProgress> GetTriggerProgress(EnhancedInputAction action)
     {
         var list = new List<TriggerProgress>();
@@ -130,6 +131,7 @@ public sealed partial class InputUser
     }
 
     /// <summary>Adds the progress of the action's triggers to <paramref name="into"/> (see <see cref="GetTriggerProgress(EnhancedInputAction)"/>) and returns how many it added.</summary>
+    [ScriptIgnore("fills a C# list; scripts get an Array from get_trigger_progress")]
     public int GetTriggerProgress(EnhancedInputAction action, List<TriggerProgress> into)
     {
         ArgumentNullException.ThrowIfNull(into);
@@ -210,6 +212,7 @@ public sealed partial class InputUser
     /// Calls <paramref name="callback"/> once for each of the given events the action raises, after each evaluation step,
     /// until the subscription is released, its scope ends or the user closes.
     /// </summary>
+    [ScriptBind("on", Via = "ScriptOn")]
     public ActionSubscription On(EnhancedInputAction action, ActionEvents events, Action<ActionEventArgs> callback)
     {
         ArgumentNullException.ThrowIfNull(action);
@@ -230,18 +233,23 @@ public sealed partial class InputUser
     public ActionSubscription OnCanceled(EnhancedInputAction action, Action callback) => On(action, ActionEvents.Canceled, Bare(callback));
 
     /// <summary>Subscribes to the Triggered event with its arguments.</summary>
+    [ScriptBind("on_triggered", Via = "ScriptOnTriggered")]
     public ActionSubscription OnTriggered(EnhancedInputAction action, Action<ActionEventArgs> callback) => On(action, ActionEvents.Triggered, callback);
 
     /// <summary>Subscribes to the Started event with its arguments.</summary>
+    [ScriptBind("on_started", Via = "ScriptOnStarted")]
     public ActionSubscription OnStarted(EnhancedInputAction action, Action<ActionEventArgs> callback) => On(action, ActionEvents.Started, callback);
 
     /// <summary>Subscribes to the Ongoing event with its arguments.</summary>
+    [ScriptBind("on_ongoing", Via = "ScriptOnOngoing")]
     public ActionSubscription OnOngoing(EnhancedInputAction action, Action<ActionEventArgs> callback) => On(action, ActionEvents.Ongoing, callback);
 
     /// <summary>Subscribes to the Completed event with its arguments.</summary>
+    [ScriptBind("on_completed", Via = "ScriptOnCompleted")]
     public ActionSubscription OnCompleted(EnhancedInputAction action, Action<ActionEventArgs> callback) => On(action, ActionEvents.Completed, callback);
 
     /// <summary>Subscribes to the Canceled event with its arguments.</summary>
+    [ScriptBind("on_canceled", Via = "ScriptOnCanceled")]
     public ActionSubscription OnCanceled(EnhancedInputAction action, Action<ActionEventArgs> callback) => On(action, ActionEvents.Canceled, callback);
 
     /// <summary>Calls the callback for each ongoing event.</summary>
@@ -289,6 +297,7 @@ public sealed partial class InputUser
     /// action's own still apply). Injected from a callback, it applies from the next tick. Values given from code must be
     /// finite numbers: a NaN or an infinity is refused with an error, and nothing is injected.
     /// </summary>
+    [ScriptBind("inject", Via = "ScriptInject")]
     public void Inject(EnhancedInputAction action, ActionValue value) => Injecting(action).InjectInput(action, value);
 
     /// <inheritdoc cref="Inject(EnhancedInputAction, ActionValue)"/>
@@ -346,6 +355,7 @@ public sealed partial class InputUser
     /// alone. While a replay plays, the handle comes back inactive (live input is ignored).
     /// </summary>
     /// <remarks>A value with a number that is NaN or an infinity is refused with an error: the handle comes back inactive.</remarks>
+    [ScriptBind("begin_injection", Via = "ScriptBeginInjection")]
     public InjectionHandle BeginInjection(EnhancedInputAction action, ActionValue value) => Injecting(action).BeginInjection(action, value);
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, ActionValue)"/>
@@ -379,6 +389,7 @@ public sealed partial class InputUser
 
     /// <summary>Sets a named virtual control (an on-screen stick, a test), held until changed or canceled.</summary>
     /// <remarks>A number that is NaN or an infinity is refused with an error: the control is left as it was.</remarks>
+    [ScriptBind("set_virtual_control", Via = "ScriptSetVirtualControl")]
     public void SetVirtualControl(string name, Vector4 value) => Changing().SetVirtualControl(name, value);
 
     /// <inheritdoc cref="SetVirtualControl(string, Vector4)"/>
@@ -395,6 +406,7 @@ public sealed partial class InputUser
 
     /// <summary>Adds to a virtual control for the current tick only, alongside its held value (a drag's delta).</summary>
     /// <remarks>A number that is NaN or an infinity is refused with an error: the control is left as it was.</remarks>
+    [ScriptBind("add_to_virtual_control", Via = "ScriptAddToVirtualControl")]
     public void AddToVirtualControl(string name, Vector4 delta) => Changing().AddToVirtualControl(name, delta);
 
     /// <inheritdoc cref="AddToVirtualControl(string, Vector4)"/>
@@ -407,6 +419,8 @@ public sealed partial class InputUser
     /// Cuts a virtual control off: what it held ends canceled with <paramref name="reason"/>, never released. Every handle
     /// holding it (<see cref="HoldVirtualControl(string, Vector4)"/>) ends too; to let one go, cancel its handle.
     /// </summary>
+    [UserChange]
+    [ScriptBind("cancel_virtual_control", "cancel_virtual_control_with_reason")]
     public void CancelVirtualControl(string name, InputEndReason reason = InputEndReason.Cleared) => Changing().CancelVirtualControl(name, reason);
 
     /// <summary>
@@ -416,6 +430,7 @@ public sealed partial class InputUser
     /// back inactive (live input is ignored).
     /// </summary>
     /// <remarks>A value with a number that is NaN or an infinity is refused with an error: the handle comes back inactive.</remarks>
+    [ScriptBind("hold_virtual_control", Via = "ScriptHoldVirtualControl")]
     public VirtualControlHandle HoldVirtualControl(string name, Vector4 value) => Changing().HoldVirtualControl(name, value);
 
     /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
@@ -431,6 +446,8 @@ public sealed partial class InputUser
     public VirtualControlHandle HoldVirtualControl(string name, Quaternion value) => HoldVirtualControl(name, Lanes.Of(value));
 
     /// <summary>Cuts off everything the user holds (raw input, injections, virtual controls): actions end canceled with <paramref name="reason"/>.</summary>
+    [UserChange]
+    [ScriptBind("clear_input", "clear_input_with_reason")]
     public void ClearInput(InputEndReason reason = InputEndReason.Cleared) => Changing().ClearRawInput(reason);
 
     /// <summary>

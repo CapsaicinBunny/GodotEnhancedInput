@@ -72,7 +72,9 @@ internal static class CSharpBindingEmitter
             text.Append(" => ").Append(m.Body).Append(";\n");
             return;
         }
-        string refused = returnsVoid ? "return;" : $"return {m.Refused ?? "default"};";
+        // A refused call answers the neutral value: nothing for a list (an empty one), else the type's default.
+        string neutral = m.Refused ?? (m.Returns.Kind is VariantKind.Array ? "new()" : m.CSharpReturn == "string[]" ? "System.Array.Empty<string>()" : "default");
+        string refused = returnsVoid ? "return;" : $"return {neutral};";
         text.Append('\n').Append(indent).Append("    {\n");
         foreach (var check in m.Pre) text.Append(indent).Append("        ").Append(check.Replace("{refused}", refused, StringComparison.Ordinal)).Append('\n');
         string call = m.VoidAsBool ? $"{m.Body}; return true;" : returnsVoid ? $"{m.Body};" : $"return {m.Body};";

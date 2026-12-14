@@ -22,8 +22,6 @@ using GodotEnhancedInput;
 [assembly: ScriptManual(typeof(InputUserLayouts), nameof(InputUserLayouts.TrySet), "set_layout")]       // set_layout answers false where TrySet does
 [assembly: ScriptManual(typeof(InputUserOwnership), nameof(InputUserOwnership.Get), "get_owner")]       // a script method named get hides Object.get
 [assembly: ScriptManual(typeof(InputUserPrompts), nameof(InputUserPrompts.BBCode), "bbcode", "bbcode_for")]
-[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.TrySetRoute), "try_set_route")]
-[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.Id), "get_id")]                             // the id's string form
 [assembly: ScriptManual(typeof(InputTester), nameof(InputTester.Press), "press_key", "press_mouse", "press_button")]
 [assembly: ScriptManual(typeof(InputTester), nameof(InputTester.Release), "release_key", "release_mouse", "release_button")]
 [assembly: ScriptManual(typeof(InputTester), nameof(InputTester.Tap), "tap_key")]
@@ -36,7 +34,6 @@ using GodotEnhancedInput;
 [assembly: ScriptManual(typeof(InputRoute), nameof(InputRoute.Manual), "manual_route", On = typeof(EnhancedInput))]
 [assembly: ScriptManual(typeof(InputRoute), nameof(InputRoute.PollsInputMap), "polls_input_map")]
 [assembly: ScriptManual(typeof(TouchControl), nameof(TouchControl.Editing), "is_editing", "set_editing")]
-[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.GetTriggerProgress), "get_trigger_progress")]   // the List overload fills a C# list
 [assembly: ScriptManual(typeof(InputRoute), nameof(InputRoute.Filter), "get_filter", "with_filter")]   // the filter by name
 [assembly: ScriptManual(typeof(InputRouteConflict), nameof(InputRouteConflict.Filter), "get_filter")]
 [assembly: ScriptManual(typeof(InputTester), nameof(InputTester.Captures), "get_captures")]
@@ -84,11 +81,6 @@ using GodotEnhancedInput;
 
 // Optional C# arguments: scripts have no default values, so the full form is a second method.
 [assembly: ScriptManual(typeof(InputUser), nameof(InputUser.Feed), "feed", "feed_at_stage")]
-[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.PushContext), "push_context", "push_context_at")]
-[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.SwitchContext), "switch_context", "switch_context_at")]
-[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.ForceSwitchContext), "force_switch_context", "force_switch_context_at")]
-[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.CancelVirtualControl), "cancel_virtual_control", "cancel_virtual_control_with_reason")]
-[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.ClearInput), "clear_input", "clear_input_with_reason")]
 [assembly: ScriptManual(typeof(InputScope), nameof(InputScope.PushContext), "push_context", "push_context_at")]
 [assembly: ScriptManual(typeof(InjectionHandle), nameof(InjectionHandle.Cancel), "cancel", "cancel_with_reason")]
 [assembly: ScriptManual(typeof(VirtualControlHandle), nameof(VirtualControlHandle.Cancel), "cancel", "cancel_with_reason")]
@@ -173,9 +165,33 @@ using GodotEnhancedInput;
 [assembly: ScriptEnum(typeof(InputUserNodeRoute), "UserNodeRoute")]
 [assembly: ScriptEnum(typeof(ValueAccumulation), "ValueAccumulation")]
 
+// InputUser's typed overloads: scripts pass one Variant (by the action's kind, or a control's numbers), through the
+// overload that takes any value (ActionValue, Vector4) and its internal adapter (Via).
+[assembly: ScriptIgnore(typeof(InputUser), nameof(InputUser.Inject), "a typed overload: scripts pass any value to inject")]
+[assembly: ScriptIgnore(typeof(InputUser), nameof(InputUser.BeginInjection), "a typed overload: scripts pass any value to begin_injection")]
+[assembly: ScriptIgnore(typeof(InputUser), nameof(InputUser.SetVirtualControl), "a typed overload: scripts pass any value to set_virtual_control")]
+[assembly: ScriptIgnore(typeof(InputUser), nameof(InputUser.AddToVirtualControl), "a typed overload: scripts pass any value to add_to_virtual_control")]
+[assembly: ScriptIgnore(typeof(InputUser), nameof(InputUser.HoldVirtualControl), "a typed overload: scripts pass any value to hold_virtual_control")]
+[assembly: ScriptIgnore(typeof(InputUser), nameof(InputUser.OnTriggered), "a callback without arguments: scripts' callables take none")]
+[assembly: ScriptIgnore(typeof(InputUser), nameof(InputUser.OnStarted), "a callback without arguments: scripts' callables take none")]
+[assembly: ScriptIgnore(typeof(InputUser), nameof(InputUser.OnOngoing), "a callback without arguments: scripts' callables take none")]
+[assembly: ScriptIgnore(typeof(InputUser), nameof(InputUser.OnCompleted), "a callback without arguments: scripts' callables take none")]
+[assembly: ScriptIgnore(typeof(InputUser), nameof(InputUser.OnCanceled), "a callback without arguments: scripts' callables take none")]
+
 // Adapters: an action parameter is a Variant in scripts (the resource, its id or its name), resolved by the reader's
 // ScriptAction, which reports an unknown one; a snapshot reaches scripts as its dictionary.
 [assembly: ScriptParameter(typeof(EnhancedInputAction), "ScriptAction")]
 [assembly: ScriptReturn(typeof(ActionSnapshot), "ScriptValues.SnapshotData")]
 [assembly: ScriptReturn(typeof(ActionValue), "ScriptValues.ValueData")]
 [assembly: ScriptReturn(typeof(InputSample), "ScriptValues.SampleData")]
+[assembly: ScriptReturn(typeof(TriggerProgress), "ScriptValues.ProgressData")]
+[assembly: ScriptReturn(typeof(InputUserId), "ScriptValues.IdText")]
+[assembly: ScriptReturn(typeof(int?), "ScriptValues.OrNull")]
+
+// Converters (D5, shared): a context is the resource, its id or its name; a priority is a whole number or null (its
+// default); options are null or a Dictionary of known keys; an end reason is its int or its name. Each throws an
+// ArgumentException for a value it refuses, which the binding reports (D7).
+[assembly: ScriptParameter(typeof(EnhancedInputMappingContext), "ScriptContext")]
+[assembly: ScriptParameter(typeof(int?), "ScriptReads.Priority")]
+[assembly: ScriptParameter(typeof(ContextOptions?), "ScriptReads.Options")]
+[assembly: ScriptParameter(typeof(InputEndReason), "ScriptReads.EndReasonOf")]

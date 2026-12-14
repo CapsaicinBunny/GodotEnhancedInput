@@ -122,6 +122,13 @@ internal static class TypeMapper
         return null;
     }
 
+    /// <summary>The element type of a C# list type (IReadOnlyList&lt;T&gt;, List&lt;T&gt;…), or null.</summary>
+    public static ITypeSymbol? ElementOfList(ITypeSymbol type)
+        => type is INamedTypeSymbol { IsGenericType: true, TypeArguments.Length: 1 } named
+           && named.OriginalDefinition.ToDisplayString() is "System.Collections.Generic.IReadOnlyList<T>" or "System.Collections.Generic.IReadOnlyCollection<T>"
+               or "System.Collections.Generic.IEnumerable<T>" or "System.Collections.Generic.List<T>" or "System.Collections.Generic.IList<T>"
+            ? named.TypeArguments[0] : null;
+
     /// <summary>The type as generated code names it (keywords for the built-ins, the short name inside the plugin).</summary>
     public static string CSharpName(ITypeSymbol type)
         => type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat

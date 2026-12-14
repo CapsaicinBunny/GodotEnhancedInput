@@ -46,7 +46,7 @@ partial class InputUserProfiles
     public string[] get_last_load_warnings()
     {
         try { return [.. LastLoadWarnings]; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_last_load_warnings", e)) { return default; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_last_load_warnings", e)) { return System.Array.Empty<string>(); }
     }
 
     /// <inheritdoc cref="GetPresets"/>
@@ -54,7 +54,7 @@ partial class InputUserProfiles
     public string[] get_presets()
     {
         try { return [.. GetPresets()]; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_presets", e)) { return default; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_presets", e)) { return System.Array.Empty<string>(); }
     }
 
     /// <inheritdoc cref="User"/>
@@ -78,6 +78,6 @@ partial class InputUserProfiles
     public string[] list()
     {
         try { return [.. List()]; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("list", e)) { return default; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("list", e)) { return System.Array.Empty<string>(); }
     }
 }

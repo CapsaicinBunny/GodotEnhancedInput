@@ -126,6 +126,7 @@ public sealed partial class InputUser
     /// released. Changes made from a callback apply for the rest of the tick.
     /// </summary>
     /// <exception cref="ArgumentNullException">No context.</exception>
+    [ScriptBind("push_context", "push_context_at")]
     public ContextHandle PushContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -138,6 +139,7 @@ public sealed partial class InputUser
 
     /// <summary>Holds a context found by id or name (see <see cref="FindContext"/>).</summary>
     /// <exception cref="ArgumentException">No such context, or a name that matches several.</exception>
+    [ScriptIgnore("scripts pass the context, its id or its name to push_context")]
     public ContextHandle PushContext(string idOrName, int? priority = null, ContextOptions? options = null)
     {
         ThrowIfNotOpen();
@@ -151,6 +153,7 @@ public sealed partial class InputUser
     /// </summary>
     /// <exception cref="ArgumentNullException">No handle or no context.</exception>
     /// <exception cref="ArgumentException">A handle of another user, or of a closed user.</exception>
+    [ScriptBind("switch_context", "switch_context_at")]
     public ContextHandle SwitchContext(ContextHandle from, EnhancedInputMappingContext to, int? priority = null, ContextOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(from);
@@ -177,6 +180,7 @@ public sealed partial class InputUser
     /// </para>
     /// </summary>
     /// <exception cref="ArgumentNullException">No context.</exception>
+    [ScriptBind("force_switch_context", "force_switch_context_at")]
     public ContextHandle ForceSwitchContext(EnhancedInputMappingContext from, EnhancedInputMappingContext to, int? priority = null, ContextOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(from);
@@ -223,6 +227,7 @@ public sealed partial class InputUser
     /// its push got and keeps reporting it: settling the priority this way does not change it.
     /// </summary>
     /// <exception cref="ArgumentNullException">No context.</exception>
+    [ScriptBind("set_context_priority", Via = "ScriptSetContextPriority")]
     public bool SetContextPriority(EnhancedInputMappingContext context, int priority)
     {
         ArgumentNullException.ThrowIfNull(context);

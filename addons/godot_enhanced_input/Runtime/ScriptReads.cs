@@ -127,6 +127,49 @@ internal static class ScriptReads
         return null;
     }
 
+    /// <summary>An end reason from GDScript, as <see cref="EndReason"/> reads it: an ArgumentException (reported by the binding) for anything else.</summary>
+    public static InputEndReason EndReasonOf(Variant value)
+    {
+        if (value.VariantType == Variant.Type.Int && value.AsInt64() is >= int.MinValue and <= int.MaxValue
+            && (InputEndReason)value.AsInt32() is var numbered && Enum.IsDefined(numbered)) return numbered;
+        if (value.VariantType is Variant.Type.String or Variant.Type.StringName)
+            foreach (var defined in Enum.GetValues<InputEndReason>())
+                if (string.Equals(defined.ToString(), value.AsString(), StringComparison.OrdinalIgnoreCase)) return defined;
+        throw new ArgumentException($"no end reason \"{value}\".");
+    }
+
+    /// <summary>A priority from GDScript: null (the context's default) or a whole number; anything else is an ArgumentException.</summary>
+    public static int? Priority(Variant priority) => priority.VariantType switch
+    {
+        Variant.Type.Nil => null,
+        Variant.Type.Int when priority.AsInt64() is >= int.MinValue and <= int.MaxValue => priority.AsInt32(),
+        Variant.Type.Float when priority.AsDouble() is var d && d == Math.Floor(d) && d >= int.MinValue && d <= int.MaxValue => (int)d,
+        _ => throw new ArgumentException($"a priority is a whole number or null; got {priority.VariantType} {priority}."),
+    };
+
+    private const string IgnoreHeldKey = "ignore_held_sources_until_released";
+
+    /// <summary>
+    /// Context options from GDScript: null (none asked for), or a Dictionary of known keys with bool values (exactly those
+    /// options, a key left out at its default: {} asks for the defaults); anything else is an ArgumentException.
+    /// </summary>
+    public static ContextOptions? Options(Variant options)
+    {
+        if (options.VariantType == Variant.Type.Nil) return null;
+        if (options.VariantType != Variant.Type.Dictionary)
+            throw new ArgumentException($"options are null or a Dictionary; got {options.VariantType}.");
+        var result = new ContextOptions();
+        foreach (var (key, value) in options.AsGodotDictionary())
+        {
+            if (key.AsString() != IgnoreHeldKey)
+                throw new ArgumentException($"unknown context option \"{key}\" (known: {IgnoreHeldKey}).");
+            if (value.VariantType != Variant.Type.Bool)
+                throw new ArgumentException($"the option {IgnoreHeldKey} is a bool; got {value.VariantType}.");
+            result.IgnoreHeldSourcesUntilReleased = value.AsBool();
+        }
+        return result;
+    }
+
     /// <summary>
     /// Event flags from GDScript: an int of <see cref="ActionEvents"/>, or a name ("triggered") or an array of names. Null
     /// for an int with a bit that is no event (a 64-bit int is never cut to its low bits).
