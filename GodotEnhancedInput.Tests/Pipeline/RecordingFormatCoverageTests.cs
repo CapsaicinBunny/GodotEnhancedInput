@@ -328,6 +328,27 @@ public class RecordingFormatCoverageTests
         ((InputEventMouseMotion)loaded.Ticks[0].Inputs[1].Event).Position.Should().Be(Vector2.Zero, "a position needs two");
     }
 
+    [Theory]
+    [InlineData("{\"format\":3,\"format\":3,\"ticks\":[]}")]
+    [InlineData("{\"format\":3,\"ticks\":[{\"dt\":0.1,\"dt\":0.2}]}")]
+    [InlineData("{\"format\":3,\"ticks\":[],\"pads\":{\"0\":\"Xbox\",\"0\":\"Xbox\"}}")]
+    public void ARepeatedKey_OutsideAnEntry_IsReported_NotThrown(string text)
+    {
+        var act = () => InputRecording.FromJson(text);
+        act.Should().NotThrow("a hand-edited file with a repeated key is a damaged file, not a crash");
+    }
+
+    [Fact]
+    public void AnEntryWithARepeatedKeyOrANullComponent_IsSkipped_AndTheRestLoads()
+    {
+        var loaded = InputRecording.FromJson(Json(string.Join(",",
+            "{\"t\":\"virtual\",\"name\":\"a\",\"name\":\"b\"}",
+            "{\"t\":\"virtual\",\"name\":\"a\",\"v\":[null,0,0]}",
+            "{\"t\":\"virtual\",\"name\":\"kept\",\"v\":[1,2,3]}")));
+        loaded.Should().NotBeNull();
+        loaded.Ticks[0].Inputs.Should().ContainSingle().Which.Name.Should().Be("kept");
+    }
+
     [Fact]
     public void TicksThatAreNotObjects_AreLeftOut()
     {

@@ -295,7 +295,8 @@ public sealed class InputRecording
             if (skipped > 1) GD.PushWarning($"[GodotEnhancedInput] {skipped} malformed recording entries were skipped.");
             return recording;
         }
-        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException)
+        // ArgumentException: an object that repeats a key throws it when first read, not when the text is parsed.
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or ArgumentException)
         {
             GD.PushWarning($"[GodotEnhancedInput] The recording could not be read: {e.Message}");
             return null;
