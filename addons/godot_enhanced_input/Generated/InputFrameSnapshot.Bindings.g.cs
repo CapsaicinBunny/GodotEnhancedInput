@@ -12,8 +12,17 @@ partial class InputFrameSnapshot
     /// <inheritdoc cref="Delta"/>
     public double get_delta() => Delta;
 
+    /// <inheritdoc cref="Epoch"/>
+    public long get_epoch() => unchecked((long)Epoch);
+
     /// <inheritdoc cref="InputTime"/>
     public double get_input_time() => InputTime;
+
+    /// <inheritdoc cref="Loop"/>
+    public InputLoop get_loop() => Loop;
+
+    /// <inheritdoc cref="Tick"/>
+    public long get_tick() => unchecked((long)Tick);
 
     /// <inheritdoc cref="User"/>
     public InputUser get_user() => User;

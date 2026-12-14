@@ -328,14 +328,6 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     [UserChange]
     public Godot.Collections.Dictionary clear(string id) => _a.Answer("clear", () => ResultData(Clear(id)), null);
 
-    /// <summary>GDScript: puts a slot back to its default.</summary>
-    [UserChange]
-    public bool reset(string id) => _a.Answer("reset", () => Reset(id), false);
-
-    /// <summary>GDScript: puts every slot back to its default.</summary>
-    [UserChange]
-    public bool reset_all() => _a.Change("reset_all", ResetAll);
-
     /// <summary>GDScript: lists a context's slots while it is not active.</summary>
     [UserChange]
     public bool register_context(Variant context)
@@ -446,10 +438,6 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
             return true;
         }
     }
-
-    /// <summary>GDScript: stops whichever capture is running, whoever began it (<see cref="ForceCancelCapture"/>).</summary>
-    [UserChange]
-    public bool force_cancel_capture() => _a.Change("force_cancel_capture", ForceCancelCapture);
 
     // The capture state read piece by piece, for the tests (CurrentCapture is the public form).
     internal bool IsCapturing => _a.Reading?.IsCapturing ?? false;

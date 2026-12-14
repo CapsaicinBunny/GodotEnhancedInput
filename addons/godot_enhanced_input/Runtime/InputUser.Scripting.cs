@@ -5,7 +5,7 @@ namespace GodotEnhancedInput;
 
 // The supported GDScript names of InputUser (api-proposal.md §5). A change on a closed user reports an error and does
 // nothing, where C# throws.
-public sealed partial class InputUser : IScriptActionReader
+public sealed partial class InputUser : IScriptActionReader, IScriptCalls
 {
     /// <summary>GDScript: the user's id in its short form ("user 0.1@1"); equal for the same user, kept after close.</summary>
     public string get_id() => Id.ToString();
@@ -88,6 +88,12 @@ public sealed partial class InputUser : IScriptActionReader
     EnhancedInputAction IScriptActionReader.ScriptAction(Variant action, string method) => A(action, method);
 
     ActionFacts IScriptActionReader.ScriptFacts(EnhancedInputAction action) => ValueFacts(action);
+
+    bool IScriptCalls.ScriptRefused(string method, Exception error)
+    {
+        GD.PushError($"[GodotEnhancedInput] {method} on {this}: {error.Message}");
+        return true;
+    }
 
     /// <summary>GDScript: whether the action is triggered now.</summary>
     public bool is_triggered(Variant action) => ScriptActionReads.IsTriggered(this, action);
@@ -246,24 +252,6 @@ public sealed partial class InputUser : IScriptActionReader
         }
     }
 
-    /// <summary>GDScript: loads a configuration (<see cref="LoadConfiguration"/>). False, with an error, on a closed user.</summary>
-    public bool load_configuration(EnhancedInputConfig config, bool activate_startup_contexts)
-        => Change("load_configuration", () => LoadConfiguration(config, activate_startup_contexts));
-
-    /// <summary>GDScript: an action by id or name (null, with an error, for a name that matches several).</summary>
-    public EnhancedInputAction find_action(string id_or_name)
-    {
-        try { return FindAction(id_or_name); }
-        catch (ArgumentException e) { GD.PushError($"[GodotEnhancedInput] find_action: {e.Message}"); return null; }
-    }
-
-    /// <summary>GDScript: a context by id or name (null, with an error, for a name that matches several).</summary>
-    public EnhancedInputMappingContext find_context(string id_or_name)
-    {
-        try { return FindContext(id_or_name); }
-        catch (ArgumentException e) { GD.PushError($"[GodotEnhancedInput] find_context: {e.Message}"); return null; }
-    }
-
     // A context given as the resource, its id or its name; throws ArgumentException (reported by the callers) otherwise.
     private EnhancedInputMappingContext Context(Variant context)
     {
@@ -346,9 +334,6 @@ public sealed partial class InputUser : IScriptActionReader
     /// <summary>GDScript: ends a context's activation for every holder, whoever pushed it (forceful: release your own handle or scope to end only yours). False when it was not active.</summary>
     public bool force_remove_context(Variant context) => Try("force_remove_context", () => ForceRemoveContext(Context(context)));
 
-    /// <summary>GDScript: ends every context's activation, for every holder (forceful: release your own handles or scope to end only yours).</summary>
-    public bool clear_all_contexts() => Change("clear_all_contexts", () => ClearAllContexts());
-
     /// <summary>GDScript: changes an active context's shared priority, for every holder (<see cref="SetContextPriority"/>). False when it is not active.</summary>
     public bool set_context_priority(Variant context, Variant priority)
         => Try("set_context_priority", () => SetContextPriority(Context(context), Priority(priority) ?? throw new ArgumentException("the priority is an int; got null.")));
@@ -359,19 +344,6 @@ public sealed partial class InputUser : IScriptActionReader
         try { return GetContextPriority(Context(context)) is { } priority ? Variant.From(priority) : default(Variant); }
         catch (ArgumentException e) { GD.PushError($"[GodotEnhancedInput] get_context_priority: {e.Message}"); return default; }
     }
-
-    /// <summary>GDScript: a scope of subscriptions and holds released together, and when <paramref name="owner"/> (or null) leaves the tree.</summary>
-    public InputScope create_scope(Node owner) => Try("create_scope", () => CreateScope(owner));
-
-    /// <summary>GDScript: compiles the user's bindings again after an edit in place.</summary>
-    public bool refresh_bindings() => Change("refresh_bindings", () => RefreshBindings());
-
-    /// <summary>GDScript: turns one action off or on.</summary>
-    public bool set_action_enabled(Variant action, bool enabled)
-        => A(action, "set_action_enabled") is { } a && Change("set_action_enabled", () => SetActionEnabled(a, enabled));
-
-    /// <summary>GDScript: whether an action is enabled.</summary>
-    public bool is_action_enabled(Variant action) => A(action, "is_action_enabled") is { } a && IsActionEnabled(a);
 
     // ------------------------------------------------------------------
     //  Events
@@ -429,12 +401,6 @@ public sealed partial class InputUser : IScriptActionReader
         }
         return Live.Runtime.BindScript(action, events, callable, withArgs);
     }
-
-    /// <summary>GDScript: ends every subscription to one action, whoever made it (forceful: release your own subscription or scope to end only yours).</summary>
-    public bool force_unbind_all(Variant action) => A(action, "force_unbind_all") is { } a && Change("force_unbind_all", () => ForceUnbindAll(a));
-
-    /// <summary>GDScript: emit the action signals or not.</summary>
-    public bool set_emit_action_signals(bool emit) => Change("set_emit_action_signals", () => EmitActionSignals = emit);
 
     // ------------------------------------------------------------------
     //  Input

@@ -11,21 +11,73 @@ partial class InputUserControlSchemes
 {
     /// <inheritdoc cref="Active"/>
     [UserRead]
-    public InputControlScheme get_active() => Active;
+    public InputControlScheme get_active()
+    {
+        try { return Active; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_active", e)) { return default; }
+    }
 
     /// <inheritdoc cref="AutoSwitch"/>
     [UserRead]
-    public bool get_auto_switch() => AutoSwitch;
+    public bool get_auto_switch()
+    {
+        try { return AutoSwitch; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_auto_switch", e)) { return default; }
+    }
 
     /// <inheritdoc cref="Available"/>
     [UserRead]
-    public Godot.Collections.Array<InputControlScheme> get_available() => new Godot.Collections.Array<InputControlScheme>(Available);
+    public Godot.Collections.Array<InputControlScheme> get_available()
+    {
+        try { return new Godot.Collections.Array<InputControlScheme>(Available); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_available", e)) { return default; }
+    }
 
     /// <inheritdoc cref="User"/>
     [UserRead]
-    public InputUser get_user() => User;
+    public InputUser get_user()
+    {
+        try { return User; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_user", e)) { return default; }
+    }
 
     /// <inheritdoc cref="IsLocked"/>
     [UserRead]
-    public bool is_locked() => IsLocked;
+    public bool is_locked()
+    {
+        try { return IsLocked; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_locked", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="RequiredDevicesAvailable"/>
+    [UserRead]
+    public bool required_devices_available(InputControlScheme scheme)
+    {
+        try { return RequiredDevicesAvailable(scheme); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("required_devices_available", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Active"/>
+    [UserChange]
+    public bool set_active(InputControlScheme active)
+    {
+        try { Active = active; return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_active", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="AutoSwitch"/>
+    [UserChange]
+    public bool set_auto_switch(bool auto_switch)
+    {
+        try { AutoSwitch = auto_switch; return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_auto_switch", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Unlock"/>
+    [UserChange]
+    public bool unlock()
+    {
+        try { Unlock(); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("unlock", e)) { return default; }
+    }
 }

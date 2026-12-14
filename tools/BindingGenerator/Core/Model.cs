@@ -130,7 +130,7 @@ internal enum Guard
     None,
     /// <summary>A caller error (ArgumentException, InvalidOperationException) is reported and answered with the refused value.</summary>
     Catch,
-    /// <summary>A change ([UserChange], a setter): refused unless the user is open, then as <see cref="Catch"/>.</summary>
+    /// <summary>A change ([UserChange], a feature's setter): as <see cref="Catch"/>, and a void member answers whether it ran.</summary>
     Change,
 }
 

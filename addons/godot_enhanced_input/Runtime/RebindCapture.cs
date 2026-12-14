@@ -137,9 +137,6 @@ public sealed partial class RebindCapture : RefCounted
     /// <inheritdoc/>
     public override string ToString() => Part >= 0 ? $"RebindCapture({Id} part {Part}: {Status})" : $"RebindCapture({Id}: {Status})";
 
-    /// <summary>GDScript: <see cref="Status"/> (0 waiting, 1 captured, 2 canceled, 3 timed out, 4 replaced).</summary>
-    public int get_status() => (int)Status;
-
     /// <summary>GDScript: whether the captured press was applied to the slot (false before a press, or when the conflict policy refused it).</summary>
     public bool is_applied() => Result?.Applied ?? false;
 }

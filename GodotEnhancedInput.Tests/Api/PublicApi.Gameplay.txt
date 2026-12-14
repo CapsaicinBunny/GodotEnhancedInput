@@ -217,13 +217,13 @@ sealed class GodotEnhancedInput.ActionSubscription : Godot.RefCounted
   protected override void Dispose(bool disposing)
   public .ctor()
   public GodotEnhancedInput.ActionEvents Events { get; }
+  public GodotEnhancedInput.ActionEvents get_events()
   public GodotEnhancedInput.EnhancedInputAction Action { get; }
   public GodotEnhancedInput.EnhancedInputAction get_action()
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
   public bool IsActive { get; }
   public bool is_active()
-  public int get_events()
   public override string ToString()
   public void Release()
   public void release()
@@ -592,13 +592,13 @@ sealed class GodotEnhancedInput.ContextHandle : Godot.RefCounted
   protected override void Dispose(bool disposing)
   public .ctor()
   public GodotEnhancedInput.ContextConflict Conflict { get; }
+  public GodotEnhancedInput.ContextConflict get_conflict()
   public GodotEnhancedInput.EnhancedInputMappingContext Context { get; }
   public GodotEnhancedInput.EnhancedInputMappingContext get_context()
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
   public bool IsActive { get; }
   public bool is_active()
-  public int get_conflict()
   public override string ToString()
   public void Release()
   public void release()
@@ -886,7 +886,7 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public bool publish_frames(GodotEnhancedInput.InputLoop loop)
   public bool reset_all_input(Godot.Variant reason)
   public bool resolve_joypad_reconnect(GodotEnhancedInput.InputDeviceInfo device, GodotEnhancedInput.InputUser user)
-  public bool transfer_device(GodotEnhancedInput.InputDeviceInfo device, GodotEnhancedInput.InputUser user)
+  public bool transfer_device(GodotEnhancedInput.InputDeviceInfo device, GodotEnhancedInput.InputUser to)
   public double DeviceCheckSeconds { get; set; }
   public event GodotEnhancedInput.EnhancedInput.DeviceConnectionChangedEventHandler DeviceConnectionChanged
   public event GodotEnhancedInput.EnhancedInput.JoypadReconnectAmbiguousEventHandler JoypadReconnectAmbiguous
@@ -1310,6 +1310,7 @@ sealed class GodotEnhancedInput.InputDeviceInfo : Godot.RefCounted
   public int get_previous_index()
   public int get_product_id()
   public int get_vendor_id()
+  public long get_connected_at_ms()
   public override string ToString()
   public string DeviceType { get; }
   public string DisplayName { get; }
@@ -1326,7 +1327,6 @@ sealed class GodotEnhancedInput.InputDeviceInfo : Godot.RefCounted
   public string get_name()
   public string get_serial()
   public ulong ConnectedAtMs { get; }
-  public ulong get_connected_at_ms()
 enum GodotEnhancedInput.InputDeviceKind : int
   Other = 0
   KeyboardMouse = 1
@@ -1393,6 +1393,7 @@ sealed class GodotEnhancedInput.InputFrame : Godot.RefCounted
   public GodotEnhancedInput.InputFrameSnapshot Capture()
   public GodotEnhancedInput.InputFrameSnapshot capture()
   public GodotEnhancedInput.InputLoop Loop { get; }
+  public GodotEnhancedInput.InputLoop get_loop()
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
   public GodotEnhancedInput.TriggerPhase GetPhase(GodotEnhancedInput.EnhancedInputAction action)
@@ -1423,7 +1424,6 @@ sealed class GodotEnhancedInput.InputFrame : Godot.RefCounted
   public bool was_triggered(Godot.Variant action)
   public float get_float(Godot.Variant action)
   public int get_int(Godot.Variant action)
-  public int get_loop()
   public int get_phase(Godot.Variant action)
   public int get_read_status(Godot.Variant action)
   public long get_epoch()
@@ -1436,6 +1436,7 @@ sealed class GodotEnhancedInput.InputFrameSnapshot : Godot.RefCounted
   public Godot.Collections.Dictionary get_state(Godot.Variant action)
   public GodotEnhancedInput.ActionSnapshot GetState(GodotEnhancedInput.EnhancedInputAction action)
   public GodotEnhancedInput.InputLoop Loop { get; }
+  public GodotEnhancedInput.InputLoop get_loop()
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.ActionSnapshot> Actions { get; }
@@ -1445,7 +1446,6 @@ sealed class GodotEnhancedInput.InputFrameSnapshot : Godot.RefCounted
   public double InputTime { get; }
   public double get_delta()
   public double get_input_time()
-  public int get_loop()
   public long get_epoch()
   public long get_tick()
   public override string ToString()
@@ -1901,9 +1901,9 @@ sealed class GodotEnhancedInput.InputTester : Godot.RefCounted
   public bool release_key(Godot.Key key)
   public bool release_mouse(Godot.MouseButton button)
   public bool remove_device(GodotEnhancedInput.InputDeviceInfo device)
-  public bool set_axis(Godot.JoyAxis axis, float value, int pad)
+  public bool set_axis(long axis, float value, int pad)
   public bool set_control(GodotEnhancedInput.InputDeviceInfo device, string control, Godot.Variant value)
-  public bool set_step_seconds(double seconds)
+  public bool set_step_seconds(double step_seconds)
   public bool tap_key(Godot.Key key)
   public bool tick(int ticks)
   public bool tick_for(double seconds)
@@ -2119,7 +2119,7 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public bool refresh_bindings()
   public bool set_action_enabled(Godot.Variant action, bool enabled)
   public bool set_context_priority(Godot.Variant context, Godot.Variant priority)
-  public bool set_emit_action_signals(bool emit)
+  public bool set_emit_action_signals(bool emit_action_signals)
   public bool set_route(GodotEnhancedInput.InputRoute route)
   public bool set_virtual_control(string name, Godot.Variant value)
   public bool try_consume_buffered_trigger(Godot.Variant action, double within_seconds)
@@ -2209,8 +2209,8 @@ sealed class GodotEnhancedInput.InputUserControlSchemes : Godot.RefCounted
   public bool is_locked()
   public bool lock(GodotEnhancedInput.InputControlScheme scheme)
   public bool required_devices_available(GodotEnhancedInput.InputControlScheme scheme)
-  public bool set_active(GodotEnhancedInput.InputControlScheme scheme)
-  public bool set_auto_switch(bool on)
+  public bool set_active(GodotEnhancedInput.InputControlScheme active)
+  public bool set_auto_switch(bool auto_switch)
   public bool unlock()
   public event GodotEnhancedInput.InputUserControlSchemes.ControlSchemeChangedEventHandler ControlSchemeChanged
   public void Lock(GodotEnhancedInput.InputControlScheme scheme)
@@ -2243,13 +2243,13 @@ sealed class GodotEnhancedInput.InputUserHaptics : Godot.RefCounted
   public bool VibrateHandheld(int milliseconds = 200, float amplitude = -1f)
   public bool set_force_feedback(Godot.Variant force)
   public bool set_force_feedback_on(GodotEnhancedInput.InputDeviceInfo device, Godot.Variant force)
-  public bool set_force_feedback_strength_setting(string name)
+  public bool set_force_feedback_strength_setting(string force_feedback_strength_setting)
   public bool set_light(Godot.Color color)
   public bool set_light_on(GodotEnhancedInput.InputDeviceInfo device, Godot.Color color)
-  public bool set_refresh_seconds(float seconds)
+  public bool set_refresh_seconds(float refresh_seconds)
   public bool set_trigger_resistance(int side, Godot.Variant resistance)
   public bool set_trigger_resistance_on(GodotEnhancedInput.InputDeviceInfo device, int side, Godot.Variant resistance)
-  public bool set_vibration_strength_setting(string name)
+  public bool set_vibration_strength_setting(string vibration_strength_setting)
   public bool stop(GodotEnhancedInput.HapticHandle handle)
   public bool stop_all()
   public bool stop_effect(GodotEnhancedInput.HapticEffect effect)
@@ -2376,6 +2376,7 @@ sealed class GodotEnhancedInput.InputUserProfiles : Godot.RefCounted
   public GodotEnhancedInput.ProfileLoadStatus LastLoadStatus { get; }
   public GodotEnhancedInput.ProfileLoadStatus Load(string path = null)
   public GodotEnhancedInput.ProfileLoadStatus LoadNamed(string name)
+  public GodotEnhancedInput.ProfileLoadStatus get_last_load_status()
   public System.Collections.Generic.IReadOnlyList<string> GetPresets()
   public System.Collections.Generic.IReadOnlyList<string> LastLoadWarnings { get; }
   public System.Collections.Generic.IReadOnlyList<string> List()
@@ -2383,7 +2384,6 @@ sealed class GodotEnhancedInput.InputUserProfiles : Godot.RefCounted
   public bool is_id_persistent()
   public int apply_preset(string name_or_path, bool replace)
   public int delete(string name)
-  public int get_last_load_status()
   public int load(string path)
   public int load_named(string name)
   public int save(string path)
@@ -2408,18 +2408,20 @@ sealed class GodotEnhancedInput.InputUserPrompts : Godot.RefCounted
   public GodotEnhancedInput.InputDeviceInfo CurrentDevice { get; }
   public GodotEnhancedInput.InputDeviceInfo get_current_device()
   public GodotEnhancedInput.InputDeviceKind LastDeviceKind { get; }
+  public GodotEnhancedInput.InputDeviceKind get_last_device_kind()
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
   public GodotEnhancedInput.JoypadStyle JoypadStyle { get; }
+  public GodotEnhancedInput.JoypadStyle get_joypad_style()
   public GodotEnhancedInput.JoypadStyle? JoypadStyleOverride { get; set; }
   public GodotEnhancedInput.PromptIconSet IconSet { get; set; }
   public GodotEnhancedInput.PromptIconSet get_icon_set()
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.ActionPrompt> List(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.InputDeviceKind? kind = null, GodotEnhancedInput.JoypadStyle? style = null)
   public bool refresh()
-  public bool set_icon_set(GodotEnhancedInput.PromptIconSet icons)
-  public bool set_joy_axis_threshold(float threshold)
+  public bool set_icon_set(GodotEnhancedInput.PromptIconSet icon_set)
+  public bool set_joy_axis_threshold(float joy_axis_threshold)
   public bool set_joypad_style_override(Godot.Variant style)
-  public bool set_mouse_motion_threshold(float pixels)
+  public bool set_mouse_motion_threshold(float mouse_motion_threshold)
   public event GodotEnhancedInput.InputUserPrompts.ChangedEventHandler Changed
   public event GodotEnhancedInput.InputUserPrompts.InputDeviceChangedEventHandler InputDeviceChanged
   public event System.Action<GodotEnhancedInput.InputDeviceInfo, GodotEnhancedInput.InputDeviceInfo> DeviceSwitched
@@ -2428,8 +2430,6 @@ sealed class GodotEnhancedInput.InputUserPrompts : Godot.RefCounted
   public float get_joy_axis_threshold()
   public float get_mouse_motion_threshold()
   public int LastJoypad { get; }
-  public int get_joypad_style()
-  public int get_last_device_kind()
   public int get_last_joypad()
   public long get_version()
   public string BBCode(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.InputDeviceKind? kind = null, string separator = " / ", int height = 0)
@@ -2514,7 +2514,7 @@ sealed class GodotEnhancedInput.InputUserSensors : Godot.RefCounted
   public bool Poll { get; set; }
   public bool get_poll()
   public bool reset_orientation(int device)
-  public bool set_orientation_gravity_rate(float rate)
+  public bool set_orientation_gravity_rate(float orientation_gravity_rate)
   public bool set_poll(bool poll)
   public float OrientationGravityRate { get; set; }
   public float get_orientation_gravity_rate()
@@ -2567,7 +2567,7 @@ sealed class GodotEnhancedInput.InputUserView : Godot.RefCounted
   public bool set_camera(Godot.Camera3D camera)
   public bool set_canvas_transform_override(Godot.Variant transform)
   public bool set_fov_override(Godot.Variant fov)
-  public bool set_pointer_viewport(Godot.Viewport viewport)
+  public bool set_pointer_viewport(Godot.Viewport pointer_viewport)
   public bool set_screen_dpi_override(Godot.Variant dpi)
   public bool set_viewport_size_override(Godot.Variant size)
   public float? FovOverride { get; set; }
@@ -2880,6 +2880,7 @@ sealed class GodotEnhancedInput.RebindCapture : Godot.RefCounted
   public GodotEnhancedInput.InputSource Source { get; }
   public GodotEnhancedInput.InputSource get_source()
   public GodotEnhancedInput.RebindCaptureStatus Status { get; }
+  public GodotEnhancedInput.RebindCaptureStatus get_status()
   public GodotEnhancedInput.RebindResult Result { get; }
   public bool Cancel()
   public bool IsWaiting { get; }
@@ -2896,7 +2897,6 @@ sealed class GodotEnhancedInput.RebindCapture : Godot.RefCounted
   public event GodotEnhancedInput.RebindCapture.CompletedEventHandler Completed
   public int Part { get; }
   public int get_part()
-  public int get_status()
   public override string ToString()
   public string Id { get; }
   public string get_id()

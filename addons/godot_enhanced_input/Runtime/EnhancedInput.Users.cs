@@ -308,36 +308,6 @@ public partial class EnhancedInput
     //  GDScript (api-proposal.md §5)
     // ------------------------------------------------------------------
 
-    /// <summary>
-    /// GDScript: creates a user (<see cref="CreateUser"/>). Both arguments are required, <c>null</c> for no options:
-    /// Godot matches a C# method by its argument count, so a C# default never reaches GDScript. A route that cannot
-    /// be taken reports an error and returns null.
-    /// </summary>
-    public InputUser create_user(InputRoute route, InputUserOptions options)
-    {
-        try { return CreateUser(route, options); }
-        catch (Exception e) when (UserChanges.IsCallerError(e))
-        {
-            GD.PushError($"[GodotEnhancedInput] create_user: {e.Message}");
-            return null;
-        }
-    }
-
-    /// <summary>GDScript: moves a device to a user (<see cref="TransferDevice"/>). False, with an error, when it cannot.</summary>
-    public bool transfer_device(InputDeviceInfo device, InputUser user)
-    {
-        try
-        {
-            TransferDevice(device, user);
-            return true;
-        }
-        catch (Exception e) when (UserChanges.IsCallerError(e))
-        {
-            GD.PushError($"[GodotEnhancedInput] transfer_device: {e.Message}");
-            return false;
-        }
-    }
-
     /// <summary>GDScript: a route that receives nothing from Godot (<see cref="InputRoute.Manual"/>).</summary>
     public InputRoute manual_route() => InputRoute.Manual();
 

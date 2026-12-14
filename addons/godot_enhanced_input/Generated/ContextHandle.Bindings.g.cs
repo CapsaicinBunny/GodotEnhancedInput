@@ -9,6 +9,9 @@ namespace GodotEnhancedInput;
 
 partial class ContextHandle
 {
+    /// <inheritdoc cref="Conflict"/>
+    public ContextConflict get_conflict() => Conflict;
+
     /// <inheritdoc cref="Context"/>
     public EnhancedInputMappingContext get_context() => Context;
 

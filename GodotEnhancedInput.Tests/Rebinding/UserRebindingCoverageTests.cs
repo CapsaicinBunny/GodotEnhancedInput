@@ -926,7 +926,7 @@ public sealed class UserRebindingCoverageTests
         r.get_current_capture().get_part().Should().Be(2);
         r.force_cancel_capture().Should().BeTrue();
         r.get_current_capture().Should().BeNull();
-        part.get_status().Should().NotBe((int)RebindCaptureStatus.TimedOut);
+        part.get_status().Should().NotBe(RebindCaptureStatus.TimedOut);
     }
 
     [Fact]

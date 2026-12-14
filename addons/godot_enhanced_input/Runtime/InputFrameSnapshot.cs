@@ -100,15 +100,6 @@ public sealed partial class InputFrameSnapshot : RefCounted
         ? $"InputFrameSnapshot({Loop} publication {Epoch}, tick {Tick}, {_actions.Count} actions)"
         : $"InputFrameSnapshot(tick {Tick}, {_actions.Count} actions)";
 
-    /// <summary>GDScript: <see cref="Loop"/> (0 physics, 1 process).</summary>
-    public int get_loop() => (int)Loop;
-
-    /// <summary>GDScript: <see cref="Epoch"/>.</summary>
-    public long get_epoch() => (long)Epoch;
-
-    /// <summary>GDScript: the tick it was captured at.</summary>
-    public long get_tick() => (long)Tick;
-
     /// <summary>
     /// GDScript: an action's state (an action, its id or its name) as <c>user.get_state</c> gives it, or null. A string
     /// is looked up like <see cref="InputUser.FindAction"/>, among the captured actions: an exact id first, then a former

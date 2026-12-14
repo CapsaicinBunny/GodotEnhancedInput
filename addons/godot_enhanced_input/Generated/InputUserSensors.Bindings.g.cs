@@ -11,17 +11,57 @@ partial class InputUserSensors
 {
     /// <inheritdoc cref="GetOrientation"/>
     [UserRead]
-    public Quaternion get_orientation(int device) => GetOrientation(device);
+    public Quaternion get_orientation(int device)
+    {
+        try { return GetOrientation(device); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_orientation", e)) { return default; }
+    }
 
     /// <inheritdoc cref="OrientationGravityRate"/>
     [UserRead]
-    public float get_orientation_gravity_rate() => OrientationGravityRate;
+    public float get_orientation_gravity_rate()
+    {
+        try { return OrientationGravityRate; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_orientation_gravity_rate", e)) { return default; }
+    }
 
     /// <inheritdoc cref="Poll"/>
     [UserRead]
-    public bool get_poll() => Poll;
+    public bool get_poll()
+    {
+        try { return Poll; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_poll", e)) { return default; }
+    }
 
     /// <inheritdoc cref="User"/>
     [UserRead]
-    public InputUser get_user() => User;
+    public InputUser get_user()
+    {
+        try { return User; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_user", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="ResetOrientation"/>
+    [UserChange]
+    public bool reset_orientation(int device)
+    {
+        try { ResetOrientation(device); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("reset_orientation", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="OrientationGravityRate"/>
+    [UserChange]
+    public bool set_orientation_gravity_rate(float orientation_gravity_rate)
+    {
+        try { OrientationGravityRate = orientation_gravity_rate; return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_orientation_gravity_rate", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Poll"/>
+    [UserChange]
+    public bool set_poll(bool poll)
+    {
+        try { Poll = poll; return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_poll", e)) { return default; }
+    }
 }

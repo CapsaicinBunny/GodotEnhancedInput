@@ -156,7 +156,4 @@ public partial class InputDebugOverlay : CanvasLayer
         _history.Add($"{user?.Name} t{user?.Diagnostics.TickCount} {e.Action?.Name} {e.Event} {e.Value}");
         while (_history.Count > HistoryLength) _history.RemoveAt(0);
     }
-
-    /// <summary>GDScript: the recent events, oldest first (<see cref="History"/>), a copy.</summary>
-    public string[] get_history() => _history.ToArray();
 }

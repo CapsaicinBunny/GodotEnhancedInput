@@ -13,7 +13,7 @@ partial class InputDeviceInfo
     public bool can_vibrate() => CanVibrate;
 
     /// <inheritdoc cref="ConnectedAtMs"/>
-    public ulong get_connected_at_ms() => ConnectedAtMs;
+    public long get_connected_at_ms() => unchecked((long)ConnectedAtMs);
 
     /// <inheritdoc cref="ConnectionCount"/>
     public int get_connection_count() => ConnectionCount;

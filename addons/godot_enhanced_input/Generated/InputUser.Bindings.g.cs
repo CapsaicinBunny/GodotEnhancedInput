@@ -9,39 +9,167 @@ namespace GodotEnhancedInput;
 
 partial class InputUser
 {
+    /// <inheritdoc cref="ClearAllContexts"/>
+    [UserChange]
+    public bool clear_all_contexts()
+    {
+        try { ClearAllContexts(); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("clear_all_contexts", e)) { return default; }
+    }
+
     /// <inheritdoc cref="Close"/>
-    public void close() => Close();
+    public void close()
+    {
+        try { Close(); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("close", e)) { return; }
+    }
+
+    /// <inheritdoc cref="CreateScope"/>
+    public InputScope create_scope(Node owner)
+    {
+        try { return CreateScope(owner); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("create_scope", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="FindAction"/>
+    public EnhancedInputAction find_action(string id_or_name)
+    {
+        try { return FindAction(id_or_name); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("find_action", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="FindContext"/>
+    public EnhancedInputMappingContext find_context(string id_or_name)
+    {
+        try { return FindContext(id_or_name); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("find_context", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="ForceUnbindAll"/>
+    [UserChange]
+    public bool force_unbind_all(Variant action)
+    {
+        if (((IScriptActionReader)this).ScriptAction(action, "force_unbind_all") is not { } resolved0) return default;
+        try { ForceUnbindAll(resolved0); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("force_unbind_all", e)) { return default; }
+    }
 
     /// <inheritdoc cref="Configuration"/>
-    public EnhancedInputConfig get_configuration() => Configuration;
+    public EnhancedInputConfig get_configuration()
+    {
+        try { return Configuration; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_configuration", e)) { return default; }
+    }
 
     /// <inheritdoc cref="Contexts"/>
-    public Godot.Collections.Array<EnhancedInputMappingContext> get_contexts() => new Godot.Collections.Array<EnhancedInputMappingContext>(Contexts);
+    public Godot.Collections.Array<EnhancedInputMappingContext> get_contexts()
+    {
+        try { return new Godot.Collections.Array<EnhancedInputMappingContext>(Contexts); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_contexts", e)) { return default; }
+    }
 
     /// <inheritdoc cref="EmitActionSignals"/>
-    public bool get_emit_action_signals() => EmitActionSignals;
+    [UserChange]
+    public bool get_emit_action_signals()
+    {
+        try { return EmitActionSignals; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_emit_action_signals", e)) { return default; }
+    }
 
     /// <inheritdoc cref="Host"/>
-    public EnhancedInput get_host() => Host;
+    public EnhancedInput get_host()
+    {
+        try { return Host; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_host", e)) { return default; }
+    }
 
     /// <inheritdoc cref="Name"/>
-    public string get_name() => Name;
+    public string get_name()
+    {
+        try { return Name; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_name", e)) { return default; }
+    }
 
     /// <inheritdoc cref="GetOwnedDevices"/>
-    public Godot.Collections.Array<InputDeviceInfo> get_owned_devices() => new Godot.Collections.Array<InputDeviceInfo>(GetOwnedDevices());
+    public Godot.Collections.Array<InputDeviceInfo> get_owned_devices()
+    {
+        try { return new Godot.Collections.Array<InputDeviceInfo>(GetOwnedDevices()); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_owned_devices", e)) { return default; }
+    }
 
     /// <inheritdoc cref="Route"/>
-    public InputRoute get_route() => Route;
+    public InputRoute get_route()
+    {
+        try { return Route; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_route", e)) { return default; }
+    }
 
     /// <inheritdoc cref="GetUsableDevices"/>
-    public Godot.Collections.Array<InputDeviceInfo> get_usable_devices() => new Godot.Collections.Array<InputDeviceInfo>(GetUsableDevices());
+    public Godot.Collections.Array<InputDeviceInfo> get_usable_devices()
+    {
+        try { return new Godot.Collections.Array<InputDeviceInfo>(GetUsableDevices()); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_usable_devices", e)) { return default; }
+    }
 
     /// <inheritdoc cref="HasDevices"/>
-    public bool has_devices() => HasDevices;
+    public bool has_devices()
+    {
+        try { return HasDevices; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("has_devices", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="IsActionEnabled"/>
+    public bool is_action_enabled(Variant action)
+    {
+        if (((IScriptActionReader)this).ScriptAction(action, "is_action_enabled") is not { } resolved0) return default;
+        try { return IsActionEnabled(resolved0); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_action_enabled", e)) { return default; }
+    }
 
     /// <inheritdoc cref="IsOpen"/>
-    public bool is_open() => IsOpen;
+    public bool is_open()
+    {
+        try { return IsOpen; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_open", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="LoadConfiguration"/>
+    [UserChange]
+    public bool load_configuration(EnhancedInputConfig config, bool activate_startup_contexts)
+    {
+        try { LoadConfiguration(config, activate_startup_contexts); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("load_configuration", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="RefreshBindings"/>
+    [UserChange]
+    public bool refresh_bindings()
+    {
+        try { RefreshBindings(); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("refresh_bindings", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="SetActionEnabled"/>
+    [UserChange]
+    public bool set_action_enabled(Variant action, bool enabled)
+    {
+        if (((IScriptActionReader)this).ScriptAction(action, "set_action_enabled") is not { } resolved0) return default;
+        try { SetActionEnabled(resolved0, enabled); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_action_enabled", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="EmitActionSignals"/>
+    [UserChange]
+    public bool set_emit_action_signals(bool emit_action_signals)
+    {
+        try { EmitActionSignals = emit_action_signals; return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_emit_action_signals", e)) { return default; }
+    }
 
     /// <inheritdoc cref="Name"/>
-    public void set_name(string name) => Name = name;
+    public void set_name(string name)
+    {
+        try { Name = name; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_name", e)) { return; }
+    }
 }

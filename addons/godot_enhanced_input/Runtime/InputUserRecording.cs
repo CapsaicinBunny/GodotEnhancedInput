@@ -93,8 +93,4 @@ public sealed partial class InputUserRecording : RefCounted, IUserFeature
         }
         return _a.Change("replay_file", () => StartReplay(recording));
     }
-
-    /// <summary>GDScript: stops a replay.</summary>
-    [UserChange]
-    public bool stop_replay() => _a.Change("stop_replay", StopReplay);
 }

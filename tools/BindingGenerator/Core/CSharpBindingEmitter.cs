@@ -71,10 +71,9 @@ internal static class CSharpBindingEmitter
         }
         else
         {
-            if (m.Guard == Guard.Change) text.Append("        if (!").Append(Analyzer.ScriptCalls).Append(".ScriptOpen(\"").Append(m.Name).Append("\")) ").Append(refused).Append('\n');
             text.Append("        try { ").Append(call).Append(" }\n");
-            text.Append("        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e)) { ")
-                .Append(Analyzer.ScriptCalls).Append(".ScriptRefused(\"").Append(m.Name).Append("\", e); ").Append(refused).Append(" }\n");
+            text.Append("        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ")
+                .Append(Analyzer.ScriptCalls).Append(".ScriptRefused(\"").Append(m.Name).Append("\", e)) { ").Append(refused).Append(" }\n");
         }
         text.Append("    }\n");
     }

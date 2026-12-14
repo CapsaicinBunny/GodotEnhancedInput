@@ -11,13 +11,67 @@ partial class InputUserSettings
 {
     /// <inheritdoc cref="GetFlag"/>
     [UserRead]
-    public bool get_flag(string name, bool fallback) => GetFlag(name, fallback);
+    public bool get_flag(string name, bool fallback)
+    {
+        try { return GetFlag(name, fallback); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_flag", e)) { return default; }
+    }
 
     /// <inheritdoc cref="User"/>
     [UserRead]
-    public InputUser get_user() => User;
+    public InputUser get_user()
+    {
+        try { return User; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_user", e)) { return default; }
+    }
 
     /// <inheritdoc cref="GetValue"/>
     [UserRead]
-    public double get_value(string name, double fallback) => GetValue(name, fallback);
+    public double get_value(string name, double fallback)
+    {
+        try { return GetValue(name, fallback); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_value", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="IsHoldToToggle"/>
+    [UserRead]
+    public bool is_hold_to_toggle(Variant action)
+    {
+        if (((IUserFeature)this).ScriptAction(action, "is_hold_to_toggle") is not { } resolved0) return default;
+        try { return IsHoldToToggle(resolved0); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_hold_to_toggle", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Remove"/>
+    [UserChange]
+    public bool remove(string name)
+    {
+        try { return Remove(name); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("remove", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="SetFlag"/>
+    [UserChange]
+    public bool set_flag(string name, bool value)
+    {
+        try { SetFlag(name, value); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_flag", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="SetHoldToToggle"/>
+    [UserChange]
+    public bool set_hold_to_toggle(Variant action, bool toggle)
+    {
+        if (((IUserFeature)this).ScriptAction(action, "set_hold_to_toggle") is not { } resolved0) return default;
+        try { SetHoldToToggle(resolved0, toggle); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_hold_to_toggle", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="SetValue"/>
+    [UserChange]
+    public bool set_value(string name, double value)
+    {
+        try { SetValue(name, value); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_value", e)) { return default; }
+    }
 }

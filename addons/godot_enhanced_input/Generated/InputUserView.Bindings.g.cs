@@ -11,29 +11,73 @@ partial class InputUserView
 {
     /// <inheritdoc cref="Camera"/>
     [UserRead]
-    public Camera3D get_camera() => Camera;
+    public Camera3D get_camera()
+    {
+        try { return Camera; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_camera", e)) { return default; }
+    }
 
     /// <inheritdoc cref="PointerViewport"/>
     [UserRead]
-    public Viewport get_pointer_viewport() => PointerViewport;
+    public Viewport get_pointer_viewport()
+    {
+        try { return PointerViewport; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_pointer_viewport", e)) { return default; }
+    }
 
     /// <inheritdoc cref="User"/>
     [UserRead]
-    public InputUser get_user() => User;
+    public InputUser get_user()
+    {
+        try { return User; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_user", e)) { return default; }
+    }
 
     /// <inheritdoc cref="ResolveBasis"/>
     [UserRead]
-    public Basis resolve_basis() => ResolveBasis();
+    public Basis resolve_basis()
+    {
+        try { return ResolveBasis(); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("resolve_basis", e)) { return default; }
+    }
 
     /// <inheritdoc cref="ResolveCamera"/>
     [UserRead]
-    public Camera3D resolve_camera() => ResolveCamera();
+    public Camera3D resolve_camera()
+    {
+        try { return ResolveCamera(); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("resolve_camera", e)) { return default; }
+    }
 
     /// <inheritdoc cref="ResolveCanvasTransform"/>
     [UserRead]
-    public Transform2D resolve_canvas_transform() => ResolveCanvasTransform();
+    public Transform2D resolve_canvas_transform()
+    {
+        try { return ResolveCanvasTransform(); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("resolve_canvas_transform", e)) { return default; }
+    }
 
     /// <inheritdoc cref="ResolveViewportSize"/>
     [UserRead]
-    public Vector2 resolve_viewport_size() => ResolveViewportSize();
+    public Vector2 resolve_viewport_size()
+    {
+        try { return ResolveViewportSize(); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("resolve_viewport_size", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Camera"/>
+    [UserChange]
+    public bool set_camera(Camera3D camera)
+    {
+        try { Camera = camera; return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_camera", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="PointerViewport"/>
+    [UserChange]
+    public bool set_pointer_viewport(Viewport pointer_viewport)
+    {
+        try { PointerViewport = pointer_viewport; return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_pointer_viewport", e)) { return default; }
+    }
 }

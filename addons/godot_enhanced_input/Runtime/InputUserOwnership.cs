@@ -112,16 +112,6 @@ public sealed partial class InputUserOwnership : RefCounted, IUserFeature
         => _a.Open("select_binding") && _a.Action(action, "select_binding") is { } a && _a.Context(context, "select_binding") is { } c
            && _a.Named("select_binding", binding_id, "binding id") && _a.Change("select_binding", () => SelectBinding(a, new BindingAddress(c, binding_id)));
 
-    /// <summary>GDScript: makes the injected input the owner. False, with an error, when it cannot.</summary>
-    [UserChange]
-    public bool select_injection(Variant action)
-        => _a.ChangeAction("select_injection", action, SelectInjection);
-
-    /// <summary>GDScript: selects no owner.</summary>
-    [UserChange]
-    public bool clear(Variant action)
-        => _a.ChangeAction("clear", action, Clear);
-
     /// <summary>
     /// GDScript: the selection as a Dictionary: kind ("none", "binding", "injection"), context and binding_id. Named
     /// <c>get_owner</c>, not <c>get</c>: a script method named <c>get</c> hides Godot's own <c>Object.get</c> from typed code.

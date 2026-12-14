@@ -297,12 +297,6 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
     /// <summary>GDScript: the whole value at the publication, as a Dictionary.</summary>
     public Godot.Collections.Dictionary read(Variant action) => ScriptActionReads.Value(this, action);
 
-    /// <summary>GDScript: the loop (0 physics, 1 process).</summary>
-    public int get_loop() => (int)Loop;
-
-    /// <summary>GDScript: how many publications there have been.</summary>
-    public long get_epoch() => (long)Epoch;
-
     public override string ToString() => $"{_data.Loop} frame {_data.Epoch}";
 }
 

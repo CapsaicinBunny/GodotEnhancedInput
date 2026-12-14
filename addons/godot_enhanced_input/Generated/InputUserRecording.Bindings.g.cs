@@ -11,17 +11,41 @@ partial class InputUserRecording
 {
     /// <inheritdoc cref="ReplayPosition"/>
     [UserRead]
-    public int get_replay_position() => ReplayPosition;
+    public int get_replay_position()
+    {
+        try { return ReplayPosition; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_replay_position", e)) { return default; }
+    }
 
     /// <inheritdoc cref="User"/>
     [UserRead]
-    public InputUser get_user() => User;
+    public InputUser get_user()
+    {
+        try { return User; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_user", e)) { return default; }
+    }
 
     /// <inheritdoc cref="IsRecording"/>
     [UserRead]
-    public bool is_recording() => IsRecording;
+    public bool is_recording()
+    {
+        try { return IsRecording; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_recording", e)) { return default; }
+    }
 
     /// <inheritdoc cref="IsReplaying"/>
     [UserRead]
-    public bool is_replaying() => IsReplaying;
+    public bool is_replaying()
+    {
+        try { return IsReplaying; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_replaying", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="StopReplay"/>
+    [UserChange]
+    public bool stop_replay()
+    {
+        try { StopReplay(); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("stop_replay", e)) { return default; }
+    }
 }

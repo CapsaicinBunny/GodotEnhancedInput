@@ -9,6 +9,9 @@ namespace GodotEnhancedInput;
 
 partial class InputDebugOverlay
 {
+    /// <inheritdoc cref="History"/>
+    public string[] get_history() => [.. History];
+
     /// <inheritdoc cref="Host"/>
     public EnhancedInput get_host() => Host;
 

@@ -75,25 +75,4 @@ public sealed partial class InputUserSettings : RefCounted, IUserFeature
         ArgumentNullException.ThrowIfNull(action);
         return _a.Reading?.IsHoldToToggle(action) ?? false;
     }
-
-    /// <summary>GDScript: sets a setting. False, with an error, on a closed user or an empty name.</summary>
-    [UserChange]
-    public bool set_value(string name, double value) => _a.Named("set_value", name, "setting name") && _a.Change("set_value", () => SetValue(name, value));
-
-    /// <summary>GDScript: sets a flag. False, with an error, on a closed user or an empty name.</summary>
-    [UserChange]
-    public bool set_flag(string name, bool value) => _a.Named("set_flag", name, "setting name") && _a.Change("set_flag", () => SetFlag(name, value));
-
-    /// <summary>GDScript: removes a setting or flag. False when it had none (or, with an error, on a closed user or an empty name).</summary>
-    [UserChange]
-    public bool remove(string name) => _a.Named("remove", name, "setting name") && _a.Answer("remove", () => Remove(name), false);
-
-    /// <summary>GDScript: makes a hold action toggle (or not). False, with an error, on a closed user or an unknown action.</summary>
-    [UserChange]
-    public bool set_hold_to_toggle(Variant action, bool toggle)
-        => _a.ChangeAction("set_hold_to_toggle", action, a => SetHoldToToggle(a, toggle));
-
-    /// <summary>GDScript: whether a hold action toggles.</summary>
-    [UserRead]
-    public bool is_hold_to_toggle(Variant action) => _a.Action(action, "is_hold_to_toggle") is { } a && IsHoldToToggle(a);
 }

@@ -11,21 +11,73 @@ partial class InputUserProfiles
 {
     /// <inheritdoc cref="DefaultPath"/>
     [UserRead]
-    public string get_default_path() => DefaultPath;
+    public string get_default_path()
+    {
+        try { return DefaultPath; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_default_path", e)) { return default; }
+    }
 
     /// <inheritdoc cref="Folder"/>
     [UserRead]
-    public string get_folder() => Folder;
+    public string get_folder()
+    {
+        try { return Folder; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_folder", e)) { return default; }
+    }
 
     /// <inheritdoc cref="Id"/>
     [UserRead]
-    public string get_id() => Id;
+    public string get_id()
+    {
+        try { return Id; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_id", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="LastLoadStatus"/>
+    [UserRead]
+    public ProfileLoadStatus get_last_load_status()
+    {
+        try { return LastLoadStatus; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_last_load_status", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="LastLoadWarnings"/>
+    [UserRead]
+    public string[] get_last_load_warnings()
+    {
+        try { return [.. LastLoadWarnings]; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_last_load_warnings", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="GetPresets"/>
+    [UserRead]
+    public string[] get_presets()
+    {
+        try { return [.. GetPresets()]; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_presets", e)) { return default; }
+    }
 
     /// <inheritdoc cref="User"/>
     [UserRead]
-    public InputUser get_user() => User;
+    public InputUser get_user()
+    {
+        try { return User; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_user", e)) { return default; }
+    }
 
     /// <inheritdoc cref="IsIdPersistent"/>
     [UserRead]
-    public bool is_id_persistent() => IsIdPersistent;
+    public bool is_id_persistent()
+    {
+        try { return IsIdPersistent; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_id_persistent", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="List"/>
+    [UserRead]
+    public string[] list()
+    {
+        try { return [.. List()]; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("list", e)) { return default; }
+    }
 }

@@ -23,8 +23,14 @@ namespace GodotEnhancedInput;
 /// <see cref="InputUser.Feed"/>, <see cref="InputUser.Inject(EnhancedInputAction, ActionValue)"/> and a recording.
 /// </remarks>
 [GlobalClass]
-public sealed partial class InputTester : RefCounted
+public sealed partial class InputTester : RefCounted, IScriptCalls
 {
+    bool IScriptCalls.ScriptRefused(string method, Exception error)
+    {
+        GD.PushError($"[GodotEnhancedInput] tester.{method}: {error.Message}");
+        return true;
+    }
+
     private readonly VirtualHardware _hardware = new();
     private readonly List<InputFrameSnapshot> _captures = new();
     private readonly System.Collections.ObjectModel.ReadOnlyCollection<InputFrameSnapshot> _capturesView;
@@ -64,6 +70,7 @@ public sealed partial class InputTester : RefCounted
     public InputUser User => Live._user;
 
     /// <summary>The seconds one <see cref="Tick"/> covers (1/60 by default).</summary>
+    [UserChange]
     public double StepSeconds
     {
         get => _step;
@@ -100,6 +107,7 @@ public sealed partial class InputTester : RefCounted
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="ticks"/> is negative.</exception>
     /// <exception cref="InvalidOperationException">Called from a callback during one of the tester's own ticks.</exception>
+    [UserChange]
     public InputTester Tick(int ticks = 1)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(ticks);
@@ -135,6 +143,7 @@ public sealed partial class InputTester : RefCounted
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="seconds"/> is negative, not a number, infinite, or
     /// more steps than a tick count holds.</exception>
+    [UserChange]
     public InputTester TickFor(double seconds)
     {
         if (!(seconds >= 0) || double.IsInfinity(seconds))
@@ -165,6 +174,7 @@ public sealed partial class InputTester : RefCounted
     public InputTester Release(MouseButton button) => Feed(new InputEventMouseButton { ButtonIndex = button, Pressed = false });
 
     /// <summary>Moves the mouse by <paramref name="relative"/> pixels.</summary>
+    [UserChange]
     public InputTester MoveMouse(Vector2 relative) => Feed(new InputEventMouseMotion { Relative = relative, ScreenRelative = relative });
 
     /// <summary>Presses a pad button on pad <paramref name="pad"/>.</summary>
@@ -174,6 +184,7 @@ public sealed partial class InputTester : RefCounted
     public InputTester Release(JoyButton button, int pad = 0) => Feed(new InputEventJoypadButton { ButtonIndex = button, Pressed = false, Device = pad });
 
     /// <summary>Sets a pad axis (−1…1 for a stick, 0…1 for a trigger).</summary>
+    [UserChange]
     public InputTester SetAxis(JoyAxis axis, float value, int pad = 0)
     {
         if (axis < 0 || axis >= JoyAxis.Max) throw new ArgumentOutOfRangeException(nameof(axis), axis, "not a joypad axis.");
@@ -181,6 +192,7 @@ public sealed partial class InputTester : RefCounted
     }
 
     /// <summary>Gives the user any event, as the methods above do.</summary>
+    [UserChange]
     public InputTester Feed(InputEvent @event)
     {
         ArgumentNullException.ThrowIfNull(@event);
@@ -218,6 +230,7 @@ public sealed partial class InputTester : RefCounted
     public InputTester SetControl(InputDeviceInfo device, string control, Vector2 value) => SetControl(device, control, new Vector4(value.X, value.Y, 0f, 0f));
 
     /// <summary>Disconnects a virtual device: actions reading it end, as for an unplugged pad.</summary>
+    [UserChange]
     public InputTester RemoveDevice(InputDeviceInfo device)
     {
         _ = Live;
@@ -313,35 +326,8 @@ public sealed partial class InputTester : RefCounted
         }
     }
 
-    /// <summary>GDScript: the tester's user (null once closed).</summary>
-    public InputUser get_user() => IsLive ? _user : null;
-
-    /// <summary>GDScript: the tester's host (null once closed).</summary>
-    public EnhancedInput get_host() => IsLive ? _host : null;
-
     /// <summary>GDScript: loads a configuration on the user (its startup contexts become active). False, with an error, once closed.</summary>
     public bool load_configuration(EnhancedInputConfig configuration) => Script("load_configuration", () => _user.LoadConfiguration(configuration));
-
-    /// <summary>GDScript: sets the seconds one tick covers. False, with an error, for a negative or infinite step (nothing changes).</summary>
-    public bool set_step_seconds(double seconds)
-    {
-        try
-        {
-            StepSeconds = seconds;
-            return true;
-        }
-        catch (ArgumentOutOfRangeException e)
-        {
-            GD.PushError($"[GodotEnhancedInput] tester.set_step_seconds: {e.Message}");
-            return false;
-        }
-    }
-
-    /// <summary>GDScript: ticks <paramref name="ticks"/> times (<see cref="Tick"/>). False, with an error, for a negative count, from a callback during a tick, or once closed.</summary>
-    public bool tick(int ticks) => Script("tick", () => Tick(ticks));
-
-    /// <summary>GDScript: ticks for a time, in whole steps (<see cref="TickFor"/>). False, with an error, for a negative or infinite time, or once closed.</summary>
-    public bool tick_for(double seconds) => Script("tick_for", () => TickFor(seconds));
 
     /// <summary>GDScript: presses a key (a <c>Key</c> value, e.g. <c>KEY_SPACE</c>; <see cref="Press(Key)"/>).</summary>
     public bool press_key(Key key) => Script("press_key", () => Press(key));
@@ -358,20 +344,11 @@ public sealed partial class InputTester : RefCounted
     /// <summary>GDScript: releases a mouse button (<see cref="Release(MouseButton)"/>).</summary>
     public bool release_mouse(MouseButton button) => Script("release_mouse", () => Release(button));
 
-    /// <summary>GDScript: moves the mouse by a number of pixels.</summary>
-    public bool move_mouse(Vector2 relative) => Script("move_mouse", () => MoveMouse(relative));
-
     /// <summary>GDScript: presses a pad button on a pad (<see cref="Press(JoyButton, int)"/>).</summary>
     public bool press_button(JoyButton button, int pad) => Script("press_button", () => Press(button, pad));
 
     /// <summary>GDScript: releases a pad button (<see cref="Release(JoyButton, int)"/>).</summary>
     public bool release_button(JoyButton button, int pad) => Script("release_button", () => Release(button, pad));
-
-    /// <summary>GDScript: sets a pad axis.</summary>
-    public bool set_axis(JoyAxis axis, float value, int pad) => Script("set_axis", () => SetAxis(axis, value, pad));
-
-    /// <summary>GDScript: gives the user an event. False, with an error, without an event or once closed.</summary>
-    public bool feed(InputEvent @event) => Script("feed", () => Feed(@event));
 
     /// <summary>GDScript: connects a virtual device ("" for no name or guid). Null, with an error, without a type or once closed.</summary>
     public InputDeviceInfo add_device(string device_type, string name, string guid)
@@ -394,9 +371,6 @@ public sealed partial class InputTester : RefCounted
         }
         return Script("set_control", () => SetControl(device, control, numbers));
     }
-
-    /// <summary>GDScript: disconnects a virtual device. False, with an error, once closed.</summary>
-    public bool remove_device(InputDeviceInfo device) => Script("remove_device", () => RemoveDevice(device));
 
     /// <summary>GDScript: the captures kept.</summary>
     public Godot.Collections.Array<InputFrameSnapshot> get_captures() => new(_captures);

@@ -181,6 +181,7 @@ public sealed partial class InputUser
     [Signal] public delegate void SequenceEventEventHandler(EnhancedInputAction action, StringName name);
 
     /// <summary>Emit the action signals as well as the C# callbacks (on by default). Off saves a signal per event.</summary>
+    [UserChange]
     public bool EmitActionSignals
     {
         get => Live?.Runtime?.EmitActionSignals ?? false;
@@ -252,6 +253,7 @@ public sealed partial class InputUser
     /// Ends every subscription to one action, whoever made it. A forceful operation: to end only your own callbacks, release
     /// their <see cref="ActionSubscription"/> or the <see cref="InputScope"/> that keeps them.
     /// </summary>
+    [UserChange]
     public void ForceUnbindAll(EnhancedInputAction action)
     {
         ArgumentNullException.ThrowIfNull(action);
@@ -431,6 +433,7 @@ public sealed partial class InputUser
     /// Turns one action off or on without touching contexts. A disabled action receives no input: held input ends
     /// canceled (<see cref="InputEndReason.Blocked"/>), and it stays idle until enabled.
     /// </summary>
+    [UserChange]
     public void SetActionEnabled(EnhancedInputAction action, bool enabled)
     {
         ArgumentNullException.ThrowIfNull(action);

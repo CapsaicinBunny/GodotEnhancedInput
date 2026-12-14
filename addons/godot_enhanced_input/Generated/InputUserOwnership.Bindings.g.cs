@@ -9,7 +9,29 @@ namespace GodotEnhancedInput;
 
 partial class InputUserOwnership
 {
+    /// <inheritdoc cref="Clear"/>
+    [UserChange]
+    public bool clear(Variant action)
+    {
+        if (((IUserFeature)this).ScriptAction(action, "clear") is not { } resolved0) return default;
+        try { Clear(resolved0); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("clear", e)) { return default; }
+    }
+
     /// <inheritdoc cref="User"/>
     [UserRead]
-    public InputUser get_user() => User;
+    public InputUser get_user()
+    {
+        try { return User; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_user", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="SelectInjection"/>
+    [UserChange]
+    public bool select_injection(Variant action)
+    {
+        if (((IUserFeature)this).ScriptAction(action, "select_injection") is not { } resolved0) return default;
+        try { SelectInjection(resolved0); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("select_injection", e)) { return default; }
+    }
 }

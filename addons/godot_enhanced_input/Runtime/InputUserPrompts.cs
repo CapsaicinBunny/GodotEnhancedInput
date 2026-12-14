@@ -243,26 +243,6 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     public string bbcode_for(Variant action, int kind, string separator, int height)
         => _a.Action(action, "bbcode_for") is { } a && Kind("bbcode_for", kind, out var k) ? BBCode(a, k, separator ?? string.Empty, height) : string.Empty;
 
-    /// <summary>GDScript: how many times <c>Changed</c> was raised (see <see cref="Version"/>).</summary>
-    [UserRead]
-    public long get_version() => (long)Version;
-
-    /// <summary>GDScript: raises <c>Changed</c> at the end of the next tick, or of this one from a callback (see <see cref="Refresh"/>). False, with an error, on a closed user.</summary>
-    [UserChange]
-    public bool refresh() => _a.Change("refresh", Refresh);
-
-    /// <summary>GDScript: sets the icon set (null: none). False, with an error, on a closed user.</summary>
-    [UserChange]
-    public bool set_icon_set(PromptIconSet icons) => _a.Change("set_icon_set", () => IconSet = icons);
-
-    /// <summary>GDScript: the kind of device last used (as <see cref="InputDeviceKind"/>).</summary>
-    [UserRead]
-    public int get_last_device_kind() => (int)LastDeviceKind;
-
-    /// <summary>GDScript: the joypad style in use (as <see cref="GodotEnhancedInput.JoypadStyle"/>).</summary>
-    [UserRead]
-    public int get_joypad_style() => (int)JoypadStyle;
-
     /// <summary>GDScript: the forced joypad style, or null.</summary>
     [UserRead]
     public Variant get_joypad_style_override() => JoypadStyleOverride is { } style ? (Variant)(int)style : default(Variant);
@@ -288,12 +268,4 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
         }
         return _a.Change("set_joypad_style_override", () => JoypadStyleOverride = value);
     }
-
-    /// <summary>GDScript: sets the mouse motion threshold. False, with an error, on a closed user.</summary>
-    [UserChange]
-    public bool set_mouse_motion_threshold(float pixels) => _a.Change("set_mouse_motion_threshold", () => MouseMotionThreshold = pixels);
-
-    /// <summary>GDScript: sets the stick motion threshold. False, with an error, on a closed user.</summary>
-    [UserChange]
-    public bool set_joy_axis_threshold(float threshold) => _a.Change("set_joy_axis_threshold", () => JoyAxisThreshold = threshold);
 }

@@ -27,6 +27,9 @@ partial class RebindCapture
     /// <inheritdoc cref="Source"/>
     public InputSource get_source() => Source;
 
+    /// <inheritdoc cref="Status"/>
+    public RebindCaptureStatus get_status() => Status;
+
     /// <inheritdoc cref="TimeoutSeconds"/>
     public double get_timeout_seconds() => TimeoutSeconds;
 

@@ -12,6 +12,9 @@ partial class ActionSubscription
     /// <inheritdoc cref="Action"/>
     public EnhancedInputAction get_action() => Action;
 
+    /// <inheritdoc cref="Events"/>
+    public ActionEvents get_events() => Events;
+
     /// <inheritdoc cref="User"/>
     public InputUser get_user() => User;
 

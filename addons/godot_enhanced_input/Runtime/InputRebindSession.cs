@@ -26,8 +26,14 @@ namespace GodotEnhancedInput;
 /// covers every change made to it, whoever makes it, and no other user can begin one on it until it ends.</para>
 /// </remarks>
 [GlobalClass]
-public sealed partial class InputRebindSession : RefCounted
+public sealed partial class InputRebindSession : RefCounted, IScriptCalls
 {
+    bool IScriptCalls.ScriptRefused(string method, Exception error)
+    {
+        GD.PushError($"[GodotEnhancedInput] rebinding session.{method}: {error.Message}");
+        return true;
+    }
+
     private readonly UserState _state;
     private InputPlayer _runtime;
     private InputProfile _profile;
@@ -262,18 +268,6 @@ public sealed partial class InputRebindSession : RefCounted
         }
         finally { base.Dispose(disposing); }
     }
-
-    /// <summary>GDScript: the rebind ids changed since it began.</summary>
-    public string[] get_changed_slots() => new List<string>(GetChangedSlots()).ToArray();
-
-    /// <summary>GDScript: takes back the latest change. False when there is none (and, with an error, while rebinds are being put back).</summary>
-    public bool undo() => NotRestoring("undo") && Undo();
-
-    /// <summary>GDScript: ends the session, keeping the rebinds. False when it had ended (and, with an error, while rebinds are being put back).</summary>
-    public bool commit() => NotRestoring("commit") && Commit();
-
-    /// <summary>GDScript: ends the session, putting the rebinds back. False when it had ended (and, with an error, while rebinds are being put back).</summary>
-    public bool cancel() => NotRestoring("cancel") && Cancel();
 
     // C# throws from a profile Changed handler while rebinds are put back; GDScript is told instead.
     private bool NotRestoring(string method)

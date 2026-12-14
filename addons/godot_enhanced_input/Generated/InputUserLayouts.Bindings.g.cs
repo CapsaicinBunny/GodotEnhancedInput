@@ -11,17 +11,41 @@ partial class InputUserLayouts
 {
     /// <inheritdoc cref="Available"/>
     [UserRead]
-    public Godot.Collections.Array<InputBindingLayout> get_available() => new Godot.Collections.Array<InputBindingLayout>(Available);
+    public Godot.Collections.Array<InputBindingLayout> get_available()
+    {
+        try { return new Godot.Collections.Array<InputBindingLayout>(Available); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_available", e)) { return default; }
+    }
 
     /// <inheritdoc cref="Id"/>
     [UserRead]
-    public string get_id() => Id;
+    public string get_id()
+    {
+        try { return Id; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_id", e)) { return default; }
+    }
 
     /// <inheritdoc cref="Layout"/>
     [UserRead]
-    public InputBindingLayout get_layout() => Layout;
+    public InputBindingLayout get_layout()
+    {
+        try { return Layout; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_layout", e)) { return default; }
+    }
 
     /// <inheritdoc cref="User"/>
     [UserRead]
-    public InputUser get_user() => User;
+    public InputUser get_user()
+    {
+        try { return User; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_user", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="UseBase"/>
+    [UserChange]
+    public bool use_base()
+    {
+        try { UseBase(); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("use_base", e)) { return default; }
+    }
 }

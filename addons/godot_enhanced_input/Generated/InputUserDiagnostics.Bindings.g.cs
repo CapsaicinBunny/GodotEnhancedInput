@@ -11,37 +11,105 @@ partial class InputUserDiagnostics
 {
     /// <inheritdoc cref="DescribeState"/>
     [UserRead]
-    public string describe_state(bool only_active) => DescribeState(only_active);
+    public string describe_state(bool only_active)
+    {
+        try { return DescribeState(only_active); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("describe_state", e)) { return default; }
+    }
 
     /// <inheritdoc cref="InputTime"/>
     [UserRead]
-    public double get_input_time() => InputTime;
+    public double get_input_time()
+    {
+        try { return InputTime; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_input_time", e)) { return default; }
+    }
 
     /// <inheritdoc cref="LastDelta"/>
     [UserRead]
-    public double get_last_delta() => LastDelta;
+    public double get_last_delta()
+    {
+        try { return LastDelta; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_last_delta", e)) { return default; }
+    }
 
     /// <inheritdoc cref="LastTickSteps"/>
     [UserRead]
-    public int get_last_tick_steps() => LastTickSteps;
+    public int get_last_tick_steps()
+    {
+        try { return LastTickSteps; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_last_tick_steps", e)) { return default; }
+    }
 
     /// <inheritdoc cref="PlanCompileCount"/>
     [UserRead]
-    public int get_plan_compile_count() => PlanCompileCount;
+    public int get_plan_compile_count()
+    {
+        try { return PlanCompileCount; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_plan_compile_count", e)) { return default; }
+    }
 
     /// <inheritdoc cref="ReentrantTicksIgnored"/>
     [UserRead]
-    public int get_reentrant_ticks_ignored() => ReentrantTicksIgnored;
+    public int get_reentrant_ticks_ignored()
+    {
+        try { return ReentrantTicksIgnored; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_reentrant_ticks_ignored", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="TickCount"/>
+    [UserRead]
+    public long get_tick_count()
+    {
+        try { return unchecked((long)TickCount); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_tick_count", e)) { return default; }
+    }
 
     /// <inheritdoc cref="User"/>
     [UserRead]
-    public InputUser get_user() => User;
+    public InputUser get_user()
+    {
+        try { return User; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_user", e)) { return default; }
+    }
 
     /// <inheritdoc cref="IsProfiling"/>
     [UserRead]
-    public bool is_profiling() => IsProfiling;
+    public bool is_profiling()
+    {
+        try { return IsProfiling; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_profiling", e)) { return default; }
+    }
 
     /// <inheritdoc cref="IsTreePaused"/>
     [UserRead]
-    public bool is_tree_paused() => IsTreePaused;
+    public bool is_tree_paused()
+    {
+        try { return IsTreePaused; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_tree_paused", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="StartHardwareMonitor"/>
+    [UserChange]
+    public bool start_hardware_monitor()
+    {
+        try { StartHardwareMonitor(); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("start_hardware_monitor", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="StartProfiling"/>
+    [UserChange]
+    public bool start_profiling(int capacity)
+    {
+        try { StartProfiling(capacity); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("start_profiling", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="StopHardwareMonitor"/>
+    [UserChange]
+    public bool stop_hardware_monitor()
+    {
+        try { StopHardwareMonitor(); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("stop_hardware_monitor", e)) { return default; }
+    }
 }

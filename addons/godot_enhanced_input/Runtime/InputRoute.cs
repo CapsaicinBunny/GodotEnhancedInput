@@ -25,8 +25,14 @@ public enum DeviceFilter
 /// region (split screen), and one route of the main host can poll Godot's InputMap.
 /// </summary>
 [GlobalClass]
-public sealed partial class InputRoute : RefCounted
+public sealed partial class InputRoute : RefCounted, IScriptCalls
 {
+    bool IScriptCalls.ScriptRefused(string method, Exception error)
+    {
+        GD.PushError($"[GodotEnhancedInput] {method}: {error.Message}");
+        return true;
+    }
+
     private static readonly InputDeviceInfo[] NoDevices = Array.Empty<InputDeviceInfo>();
     private InputDeviceInfo[] _devices = NoDevices;
     private bool _built;   // made by a factory below, not by Godot's parameterless constructor
@@ -244,20 +250,8 @@ public sealed partial class InputRoute : RefCounted
     /// <summary>GDScript: this route without these devices (<see cref="WithoutDevices"/>).</summary>
     public InputRoute without_devices(Godot.Collections.Array devices) => Scripted(() => WithoutDevices(EnhancedInput.DevicesOf(devices)), "without_devices");
 
-    /// <summary>GDScript: this route with one device in place of another (<see cref="Replace"/>).</summary>
-    public InputRoute replace(InputDeviceInfo from, InputDeviceInfo to) => Scripted(() => Replace(from, to), "replace");
-
-    /// <summary>GDScript: this route with its pointer events narrowed to a region (<see cref="WithPointerRegion"/>).</summary>
-    public InputRoute with_pointer_region(Control region) => Scripted(() => WithPointerRegion(region), "with_pointer_region");
-
-    /// <summary>GDScript: this route plus Godot's InputMap, polled (<see cref="WithInputMap"/>).</summary>
-    public InputRoute with_input_map() => Scripted(WithInputMap, "with_input_map");
-
     /// <summary>GDScript: whether the route polls Godot's InputMap.</summary>
     public bool polls_input_map() => PollsInputMap;
-
-    /// <summary>GDScript: the devices claimed explicitly.</summary>
-    public Godot.Collections.Array<InputDeviceInfo> get_devices() => new(_devices);
 
     /// <summary>GDScript: the filter's name ("any_joypad", "unclaimed_joypads", "any_xr", "any_backend_device"), or "".</summary>
     public string get_filter() => FilterName(Filter);

@@ -11,25 +11,105 @@ partial class InputUserPrompts
 {
     /// <inheritdoc cref="CurrentDevice"/>
     [UserRead]
-    public InputDeviceInfo get_current_device() => CurrentDevice;
+    public InputDeviceInfo get_current_device()
+    {
+        try { return CurrentDevice; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_current_device", e)) { return default; }
+    }
 
     /// <inheritdoc cref="IconSet"/>
     [UserRead]
-    public PromptIconSet get_icon_set() => IconSet;
+    public PromptIconSet get_icon_set()
+    {
+        try { return IconSet; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_icon_set", e)) { return default; }
+    }
 
     /// <inheritdoc cref="JoyAxisThreshold"/>
     [UserRead]
-    public float get_joy_axis_threshold() => JoyAxisThreshold;
+    public float get_joy_axis_threshold()
+    {
+        try { return JoyAxisThreshold; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_joy_axis_threshold", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="JoypadStyle"/>
+    [UserRead]
+    public JoypadStyle get_joypad_style()
+    {
+        try { return JoypadStyle; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_joypad_style", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="LastDeviceKind"/>
+    [UserRead]
+    public InputDeviceKind get_last_device_kind()
+    {
+        try { return LastDeviceKind; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_last_device_kind", e)) { return default; }
+    }
 
     /// <inheritdoc cref="LastJoypad"/>
     [UserRead]
-    public int get_last_joypad() => LastJoypad;
+    public int get_last_joypad()
+    {
+        try { return LastJoypad; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_last_joypad", e)) { return default; }
+    }
 
     /// <inheritdoc cref="MouseMotionThreshold"/>
     [UserRead]
-    public float get_mouse_motion_threshold() => MouseMotionThreshold;
+    public float get_mouse_motion_threshold()
+    {
+        try { return MouseMotionThreshold; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_mouse_motion_threshold", e)) { return default; }
+    }
 
     /// <inheritdoc cref="User"/>
     [UserRead]
-    public InputUser get_user() => User;
+    public InputUser get_user()
+    {
+        try { return User; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_user", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Version"/>
+    [UserRead]
+    public long get_version()
+    {
+        try { return unchecked((long)Version); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_version", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Refresh"/>
+    [UserChange]
+    public bool refresh()
+    {
+        try { Refresh(); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("refresh", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="IconSet"/>
+    [UserChange]
+    public bool set_icon_set(PromptIconSet icon_set)
+    {
+        try { IconSet = icon_set; return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_icon_set", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="JoyAxisThreshold"/>
+    [UserChange]
+    public bool set_joy_axis_threshold(float joy_axis_threshold)
+    {
+        try { JoyAxisThreshold = joy_axis_threshold; return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_joy_axis_threshold", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="MouseMotionThreshold"/>
+    [UserChange]
+    public bool set_mouse_motion_threshold(float mouse_motion_threshold)
+    {
+        try { MouseMotionThreshold = mouse_motion_threshold; return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_mouse_motion_threshold", e)) { return default; }
+    }
 }

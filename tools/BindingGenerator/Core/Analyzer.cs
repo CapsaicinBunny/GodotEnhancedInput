@@ -364,7 +364,7 @@ internal sealed class Analyzer
     // The method the generator writes for one form of a member, or null (with an error) when it cannot write one.
     private ScriptMethod? Generate(INamedTypeSymbol type, MemberEntry entry, ISymbol[] group, string form, bool report)
     {
-        if (GenerateForm(type, entry, group, form, report) is not { } m) return null;
+        if (GenerateForm(type, entry, group, form, report, GuardOf(type, group[0], entry, form)) is not { } m) return null;
         var attributes = AttributesOf(group[0], copiedOnly: true).ToList();
         // A property cannot carry the method-only feature marks: on a user feature, its getter reads and its setter changes.
         if (group[0] is IPropertySymbol && IsUserFeature(type))
@@ -372,10 +372,36 @@ internal sealed class Analyzer
         return m with { Attributes = attributes };
     }
 
+    // D7: on a type with the shared script-call contract (IScriptCalls) every form reports a caller error instead of
+    // throwing it; a change (a member marked [UserChange], or a setter of one, or any setter of a user feature) also
+    // answers whether it ran when the member returns nothing.
+    private static Guard GuardOf(INamedTypeSymbol type, ISymbol member, MemberEntry entry, string form)
+    {
+        if (!type.AllInterfaces.Any(i => i.ToDisplayString() == Ns + "IScriptCalls")) return Guard.None;
+        bool setter = member is IPropertySymbol && entry.Forms.Count > 1 && form == entry.Forms[1];
+        bool change = member is IMethodSymbol && HasMark(member, "UserChangeAttribute")
+                      || setter && (IsUserFeature(type) || HasMark(member, "UserChangeAttribute"));
+        return change ? Guard.Change : Guard.Catch;
+    }
+
+    private static bool HasMark(ISymbol member, string attribute)
+        => member.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == Ns + attribute);
+
     private static bool IsUserFeature(INamedTypeSymbol type)
         => type.AllInterfaces.Any(i => i.ToDisplayString() == "GodotEnhancedInput.IUserFeature");
 
-    private ScriptMethod? GenerateForm(INamedTypeSymbol type, MemberEntry entry, ISymbol[] group, string form, bool report)
+    private ScriptMethod? GenerateForm(INamedTypeSymbol type, MemberEntry entry, ISymbol[] group, string form, bool report, Guard guard)
+    {
+        var generated = GenerateCall(type, entry, group, form, report, guard);
+        if (generated == null || guard == Guard.None) return generated;
+        // A void change answers whether it ran: false when an argument or the member refused it. So does one that returns
+        // its own object for chaining (a tester's Tick(): scripts do not chain).
+        if (guard == Guard.Change && (generated.CSharpReturn == "void" || group[0] is IMethodSymbol { ReturnType: var r } && SymbolEqualityComparer.Default.Equals(r, type)))
+            return generated with { Guard = guard, VoidAsBool = true, CSharpReturn = "bool", Returns = new BindingType(VariantKind.Bool, "bool") };
+        return generated with { Guard = guard };
+    }
+
+    private ScriptMethod? GenerateCall(INamedTypeSymbol type, MemberEntry entry, ISymbol[] group, string form, bool report, Guard guard)
     {
         string where = Where(group[0]);
         if (group.Length > 1)
@@ -394,13 +420,22 @@ internal sealed class Analyzer
                 {
                     var t = TypeMapper.Map(p.Type, out var why);
                     if (t == null) { Fail($"{entry.Type}.{p.Name}'s setter cannot be generated: {why}."); return null; }
+                    string parameterName = Naming.Parameter(char.ToLowerInvariant(p.Name[0]) + p.Name[1..]);
                     if (p.Type.TypeKind == TypeKind.Enum)
                     {
-                        Fail($"{entry.Type}.{p.Name}'s setter takes an enum, which scripts pass as any int, and a setter cannot answer that it " +
-                             "refused one: write its form by hand ([ScriptManual]), refusing undefined values with an error.");
-                        return null;
+                        if (guard != Guard.Change)
+                        {
+                            Fail($"{entry.Type}.{p.Name}'s setter takes an enum, which scripts pass as any int, and a setter cannot answer that it " +
+                                 "refused one: only a change on a type with IScriptCalls (whose setters answer whether they ran) can take one.");
+                            return null;
+                        }
+                        return new ScriptMethod(type.Name, form, new[] { new BindingParameter(parameterName, t, "long") }, BindingType.Void, FormOrigin.Generated, p.Name, null)
+                        {
+                            Pre = new[] { $"if (!global::GodotEnhancedInput.ScriptArguments.Enum({Escape(parameterName)}, \"{form}\", \"{parameterName}\", out {TypeMapper.CSharpName(p.Type)} enum0)) {{refused}}" },
+                            Body = $"{Self(p)} = enum0", CSharpReturn = "void",
+                        };
                     }
-                    var parameter = new BindingParameter(Naming.Parameter(char.ToLowerInvariant(p.Name[0]) + p.Name[1..]), t, TypeMapper.CSharpName(p.Type));
+                    var parameter = new BindingParameter(parameterName, t, TypeMapper.CSharpName(p.Type));
                     return new ScriptMethod(type.Name, form, new[] { parameter }, BindingType.Void, FormOrigin.Generated, p.Name, null)
                     { Body = $"{Self(p)} = {Escape(parameter.Name)}", CSharpReturn = "void" };
                 }
@@ -450,7 +485,7 @@ internal sealed class Analyzer
                 var call = $"{Self(m)}({string.Join(", ", arguments)})";
                 var method = Returning(m.ReturnType, call, parameters, m.Name);
                 if (method == null || pre.Count == 0) return method;
-                if (m.ReturnsVoid)
+                if (m.ReturnsVoid && guard != Guard.Change)
                 {
                     Fail($"{entry.Type}.{m.Name} returns nothing, so a script cannot tell a refused argument (an action it cannot resolve, " +
                          "a number its enum cannot hold) from a call: write its form by hand ([ScriptManual]).");
@@ -465,6 +500,10 @@ internal sealed class Analyzer
 
         ScriptMethod? Returning(ITypeSymbol returnType, string expression, IReadOnlyList<BindingParameter> parameters, string member)
         {
+            // A ulong (an epoch, a tick count, a version) is a script int: Godot's ints are signed 64-bit.
+            if (returnType.SpecialType == SpecialType.System_UInt64)
+                return new ScriptMethod(type.Name, form, parameters, new BindingType(VariantKind.Int, "int"), FormOrigin.Generated, member, null)
+                { Body = $"unchecked((long){expression})", CSharpReturn = "long" };
             var direct = TypeMapper.Map(returnType, out var why);
             if (direct != null)
                 return new ScriptMethod(type.Name, form, parameters, direct, FormOrigin.Generated, member, null)
@@ -478,6 +517,9 @@ internal sealed class Analyzer
             if (_returnAdapters.TryGetValue(returnType, out var adapter) && TypeMapper.Map(adapter.Returns, out _) is { } adapted)
                 return new ScriptMethod(type.Name, form, parameters, adapted, FormOrigin.Generated, member, null)
                 { Body = $"{adapter.Call}({expression})", CSharpReturn = TypeMapper.CSharpName(adapter.Returns) };
+            // A change whose result cannot reach a script (a C#-only object) answers whether it ran.
+            if (guard == Guard.Change)
+                return new ScriptMethod(type.Name, form, parameters, BindingType.Void, FormOrigin.Generated, member, null) { Body = expression, CSharpReturn = "void" };
             Fail($"{entry.Type}.{member} cannot be generated: it returns {returnType.ToDisplayString()}: {why}. Write its form by hand " +
                  "([ScriptManual]) or mark it [ScriptIgnore].");
             return null;

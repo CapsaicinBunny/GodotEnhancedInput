@@ -92,10 +92,6 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
     /// <summary>Whether the scene tree is paused for the user's runtime.</summary>
     public bool IsTreePaused => _a.Reading?.IsTreePaused ?? false;
 
-    /// <summary>GDScript: starts profiling. False, with an error, on a closed user.</summary>
-    [UserChange]
-    public bool start_profiling(int capacity) => _a.Change("start_profiling", () => StartProfiling(capacity));
-
     /// <summary>GDScript: stops profiling and saves what it kept as JSON to <paramref name="path"/> ("" to drop it); Godot's error code.</summary>
     [UserChange]
     public int stop_profiling(string path)
@@ -114,16 +110,4 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
         // Written beside the target, then renamed over it: a crash mid-write never leaves a half-written profile.
         return (int)TextFiles.Write(path, json, atomic: true);
     }
-
-    /// <summary>GDScript: starts the hardware monitor.</summary>
-    [UserChange]
-    public bool start_hardware_monitor() => _a.Change("start_hardware_monitor", () => StartHardwareMonitor());
-
-    /// <summary>GDScript: stops the hardware monitor.</summary>
-    [UserChange]
-    public bool stop_hardware_monitor() => _a.Change("stop_hardware_monitor", () => StopHardwareMonitor());
-
-    /// <summary>GDScript: how many ticks the user has run.</summary>
-    [UserRead]
-    public long get_tick_count() => (long)TickCount;
 }

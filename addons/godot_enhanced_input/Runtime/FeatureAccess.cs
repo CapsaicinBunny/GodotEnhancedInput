@@ -237,18 +237,36 @@ internal sealed class FeatureAccess
 }
 
 /// <summary>What the host needs of every feature object: its state and the signals whose connections end at close.</summary>
-internal interface IUserFeature
+internal interface IUserFeature : IScriptCalls
 {
     FeatureAccess Access { get; }
+
+    /// <summary>A generated script binding's action argument: the resource, its id or its name, looked up as the user looks it up.</summary>
+    EnhancedInputAction ScriptAction(Variant action, string method) => Access.Action(action, method);
+
+    /// <summary>
+    /// A generated script binding's refusal, under the feature's script name ("settings.set_flag: …"). A disposed handle's
+    /// exception is let through: it throws on every member.
+    /// </summary>
+    bool IScriptCalls.ScriptRefused(string method, Exception error)
+    {
+        if (!GodotObject.IsInstanceValid(this as GodotObject)) return false;
+        Access.Error(method, error.Message);
+        return true;
+    }
 
     /// <summary>The signals this feature declares; their connections end when the user closes.</summary>
     StringName[] Signals { get; }
 }
 
 /// <summary>Marks a feature member that reads (it answers idle or absent on a closed user).</summary>
-[AttributeUsage(AttributeTargets.Method)]
+[AttributeUsage(AttributeTargets.Method | AttributeTargets.Property)]
 internal sealed class UserReadAttribute : Attribute { }
 
-/// <summary>Marks a feature member that changes the user (C#: throws on a closed user; GDScript: an error and false or null).</summary>
-[AttributeUsage(AttributeTargets.Method)]
+/// <summary>
+/// Marks a member of a user, its feature objects or its tester that changes the user (C#: throws on a closed user;
+/// GDScript: an error and false or null). Its generated script binding answers whether it ran when it returns nothing
+/// (a property: its setter's), and reports a refusal instead of throwing it (IScriptCalls).
+/// </summary>
+[AttributeUsage(AttributeTargets.Method | AttributeTargets.Property)]
 internal sealed class UserChangeAttribute : Attribute { }

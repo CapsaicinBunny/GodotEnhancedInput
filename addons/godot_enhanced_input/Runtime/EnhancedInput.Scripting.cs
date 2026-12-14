@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -7,8 +8,14 @@ namespace GodotEnhancedInput;
 /// (<c>EnhancedInput.create_user(route, null)</c>, then the user's own snake_case members): no method here reads a
 /// default user or takes a user index. The user and route forms are in <c>EnhancedInput.Users.cs</c>.
 /// </summary>
-public partial class EnhancedInput
+public partial class EnhancedInput : IScriptCalls
 {
+    bool IScriptCalls.ScriptRefused(string method, Exception error)
+    {
+        GD.PushError($"[GodotEnhancedInput] {method}: {error.Message}");
+        return true;
+    }
+
     /// <summary>GDScript: an action of the host's configuration (the resource, its id or its name), or null (with an error for a name that matches several).</summary>
     public EnhancedInputAction find_action(Variant action)
     {

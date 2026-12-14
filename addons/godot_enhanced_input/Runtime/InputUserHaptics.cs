@@ -274,10 +274,6 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     [UserChange]
     public bool stop_effect(HapticEffect effect) => Effect(effect, "stop_effect") && _a.Change("stop_effect", () => StopEffect(effect));
 
-    /// <summary>GDScript: stops every effect.</summary>
-    [UserChange]
-    public bool stop_all() => _a.Change("stop_all", StopAll);
-
     /// <summary>GDScript: rumbles every device of the user's for <paramref name="seconds"/>; the playing instance, or null.</summary>
     [UserChange]
     public HapticHandle rumble(float weak, float strong, float seconds)
@@ -337,10 +333,6 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
 
     private static readonly string[] ResistanceKeys = { "mode", "start", "end", "strength", "frequency" };
 
-    /// <summary>GDScript: vibrates the handheld device (amplitude −1: the default).</summary>
-    [UserChange]
-    public bool vibrate_handheld(int milliseconds, float amplitude) => _a.Answer("vibrate_handheld", () => VibrateHandheld(milliseconds, amplitude), false);
-
     /// <summary>GDScript: sets the force feedback of every wheel of the user's from a Dictionary with constant, spring, damper, friction, center and jolt (numbers; null: none). False, with an error, for another key or a value of the wrong type.</summary>
     [UserChange]
     public bool set_force_feedback(Variant force)
@@ -379,16 +371,4 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     // An _on command with nothing else to check: the device argument, then the change.
     private T OnDevice<T>(string method, InputDeviceInfo device, Func<T> work, T refused)
         => DeviceArg(device, method) ? _a.Answer(method, work, refused) : refused;
-
-    /// <summary>GDScript: sets the vibration strength setting's name.</summary>
-    [UserChange]
-    public bool set_vibration_strength_setting(string name) => _a.Change("set_vibration_strength_setting", () => VibrationStrengthSetting = name);
-
-    /// <summary>GDScript: sets the force feedback strength setting's name.</summary>
-    [UserChange]
-    public bool set_force_feedback_strength_setting(string name) => _a.Change("set_force_feedback_strength_setting", () => ForceFeedbackStrengthSetting = name);
-
-    /// <summary>GDScript: sets the refresh period of slow effects.</summary>
-    [UserChange]
-    public bool set_refresh_seconds(float seconds) => _a.Change("set_refresh_seconds", () => RefreshSeconds = seconds);
 }

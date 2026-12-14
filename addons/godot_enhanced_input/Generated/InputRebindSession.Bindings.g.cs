@@ -9,15 +9,59 @@ namespace GodotEnhancedInput;
 
 partial class InputRebindSession
 {
+    /// <inheritdoc cref="Cancel"/>
+    public bool cancel()
+    {
+        try { return Cancel(); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("cancel", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Commit"/>
+    public bool commit()
+    {
+        try { return Commit(); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("commit", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="GetChangedSlots"/>
+    public string[] get_changed_slots()
+    {
+        try { return [.. GetChangedSlots()]; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_changed_slots", e)) { return default; }
+    }
+
     /// <inheritdoc cref="UndoCount"/>
-    public int get_undo_count() => UndoCount;
+    public int get_undo_count()
+    {
+        try { return UndoCount; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_undo_count", e)) { return default; }
+    }
 
     /// <inheritdoc cref="User"/>
-    public InputUser get_user() => User;
+    public InputUser get_user()
+    {
+        try { return User; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_user", e)) { return default; }
+    }
 
     /// <inheritdoc cref="HasChanges"/>
-    public bool has_changes() => HasChanges;
+    public bool has_changes()
+    {
+        try { return HasChanges; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("has_changes", e)) { return default; }
+    }
 
     /// <inheritdoc cref="IsOpen"/>
-    public bool is_open() => IsOpen;
+    public bool is_open()
+    {
+        try { return IsOpen; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_open", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Undo"/>
+    public bool undo()
+    {
+        try { return Undo(); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("undo", e)) { return default; }
+    }
 }

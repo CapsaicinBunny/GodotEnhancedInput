@@ -9,19 +9,59 @@ namespace GodotEnhancedInput;
 
 partial class InputUserRebinding
 {
+    /// <inheritdoc cref="ForceCancelCapture"/>
+    [UserChange]
+    public bool force_cancel_capture()
+    {
+        try { ForceCancelCapture(); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("force_cancel_capture", e)) { return default; }
+    }
+
     /// <inheritdoc cref="CurrentCapture"/>
     [UserRead]
-    public RebindCapture get_current_capture() => CurrentCapture;
+    public RebindCapture get_current_capture()
+    {
+        try { return CurrentCapture; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_current_capture", e)) { return default; }
+    }
 
     /// <inheritdoc cref="GetKnownContexts"/>
     [UserRead]
-    public Godot.Collections.Array<EnhancedInputMappingContext> get_known_contexts() => new Godot.Collections.Array<EnhancedInputMappingContext>(GetKnownContexts());
+    public Godot.Collections.Array<EnhancedInputMappingContext> get_known_contexts()
+    {
+        try { return new Godot.Collections.Array<EnhancedInputMappingContext>(GetKnownContexts()); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_known_contexts", e)) { return default; }
+    }
 
     /// <inheritdoc cref="Session"/>
     [UserRead]
-    public InputRebindSession get_session() => Session;
+    public InputRebindSession get_session()
+    {
+        try { return Session; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_session", e)) { return default; }
+    }
 
     /// <inheritdoc cref="User"/>
     [UserRead]
-    public InputUser get_user() => User;
+    public InputUser get_user()
+    {
+        try { return User; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_user", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Reset"/>
+    [UserChange]
+    public bool reset(string id)
+    {
+        try { return Reset(id); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("reset", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="ResetAll"/>
+    [UserChange]
+    public bool reset_all()
+    {
+        try { ResetAll(); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("reset_all", e)) { return default; }
+    }
 }

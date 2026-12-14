@@ -9,18 +9,66 @@ namespace GodotEnhancedInput;
 
 partial class InputRoute
 {
+    /// <inheritdoc cref="Devices"/>
+    public Godot.Collections.Array<InputDeviceInfo> get_devices()
+    {
+        try { return new Godot.Collections.Array<InputDeviceInfo>(Devices); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_devices", e)) { return default; }
+    }
+
     /// <inheritdoc cref="PointerRegion"/>
-    public Control get_pointer_region() => PointerRegion;
+    public Control get_pointer_region()
+    {
+        try { return PointerRegion; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_pointer_region", e)) { return default; }
+    }
 
     /// <inheritdoc cref="Window"/>
-    public Window get_window() => Window;
+    public Window get_window()
+    {
+        try { return Window; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_window", e)) { return default; }
+    }
 
     /// <inheritdoc cref="IsManual"/>
-    public bool is_manual() => IsManual;
+    public bool is_manual()
+    {
+        try { return IsManual; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_manual", e)) { return default; }
+    }
 
     /// <inheritdoc cref="IsShared"/>
-    public bool is_shared() => IsShared;
+    public bool is_shared()
+    {
+        try { return IsShared; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_shared", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Replace"/>
+    public InputRoute replace(InputDeviceInfo from, InputDeviceInfo to)
+    {
+        try { return Replace(from, to); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("replace", e)) { return default; }
+    }
 
     /// <inheritdoc cref="Shared"/>
-    public InputRoute shared() => Shared();
+    public InputRoute shared()
+    {
+        try { return Shared(); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("shared", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="WithInputMap"/>
+    public InputRoute with_input_map()
+    {
+        try { return WithInputMap(); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("with_input_map", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="WithPointerRegion"/>
+    public InputRoute with_pointer_region(Control region)
+    {
+        try { return WithPointerRegion(region); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("with_pointer_region", e)) { return default; }
+    }
 }

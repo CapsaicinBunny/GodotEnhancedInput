@@ -10,17 +10,109 @@ namespace GodotEnhancedInput;
 partial class InputTester
 {
     /// <inheritdoc cref="ClearCaptures"/>
-    public void clear_captures() => ClearCaptures();
+    public void clear_captures()
+    {
+        try { ClearCaptures(); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("clear_captures", e)) { return; }
+    }
 
     /// <inheritdoc cref="Close"/>
-    public void close() => Close();
+    public void close()
+    {
+        try { Close(); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("close", e)) { return; }
+    }
+
+    /// <inheritdoc cref="Feed"/>
+    [UserChange]
+    public bool feed(InputEvent @event)
+    {
+        try { Feed(@event); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("feed", e)) { return default; }
+    }
 
     /// <inheritdoc cref="CaptureEveryTick"/>
-    public bool get_capture_every_tick() => CaptureEveryTick;
+    public bool get_capture_every_tick()
+    {
+        try { return CaptureEveryTick; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_capture_every_tick", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Host"/>
+    public EnhancedInput get_host()
+    {
+        try { return Host; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_host", e)) { return default; }
+    }
 
     /// <inheritdoc cref="StepSeconds"/>
-    public double get_step_seconds() => StepSeconds;
+    [UserChange]
+    public double get_step_seconds()
+    {
+        try { return StepSeconds; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_step_seconds", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="User"/>
+    public InputUser get_user()
+    {
+        try { return User; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_user", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="MoveMouse"/>
+    [UserChange]
+    public bool move_mouse(Vector2 relative)
+    {
+        try { MoveMouse(relative); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("move_mouse", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="RemoveDevice"/>
+    [UserChange]
+    public bool remove_device(InputDeviceInfo device)
+    {
+        try { RemoveDevice(device); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("remove_device", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="SetAxis"/>
+    [UserChange]
+    public bool set_axis(long axis, float value, int pad)
+    {
+        if (!global::GodotEnhancedInput.ScriptArguments.Enum(axis, "set_axis", "axis", out JoyAxis enum0)) return default;
+        try { SetAxis(enum0, value, pad); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_axis", e)) { return default; }
+    }
 
     /// <inheritdoc cref="CaptureEveryTick"/>
-    public void set_capture_every_tick(bool capture_every_tick) => CaptureEveryTick = capture_every_tick;
+    public void set_capture_every_tick(bool capture_every_tick)
+    {
+        try { CaptureEveryTick = capture_every_tick; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_capture_every_tick", e)) { return; }
+    }
+
+    /// <inheritdoc cref="StepSeconds"/>
+    [UserChange]
+    public bool set_step_seconds(double step_seconds)
+    {
+        try { StepSeconds = step_seconds; return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_step_seconds", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Tick"/>
+    [UserChange]
+    public bool tick(int ticks)
+    {
+        try { Tick(ticks); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("tick", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="TickFor"/>
+    [UserChange]
+    public bool tick_for(double seconds)
+    {
+        try { TickFor(seconds); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("tick_for", e)) { return default; }
+    }
 }

@@ -21,6 +21,7 @@ public sealed partial class InputUser
     /// configuration. Loading another configuration releases those holds and only those; contexts the game pushed
     /// stay as long as the new configuration still contains them (a context it does not contain is removed).
     /// </summary>
+    [UserChange]
     public void LoadConfiguration(EnhancedInputConfig config, bool activateStartupContexts = true)
     {
         var runtime = Changing();
@@ -206,6 +207,7 @@ public sealed partial class InputUser
     /// Ends every context's activation, for every holder, whoever pushed it. A forceful operation (a reset, a return to the
     /// title screen): to end only your own holds, release their handles or the <see cref="InputScope"/> that keeps them.
     /// </summary>
+    [UserChange]
     public void ClearAllContexts()
     {
         var runtime = Changing();
@@ -255,5 +257,6 @@ public sealed partial class InputUser
     }
 
     /// <summary>After editing a binding of an active context in place: the user compiles its bindings again.</summary>
+    [UserChange]
     public void RefreshBindings() => Changing().RefreshBindings();
 }

@@ -143,10 +143,6 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
         }
     }
 
-    /// <summary>GDScript: back to the base bindings. False, with an error, on a closed user.</summary>
-    [UserChange]
-    public bool use_base() => _a.Change("use_base", UseBase);
-
     /// <summary>
     /// GDScript: a binding as the user reads it in a context (the layout, then the profile), as a Dictionary: binding,
     /// source, layout_source, modifiers, triggers, enabled, prompt_glyph, groups, controllers, rebind_id, is_rebindable,

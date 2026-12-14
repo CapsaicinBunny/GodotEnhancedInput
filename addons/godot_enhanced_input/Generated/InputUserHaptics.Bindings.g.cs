@@ -11,21 +11,81 @@ partial class InputUserHaptics
 {
     /// <inheritdoc cref="ForceFeedbackStrengthSetting"/>
     [UserRead]
-    public string get_force_feedback_strength_setting() => ForceFeedbackStrengthSetting;
+    public string get_force_feedback_strength_setting()
+    {
+        try { return ForceFeedbackStrengthSetting; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_force_feedback_strength_setting", e)) { return default; }
+    }
 
     /// <inheritdoc cref="Playing"/>
     [UserRead]
-    public Godot.Collections.Array<HapticHandle> get_playing() => new Godot.Collections.Array<HapticHandle>(Playing);
+    public Godot.Collections.Array<HapticHandle> get_playing()
+    {
+        try { return new Godot.Collections.Array<HapticHandle>(Playing); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_playing", e)) { return default; }
+    }
 
     /// <inheritdoc cref="RefreshSeconds"/>
     [UserRead]
-    public float get_refresh_seconds() => RefreshSeconds;
+    public float get_refresh_seconds()
+    {
+        try { return RefreshSeconds; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_refresh_seconds", e)) { return default; }
+    }
 
     /// <inheritdoc cref="User"/>
     [UserRead]
-    public InputUser get_user() => User;
+    public InputUser get_user()
+    {
+        try { return User; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_user", e)) { return default; }
+    }
 
     /// <inheritdoc cref="VibrationStrengthSetting"/>
     [UserRead]
-    public string get_vibration_strength_setting() => VibrationStrengthSetting;
+    public string get_vibration_strength_setting()
+    {
+        try { return VibrationStrengthSetting; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_vibration_strength_setting", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="ForceFeedbackStrengthSetting"/>
+    [UserChange]
+    public bool set_force_feedback_strength_setting(string force_feedback_strength_setting)
+    {
+        try { ForceFeedbackStrengthSetting = force_feedback_strength_setting; return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_force_feedback_strength_setting", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="RefreshSeconds"/>
+    [UserChange]
+    public bool set_refresh_seconds(float refresh_seconds)
+    {
+        try { RefreshSeconds = refresh_seconds; return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_refresh_seconds", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="VibrationStrengthSetting"/>
+    [UserChange]
+    public bool set_vibration_strength_setting(string vibration_strength_setting)
+    {
+        try { VibrationStrengthSetting = vibration_strength_setting; return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_vibration_strength_setting", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="StopAll"/>
+    [UserChange]
+    public bool stop_all()
+    {
+        try { StopAll(); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("stop_all", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="VibrateHandheld"/>
+    [UserChange]
+    public bool vibrate_handheld(int milliseconds, float amplitude)
+    {
+        try { return VibrateHandheld(milliseconds, amplitude); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("vibrate_handheld", e)) { return default; }
+    }
 }

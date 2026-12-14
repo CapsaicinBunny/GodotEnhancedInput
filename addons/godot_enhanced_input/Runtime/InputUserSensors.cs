@@ -51,16 +51,4 @@ public sealed partial class InputUserSensors : RefCounted, IUserFeature
     /// <summary>Whether the user may read a joypad (its route gives it).</summary>
     [UserRead]
     internal bool MayUseJoypad(int device) => _a.Reading is { } runtime && runtime.MayUseJoypad(device, _a.State.Host);
-
-    /// <summary>GDScript: polls the sensors or not. False, with an error, on a closed user.</summary>
-    [UserChange]
-    public bool set_poll(bool poll) => _a.Change("set_poll", () => Poll = poll);
-
-    /// <summary>GDScript: sets the orientation's pull to gravity. False, with an error, on a closed user.</summary>
-    [UserChange]
-    public bool set_orientation_gravity_rate(float rate) => _a.Change("set_orientation_gravity_rate", () => OrientationGravityRate = rate);
-
-    /// <summary>GDScript: resets a pad's orientation (−1: all). False, with an error, on a closed user.</summary>
-    [UserChange]
-    public bool reset_orientation(int device) => _a.Change("reset_orientation", () => ResetOrientation(device));
 }
