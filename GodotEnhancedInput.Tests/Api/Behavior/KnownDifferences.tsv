@@ -44,10 +44,6 @@ prompts.text_for of an undefined kind	B1	returned,script-refused	script refuses 
 scope keep: null	B1	script-refused	script refuses what C# accepts (null or empty argument): keep: expected a ContextHandle, HapticHandle, ActionSubscription, InjectionHandle, VirtualControlHandle or another InputScope; got null.
 scope on: no events	B1	returned,script-refused	script refuses what C# accepts (events value): on: events must be a name (started, ongoing, triggered, completed, canceled), an array of names, or flags; got 0.
 virtual control cancel_with_reason: an undefined number	B1	returned,script-refused	script refuses what C# accepts (undefined enum value): cancel_with_reason: no end reason "999".
-scope play_haptic: an effect whose duration is not finite	B3	error-name	C# throws ArgumentOutOfRangeException; the script reports it under haptics.play, not play_haptic
-scope play_haptic: its user closed	B3	error-name	C# throws ObjectDisposedException; the script reports it under haptics.play, not play_haptic
-scope play_haptic_on: its user closed	B3	error-name	C# throws ObjectDisposedException; the script reports it under haptics.play_on, not play_haptic_on
-scope play_haptic_on: no device	B3	error-name	C# throws ArgumentNullException; the script reports it under haptics.play_on, not play_haptic_on
 feed a press	G1	returned	return differs: C# false, GDScript true (feed and feed_at_stage: the script form returns whether the event was taken, C# whether it was handled; kept by its adapter)
 feed_at_stage early	G1	returned	return differs: C# false, GDScript true (feed and feed_at_stage: the script form returns whether the event was taken, C# whether it was handled; kept by its adapter)
 feed_at_stage unhandled	G1	returned	return differs: C# false, GDScript true (feed and feed_at_stage: the script form returns whether the event was taken, C# whether it was handled; kept by its adapter)

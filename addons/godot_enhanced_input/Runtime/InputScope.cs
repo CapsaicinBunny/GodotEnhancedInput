@@ -352,12 +352,13 @@ public sealed partial class InputScope : RefCounted
     private VirtualControlHandle ScriptHoldVirtualControl(string name, Variant value, string method)
         => ForUser(method, default) is { } user ? Keep(user.hold_virtual_control(name, value)) : null;
 
-    // play_haptic / play_haptic_on: through the user's haptics forms; null, with an error, for no effect.
+    // play_haptic / play_haptic_on: the user's haptics play it, a refusal (a caller error, as the generated forms
+    // classify one) reported under the method the script called; null, with an error, for no effect.
     [IgnoreMember]
     private HapticHandle ScriptPlayHaptic(HapticEffect effect, float strength, bool loop, string method)
     {
         if (ForUser(method, default) is not { } user) return null;
-        if (effect != null) return KeepHaptic(user.Haptics.play(effect, strength, loop));
+        if (effect != null) return Played(() => user.Haptics.Play(effect, strength, loop), method);
         GD.PushError($"[GodotEnhancedInput] {method}: no effect.");
         return null;
     }
@@ -366,9 +367,20 @@ public sealed partial class InputScope : RefCounted
     private HapticHandle ScriptPlayHapticOn(InputDeviceInfo device, HapticEffect effect, float strength, bool loop, string method)
     {
         if (ForUser(method, default) is not { } user) return null;
-        if (effect != null) return KeepHaptic(user.Haptics.play_on(device, effect, strength, loop));
+        if (effect != null) return Played(() => user.Haptics.Play(device, effect, strength, loop), method);
         GD.PushError($"[GodotEnhancedInput] {method}: no effect.");
         return null;
+    }
+
+    [IgnoreMember]
+    private HapticHandle Played(Func<HapticHandle> play, string method)
+    {
+        try { return KeepHaptic(play()); }
+        catch (Exception e) when (UserChanges.IsCallerError(e))
+        {
+            GD.PushError($"[GodotEnhancedInput] {method}: {e.Message}");
+            return null;
+        }
     }
 
     // keep: a context hold, a subscription, an injection or virtual control handle, a haptic handle or another scope;
