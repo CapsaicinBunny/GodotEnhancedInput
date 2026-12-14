@@ -30,19 +30,59 @@ internal sealed class ScriptApiAttribute : Attribute
     public ScriptApiAttribute(params Type[] types) { }
 }
 
-/// <summary>A generated binding under another name than the naming rules give (for a property: its getter's name).</summary>
+/// <summary>A generated binding under another name than the naming rules give (for a property: its getter's name), or the names of an overload.</summary>
 [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Method | AttributeTargets.Property, AllowMultiple = true)]
 [Conditional("GEI_SCRIPT_BINDINGS")]
 internal sealed class ScriptBindAttribute : Attribute
 {
-    /// <summary>On the member itself.</summary>
-    public ScriptBindAttribute(string name) { }
+    /// <summary>
+    /// On the member itself (on a method with overloads: on each overload). Two names for a method with optional
+    /// parameters: the short form (the required arguments; the others take their C# defaults) and the full form.
+    /// </summary>
+    public ScriptBindAttribute(params string[] names) { }
 
     /// <summary>On the assembly: the member of the type.</summary>
-    public ScriptBindAttribute(Type type, string member, string name) { }
+    public ScriptBindAttribute(Type type, string member, params string[] names) { }
 
     /// <summary>For a property with a public setter: the setter's script name.</summary>
     public string Setter { get; set; }
+
+    /// <summary>For a property: scripts read it as a property (<c>user.layouts</c>), not through a getter method.</summary>
+    public bool Property { get; set; }
+
+    /// <summary>
+    /// The shared internal adapter the form forwards to, for a member whose script form takes or answers something its C#
+    /// signature cannot carry (a generic read, an out value): <c>Type.Method</c>, a static method taking the object, the
+    /// script arguments and the script method's name. The script signature is the adapter's, without the object and the
+    /// name.
+    /// </summary>
+    public string Via { get; set; }
+}
+
+/// <summary>
+/// On a reader's generic read (<c>Read&lt;T&gt;</c>): its script forms are the typed reads of the assembly's
+/// [ScriptRead] list, one list for every reader (D6).
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+[Conditional("GEI_SCRIPT_BINDINGS")]
+internal sealed class ScriptReadsAttribute : Attribute
+{
+}
+
+/// <summary>
+/// One typed read scripts get from a reader's generic read: <c>form(action)</c> reads the action as <c>type</c>
+/// (converted by the type's [ScriptReturn] when it does not cross as it is), or as the structured <c>kind</c>, converted
+/// by <c>converter</c> (Type.Method, taking the action's value).
+/// </summary>
+[AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
+[Conditional("GEI_SCRIPT_BINDINGS")]
+internal sealed class ScriptReadAttribute : Attribute
+{
+    /// <summary>The read as <paramref name="type"/>.</summary>
+    public ScriptReadAttribute(string form, Type type) { }
+
+    /// <summary>The read of a structured value of <paramref name="kind"/> (an ActionValueKind name: use nameof), as the dictionary <paramref name="converter"/> builds.</summary>
+    public ScriptReadAttribute(string form, string kind, string converter) { }
 }
 
 /// <summary>The member's binding is written by hand: these script methods (on this type, or on <see cref="On"/>).</summary>

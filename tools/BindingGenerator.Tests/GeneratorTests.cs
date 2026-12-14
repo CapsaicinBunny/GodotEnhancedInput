@@ -127,8 +127,8 @@ public sealed class GeneratorTests
             """);
         Assert.Equal("", Codes(r));
         var file = r.Files["addons/x/Generated/Reader.Bindings.g.cs"];
-        Assert.Contains("public bool was_pressed(Variant action) => ((IReader)this).ScriptAction(action, \"was_pressed\") is { } resolved0 ? WasPressed(resolved0) : default;", file);
-        Assert.Contains("public Godot.Collections.Dictionary get_state(Variant action) => ((IReader)this).ScriptAction(action, \"get_state\") is { } resolved0 ? Convert.Data(GetState(resolved0)) : default;", file);
+        Assert.Contains("public bool was_pressed(Variant action)\n    {\n        if (((IReader)this).ScriptAction(action, \"was_pressed\") is not { } resolved0) return default;\n        return WasPressed(resolved0);\n    }", file);
+        Assert.Contains("if (((IReader)this).ScriptAction(action, \"get_state\") is not { } resolved0) return default;\n        return Convert.Data(GetState(resolved0));", file);
         Assert.Equal("Act", Method(r, "Reader", "was_pressed").Parameters[0].Accepts);
     }
 
@@ -286,11 +286,11 @@ public sealed class GeneratorTests
     {
         var r = Run(Header + """
             [assembly: ScriptApi(typeof(Thing), typeof(Host))]
+            [assembly: ScriptBind(typeof(Thing), nameof(Thing.Feature), "feature", Property = true)]
             [assembly: ScriptManual(typeof(Thing), nameof(Thing.ForAll), "for_all_route", On = typeof(Host))]
             public partial class Thing : RefCounted
             {
                 public Node Feature => null;
-                public Node feature => Feature;
                 public static Thing ForAll() => null;
             }
             public partial class Host : Node
@@ -301,8 +301,70 @@ public sealed class GeneratorTests
         Assert.Equal("", Codes(r));
         var feature = Method(r, "Thing", "feature");
         Assert.True(feature.IsProperty);
-        Assert.Equal(Reproduction.Exact, feature.Reproduction);
+        Assert.Equal(FormOrigin.Generated, feature.Origin);
+        Assert.Contains("public Node feature => Feature;", r.Files["addons/x/Generated/Thing.Bindings.g.cs"]);
         Assert.Equal(FormOrigin.Manual, Method(r, "Host", "for_all_route").Origin);
+    }
+
+    // Scripts have no overloads: each overload names its forms; two names are the short form (the optional arguments
+    // take the member's own defaults) and the full one (D1, D15). An unclassified overload is an error.
+    [Fact]
+    public void Overloads_AreBoundOneByOne_WithShortAndFullForms()
+    {
+        var r = Run(Header + """
+            [assembly: ScriptApi(typeof(Thing))]
+            public partial class Thing : RefCounted
+            {
+                [ScriptBind("push", "push_at")] public bool Push(string name, int priority = 3) => true;
+                [ScriptIgnore("C# only")] public bool Push(Node node) => true;
+            }
+            """);
+        Assert.Equal("", Codes(r));
+        var file = r.Files["addons/x/Generated/Thing.Bindings.g.cs"];
+        Assert.Contains("public bool push(string name) => Push(name);", file);
+        Assert.Contains("public bool push_at(string name, int priority) => Push(name, priority);", file);
+        Assert.Contains("<inheritdoc cref=\"Push(string, int)\"/>", file);
+
+        var unclassified = Run(Header + """
+            [assembly: ScriptApi(typeof(Thing))]
+            public partial class Thing : RefCounted
+            {
+                [ScriptBind("push")] public bool Push(string name) => true;
+                public bool Push(Node node) => true;
+            }
+            """);
+        Assert.Contains(unclassified.Diagnostics, d => d.Code == "SB021" && d.Message.Contains("one of 2 overloads", StringComparison.Ordinal));
+    }
+
+    // D6: a reader's generic read is bound as the assembly's one list of typed reads, through the shared generic adapter;
+    // Via forwards a form to a shared internal adapter, whose parameters are the script's.
+    [Fact]
+    public void TypedReads_AndAdapterForms_AreGenerated()
+    {
+        var r = Run(Header + """
+            [assembly: ScriptApi(typeof(Reader))]
+            [assembly: ScriptRead("get_bool", typeof(bool))]
+            [assembly: ScriptRead("get_pose", "Pose3D", "Values.Pose")]
+            public enum ActionValueKind { Pose3D }
+            public partial class Act : Resource { }
+            internal static class Values { public static Godot.Collections.Dictionary Pose(int value) => null; }
+            internal static class ScriptActionReads
+            {
+                public static T Get<T>(Reader reader, Variant action, string method) => default;
+                public static Godot.Collections.Dictionary Structured(Reader reader, Variant action, ActionValueKind kind, System.Func<int, Godot.Collections.Dictionary> build, string method) => null;
+                public static bool HasValue(Reader reader, Variant action, string method) => false;
+            }
+            public partial class Reader : RefCounted
+            {
+                [ScriptReads] public T Read<T>(Act action) => default;
+                [ScriptBind("has_value", Via = "ScriptActionReads.HasValue")] public bool TryRead<T>(Act action, out T value) { value = default; return false; }
+            }
+            """);
+        Assert.Equal("", Codes(r));
+        var file = r.Files["addons/x/Generated/Reader.Bindings.g.cs"];
+        Assert.Contains("public bool get_bool(Variant action) => global::GodotEnhancedInput.ScriptActionReads.Get<bool>(this, action, \"get_bool\");", file);
+        Assert.Contains("ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Pose3D, v => global::GodotEnhancedInput.Values.Pose(v), \"get_pose\")", file);
+        Assert.Contains("public bool has_value(Variant action) => global::GodotEnhancedInput.ScriptActionReads.HasValue(this, action, \"has_value\");", file);
     }
 
     [Fact]
@@ -383,8 +445,10 @@ public sealed class GeneratorTests
                 public Mode Current { get; set; }
             }
             """);
-        Assert.Contains("public bool use(Mode mode) => global::GodotEnhancedInput.ScriptArguments.Defined(mode, \"use\", \"mode\") ? Use(mode) : default;",
-            r.Files["addons/x/Generated/Thing.Bindings.g.cs"]);
+        var file = r.Files["addons/x/Generated/Thing.Bindings.g.cs"];
+        // Scripts pass any int (a long): one the enum's type cannot hold is refused before the call (D8).
+        Assert.Contains("public bool use(long mode)\n    {\n        if (!global::GodotEnhancedInput.ScriptArguments.Enum(mode, \"use\", \"mode\", out ", file);
+        Assert.Contains(" enum0)) return default;\n        return Use(enum0);\n    }", file);
         Assert.Contains(r.Diagnostics, d => d.Code == "SB021" && d.Message.Contains("Current's setter takes an enum", StringComparison.Ordinal));
     }
 

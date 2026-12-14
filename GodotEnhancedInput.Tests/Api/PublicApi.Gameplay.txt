@@ -1396,7 +1396,9 @@ sealed class GodotEnhancedInput.InputFrame : Godot.RefCounted
   public GodotEnhancedInput.InputLoop get_loop()
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
+  public GodotEnhancedInput.ReadStatus get_read_status(Godot.Variant action)
   public GodotEnhancedInput.TriggerPhase GetPhase(GodotEnhancedInput.EnhancedInputAction action)
+  public GodotEnhancedInput.TriggerPhase get_phase(Godot.Variant action)
   public T Read<T>(GodotEnhancedInput.EnhancedInputAction action)
   public bool HasBufferedTrigger(GodotEnhancedInput.EnhancedInputAction action, double withinSeconds)
   public bool IsInputDown(GodotEnhancedInput.EnhancedInputAction action)
@@ -1424,8 +1426,6 @@ sealed class GodotEnhancedInput.InputFrame : Godot.RefCounted
   public bool was_triggered(Godot.Variant action)
   public float get_float(Godot.Variant action)
   public int get_int(Godot.Variant action)
-  public int get_phase(Godot.Variant action)
-  public int get_read_status(Godot.Variant action)
   public long get_epoch()
   public override string ToString()
   public string get_option_id(Godot.Variant action)
@@ -2062,7 +2062,9 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public GodotEnhancedInput.InputUserSettings settings { get; }
   public GodotEnhancedInput.InputUserView View { get; }
   public GodotEnhancedInput.InputUserView view { get; }
+  public GodotEnhancedInput.ReadStatus get_read_status(Godot.Variant action)
   public GodotEnhancedInput.TriggerPhase GetPhase(GodotEnhancedInput.EnhancedInputAction action)
+  public GodotEnhancedInput.TriggerPhase get_phase(Godot.Variant action)
   public GodotEnhancedInput.VirtualControlHandle HoldVirtualControl(string name, Godot.Quaternion value)
   public GodotEnhancedInput.VirtualControlHandle HoldVirtualControl(string name, Godot.Vector2 value)
   public GodotEnhancedInput.VirtualControlHandle HoldVirtualControl(string name, Godot.Vector3 value)
@@ -2146,8 +2148,6 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public float get_float(Godot.Variant action)
   public int GetTriggerProgress(GodotEnhancedInput.EnhancedInputAction action, System.Collections.Generic.List<GodotEnhancedInput.TriggerProgress> into)
   public int get_int(Godot.Variant action)
-  public int get_phase(Godot.Variant action)
-  public int get_read_status(Godot.Variant action)
   public int? GetContextPriority(GodotEnhancedInput.EnhancedInputMappingContext context)
   public override string ToString()
   public string Name { get; set; }

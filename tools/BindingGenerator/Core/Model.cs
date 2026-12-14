@@ -86,6 +86,9 @@ internal sealed record ScriptMethod(
     /// <summary>Attributes a generated form carries, copied from its member ([UserRead], [UserChange], [ApiTier]).</summary>
     public IReadOnlyList<string> Attributes { get; init; } = Array.Empty<string>();
 
+    /// <summary>For a generated form: the cref of its member in the doc comment (with the parameters, for an overload).</summary>
+    public string? Cref { get; init; }
+
     /// <summary>The C# return type the generated form declares.</summary>
     public string? CSharpReturn { get; init; }
 

@@ -53,41 +53,4 @@ public sealed partial class InputUser
         InputUserRebinding.Forward(runtime, state);
         InputUserRecording.Forward(runtime, state);
     }
-
-    /// <summary>GDScript: the layouts (<see cref="Layouts"/>).</summary>
-    public InputUserLayouts layouts => Layouts;
-
-    /// <summary>GDScript: the prompts (<see cref="Prompts"/>).</summary>
-    public InputUserPrompts prompts => Prompts;
-
-    /// <summary>GDScript: the control schemes (<see cref="ControlSchemes"/>).</summary>
-    public InputUserControlSchemes control_schemes => ControlSchemes;
-
-    /// <summary>GDScript: the settings (<see cref="Settings"/>).</summary>
-    public InputUserSettings settings => Settings;
-
-    /// <summary>GDScript: the view (<see cref="View"/>).</summary>
-    public InputUserView view => View;
-
-    /// <summary>GDScript: the sensors (<see cref="Sensors"/>).</summary>
-    public InputUserSensors sensors => Sensors;
-
-    /// <summary>GDScript: the rebinding (<see cref="Rebinding"/>).</summary>
-    public InputUserRebinding rebinding => Rebinding;
-
-    /// <summary>GDScript: the profiles (<see cref="Profiles"/>).</summary>
-    public InputUserProfiles profiles => Profiles;
-
-    /// <summary>GDScript: the explicit owners (<see cref="Ownership"/>).</summary>
-    public InputUserOwnership ownership => Ownership;
-
-    /// <summary>GDScript: the haptics (<see cref="Haptics"/>).</summary>
-    public InputUserHaptics haptics => Haptics;
-
-    /// <summary>GDScript: the recording (<see cref="Recording"/>).</summary>
-    public InputUserRecording recording => Recording;
-
-    /// <summary>GDScript: the diagnostics (<see cref="Diagnostics"/>).</summary>
-    [ApiTier(ApiTier.Tooling)]
-    public InputUserDiagnostics diagnostics => Diagnostics;
 }

@@ -24,11 +24,32 @@ partial class InputUser
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("close", e)) { return; }
     }
 
+    /// <inheritdoc cref="ControlSchemes"/>
+    public InputUserControlSchemes control_schemes
+    {
+        get
+        {
+            try { return ControlSchemes; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("control_schemes", e)) { return default; }
+        }
+    }
+
     /// <inheritdoc cref="CreateScope"/>
     public InputScope create_scope(Node owner)
     {
         try { return CreateScope(owner); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("create_scope", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Diagnostics"/>
+    [ApiTier(ApiTier.Tooling)]
+    public InputUserDiagnostics diagnostics
+    {
+        get
+        {
+            try { return Diagnostics; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("diagnostics", e)) { return default; }
+        }
     }
 
     /// <inheritdoc cref="FindAction"/>
@@ -54,6 +75,13 @@ partial class InputUser
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("force_unbind_all", e)) { return default; }
     }
 
+    /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
+    public bool get_bool(Variant action)
+    {
+        try { return global::GodotEnhancedInput.ScriptActionReads.Get<bool>(this, action, "get_bool"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_bool", e)) { return default; }
+    }
+
     /// <inheritdoc cref="Configuration"/>
     public EnhancedInputConfig get_configuration()
     {
@@ -68,12 +96,26 @@ partial class InputUser
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_contexts", e)) { return default; }
     }
 
+    /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
+    public Godot.Collections.Dictionary get_custom(Variant action)
+    {
+        try { return global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Custom, v => global::GodotEnhancedInput.ScriptValues.CustomData(v), "get_custom"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_custom", e)) { return default; }
+    }
+
     /// <inheritdoc cref="EmitActionSignals"/>
     [UserChange]
     public bool get_emit_action_signals()
     {
         try { return EmitActionSignals; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_emit_action_signals", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
+    public float get_float(Variant action)
+    {
+        try { return global::GodotEnhancedInput.ScriptActionReads.Get<float>(this, action, "get_float"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_float", e)) { return default; }
     }
 
     /// <inheritdoc cref="Host"/>
@@ -83,11 +125,25 @@ partial class InputUser
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_host", e)) { return default; }
     }
 
+    /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
+    public int get_int(Variant action)
+    {
+        try { return global::GodotEnhancedInput.ScriptActionReads.Get<int>(this, action, "get_int"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_int", e)) { return default; }
+    }
+
     /// <inheritdoc cref="Name"/>
     public string get_name()
     {
         try { return Name; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_name", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
+    public string get_option_id(Variant action)
+    {
+        try { return global::GodotEnhancedInput.ScriptActionReads.Get<string>(this, action, "get_option_id"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_option_id", e)) { return default; }
     }
 
     /// <inheritdoc cref="GetOwnedDevices"/>
@@ -97,11 +153,90 @@ partial class InputUser
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_owned_devices", e)) { return default; }
     }
 
+    /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
+    public Godot.Collections.Dictionary get_pen(Variant action)
+    {
+        try { return global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.PenSample, v => global::GodotEnhancedInput.ScriptValues.PenData(v), "get_pen"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_pen", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="GetPhase"/>
+    public TriggerPhase get_phase(Variant action)
+    {
+        if (((IScriptActionReader)this).ScriptAction(action, "get_phase") is not { } resolved0) return default;
+        try { return GetPhase(resolved0); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_phase", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
+    public Godot.Collections.Dictionary get_pose(Variant action)
+    {
+        try { return global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Pose3D, v => global::GodotEnhancedInput.ScriptValues.PoseData(v), "get_pose"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_pose", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
+    public Godot.Collections.Dictionary get_pose2d(Variant action)
+    {
+        try { return global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Pose2D, v => global::GodotEnhancedInput.ScriptValues.Pose2DData(v), "get_pose2d"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_pose2d", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
+    public Godot.Collections.Dictionary get_ray(Variant action)
+    {
+        try { return global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Ray3D, v => global::GodotEnhancedInput.ScriptValues.RayData(v), "get_ray"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_ray", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="TryRead{T}(EnhancedInputAction, out T, out ReadStatus)"/>
+    public ReadStatus get_read_status(Variant action)
+    {
+        try { return global::GodotEnhancedInput.ScriptActionReads.ReadStatus(this, action, "get_read_status"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_read_status", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
+    public Quaternion get_rotation(Variant action)
+    {
+        try { return global::GodotEnhancedInput.ScriptActionReads.Get<Quaternion>(this, action, "get_rotation"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_rotation", e)) { return default; }
+    }
+
     /// <inheritdoc cref="Route"/>
     public InputRoute get_route()
     {
         try { return Route; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_route", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
+    public Godot.Collections.Dictionary get_sample(Variant action)
+    {
+        try { return ScriptValues.SampleData(global::GodotEnhancedInput.ScriptActionReads.Get<InputSample>(this, action, "get_sample")); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_sample", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
+    public Godot.Collections.Dictionary get_skeleton(Variant action)
+    {
+        try { return global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Skeleton, v => global::GodotEnhancedInput.ScriptValues.SkeletonData(v), "get_skeleton"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_skeleton", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="GetState"/>
+    public Godot.Collections.Dictionary get_state(Variant action)
+    {
+        if (((IScriptActionReader)this).ScriptAction(action, "get_state") is not { } resolved0) return default;
+        try { return ScriptValues.SnapshotData(GetState(resolved0)); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_state", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
+    public Godot.Collections.Dictionary get_touch(Variant action)
+    {
+        try { return global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.TouchContact, v => global::GodotEnhancedInput.ScriptValues.TouchData(v), "get_touch"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_touch", e)) { return default; }
     }
 
     /// <inheritdoc cref="GetUsableDevices"/>
@@ -111,11 +246,57 @@ partial class InputUser
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_usable_devices", e)) { return default; }
     }
 
+    /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
+    public Vector2 get_vector2(Variant action)
+    {
+        try { return global::GodotEnhancedInput.ScriptActionReads.Get<Vector2>(this, action, "get_vector2"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_vector2", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
+    public Vector3 get_vector3(Variant action)
+    {
+        try { return global::GodotEnhancedInput.ScriptActionReads.Get<Vector3>(this, action, "get_vector3"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_vector3", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
+    public Vector4 get_vector4(Variant action)
+    {
+        try { return global::GodotEnhancedInput.ScriptActionReads.Get<Vector4>(this, action, "get_vector4"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_vector4", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Haptics"/>
+    public InputUserHaptics haptics
+    {
+        get
+        {
+            try { return Haptics; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("haptics", e)) { return default; }
+        }
+    }
+
+    /// <inheritdoc cref="HasBufferedTrigger"/>
+    public bool has_buffered_trigger(Variant action, double within_seconds)
+    {
+        if (((IScriptActionReader)this).ScriptAction(action, "has_buffered_trigger") is not { } resolved0) return default;
+        try { return HasBufferedTrigger(resolved0, within_seconds); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("has_buffered_trigger", e)) { return default; }
+    }
+
     /// <inheritdoc cref="HasDevices"/>
     public bool has_devices()
     {
         try { return HasDevices; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("has_devices", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="TryRead{T}(EnhancedInputAction, out T)"/>
+    public bool has_value(Variant action)
+    {
+        try { return global::GodotEnhancedInput.ScriptActionReads.HasValue(this, action, "has_value"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("has_value", e)) { return default; }
     }
 
     /// <inheritdoc cref="IsActionEnabled"/>
@@ -126,11 +307,37 @@ partial class InputUser
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_action_enabled", e)) { return default; }
     }
 
+    /// <inheritdoc cref="IsInputDown"/>
+    public bool is_input_down(Variant action)
+    {
+        if (((IScriptActionReader)this).ScriptAction(action, "is_input_down") is not { } resolved0) return default;
+        try { return IsInputDown(resolved0); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_input_down", e)) { return default; }
+    }
+
     /// <inheritdoc cref="IsOpen"/>
     public bool is_open()
     {
         try { return IsOpen; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_open", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="IsTriggered"/>
+    public bool is_triggered(Variant action)
+    {
+        if (((IScriptActionReader)this).ScriptAction(action, "is_triggered") is not { } resolved0) return default;
+        try { return IsTriggered(resolved0); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_triggered", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Layouts"/>
+    public InputUserLayouts layouts
+    {
+        get
+        {
+            try { return Layouts; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("layouts", e)) { return default; }
+        }
     }
 
     /// <inheritdoc cref="LoadConfiguration"/>
@@ -141,12 +348,80 @@ partial class InputUser
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("load_configuration", e)) { return default; }
     }
 
+    /// <inheritdoc cref="Ownership"/>
+    public InputUserOwnership ownership
+    {
+        get
+        {
+            try { return Ownership; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("ownership", e)) { return default; }
+        }
+    }
+
+    /// <inheritdoc cref="Profiles"/>
+    public InputUserProfiles profiles
+    {
+        get
+        {
+            try { return Profiles; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("profiles", e)) { return default; }
+        }
+    }
+
+    /// <inheritdoc cref="Prompts"/>
+    public InputUserPrompts prompts
+    {
+        get
+        {
+            try { return Prompts; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("prompts", e)) { return default; }
+        }
+    }
+
+    /// <inheritdoc cref="Read(EnhancedInputAction)"/>
+    public Godot.Collections.Dictionary read(Variant action)
+    {
+        if (((IScriptActionReader)this).ScriptAction(action, "read") is not { } resolved0) return default;
+        try { return ScriptValues.ValueData(Read(resolved0)); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("read", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Rebinding"/>
+    public InputUserRebinding rebinding
+    {
+        get
+        {
+            try { return Rebinding; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("rebinding", e)) { return default; }
+        }
+    }
+
+    /// <inheritdoc cref="Recording"/>
+    public InputUserRecording recording
+    {
+        get
+        {
+            try { return Recording; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("recording", e)) { return default; }
+        }
+    }
+
     /// <inheritdoc cref="RefreshBindings"/>
     [UserChange]
     public bool refresh_bindings()
     {
         try { RefreshBindings(); return true; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("refresh_bindings", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Sensors"/>
+    public InputUserSensors sensors
+    {
+        get
+        {
+            try { return Sensors; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("sensors", e)) { return default; }
+        }
     }
 
     /// <inheritdoc cref="SetActionEnabled"/>
@@ -171,5 +446,81 @@ partial class InputUser
     {
         try { Name = name; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_name", e)) { return; }
+    }
+
+    /// <inheritdoc cref="Settings"/>
+    public InputUserSettings settings
+    {
+        get
+        {
+            try { return Settings; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("settings", e)) { return default; }
+        }
+    }
+
+    /// <inheritdoc cref="TryConsumeBufferedTrigger"/>
+    public bool try_consume_buffered_trigger(Variant action, double within_seconds)
+    {
+        if (((IScriptActionReader)this).ScriptAction(action, "try_consume_buffered_trigger") is not { } resolved0) return default;
+        try { return TryConsumeBufferedTrigger(resolved0, within_seconds); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("try_consume_buffered_trigger", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="View"/>
+    public InputUserView view
+    {
+        get
+        {
+            try { return View; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("view", e)) { return default; }
+        }
+    }
+
+    /// <inheritdoc cref="WasCanceled"/>
+    public bool was_canceled(Variant action)
+    {
+        if (((IScriptActionReader)this).ScriptAction(action, "was_canceled") is not { } resolved0) return default;
+        try { return WasCanceled(resolved0); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("was_canceled", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="WasCompleted"/>
+    public bool was_completed(Variant action)
+    {
+        if (((IScriptActionReader)this).ScriptAction(action, "was_completed") is not { } resolved0) return default;
+        try { return WasCompleted(resolved0); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("was_completed", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="WasPressed"/>
+    public bool was_pressed(Variant action)
+    {
+        if (((IScriptActionReader)this).ScriptAction(action, "was_pressed") is not { } resolved0) return default;
+        try { return WasPressed(resolved0); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("was_pressed", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="WasReleased"/>
+    public bool was_released(Variant action)
+    {
+        if (((IScriptActionReader)this).ScriptAction(action, "was_released") is not { } resolved0) return default;
+        try { return WasReleased(resolved0); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("was_released", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="WasStarted"/>
+    public bool was_started(Variant action)
+    {
+        if (((IScriptActionReader)this).ScriptAction(action, "was_started") is not { } resolved0) return default;
+        try { return WasStarted(resolved0); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("was_started", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="WasTriggered"/>
+    public bool was_triggered(Variant action)
+    {
+        if (((IScriptActionReader)this).ScriptAction(action, "was_triggered") is not { } resolved0) return default;
+        try { return WasTriggered(resolved0); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("was_triggered", e)) { return default; }
     }
 }

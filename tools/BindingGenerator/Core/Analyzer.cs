@@ -25,16 +25,39 @@ internal sealed class Analyzer
     private readonly SourceSet _source;
     private readonly AnalyzerOptions _options;
     private readonly List<Diagnostic> _diagnostics = new();
-    private readonly INamedTypeSymbol? _api, _bind, _manual, _ignore, _only, _enum, _parameter, _return;
+    private readonly INamedTypeSymbol? _api, _bind, _manual, _ignore, _only, _enum, _parameter, _return, _read, _reads;
 
     // Adapters ([ScriptParameter], [ScriptReturn]): a C# type scripts pass as a Variant, by the name of its resolver;
     // a C# type scripts get converted, by its converter.
     private readonly Dictionary<ITypeSymbol, string> _parameterAdapters = new(SymbolEqualityComparer.Default);
     private readonly Dictionary<ITypeSymbol, (string Call, ITypeSymbol Returns)> _returnAdapters = new(SymbolEqualityComparer.Default);
 
-    private sealed record Classification(MemberClass Class, string[] Forms, string? Reason, string? Setter, INamedTypeSymbol? On, string Location);
+    private sealed record Classification(MemberClass Class, string[] Forms, string? Reason, string? Setter, INamedTypeSymbol? On, string Location)
+    {
+        public bool Property { get; init; }
+        public string? Via { get; init; }
+        public bool Reads { get; init; }
+    }
 
+    /// <summary>How a generated form calls its member.</summary>
+    private enum FormKind { Full, Short, Setter, Property, Read }
+
+    /// <summary>One form to generate: its name, the member (the overload) it calls, and how.</summary>
+    private sealed record FormSpec(string Name, ISymbol Symbol, FormKind Kind)
+    {
+        public ReadEntry? Read { get; init; }
+        public string? Via { get; init; }
+        /// <summary>For a method whose overloads are not classified one by one: how many it has (it cannot be generated).</summary>
+        public int Overloads { get; init; }
+    }
+
+    /// <summary>A typed read of the assembly's [ScriptRead] list: as a type, or as a structured kind and its converter.</summary>
+    private sealed record ReadEntry(string Form, ITypeSymbol? Type, string? Kind, string? Converter, string Location);
+
+    private readonly List<ReadEntry> _readList = new();
     private readonly Dictionary<(INamedTypeSymbol, string), Classification> _classified = new(new KeyComparer());
+    // A classification on one overload of a method (scripts have no overloads: each overload names its own forms).
+    private readonly Dictionary<ISymbol, Classification> _overloads = new(SymbolEqualityComparer.Default);
     private readonly Dictionary<(INamedTypeSymbol, string), (string Reason, string Location)> _scriptOnly = new(new KeyComparer());
 
     public Analyzer(SourceSet source, AnalyzerOptions? options = null)
@@ -50,6 +73,8 @@ internal sealed class Analyzer
         _enum = c.GetTypeByMetadataName(Ns + "ScriptEnumAttribute");
         _parameter = c.GetTypeByMetadataName(Ns + "ScriptParameterAttribute");
         _return = c.GetTypeByMetadataName(Ns + "ScriptReturnAttribute");
+        _read = c.GetTypeByMetadataName(Ns + "ScriptReadAttribute");
+        _reads = c.GetTypeByMetadataName(Ns + "ScriptReadsAttribute");
     }
 
     public IReadOnlyList<Diagnostic> Diagnostics => _diagnostics;
@@ -64,6 +89,7 @@ internal sealed class Analyzer
 
         var types = ScriptTypes();
         ReadAdapters();
+        ReadTypedReads();
         ReadClassifications(types);
 
         // A type with script methods that is not [ScriptApi] escapes every check here.
@@ -73,7 +99,7 @@ internal sealed class Analyzer
                 Error("SB018", $"{t.Name} has script methods ({form.Name}…) but is not [ScriptApi]: add it, so its members are classified and checked.", Where(form));
 
         // Pass 1: each member's forms, and which script method each form claims (on its own type or another).
-        var members = new Dictionary<INamedTypeSymbol, List<(MemberEntry Entry, ISymbol[] Symbols, Classification? Explicit)>>(SymbolEqualityComparer.Default);
+        var members = new Dictionary<INamedTypeSymbol, List<(MemberEntry Entry, ISymbol[] Symbols, List<FormSpec> Specs)>>(SymbolEqualityComparer.Default);
         foreach (var type in types)
             members[type] = PublicMembers(type).Select(group => Classify(type, group)).ToList();
 
@@ -89,24 +115,30 @@ internal sealed class Analyzer
         var methods = new Dictionary<INamedTypeSymbol, List<ScriptMethod>>(SymbolEqualityComparer.Default);
         var claimed = new HashSet<(INamedTypeSymbol, string)>(new KeyComparer());
         foreach (var type in types)
-            foreach (var (entry, symbols, _) in members[type])
+            foreach (var (entry, symbols, specs) in members[type])
             {
                 if (entry.Class == MemberClass.CSharpOnly) continue;
                 var on = entry.FormsOn != null ? types.Concat(AllTypes()).First(t => t.Name == entry.FormsOn) : type;
                 if (!methods.ContainsKey(on)) methods[on] = new List<ScriptMethod>();
-                foreach (var form in entry.Forms)
+                if (entry.Class == MemberClass.Manual)
                 {
-                    claimed.Add((on, form));
-                    var existing = HandWritten(on).GetValueOrDefault(form);
-                    if (entry.Class == MemberClass.Manual)
+                    foreach (var form in entry.Forms)
                     {
+                        claimed.Add((on, form));
+                        var existing = HandWritten(on).GetValueOrDefault(form);
                         if (existing == null)
                             Error("SB010", $"{entry.Type}.{entry.Member} is [ScriptManual] with \"{form}\", but {on.Name} has no method {form}.", Where(symbols[0]));
                         else methods[on].AddRange(existing.Select(m => Describe(on, m, FormOrigin.Manual, entry.Member, null)));
-                        continue;
                     }
+                    continue;
+                }
+                foreach (var spec in specs)
+                {
+                    string form = spec.Name;
+                    claimed.Add((on, form));
+                    var existing = HandWritten(on).GetValueOrDefault(form);
                     // Generated: by the rules or by [ScriptBind].
-                    var generated = Generate(type, entry, symbols, form, report: existing == null);
+                    var generated = Generate(type, entry, spec, report: existing == null);
                     if (existing == null)
                     {
                         if (generated != null) methods[on].Add(generated);
@@ -116,7 +148,7 @@ internal sealed class Analyzer
                     {
                         var described = Describe(on, hand, FormOrigin.HandWritten, entry.Member, null) with
                         {
-                            Reproduction = generated == null ? Reproduction.Custom : Compare(hand, generated, symbols),
+                            Reproduction = generated == null ? Reproduction.Custom : Compare(hand, generated, spec.Symbol),
                         };
                         methods[on].Add(described);
                         // Strict: a hand-written form the generator would write the same is redundant code to keep in step.
@@ -252,14 +284,47 @@ internal sealed class Analyzer
                 AddClassification(type, member, a, rest);
             }
 
-        // On a member.
+        // On a member. On a method with overloads, the attribute classifies that overload only.
         foreach (var type in types)
             foreach (var m in type.GetMembers())
+            {
+                var overload = m is IMethodSymbol && type.GetMembers(m.Name).OfType<IMethodSymbol>()
+                    .Count(o => o.MethodKind == MethodKind.Ordinary && o.DeclaredAccessibility == Accessibility.Public) > 1 ? m : null;
                 foreach (var a in m.GetAttributes())
                 {
                     if (Is(a, _only)) AddScriptOnly(type, m.Name, (string?)a.ConstructorArguments.FirstOrDefault().Value, Where(a));
-                    else if (Is(a, _bind) || Is(a, _manual) || Is(a, _ignore)) AddClassification(type, m.Name, a, a.ConstructorArguments.ToArray());
+                    else if (Is(a, _bind) || Is(a, _manual) || Is(a, _ignore)) AddClassification(type, m.Name, a, a.ConstructorArguments.ToArray(), overload);
+                    else if (Is(a, _reads))
+                    {
+                        if (m is not IMethodSymbol { IsGenericMethod: true, Parameters.Length: 1 })
+                            Error("SB044", $"[ScriptReads] on {type.Name}.{m.Name}: it goes on a generic read of one action (Read<T>(action)).", Where(a));
+                        else if (!_overloads.TryAdd(m, new Classification(MemberClass.Generated, _readList.Select(r => r.Form).ToArray(), null, null, null, Where(a)) { Reads = true }))
+                            Error("SB008", $"{type.Name}.{m.Name} is classified twice.", Where(a));
+                    }
                 }
+            }
+    }
+
+    // The assembly's typed reads ([ScriptRead]): one list for every reader's generic read (D6).
+    private void ReadTypedReads()
+    {
+        foreach (var a in AssemblyAttributes(_read))
+        {
+            switch (a.ConstructorArguments)
+            {
+                case [{ Value: string form }, { Value: ITypeSymbol type }]:
+                    _readList.Add(new ReadEntry(form, type, null, null, Where(a)));
+                    break;
+                case [{ Value: string form }, { Value: string kindName }, { Value: string converter }] when SyntaxFacts.IsValidIdentifier(kindName):
+                    _readList.Add(new ReadEntry(form, null, kindName, converter, Where(a)));
+                    break;
+                default:
+                    Error("SB045", "[ScriptRead] needs a script name and a type, or a structured kind and its converter.", Where(a));
+                    continue;
+            }
+            if (!Naming.IsScriptName(_readList[^1].Form)) Error("SB016", $"\"{_readList[^1].Form}\" ([ScriptRead]) is not a snake_case script name.", Where(a));
+            if (_readList.Count(r => r.Form == _readList[^1].Form) > 1) Error("SB045", $"[ScriptRead] lists {_readList[^1].Form} twice.", Where(a));
+        }
     }
 
     private void AddScriptOnly(INamedTypeSymbol type, string method, string? reason, string location)
@@ -268,7 +333,7 @@ internal sealed class Analyzer
         if (!_scriptOnly.TryAdd((type, method), (reason ?? "", location))) Error("SB008", $"{type.Name}.{method} is [ScriptOnly] twice.", location);
     }
 
-    private void AddClassification(INamedTypeSymbol type, string member, AttributeData a, TypedConstant[] args)
+    private void AddClassification(INamedTypeSymbol type, string member, AttributeData a, TypedConstant[] args, ISymbol? overload = null)
     {
         string[] Strings() => args.SelectMany(x => x.Kind == TypedConstantKind.Array ? (IEnumerable<TypedConstant>)x.Values : new[] { x })
             .Select(x => x.Value as string).Where(s => s != null).ToArray()!;
@@ -288,11 +353,20 @@ internal sealed class Analyzer
             if (forms.Length == 0) Error("SB009", $"[ScriptManual] on {type.Name}.{member} names no script method.", Where(a));
             c = new Classification(MemberClass.Manual, forms, null, null, NamedType("On"), Where(a));
         }
-        else c = new Classification(MemberClass.Generated, Strings(), null, Named("Setter"), null, Where(a));
+        else c = new Classification(MemberClass.Generated, Strings(), null, Named("Setter"), null, Where(a))
+        {
+            Property = a.NamedArguments.FirstOrDefault(n => n.Key == "Property").Value.Value is true,
+            Via = Named("Via"),
+        };
 
         foreach (var form in c.Forms.Append(c.Setter).Where(f => f != null))
             if (!Naming.IsScriptName(form!)) Error("SB016", $"\"{form}\" (for {type.Name}.{member}) is not a snake_case script name.", Where(a));
-        if (!_classified.TryAdd((type, member), c)) Error("SB008", $"{type.Name}.{member} is classified twice.", Where(a));
+        if (overload != null)
+        {
+            if (c.Class == MemberClass.Manual) Error("SB046", $"[ScriptManual] on one overload of {type.Name}.{member}: classify the overloads one by one with [ScriptBind] or [ScriptIgnore].", Where(a));
+            if (!_overloads.TryAdd(overload, c)) Error("SB008", $"This overload of {type.Name}.{member} is classified twice.", Where(a));
+        }
+        else if (!_classified.TryAdd((type, member), c)) Error("SB008", $"{type.Name}.{member} is classified twice.", Where(a));
     }
 
     // The public members of a type that need a classification, grouped by name (a method's overloads are one member).
@@ -313,35 +387,93 @@ internal sealed class Analyzer
             .OrderBy(g => g.Key, StringComparer.Ordinal)
             .Select(g => g.ToArray());
 
-    private (MemberEntry, ISymbol[], Classification?) Classify(INamedTypeSymbol type, ISymbol[] group)
+    private (MemberEntry, ISymbol[], List<FormSpec>) Classify(INamedTypeSymbol type, ISymbol[] group)
     {
         var first = group[0];
         string kind = first switch { IMethodSymbol => "method", IPropertySymbol => "property", IEventSymbol => "event", _ => "field" };
+        var specs = new List<FormSpec>();
         _classified.TryGetValue((type, first.Name), out var c);
         if (c != null && c.Class != MemberClass.Generated)
-            return (new MemberEntry(type.Name, first.Name, kind, c.Class, c.Forms, c.Reason, c.On?.Name, true), group, c);
+        {
+            foreach (var o in group.Where(o => _overloads.ContainsKey(o)))
+                Error("SB046", $"{type.Name}.{first.Name} is classified as a whole and on an overload.", _overloads[o].Location);
+            return (new MemberEntry(type.Name, first.Name, kind, c.Class, c.Forms, c.Reason, c.On?.Name, true), group, specs);
+        }
 
         // Generated, by the rules or [ScriptBind].
-        var forms = new List<string>();
         switch (first)
         {
             case IPropertySymbol p:
-                // Its getter: by default a method (get_p); a script property named p instead (user.layouts) when the
-                // type declares one: scripts read it as a property.
-                forms.Add(c?.Forms.FirstOrDefault()
-                          ?? (type.GetMembers(Naming.Snake(p.Name)).OfType<IPropertySymbol>().Any() ? Naming.Snake(p.Name) : Naming.Getter(p.Name)));
-                if (p.SetMethod is { DeclaredAccessibility: Accessibility.Public, IsInitOnly: false }) forms.Add(c?.Setter ?? Naming.Setter(p.Name));
+                // Its getter: a method (get_p, or the name [ScriptBind] gives), or with Property a script property (user.layouts).
+                specs.Add(new FormSpec(c?.Forms.FirstOrDefault() ?? Naming.Getter(p.Name), p, c?.Property == true ? FormKind.Property : FormKind.Full));
+                if (p.SetMethod is { DeclaredAccessibility: Accessibility.Public, IsInitOnly: false }) specs.Add(new FormSpec(c?.Setter ?? Naming.Setter(p.Name), p, FormKind.Setter));
                 else if (c?.Setter != null) Error("SB017", $"[ScriptBind] gives {type.Name}.{p.Name} a setter, but it has no public one.", c.Location);
                 break;
-            case IMethodSymbol:
-                forms.Add(c?.Forms.FirstOrDefault() ?? Naming.Method(first.Name));
+            case IMethodSymbol when group.Length == 1:
+                specs.AddRange(MethodForms((IMethodSymbol)first, c ?? _overloads.GetValueOrDefault(first), Naming.Method(first.Name)));
                 break;
+            case IMethodSymbol:
+            {
+                // Overloads: scripts have none, so each overload names its own forms ([ScriptBind] or [ScriptIgnore] on it).
+                if (c != null) Error("SB046", $"{type.Name}.{first.Name} has {group.Length} overloads: classify each one on itself, not the name.", c.Location);
+                if (!group.Any(o => _overloads.ContainsKey(o)))
+                {
+                    // None classified: one form by the rules, which cannot be generated (its hand-written form stays custom).
+                    specs.Add(new FormSpec(Naming.Method(first.Name), first, FormKind.Full) { Overloads = group.Length });
+                    break;
+                }
+                var reasons = new List<string>();
+                foreach (var o in group.Cast<IMethodSymbol>())
+                {
+                    if (!_overloads.TryGetValue(o, out var oc))
+                    {
+                        Error("SB021", $"{type.Name}.{o.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat)} is one of {group.Length} overloads, " +
+                                       "and scripts have no overloads: give it its own [ScriptBind(names)] or [ScriptIgnore(reason)].", Where(o));
+                        continue;
+                    }
+                    if (oc.Class == MemberClass.CSharpOnly) { reasons.Add(oc.Reason ?? ""); continue; }
+                    specs.AddRange(MethodForms(o, oc, null));
+                }
+                if (specs.Count == 0)
+                    return (new MemberEntry(type.Name, first.Name, kind, MemberClass.CSharpOnly, Array.Empty<string>(), string.Join("; ", reasons.Distinct()), null, true), group, specs);
+                break;
+            }
             default:
                 // A C# event or field has no generated binding: it must say how scripts get the same.
                 Error("SB020", $"{type.Name}.{first.Name} is a public {kind} with no binding: mark it [ScriptManual(forms)] or [ScriptIgnore(reason)].", Where(first));
-                return (new MemberEntry(type.Name, first.Name, kind, MemberClass.CSharpOnly, Array.Empty<string>(), "unclassified", null, false), group, c);
+                return (new MemberEntry(type.Name, first.Name, kind, MemberClass.CSharpOnly, Array.Empty<string>(), "unclassified", null, false), group, specs);
         }
-        return (new MemberEntry(type.Name, first.Name, kind, MemberClass.Generated, forms, null, null, c != null), group, c);
+        bool explicitly = c != null || group.Any(o => _overloads.ContainsKey(o));
+        return (new MemberEntry(type.Name, first.Name, kind, MemberClass.Generated, specs.Select(f => f.Name).ToList(), null, null, explicitly), group, specs);
+    }
+
+    // The forms of one method (or overload): by the rules, the names [ScriptBind] gives (two: the short form, without the
+    // optional parameters, then the full one), or the typed reads ([ScriptReads]).
+    private List<FormSpec> MethodForms(IMethodSymbol m, Classification? c, string? byRule)
+    {
+        var list = new List<FormSpec>();
+        if (c?.Reads == true)
+        {
+            list.AddRange(_readList.Select(r => new FormSpec(r.Form, m, FormKind.Read) { Read = r }));
+            return list;
+        }
+        var names = c?.Forms ?? Array.Empty<string>();
+        if (names.Length == 0)
+        {
+            if (byRule == null) { Error("SB021", $"[ScriptBind] on an overload of {m.ContainingType.Name}.{m.Name} names no script method.", c?.Location); return list; }
+            names = new[] { byRule };
+        }
+        if (names.Length > 2) Error("SB047", $"[ScriptBind] gives {m.ContainingType.Name}.{m.Name} {names.Length} names: one, or a short and a full form.", c?.Location);
+        if (names.Length == 2)
+        {
+            if (!m.Parameters.Any(p => p.HasExplicitDefaultValue))
+                Error("SB047", $"[ScriptBind] gives {m.ContainingType.Name}.{m.Name} a short and a full form, but it has no optional parameter.", c?.Location);
+            list.Add(new FormSpec(names[0], m, FormKind.Short) { Via = c?.Via });
+            list.Add(new FormSpec(names[1], m, FormKind.Full) { Via = c?.Via });
+            return list;
+        }
+        list.Add(new FormSpec(names[0], m, FormKind.Full) { Via = c?.Via });
+        return list;
     }
 
     // ------------------------------------------------------------------
@@ -362,23 +494,35 @@ internal sealed class Analyzer
             .ToList();
 
     // The method the generator writes for one form of a member, or null (with an error) when it cannot write one.
-    private ScriptMethod? Generate(INamedTypeSymbol type, MemberEntry entry, ISymbol[] group, string form, bool report)
+    private ScriptMethod? Generate(INamedTypeSymbol type, MemberEntry entry, FormSpec spec, bool report)
     {
-        if (GenerateForm(type, entry, group, form, report, GuardOf(type, group[0], entry, form)) is not { } m) return null;
-        var attributes = AttributesOf(group[0], copiedOnly: true).ToList();
-        // A property cannot carry the method-only feature marks: on a user feature, its getter reads and its setter changes.
-        if (group[0] is IPropertySymbol && IsUserFeature(type))
+        if (GenerateForm(type, entry, spec, report, GuardOf(type, spec)) is not { } m) return null;
+        var attributes = AttributesOf(spec.Symbol, copiedOnly: true).ToList();
+        // A property's binding carries the user-feature marks too: on a user feature, its getter reads and its setter changes.
+        if (spec.Symbol is IPropertySymbol && IsUserFeature(type))
             attributes.Insert(0, m.Parameters.Count == 0 ? "UserRead" : "UserChange");
-        return m with { Attributes = attributes };
+        return m with { Attributes = attributes, Cref = Cref(spec.Symbol) };
+    }
+
+    // The cref of a member: its name, with the parameter types when it has overloads (Read{T}(EnhancedInputAction)).
+    private static string Cref(ISymbol member)
+    {
+        if (member is not IMethodSymbol m || member.ContainingType.GetMembers(member.Name).Length == 1) return member.Name;
+        string generic = m.IsGenericMethod ? "{" + string.Join(",", m.TypeParameters.Select(t => t.Name)) + "}" : "";
+        var format = SymbolDisplayFormat.MinimallyQualifiedFormat.WithMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.UseSpecialTypes);
+        string Param(IParameterSymbol p) => (p.RefKind == RefKind.Out ? "out " : p.RefKind == RefKind.Ref ? "ref " : p.RefKind == RefKind.In ? "in " : "")
+                                            + p.Type.ToDisplayString(format).Replace('<', '{').Replace('>', '}');
+        return $"{m.Name}{generic}({string.Join(", ", m.Parameters.Select(Param))})";
     }
 
     // D7: on a type with the shared script-call contract (IScriptCalls) every form reports a caller error instead of
     // throwing it; a change (a member marked [UserChange], or a setter of one, or any setter of a user feature) also
     // answers whether it ran when the member returns nothing.
-    private static Guard GuardOf(INamedTypeSymbol type, ISymbol member, MemberEntry entry, string form)
+    private static Guard GuardOf(INamedTypeSymbol type, FormSpec spec)
     {
         if (!type.AllInterfaces.Any(i => i.ToDisplayString() == Ns + "IScriptCalls")) return Guard.None;
-        bool setter = member is IPropertySymbol && entry.Forms.Count > 1 && form == entry.Forms[1];
+        var member = spec.Symbol;
+        bool setter = spec.Kind == FormKind.Setter;
         bool change = member is IMethodSymbol && HasMark(member, "UserChangeAttribute")
                       || setter && (IsUserFeature(type) || HasMark(member, "UserChangeAttribute"));
         return change ? Guard.Change : Guard.Catch;
@@ -390,31 +534,35 @@ internal sealed class Analyzer
     private static bool IsUserFeature(INamedTypeSymbol type)
         => type.AllInterfaces.Any(i => i.ToDisplayString() == "GodotEnhancedInput.IUserFeature");
 
-    private ScriptMethod? GenerateForm(INamedTypeSymbol type, MemberEntry entry, ISymbol[] group, string form, bool report, Guard guard)
+    private ScriptMethod? GenerateForm(INamedTypeSymbol type, MemberEntry entry, FormSpec spec, bool report, Guard guard)
     {
-        var generated = GenerateCall(type, entry, group, form, report, guard);
+        var generated = GenerateCall(type, entry, spec, report, guard);
+        if (generated != null && spec.Kind == FormKind.Property) generated = generated with { IsProperty = true };
         if (generated == null || guard == Guard.None) return generated;
         // A void change answers whether it ran: false when an argument or the member refused it. So does one that returns
         // its own object for chaining (a tester's Tick(): scripts do not chain).
-        if (guard == Guard.Change && (generated.CSharpReturn == "void" || group[0] is IMethodSymbol { ReturnType: var r } && SymbolEqualityComparer.Default.Equals(r, type)))
+        if (guard == Guard.Change && spec.Via == null && (generated.CSharpReturn == "void" || spec.Symbol is IMethodSymbol { ReturnType: var r } && SymbolEqualityComparer.Default.Equals(r, type)))
             return generated with { Guard = guard, VoidAsBool = true, CSharpReturn = "bool", Returns = new BindingType(VariantKind.Bool, "bool") };
         return generated with { Guard = guard };
     }
 
-    private ScriptMethod? GenerateCall(INamedTypeSymbol type, MemberEntry entry, ISymbol[] group, string form, bool report, Guard guard)
+    private ScriptMethod? GenerateCall(INamedTypeSymbol type, MemberEntry entry, FormSpec spec, bool report, Guard guard)
     {
-        string where = Where(group[0]);
-        if (group.Length > 1)
+        string form = spec.Name;
+        string where = Where(spec.Symbol);
+        if (spec.Overloads > 1)
         {
-            Fail($"{entry.Type}.{entry.Member} has {group.Length} overloads, and scripts have no overloads: write its forms by hand " +
-                 "([ScriptManual]) or mark it [ScriptIgnore].");
+            Fail($"{entry.Type}.{entry.Member} has {spec.Overloads} overloads, and scripts have no overloads: give each its own " +
+                 "[ScriptBind(names)] or [ScriptIgnore(reason)].");
             return null;
         }
-        switch (group[0])
+        if (spec.Via != null) return Adapted();
+        if (spec.Kind == FormKind.Read) return TypedRead();
+        switch (spec.Symbol)
         {
             case IPropertySymbol p:
             {
-                bool setter = entry.Forms.Count > 1 && form == entry.Forms[1];
+                bool setter = spec.Kind == FormKind.Setter;
                 if (p.IsIndexer) { Fail($"{entry.Type}.{p.Name} is an indexer."); return null; }
                 if (setter)
                 {
@@ -447,11 +595,12 @@ internal sealed class Analyzer
                 var parameters = new List<BindingParameter>();
                 var arguments = new List<string>();
                 var pre = new List<string>();
-                foreach (var p in m.Parameters)
+                // The short form (D15) passes the required arguments only: the optional ones take the member's own defaults.
+                foreach (var p in spec.Kind == FormKind.Short ? m.Parameters.Where(p => !p.HasExplicitDefaultValue) : m.Parameters)
                 {
                     if (p.RefKind != RefKind.None) { Fail($"{entry.Type}.{m.Name} has a {p.RefKind.ToString().ToLowerInvariant()} parameter ({p.Name})."); return null; }
                     if (p.IsParams) { Fail($"{entry.Type}.{m.Name} takes params ({p.Name})."); return null; }
-                    // A C# default value is not carried over: the script form takes every argument, as script methods here do.
+                    // A full form takes every argument (script methods keep every argument explicit).
                     var name = Naming.Parameter(p.Name);
                     if (_parameterAdapters.TryGetValue(p.Type, out var resolverName))
                     {
@@ -522,6 +671,54 @@ internal sealed class Analyzer
                 return new ScriptMethod(type.Name, form, parameters, BindingType.Void, FormOrigin.Generated, member, null) { Body = expression, CSharpReturn = "void" };
             Fail($"{entry.Type}.{member} cannot be generated: it returns {returnType.ToDisplayString()}: {why}. Write its form by hand " +
                  "([ScriptManual]) or mark it [ScriptIgnore].");
+            return null;
+        }
+
+        // A form through a shared internal adapter (Via): the adapter's parameters, after the object and before the
+        // script method's name, are the script parameters; it answers what the form returns.
+        ScriptMethod? Adapted()
+        {
+            int split = spec.Via!.LastIndexOf('.');
+            var adapter = split <= 0 ? null : AllTypes().Where(t => t.Name == spec.Via[..split])
+                .SelectMany(t => t.GetMembers(spec.Via[(split + 1)..]).OfType<IMethodSymbol>())
+                .FirstOrDefault(a => a.IsStatic && a.Parameters.Length >= 2 && a.Parameters[^1].Type.SpecialType == SpecialType.System_String
+                                     && _source.Compilation.ClassifyConversion(type, a.Parameters[0].Type).IsImplicit);
+            if (adapter == null)
+            {
+                Fail($"{entry.Type}.{entry.Member}: Via names {spec.Via}, which is not a static Type.Method taking the {type.Name}, the script arguments and the method name.");
+                return null;
+            }
+            var parameters = new List<BindingParameter>();
+            foreach (var p in adapter.Parameters.Skip(1).SkipLast(1))
+            {
+                var t = TypeMapper.Map(p.Type, out var why);
+                if (t == null || p.RefKind != RefKind.None) { Fail($"{entry.Type}.{entry.Member}: the adapter {spec.Via} takes {p.Name}, which scripts cannot pass: {why}."); return null; }
+                parameters.Add(new BindingParameter(Naming.Parameter(p.Name), t, TypeMapper.CSharpName(p.Type)));
+            }
+            var call = $"global::GodotEnhancedInput.{spec.Via}(this, {string.Concat(parameters.Select(p => Escape(p.Name) + ", "))}\"{form}\")";
+            return Returning(adapter.ReturnType, call, parameters, entry.Member);
+        }
+
+        // A typed read of the assembly's list (D6): through the shared generic read, converted when the type does not cross as it is.
+        ScriptMethod? TypedRead()
+        {
+            var m = (IMethodSymbol)spec.Symbol;
+            var r = spec.Read!;
+            var action = new BindingParameter(Naming.Parameter(m.Parameters[0].Name), BindingType.Variant, "Variant") { Accepts = m.Parameters[0].Type.Name };
+            const string Reads = "global::GodotEnhancedInput.ScriptActionReads";
+            if (r.Kind != null)
+                return new ScriptMethod(type.Name, form, new[] { action }, new BindingType(VariantKind.Dictionary, "Dictionary"), FormOrigin.Generated, entry.Member, null)
+                {
+                    Body = $"{Reads}.Structured(this, {Escape(action.Name)}, global::GodotEnhancedInput.ActionValueKind.{r.Kind}, v => global::GodotEnhancedInput.{r.Converter}(v), \"{form}\")",
+                    CSharpReturn = "Godot.Collections.Dictionary",
+                };
+            var read = $"{Reads}.Get<{TypeMapper.CSharpName(r.Type!)}>(this, {Escape(action.Name)}, \"{form}\")";
+            if (TypeMapper.Map(r.Type!, out _) is { } direct)
+                return new ScriptMethod(type.Name, form, new[] { action }, direct, FormOrigin.Generated, entry.Member, null) { Body = read, CSharpReturn = TypeMapper.CSharpName(r.Type!) };
+            if (_returnAdapters.TryGetValue(r.Type!, out var adapter) && TypeMapper.Map(adapter.Returns, out _) is { } adapted)
+                return new ScriptMethod(type.Name, form, new[] { action }, adapted, FormOrigin.Generated, entry.Member, null)
+                { Body = $"{adapter.Call}({read})", CSharpReturn = TypeMapper.CSharpName(adapter.Returns) };
+            Fail($"[ScriptRead] {form}: {r.Type!.Name} does not cross into scripts and has no [ScriptReturn] converter.");
             return null;
         }
 
@@ -643,7 +840,7 @@ internal sealed class Analyzer
 
     // How close a hand-written form is to the one the generator writes: same script signature, and a body that only
     // forwards to the member (optionally wrapped in the conversion of its return).
-    private Reproduction Compare(ISymbol hand, ScriptMethod generated, ISymbol[] group)
+    private Reproduction Compare(ISymbol hand, ScriptMethod generated, ISymbol member)
     {
         if (hand is IPropertySymbol script)
         {
@@ -651,14 +848,14 @@ internal sealed class Analyzer
             var p = Describe(hand.ContainingType, hand, FormOrigin.HandWritten, null, null);
             if (!Equals(p.Returns, generated.Returns)) return Reproduction.Signature;
             return script.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is PropertyDeclarationSyntax { ExpressionBody.Expression: var e }
-                   && SymbolEqualityComparer.Default.Equals(_source.Compilation.GetSemanticModel(e.SyntaxTree).GetSymbolInfo(e).Symbol, group[0])
+                   && SymbolEqualityComparer.Default.Equals(_source.Compilation.GetSemanticModel(e.SyntaxTree).GetSymbolInfo(e).Symbol, member)
                 ? Reproduction.Exact : Reproduction.Custom;
         }
         var mapped = Describe(hand.ContainingType, hand, FormOrigin.HandWritten, null, null);
         var pairs = mapped.Parameters.Zip(generated.Parameters).Select(p => (p.First.Type, p.Second.Type)).Append((mapped.Returns, generated.Returns)).ToList();
         if (mapped.Parameters.Count != generated.Parameters.Count || pairs.Any(p => !Equals(p.Item1, p.Item2) && !EnumAsInt(p.Item1, p.Item2)))
             return Reproduction.Signature;
-        if (!Forwards((IMethodSymbol)hand, group[0])) return Reproduction.Custom;
+        if (!Forwards((IMethodSymbol)hand, member)) return Reproduction.Custom;
         if (pairs.Any(p => EnumAsInt(p.Item1, p.Item2))) return Reproduction.EnumAsInt;
         if (!AttributesOf(hand, copiedOnly: false).SequenceEqual(generated.Attributes)) return Reproduction.Attributes;
         return mapped.Parameters.Zip(generated.Parameters).All(p => p.First.Name == p.Second.Name) ? Reproduction.Exact : Reproduction.ParameterNames;

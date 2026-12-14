@@ -95,42 +95,6 @@ public sealed partial class InputUser : IScriptActionReader, IScriptCalls
         return true;
     }
 
-    /// <summary>GDScript: whether the action is triggered now.</summary>
-    public bool is_triggered(Variant action) => ScriptActionReads.IsTriggered(this, action);
-
-    /// <summary>GDScript: whether the action's input is down now.</summary>
-    public bool is_input_down(Variant action) => ScriptActionReads.IsInputDown(this, action);
-
-    /// <summary>GDScript: the action's input went down on the latest tick.</summary>
-    public bool was_pressed(Variant action) => ScriptActionReads.WasPressed(this, action);
-
-    /// <summary>GDScript: the action's input was let go on the latest tick.</summary>
-    public bool was_released(Variant action) => ScriptActionReads.WasReleased(this, action);
-
-    /// <summary>GDScript: the action started on the latest tick.</summary>
-    public bool was_started(Variant action) => ScriptActionReads.WasStarted(this, action);
-
-    /// <summary>GDScript: the action triggered on the latest tick.</summary>
-    public bool was_triggered(Variant action) => ScriptActionReads.WasTriggered(this, action);
-
-    /// <summary>GDScript: the action completed on the latest tick.</summary>
-    public bool was_completed(Variant action) => ScriptActionReads.WasCompleted(this, action);
-
-    /// <summary>GDScript: the action was canceled or cut off on the latest tick.</summary>
-    public bool was_canceled(Variant action) => ScriptActionReads.WasCanceled(this, action);
-
-    /// <summary>GDScript: the action became triggered within the last <paramref name="within_seconds"/> and was not consumed.</summary>
-    public bool has_buffered_trigger(Variant action, double within_seconds) => ScriptActionReads.HasBufferedTrigger(this, action, within_seconds);
-
-    /// <summary>GDScript: input buffering, once per activation (<see cref="TryConsumeBufferedTrigger"/>).</summary>
-    public bool try_consume_buffered_trigger(Variant action, double within_seconds) => ScriptActionReads.TryConsumeBufferedTrigger(this, action, within_seconds);
-
-    /// <summary>GDScript: the action's phase (0 idle, 1 ongoing, 2 triggered).</summary>
-    public int get_phase(Variant action) => ScriptActionReads.Phase(this, action);
-
-    /// <summary>GDScript: a copy of the action's state with the latest tick's counts and event log, as a Dictionary.</summary>
-    public Godot.Collections.Dictionary get_state(Variant action) => ScriptActionReads.State(this, action);
-
     /// <summary>GDScript: an immutable copy of the whole frame (<see cref="CaptureTick"/>). Null, with an error, from a callback during a tick.</summary>
     public InputFrameSnapshot capture_tick()
     {
@@ -161,66 +125,6 @@ public sealed partial class InputUser : IScriptActionReader, IScriptCalls
             foreach (var progress in GetTriggerProgress(a)) all.Add(ScriptValues.ProgressData(progress));
         return all;
     }
-
-    /// <summary>GDScript: <c>Read&lt;bool&gt;</c>.</summary>
-    public bool get_bool(Variant action) => ScriptActionReads.Get<bool>(this, action);
-
-    /// <summary>GDScript: <c>Read&lt;float&gt;</c>.</summary>
-    public float get_float(Variant action) => ScriptActionReads.Get<float>(this, action);
-
-    /// <summary>GDScript: <c>Read&lt;int&gt;</c> (an Enum action's option index).</summary>
-    public int get_int(Variant action) => ScriptActionReads.Get<int>(this, action);
-
-    /// <summary>GDScript: <c>Read&lt;string&gt;</c> (an Enum action's option id).</summary>
-    public string get_option_id(Variant action) => ScriptActionReads.Get(this, action, string.Empty);
-
-    /// <summary>GDScript: <c>Read&lt;Vector2&gt;</c> (named like get_vector3 and get_vector4).</summary>
-    public Vector2 get_vector2(Variant action) => ScriptActionReads.Get<Vector2>(this, action);
-
-    /// <summary>GDScript: <c>Read&lt;Vector3&gt;</c>.</summary>
-    public Vector3 get_vector3(Variant action) => ScriptActionReads.Get<Vector3>(this, action);
-
-    /// <summary>GDScript: <c>Read&lt;Vector4&gt;</c>.</summary>
-    public Vector4 get_vector4(Variant action) => ScriptActionReads.Get<Vector4>(this, action);
-
-    /// <summary>GDScript: <c>Read&lt;Quaternion&gt;</c>.</summary>
-    public Quaternion get_rotation(Variant action) => ScriptActionReads.Get(this, action, Quaternion.Identity);
-
-    /// <summary>GDScript: a Pose3D action as a Dictionary (position, rotation, velocities, tracking, transform, present, valid…).</summary>
-    public Godot.Collections.Dictionary get_pose(Variant action) => ScriptActionReads.Structured(this, action, ActionValueKind.Pose3D, v => ScriptValues.PoseData(v));
-
-    /// <summary>GDScript: a Pose2D action as a Dictionary.</summary>
-    public Godot.Collections.Dictionary get_pose2d(Variant action) => ScriptActionReads.Structured(this, action, ActionValueKind.Pose2D, v => ScriptValues.Pose2DData(v));
-
-    /// <summary>GDScript: a Ray3D action as a Dictionary.</summary>
-    public Godot.Collections.Dictionary get_ray(Variant action) => ScriptActionReads.Structured(this, action, ActionValueKind.Ray3D, v => ScriptValues.RayData(v));
-
-    /// <summary>GDScript: a TouchContact action as a Dictionary.</summary>
-    public Godot.Collections.Dictionary get_touch(Variant action) => ScriptActionReads.Structured(this, action, ActionValueKind.TouchContact, v => ScriptValues.TouchData(v));
-
-    /// <summary>GDScript: a PenSample action as a Dictionary.</summary>
-    public Godot.Collections.Dictionary get_pen(Variant action) => ScriptActionReads.Structured(this, action, ActionValueKind.PenSample, v => ScriptValues.PenData(v));
-
-    /// <summary>GDScript: a Skeleton action as a Dictionary (its joints in an Array).</summary>
-    public Godot.Collections.Dictionary get_skeleton(Variant action) => ScriptActionReads.Structured(this, action, ActionValueKind.Skeleton, v => ScriptValues.SkeletonData(v));
-
-    /// <summary>GDScript: a Custom action as a Dictionary (type, lanes, payload).</summary>
-    public Godot.Collections.Dictionary get_custom(Variant action) => ScriptActionReads.Structured(this, action, ActionValueKind.Custom, v => ScriptValues.CustomData(v));
-
-    /// <summary>GDScript: <c>Read&lt;InputSample&gt;</c>: the value with its tracking, validity and change time.</summary>
-    public Godot.Collections.Dictionary get_sample(Variant action) => ScriptActionReads.Sample(this, action);
-
-    /// <summary>GDScript: whether there is a usable value of the action's kind (<c>TryRead</c>'s answer).</summary>
-    public bool has_value(Variant action) => ScriptActionReads.HasValue(this, action);
-
-    /// <summary>
-    /// GDScript: why there is or is not a usable value of the action's kind (<c>TryRead</c>'s <see cref="ReadStatus"/>
-    /// as an int: 0 value, 1 no state, 2 absent, 3 invalid). 1, with an error, for an unknown action.
-    /// </summary>
-    public int get_read_status(Variant action) => ScriptActionReads.ReadStatus(this, action);
-
-    /// <summary>GDScript: the whole value (kind, flags, four lanes) as a Dictionary.</summary>
-    public Godot.Collections.Dictionary read(Variant action) => ScriptActionReads.Value(this, action);
 
     /// <summary>GDScript: the process loop's view (<see cref="Process"/>); null for a user made by <c>InputUser.new()</c>.</summary>
     public InputFrame process => Live?.Frame(InputLoop.Process);

@@ -69,6 +69,7 @@ public sealed partial class InputUser
     public TriggerPhase GetPhase(EnhancedInputAction action) => Reading(action)?.GetPhase(action) ?? TriggerPhase.Idle;
 
     /// <summary>The action's value now (the zero value of its kind when it has none).</summary>
+    [ScriptBind("read")]
     public ActionValue Read(EnhancedInputAction action)
         => Reading(action)?.GetValue(action) ?? ActionValue.Zero(action.ValueKind);
 
@@ -82,10 +83,12 @@ public sealed partial class InputUser
     /// <exception cref="ArgumentNullException">No action.</exception>
     /// <exception cref="NotSupportedException"><typeparamref name="T"/> is not a type actions read as.</exception>
     /// <exception cref="InvalidCastException">The action's kind does not read as <typeparamref name="T"/>.</exception>
+    [ScriptReads]
     public T Read<T>(EnhancedInputAction action) => FactReads.Read<T>(action, ValueFacts(action));
 
     /// <summary>Like <see cref="Read{T}"/>, but never throws for a conversion: false when there is no usable value.</summary>
     /// <exception cref="ArgumentNullException">No action.</exception>
+    [ScriptBind("has_value", Via = "ScriptActionReads.HasValue")]
     public bool TryRead<T>(EnhancedInputAction action, out T value) => ValueReads.TryConvert(action, ValueFacts(action), out value);
 
     /// <summary>
@@ -94,6 +97,7 @@ public sealed partial class InputUser
     /// not fit. Never throws for a conversion; no allocation for value types.
     /// </summary>
     /// <exception cref="ArgumentNullException">No action.</exception>
+    [ScriptBind("get_read_status", Via = "ScriptActionReads.ReadStatus")]
     public bool TryRead<T>(EnhancedInputAction action, out T value, out ReadStatus status)
         => ValueReads.TryConvertWithStatus(action, ValueFacts(action), out value, out status);
 

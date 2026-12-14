@@ -81,7 +81,7 @@ partial class EnhancedInput
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_joypad_reconnect_correctable", e)) { return default; }
     }
 
-    /// <inheritdoc cref="IsJoypadReconnectPending"/>
+    /// <inheritdoc cref="IsJoypadReconnectPending(InputDeviceInfo)"/>
     public bool is_joypad_reconnect_pending(InputDeviceInfo device)
     {
         try { return IsJoypadReconnectPending(device); }
@@ -110,7 +110,7 @@ partial class EnhancedInput
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("transfer_device", e)) { return default; }
     }
 
-    /// <inheritdoc cref="VerifyConnectedDevices"/>
+    /// <inheritdoc cref="VerifyConnectedDevices()"/>
     public void verify_connected_devices()
     {
         try { VerifyConnectedDevices(); }

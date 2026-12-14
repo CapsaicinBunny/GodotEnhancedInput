@@ -36,11 +36,22 @@ internal static class CSharpBindingEmitter
             {
                 if (!first) text.Append('\n');
                 first = false;
-                text.Append("    /// <inheritdoc cref=\"").Append(m.Member).Append("\"/>\n");
+                text.Append("    /// <inheritdoc cref=\"").Append(m.Cref ?? m.Member).Append("\"/>\n");
                 foreach (var attribute in m.Attributes) text.Append("    [").Append(attribute).Append("]\n");
-                text.Append("    public ").Append(m.CSharpReturn).Append(' ').Append(m.Name).Append('(')
-                    .Append(string.Join(", ", m.Parameters.Select(p => $"{p.CSharpType} {Analyzer.Escape(p.Name)}")))
-                    .Append(')');
+                text.Append("    public ").Append(m.CSharpReturn).Append(' ').Append(m.Name);
+                if (m.IsProperty)
+                {
+                    // A script property (D14): read as object.name.
+                    if (m.Pre.Count == 0 && m.Guard == Guard.None) text.Append(" => ").Append(m.Body).Append(";\n");
+                    else
+                    {
+                        text.Append("\n    {\n        get");
+                        Body(text, m, "    ");
+                        text.Append("    }\n");
+                    }
+                    continue;
+                }
+                text.Append('(').Append(string.Join(", ", m.Parameters.Select(p => $"{p.CSharpType} {Analyzer.Escape(p.Name)}"))).Append(')');
                 Body(text, m);
             }
             text.Append("}\n");
@@ -53,7 +64,7 @@ internal static class CSharpBindingEmitter
     }
 
     // A plain forwarder is one expression; a form with checks or a guard is a block: the checks, then the call.
-    private static void Body(StringBuilder text, ScriptMethod m)
+    private static void Body(StringBuilder text, ScriptMethod m, string indent = "")
     {
         bool returnsVoid = m.CSharpReturn == "void";
         if (m.Pre.Count == 0 && m.Guard == Guard.None)
@@ -62,20 +73,20 @@ internal static class CSharpBindingEmitter
             return;
         }
         string refused = returnsVoid ? "return;" : $"return {m.Refused ?? "default"};";
-        text.Append("\n    {\n");
-        foreach (var check in m.Pre) text.Append("        ").Append(check.Replace("{refused}", refused, StringComparison.Ordinal)).Append('\n');
+        text.Append('\n').Append(indent).Append("    {\n");
+        foreach (var check in m.Pre) text.Append(indent).Append("        ").Append(check.Replace("{refused}", refused, StringComparison.Ordinal)).Append('\n');
         string call = m.VoidAsBool ? $"{m.Body}; return true;" : returnsVoid ? $"{m.Body};" : $"return {m.Body};";
         if (m.Guard == Guard.None)
         {
-            text.Append("        ").Append(call).Append('\n');
+            text.Append(indent).Append("        ").Append(call).Append('\n');
         }
         else
         {
-            text.Append("        try { ").Append(call).Append(" }\n");
-            text.Append("        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ")
+            text.Append(indent).Append("        try { ").Append(call).Append(" }\n");
+            text.Append(indent).Append("        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ")
                 .Append(Analyzer.ScriptCalls).Append(".ScriptRefused(\"").Append(m.Name).Append("\", e)) { ").Append(refused).Append(" }\n");
         }
-        text.Append("    }\n");
+        text.Append(indent).Append("    }\n");
     }
 
     /// <summary>A Godot resource uid ("uid://…") derived from <paramref name="seed"/>, in Godot's text form.</summary>

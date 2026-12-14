@@ -42,13 +42,45 @@ using GodotEnhancedInput;
 [assembly: ScriptManual(typeof(InputTester), nameof(InputTester.Captures), "get_captures")]
 [assembly: ScriptManual(typeof(RebindCapture), nameof(RebindCapture.Result), "is_applied")]   // RebindResult is a C# struct: scripts read whether it applied
 
-// Typed reads: scripts have one getter per value type where C# has Read<T>, and has_value and get_read_status for TryRead.
-[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.Read), "get_bool", "get_float", "get_int", "get_option_id", "get_vector2", "get_vector3",
-    "get_vector4", "get_rotation", "get_pose", "get_pose2d", "get_ray", "get_touch", "get_pen", "get_skeleton", "get_custom", "get_sample", "read")]
-[assembly: ScriptManual(typeof(InputFrame), nameof(InputFrame.Read), "get_bool", "get_float", "get_int", "get_option_id", "get_vector2", "get_vector3",
-    "get_vector4", "get_rotation", "get_pose", "get_pose2d", "get_ray", "get_touch", "get_pen", "get_skeleton", "get_custom", "get_sample", "read")]
-[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.TryRead), "has_value", "get_read_status")]
-[assembly: ScriptManual(typeof(InputFrame), nameof(InputFrame.TryRead), "has_value", "get_read_status")]
+// The user's features: scripts read them as properties (user.layouts), D14.
+[assembly: ScriptBind(typeof(InputUser), nameof(InputUser.Layouts), "layouts", Property = true)]
+[assembly: ScriptBind(typeof(InputUser), nameof(InputUser.Prompts), "prompts", Property = true)]
+[assembly: ScriptBind(typeof(InputUser), nameof(InputUser.ControlSchemes), "control_schemes", Property = true)]
+[assembly: ScriptBind(typeof(InputUser), nameof(InputUser.Settings), "settings", Property = true)]
+[assembly: ScriptBind(typeof(InputUser), nameof(InputUser.View), "view", Property = true)]
+[assembly: ScriptBind(typeof(InputUser), nameof(InputUser.Sensors), "sensors", Property = true)]
+[assembly: ScriptBind(typeof(InputUser), nameof(InputUser.Rebinding), "rebinding", Property = true)]
+[assembly: ScriptBind(typeof(InputUser), nameof(InputUser.Profiles), "profiles", Property = true)]
+[assembly: ScriptBind(typeof(InputUser), nameof(InputUser.Ownership), "ownership", Property = true)]
+[assembly: ScriptBind(typeof(InputUser), nameof(InputUser.Haptics), "haptics", Property = true)]
+[assembly: ScriptBind(typeof(InputUser), nameof(InputUser.Recording), "recording", Property = true)]
+[assembly: ScriptBind(typeof(InputUser), nameof(InputUser.Diagnostics), "diagnostics", Property = true)]
+
+// Pending the owner (discrepancy): C# Process and Physics throw a NullReferenceException for a user with no runtime
+// (InputUser.new()); the script properties answer null.
+[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.Process), "process")]
+[assembly: ScriptManual(typeof(InputUser), nameof(InputUser.Physics), "physics")]
+
+// Typed reads (D6): one list for every reader of actions (InputUser, InputFrame). A reader's generic Read<T> carries
+// [ScriptReads]; each entry is a script getter: the action read as the type (InputSample through its converter), or a
+// structured kind as the dictionary its converter builds. Read(action), TryRead's has_value and get_read_status are
+// bound on the overloads themselves.
+[assembly: ScriptRead("get_bool", typeof(bool))]
+[assembly: ScriptRead("get_float", typeof(float))]
+[assembly: ScriptRead("get_int", typeof(int))]
+[assembly: ScriptRead("get_option_id", typeof(string))]
+[assembly: ScriptRead("get_vector2", typeof(Godot.Vector2))]
+[assembly: ScriptRead("get_vector3", typeof(Godot.Vector3))]
+[assembly: ScriptRead("get_vector4", typeof(Godot.Vector4))]
+[assembly: ScriptRead("get_rotation", typeof(Godot.Quaternion))]
+[assembly: ScriptRead("get_pose", nameof(ActionValueKind.Pose3D), "ScriptValues.PoseData")]
+[assembly: ScriptRead("get_pose2d", nameof(ActionValueKind.Pose2D), "ScriptValues.Pose2DData")]
+[assembly: ScriptRead("get_ray", nameof(ActionValueKind.Ray3D), "ScriptValues.RayData")]
+[assembly: ScriptRead("get_touch", nameof(ActionValueKind.TouchContact), "ScriptValues.TouchData")]
+[assembly: ScriptRead("get_pen", nameof(ActionValueKind.PenSample), "ScriptValues.PenData")]
+[assembly: ScriptRead("get_skeleton", nameof(ActionValueKind.Skeleton), "ScriptValues.SkeletonData")]
+[assembly: ScriptRead("get_custom", nameof(ActionValueKind.Custom), "ScriptValues.CustomData")]
+[assembly: ScriptRead("get_sample", typeof(InputSample))]
 
 // Optional C# arguments: scripts have no default values, so the full form is a second method.
 [assembly: ScriptManual(typeof(InputUser), nameof(InputUser.Feed), "feed", "feed_at_stage")]
@@ -145,3 +177,5 @@ using GodotEnhancedInput;
 // ScriptAction, which reports an unknown one; a snapshot reaches scripts as its dictionary.
 [assembly: ScriptParameter(typeof(EnhancedInputAction), "ScriptAction")]
 [assembly: ScriptReturn(typeof(ActionSnapshot), "ScriptValues.SnapshotData")]
+[assembly: ScriptReturn(typeof(ActionValue), "ScriptValues.ValueData")]
+[assembly: ScriptReturn(typeof(InputSample), "ScriptValues.SampleData")]

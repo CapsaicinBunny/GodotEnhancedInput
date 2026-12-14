@@ -27,7 +27,7 @@ public sealed class FrameCaptureMembershipTests
             $"releases={s.ReleaseCount} activations={s.ActivationCount} events={s.Events} log={s.EventLog.Count}"));
 
     // The frame's own answer to "is there a state" (GDScript's read status: NoState when there is none).
-    private static bool HasState(InputFrame frame, EnhancedInputAction action) => frame.get_read_status(action) != (int)ReadStatus.NoState;
+    private static bool HasState(InputFrame frame, EnhancedInputAction action) => frame.get_read_status(action) != ReadStatus.NoState;
 
     private static string[] Names(InputFrameSnapshot capture) => capture.Actions.Select(s => s.Action.Name).ToArray();
 

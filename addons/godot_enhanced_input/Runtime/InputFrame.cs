@@ -100,16 +100,20 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
     public TriggerPhase GetPhase(EnhancedInputAction action) => Facts(action).Phase;
 
     /// <summary>The action's value at the publication (the zero value of its kind when there is none).</summary>
+    [ScriptBind("read")]
     public ActionValue Read(EnhancedInputAction action) => Facts(action).Value;
 
     /// <summary>The action's value at the publication, converted.</summary>
+    [ScriptReads]
     public T Read<T>(EnhancedInputAction action) => FactReads.Read<T>(action, Facts(action));
 
     /// <summary>Like <see cref="Read{T}"/>, but false instead of an exception, and false when there is no usable value.</summary>
+    [ScriptBind("has_value", Via = "ScriptActionReads.HasValue")]
     public bool TryRead<T>(EnhancedInputAction action, out T value)
         => ValueReads.TryConvert(action, Facts(action), out value);
 
     /// <summary>Like <see cref="TryRead{T}(EnhancedInputAction, out T)"/>, also saying why there is no usable value (see <see cref="ReadStatus"/>).</summary>
+    [ScriptBind("get_read_status", Via = "ScriptActionReads.ReadStatus")]
     public bool TryRead<T>(EnhancedInputAction action, out T value, out ReadStatus status)
         => ValueReads.TryConvertWithStatus(action, Facts(action), out value, out status);
 
@@ -200,102 +204,6 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
         => ScriptReads.Action(action, key => _owner != null ? _owner.View().FindAction(key) : IsInstanceValid(_runtime) ? _runtime.FindAction(key) : null, method);
 
     ActionFacts IScriptActionReader.ScriptFacts(EnhancedInputAction action) => Facts(action);
-
-    /// <summary>GDScript: the action was triggered at the publication.</summary>
-    public bool is_triggered(Variant action) => ScriptActionReads.IsTriggered(this, action);
-
-    /// <summary>GDScript: the action's input was down at the publication.</summary>
-    public bool is_input_down(Variant action) => ScriptActionReads.IsInputDown(this, action);
-
-    /// <summary>GDScript: the input went down since the previous publication.</summary>
-    public bool was_pressed(Variant action) => ScriptActionReads.WasPressed(this, action);
-
-    /// <summary>GDScript: the input was let go since the previous publication.</summary>
-    public bool was_released(Variant action) => ScriptActionReads.WasReleased(this, action);
-
-    /// <summary>GDScript: the action started since the previous publication.</summary>
-    public bool was_started(Variant action) => ScriptActionReads.WasStarted(this, action);
-
-    /// <summary>GDScript: the action triggered since the previous publication.</summary>
-    public bool was_triggered(Variant action) => ScriptActionReads.WasTriggered(this, action);
-
-    /// <summary>GDScript: the action completed since the previous publication.</summary>
-    public bool was_completed(Variant action) => ScriptActionReads.WasCompleted(this, action);
-
-    /// <summary>GDScript: the action was canceled or cut off since the previous publication.</summary>
-    public bool was_canceled(Variant action) => ScriptActionReads.WasCanceled(this, action);
-
-    /// <summary>GDScript: input buffering as of the publication (<see cref="HasBufferedTrigger"/>).</summary>
-    public bool has_buffered_trigger(Variant action, double within_seconds) => ScriptActionReads.HasBufferedTrigger(this, action, within_seconds);
-
-    /// <summary>GDScript: input buffering, once per activation, as of the publication (<see cref="TryConsumeBufferedTrigger"/>).</summary>
-    public bool try_consume_buffered_trigger(Variant action, double within_seconds) => ScriptActionReads.TryConsumeBufferedTrigger(this, action, within_seconds);
-
-    /// <summary>GDScript: the action's phase at the publication (0 idle, 1 ongoing, 2 triggered).</summary>
-    public int get_phase(Variant action) => ScriptActionReads.Phase(this, action);
-
-    /// <summary>GDScript: the action's state at the publication, with the frame's counts and event log, as a Dictionary.</summary>
-    public Godot.Collections.Dictionary get_state(Variant action) => ScriptActionReads.State(this, action);
-
-    /// <summary>GDScript: <c>Read&lt;bool&gt;</c> at the publication.</summary>
-    public bool get_bool(Variant action) => ScriptActionReads.Get<bool>(this, action);
-
-    /// <summary>GDScript: <c>Read&lt;float&gt;</c> at the publication.</summary>
-    public float get_float(Variant action) => ScriptActionReads.Get<float>(this, action);
-
-    /// <summary>GDScript: <c>Read&lt;int&gt;</c> at the publication.</summary>
-    public int get_int(Variant action) => ScriptActionReads.Get<int>(this, action);
-
-    /// <summary>GDScript: <c>Read&lt;string&gt;</c> at the publication.</summary>
-    public string get_option_id(Variant action) => ScriptActionReads.Get(this, action, string.Empty);
-
-    /// <summary>GDScript: <c>Read&lt;Vector2&gt;</c> at the publication (named like get_vector3 and get_vector4).</summary>
-    public Vector2 get_vector2(Variant action) => ScriptActionReads.Get<Vector2>(this, action);
-
-    /// <summary>GDScript: <c>Read&lt;Vector3&gt;</c> at the publication.</summary>
-    public Vector3 get_vector3(Variant action) => ScriptActionReads.Get<Vector3>(this, action);
-
-    /// <summary>GDScript: <c>Read&lt;Vector4&gt;</c> at the publication.</summary>
-    public Vector4 get_vector4(Variant action) => ScriptActionReads.Get<Vector4>(this, action);
-
-    /// <summary>GDScript: <c>Read&lt;Quaternion&gt;</c> at the publication.</summary>
-    public Quaternion get_rotation(Variant action) => ScriptActionReads.Get(this, action, Quaternion.Identity);
-
-    /// <summary>GDScript: a Pose3D action at the publication, as a Dictionary.</summary>
-    public Godot.Collections.Dictionary get_pose(Variant action) => ScriptActionReads.Structured(this, action, ActionValueKind.Pose3D, v => ScriptValues.PoseData(v));
-
-    /// <summary>GDScript: a Pose2D action at the publication, as a Dictionary.</summary>
-    public Godot.Collections.Dictionary get_pose2d(Variant action) => ScriptActionReads.Structured(this, action, ActionValueKind.Pose2D, v => ScriptValues.Pose2DData(v));
-
-    /// <summary>GDScript: a Ray3D action at the publication, as a Dictionary.</summary>
-    public Godot.Collections.Dictionary get_ray(Variant action) => ScriptActionReads.Structured(this, action, ActionValueKind.Ray3D, v => ScriptValues.RayData(v));
-
-    /// <summary>GDScript: a TouchContact action at the publication, as a Dictionary.</summary>
-    public Godot.Collections.Dictionary get_touch(Variant action) => ScriptActionReads.Structured(this, action, ActionValueKind.TouchContact, v => ScriptValues.TouchData(v));
-
-    /// <summary>GDScript: a PenSample action at the publication, as a Dictionary.</summary>
-    public Godot.Collections.Dictionary get_pen(Variant action) => ScriptActionReads.Structured(this, action, ActionValueKind.PenSample, v => ScriptValues.PenData(v));
-
-    /// <summary>GDScript: a Skeleton action at the publication, as a Dictionary.</summary>
-    public Godot.Collections.Dictionary get_skeleton(Variant action) => ScriptActionReads.Structured(this, action, ActionValueKind.Skeleton, v => ScriptValues.SkeletonData(v));
-
-    /// <summary>GDScript: a Custom action at the publication, as a Dictionary.</summary>
-    public Godot.Collections.Dictionary get_custom(Variant action) => ScriptActionReads.Structured(this, action, ActionValueKind.Custom, v => ScriptValues.CustomData(v));
-
-    /// <summary>GDScript: <c>Read&lt;InputSample&gt;</c> at the publication.</summary>
-    public Godot.Collections.Dictionary get_sample(Variant action) => ScriptActionReads.Sample(this, action);
-
-    /// <summary>GDScript: whether there was a usable value of the action's kind at the publication.</summary>
-    public bool has_value(Variant action) => ScriptActionReads.HasValue(this, action);
-
-    /// <summary>
-    /// GDScript: why there was or was not a usable value of the action's kind at the publication (<c>TryRead</c>'s
-    /// <see cref="ReadStatus"/> as an int, as <see cref="InputUser.get_read_status"/>).
-    /// </summary>
-    public int get_read_status(Variant action) => ScriptActionReads.ReadStatus(this, action);
-
-    /// <summary>GDScript: the whole value at the publication, as a Dictionary.</summary>
-    public Godot.Collections.Dictionary read(Variant action) => ScriptActionReads.Value(this, action);
 
     public override string ToString() => $"{_data.Loop} frame {_data.Epoch}";
 }
