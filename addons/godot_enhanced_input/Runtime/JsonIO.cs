@@ -74,7 +74,7 @@ internal static class JsonIO
         if (node is JsonValue value)
         {
             if (value.TryGetValue(out long whole) && whole >= min && whole <= max) return whole;
-            if (value.TryGetValue(out double d) && double.IsFinite(d) && d == Math.Floor(d) && d >= min && d <= max) return (long)d;
+            if (value.TryGetValue(out double d) && double.IsFinite(d) && d == Math.Floor(d) && d >= min && d <= max && Math.Abs(d) < 9.2233720368547758e18) return (long)d;
         }
         throw new FormatException($"{node.ToJsonString()} is not a whole number from {min} to {max}");
     }
@@ -84,6 +84,13 @@ internal static class JsonIO
 
     /// <summary><see cref="Whole"/> as a long.</summary>
     internal static long? Long(JsonNode node) => Whole(node, long.MinValue, long.MaxValue);
+
+    /// <summary>A whole number from 0 to <see cref="ulong.MaxValue"/>, as <see cref="Whole"/> reads one.</summary>
+    internal static ulong? ULong(JsonNode node)
+    {
+        if (node is JsonValue value && value.TryGetValue(out ulong whole)) return whole;
+        return (ulong?)Whole(node, 0, long.MaxValue);
+    }
 
     /// <summary><see cref="Whole"/> as a uint.</summary>
     internal static uint? UInt(JsonNode node) => (uint?)Whole(node, uint.MinValue, uint.MaxValue);
