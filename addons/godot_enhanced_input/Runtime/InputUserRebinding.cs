@@ -303,7 +303,10 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     [IgnoreMember]
     private Godot.Collections.Dictionary ScriptRebind(string id, Variant source, int policy, int scope, string method)
     {
-        _a.Changing();   // a closed user is reported before the arguments
+        // As before generation: a closed user, then an undefined policy or scope, then the source path.
+        _a.Changing();
+        Defined((RebindConflictPolicy)policy, nameof(policy));
+        Defined((ConflictScope)scope, nameof(scope));
         return ResultData(Rebind(id, SourceOf(source), (RebindConflictPolicy)policy, (ConflictScope)scope));
     }
 
@@ -311,6 +314,8 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     private Godot.Collections.Dictionary ScriptRebindPart(string id, int part, Variant source, int policy, int scope, string method)
     {
         _a.Changing();
+        Defined((RebindConflictPolicy)policy, nameof(policy));
+        Defined((ConflictScope)scope, nameof(scope));
         return ResultData(RebindPart(id, part, SourceOf(source), (RebindConflictPolicy)policy, (ConflictScope)scope));
     }
 

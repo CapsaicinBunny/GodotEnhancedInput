@@ -81,4 +81,29 @@ public sealed class GeneratedFormsRegressionTests
         Assert.False(answer.AsBool());
         Assert.Contains("tester.tick_for", Assert.Single(errors));
     }
+
+    // rebind and rebind_part report, as the hand-written forms did: a closed user, then an undefined policy or scope,
+    // then the source path (the adapter had parsed the path first).
+    [Fact]
+    public void Rebind_ReportsAnUndefinedPolicy_BeforeABadSourcePath()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var user = host.CreateUser(InputRoute.Manual());
+            var rebinding = user.Rebinding;
+            foreach (var (method, args) in new (string, Variant[])[]
+                     {
+                         ("rebind", new Variant[] { "jump", "no such path ///", 99, 0 }),
+                         ("rebind_part", new Variant[] { "jump", 0, "no such path ///", 99, 0 }),
+                     })
+            {
+                Variant answer = default;
+                var errors = Errors(() => answer = rebinding.Call(method, args));
+                Assert.Equal(Variant.Type.Nil, answer.VariantType);
+                Assert.Contains("RebindConflictPolicy", Assert.Single(errors));
+            }
+        }
+        finally { host.Free(); }
+    }
 }
