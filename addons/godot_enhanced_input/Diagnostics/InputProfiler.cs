@@ -753,19 +753,25 @@ public sealed class InputProfiler
             arrivals.Add(new JsonObject { ["device"] = s.Device, ["count"] = s.Count, ["average_per_second"] = Math.Round(s.AverageRate, 2), ["kind"] = "measured_event_arrival" });
         return new JsonObject
         {
-            ["format"] = 2,   // 2: a frame names its user ("user", "user_name") instead of a player index
+            ["format"] = FormatVersion,
             ["note"] = "Arrival times are when events reached the user; hardware polling rate and end-to-end latency are not measured.",
             ["arrivals"] = arrivals,
             ["frames"] = frames,
         }.ToJsonString(JsonIO.Compact);
     }
 
-    /// <summary>Reads a trace written by <see cref="ToJson"/> into a new profiler, or returns null.</summary>
+    /// <summary>The format number of the trace <see cref="ToJson"/> writes, and the only one <see cref="FromJson"/> reads (2: a frame names its user, "user" and "user_name", instead of a player index).</summary>
+    internal const int FormatVersion = 2;
+
+    /// <summary>Reads a trace written by <see cref="ToJson"/> into a new profiler, or returns null (also for a trace of another format, or without one).</summary>
     public static InputProfiler FromJson(string text, int capacity = 0)
     {
         try
         {
-            if (JsonNode.Parse(text) is not JsonObject root || root["frames"] is not JsonArray frames) return null;
+            // The envelope (JSON object, no repeated key, a format number this version reads, a "frames" key) is checked
+            // as every saved format's is.
+            if (SavedJsonFormats.ProfilerTrace.Open(text, out var root, out _, out _) != SavedJsonStatus.Ok
+                || root["frames"] is not JsonArray frames) return null;
             var profiler = new InputProfiler(capacity > 0 ? capacity : Math.Max(1, frames.Count));
             foreach (var f in frames)
                 if (f is JsonObject o) profiler.AddFrame(FrameFromJson(o));

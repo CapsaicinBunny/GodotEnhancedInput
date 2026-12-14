@@ -255,18 +255,24 @@ public sealed class InputRecording
     {
         try
         {
-            if (JsonNode.Parse(text) is not JsonObject root || root["ticks"] is not JsonArray ticks)
+            // The envelope (JSON object, no repeated key, a format number this version reads, a "ticks" key) is checked
+            // as every saved format's is. A whole number may be written as 3.0 (GDScript's JSON); a file without a
+            // format number is refused.
+            switch (SavedJsonFormats.Recording.Open(text, out var root, out int format, out var problem))
+            {
+                case SavedJsonStatus.Ok:
+                    break;
+                case SavedJsonStatus.Newer or SavedJsonStatus.Older:
+                    string age = format > FormatVersion ? "newer" : "older";
+                    GD.PushWarning($"[GodotEnhancedInput] The recording has format {format}, {age} than the one this version reads ({FormatVersion}); it is not loaded.");
+                    return null;
+                default:
+                    GD.PushWarning($"[GodotEnhancedInput] The recording could not be read: {problem}");
+                    return null;
+            }
+            if (root["ticks"] is not JsonArray ticks)
             {
                 GD.PushWarning("[GodotEnhancedInput] Not an input recording (no \"ticks\").");
-                return null;
-            }
-            // No number: taken as the first format. A whole number may be written as 3.0 (GDScript's JSON).
-            int format = root["format"] is not { } formatNode ? 1
-                : JsonIO.TryWholeNumber(formatNode, out int written) ? written : throw new FormatException("the format is not a whole number");
-            if (format != FormatVersion)
-            {
-                string age = format > FormatVersion ? "newer" : "older";
-                GD.PushWarning($"[GodotEnhancedInput] The recording has format {format}, {age} than the one this version reads ({FormatVersion}); it is not loaded.");
                 return null;
             }
             var recording = new InputRecording { Notes = (string)root["notes"] ?? string.Empty };

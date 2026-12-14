@@ -240,24 +240,13 @@ public sealed class InputProfile
     internal static InputProfile FromJson(string text, List<string> warnings, out ProfileLoadStatus status)
     {
         status = ProfileLoadStatus.NotAProfile;
-        JsonNode root;
-        try { root = JsonNode.Parse(text ?? string.Empty); }
-        catch (JsonException e) { warnings?.Add($"not JSON: {e.Message}"); return null; }
-
-        if (root is JsonObject repeated && !HasUniqueKeys(repeated))
+        // The envelope (JSON object, no repeated key, a format number this version reads) is checked as every saved
+        // format's is; the entries below are this format's own.
+        var opened = SavedJsonFormats.Profile.Open(text, out var obj, out _, out var problem);
+        if (opened != SavedJsonStatus.Ok)
         {
-            warnings?.Add("not an input profile (a key is repeated)");
-            return null;
-        }
-        if (root is not JsonObject obj || !JsonIO.TryWholeNumber(obj["format"], out var format))
-        {
-            warnings?.Add("not an input profile (no format number)");
-            return null;
-        }
-        if (format > FormatVersion || format < 1)
-        {
-            warnings?.Add($"profile format {format} is not supported (this version reads up to {FormatVersion})");
-            status = ProfileLoadStatus.UnsupportedFormat;
+            warnings?.Add(problem);
+            if (opened is SavedJsonStatus.Newer or SavedJsonStatus.Older) status = ProfileLoadStatus.UnsupportedFormat;
             return null;
         }
         status = ProfileLoadStatus.Loaded;
@@ -270,7 +259,7 @@ public sealed class InputProfile
         {
             foreach (var entry in entries)
             {
-                if (entry is JsonObject repeatedEntry && !HasUniqueKeys(repeatedEntry))
+                if (entry is JsonObject repeatedEntry && !SavedJsonFormat.HasUniqueKeys(repeatedEntry))
                 {
                     warnings?.Add("skipped an entry that repeats a key");
                     continue;
@@ -290,7 +279,7 @@ public sealed class InputProfile
             }
         }
 
-        if (obj["settings"] is JsonObject repeatedSettings && !HasUniqueKeys(repeatedSettings))
+        if (obj["settings"] is JsonObject repeatedSettings && !SavedJsonFormat.HasUniqueKeys(repeatedSettings))
             warnings?.Add("skipped the settings: a setting is repeated");
         else if (obj["settings"] is JsonObject stored)
         {
@@ -307,14 +296,6 @@ public sealed class InputProfile
             }
         }
         return profile;
-    }
-
-    // An object read from text is built when first read: one that repeats a key throws then (ArgumentException), not
-    // when the text is parsed. A hand-edited file is damaged, not a crash.
-    private static bool HasUniqueKeys(JsonObject json)
-    {
-        try { _ = json.Count; return true; }
-        catch (ArgumentException) { return false; }
     }
 
     /// <summary>Writes the profile to a file (folders are created). <c>user://</c> paths work. A blank path (empty or only white space) or one without a file name is <see cref="Error.InvalidParameter"/>.</summary>

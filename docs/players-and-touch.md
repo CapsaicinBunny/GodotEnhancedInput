@@ -154,7 +154,7 @@ pixels, and `SafeAreaOverride` sets it by hand (tests, custom frames).
 
 Put on-screen controls under a `TouchLayoutRoot` to let players move, resize and fade them:
 
-Assign a saved layout to the `TouchLayoutRoot` and apply it. In the C# JSON workflow, `TouchLayout.LoadJson` reads a file, with `Capture()` as a fallback when no layout exists. Enable `EditMode` for drag editing, then disable it and save the new snapshot using `Capture().SaveJson(path)`.
+Assign a saved layout to the `TouchLayoutRoot` and apply it. In the C# JSON workflow, `TouchLayout.LoadJson` reads a file, with `Capture()` as a fallback when no layout exists (or the file is no layout this version reads: not JSON, or of another format number). Enable `EditMode` for drag editing, then disable it and save the new snapshot using `Capture().SaveJson(path)`.
 
 A `TouchLayout` stores each control's rect by node name as fractions of the screen, so it survives
 resolution and orientation changes, plus a `Scale` for every control (bigger buttons) and an

@@ -39,7 +39,7 @@ user.recording.replay_file(PATH)
 - Recordings are JSON format 3: structured injections keep every field, flag, phase, sample and record,
   committed poses, skeletons and custom values are one entry each, each enum action's selection is stored at
   the start, and pointer rays are recorded as projected. Custom records need their reader registered
-  (`CustomPayloads.Register`); unknown ones are skipped with a warning. A recording of another format is refused with a warning. Replayed
+  (`CustomPayloads.Register`); unknown ones are skipped with a warning. A recording of another format, or without a format number, is refused with a warning. Replayed
   samples are stamped with their recorded moments.
 - During a replay the recorded time step replaces the one the player is ticked with, and live
   input (events, on-screen controls, injections from code, backend devices, and live cut-offs such
@@ -173,7 +173,7 @@ foreach (var binding in move.Bindings)
     GD.Print(binding.Source, " raw ", binding.RawValue, " → ", string.Join(" → ", binding.Modifiers.Select(m => m.Output)));
 List<ProfilerSample> timeline = profiler.GetTimeline("jump");     // input, value and phase over input time
 GD.Print(profiler.ToText("jump"));                                // readable, one tick after another
-string trace = profiler.ToJson();                                 // a shareable trace (InputProfiler.FromJson reads it)
+string trace = profiler.ToJson();                                 // a shareable trace (InputProfiler.FromJson reads it; a trace of another format is null)
 user.Diagnostics.StopProfiling();
 ```
 

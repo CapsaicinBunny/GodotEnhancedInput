@@ -772,7 +772,7 @@ public class StructuredValueTests
         recording.Ticks[0].Inputs[0].Kind.Should().Be(RecordedInputKind.Inject);
         InputRecording.FromJson(Json("\"format\":1,")).Should().BeNull("an older format is refused");
         InputRecording.FromJson(Json("\"format\":2,")).Should().BeNull("an older format is refused");
-        InputRecording.FromJson(Json(string.Empty)).Should().BeNull("no format number is taken as the first format");
+        InputRecording.FromJson(Json(string.Empty)).Should().BeNull("a recording without a format number is refused");
         InputRecording.FromJson("{\"format\":99,\"ticks\":[]}").Should().BeNull("a newer format is refused");
     }
 

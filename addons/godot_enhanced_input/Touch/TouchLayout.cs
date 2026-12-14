@@ -29,12 +29,13 @@ public partial class TouchLayout : Resource
         var rects = new JsonObject();
         foreach (var pair in Rects)
             rects[pair.Key] = new JsonArray(pair.Value.Position.X, pair.Value.Position.Y, pair.Value.Size.X, pair.Value.Size.Y);
-        return new JsonObject { ["format"] = 1, ["scale"] = Scale, ["opacity"] = Opacity, ["rects"] = rects }
+        return new JsonObject { ["format"] = FormatVersion, ["scale"] = Scale, ["opacity"] = Opacity, ["rects"] = rects }
             .ToJsonString(JsonIO.Indented);
     }
 
     /// <summary>
-    /// Reads a layout from JSON text, or returns null when it is not JSON (or an object in it repeats a key). A rect that is not four numbers is skipped;
+    /// Reads a layout from JSON text, or returns null when it is not JSON, an object in it repeats a key, or it has no
+    /// format number or one other than <see cref="FormatVersion"/> (a layout saved by another version). A rect that is not four numbers is skipped;
     /// a scale or opacity that is not a number is ignored, and one out of its range is clamped to it.
     /// </summary>
     [IgnoreMember]
@@ -43,7 +44,9 @@ public partial class TouchLayout : Resource
         if (string.IsNullOrEmpty(text)) return null;
         try
         {
-            if (JsonNode.Parse(text) is not JsonObject root) return null;
+            // The envelope (JSON object, no repeated key, a format number this version reads) is checked as every saved
+            // format's is: a layout of another format, or without one, is no layout.
+            if (SavedJsonFormats.TouchLayout.Open(text, out var root, out _, out _) != SavedJsonStatus.Ok) return null;
             var layout = new TouchLayout();
             if (TryFinite(root["scale"], out var scale)) layout.Scale = Mathf.Clamp(scale, 0.5f, 3f);
             if (TryFinite(root["opacity"], out var opacity)) layout.Opacity = Mathf.Clamp(opacity, 0.1f, 1f);
@@ -64,6 +67,9 @@ public partial class TouchLayout : Resource
         value = 0f;
         return node is JsonValue v && v.TryGetValue(out value) && float.IsFinite(value);
     }
+
+    /// <summary>The format number of the JSON <see cref="ToJson"/> writes, and the only one <see cref="FromJson"/> reads.</summary>
+    internal const int FormatVersion = 1;
 
     /// <summary>Saves the layout as JSON (e.g. under user://).</summary>
     [IgnoreMember]
