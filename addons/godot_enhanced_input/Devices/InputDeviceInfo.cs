@@ -109,7 +109,8 @@ public sealed partial class InputDeviceInfo : RefCounted
     public int ConnectionCount { get; internal set; }
 
     /// <summary>
-    /// The pad's model regardless of how it is connected (its USB vendor and product ids, read from Godot or from the GUID);
+    /// The pad's model regardless of how it is connected ("vendor/family" for a recognised pad, else "vendor:product",
+    /// else the GUID itself);
     /// a returning pad is matched by serial number and model, so switching between a cable and
     /// Bluetooth keeps its identity even though its GUID changes.
     /// </summary>

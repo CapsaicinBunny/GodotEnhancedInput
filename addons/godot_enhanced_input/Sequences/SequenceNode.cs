@@ -83,7 +83,7 @@ public readonly struct SequenceContext
 /// A node of an <see cref="InputSequence"/>: an input to wait for, a motion, a wait, a condition, an event, or the start
 /// or end. Each node is reached when one before it is done, and is done itself within its window
 /// (<see cref="MinSeconds"/> to <see cref="MaxSeconds"/> after it was reached) while <see cref="Only"/> holds. Nodes
-/// keep no state: a user's progress is in its <see cref="SequenceRun"/>.
+/// keep no state: a user's progress is kept by the user, per sequence.
 /// </summary>
 [Tool]
 [Icon("res://addons/godot_enhanced_input/Icons/InputTrigger.svg")]

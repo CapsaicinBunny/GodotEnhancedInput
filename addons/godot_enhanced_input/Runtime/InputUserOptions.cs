@@ -20,7 +20,7 @@ public sealed partial class InputUserOptions : RefCounted
 
     /// <summary>
     /// Whether the user's actions with <see cref="EnhancedInputAction.MirrorToInputMap"/> press that Godot action while
-    /// triggered (<see cref="InputMapBridge"/>; several users mirroring one action give it the strongest). Off by
+    /// triggered (several users mirroring one action give it the strongest). Off by
     /// default. The InputMap is global state: only a user of the main host can mirror (<see cref="EnhancedInput.IsMainHost"/>).
     /// </summary>
     public bool MirrorsToInputMap { get; set; }

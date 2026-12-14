@@ -11,7 +11,7 @@ namespace GodotEnhancedInput;
 /// </summary>
 /// <remarks>
 /// Each step declares its own exported <c>Source</c>, <c>Input</c> and <c>Action</c> (with its own help line) and hands
-/// them over through accessors of the plugin's own: Godot lists a base
+/// them over through internal accessors (<c>GetSource</c>, <c>GetInput</c>, <c>GetAction</c>): Godot lists a base
 /// script's exported properties after the derived script's, so declared here they would move to the end of the
 /// Inspector and of saved files. The accessors are methods, not properties, so Godot does not list them.
 /// </remarks>

@@ -21,7 +21,7 @@ namespace GodotEnhancedInput;
 /// "eyes/closed_left", "eyes/closed_right", "eyes/wide", "jaw_open".</item>
 /// </list>
 /// Bind with <c>InputSource.ForDeviceControl("xr", "trigger")</c> or the path <c>@xr:hand/pinch</c>. Device
-/// indices are stable per tracker name (<see cref="IndexOf"/>). Vibration goes to the controller it is
+/// indices are stable per tracker name (assigned on first sight). Vibration goes to the controller it is
 /// played on (per hand) at the effect's frequency. Add it with
 /// <c>EnhancedInput.Instance.AddBackend(new XRInputBackend())</c>.
 /// </summary>
