@@ -24,6 +24,7 @@ internal partial class InputPlayer
         var ownerBinding = policy == BindingOwnership.Explicit ? state.ExplicitOwner : state.Owner;
         bool ownerIsInjection = policy == BindingOwnership.Explicit ? state.ExplicitOwnerIsInjection : state.OwnerIsInjection;
         bool anyEvaluated = false;
+        bool resumedHeld = false;   // a binding shown again with its input actuated (held all along: see PrimeResumed)
 
         // Candidates: the current owner, the actuated one the policy prefers and the first present one. Injected input
         // is one more candidate, after the bound ones in priority order.
@@ -86,6 +87,7 @@ internal partial class InputPlayer
                 {
                     // Shown again: input held now was held all along (see PrimeResumed).
                     memory.Suppressed = false;
+                    resumedHeld |= input.IsActuated;
                     if (compiled.HasTriggers) PrimeResumed(compiled.Triggers, memory.Triggers, input.IsActuated);
                 }
                 bool bindingTracked = false;
@@ -266,8 +268,9 @@ internal partial class InputPlayer
             TriggerPhase finalPhase;
             if (state.TriggersHidden)
             {
+                // Only input that was hidden counts as held all along: a press injected now is a press.
                 state.TriggersHidden = false;
-                PrimeResumed(actionTriggers, state.TriggerMemories, value.IsActuated);
+                if (resumedHeld) PrimeResumed(actionTriggers, state.TriggerMemories, value.IsActuated);
             }
             if (HasEnabledTriggers(actionTriggers))
             {
