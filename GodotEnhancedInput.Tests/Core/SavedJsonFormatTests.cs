@@ -129,6 +129,37 @@ public sealed class SavedJsonFormatTests
     }
 
     [Fact]
+    public void A_profile_override_id_given_twice_keeps_its_last_entry_and_says_so()
+    {
+        // The entries as the profile writes them, then the first id given again.
+        static System.Text.Json.Nodes.JsonObject Entry(string id, InputSource source)
+        {
+            var p = new InputProfile();
+            p.SetOverride(id, source);
+            return (System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(p.ToJson())!["overrides"]![0]!.DeepClone();
+        }
+        static string Profile(params System.Text.Json.Nodes.JsonObject[] entries)
+            => new System.Text.Json.Nodes.JsonObject { ["format"] = 1, ["overrides"] = new System.Text.Json.Nodes.JsonArray(entries) }.ToJsonString();
+        static InputSource Override(InputProfile p, string id) => p.TryGetOverride(id, out var source) ? source : null;
+
+        var warnings = new List<string>();
+        var profile = InputProfile.FromJson(Profile(Entry("act_jump", InputSource.ForKey(Key.J)), Entry("act_fire", InputSource.ForKey(Key.F)), Entry("act_jump", InputSource.ForKey(Key.K))), warnings);
+        Assert.NotNull(profile);
+        Assert.Equal(Key.K, Override(profile, "act_jump")?.Key);
+        Assert.Equal(Key.F, Override(profile, "act_fire")?.Key);
+        Assert.Equal(["'act_jump' is repeated; its last entry is used"], warnings);
+
+        // A later entry that cannot be read is skipped as before: the earlier one stays, and only the skip is reported.
+        warnings.Clear();
+        var broken = Entry("act_jump", InputSource.ForKey(Key.K));
+        broken["source"] = new System.Text.Json.Nodes.JsonObject { ["kind"] = "Teleporter" };
+        profile = InputProfile.FromJson(Profile(Entry("act_jump", InputSource.ForKey(Key.J)), broken), warnings);
+        Assert.Equal(Key.J, Override(profile!, "act_jump")?.Key);
+        var warning = Assert.Single(warnings);
+        Assert.StartsWith("skipped 'act_jump'", warning, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_failed_profile_load_changes_nothing_the_user_has()
     {
         var host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };

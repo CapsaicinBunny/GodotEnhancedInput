@@ -296,7 +296,8 @@ public sealed class ProfileCoverageTests
         profile.GetSetting("g").Should().Be(-3);
         profile.SettingNames.Should().BeEquivalentTo(new[] { "a", "b", "c", "g" });
 
-        warnings.Should().HaveCount(11);
+        warnings.Should().HaveCount(12);
+        warnings.Should().Contain("'ok' is repeated; its last entry is used", "a repeated id is said (owner decision S5-7)");
         warnings.Count(w => w == "skipped an entry without an id").Should().Be(4);
         warnings.Should().Contain("skipped 'no_source': not an object");
         warnings.Should().Contain("skipped 'bad_kind': unknown kind 'Laser'");

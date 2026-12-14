@@ -385,4 +385,4 @@ saved, or a damaged one) keeps it first, byte for byte, as `<file>.format<N>.bak
 `.2.bak` ... `.100.bak` for other content; the same content is kept once). If the backup cannot be written, or all 100
 names hold other files, the save is refused and the file is left as it was. Backups are never deleted by the plugin.
 The same holds for recordings, touch layouts and profiler traces. Entries that cannot be read (an unknown source, say) are
-skipped with a warning instead of failing the whole load; a file in a newer format version is refused.
+skipped with a warning instead of failing the whole load (an override id given twice keeps its last entry, also with a warning); a file in a newer format version is refused.

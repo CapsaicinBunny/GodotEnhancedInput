@@ -275,6 +275,8 @@ public sealed class InputProfile
                     warnings?.Add($"skipped '{id}': {error}");
                     continue;
                 }
+                // An id given twice keeps its last readable entry, as it always did; now that is said.
+                if (profile._overrides.ContainsKey(id)) warnings?.Add($"'{id}' is repeated; its last entry is used");
                 profile._overrides[id] = source.Kind == SourceKind.None ? null : source;
             }
         }
