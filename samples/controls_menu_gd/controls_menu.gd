@@ -37,7 +37,7 @@ func _ready() -> void:
 		add_child(button)
 	# Deferred: while these signals run for a capture, the session has not counted the capture yet.
 	user.rebinding.RebindCaptured.connect(func(_id, _source): refresh.call_deferred())
-	user.rebinding.RebindCaptureCanceled.connect(func(_id): refresh.call_deferred())
+	user.rebinding.RebindCaptureCanceled.connect(func(_id, _reason): refresh.call_deferred())
 	user.rebinding.BindingsChanged.connect(refresh.call_deferred)
 	refresh()
 

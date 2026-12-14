@@ -72,7 +72,7 @@ public sealed class GdscriptConstantsTests
         (typeof(KeyMatch), "rebind options' \"key_match\""),
         (typeof(ProfileLoadStatus), "profiles.load()"),
         (typeof(ReadStatus), "get_read_status()"),
-        (typeof(RebindCaptureStatus), "RebindCapture.get_status()"),
+        (typeof(RebindCaptureStatus), "RebindCapture.get_status(), its Canceled(reason), rebinding's RebindCaptureCanceled(rebind_id, reason)"),
         (typeof(RebindConflictPolicy), "rebinding.rebind(policy)"),
         (typeof(TrackingFlags), "get_pose()[\"tracking\"], set_device_pose(pose[\"tracking\"])"),
         (typeof(TriggerPhase), "get_phase()"),

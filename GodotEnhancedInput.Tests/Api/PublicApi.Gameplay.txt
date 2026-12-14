@@ -2483,7 +2483,7 @@ sealed class GodotEnhancedInput.InputUserRebinding : Godot.RefCounted
   public void ResetAll()
   public void UnregisterContext(GodotEnhancedInput.EnhancedInputMappingContext context)
 delegate GodotEnhancedInput.InputUserRebinding.BindingsChangedEventHandler() -> void
-delegate GodotEnhancedInput.InputUserRebinding.RebindCaptureCanceledEventHandler(string rebindId) -> void
+delegate GodotEnhancedInput.InputUserRebinding.RebindCaptureCanceledEventHandler(string rebindId, GodotEnhancedInput.RebindCaptureStatus reason) -> void
 delegate GodotEnhancedInput.InputUserRebinding.RebindCapturedEventHandler(string rebindId, GodotEnhancedInput.InputSource source) -> void
 sealed class GodotEnhancedInput.InputUserRecording : Godot.RefCounted
   public .ctor()
