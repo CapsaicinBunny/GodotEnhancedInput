@@ -142,6 +142,7 @@ internal partial class InputPlayer : Node, ISourceReader
         // What the compiled plan saw of the context.
         public int PlanVersion = -1;
         public int PlanCount = -1;
+        public Godot.Collections.Array<ActionBinding> PlanItems;   // a copy of the handed-out list as compiled
 
         /// <summary>
         /// The binding's memory; a fresh one when the binding, its effective source, or its modifier or
@@ -182,6 +183,9 @@ internal partial class InputPlayer : Node, ISourceReader
         public ulong MaskVersion;
         public int MaskPhysicalKeyVersion;
         public bool FullySuppressed;
+        public InputSource[] SourceNodes = System.Array.Empty<InputSource>();   // every source read, parts included
+        public int[] SourceVersions = System.Array.Empty<int>();                // their edit counts as compiled
+        public bool ListsWatched;                                               // its modifier and trigger lists are compared once a tick
     }
 
     private sealed class BindingMemory

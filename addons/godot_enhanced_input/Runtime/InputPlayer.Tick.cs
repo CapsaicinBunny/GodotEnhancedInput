@@ -44,6 +44,7 @@ internal partial class InputPlayer
 
         // A NaN or infinite delta would leave the input time NaN or infinite for good (Math.Max passes NaN through).
         if (!double.IsFinite(delta)) delta = 0.0;
+        _tickStarts++;
         ulong now = Raw.Clock();
         if (_lastFrameUsec == 0 || now < _lastFrameUsec) _lastFrameUsec = now;
         if (_replay == null) PollSensorsForTick(delta);   // before the recorded frame closes, so replays see them in the same frame
@@ -322,9 +323,9 @@ internal partial class InputPlayer
     }
 
     /// <summary>
-    /// Forces the active bindings to be compiled again on the next tick. Needed only after changing a
-    /// binding, source, modifier list or trigger list in place while its context is active (adding or
-    /// removing bindings, contexts, rebinding and mode changes are noticed on their own).
+    /// Forces the active bindings to be compiled again on the next tick. Needed only after editing, in place, a
+    /// condition, sequence, trigger group's list or curve that an active binding uses: edits to bindings, their
+    /// sources, modifier and trigger lists, contexts, rebinding and mode changes are noticed on their own.
     /// </summary>
     [IgnoreMember]
     public void RefreshBindings()
@@ -354,7 +355,115 @@ internal partial class InputPlayer
             if (entry.PlanVersion != context.Version) return true;
             if (context.BindingList.Shared && entry.PlanCount != context.BindingList.Items.Count) return true;
         }
+        // A source edited anywhere: compile again only if it is one this plan read (a composite's parts included).
+        if (_seenSourceVersion != InputSource.EditVersion)
+        {
+            _seenSourceVersion = InputSource.EditVersion;
+            foreach (var compiled in _plan)
+            {
+                var nodes = compiled.SourceNodes;
+                for (int i = 0; i < nodes.Length; i++)
+                    if (nodes[i].Version != compiled.SourceVersions[i]) return true;
+            }
+        }
+        // Godot arrays handed out can change through any alias, which raises nothing. They are compared with the
+        // snapshots taken when the plan was compiled, item by item (one native pass each), once a tick: such an edit
+        // takes effect at the next tick (docs/ownership.md). Exact: a same-count replacement or a reorder is seen.
+        if (_aliasesCheckedAt == _tickStarts) return false;
+        _aliasesCheckedAt = _tickStarts;
+        foreach (var entry in _ordered)
+            if (entry.Context.BindingList.Shared && (entry.PlanItems == null || !entry.Context.BindingList.Items.RecursiveEqual(entry.PlanItems))) return true;
+        if (_watchedLists.Count != 0 && !_watchedLists.RecursiveEqual(_watchedSnapshot)) return true;
+        // A binding handed its modifier or trigger lists out for the first time since the compile (rare: once in a
+        // binding's life). An edit through the new alias may already have happened: its lists are compared item by item
+        // with what was compiled, then watched like the rest. Reading a list is no edit, so nothing is compiled again.
+        if (_watchedListsVersion != ActionBinding.SharedListsVersion && !WatchNewlySharedLists()) return true;
         return false;
+    }
+
+    // False when a newly handed-out list no longer holds what the plan compiled.
+    [IgnoreMember]
+    private bool WatchNewlySharedLists()
+    {
+        _watchedListsVersion = ActionBinding.SharedListsVersion;
+        foreach (var compiled in _plan)
+        {
+            var binding = compiled.Binding;
+            if (binding == null || !binding.ListsShared || compiled.ListsWatched) continue;
+            if (!SameItems(binding.ModifierList, compiled.Modifiers) || !SameItems(binding.TriggerList, compiled.Triggers)) return false;
+            Watch(binding.ModifierList);
+            Watch(binding.TriggerList);
+            compiled.ListsWatched = true;
+        }
+        return true;
+    }
+
+    private static bool SameItems<[MustBeVariant] T>(Godot.Collections.Array<T> list, T[] compiled) where T : GodotObject
+    {
+        int count = list?.Count ?? 0;
+        if (count != compiled.Length) return false;
+        for (int i = 0; i < count; i++)
+            if (!ReferenceEquals(list[i], compiled[i])) return false;
+        return true;
+    }
+
+    // The source edit count the plan was last checked against.
+    [IgnoreMember]
+    private int _seenSourceVersion = -1;
+
+    // Ticks started, and the one whose handed-out lists were last compared (see PlanIsStale).
+    [IgnoreMember]
+    private long _tickStarts, _aliasesCheckedAt = -1;
+
+    // The lists the plan compiled that may change through an alias (modifier and trigger lists handed out, a
+    // composite's parts), and a copy of each as compiled.
+    [IgnoreMember]
+    private readonly Godot.Collections.Array _watchedLists = new();
+    [IgnoreMember]
+    private readonly Godot.Collections.Array _watchedSnapshot = new();
+    [IgnoreMember]
+    private int _watchedListsVersion = -1;
+
+    [IgnoreMember]
+    private readonly List<InputSource> _sourceScratch = new();
+
+    // Notes every source a binding reads (the effective source and, for a composite, its parts at every depth) with its
+    // edit count, and watches the parts lists.
+    [IgnoreMember]
+    private void RecordSources(CompiledBinding compiled, InputSource source)
+    {
+        _sourceScratch.Clear();
+        if (source != null) CollectSourceNodes(source, 0);
+        if (_sourceScratch.Count == 0)
+        {
+            compiled.SourceNodes = Array.Empty<InputSource>();
+            compiled.SourceVersions = Array.Empty<int>();
+            return;
+        }
+        compiled.SourceNodes = _sourceScratch.ToArray();
+        compiled.SourceVersions = new int[_sourceScratch.Count];
+        for (int i = 0; i < _sourceScratch.Count; i++)
+        {
+            var node = _sourceScratch[i];
+            compiled.SourceVersions[i] = node.Version;
+            if (node.PartList is { } parts) Watch(parts);
+        }
+    }
+
+    [IgnoreMember]
+    private void CollectSourceNodes(InputSource source, int depth)
+    {
+        // Cycles were refused before; the depth bound keeps a deep but finite graph from recursing without end.
+        if (source == null || depth > InputSource.MaxCompositeDepth) return;
+        _sourceScratch.Add(source);
+        if (source.PartList is not { } parts) return;
+        foreach (var part in parts) CollectSourceNodes(part, depth + 1);
+    }
+
+    private void Watch<[MustBeVariant] T>(Godot.Collections.Array<T> list)
+    {
+        _watchedLists.Add(Variant.From(list));
+        _watchedSnapshot.Add(Variant.From(list.Duplicate()));
     }
 
     /// <summary>
@@ -384,6 +493,11 @@ internal partial class InputPlayer
         _sensorSources.Clear();
         _pollMouseRay = _pollTouchRay = false;
         _consumptionDirty = true;
+        _watchedLists.Clear();
+        _watchedSnapshot.Clear();
+        _watchedListsVersion = ActionBinding.SharedListsVersion;
+        _seenSourceVersion = InputSource.EditVersion;
+        _aliasesCheckedAt = _tickStarts;
         RecycleProgramLists(_actionsByKey);
         foreach (var program in _programs.Values) program.Bindings.Clear();
 
@@ -394,6 +508,7 @@ internal partial class InputPlayer
             entry.PlanVersion = context.Version;
             int count = bindings.Count;
             entry.PlanCount = count;
+            entry.PlanItems = context.BindingList.Shared ? bindings.Duplicate() : null;
             var added = _layout?.AddedBindings(context);
             int slots = count + (added?.Count ?? 0);
             if (entry.Memories.Length < slots) Array.Resize(ref entry.Memories, slots);
@@ -615,6 +730,14 @@ internal partial class InputPlayer
         compiled.Modifiers = Snapshot(resolved.ModifierList, compiled.Modifiers);
         compiled.Triggers = Snapshot(resolved.TriggerList, compiled.Triggers);
         compiled.HasTriggers = HasTriggers(compiled.Triggers);
+        RecordSources(compiled, source);
+        // Lists that may change through an alias: the binding's own once handed out, and any a layout gives instead.
+        compiled.ListsWatched = binding.ListsShared || !ReferenceEquals(resolved.ModifierList, binding.ModifierList) || !ReferenceEquals(resolved.TriggerList, binding.TriggerList);
+        if (compiled.ListsWatched)
+        {
+            if (resolved.ModifierList != null) Watch(resolved.ModifierList);
+            if (resolved.TriggerList != null) Watch(resolved.TriggerList);
+        }
         compiled.PairedTapDistance = 0;
         compiled.MaskVersion = 0;
         if (source != null && UsesSensors(source)) _sensorSources.Add(source);

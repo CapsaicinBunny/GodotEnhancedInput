@@ -22,6 +22,8 @@ ActionBinding.HasOwnId internal read-only editor
 ActionBinding.HasPromptTint internal read-only editor
 ActionBinding.Id public read-write export
 ActionBinding.IsRebindable public read-only editor
+ActionBinding.ListsShared internal read-write editor
+ActionBinding.ModifierList internal read-only editor
 ActionBinding.Modifiers public read-write export
 ActionBinding.OptionId public read-write export
 ActionBinding.PromptFlair public read-write export
@@ -35,9 +37,16 @@ ActionBinding.RebindId public read-write export
 ActionBinding.Rebinding inspector heading
 ActionBinding.Source public read-write export
 ActionBinding.ToString() public native
+ActionBinding.TriggerList internal read-only editor
 ActionBinding.Triggers public read-write export
 ActionBinding._ValidateProperty() public engine callback
+ActionBinding._action private read-write editor
+ActionBinding._controllers private read-write editor
+ActionBinding._groups private read-write editor
 ActionBinding._id private read-write editor
+ActionBinding._modifiers private read-write editor
+ActionBinding._source private read-write editor
+ActionBinding._triggers private read-write editor
 ActionEventCondition.Action public read-write export
 ActionEventCondition.Describe() public virtual
 ActionEventCondition.Events public read-write export
@@ -1198,6 +1207,7 @@ InputSource.Nature public read-only editor
 InputSource.NegativeKey public read-write export
 InputSource.Opposing public read-write export
 InputSource.OpposingVertical public read-write export
+InputSource.PartList internal read-only editor
 InputSource.Parts public read-write export
 InputSource.PenChannel public read-write export
 InputSource.PositiveKey public read-write export
@@ -1208,14 +1218,40 @@ InputSource.TouchIndex public read-write export
 InputSource.TouchpadChannel public read-write export
 InputSource.TouchpadIndex public read-write export
 InputSource.UpKey public read-write export
+InputSource.Version internal read-write editor
 InputSource.VirtualName public read-write export
 InputSource._ValidateProperty() public engine callback
+InputSource._allowMixedDevices private read-write editor
+InputSource._axisRange private read-write editor
+InputSource._compositeMode private read-write editor
+InputSource._contactSelection private read-write editor
 InputSource._controlName private read-write editor
+InputSource._device private read-write editor
 InputSource._deviceType private read-write editor
+InputSource._downKey private read-write editor
+InputSource._gestureChannel private read-write editor
 InputSource._inputMapAction private read-write editor
+InputSource._joyAxis private read-write editor
+InputSource._joyButton private read-write editor
+InputSource._joyStick private read-write editor
 InputSource._key private read-write editor
 InputSource._kind private read-write editor
+InputSource._motionOfHandheld private read-write editor
+InputSource._motionSensor private read-write editor
+InputSource._mouseButton private read-write editor
+InputSource._negativeKey private read-write editor
+InputSource._opposing private read-write editor
+InputSource._opposingVertical private read-write editor
 InputSource._parts private read-write editor
+InputSource._penChannel private read-write editor
+InputSource._positiveKey private read-write editor
+InputSource._rawIndex private read-write editor
+InputSource._releaseVelocityWindow private read-write editor
+InputSource._touchChannel private read-write editor
+InputSource._touchIndex private read-write editor
+InputSource._touchpadChannel private read-write editor
+InputSource._touchpadIndex private read-write editor
+InputSource._upKey private read-write editor
 InputSource._virtualName private read-write editor
 InputStepNode.Describe() public virtual
 InputStepNode.GraphPosition public read-write export

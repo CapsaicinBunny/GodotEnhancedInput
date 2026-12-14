@@ -271,7 +271,11 @@ public sealed partial class InputUser
         return scope;
     }
 
-    /// <summary>After editing a binding of an active context in place: the user compiles its bindings again.</summary>
+    /// <summary>
+    /// The user compiles its bindings again at the next tick. Needed only after editing, in place, a condition, sequence,
+    /// trigger group's list or curve an active binding uses: edits to bindings, their sources, modifier and trigger
+    /// lists and contexts are seen on their own (docs/ownership.md).
+    /// </summary>
     [IgnoreMember]
     [UserChange]
     public void RefreshBindings() => Changing().RefreshBindings();

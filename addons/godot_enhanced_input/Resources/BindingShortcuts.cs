@@ -80,8 +80,8 @@ public partial class ActionBinding
         }
         foreach (var extra in extras)
         {
-            if (extra is InputModifier modifier) Modifiers.Add(modifier);
-            else Triggers.Add((InputTrigger)extra);
+            if (extra is InputModifier modifier) ModifierList.Add(modifier);
+            else TriggerList.Add((InputTrigger)extra);
         }
     }
 
@@ -107,7 +107,7 @@ public partial class ActionBinding
         {
             switch (GodotObject.InstanceFromId(_ownerIds[i]))
             {
-                case EnhancedInputMappingContext context when context.Bindings.Contains(this):
+                case EnhancedInputMappingContext context when context.BindingList.Items.Contains(this):
                     context.NotifyBindingsChanged();
                     break;
                 case InputBindingLayout layout when layout.ContainsAddedBinding(this):
