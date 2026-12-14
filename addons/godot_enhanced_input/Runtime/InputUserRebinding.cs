@@ -102,7 +102,12 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     [UserRead]
     public RebindSlot GetSlot(string id) => _a.Reading?.GetRebindSlot(id);
 
-    /// <summary>The bindings a source would conflict with in a slot (within its contexts, or every known context).</summary>
+    /// <summary>
+    /// The bindings a source would conflict with in a slot (within its contexts, or every known context): those whose
+    /// source is the same input, or that one press would fire together with it. A chord's main input is its last part:
+    /// S and Ctrl + S conflict (pressing Ctrl + S fires S too), Ctrl alone and Ctrl + S do not, nor do Ctrl + S and
+    /// Shift + S. <see cref="Rebind"/>, <see cref="RebindPart"/> and captures judge conflicts the same way.
+    /// </summary>
     [UserRead]
     public IReadOnlyList<RebindConflict> FindConflicts(string id, InputSource source, ConflictScope scope = ConflictScope.SameContext)
     {
