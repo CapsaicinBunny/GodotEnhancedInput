@@ -6,8 +6,10 @@ name: Release addon
 #   lint     format, ExportDebug and ExportRelease builds, workflow linters (lint.yml)
 #   tests    the full suite on Linux, Windows and macOS (tests.yml)
 #   editor   the Godot .NET editor opens, closes and saves the demo cleanly (editor-smoke.yml)
-#   package  the zip has the add-on and nothing else, and works in a fresh Godot project from C# and GDScript
-#            (.github/consumer-smoke/run.sh); its SHA-256 is computed
+#   package  the zip has the add-on and nothing else, and works in a fresh Godot project from C# and GDScript, in the
+#            editor and exported as a Linux release game, loading files the last captured release saved
+#            (.github/consumer-smoke/run.sh); its SHA-256 is computed, and the files it saves are captured as
+#            compatibility fixtures (tools/compat/capture-fixtures.sh, artifact compat-fixtures-<version>)
 #   publish  creates the release (or adds to one drafted by hand), titled and described from the CHANGELOG.md section
 #            with GitHub's list of merged pull requests after it, with the zip, its .sha256, and a signed build
 #            provenance attestation (verify: gh attestation verify <zip> --repo <owner>/<repo>)
@@ -84,7 +86,7 @@ jobs:
     name: Package and test in a clean project
     needs: version
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     env:
       VERSION: ${{ needs.version.outputs.version }}
       COMMIT: ${{ needs.version.outputs.commit }}
@@ -127,10 +129,29 @@ jobs:
         id: godot
         uses: ./.github/actions/setup-godot
 
-      - name: Install the package in a clean project and run the C# and GDScript smoke tests
+      - name: Set up the Godot .NET Linux export templates (cached, SHA-512 checked)
+        id: templates
+        uses: ./.github/actions/setup-godot-templates
+
+      - name: Install the package in a clean project, run the C# and GDScript smoke tests, export it and run them in the exported game
         env:
           GODOT: ${{ steps.godot.outputs.godot }}
-        run: bash .github/consumer-smoke/run.sh "$ZIP" "$GODOT"
+          TEMPLATES: ${{ steps.templates.outputs.templates }}
+        run: bash .github/consumer-smoke/run.sh "$ZIP" "$GODOT" "$TEMPLATES"
+
+      # What this release saves, captured by its own code: commit the folder from the artifact to
+      # GodotEnhancedInput.Tests/Compatibility/Fixtures, and every later test run checks those files still load.
+      - name: Capture this release's compatibility fixtures
+        run: |
+          bash tools/compat/capture-fixtures.sh "$COMMIT" "$VERSION"
+          echo "Compatibility fixtures of $VERSION captured: commit the compat-fixtures artifact to GodotEnhancedInput.Tests/Compatibility/Fixtures/$VERSION." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the compatibility fixtures
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compat-fixtures-${{ needs.version.outputs.version }}
+          path: GodotEnhancedInput.Tests/Compatibility/Fixtures/${{ needs.version.outputs.version }}
+          if-no-files-found: error
 
       - name: Checksum
         run: sha256sum "$ZIP" | tee "$ZIP.sha256"

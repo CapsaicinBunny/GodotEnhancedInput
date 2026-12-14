@@ -28,6 +28,11 @@ platforms = linux, windows, macos
   Passing tests there is what "supported" means; behavior the tests cannot reach is verified by hand before a release
   (see *Saving files* below). Mobile and web exports are not verified; see
   [platforms and hardware](platforms-and-hardware.md).
+- **Exported games**: each release, and main every week, installs the packaged add-on in a fresh project, exports it
+  as a Linux release game with Godot's .NET export templates (SHA-512 checked against the pin) and runs the C# and
+  GDScript smoke tests in the exported game, loading the resources the newest captured release saved (the
+  current-format fixtures until rc.1) (`.github/consumer-smoke/run.sh`). Windows and macOS exports are not checked
+  this way.
 - **Tools**: the GDScript binding generator (`tools/BindingGenerator`) is a development tool for working on the
   add-on. It is not shipped with it, and games do not need it.
 
@@ -82,6 +87,10 @@ How it is enforced:
   (input captures, diagnostics reports) equal to what the current code writes from the same input. Each folder's
   `SHA256SUMS` locks it: a fixture is never edited, and a folder is never captured over. `current-format/` changes only
   in an approved format-change commit.
+- Each release run captures what the tagged code saves (`tools/compat/capture-fixtures.sh`, with the release's own
+  capture code) as the `compat-fixtures-<version>` artifact, which is reviewed and committed as
+  `Compatibility/Fixtures/<version>` after the release. From rc.1 on, a later release cannot be prepared until every
+  earlier release's folder is in (`SupportPolicyTests`); the release being prepared is never asked for its own.
 - Hand-written damaged files (`Compatibility/MalformedJson`, with the outcome each must have in `expected.tsv`) are
   read on every run.
 

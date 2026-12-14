@@ -102,4 +102,67 @@ public partial class SupportPolicyTests
         Assert.Contains("needs the project owner's approval", doc);
         Assert.DoesNotContain("API is frozen from", doc);
     }
+
+    /// <summary>
+    /// From 1.0.0-rc.1 on, every release in the changelog has its compatibility fixtures committed
+    /// (Compatibility/Fixtures/&lt;version&gt;, from the release workflow's compat-fixtures artifact). The version being
+    /// released (plugin.cfg's) is not required: its fixtures are captured by its own release run, reviewed and committed
+    /// after it, so the gate never asks for files that cannot exist yet. The next release cannot be prepared until they
+    /// are in.
+    /// </summary>
+    [Fact]
+    public void Every_release_from_rc1_on_has_its_fixtures_committed()
+    {
+        string preparing = PluginVersion().Match(Read("addons", "godot_enhanced_input", "plugin.cfg")).Groups["v"].Value;
+        Assert.NotEmpty(preparing);
+        var missing = ChangelogVersion().Matches(Read("CHANGELOG.md")).Select(m => m.Groups["v"].Value)
+            .Where(v => KeptCompatible(v) && v != preparing)
+            .Where(v => !System.IO.Directory.Exists(System.IO.Path.Combine(ReleasedCompatibilityTests.FixturesFolder, v)))
+            .ToList();
+        Assert.True(missing.Count == 0,
+            "Released without committed compatibility fixtures: " + string.Join(", ", missing)
+            + " (commit the release workflow's compat-fixtures-<version> artifact, or run tools/compat/capture-fixtures.sh v<version>)");
+    }
+
+    // A release whose files are kept loadable: 1.0.0-rc.1 and later (rc and final releases; alphas and betas are not).
+    internal static bool KeptCompatible(string version)
+    {
+        var m = SemVer().Match(version);
+        if (!m.Success || int.Parse(m.Groups["major"].Value, System.Globalization.CultureInfo.InvariantCulture) < 1) return false;
+        string pre = m.Groups["pre"].Value;
+        return pre.Length == 0 || pre.StartsWith("rc.", StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("1.0.0-alpha.6", false)]
+    [InlineData("1.0.0-beta.2", false)]
+    [InlineData("0.9.0", false)]
+    [InlineData("current-format", false)]
+    [InlineData("1.0.0-rc.1", true)]
+    [InlineData("1.0.0", true)]
+    [InlineData("1.2.3", true)]
+    public void Fixtures_are_required_from_rc1_on(string version, bool required) => Assert.Equal(required, KeptCompatible(version));
+
+    /// <summary>
+    /// The clean-project smoke test loads the newest captured release's fixtures by version order (a pre-release before
+    /// its release: "-" sorts as "~", which sort -V puts first; checked by hand on 1.0.0-rc.2, 1.0.0-rc.10, 1.0.0,
+    /// 1.1.0-rc.1), and the committed current-format ones before any release is captured.
+    /// </summary>
+    [Fact]
+    public void The_smoke_test_loads_the_newest_release_fixtures_or_the_current_format()
+    {
+        string run = Read(".github", "consumer-smoke", "run.sh");
+        Assert.Contains("-name '[0-9]*' -printf '%f\\n' | sed 's/-/~/g' | sort -V | sed 's/~/-/g' | tail -1", run);
+        Assert.Contains("fixtures=\"$all/${newest:-current-format}\"", run);
+        Assert.True(System.IO.Directory.Exists(System.IO.Path.Combine(ReleasedCompatibilityTests.FixturesFolder, "current-format", "resources")));
+    }
+
+    [GeneratedRegex("^version=\"(?<v>[^\"]+)\"", RegexOptions.Multiline)]
+    private static partial Regex PluginVersion();
+
+    [GeneratedRegex("^## \\[(?<v>\\d+\\.\\d+\\.\\d+[^\\]]*)\\]", RegexOptions.Multiline)]
+    private static partial Regex ChangelogVersion();
+
+    [GeneratedRegex("^(?<major>\\d+)\\.\\d+\\.\\d+(-(?<pre>[0-9A-Za-z.]+))?$")]
+    private static partial Regex SemVer();
 }
