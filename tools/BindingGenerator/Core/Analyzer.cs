@@ -236,9 +236,9 @@ internal sealed class Analyzer
             foreach (var m in list.Where(m => m.Origin is FormOrigin.HandWritten or FormOrigin.Manual or FormOrigin.ScriptOnly))
             {
                 if (m.Origin == FormOrigin.Manual && m.Reason != null)
-                    _diagnostics.Add(new Diagnostic(Severity.Warning, "SB051", $"{type.Name}.{m.Name} is written by hand, an allow-listed exception: {m.Reason}.", m.Location ?? ""));
+                    _diagnostics.Add(new Diagnostic(Severity.Warning, "SB054", $"{type.Name}.{m.Name} is written by hand, an allow-listed exception: {m.Reason}.", m.Location ?? ""));
                 else
-                    _diagnostics.Add(new Diagnostic(_options.Strict ? Severity.Error : Severity.Warning, "SB051",
+                    _diagnostics.Add(new Diagnostic(_options.Strict ? Severity.Error : Severity.Warning, "SB054",
                         $"{type.Name}.{m.Name} is written by hand ({m.Origin}): generate it ([ScriptBind], through an adapter with Via if scripts pass " +
                         "it differently, or [ScriptEntry] for a script-only capability), or allow-list it ([ScriptManual] with Reason and Plan).", m.Location ?? ""));
             }

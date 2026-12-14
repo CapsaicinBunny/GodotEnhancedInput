@@ -168,9 +168,9 @@ public sealed class GeneratorTests
         Assert.Equal(Reproduction.Custom, Method(r, "Thing", "close").Reproduction);
         Assert.Equal(Reproduction.ParameterNames, Method(r, "Thing", "count").Reproduction);
         Assert.False(r.Files.ContainsKey("addons/x/Generated/Thing.Bindings.g.cs"));   // nothing left to generate
-        Assert.Equal("SB051 SB051 SB051", Codes(r, Severity.Warning));   // each one listed
+        Assert.Equal("SB054 SB054 SB054", Codes(r, Severity.Warning));   // each one listed
         // Strict (D16): every public script method written by hand is an error, the forwarders and close, which does more.
-        Assert.Equal("SB051 SB051 SB051", Codes(Run(Header + """
+        Assert.Equal("SB054 SB054 SB054", Codes(Run(Header + """
             [assembly: ScriptApi(typeof(Thing))]
             public partial class Thing : RefCounted
             {
@@ -201,9 +201,9 @@ public sealed class GeneratorTests
             }
             """;
         var r = Run(Source, strict: true);
-        Assert.Equal("SB051", Codes(r));                    // open: a reason without a plan is no exception
-        Assert.Equal("SB051", Codes(r, Severity.Warning));  // close: allow-listed, and listed
-        Assert.Contains(r.Diagnostics, d => d.Code == "SB051" && d.Severity == Severity.Warning && d.Message.Contains("why (plan: how)"));
+        Assert.Equal("SB054", Codes(r));                    // open: a reason without a plan is no exception
+        Assert.Equal("SB054", Codes(r, Severity.Warning));  // close: allow-listed, and listed
+        Assert.Contains(r.Diagnostics, d => d.Code == "SB054" && d.Severity == Severity.Warning && d.Message.Contains("why (plan: how)"));
     }
 
     // How a stale form slipped through before: the C# member went away (or became internal), its script form stayed.

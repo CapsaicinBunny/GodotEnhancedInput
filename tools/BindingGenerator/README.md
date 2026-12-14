@@ -122,20 +122,17 @@ the analysis.
 
 ## Where the migration stands
 
-`--migrate` deleted every hand-written method the generator writes the same, and `--write` generated them: 232 of the
-542 script methods are generated, and each step left the manifest unchanged except for the binding origin (and, for the
-forwarders that declared `int` for an enum or used another parameter name, the enum's name and the parameter's). The
-report sorts what is still written by hand for a member the rules cover:
+Every script method is generated: 535 of 535 (22 of them script-only entry points), none written by hand. Each step
+left the manifest unchanged except for the binding origin (and, for the forwarders that declared `int` for an enum or
+used another parameter name, the enum's name and the parameter's).
 
-- **custom**: a method that does more than forward (validation, the script failure contract, a dictionary result).
-- **signature**: a method whose script arguments differ from the member's (an extra argument, a `Variant` for a value).
-- **exact script properties**: the feature accessors (`user.layouts`); the generator writes methods, not properties.
+`--strict` fails on any public script method written by hand (`SB054`), unless it is an allow-listed exception
+(`[ScriptManual]` with a `Reason` and a `Plan`, listed as a warning on every run); there are none. It also fails on any
+non-public snake_case method (`SB038`: C# access does not hide a method from Godot, `has_method` is true and the call
+works). CI runs `--check --strict`.
 
-These are deliberate overrides. Where a pattern repeats, an adapter can take it over, as it did for action arguments.
-
-`--strict` fails on any hand-written method the generator would write the same (redundant code), and on any
-non-public snake_case method (C# access does not hide a method from Godot: `has_method` is true and the call works).
-CI runs `--check --strict`.
+`--migrate` stays as the fix mode: it deletes a hand-written method the generator writes the same, and marks
+`[IgnoreMember]` what `SB052` and `SB053` report; then run `--write`.
 
 `GodotEnhancedInput.Tests/Api/ScriptBindingManifestTests.cs` compares the manifest with the running engine: the same
 methods, argument counts, argument and return types, and script properties for every type.
