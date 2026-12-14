@@ -187,7 +187,8 @@ public sealed partial class InjectionHandle : RefCounted
 /// <summary>
 /// Values given from code (injections, virtual controls) must be finite numbers: NaN or an infinity is an error there,
 /// refused before it reaches an action or a recording, as other refused calls are: an error is reported and nothing
-/// changes (no exception). Device samples are not refused (a device cannot be told no): a broken sample reads as no input.
+/// changes (no exception). A broken device sample is dropped where it comes in, without an error (RawInputState.ApplyEvent,
+/// InputPlayer.Receive*): the control keeps its last valid value.
 /// </summary>
 internal static class FiniteInput
 {

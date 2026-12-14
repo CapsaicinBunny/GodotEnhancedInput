@@ -123,8 +123,12 @@ getter returns (`get_pose`, `get_ray`…), so a value read can be injected back 
 Values given from code must be finite numbers. A NaN or an infinity given to `Inject`, `BeginInjection`, a handle's
 `Update` or `SetValue`, `SetVirtualControl`, `AddToVirtualControl` or `HoldVirtualControl` is refused with an error
 and nothing changes: no exception in C# (a handle comes back inactive, `Update` and `SetValue` return `false`), and in
-GDScript an error with `false` or `null`. A device reading that is not finite (a
-broken axis, a backend's sample) cannot be refused: the binding reads it as no input (zero).
+GDScript an error with `false` or `null`. A device sample that is not finite (a broken axis
+reading, a backend's sample, a sensor or touch reading) is dropped where it comes in, without an error: a control or
+axis keeps its last valid value, a movement (mouse, wheel, drag) adds nothing, and a control whose first sample is
+broken has no input until a valid one arrives. So a broken sample is never a release: a held action stays held and no
+release, tap or press fires for it. A real release (a reading of 0), a disconnect and lost tracking end input as
+before.
 
 ### Continuous injection
 

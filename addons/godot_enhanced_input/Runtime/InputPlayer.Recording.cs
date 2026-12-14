@@ -127,7 +127,9 @@ internal partial class InputPlayer
     /// </summary>
     internal void ReceiveDeviceControl(in SourceKey key, Vector4 value, bool tracked = false, ulong arrivedUsec = 0)
     {
-        if (LiveInputBlocked) return;
+        // A sample that is not finite (NaN, an infinity) is broken: dropped, so the control keeps its last valid value
+        // (and one never set stays unset). A release is a reading of 0, never a broken one.
+        if (LiveInputBlocked || !FiniteInput.IsFinite(value)) return;
         if (_recording != null) PendingRecordingInputs.Add(new RecordedInput { Kind = RecordedInputKind.DeviceControl, Name = key.Name, Device = key.Device, Value = value, Tracked = tracked, Stamp = arrivedUsec != 0 ? arrivedUsec : Raw.Clock() });
         if (tracked) Raw.MarkTracked(key);
         if (arrivedUsec == 0) Raw.Set(key, value);
@@ -175,7 +177,9 @@ internal partial class InputPlayer
     /// </summary>
     internal void ReceivePose(string deviceType, int device, string poseName, in InputPose pose)
     {
-        if (LiveInputBlocked) return;
+        // A pose is one sample: a tracked part that is not finite makes it a broken sample, dropped whole, so the pose
+        // keeps its last valid sample (its parts stay one coherent sample). Lost tracking is no broken sample.
+        if (LiveInputBlocked || !FiniteTrackedParts(pose)) return;
         uint sequence = ++_poseSequence;
         if (_recording != null)
             PendingRecordingInputs.Add(new RecordedInput
@@ -185,6 +189,17 @@ internal partial class InputPlayer
                 Lane2 = V4(pose.LinearVelocity), Lane3 = V4(pose.AngularVelocity), Flags = (int)pose.Tracking, Sequence = sequence, Stamp = Raw.Clock(),
             });
         ApplyPose(deviceType, device, poseName, pose, sequence);
+    }
+
+    private static bool FiniteTrackedParts(in InputPose pose)
+    {
+        var tracking = pose.Tracking;
+        static bool Finite(Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
+        var r = pose.Rotation;
+        return ((tracking & TrackingFlags.Position) == 0 || Finite(pose.Position))
+            && ((tracking & TrackingFlags.Rotation) == 0 || (float.IsFinite(r.X) && float.IsFinite(r.Y) && float.IsFinite(r.Z) && float.IsFinite(r.W)))
+            && ((tracking & TrackingFlags.LinearVelocity) == 0 || Finite(pose.LinearVelocity))
+            && ((tracking & TrackingFlags.AngularVelocity) == 0 || Finite(pose.AngularVelocity));
     }
 
     private void ApplyPose(string deviceType, int device, string poseName, in InputPose pose, uint sequence)
@@ -321,7 +336,7 @@ internal partial class InputPlayer
     /// <summary>A polled sensor value (recorded while recording; replays play it back instead of polling).</summary>
     internal void ReceiveSensor(MotionSensor sensor, int device, Vector4 value)
     {
-        if (LiveInputBlocked) return;
+        if (LiveInputBlocked || !FiniteInput.IsFinite(value)) return;   // a broken reading: the last valid one stays
         var key = SourceKey.ForMotion(sensor, device);
         if (_recording != null && Raw.GetCurrent(key) != value)
             PendingRecordingInputs.Add(new RecordedInput { Kind = RecordedInputKind.Sensor, Sensor = sensor, Device = device, Value = value, Stamp = Raw.Clock() });
@@ -331,7 +346,7 @@ internal partial class InputPlayer
     /// <summary>A polled value of any channel (a joypad touchpad): recorded while recording; replays play it back.</summary>
     internal void ReceiveChannel(in SourceKey key, Vector4 value)
     {
-        if (LiveInputBlocked) return;
+        if (LiveInputBlocked || !FiniteInput.IsFinite(value)) return;   // a broken reading: the last valid one stays
         if (_recording != null && Raw.GetCurrent(key) != value)
             PendingRecordingInputs.Add(new RecordedInput { Kind = RecordedInputKind.Channel, ChannelKind = key.Kind, Code = key.Code, Device = key.Device, Name = key.Name, Value = value, Stamp = Raw.Clock() });
         Raw.Set(key, value);
