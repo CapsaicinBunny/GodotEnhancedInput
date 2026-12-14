@@ -404,8 +404,11 @@ public sealed class UserRebindingCoverageTests
     public void Capture_ARejectedPress_IsStillCaptured_ButNotApplied()
     {
         using var s = new Setup();
+        var captured = new List<string>();
+        s.Rebinding.RebindCaptured += (id, _) => captured.Add(id);
         s.Rebinding.StartCapture("jump_key", new CaptureOptions { ConflictPolicy = RebindConflictPolicy.Reject }).Should().BeTrue();
         s.Feed(Rig.KeyEvent(Key.F, true)).Should().BeTrue("the press is the capture's, even when refused");
+        captured.Should().Equal(new[] { "jump_key" }, "the capture ended on the press; RebindCompleted says it was refused");
         s.Rebinding.IsCapturing.Should().BeFalse();
         s.Results.Should().ContainSingle().Which.FailureReason.Should().Be("the input is already used");
         s.Current("jump_key").Key.Should().Be(Key.Space);
