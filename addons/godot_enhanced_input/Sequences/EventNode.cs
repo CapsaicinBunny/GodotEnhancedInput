@@ -1,4 +1,5 @@
 using Godot;
+using System.Globalization;
 
 namespace GodotEnhancedInput;
 
@@ -63,7 +64,7 @@ public partial class EventNode : SequenceNode, IEventEffect
     public override string Describe() => Kind switch
     {
         SequenceEventKind.FireAction => $"⚡ Fire {NameOf(Action)}",
-        SequenceEventKind.SetVariable => $"⚡ {(string.IsNullOrEmpty(Variable) ? "(no variable)" : Variable)} = {Value:0.##}",
+        SequenceEventKind.SetVariable => string.Create(CultureInfo.InvariantCulture, $"⚡ {(string.IsNullOrEmpty(Variable) ? "(no variable)" : Variable)} = {Value:0.##}"),
         SequenceEventKind.Haptic => Haptic == null ? "⚡ Haptic (none)" : $"⚡ Haptic {(string.IsNullOrEmpty(Haptic.ResourceName) ? "effect" : Haptic.ResourceName)}",
         _ => $"⚡ {EventName}",
     };

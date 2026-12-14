@@ -1,4 +1,5 @@
 using Godot;
+using System.Globalization;
 
 namespace GodotEnhancedInput;
 
@@ -429,7 +430,7 @@ internal sealed class ActionState
     }
 
     /// <inheritdoc/>
-    public override string ToString() => $"{Action}: {Phase} {Value} [{Events}] {ElapsedSeconds:0.###}s/{TriggeredSeconds:0.###}s";
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{Action}: {Phase} {Value} [{Events}] {ElapsedSeconds:0.###}s/{TriggeredSeconds:0.###}s");
 }
 
 /// <summary>
@@ -461,7 +462,7 @@ public readonly struct InputSample
     public double Timestamp { get; }
 
     /// <inheritdoc/>
-    public override string ToString() => IsValid ? $"{Value}{(IsTracked ? " (tracked)" : "")} @ {Timestamp:0.###}s" : "no reading";
+    public override string ToString() => IsValid ? string.Create(CultureInfo.InvariantCulture, $"{Value}{(IsTracked ? " (tracked)" : "")} @ {Timestamp:0.###}s") : "no reading";
 }
 
 /// <summary>

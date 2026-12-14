@@ -1,4 +1,5 @@
 using Godot;
+using System.Globalization;
 
 namespace GodotEnhancedInput;
 
@@ -211,7 +212,7 @@ public partial class PressNode : InputStepNode
             {
                 ActionStepMoment.InputPressed => $"Press {name}",
                 ActionStepMoment.InputReleased => $"Release {name}",
-                ActionStepMoment.InputHeld => $"Hold {name} {HoldSeconds:0.##} s",
+                ActionStepMoment.InputHeld => string.Create(CultureInfo.InvariantCulture, $"Hold {name} {HoldSeconds:0.##} s"),
                 ActionStepMoment.Started => $"{name} started",
                 ActionStepMoment.Completed => $"{name} completed",
                 ActionStepMoment.Canceled => $"{name} canceled",
@@ -223,7 +224,7 @@ public partial class PressNode : InputStepNode
         return Moment switch
         {
             PressMoment.Release => $"Release {what}",
-            PressMoment.Hold => $"Hold {what} {HoldSeconds:0.##} s",
+            PressMoment.Hold => string.Create(CultureInfo.InvariantCulture, $"Hold {what} {HoldSeconds:0.##} s"),
             _ => $"Press {what}",
         };
     }
