@@ -191,8 +191,8 @@ public partial class EnhancedInputDock
         {
             grid.AddChild(new Label { Text = title, CustomMinimumSize = new Vector2(_ui.Px(110), 0) });
             var slider = new HSlider { Name = name, MinValue = 0, MaxValue = 1, Step = 0.05, Value = value, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
-            var percent = new Label { Text = $"{value * 100:0}%", CustomMinimumSize = new Vector2(_ui.Px(48), 0), HorizontalAlignment = HorizontalAlignment.Right };
-            slider.ValueChanged += v => percent.Text = $"{v * 100:0}%";
+            var percent = new Label { Text = string.Create(CultureInfo.InvariantCulture, $"{value * 100:0}%"), CustomMinimumSize = new Vector2(_ui.Px(48), 0), HorizontalAlignment = HorizontalAlignment.Right };
+            slider.ValueChanged += v => percent.Text = string.Create(CultureInfo.InvariantCulture, $"{v * 100:0}%");
             grid.AddChild(slider);
             grid.AddChild(percent);
             if (name == "ToolsWeak") T.Weak = slider;
@@ -611,8 +611,8 @@ public partial class EnhancedInputDock
                     "How far the stick rests from the centre, as a share of its full travel (measured while it rests)."));
                 float coverage = stick.EdgeCoverage;
                 bool measured = stick.CircularityError >= 0f && coverage >= 0.95f;
-                items.Add(($"{name} circularity", measured ? Fmt.Percent(stick.CircularityError, Fmt.Brief2) : "—", measured ? "full turn measured" : $"{coverage:P0} of the edge covered",
-                    $"How far the outline the stick reaches is from a circle. Rotate it around its edge: it is measured once 95 % of the directions are reached ({coverage:P0} so far)."));
+                items.Add(($"{name} circularity", measured ? Fmt.Percent(stick.CircularityError, Fmt.Brief2) : "—", measured ? "full turn measured" : string.Create(CultureInfo.InvariantCulture, $"{coverage:P0} of the edge covered"),
+                    string.Create(CultureInfo.InvariantCulture, $"How far the outline the stick reaches is from a circle. Rotate it around its edge: it is measured once 95 % of the directions are reached ({coverage:P0} so far).")));
             }
             int bits = Math.Max(v.LeftStick.ResolutionBits, v.RightStick.ResolutionBits);
             items.Add(("Resolution", bits == 0 ? "—" : $"≈ {bits} bits", bits == 0 ? "move a stick slowly" : "estimated",

@@ -55,4 +55,16 @@ public class CultureTextTests
         }
         finally { view.Free(); }
     }
+    [Fact]
+    public void MacroStepTimings_ReadTheSameInEveryCulture()
+    {
+        var press = new PressNode { MinSeconds = 0.25f, MaxSeconds = 1.5f };
+        var late = new PressNode { MinSeconds = 0.75f };
+        var wait = new WaitNode { Seconds = 0.5f };
+        SequenceWorkspace.StepTiming(press).Should().Be(" · within 0.25–1.5 s");
+        SameInEveryCulture(() => SequenceWorkspace.StepTiming(press));
+        SameInEveryCulture(() => SequenceWorkspace.StepTiming(late));
+        SameInEveryCulture(() => SequenceWorkspace.StepSummary(wait));
+        SequenceWorkspace.StepSummary(wait).Should().Be("0.5 s");
+    }
 }
