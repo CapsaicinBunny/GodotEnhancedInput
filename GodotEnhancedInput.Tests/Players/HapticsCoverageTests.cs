@@ -521,6 +521,40 @@ public class HapticsCoverageTests
     }
 
     [Fact]
+    public void StrengthSettings_FollowTheControlSchemeAndConfigurationDefaults()
+    {
+        var (rig, output) = Pads(1);
+        using (rig)
+        {
+            var scheme = InputControlScheme.Create("Pad", DeviceKinds.None, null);
+            scheme.SettingDefaults["vibration_strength"] = 0.5;
+            scheme.SettingDefaults["force_feedback_strength"] = 0.5;
+            rig.Player.ActiveMode = scheme;
+            rig.Player.Rumble(1f, 1f, 0.2f);
+            output.Log.Should().Equal(new[] { "start 1 0.5 0.5" }, "the control scheme's default strength, as for every other setting");
+
+            output.Log.Clear();
+            rig.Player.SetForceFeedback(new ForceFeedback { Constant = 0.5f, Spring = 0.5f, Center = 0.1f });
+            output.Log.Should().Equal("force 1 0.25 0.25 0.1");
+
+            output.Log.Clear();
+            rig.Player.Profile.SetSetting("vibration_strength", 1.0);
+            rig.Player.Rumble(1f, 1f, 0.2f);
+            output.Log.Should().Equal(new[] { "start 1 1 1" }, "the profile's own value comes first");
+        }
+
+        var (rig2, output2) = Pads(1);
+        using (rig2)
+        {
+            var config = new EnhancedInputConfig();
+            config.DefaultSettings["vibration_strength"] = 0.25;
+            rig2.Player.LoadConfiguration(config);
+            rig2.Player.Rumble(1f, 1f, 0.2f);
+            output2.Log.Should().Equal(new[] { "start 1 0.25 0.25" }, "the configuration's default strength");
+        }
+    }
+
+    [Fact]
     public void ReleaseAll_StopsMotorsResistanceAndForces()
     {
         var (rig, output) = Pads(1);

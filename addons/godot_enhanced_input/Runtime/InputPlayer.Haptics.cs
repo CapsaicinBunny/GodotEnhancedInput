@@ -165,7 +165,7 @@ internal partial class InputPlayer
     /// </summary>
     public float HapticRefreshSeconds { get; set; } = 0.2f;
 
-    private float VibrationScale => Mathf.Clamp((float)Profile.GetSetting(VibrationStrengthSetting, 1.0), 0f, 1f);
+    private float VibrationScale => Mathf.Clamp((float)GetSetting(VibrationStrengthSetting, 1.0), 0f, 1f);
 
     private readonly List<HapticHandle> _haptics = new();
     private readonly Dictionary<int, Vector4> _hapticMix = new();
