@@ -25,7 +25,7 @@ internal sealed class Analyzer
     private readonly SourceSet _source;
     private readonly AnalyzerOptions _options;
     private readonly List<Diagnostic> _diagnostics = new();
-    private readonly INamedTypeSymbol? _api, _bind, _manual, _ignore, _only, _enum, _parameter, _return, _read, _reads;
+    private readonly INamedTypeSymbol? _api, _bind, _manual, _ignore, _only, _enum, _parameter, _return, _read, _reads, _entry;
 
     // Adapters ([ScriptParameter], [ScriptReturn]): a C# type scripts pass as a Variant, by the name of its resolver;
     // a C# type scripts get converted, by its converter.
@@ -84,6 +84,7 @@ internal sealed class Analyzer
         _return = c.GetTypeByMetadataName(Ns + "ScriptReturnAttribute");
         _read = c.GetTypeByMetadataName(Ns + "ScriptReadAttribute");
         _reads = c.GetTypeByMetadataName(Ns + "ScriptReadsAttribute");
+        _entry = c.GetTypeByMetadataName(Ns + "ScriptEntryAttribute");
     }
 
     public IReadOnlyList<Diagnostic> Diagnostics => _diagnostics;
@@ -173,6 +174,39 @@ internal sealed class Analyzer
                     }
                 }
             }
+
+        // Script-only capabilities (D13): a generated entry point for an internal adapter, with no C# API of its own.
+        foreach (var type in types)
+            foreach (var adapter in type.GetMembers().OfType<IMethodSymbol>())
+                foreach (var a in adapter.GetAttributes().Where(a => Is(a, _entry)))
+                {
+                    if (a.ConstructorArguments is not [{ Value: string form }, { Value: string summary }] || string.IsNullOrWhiteSpace(summary))
+                    {
+                        Error("SB049", $"[ScriptEntry] on {type.Name}.{adapter.Name} needs the script name and what it does.", Where(a));
+                        continue;
+                    }
+                    if (adapter.DeclaredAccessibility == Accessibility.Public || adapter.IsStatic)
+                    {
+                        Error("SB049", $"[ScriptEntry] on {type.Name}.{adapter.Name}: an entry point's adapter is a private instance method ([IgnoreMember]), not C# API.", Where(a));
+                        continue;
+                    }
+                    if (!Naming.IsScriptName(form)) Error("SB016", $"\"{form}\" (for {type.Name}.{adapter.Name}) is not a snake_case script name.", Where(a));
+                    if (!claimed.Add((type, form)))
+                    {
+                        Error("SB050", $"{type.Name}.{form} is a [ScriptEntry] and also another binding's form.", Where(a));
+                        continue;
+                    }
+                    if (HandWritten(type).ContainsKey(form))
+                    {
+                        Error("SB050", $"{type.Name}.{form} is a [ScriptEntry], and a hand-written {form} is in the way: delete it.", Where(a));
+                        continue;
+                    }
+                    var entry = new MemberEntry(type.Name, adapter.Name, "method", MemberClass.Generated, new[] { form }, summary, null, true);
+                    var spec = new FormSpec(form, adapter, FormKind.Full) { Via = adapter.Name, Refused = Named(a, "Refused") };
+                    if (Generate(type, entry, spec, report: true) is not { } generated) continue;
+                    if (!methods.ContainsKey(type)) methods[type] = new List<ScriptMethod>();
+                    methods[type].Add(generated with { Member = null, Reason = summary, Summary = summary, Cref = null });
+                }
 
         // Script-only methods, and any script method nothing claims (a C# member renamed or removed under it).
         // "*": every script method of the type (a scope of script functions, with no C# API behind it).
@@ -909,6 +943,8 @@ internal sealed class Analyzer
 
     /// <summary>How generated code reaches its type's shared script-call contract (D7).</summary>
     public const string ScriptCalls = "((global::GodotEnhancedInput.IScriptCalls)this)";
+
+    private static string? Named(AttributeData a, string name) => a.NamedArguments.FirstOrDefault(n => n.Key == name).Value.Value as string;
 
     private static string Self(ISymbol member) => member.IsStatic ? $"{member.ContainingType.Name}.{member.Name}" : member.Name;
 

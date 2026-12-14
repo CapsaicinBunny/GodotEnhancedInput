@@ -36,7 +36,8 @@ internal static class CSharpBindingEmitter
             {
                 if (!first) text.Append('\n');
                 first = false;
-                text.Append("    /// <inheritdoc cref=\"").Append(m.Cref ?? m.Member).Append("\"/>\n");
+                if (m.Summary != null) text.Append("    /// <summary>").Append(m.Summary).Append("</summary>\n");
+                else text.Append("    /// <inheritdoc cref=\"").Append(m.Cref ?? m.Member).Append("\"/>\n");
                 foreach (var attribute in m.Attributes) text.Append("    [").Append(attribute).Append("]\n");
                 text.Append("    public ").Append(m.CSharpReturn).Append(' ').Append(Analyzer.Escape(m.Name));
                 if (m.IsProperty)

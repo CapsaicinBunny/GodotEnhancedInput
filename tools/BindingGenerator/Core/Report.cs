@@ -14,7 +14,7 @@ internal static class Report
         return $"{model.Types.Count} script types, {members.Count} public members " +
                $"({members.Count(m => m.Class == MemberClass.Generated)} by the rules, {members.Count(m => m.Class == MemberClass.Manual)} manual, " +
                $"{members.Count(m => m.Class == MemberClass.CSharpOnly)} C# only); {methods.Count} script methods: " +
-               $"{methods.Count(m => m.Origin == FormOrigin.Generated)} generated, {methods.Count(m => m.Origin == FormOrigin.Manual)} manual, " +
+               $"{methods.Count(m => m.Origin == FormOrigin.Generated)} generated ({methods.Count(m => m.Origin == FormOrigin.Generated && m.Summary != null)} script-only entry points), {methods.Count(m => m.Origin == FormOrigin.Manual)} manual, " +
                $"{methods.Count(m => m.Origin == FormOrigin.ScriptOnly)} script-only, {methods.Count(m => m.Origin == FormOrigin.NotPublic)} not public but callable, " +
                $"{hand.Count} hand-written for members the rules cover " +
                $"({hand.Count(m => m.Reproduction == Reproduction.Exact)} exact forwarders, " +

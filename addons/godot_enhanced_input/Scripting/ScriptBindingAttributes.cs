@@ -173,3 +173,19 @@ internal sealed class ScriptReturnAttribute : Attribute
     /// <summary>The C# return type, and the static method (Type.Method) that converts it for scripts.</summary>
     public ScriptReturnAttribute(Type type, string converter) { }
 }
+
+/// <summary>
+/// A script-only capability (D13): the generated script method <c>name</c> calls this adapter, a private instance method
+/// marked [IgnoreMember] that takes the script arguments and the script method's name. For what scripts alone need
+/// (a rule's functions, a loader C# reaches another way); it adds no C# API.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+[Conditional("GEI_SCRIPT_BINDINGS")]
+internal sealed class ScriptEntryAttribute : Attribute
+{
+    /// <summary>The script method's name, and what it does (its doc comment, and the manifest's reason).</summary>
+    public ScriptEntryAttribute(string name, string summary) { }
+
+    /// <summary>What the form answers when it refuses a call (a C# expression), as for <see cref="ScriptBindAttribute.Refused"/>.</summary>
+    public string Refused { get; set; }
+}

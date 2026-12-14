@@ -87,6 +87,7 @@ public sealed partial class InputTester : RefCounted, IScriptCalls
     public bool CaptureEveryTick { get; set; }
 
     /// <summary>The captures kept since the last <see cref="ClearCaptures"/> (see <see cref="CaptureEveryTick"/>).</summary>
+    [ScriptBind("get_captures", Via = nameof(ScriptGetCaptures))]
     public IReadOnlyList<InputFrameSnapshot> Captures => _capturesView;
 
     /// <summary>Forgets the captures kept so far.</summary>
@@ -159,18 +160,28 @@ public sealed partial class InputTester : RefCounted, IScriptCalls
     // ------------------------------------------------------------------
 
     /// <summary>Presses a key (by its physical location, as bindings read keys by default).</summary>
+    [UserChange]
+    [ScriptBind("press_key")]
     public InputTester Press(Key key) => Feed(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = true });
 
     /// <summary>Releases a key.</summary>
+    [UserChange]
+    [ScriptBind("release_key")]
     public InputTester Release(Key key) => Feed(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = false });
 
     /// <summary>Presses a key for one tick: press, tick, release, tick.</summary>
+    [UserChange]
+    [ScriptBind("tap_key")]
     public InputTester Tap(Key key) => Press(key).Tick().Release(key).Tick();
 
     /// <summary>Presses a mouse button.</summary>
+    [UserChange]
+    [ScriptBind("press_mouse")]
     public InputTester Press(MouseButton button) => Feed(new InputEventMouseButton { ButtonIndex = button, Pressed = true });
 
     /// <summary>Releases a mouse button.</summary>
+    [UserChange]
+    [ScriptBind("release_mouse")]
     public InputTester Release(MouseButton button) => Feed(new InputEventMouseButton { ButtonIndex = button, Pressed = false });
 
     /// <summary>Moves the mouse by <paramref name="relative"/> pixels.</summary>
@@ -178,9 +189,13 @@ public sealed partial class InputTester : RefCounted, IScriptCalls
     public InputTester MoveMouse(Vector2 relative) => Feed(new InputEventMouseMotion { Relative = relative, ScreenRelative = relative });
 
     /// <summary>Presses a pad button on pad <paramref name="pad"/>.</summary>
+    [UserChange]
+    [ScriptBind("press_button")]
     public InputTester Press(JoyButton button, int pad = 0) => Feed(new InputEventJoypadButton { ButtonIndex = button, Pressed = true, Device = pad });
 
     /// <summary>Releases a pad button.</summary>
+    [UserChange]
+    [ScriptBind("release_button")]
     public InputTester Release(JoyButton button, int pad = 0) => Feed(new InputEventJoypadButton { ButtonIndex = button, Pressed = false, Device = pad });
 
     /// <summary>Sets a pad axis (−1…1 for a stick, 0…1 for a trigger).</summary>
@@ -208,6 +223,8 @@ public sealed partial class InputTester : RefCounted, IScriptCalls
     /// Connects a virtual device of <paramref name="deviceType"/> ("wheel", "pedals"…): bindings read its controls with
     /// <c>@type:control</c> sources. Optionally a <paramref name="guid"/>, to test a device's identity across reconnects.
     /// </summary>
+    [UserChange]
+    [ScriptBind("add_device", Via = nameof(ScriptAddDevice))]
     public InputDeviceInfo AddDevice(string deviceType, string name = null, string guid = null)
     {
         if (string.IsNullOrEmpty(deviceType)) throw new ArgumentException("A device type is required.", nameof(deviceType));
@@ -216,6 +233,8 @@ public sealed partial class InputTester : RefCounted, IScriptCalls
     }
 
     /// <summary>Sets a control of a virtual device (a button 0 or 1, an axis, up to four components).</summary>
+    [UserChange]
+    [ScriptBind("set_control", Via = nameof(ScriptSetControl))]
     public InputTester SetControl(InputDeviceInfo device, string control, Vector4 value)
     {
         _ = Live;
@@ -301,77 +320,35 @@ public sealed partial class InputTester : RefCounted, IScriptCalls
     }
 
     // ------------------------------------------------------------------
-    //  GDScript
+    //  GDScript: generated from the members above (a closed tester or a refused argument reports an error and
+    //  answers false or null); these adapters keep the forms scripts give differently.
     // ------------------------------------------------------------------
 
-    // The GDScript forms never throw: a closed tester or a wrong argument reports an error and gives false (or null).
-    private bool IsLive => _host != null && IsInstanceValid(_host);
+    // add_device: "" for no name or guid.
+    [IgnoreMember]
+    private InputDeviceInfo ScriptAddDevice(string deviceType, string name, string guid, string method)
+        => AddDevice(deviceType, string.IsNullOrEmpty(name) ? null : name, string.IsNullOrEmpty(guid) ? null : guid);
 
-    private bool Script(string method, Action work)
-    {
-        if (!IsLive)
-        {
-            GD.PushError($"[GodotEnhancedInput] tester.{method}: the tester is closed.");
-            return false;
-        }
-        try
-        {
-            work();
-            return true;
-        }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
-        {
-            GD.PushError($"[GodotEnhancedInput] tester.{method}: {e.Message}");
-            return false;
-        }
-    }
-
-    /// <summary>GDScript: loads a configuration on the user (its startup contexts become active). False, with an error, once closed.</summary>
-    public bool load_configuration(EnhancedInputConfig configuration) => Script("load_configuration", () => _user.LoadConfiguration(configuration));
-
-    /// <summary>GDScript: presses a key (a <c>Key</c> value, e.g. <c>KEY_SPACE</c>; <see cref="Press(Key)"/>).</summary>
-    public bool press_key(Key key) => Script("press_key", () => Press(key));
-
-    /// <summary>GDScript: releases a key (<see cref="Release(Key)"/>).</summary>
-    public bool release_key(Key key) => Script("release_key", () => Release(key));
-
-    /// <summary>GDScript: presses a key for one tick (<see cref="Tap"/>: press, tick, release, tick).</summary>
-    public bool tap_key(Key key) => Script("tap_key", () => Tap(key));
-
-    /// <summary>GDScript: presses a mouse button (<see cref="Press(MouseButton)"/>).</summary>
-    public bool press_mouse(MouseButton button) => Script("press_mouse", () => Press(button));
-
-    /// <summary>GDScript: releases a mouse button (<see cref="Release(MouseButton)"/>).</summary>
-    public bool release_mouse(MouseButton button) => Script("release_mouse", () => Release(button));
-
-    /// <summary>GDScript: presses a pad button on a pad (<see cref="Press(JoyButton, int)"/>).</summary>
-    public bool press_button(JoyButton button, int pad) => Script("press_button", () => Press(button, pad));
-
-    /// <summary>GDScript: releases a pad button (<see cref="Release(JoyButton, int)"/>).</summary>
-    public bool release_button(JoyButton button, int pad) => Script("release_button", () => Release(button, pad));
-
-    /// <summary>GDScript: connects a virtual device ("" for no name or guid). Null, with an error, without a type or once closed.</summary>
-    public InputDeviceInfo add_device(string device_type, string name, string guid)
-    {
-        InputDeviceInfo device = null;
-        Script("add_device", () => device = AddDevice(device_type, string.IsNullOrEmpty(name) ? null : name, string.IsNullOrEmpty(guid) ? null : guid));
-        return device;
-    }
-
-    /// <summary>
-    /// GDScript: sets a control of a virtual device (a number, a bool, a Vector2, a Vector3 or a Vector4). False, with
-    /// an error, for another value, a device not of this tester, no control name, or once closed.
-    /// </summary>
-    public bool set_control(InputDeviceInfo device, string control, Variant value)
+    // set_control: a number, a bool, a Vector2, a Vector3 or a Vector4; false, with an error, for another value.
+    [IgnoreMember]
+    private bool ScriptSetControl(InputDeviceInfo device, string control, Variant value, string method)
     {
         if (!ScriptReads.Numbers(value, out var rotation, out var numbers) || rotation != null)
-        {
-            GD.PushError($"[GodotEnhancedInput] tester.set_control: expected a number, a bool or a vector; got {value.VariantType}.");
-            return false;
-        }
-        return Script("set_control", () => SetControl(device, control, numbers));
+            throw new ArgumentException($"expected a number, a bool or a vector; got {value.VariantType}.", nameof(value));
+        SetControl(device, control, numbers);
+        return true;
     }
 
-    /// <summary>GDScript: the captures kept.</summary>
-    public Godot.Collections.Array<InputFrameSnapshot> get_captures() => new(_captures);
+    // get_captures: the captures kept.
+    [IgnoreMember]
+    private Godot.Collections.Array<InputFrameSnapshot> ScriptGetCaptures(string method) => new(_captures);
+
+    [IgnoreMember]
+    [UserChange]
+    [ScriptEntry("load_configuration", "GDScript: loads a configuration on the tester's user (its startup contexts become active); C# calls the user's <see cref=\"InputUser.LoadConfiguration\"/>. False, with an error, once closed.")]
+    private bool ScriptLoadConfiguration(EnhancedInputConfig configuration, string method)
+    {
+        Live._user.LoadConfiguration(configuration);
+        return true;
+    }
 }

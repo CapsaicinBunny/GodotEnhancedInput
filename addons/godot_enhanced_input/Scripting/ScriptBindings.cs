@@ -18,15 +18,11 @@ using GodotEnhancedInput;
     typeof(InputUserSettings), typeof(RebindCapture), typeof(RuleScope))]
 
 // Members whose script methods are written by hand, under other names than the rules give or doing more than forwarding.
-[assembly: ScriptManual(typeof(InputTester), nameof(InputTester.Press), "press_key", "press_mouse", "press_button")]
-[assembly: ScriptManual(typeof(InputTester), nameof(InputTester.Release), "release_key", "release_mouse", "release_button")]
-[assembly: ScriptManual(typeof(InputTester), nameof(InputTester.Tap), "tap_key")]
 [assembly: ScriptManual(typeof(HapticHandle), nameof(HapticHandle.IsLooping), "is_looping")]
 [assembly: ScriptManual(typeof(InputRoute), nameof(InputRoute.PollsInputMap), "polls_input_map")]
 [assembly: ScriptManual(typeof(TouchControl), nameof(TouchControl.Editing), "is_editing", "set_editing")]
 [assembly: ScriptManual(typeof(InputRoute), nameof(InputRoute.Filter), "get_filter", "with_filter")]   // the filter by name
 [assembly: ScriptManual(typeof(InputRouteConflict), nameof(InputRouteConflict.Filter), "get_filter")]
-[assembly: ScriptManual(typeof(InputTester), nameof(InputTester.Captures), "get_captures")]
 [assembly: ScriptManual(typeof(RebindCapture), nameof(RebindCapture.Result), "is_applied")]   // RebindResult is a C# struct: scripts read whether it applied
 
 // The user's features: scripts read them as properties (user.layouts), D14.
@@ -80,8 +76,6 @@ using GodotEnhancedInput;
 
 // Script methods with no C# member of their own.
 [assembly: ScriptOnly(typeof(InputRouteConflict), "get_message", "the conflict as text (ToString in C#)")]
-[assembly: ScriptOnly(typeof(RuleScope), "*", "the functions a RuleCondition's rule calls (held(\"aim\"), value(\"brake\")); no C# API of its own")]
-[assembly: ScriptOnly(typeof(InputTester), "load_configuration", "loads a configuration on the tester's user (C# calls the user's LoadConfiguration)")]
 
 // C# only, each with why: scripts reach the same through another method, or the type cannot cross into a script.
 [assembly: ScriptIgnore(typeof(InputUser), nameof(InputUser.ActionEvent), "a C# event; scripts have the Action* signals and on(…)")]
@@ -94,6 +88,7 @@ using GodotEnhancedInput;
 [assembly: ScriptIgnore(typeof(EnhancedInput), nameof(EnhancedInput.ResetAllInput), "reset_all_input takes null for Cleared")]
 [assembly: ScriptIgnore(typeof(EnhancedInput), nameof(EnhancedInput.NotifyJoypadConnection), "notify_joypad_connection takes \"\" for an unknown GUID, serial or name")]
 [assembly: ScriptIgnore(typeof(EnhancedInput), nameof(EnhancedInput.SetDeviceControl), "a typed overload: scripts pass any value to set_device_control")]
+[assembly: ScriptIgnore(typeof(InputTester), nameof(InputTester.SetControl), "a typed overload: scripts pass any value to set_control")]
 [assembly: ScriptIgnore(typeof(EnhancedInput), nameof(EnhancedInput.Instance), "static; scripts use the autoload by name")]
 [assembly: ScriptIgnore(typeof(EnhancedInput), nameof(EnhancedInput.AddBackend), "InputBackend is a plain C# class")]
 [assembly: ScriptIgnore(typeof(EnhancedInput), nameof(EnhancedInput.RemoveBackend), "InputBackend is a plain C# class")]

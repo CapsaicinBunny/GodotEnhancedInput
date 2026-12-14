@@ -89,6 +89,9 @@ internal sealed record ScriptMethod(
     /// <summary>For a generated form: the cref of its member in the doc comment (with the parameters, for an overload).</summary>
     public string? Cref { get; init; }
 
+    /// <summary>For a generated script-only entry point (D13): what it does, its doc comment (it has no C# member to inherit from).</summary>
+    public string? Summary { get; init; }
+
     /// <summary>The C# return type the generated form declares.</summary>
     public string? CSharpReturn { get; init; }
 

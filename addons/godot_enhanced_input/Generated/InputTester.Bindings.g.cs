@@ -9,6 +9,14 @@ namespace GodotEnhancedInput;
 
 partial class InputTester
 {
+    /// <inheritdoc cref="AddDevice"/>
+    [UserChange]
+    public InputDeviceInfo add_device(string device_type, string name, string guid)
+    {
+        try { return ScriptAddDevice(device_type, name, guid, "add_device"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("add_device", e)) { return default; }
+    }
+
     /// <inheritdoc cref="ClearCaptures"/>
     public void clear_captures()
     {
@@ -38,6 +46,13 @@ partial class InputTester
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_capture_every_tick", e)) { return default; }
     }
 
+    /// <inheritdoc cref="Captures"/>
+    public Godot.Collections.Array<InputFrameSnapshot> get_captures()
+    {
+        try { return new Godot.Collections.Array<InputFrameSnapshot>(Captures); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_captures", e)) { return new(); }
+    }
+
     /// <inheritdoc cref="Host"/>
     public EnhancedInput get_host()
     {
@@ -60,12 +75,74 @@ partial class InputTester
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_user", e)) { return default; }
     }
 
+    /// <summary>GDScript: loads a configuration on the tester's user (its startup contexts become active); C# calls the user's <see cref="InputUser.LoadConfiguration"/>. False, with an error, once closed.</summary>
+    [UserChange]
+    public bool load_configuration(EnhancedInputConfig configuration)
+    {
+        try { return ScriptLoadConfiguration(configuration, "load_configuration"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("load_configuration", e)) { return default; }
+    }
+
     /// <inheritdoc cref="MoveMouse"/>
     [UserChange]
     public bool move_mouse(Vector2 relative)
     {
         try { MoveMouse(relative); return true; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("move_mouse", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Press(JoyButton, int)"/>
+    [UserChange]
+    public bool press_button(long button, int pad)
+    {
+        if (!global::GodotEnhancedInput.ScriptArguments.Enum(button, "press_button", "button", out JoyButton enum0)) return default;
+        try { Press(enum0, pad); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("press_button", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Press(Key)"/>
+    [UserChange]
+    public bool press_key(long key)
+    {
+        if (!global::GodotEnhancedInput.ScriptArguments.Enum(key, "press_key", "key", out Key enum0)) return default;
+        try { Press(enum0); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("press_key", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Press(MouseButton)"/>
+    [UserChange]
+    public bool press_mouse(long button)
+    {
+        if (!global::GodotEnhancedInput.ScriptArguments.Enum(button, "press_mouse", "button", out MouseButton enum0)) return default;
+        try { Press(enum0); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("press_mouse", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Release(JoyButton, int)"/>
+    [UserChange]
+    public bool release_button(long button, int pad)
+    {
+        if (!global::GodotEnhancedInput.ScriptArguments.Enum(button, "release_button", "button", out JoyButton enum0)) return default;
+        try { Release(enum0, pad); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("release_button", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Release(Key)"/>
+    [UserChange]
+    public bool release_key(long key)
+    {
+        if (!global::GodotEnhancedInput.ScriptArguments.Enum(key, "release_key", "key", out Key enum0)) return default;
+        try { Release(enum0); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("release_key", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Release(MouseButton)"/>
+    [UserChange]
+    public bool release_mouse(long button)
+    {
+        if (!global::GodotEnhancedInput.ScriptArguments.Enum(button, "release_mouse", "button", out MouseButton enum0)) return default;
+        try { Release(enum0); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("release_mouse", e)) { return default; }
     }
 
     /// <inheritdoc cref="RemoveDevice"/>
@@ -92,12 +169,29 @@ partial class InputTester
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_capture_every_tick", e)) { return; }
     }
 
+    /// <inheritdoc cref="SetControl(InputDeviceInfo, string, Vector4)"/>
+    [UserChange]
+    public bool set_control(InputDeviceInfo device, string control, Variant value)
+    {
+        try { return ScriptSetControl(device, control, value, "set_control"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_control", e)) { return default; }
+    }
+
     /// <inheritdoc cref="StepSeconds"/>
     [UserChange]
     public bool set_step_seconds(double step_seconds)
     {
         try { StepSeconds = step_seconds; return true; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_step_seconds", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Tap"/>
+    [UserChange]
+    public bool tap_key(long key)
+    {
+        if (!global::GodotEnhancedInput.ScriptArguments.Enum(key, "tap_key", "key", out Key enum0)) return default;
+        try { Tap(enum0); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("tap_key", e)) { return default; }
     }
 
     /// <inheritdoc cref="Tick"/>

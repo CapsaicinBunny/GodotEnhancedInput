@@ -2065,7 +2065,7 @@
             }
           ],
           "returns": "InputDeviceInfo",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "AddDevice"
         },
         {
@@ -2105,7 +2105,7 @@
           "name": "get_captures",
           "parameters": [],
           "returns": "Array[InputFrameSnapshot]",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Captures"
         },
         {
@@ -2138,8 +2138,8 @@
             }
           ],
           "returns": "bool",
-          "binding": "script-only",
-          "reason": "loads a configuration on the tester's user (C# calls the user's LoadConfiguration)"
+          "binding": "generated",
+          "reason": "GDScript: loads a configuration on the tester's user (its startup contexts become active); C# calls the user's <see cref=\"InputUser.LoadConfiguration\"/>. False, with an error, once closed."
         },
         {
           "name": "move_mouse",
@@ -2167,7 +2167,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Press"
         },
         {
@@ -2180,7 +2180,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Press"
         },
         {
@@ -2193,7 +2193,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Press"
         },
         {
@@ -2210,7 +2210,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Release"
         },
         {
@@ -2223,7 +2223,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Release"
         },
         {
@@ -2236,7 +2236,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Release"
         },
         {
@@ -2301,7 +2301,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "SetControl"
         },
         {
@@ -2326,7 +2326,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Tap"
         },
         {
@@ -5745,34 +5745,34 @@
             }
           ],
           "returns": "float",
-          "binding": "script-only",
-          "reason": "the functions a RuleCondition's rule calls (held(\"aim\"), value(\"brake\")); no C# API of its own"
+          "binding": "generated",
+          "reason": "One component of the action's value (0: x, 1: y, 2: z, 3: w)."
         },
         {
           "name": "context",
           "parameters": [
             {
-              "name": "idOrName",
+              "name": "id_or_name",
               "type": "String"
             }
           ],
           "returns": "bool",
-          "binding": "script-only",
-          "reason": "the functions a RuleCondition's rule calls (held(\"aim\"), value(\"brake\")); no C# API of its own"
+          "binding": "generated",
+          "reason": "Whether a mapping context is active, by id or name."
         },
         {
           "name": "device",
           "parameters": [],
           "returns": "String",
-          "binding": "script-only",
-          "reason": "the functions a RuleCondition's rule calls (held(\"aim\"), value(\"brake\")); no C# API of its own"
+          "binding": "generated",
+          "reason": "The kind of device last used: \"KeyboardMouse\", \"Joypad\", \"Touch\", \"Pen\", \"Other\"…"
         },
         {
           "name": "family",
           "parameters": [],
           "returns": "String",
-          "binding": "script-only",
-          "reason": "the functions a RuleCondition's rule calls (held(\"aim\"), value(\"brake\")); no C# API of its own"
+          "binding": "generated",
+          "reason": "The family of the controller in use (\"PlayStation\", \"Xbox\"…; \"Unknown\" when none is known)."
         },
         {
           "name": "field",
@@ -5787,8 +5787,8 @@
             }
           ],
           "returns": "float",
-          "binding": "script-only",
-          "reason": "the functions a RuleCondition's rule calls (held(\"aim\"), value(\"brake\")); no C# API of its own"
+          "binding": "generated",
+          "reason": "The strength of one field of the action's value (<see cref=\"ValueField\"/>, as words): <c>field(\"touch\", \"pressure\") &gt; 0.75</c>. An unknown field is 0."
         },
         {
           "name": "field_axis",
@@ -5807,8 +5807,8 @@
             }
           ],
           "returns": "float",
-          "binding": "script-only",
-          "reason": "the functions a RuleCondition's rule calls (held(\"aim\"), value(\"brake\")); no C# API of its own"
+          "binding": "generated",
+          "reason": "One component of a field (0: x … 3: w): <c>field_axis(\"head\", \"position\", 1)</c> is the head's height."
         },
         {
           "name": "flag",
@@ -5819,8 +5819,8 @@
             }
           ],
           "returns": "bool",
-          "binding": "script-only",
-          "reason": "the functions a RuleCondition's rule calls (held(\"aim\"), value(\"brake\")); no C# API of its own"
+          "binding": "generated",
+          "reason": "Whether a user setting is on (not zero)."
         },
         {
           "name": "has",
@@ -5835,8 +5835,8 @@
             }
           ],
           "returns": "bool",
-          "binding": "script-only",
-          "reason": "the functions a RuleCondition's rule calls (held(\"aim\"), value(\"brake\")); no C# API of its own"
+          "binding": "generated",
+          "reason": "Whether the action's reading has a status (<see cref=\"ActionStatus\"/>, as words): <c>has(\"pen\", \"hovering\")</c>, <c>has(\"head\", \"rotation_tracked\")</c>. An unknown status is false."
         },
         {
           "name": "held",
@@ -5847,8 +5847,8 @@
             }
           ],
           "returns": "bool",
-          "binding": "script-only",
-          "reason": "the functions a RuleCondition's rule calls (held(\"aim\"), value(\"brake\")); no C# API of its own"
+          "binding": "generated",
+          "reason": "Whether the action's input is held (non-zero this step, before its triggers)."
         },
         {
           "name": "held_for",
@@ -5859,8 +5859,8 @@
             }
           ],
           "returns": "float",
-          "binding": "script-only",
-          "reason": "the functions a RuleCondition's rule calls (held(\"aim\"), value(\"brake\")); no C# API of its own"
+          "binding": "generated",
+          "reason": "Seconds the action has been under way (ongoing or triggered); 0 while idle."
         },
         {
           "name": "joint_tracked",
@@ -5875,8 +5875,8 @@
             }
           ],
           "returns": "bool",
-          "binding": "script-only",
-          "reason": "the functions a RuleCondition's rule calls (held(\"aim\"), value(\"brake\")); no C# API of its own"
+          "binding": "generated",
+          "reason": "Whether a skeleton action's joint is tracked, by the joint's name: <c>joint_tracked(\"left_hand\", \"index_tip\")</c>."
         },
         {
           "name": "option",
@@ -5887,15 +5887,15 @@
             }
           ],
           "returns": "String",
-          "binding": "script-only",
-          "reason": "the functions a RuleCondition's rule calls (held(\"aim\"), value(\"brake\")); no C# API of its own"
+          "binding": "generated",
+          "reason": "An Enum action's current option id (\"\" without one)."
         },
         {
           "name": "scheme",
           "parameters": [],
           "returns": "String",
-          "binding": "script-only",
-          "reason": "the functions a RuleCondition's rule calls (held(\"aim\"), value(\"brake\")); no C# API of its own"
+          "binding": "generated",
+          "reason": "The active control scheme's id (\"\" without one)."
         },
         {
           "name": "setting",
@@ -5906,8 +5906,8 @@
             }
           ],
           "returns": "float",
-          "binding": "script-only",
-          "reason": "the functions a RuleCondition's rule calls (held(\"aim\"), value(\"brake\")); no C# API of its own"
+          "binding": "generated",
+          "reason": "A user setting (0 when not set)."
         },
         {
           "name": "since_triggered",
@@ -5918,15 +5918,15 @@
             }
           ],
           "returns": "float",
-          "binding": "script-only",
-          "reason": "the functions a RuleCondition's rule calls (held(\"aim\"), value(\"brake\")); no C# API of its own"
+          "binding": "generated",
+          "reason": "Seconds since the action last started firing (a very large number when it never did)."
         },
         {
           "name": "time",
           "parameters": [],
           "returns": "float",
-          "binding": "script-only",
-          "reason": "the functions a RuleCondition's rule calls (held(\"aim\"), value(\"brake\")); no C# API of its own"
+          "binding": "generated",
+          "reason": "The user's input time, in seconds."
         },
         {
           "name": "triggered",
@@ -5937,8 +5937,8 @@
             }
           ],
           "returns": "bool",
-          "binding": "script-only",
-          "reason": "the functions a RuleCondition's rule calls (held(\"aim\"), value(\"brake\")); no C# API of its own"
+          "binding": "generated",
+          "reason": "Whether the action is triggered this step."
         },
         {
           "name": "triggered_for",
@@ -5949,15 +5949,15 @@
             }
           ],
           "returns": "float",
-          "binding": "script-only",
-          "reason": "the functions a RuleCondition's rule calls (held(\"aim\"), value(\"brake\")); no C# API of its own"
+          "binding": "generated",
+          "reason": "Seconds the action has been triggered; 0 while not."
         },
         {
           "name": "user",
           "parameters": [],
           "returns": "InputUser",
-          "binding": "script-only",
-          "reason": "the functions a RuleCondition's rule calls (held(\"aim\"), value(\"brake\")); no C# API of its own"
+          "binding": "generated",
+          "reason": "The user the rule is asked about, or null (a test or a tool)."
         },
         {
           "name": "value",
@@ -5968,8 +5968,8 @@
             }
           ],
           "returns": "float",
-          "binding": "script-only",
-          "reason": "the functions a RuleCondition's rule calls (held(\"aim\"), value(\"brake\")); no C# API of its own"
+          "binding": "generated",
+          "reason": "How strongly the action is actuated (0…1 for buttons and triggers, a stick's length)."
         }
       ],
       "csharpOnly": [
