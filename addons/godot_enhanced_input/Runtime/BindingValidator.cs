@@ -168,7 +168,8 @@ public static class BindingValidator
                 else rebindIds.TryAdd(binding.RebindId, i);
             }
 
-            // Two plain bindings of one input to different actions in the same context both fire.
+            // Two plain bindings of one input to different actions in the same context both fire (one press fires both:
+            // see InputSource.Conflicts).
             if (binding.Source == null) continue;
             var keys = keysOf[i] = new List<SourceKey>();
             binding.Source.CollectKeys(keys);
@@ -197,7 +198,8 @@ public static class BindingValidator
                         Add(IssueSeverity.Info, IssueRules.DuplicateInput, $"{Describe(binding.Source)} is bound to {binding.Action.Name} twice (also #{j}).");
                     continue;
                 }
-                if (IsPlain(binding) && IsPlain(other))
+                // As rebinding judges conflicts: Ctrl alone and Ctrl + S share a channel, but no press fires both.
+                if (IsPlain(binding) && IsPlain(other) && InputSource.Conflicts(binding.Source, other.Source))
                     Add(IssueSeverity.Warning, IssueRules.InputDrivesTwoActions, $"{Describe(binding.Source)} drives both {binding.Action.Name} and {other.Action.Name} (#{j}) in this context.", other.Action.Name);
             }
         }
