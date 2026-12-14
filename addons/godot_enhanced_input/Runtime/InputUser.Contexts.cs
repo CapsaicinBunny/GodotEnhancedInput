@@ -216,9 +216,9 @@ public sealed partial class InputUser
 
     /// <summary>
     /// Changes the priority of an active context's shared activation, for every holder (the explicit way to settle a
-    /// <see cref="ContextConflict.Priority"/>). Takes effect at the next tick, like any context change. False when the
-    /// context is not active. A handle's <see cref="ContextHandle.Conflict"/> is what its push got and keeps reporting it:
-    /// settling the priority this way does not change it.
+    /// <see cref="ContextConflict.Priority"/>). Takes effect at the next tick (from a callback, at the next step), like
+    /// any context change. False when the context is not active. A handle's <see cref="ContextHandle.Conflict"/> is what
+    /// its push got and keeps reporting it: settling the priority this way does not change it.
     /// </summary>
     /// <exception cref="ArgumentNullException">No context.</exception>
     public bool SetContextPriority(EnhancedInputMappingContext context, int priority)
