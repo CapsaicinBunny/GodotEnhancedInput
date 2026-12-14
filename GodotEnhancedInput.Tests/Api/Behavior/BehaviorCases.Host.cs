@@ -10,7 +10,7 @@ public static partial class BehaviorCases
     // Every row of the area, its name marked with the area so it stays unique in the whole table.
     [CaseSet]
     private static IEnumerable<BehaviorCase> HostArea()
-        => new[] { HostUsers(), HostDevices(), HostIntake(), HostJoypads(), HostBackendDevices(), Routes().Select(r => r with { Name = "route " + r.Name }), RouteConflicts().Select(r => r with { Name = "conflict " + r.Name }), DeviceRecords().Select(r => r with { Name = "device " + r.Name }), Tester(), UIAdapter(), ContextNode(), JoinAndUserNodes(), Touch(), Overlay() }
+        => new[] { HostUsers(), UserOptions().Select(r => r with { Name = "options " + r.Name }), HostDevices(), HostIntake(), HostJoypads(), HostBackendDevices(), Routes().Select(r => r with { Name = "route " + r.Name }), RouteConflicts().Select(r => r with { Name = "conflict " + r.Name }), DeviceRecords().Select(r => r with { Name = "device " + r.Name }), Tester(), UIAdapter(), ContextNode(), JoinAndUserNodes(), Touch(), Overlay() }
             .SelectMany(rows => rows).Select(row => row with { Name = "host: " + row.Name });
 
     private static Window TreeRoot => ((SceneTree)Engine.GetMainLoop()).Root;
@@ -63,6 +63,48 @@ public static partial class BehaviorCases
     // ------------------------------------------------------------------
     //  Users
     // ------------------------------------------------------------------
+
+    // InputUserOptions' generated script properties (owner's Step 4 decision 1): each option set from C# and from a
+    // script reads back the same and gives the user the same option (InputUserOptionsScriptTests checks what each does).
+    private static IEnumerable<BehaviorCase> UserOptions()
+    {
+        static void Configured(ParityWorld w)
+        {
+            var action = Make.Action("opt_jump");
+            var startup = Make.Context("opt_game", Make.Bind(action, Key.J));
+            var config = new EnhancedInputConfig();
+            config.Actions.Add(action);
+            config.StartupContexts.Add(startup);
+            w.Add("config", config);
+            w.Add("startup", startup);
+        }
+        static InputUser Create(ParityWorld w, InputUserOptions o) => w.Host.CreateUser(InputRoute.Manual(), o);
+        const string create = "var u = w.host.create_user(w.host.manual_route(), o)\n";
+
+        yield return Case.Same("InputUserOptions.name", "name names the user",
+            w => { var o = new InputUserOptions { Name = "p8" }; return new object[] { o.Name, Create(w, o).Name }; },
+            "var o = InputUserOptions.new()\no.name = \"p8\"\n" + create + "return [o.name, u.get_name()]");
+        yield return Case.Same("InputUserOptions.profile_id", "profile_id is the user's profile",
+            w => { var o = new InputUserOptions { ProfileId = "gei_behavior_options" }; var u = Create(w, o); return new object[] { o.ProfileId, u.Profiles.Id, u.Profiles.IsIdPersistent }; },
+            "var o = InputUserOptions.new()\no.profile_id = \"gei_behavior_options\"\n" + create + "return [o.profile_id, u.profiles.get_id(), u.profiles.is_id_persistent()]");
+        yield return Case.Same("InputUserOptions.configuration", "configuration is the user's",
+            w => { var o = new InputUserOptions { Configuration = HostObj<EnhancedInputConfig>(w, "config") }; var u = Create(w, o); return new object[] { o.Configuration, u.FindAction("opt_jump") }; },
+            "var o = InputUserOptions.new()\no.configuration = w.config\n" + create + "return [o.configuration, u.find_action(\"opt_jump\")]",
+            Configured);
+        yield return Case.Same("InputUserOptions.activate_startup_contexts", "activate_startup_contexts off leaves the startup context off",
+            w => { var o = new InputUserOptions { Configuration = HostObj<EnhancedInputConfig>(w, "config"), ActivateStartupContexts = false }; var u = Create(w, o); return new object[] { o.ActivateStartupContexts, u.GetContextPriority(HostObj<EnhancedInputMappingContext>(w, "startup")) }; },
+            "var o = InputUserOptions.new()\no.configuration = w.config\no.activate_startup_contexts = false\n" + create + "return [o.activate_startup_contexts, u.get_context_priority(w.startup)]",
+            Configured);
+        yield return Case.Same("InputUserOptions.analog_sampling", "analog_sampling Latest",
+            w => { var o = new InputUserOptions { AnalogSampling = AnalogSampling.Latest }; return new object[] { o.AnalogSampling, Create(w, o) != null }; },
+            "var o = InputUserOptions.new()\no.analog_sampling = 0\n" + create + "return [o.analog_sampling, u != null]");
+        yield return Case.Same("InputUserOptions.mirrors_to_input_map", "mirrors_to_input_map on",
+            w => { var o = new InputUserOptions { MirrorsToInputMap = true }; return o.MirrorsToInputMap; },
+            "var o = InputUserOptions.new()\no.mirrors_to_input_map = true\nreturn o.mirrors_to_input_map");
+        yield return Case.Same("InputUserOptions.route_game_action_events", "route_game_action_events off",
+            w => { var o = new InputUserOptions { RouteGameActionEvents = false }; return new object[] { o.RouteGameActionEvents, Create(w, o) != null }; },
+            "var o = InputUserOptions.new()\no.route_game_action_events = false\n" + create + "return [o.route_game_action_events, u != null]");
+    }
 
     private static IEnumerable<BehaviorCase> HostUsers()
     {

@@ -62,11 +62,12 @@ public sealed class GdscriptValidationTests
             .OrderBy(p => p.Name, StringComparer.Ordinal).ToList();
 
     /// <summary>
-    /// Every class GDScript can make or get with snake_case methods: public, concrete, a Godot object, in the plugin.
+    /// Every class GDScript can make or get with snake_case methods or properties (InputUserOptions has only properties):
+    /// public, concrete, a Godot object, in the plugin.
     /// </summary>
     internal static List<Type> GdscriptTypes()
         => typeof(EnhancedInput).Assembly.GetTypes()
-            .Where(t => t.IsPublic && !t.IsAbstract && typeof(GodotObject).IsAssignableFrom(t) && SnakeCase(t).Count > 0)
+            .Where(t => t.IsPublic && !t.IsAbstract && typeof(GodotObject).IsAssignableFrom(t) && (SnakeCase(t).Count > 0 || SnakeCaseProperties(t).Count > 0))
             .Where(t => t.GetCustomAttributes<ScriptPathAttribute>(inherit: false).Any())   // a script Godot knows: its own file
             .OrderBy(t => t.FullName, StringComparer.Ordinal).ToList();
 
