@@ -137,7 +137,31 @@ internal partial class InputPlayer : IChannelMask
                         cut ??= reason;
                     }
 
-                    if (silenced || entry.Rank > _blockRank || IsFullySuppressed(compiled))
+                    // Hidden: blocked, paused, or its input in use claimed by a context above (or ignored until released),
+                    // all of it or what it needs (a chord whose key is claimed reads nothing through its mask).
+                    bool hidden = silenced || entry.Rank > _blockRank;
+                    var value = Vector4.Zero;
+                    bool read = false;
+                    if (!hidden && MaskedAbove(compiled))
+                    {
+                        int use = ChannelUse(compiled, memory);
+                        if ((use & HiddenInUse) != 0)
+                        {
+                            if ((use & VisibleInUse) == 0) hidden = true;
+                            else
+                            {
+                                BeginBindingRead(compiled);
+                                value = ModifierMath.Finite(source?.Read(this) ?? Vector4.Zero);
+                                read = true;
+                                hidden = value == Vector4.Zero;
+                            }
+                            // What it had was let go, and the rest of its input in use never was its own: a release,
+                            // evaluated as one until the action is at rest (then it is hidden, with nothing to cut).
+                            if (hidden && (use & HiddenTaken) == 0 && !memory.Suppressed && (memory.Held || state.Phase != TriggerPhase.Idle)) hidden = false;
+                        }
+                    }
+                    else memory.HadTracked = false;
+                    if (hidden)
                     {
                         allEvaluated = false;
                         // Hidden while it gave the action input: taken away, never a release — also when another of the
@@ -160,7 +184,7 @@ internal partial class InputPlayer : IChannelMask
                     // Broken device samples (NaN, an infinity) are dropped where they come in (RawInputState.ApplyEvent,
                     // InputPlayer.Receive*), so a reading here is finite; a non-finite number a source works out from
                     // finite readings still never reaches modifiers, triggers or the action's value.
-                    var value = ModifierMath.Finite(source?.Read(this) ?? Vector4.Zero);
+                    if (!read) value = ModifierMath.Finite(source?.Read(this) ?? Vector4.Zero);
                     ProfiledBinding bindingTrace = null;
                     if (trace != null)
                     {
@@ -366,7 +390,7 @@ internal partial class InputPlayer : IChannelMask
                 SleepFinalProgram(program, state);
             }
             else if (_finalStep && _canSleep && program != null && !anyEvaluated && cut == null &&
-                _limitedConsumption.Count == 0 && state.InputCut == InputEndReason.Blocked &&
+                !_controllerClaims && !_frameClaims && state.InputCut == InputEndReason.Blocked &&
                 state.PreviousPhase == TriggerPhase.Idle && state.Events == ActionEvents.None &&
                 state.InputEdges == InputEdges.None && !action.KeepBufferedWhenCanceled)
             {
@@ -429,9 +453,9 @@ internal partial class InputPlayer : IChannelMask
         {
             var key = binding.Keys[0];
             return SourceKey.ForKey(source.Key, source.KeyMatch, source.KeySide) == key &&
-                Raw.IsIdleDigitalChannel(key) && (entry.Rank == 0 || ConsumingRank(entry, key.WithoutSide()) < 0);
+                Raw.IsIdleDigitalChannel(key);   // a key at rest is nobody's: no claim hides it
         }
-        if (IsFullySuppressed(binding)) return false;
+        if (MaskedAbove(binding) && (ChannelUse(binding, null) & HiddenInUse) != 0) return false;
         foreach (var key in binding.Keys)
             if (Raw.IsTracked(key)) return false;
 
@@ -679,78 +703,23 @@ internal partial class InputPlayer : IChannelMask
         return false;
     }
 
-    /// <summary>Whether every channel a source reads is consumed above this context or ignored in it.</summary>
-    private bool IsFullySuppressed(CompiledBinding binding)
-    {
-        var entry = binding.Entry;
-        if (HasNoChannelMask(entry) || binding.Source == null || binding.Source.Kind == SourceKind.None || binding.Keys.Length == 0)
-            return false;
-
-        // Controller-specific masks depend on live device families. All other masks depend on
-        // the compiled context order, the ignored-until-release set, and the raw key aliases.
-        if (_limitedConsumption.Count != 0) return AllChannelsHidden(binding);
-        int physicalKeys = Raw.PhysicalKeyVersion;
-        if (binding.MaskVersion != _maskVersion || binding.MaskPhysicalKeyVersion != physicalKeys)
-        {
-            binding.FullySuppressed = AllChannelsHidden(binding);
-            binding.MaskVersion = _maskVersion;
-            binding.MaskPhysicalKeyVersion = physicalKeys;
-        }
-        return binding.FullySuppressed;
-    }
-
-    private bool HasNoChannelMask(ContextEntry entry)
-        => entry.Ignored.Count == 0 && (entry.Rank == 0 || (_consumedBy.Count == 0 && _limitedConsumption.Count == 0));
-
-    private bool AllChannelsHidden(CompiledBinding binding)
-    {
-        foreach (var key in binding.Keys)
-            if (!ChannelHidden(binding.Entry, Raw.PhysicalOf(key))) return false;
-        return true;
-    }
+    private static bool HasNoChannelMask(ContextEntry entry) => entry.Ignored.Count == 0 && !entry.ClaimsAbove;
 
     /// <summary>
-    /// Whether a channel is hidden from a context: consumed by a higher-priority context or ignored
-    /// until released. A consumption on "any device" hides the channel on every device; a consumption
-    /// on one device (or finger) hides only that one — so for an any-device channel only an any-device
-    /// consumption hides it entirely.
+    /// Whether a channel (physical, exact) is hidden from a context: claimed now by a consuming binding in a context
+    /// above it (InputPlayer.Consumption.cs), or ignored in it until released.
     /// </summary>
     private bool ChannelHidden(ContextEntry entry, in SourceKey key)
     {
-        if (ConsumingRank(entry, key) >= 0) return true;
+        if (entry.ClaimsAbove && ClaimedAbove(entry.Rank, key)) return true;
         if (entry.Ignored.Count > 0 && (entry.Ignored.Contains(key) || entry.Ignored.Contains(key with { Device = SourceKey.AnyDevice }))) return true;
         return false;
-    }
-
-    /// <summary>
-    /// The rank of a higher-priority context that consumes a channel from this one, or −1. A consumption by a
-    /// mapping limited to some controllers (<see cref="ActionBinding.Controllers"/>) counts only on an exact pad or
-    /// XR controller of those kinds: it never hides the channel from "any device" as a whole, so the other
-    /// controllers still reach lower contexts.
-    /// </summary>
-    private int ConsumingRank(ContextEntry entry, in SourceKey key)
-    {
-        if (entry.Rank == 0) return -1;
-        if (_consumedBy.TryGetValue(key, out var rank) && rank < entry.Rank) return rank;
-        if (key.Device == SourceKey.AnyDevice) return -1;
-        var wildcard = key with { Device = SourceKey.AnyDevice };
-        if (_consumedBy.TryGetValue(wildcard, out rank) && rank < entry.Rank) return rank;
-        for (int i = 0; i < _limitedConsumption.Count; i++)
-        {
-            var limited = _limitedConsumption[i];
-            if (limited.Rank >= entry.Rank || (limited.Key != key && limited.Key != wildcard)) continue;
-            if (ControllerSets.Allows(limited.Controllers, ControllerFamilyOf(key))) return limited.Rank;
-        }
-        return -1;
     }
 
     /// <summary>A pad's or an XR controller's channel (the kinds a mapping's <see cref="ActionBinding.Controllers"/> limit).</summary>
     private static bool IsControllerKey(in SourceKey key) => key.IsJoypad || IsXRKey(key);
 
     private ControllerFamily ControllerFamilyOf(in SourceKey key) => key.IsJoypad ? PadFamily(key.Device) : XRFamily(key.Device);
-
-    /// <summary>A channel consumed by a mapping limited to some controllers.</summary>
-    private readonly record struct LimitedConsumption(SourceKey Key, int Rank, ControllerFamilies Controllers);
 
     // A binding (or an action's own stages) whose graph nests deeper than ReentryGuard.MaxDepth was evaluated only down to
     // there: it gives nothing, rather than a value or phase a part of the graph made.

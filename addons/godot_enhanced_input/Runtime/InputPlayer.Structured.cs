@@ -56,7 +56,17 @@ internal partial class InputPlayer
                 // Only the owner's cut-offs end the action's activation: another binding's disconnect is not its business.
                 if (isOwner) ownerCut ??= bindingCut;
 
-                if (silenced || entry.Rank > _blockRank || IsFullySuppressed(compiled))
+                // Hidden: blocked, paused, or every channel of it in use claimed above (or ignored until released). What it
+                // had was let go and the rest never was its own: evaluated (the sample ends) until the action is at rest.
+                bool hidden = silenced || entry.Rank > _blockRank;
+                if (!hidden && MaskedAbove(compiled))
+                {
+                    int use = ChannelUse(compiled, memory);
+                    hidden = (use & HiddenInUse) != 0 && (use & VisibleInUse) == 0 &&
+                        ((use & HiddenTaken) != 0 || memory.Suppressed || (memory.ActuatedSince == 0 && state.Phase == TriggerPhase.Idle));
+                }
+                else memory.HadTracked = false;
+                if (hidden)
                 {
                     // The owner hidden: its activation is taken away, never let go (RTV-8, judged by ownership, not by a
                     // non-zero value). Hiding a binding that does not own the action changes nothing.

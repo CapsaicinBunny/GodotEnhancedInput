@@ -130,6 +130,7 @@ internal partial class InputPlayer : Node, ISourceReader
         public ContextOptions Options;
         public int Rank;
         public readonly HashSet<SourceKey> Ignored = new();
+        public bool ClaimsAbove;   // a consuming binding is in a context above it (InputPlayer.Consumption.cs)
 
         // Who holds the activation: handles from PushContext, and AddContext called directly. The
         // context stays active while any holder remains; Removed ends the activation for every holder.
@@ -180,9 +181,9 @@ internal partial class InputPlayer : Node, ISourceReader
         public InputTrigger[] Triggers;
         public bool HasTriggers;
         public float PairedTapDistance;
-        public ulong MaskVersion;
-        public int MaskPhysicalKeyVersion;
-        public bool FullySuppressed;
+        public bool ClaimAbove;   // a consuming binding in a context above reads one of its channels (InputPlayer.Consumption.cs)
+        public Claimant Claimant;        // as a consuming binding: its claim, or null
+        public Claimant ClaimantCache;   // kept for the next build of the claimants
         public InputSource[] SourceNodes = System.Array.Empty<InputSource>();   // every source read, parts included
         public int[] SourceVersions = System.Array.Empty<int>();                // their edit counts as compiled
         public bool ListsWatched;                                               // its modifier and trigger lists are compared once a tick
@@ -236,6 +237,13 @@ internal partial class InputPlayer : Node, ISourceReader
 
         /// <summary>Whether the binding's input was non-zero when it was last read (numeric bindings).</summary>
         public bool Held;
+
+        /// <summary>
+        /// The channels (exact) the binding had in use when last evaluated with claims above it: one claimed later was
+        /// taken from it; one claimed from its press never was its own (<see cref="HadTracked"/>: known).
+        /// </summary>
+        public List<SourceKey> Had;
+        public bool HadTracked;
 
         /// <summary>What a structured reading follows (a device, a finger); created on first use.</summary>
         public StructuredReadMemory Structured;
@@ -465,9 +473,6 @@ internal partial class InputPlayer : Node, ISourceReader
     [IgnoreMember]
     private ulong _step;
     private readonly System.Collections.Generic.Dictionary<string, EnhancedInputAction> _actionsByName = new(StringComparer.Ordinal);
-    private readonly System.Collections.Generic.Dictionary<SourceKey, int> _consumedBy = new();
-    // Channels consumed by mappings limited to some controllers: hidden below only on those controllers.
-    private readonly List<LimitedConsumption> _limitedConsumption = new();
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, Injection> _injections = new();
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, List<ActionSubscription>> _subscriptions = new();
     private readonly System.Collections.Generic.Dictionary<string, StringName> _inputMapNames = new(StringComparer.Ordinal);

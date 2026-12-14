@@ -123,6 +123,7 @@ internal partial class InputPlayer
             _finalStep = true;
             Raw.BeginFinalStep();
             UpdateIgnoredAll();
+            WakeFrameClaimDependents();
             ResolveFinalPrograms();
             for (int i = 0; i < _extraTickActions.Count; i++) Resolve(GetOrCreateState(_extraTickActions[i]), scheduled: true);
             Dispatch(final: true);
@@ -229,6 +230,7 @@ internal partial class InputPlayer
             if (key.Device != SourceKey.AnyDevice) AddAffected(key with { Device = SourceKey.AnyDevice });
         }
         for (int i = 0; i < _alwaysEvaluate.Count; i++) AddAffected(_alwaysEvaluate[i]);
+        AddClaimDependents();
         // An action evaluated at this step can change what the actions reading it see: they are evaluated here too.
         if (_readers.Count == 0) return;
         for (int i = 0; i < _affected.Count; i++)
@@ -745,7 +747,7 @@ internal partial class InputPlayer
             if (resolved.TriggerList != null) Watch(resolved.TriggerList);
         }
         compiled.PairedTapDistance = 0;
-        compiled.MaskVersion = 0;
+        compiled.ClaimAbove = false;   // worked out with the claimants (BuildClaimants)
         if (source != null && UsesSensors(source)) _sensorSources.Add(source);
         int ray = PointerRayOf(action, source);
         _pollMouseRay |= ray == 1;
@@ -887,11 +889,11 @@ internal partial class InputPlayer
 
         _extraTickActions.Clear();
         _extraTickActionSet.Clear();
-        RefreshConsumption();
         _blockRank = int.MaxValue;
 
         foreach (var entry in _ordered)
             if (entry.Context.BlockLowerPriority && _blockRank == int.MaxValue) _blockRank = entry.Rank;
+        RefreshConsumption();
 
         foreach (var pair in _injections)
             if (pair.Value.IsHeld || pair.Value.HasPeak) AddTickAction(pair.Key);
@@ -924,35 +926,22 @@ internal partial class InputPlayer
     [IgnoreMember]
     private int _seenConsumptionVersion, _seenPhysicalKeyVersion;
 
+    // At the start of a tick (and after a mid-tick replan): the claimants again when the plan, an action's ConsumeInput or
+    // the keyboard's physical keys changed; which of them run when enabling, pausing or blocking changed.
     [IgnoreMember]
     private void RefreshConsumption()
     {
         int consumptionVersion = EnhancedInputAction.ConsumptionVersion;
         int physicalKeyVersion = Raw.PhysicalKeyVersion;
-        if (!_consumptionDirty && _seenConsumptionVersion == consumptionVersion && _seenPhysicalKeyVersion == physicalKeyVersion)
-            return;
-
-        _consumptionDirty = false;
-        _maskVersion++;
-        _seenConsumptionVersion = consumptionVersion;
-        _seenPhysicalKeyVersion = physicalKeyVersion;
-        _consumedBy.Clear();
-        _limitedConsumption.Clear();
-
-        // The compiled order puts the highest-priority consumer first. Keep device-specific and
-        // controller-limited channels separate so a binding can mask only the inputs it reads.
-        foreach (var binding in _plan)
+        if (_consumptionDirty || _seenConsumptionVersion != consumptionVersion || _seenPhysicalKeyVersion != physicalKeyVersion)
         {
-            if (!binding.Action.ConsumeInput) continue;
-            foreach (var channel in binding.Keys)
-            {
-                var key = Raw.PhysicalOf(channel);
-                if (binding.Controllers != ControllerFamilies.None && IsControllerKey(key))
-                    _limitedConsumption.Add(new LimitedConsumption(key, binding.Entry.Rank, binding.Controllers));
-                else
-                    _consumedBy.TryAdd(key, binding.Entry.Rank);
-            }
+            _consumptionDirty = false;
+            _maskVersion++;
+            _seenConsumptionVersion = consumptionVersion;
+            _seenPhysicalKeyVersion = physicalKeyVersion;
+            BuildClaimants();
         }
+        RefreshClaimEligibility();
     }
 
     // The bit set is indexed by plan order. A slot stays scheduled until its settled result can

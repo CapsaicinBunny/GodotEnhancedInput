@@ -223,16 +223,11 @@ internal partial class InputPlayer
         else
         {
             trace.Status = BindingTraceStatus.IgnoredUntilReleased;
-            var keys = compiled.Keys;
-            for (int i = 0; i < keys.Length; i++)
+            int rank = ClaimingRankOf(compiled);
+            if (rank >= 0)
             {
-                int rank = ConsumingRank(entry, Raw.PhysicalOf(keys[i]));
-                if (rank >= 0)
-                {
-                    trace.Status = BindingTraceStatus.Consumed;
-                    if (rank >= 0 && rank < _ordered.Count) trace.SuppressedBy = InputProfiler.ContextName(_ordered[rank].Context);
-                    break;
-                }
+                trace.Status = BindingTraceStatus.Consumed;
+                if (rank < _ordered.Count) trace.SuppressedBy = InputProfiler.ContextName(_ordered[rank].Context);
             }
         }
         return trace;
