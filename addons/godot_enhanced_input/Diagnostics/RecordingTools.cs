@@ -324,7 +324,7 @@ public sealed class RecordingPlayback
             double next = Recording.Ticks[Position].Delta;
             if (_carry < next && next > 0) break;
             _carry -= Math.Max(0.0, next);
-            Step();
+            if (!Step()) break;   // stopped (its host ticked the user, or the replay was stopped): no more this call
         }
     }
 }

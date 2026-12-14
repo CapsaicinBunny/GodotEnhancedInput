@@ -487,4 +487,20 @@ public class DiagnosticsToolTests
         playback.Step().Should().BeTrue("a restart starts over");
         DiagnosticsReport.Capture(rig.Host).ToJson().Should().Contain("\"format\": 2");
     }
+
+    // Playing, the host ticks the user before the first step: Update stops the playback as Step does, and does not
+    // start the replay over within the same call.
+    [Fact]
+    public void RecordingPlayback_Update_StopsWhenTheHostTicksTheUser_EvenAtTheStart()
+    {
+        var (context, _, recording) = RecordSession();
+        using var rig = new UserRig().Add(context);
+        var playback = new RecordingPlayback(rig.User, recording);
+        playback.Play();
+        rig.Tick();   // the host ticks every user, this one too
+        playback.Update(5 * Rig.Dt);
+        playback.IsPlaying.Should().BeFalse();
+        playback.Position.Should().Be(0, "no tick is replayed after the playback stopped");
+        rig.User.Recording.IsReplaying.Should().BeFalse("the playback stopped its replay");
+    }
 }
