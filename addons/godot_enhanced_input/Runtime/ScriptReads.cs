@@ -112,12 +112,17 @@ internal static class ScriptReads
         return null;
     }
 
-    /// <summary>Event flags from GDScript: an int of <see cref="ActionEvents"/>, or a name ("triggered") or an array of names.</summary>
+    /// <summary>
+    /// Event flags from GDScript: an int of <see cref="ActionEvents"/>, or a name ("triggered") or an array of names. Null
+    /// for an int with a bit that is no event (a 64-bit int is never cut to its low bits).
+    /// </summary>
     public static ActionEvents? Events(Variant events)
     {
         switch (events.VariantType)
         {
-            case Variant.Type.Int: return (ActionEvents)events.AsInt32();
+            case Variant.Type.Int:
+                long flags = events.AsInt64();
+                return (flags & ~(long)ActionEvents.All) == 0 ? (ActionEvents)flags : null;
             case Variant.Type.String:
             case Variant.Type.StringName: return Event(events.AsString());
             case Variant.Type.Array:
