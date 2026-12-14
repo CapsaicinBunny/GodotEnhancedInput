@@ -385,6 +385,30 @@ public sealed class BackendContractTests
     }
 
     [Fact]
+    public void InvalidSamples_KeepTheLastValidValue_UntilTheBackendReportsTheFailure()
+    {
+        // docs/backends.md, "Invalid samples and failing devices" (#114): the host never guesses that a device failed.
+        // Only invalid samples after a valid one keep that value, however many come; a report of the failure ends it.
+        using var s = new Setup();
+        var ends = new List<InputEndReason?>();
+        s.User.On(s.Press, ActionEvents.Completed | ActionEvents.Canceled, e => ends.Add(e.EndReason));
+        s.Backend.Write(0.8f);
+        s.Host.Tick(Rig.Dt);
+        s.Value.Should().Be(0.8f);
+        for (int i = 0; i < 600; i++)
+        {
+            s.Backend.Write(i % 2 == 0 ? float.NaN : float.PositiveInfinity);
+            s.Host.Tick(Rig.Dt);
+        }
+        s.Value.Should().Be(0.8f, "no count of bad samples and no timeout: the last valid value stays");
+        ends.Should().BeEmpty();
+        s.Backend.Unplug();
+        s.Host.Tick(Rig.Dt);
+        ends.Should().Equal(InputEndReason.DeviceDisconnected);
+        s.Value.Should().Be(0f);
+    }
+
+    [Fact]
     public void PendingPosts_CountsWhatWaits_AndNothingIsDroppedWhileAttached()
     {
         using var s = new Setup();
