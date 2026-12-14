@@ -18,8 +18,10 @@ more fields, and all but `Integer` carry flags, a contact phase and sample infor
 numbers).
 
 - `AsBool()`, `AsFloat()`, `AsVector2()`, `AsVector3()`, `AsVector4()`, `AsQuaternion()`,
-  `AsEuler()` and `AsBasis()` read it; implicit conversions exist too. The rotation readers read only the
-  kinds that hold a rotation (`Quaternion`, `Euler`, `Pose3D`) and throw for the others — a 3D vector is not
+  `AsEuler()` and `AsBasis()` read it; there are no implicit conversions. Each reader follows the value's kind
+  and throws `InvalidOperationException` for a kind that does not fit (a 3D value read as a `Vector2`, a rotation
+  read as a float); `Raw` is the four components unchecked. The rotation readers read only the
+  kinds that hold a rotation (`Quaternion`, `Euler`, `Pose3D`) — a 3D vector is not
   Euler angles; `TryAsQuaternion` and `TryAsEuler` check instead
   ([reading a value as what it holds](structured-values.md#reading-a-value-as-what-it-holds)).
 - The number readers follow the kind too. `AsFloat()` reads `Digital` (its strength), `Axis1D` and `Integer`

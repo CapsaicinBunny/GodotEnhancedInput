@@ -1236,7 +1236,7 @@ public partial class EnhancedInputDock
         BindingOverrideFields.Triggers => Names(binding.Triggers),
         BindingOverrideFields.Enabled => binding.Enabled ? "on" : "off",
         BindingOverrideFields.Glyph => binding.PromptGlyph == null ? "automatic" : binding.PromptGlyph.ResourcePath.GetFile() is { Length: > 0 } file ? file : "a texture",
-        BindingOverrideFields.Groups => binding.Groups is { Length: > 0 } groups ? string.Join(", ", groups) : "every mode",
+        BindingOverrideFields.Groups => binding.Groups is { Length: > 0 } groups ? string.Join(", ", groups) : "every scheme",
         BindingOverrideFields.Controllers => binding.Controllers == ControllerFamilies.None ? "any controller" : ControllerSets.Describe(binding.Controllers),
         BindingOverrideFields.RebindId => binding.IsRebindable ? binding.RebindId : "not rebindable",
         _ => string.Empty,

@@ -573,7 +573,7 @@ public partial class SequenceWorkspace
         if ((fields & BindingOverrideFields.Triggers) != 0) names.Add("triggers");
         if ((fields & BindingOverrideFields.Enabled) != 0) names.Add("on/off");
         if ((fields & BindingOverrideFields.Glyph) != 0) names.Add("glyph");
-        if ((fields & BindingOverrideFields.Groups) != 0) names.Add("modes");
+        if ((fields & BindingOverrideFields.Groups) != 0) names.Add("control schemes");
         if ((fields & BindingOverrideFields.Controllers) != 0) names.Add("controllers");
         if ((fields & BindingOverrideFields.RebindId) != 0) names.Add("rebind id");
         return string.Join(", ", names);
