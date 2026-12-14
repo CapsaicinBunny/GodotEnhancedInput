@@ -527,13 +527,15 @@ internal partial class InputPlayer : IChannelMask
     /// frame ends, as frame-based code expects; it ends on the next frame. That holds at the frame's final step, and at a
     /// later input event of the frame that does not change the action's own input (an unrelated key that evaluates it
     /// again, an action it reads): only its own input, let go within the frame, ends it there. True when the phase is
-    /// carried over (the caller keeps the value it fired with).
+    /// carried over (the caller keeps the value it fired with). Held over, its triggers firing again later in the frame
+    /// (a macro performed a second time) are a new activation (<see cref="AfterAdvance"/>).
     /// </summary>
     private bool LatchToFrameEnd(ActionState state, List<CompiledBinding> list, ref TriggerPhase phase, InputEndReason? cut, bool evaluatedThisFrame)
     {
         if (!evaluatedThisFrame || state.Phase != TriggerPhase.Triggered || phase == TriggerPhase.Triggered || cut.HasValue) return false;
         if (!_finalStep && (state.TriggeredTick != _tick || TouchesOwnInput(list))) return false;
         phase = TriggerPhase.Triggered;
+        state.HeldOverTick = _tick;
         return true;
     }
 
@@ -546,13 +548,24 @@ internal partial class InputPlayer : IChannelMask
         return false;
     }
 
-    /// <summary>After the transition: a carried-over phase raises nothing new; a cut-off forgets a buffered press; a new activation is counted.</summary>
+    /// <summary>
+    /// After the transition: a carried-over phase raises nothing new; a cut-off forgets a buffered press; a new activation
+    /// is counted. Triggers that let go of a held-over one-shot and fire again in the same frame are a new activation: it
+    /// is counted and its Triggered raised at once, while the action stays triggered to the frame end.
+    /// </summary>
     private void AfterAdvance(EnhancedInputAction action, ActionState state, bool latched, InputEndReason? cut)
     {
+        bool reactivated = !latched && !cut.HasValue && state.HeldOverTick == _tick
+            && state.Phase == TriggerPhase.Triggered && state.PreviousPhase == TriggerPhase.Triggered;
+        if (reactivated)
+        {
+            state.HeldOverTick = 0;
+            state.StepReactivated = true;
+        }
         if (latched) state.HoldOver();
         else if (cut.HasValue && state.Phase == TriggerPhase.Idle && !action.KeepBufferedWhenCanceled)
             state.ConsumedActivation = state.TriggerCount;
-        else if (state.Phase == TriggerPhase.Triggered && (state.PreviousPhase != TriggerPhase.Triggered || state.Rearmed))
+        else if (state.Phase == TriggerPhase.Triggered && (state.PreviousPhase != TriggerPhase.Triggered || state.Rearmed || reactivated))
         {
             // Entered Triggered, or a new press taken while it stays triggered (a BufferTrigger's window restarted):
             // a new activation, which input buffering can use once.

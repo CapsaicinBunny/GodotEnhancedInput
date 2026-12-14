@@ -262,6 +262,14 @@ internal sealed class ActionState
 
     // The player tick the action last became triggered on (a one-shot of this frame stays triggered to its end).
     internal ulong TriggeredTick;
+
+    // The player tick a one-shot was held over to the frame end although its triggers had let go of it
+    // (InputPlayer.LatchToFrameEnd): its triggers firing again in that frame are a new activation, not the held-over one.
+    internal ulong HeldOverTick;
+
+    // This step's Triggered is a new activation of an action that stayed triggered through a hold-over: raised at once,
+    // like a phase change, not as a steady event of a held action.
+    internal bool StepReactivated;
     internal bool ToggleOn;
     internal bool TogglePressed;
     internal Vector4 ToggleValue;
@@ -326,6 +334,7 @@ internal sealed class ActionState
     private void AdvancePhase(TriggerPhase next, double delta, ulong tick, InputEndReason? cut)
     {
         InputCut = cut;
+        StepReactivated = false;
         var previous = _facts.Phase;
         _facts.PreviousPhase = previous;
         _facts.Phase = next;

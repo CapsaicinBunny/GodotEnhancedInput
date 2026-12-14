@@ -296,4 +296,88 @@ public class RuntimeCoreRegressionTests
         rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
         rig.Player.WasTriggered(act).Should().BeTrue();
     }
+
+    // A macro: Q, then E within 0.3 s. Its binding reads no input of its own (InputSource.Nothing()).
+    private static (Rig Rig, EnhancedInputAction Special, List<(ActionEvents Event, ulong Tick)> Seen) Macro()
+    {
+        var special = Make.Action("Special");
+        var sequence = InputSequence.Chain(PressNode.Of(InputSource.ForKey(Key.Q)), new PressNode { Input = InputSource.ForKey(Key.E), MaxSeconds = 0.3f });
+        var rig = new Rig().Add(Make.Context("C",
+            Make.Bind(special, InputSource.Nothing(), new SequenceTrigger { Sequence = sequence }),
+            Make.Bind(Make.Action("Move"), Key.W)));
+        var seen = new List<(ActionEvents, ulong)>();
+        rig.Player.Bind(special, Started | Ongoing | Triggered | Completed | Canceled, e => seen.Add((e.Event, rig.Player.TickCount)));
+        rig.Tick();
+        seen.Clear();
+        return (rig, special, seen);
+    }
+
+    private static Rig PerformMacro(Rig rig) => rig.Press(Key.Q).Press(Key.E).Release(Key.Q).Release(Key.E);
+
+    [Fact]
+    public void AMacroPerformedTwiceInOneFrame_IsTwoActivations_AndStaysTriggeredToTheFrameEnd()
+    {
+        var (rig, special, seen) = Macro();
+        using var _ = rig;
+        PerformMacro(PerformMacro(rig)).Tick();
+        seen.Select(e => e.Event).Should().Equal(new[] { Started, Ongoing, Triggered, Triggered },
+            "the second performance is a new activation, raised as it completes; the action stays triggered in between");
+        rig.Player.GetState(special).TriggerCount.Should().Be(2UL);
+        rig.Player.IsTriggered(special).Should().BeTrue("a one-shot stays triggered to the frame end");
+        rig.Player.HasBufferedTrigger(special, 1.0).Should().BeTrue();
+        rig.Player.TryConsumeBufferedTrigger(special, 1.0).Should().BeTrue();
+        rig.Player.TryConsumeBufferedTrigger(special, 1.0).Should().BeFalse("the buffer holds the latest activation, not a queue");
+        seen.Clear();
+        rig.Tick();
+        seen.Select(e => e.Event).Should().Equal(Completed);
+        rig.Player.GetState(special).TriggerCount.Should().Be(2UL);
+    }
+
+    [Fact]
+    public void AMacroPerformedOnce_IsOneActivation_WhateverElseTheFrameEvaluates()
+    {
+        // Re-evaluation without a new activation (unrelated keys, the macro's own keys let go, a first step begun again
+        // and not finished) raises nothing more and counts nothing more, and does not complete it before the frame ends.
+        var (rig, special, seen) = Macro();
+        using var _ = rig;
+        PerformMacro(rig).Press(Key.W).Release(Key.W).Press(Key.Q).Tick();
+        seen.Should().Equal((Started, 2UL), (Ongoing, 2UL), (Triggered, 2UL));
+        rig.Player.GetState(special).TriggerCount.Should().Be(1UL);
+        rig.Player.IsTriggered(special).Should().BeTrue();
+        seen.Clear();
+        rig.Release(Key.Q).TickFor(0.5);
+        seen.Select(e => e.Event).Should().NotContain(Triggered, "the first step begun again was never finished");
+        rig.Player.GetState(special).TriggerCount.Should().Be(1UL);
+    }
+
+    [Fact]
+    public void AMacroPerformedInTwoFrames_CountsTheSameAsInOne()
+    {
+        var (oneFrame, special1, _) = Macro();
+        var (twoFrames, special2, _) = Macro();
+        using (oneFrame)
+        using (twoFrames)
+        {
+            PerformMacro(PerformMacro(oneFrame)).Tick();
+            PerformMacro(twoFrames).Tick();
+            PerformMacro(twoFrames).Tick();
+            oneFrame.Player.GetState(special1).TriggerCount.Should().Be(twoFrames.Player.GetState(special2).TriggerCount);
+        }
+    }
+
+    [Fact]
+    public void APressReleasePressInOneFrame_IsTwoActivations_AndTheSecondStaysTriggeredToTheFrameEnd()
+    {
+        var dash = Make.Action("Dash");
+        using var rig = new Rig().Add(Make.Context("C", Make.Bind(dash, Key.Space, new PressedTrigger())));
+        var seen = new List<ActionEvents>();
+        rig.Player.Bind(dash, All, e => seen.Add(e.Event));
+        rig.Press(Key.Space).Release(Key.Space).Press(Key.Space).Tick();
+        seen.Should().Equal(Started, Triggered, Completed, Started, Triggered);
+        rig.Player.GetState(dash).TriggerCount.Should().Be(2UL);
+        rig.Player.IsTriggered(dash).Should().BeTrue();
+        rig.Tick();
+        seen.Should().EndWith(Completed);
+        rig.Player.GetState(dash).TriggerCount.Should().Be(2UL);
+    }
 }

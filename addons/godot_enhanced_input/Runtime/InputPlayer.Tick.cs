@@ -979,7 +979,7 @@ internal partial class InputPlayer
                     state.FrameDispatchTick = _tick;
                     state.FrameDispatched = ActionEvents.None;
                 }
-                bool change = state.PreviousPhase != state.Phase
+                bool change = state.PreviousPhase != state.Phase || state.StepReactivated
                     || (state.StepEvents & (ActionEvents.Started | ActionEvents.Completed | ActionEvents.Canceled)) != 0;
                 var policy = action.Evaluation;
 

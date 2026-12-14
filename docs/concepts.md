@@ -142,7 +142,9 @@ placed by when they reached the player (see [event times](godot-integration.md#e
 and release within one frame are both seen in that frame — a tap fires `Started`, `Triggered` and
 `Completed` on the same tick, in that order — and a chord or macro pressed in order works at any
 frame rate. A one-shot that fired at an event (pressed, released, tap, a macro's last step) stays
-triggered until the frame ends, so `IsTriggered` sees it; it ends on the next frame. Polling
+triggered until the frame ends, so `IsTriggered` sees it; it ends on the next frame. Fired again
+in the same frame (a macro performed twice), that is a second activation: `Triggered` is raised again and the
+activation count goes up, while the action stays triggered in between. Polling
 (`WasTriggered`, `WasCompleted`, `GetEvents`) sees every event of the frame and the frame's final
 value and phase.
 
