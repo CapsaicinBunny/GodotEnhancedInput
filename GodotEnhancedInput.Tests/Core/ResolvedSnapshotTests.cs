@@ -179,7 +179,6 @@ public sealed class ResolvedSnapshotTests
 
         var before = s.User.Layouts.ResolveAction(s.Jump);
         s.Hold.SetActionTriggers(s.Jump, System.Array.Empty<InputTrigger>());
-        s.Rig.Tick();
         before.Triggers.Should().Equal(new InputTrigger[] { s.ActionHold }, "a resolution taken before does not follow the edit");
         s.User.Layouts.ResolveAction(s.Jump).Triggers.Should().BeEmpty("the next one sees it");
         s.TapTriggers().Should().BeTrue("and so does evaluation");
@@ -231,5 +230,26 @@ public sealed class ResolvedSnapshotTests
         again["modifiers"].AsGodotArray<InputModifier>().Should().BeEmpty();
         s.User.RefreshBindings();
         s.TapTriggers().Should().BeFalse("the layout's hold on the action still applies");
+    }
+
+    [Fact]
+    public void ResolveAction_AnswersForTheLayoutAsItIsNow_BeforeTheNextTick()
+    {
+        using var s = new Setup(actionLayout: true);
+        var other = new InputBindingLayout { Id = "other" };
+        var tap = new TapTrigger();
+        other.SetActionTriggers(s.Jump, new InputTrigger[] { tap });
+        s.Config.Layouts.Add(other);
+        s.User.Layouts.ResolveAction(s.Jump).Triggers.Should().Equal(new InputTrigger[] { s.ActionHold });
+
+        s.User.Layouts.Set("other");
+        s.User.Layouts.ResolveAction(s.Jump).Triggers.Should().Equal(new InputTrigger[] { tap }, "the layout switched to");
+        s.User.Layouts.resolve_action(s.Jump)["triggers"].AsGodotArray<InputTrigger>().Should().Equal(new InputTrigger[] { tap });
+        s.Rig.Tick();
+
+        var press = new PressedTrigger();
+        other.SetActionTriggers(s.Jump, new InputTrigger[] { press });
+        s.User.Layouts.ResolveAction(s.Jump).Triggers.Should().Equal(new InputTrigger[] { press }, "the layout as edited, as Resolve answers for a binding");
+        s.User.Layouts.resolve_action(s.Jump)["triggers"].AsGodotArray<InputTrigger>().Should().Equal(new InputTrigger[] { press });
     }
 }
