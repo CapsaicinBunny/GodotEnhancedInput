@@ -389,10 +389,10 @@ public partial class DeviceVisualizer : Control
 
         // Triggers and shoulders.
         float lt = Axis(JoyAxis.TriggerLeft), rt = Axis(JoyAxis.TriggerRight);
-        if (Has("pad:lt")) Bar(new Rect2(P(0.16f, y0 - 0.06f), new Vector2(L(0.16f), L(0.04f))), lt, Lit, false);
-        if (Has("pad:rt")) Bar(new Rect2(P(0.68f, y0 - 0.06f), new Vector2(L(0.16f), L(0.04f))), rt, Lit, false);
-        if (Has("pad:lt")) TriggerLabel(P(0.16f, y0 - 0.075f), L(0.16f), InputPrompts.JoyAxisName(JoyAxis.TriggerLeft, style: style), lt);
-        if (Has("pad:rt")) TriggerLabel(P(0.68f, y0 - 0.075f), L(0.16f), InputPrompts.JoyAxisName(JoyAxis.TriggerRight, style: style), rt);
+        if (Has("pad:trigger_left")) Bar(new Rect2(P(0.16f, y0 - 0.06f), new Vector2(L(0.16f), L(0.04f))), lt, Lit, false);
+        if (Has("pad:trigger_right")) Bar(new Rect2(P(0.68f, y0 - 0.06f), new Vector2(L(0.16f), L(0.04f))), rt, Lit, false);
+        if (Has("pad:trigger_left")) TriggerLabel(P(0.16f, y0 - 0.075f), L(0.16f), InputPrompts.JoyAxisName(JoyAxis.TriggerLeft, style: style), lt);
+        if (Has("pad:trigger_right")) TriggerLabel(P(0.68f, y0 - 0.075f), L(0.16f), InputPrompts.JoyAxisName(JoyAxis.TriggerRight, style: style), rt);
         Box(new Rect2(P(0.16f, y0), new Vector2(L(0.16f), L(0.045f))), Pressed(JoyButton.LeftShoulder), InputPrompts.JoyButtonName(JoyButton.LeftShoulder, style));
         Box(new Rect2(P(0.68f, y0), new Vector2(L(0.16f), L(0.045f))), Pressed(JoyButton.RightShoulder), InputPrompts.JoyButtonName(JoyButton.RightShoulder, style));
 
