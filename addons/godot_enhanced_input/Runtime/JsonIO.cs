@@ -64,6 +64,30 @@ internal static class JsonIO
     /// <summary>The whole number <see cref="TryWholeNumber"/> reads, or <paramref name="fallback"/>.</summary>
     internal static int WholeNumberOr(JsonNode node, int fallback) => TryWholeNumber(node, out int number) ? number : fallback;
 
+    /// <summary>
+    /// A whole number field, written as 1 or as 1.0 (GDScript's JSON): null for a missing node; a
+    /// <see cref="FormatException"/> for a non-number, a fraction or a number outside [<paramref name="min"/>, <paramref name="max"/>].
+    /// </summary>
+    internal static long? Whole(JsonNode node, long min, long max)
+    {
+        if (node == null) return null;
+        if (node is JsonValue value)
+        {
+            if (value.TryGetValue(out long whole) && whole >= min && whole <= max) return whole;
+            if (value.TryGetValue(out double d) && double.IsFinite(d) && d == Math.Floor(d) && d >= min && d <= max) return (long)d;
+        }
+        throw new FormatException($"{node.ToJsonString()} is not a whole number from {min} to {max}");
+    }
+
+    /// <summary><see cref="Whole"/> as an int.</summary>
+    internal static int? Int(JsonNode node) => (int?)Whole(node, int.MinValue, int.MaxValue);
+
+    /// <summary><see cref="Whole"/> as a long.</summary>
+    internal static long? Long(JsonNode node) => Whole(node, long.MinValue, long.MaxValue);
+
+    /// <summary><see cref="Whole"/> as a uint.</summary>
+    internal static uint? UInt(JsonNode node) => (uint?)Whole(node, uint.MinValue, uint.MaxValue);
+
     // ---- enums ---------------------------------------------------------------------------------------------------
 
     /// <summary>
