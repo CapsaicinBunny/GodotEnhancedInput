@@ -195,6 +195,19 @@ public sealed class InputUserAdapterTests(EngineFixture fixture)
     }
 
     [Fact]
+    public void ANewFilterOnASinglePlayerRoute_DoesNotYield()
+    {
+        var single = InputRoute.ForWindow(fixture.Tree.Root).WithDevices(DeviceFilter.AnyJoypad).WithYieldingFilter();
+        Assert.Contains("yields", single.ToString());
+        var xr = single.WithDevices(DeviceFilter.AnyXR);   // "in place of any filter it had": the preset's yield was the old filter's
+        Assert.Equal(DeviceFilter.AnyXR, xr.Filter);
+        Assert.False(xr.FilterYields);
+        Assert.DoesNotContain("yields", xr.ToString());
+        Assert.True(single.WithDevices(DeviceFilter.AnyJoypad).FilterYields, "the same filter again changes nothing");
+        Assert.True(single.Shared().FilterYields);
+    }
+
+    [Fact]
     public void AUserNode_UsesTheMainHost_WithItsRoute()
     {
         var instance = EnhancedInput.Instance;

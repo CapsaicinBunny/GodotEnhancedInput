@@ -129,8 +129,9 @@ public sealed partial class InputRoute : RefCounted
         if (!Enum.IsDefined(filter)) throw new ArgumentException($"{filter} is not a device filter.", nameof(filter));
         return new InputRoute
         {
-            Window = Window, _devices = _devices, Filter = filter, FilterYields = FilterYields, IsShared = IsShared, _built = _built,
-            PointerRegion = PointerRegion, PollsInputMap = PollsInputMap,
+            // A yield belongs to the filter it was given with (the Single Player preset's pads): a new filter does not yield.
+            Window = Window, _devices = _devices, Filter = filter, FilterYields = FilterYields && filter == Filter, IsShared = IsShared,
+            _built = _built, PointerRegion = PointerRegion, PollsInputMap = PollsInputMap,
         };
     }
 
