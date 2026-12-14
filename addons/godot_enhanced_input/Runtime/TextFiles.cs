@@ -43,7 +43,7 @@ internal static class TextFiles
         string temporary = FreeName(path, "tmp");
         if (temporary == null) return Error.AlreadyExists;
         string source = ProjectSettings.GlobalizePath(temporary);
-        var stored = Store(temporary, bytes);
+        var stored = Store(temporary, bytes, replace ? Faults.WriteLimit : Faults.NewFileWriteLimit ?? Faults.WriteLimit);
         if (stored != Error.Ok)
         {
             DirAccess.RemoveAbsolute(source);   // the file this call created, and nothing else
@@ -136,14 +136,14 @@ internal static class TextFiles
     // Writes the text to a new file and checks that all of it reached the file: the write's own result, the file's
     // error after flushing, and the bytes read back after it is closed (Godot buffers writes, so a full disk can show
     // only there). Anything short of the whole text is Error.FileCantWrite, never Ok.
-    private static Error Store(string path, byte[] expected)
+    private static Error Store(string path, byte[] expected, int? limit)
     {
         using (var file = FileAccess.Open(path, FileAccess.ModeFlags.Write))
         {
             if (file == null) return FileAccess.GetOpenError();
             // Faults.WriteLimit stands in for a disk that fills up part way: the write "succeeds", but only that many bytes
             // reach the file, which only the check below can see.
-            byte[] stored = Faults.WriteLimit is { } limit && limit < expected.Length ? expected[..limit] : expected;
+            byte[] stored = limit is { } cut && cut < expected.Length ? expected[..cut] : expected;
             if (!file.StoreBuffer(stored)) return Error.FileCantWrite;
             file.Flush();
             if (file.GetError() is not (Error.Ok or Error.FileEof)) return Error.FileCantWrite;
@@ -170,12 +170,19 @@ internal static class TextFiles
         /// <summary>Putting the moved-aside target back fails.</summary>
         internal static bool RestoreFails;
 
+        /// <summary>
+        /// Only the writes that make a new file and never replace one (<c>replace: false</c>, which only backups use)
+        /// are cut short as by <see cref="WriteLimit"/>, so a failed backup can be told from a failed save.
+        /// </summary>
+        internal static int? NewFileWriteLimit;
+
         internal static void Reset()
         {
             WriteLimit = null;
             RenameOverExistingFails = false;
             SecondRenameFails = false;
             RestoreFails = false;
+            NewFileWriteLimit = null;
         }
     }
 }

@@ -123,6 +123,21 @@ public sealed class SavedFileBackupsTests
         Assert.Equal(Damaged, Bytes(folder, "saved.json.unreadable.bak"));
     });
 
+    // Only the backup fails here (the save itself could be written): the save must still be refused, not go on to
+    // replace the file it could not keep (a mutation returning Ok after a failed backup survived the test above, whose
+    // fault also stopped the save).
+    [Theory]
+    [MemberData(nameof(ReadBackFormats))]
+    public void A_failed_backup_alone_still_refuses_the_save(string writer) => InFolder((folder, path) =>
+    {
+        System.IO.File.WriteAllBytes(path, Damaged);
+        TextFiles.Faults.NewFileWriteLimit = 4;
+        Assert.Equal(Error.FileCantWrite, Save(writer, path));
+        Assert.Equal(["saved.json"], Files(folder));
+        Assert.Equal(Damaged, Bytes(folder, "saved.json"));
+        TextFiles.Faults.Reset();
+    });
+
     [Theory]
     [MemberData(nameof(ReadBackFormats))]
     public void A_backup_never_writes_over_another(string writer) => InFolder((folder, path) =>
