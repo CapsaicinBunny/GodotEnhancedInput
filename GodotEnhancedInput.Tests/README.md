@@ -59,13 +59,24 @@ Before any test, the fixture loads every script of the plugin (each class GDScri
   captures from pre-cutover commit `afedfe5ab14a4281a6df68c611c65bc0b1c93231`. The default suite replays three
   migration cases covering structured poses, explicit binding ownership, device handoff and disconnection,
   timed triggers, sequences, layouts, and callback mutations. The opt-in comparison adds 24 fixed-seed traces.
-- **Current corpus.** The comparison reads [`phase7-329e567-v2.zip`](Harness/Baselines/phase7-329e567-v2.zip): the same
+- **Phase 7 baseline.** [`phase7-329e567-v2.zip`](Harness/Baselines/phase7-329e567-v2.zip): the same
   27 traces, with the three migration cases copied unchanged from v1 and the 24 seed logs re-recorded at `329e567` after an
   approved behavior change. `AccelerationModifier` (Speed) now takes a held stick's own length as its speed, so the
   `look` action's stick values no longer depend on frame time. Every difference from v1 is in `look`'s value, or a step
-  where that value no longer changes because its input didn't; with the old modifier, v1 still matches. v1 stays in the
-  folder as the historical pre-cutover baseline. After a later approved behavior change, add a new version the same way
-  and record here what changed.
+  where that value no longer changes because its input didn't; with the old modifier, v1 still matches. v2 stays in the
+  folder as a historical baseline.
+- **Current corpus.** The comparison reads [`alpha6-fbfe99f-v3.zip`](Harness/Baselines/alpha6-fbfe99f-v3.zip): the same
+  27 traces (same operations), all 27 logs captured at `fbfe99f6` with `GEI_DIFFERENTIAL_WRITE=1` and stored with sorted
+  entries, 1980 timestamps and deflate level 9. The three migration cases are unchanged from v2 except line endings (v2
+  kept v1's CRLF). The 24 seed logs differ from v2 because of three approved alpha 6 fixes, and only those (with the three
+  reverted, the corpus matches v2):
+  - injected input on a bound action no longer names an idle binding as its source (all 24 seeds; `da5b62b7`);
+  - a one-shot fired at an event stays triggered to the frame end, and a second firing in the same frame is a second
+    `Triggered` (17 seeds; `3fc82dce`, `1a45cf08`);
+  - removing a context while an action is held ends it with reason `ContextRemoved`, not `BindingChanged` (seeds 04
+    and 15; `2a756213`).
+
+  After a later approved behavior change, add a new version the same way and record here what changed.
 
   ```powershell
   dotnet run --project GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj -c Debug -- --explicit only --filter-method "*ComparePreCutoverCorpus"
