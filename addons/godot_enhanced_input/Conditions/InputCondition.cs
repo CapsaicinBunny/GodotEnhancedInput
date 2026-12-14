@@ -120,6 +120,7 @@ public abstract partial class InputCondition : Resource
     public bool Evaluate(InputUser user, EnhancedInputAction action = null)
         => Evaluate(new ConditionContext(InputUser.OpenRuntime(user), action));
 
+    [IgnoreMember]
     internal bool Evaluate(InputPlayer player, EnhancedInputAction action = null) => Evaluate(new ConditionContext(player, action));
 
     /// <summary>
@@ -147,5 +148,6 @@ public abstract partial class InputCondition : Resource
     public override string ToString() => Describe();
 
     /// <summary>The name of an action for <see cref="Describe"/>.</summary>
+    [IgnoreMember]
     protected static string NameOf(EnhancedInputAction action) => action == null ? "(no action)" : action.GetDisplayName();
 }

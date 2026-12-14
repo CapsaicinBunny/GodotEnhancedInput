@@ -27,6 +27,7 @@ public enum InputLoop
 public sealed partial class InputFrame : RefCounted, IScriptActionReader
 {
     private readonly FrameData _data;
+    [IgnoreMember]
     private readonly InputPlayer _runtime;
     private readonly UserState _owner;
 
@@ -48,11 +49,13 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
 
     // A closed user's frame reads as empty: its last publication is not an answer about the user any more. While it is
     // closing it reads as before, like the user's other reads (api-proposal.md §2.3 rule 2).
+    [IgnoreMember]
     private bool Reads => _owner == null || _owner.Lifecycle != UserLifecycle.Closed;
 
     /// <summary>The user this frame reads (null only for an internal runtime's frame).</summary>
     public InputUser User => Live != null && _owner != null ? _owner.View() : null;
 
+    [IgnoreMember]
     internal InputPlayer Player => Live != null && _owner == null ? _runtime : null;
 
     /// <summary>The loop this frame is for.</summary>
@@ -68,8 +71,10 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
         return Reads ? data.Find(action) : null;
     }
 
+    [IgnoreMember]
     private ActionEvents Events(EnhancedInputAction action) => Entry(action)?.Events ?? ActionEvents.None;
 
+    [IgnoreMember]
     private InputEdges Edges(EnhancedInputAction action) => Entry(action)?.Edges ?? InputEdges.None;
 
     /// <summary>The action's input went down at least once since the previous publication, whatever its triggers do.</summary>

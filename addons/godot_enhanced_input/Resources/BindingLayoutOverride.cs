@@ -69,6 +69,7 @@ public partial class BindingLayoutOverride : Resource
     [Export] public string RebindId { get; set; } = string.Empty;
 
     /// <summary>Whether it overrides a property.</summary>
+    [IgnoreMember]
     internal bool Overrides(BindingOverrideFields field) => (Fields & field) != 0;
 
     /// <summary>Whether it overrides nothing (and can be removed).</summary>

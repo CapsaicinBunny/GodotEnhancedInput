@@ -120,6 +120,7 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     //  ERR_UNAVAILABLE or ProfileLoadStatus.None, with an error); save, load and apply_preset go through these adapters.
     // ------------------------------------------------------------------
 
+    [IgnoreMember]
     private static string PathOrDefault(string path) => string.IsNullOrEmpty(path) ? null : path;
 
     [IgnoreMember]

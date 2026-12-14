@@ -60,6 +60,7 @@ public partial class SwizzleModifier : InputModifier
         return new Vector4(Pick(value, Components.X), Pick(value, Components.Y), Pick(value, Components.Z), Pick(value, Components.W));
     }
 
+    [IgnoreMember]
     private static float Pick(Vector4 value, int index) => index switch { 0 => value.X, 1 => value.Y, 2 => value.Z, 3 => value.W, _ => 0f };
 
     /// <inheritdoc/>
@@ -75,5 +76,6 @@ public partial class SwizzleModifier : InputModifier
         _ => v,
     };
 
+    [IgnoreMember]
     private static float Pick(Vector3 value, int index) => index switch { 0 => value.X, 1 => value.Y, 2 => value.Z, _ => 0f };
 }

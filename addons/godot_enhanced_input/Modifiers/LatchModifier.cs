@@ -114,6 +114,7 @@ public partial class LatchModifier : InputModifier
         }
     }
 
+    [IgnoreMember]
     private static Vector4 MoveToward(Vector4 from, Vector4 to, float step)
     {
         var gap = to - from;

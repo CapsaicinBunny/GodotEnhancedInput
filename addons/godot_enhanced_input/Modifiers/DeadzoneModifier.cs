@@ -122,6 +122,7 @@ public partial class DeadzoneModifier : InputModifier
     }
 
     // The fixed (not adaptive) deadzone, axial or radial, on all four components (W stays zero for fewer).
+    [IgnoreMember]
     private Vector4 ApplyFixed(Vector4 value, float lower)
     {
         if (Shape == DeadzoneShape.Axial)
@@ -134,6 +135,7 @@ public partial class DeadzoneModifier : InputModifier
     private float LowerOf(in ModifierContext context)
         => !string.IsNullOrEmpty(LowerSetting) && context.Player != null ? (float)context.Player.GetSetting(LowerSetting, Lower) : Lower;
 
+    [IgnoreMember]
     private float Remap(float v, float lower)
     {
         float magnitude = Mathf.Abs(v);

@@ -9,7 +9,9 @@ internal partial class InputPlayer
     /// <summary>Emitted when the player switches layouts (the new layout's id; empty for the base bindings).</summary>
     [Signal] public delegate void LayoutChangedEventHandler(string layoutId);
 
+    [IgnoreMember]
     private InputBindingLayout _layout;
+    [IgnoreMember]
     private long _layoutSignature;
 
     /// <summary>
@@ -67,6 +69,7 @@ internal partial class InputPlayer
     }
 
     // The layout the profile names, once the configuration has it (a profile set before the config waits for it).
+    [IgnoreMember]
     private void ApplyProfileLayout()
     {
         var id = _profile?.Layout;
@@ -101,6 +104,7 @@ internal partial class InputPlayer
     // The context a binding is read in when a caller names none: the first known context (active ones by priority,
     // then registered ones) that holds it in the player's layout. Null without a layout (nothing to resolve) or when
     // no known context holds it.
+    [IgnoreMember]
     private EnhancedInputMappingContext ContextOf(ActionBinding binding)
     {
         if (binding == null || _layout == null) return null;
@@ -144,10 +148,12 @@ internal partial class InputPlayer
         => _layout == null || binding == null ? binding?.PromptGlyph : ResolveBinding(binding, context).PromptGlyph;
 
     /// <summary>What a binding reads in the player's layout, in a context, before the player's own rebinds.</summary>
+    [IgnoreMember]
     private InputSource LayoutSource(ActionBinding binding, EnhancedInputMappingContext context)
         => _layout == null || binding == null ? binding?.Source : ResolveBinding(binding, context).Source;
 
     // Whether the layout (or one it inherits from) changed since the bindings were compiled.
+    [IgnoreMember]
     private bool LayoutIsStale() => _layout != null && _layout.Signature != _layoutSignature;
 
     // ------------------------------------------------------------------
@@ -179,10 +185,13 @@ internal partial class InputPlayer
     }
 
     // The action's own lists and accumulation in the layout (the action's own when no layout is used: no lookup).
+    [IgnoreMember]
     private Godot.Collections.Array<InputModifier> ActionModifiers(EnhancedInputAction action) => _layout == null ? action.Stages.Modifiers : GetEffectiveActionSettings(action).ModifierList;
 
+    [IgnoreMember]
     private Godot.Collections.Array<InputTrigger> ActionTriggers(EnhancedInputAction action) => _layout == null ? action.Stages.Triggers : GetEffectiveActionSettings(action).TriggerList;
 
+    [IgnoreMember]
     private Godot.Collections.Array<ActionEventEffect> ActionEventsOf(EnhancedInputAction action) => _layout == null ? action.Events : GetEffectiveActionSettings(action).EventList;
 
     /// <summary>
@@ -238,5 +247,6 @@ internal partial class InputPlayer
         memories = kept;
     }
 
+    [IgnoreMember]
     private ValueAccumulation ActionAccumulation(EnhancedInputAction action) => _layout == null ? action.Accumulation : GetEffectiveActionSettings(action).Accumulation;
 }

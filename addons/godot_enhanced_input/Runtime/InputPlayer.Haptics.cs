@@ -165,6 +165,7 @@ internal partial class InputPlayer
     /// </summary>
     public float HapticRefreshSeconds { get; set; } = 0.2f;
 
+    [IgnoreMember]
     private float VibrationScale => Mathf.Clamp((float)GetSetting(VibrationStrengthSetting, 1.0), 0f, 1f);
 
     private readonly List<HapticHandle> _haptics = new();
@@ -177,6 +178,7 @@ internal partial class InputPlayer
     private readonly List<int> _hapticPads = new();
     private readonly List<int> _hapticStops = new();
     private readonly List<string> _customStops = new();
+    [IgnoreMember]
     private double _hapticSinceRefresh;
 
     /// <summary>The effects playing now.</summary>
@@ -253,12 +255,14 @@ internal partial class InputPlayer
     }
 
     // Ends the effect at an index (loops that end some go back to front).
+    [IgnoreMember]
     private void EndHapticAt(int index)
     {
         _haptics[index].Playing = false;
         _haptics.RemoveAt(index);
     }
 
+    [IgnoreMember]
     private void EndAllHaptics()
     {
         foreach (var h in _haptics) h.Playing = false;
@@ -306,6 +310,7 @@ internal partial class InputPlayer
         finally { _updatingHaptics = false; }
     }
 
+    [IgnoreMember]
     private void UpdateHapticsCore(double delta)
     {
         RetryHapticStops();
@@ -433,13 +438,16 @@ internal partial class InputPlayer
     internal HashSet<string> OutputCustomDevices;
 
     /// <summary>Whether this runtime commands a pad's outputs.</summary>
+    [IgnoreMember]
     internal bool DrivesJoypad(int device, EnhancedInput system = null)
         => OutputJoypads?.Contains(device) ?? MayUseJoypad(device, system);
 
     /// <summary>Whether this runtime commands a backend device's outputs.</summary>
+    [IgnoreMember]
     internal bool DrivesCustom(string id) => OutputCustomDevices?.Contains(id) ?? OwnedCustomDevices.Contains(id);
 
     /// <summary>Whether a pad has trigger motors (impulse triggers); unknown pads are given the benefit of the doubt.</summary>
+    [IgnoreMember]
     private static bool SupportsTriggerRumble(int device, EnhancedInput system)
     {
         var info = system?.GetJoypadDevice(device);
@@ -451,6 +459,7 @@ internal partial class InputPlayer
     /// Called when a device leaves this player (given to another player or unassigned): its motors are
     /// stopped now — before the new owner commands them — and this player never commands it again.
     /// </summary>
+    [IgnoreMember]
     internal void ReleaseHapticDevice(int joypad)
     {
         ReleasePadOutputs(joypad, HapticsOutput, stopEffects: true);
@@ -490,6 +499,7 @@ internal partial class InputPlayer
     /// A device left on a disconnect: the effects playing on every device of this player's leave it out from now on, so
     /// they do not resume on it when it reconnects, under any index (the ones aimed at it end when it is released).
     /// </summary>
+    [IgnoreMember]
     internal void LeaveOutOfHaptics(InputDeviceInfo device)
     {
         if (device == null) return;
@@ -502,6 +512,7 @@ internal partial class InputPlayer
     }
 
     /// <inheritdoc cref="ReleaseHapticDevice(int)"/>
+    [IgnoreMember]
     internal void ReleaseHapticDevice(InputDeviceInfo device)
     {
         if (device == null) return;
@@ -510,6 +521,7 @@ internal partial class InputPlayer
         RetryDepartingHapticStops(-1, device);
     }
 
+    [IgnoreMember]
     private void ReleaseCustomOutputs(InputDeviceInfo device)
     {
         if (device == null) return;
@@ -525,8 +537,10 @@ internal partial class InputPlayer
     // A failed stop keeps the original command target. A device at a reused index must never receive a stale stop.
     private sealed record PendingHapticStop(int Pad, InputDeviceInfo Device, int Connection, InputBackend Backend, Action Stop);
     private readonly List<PendingHapticStop> _pendingHapticStops = new();
+    [IgnoreMember]
     private bool _releasingHaptics, _retryingHapticStops, _updatingHaptics;
 
+    [IgnoreMember]
     private bool HasPendingHapticStop(int pad)
     {
         foreach (var stop in _pendingHapticStops)
@@ -534,6 +548,7 @@ internal partial class InputPlayer
         return false;
     }
 
+    [IgnoreMember]
     private bool HasPendingHapticStop(string id)
     {
         foreach (var stop in _pendingHapticStops)
@@ -550,6 +565,7 @@ internal partial class InputPlayer
             _pendingHapticStops.Add(new PendingHapticStop(pad, device, connection, backend, stop));
     }
 
+    [IgnoreMember]
     internal void RetryHapticStops()
     {
         if (_retryingHapticStops || _pendingHapticStops.Count == 0) return;
@@ -569,6 +585,7 @@ internal partial class InputPlayer
     }
 
     // This is the last chance before the receiving owner or backend can start commanding the device.
+    [IgnoreMember]
     private void RetryDepartingHapticStops(int pad, InputDeviceInfo device)
     {
         if (_pendingHapticStops.Count == 0) return;
@@ -644,9 +661,11 @@ internal partial class InputPlayer
     private readonly Dictionary<int, (TriggerResistance Left, TriggerResistance Right)> _requestedResistance = new();
     internal readonly Dictionary<int, ForceFeedback> _padForces = new();
     internal readonly Dictionary<string, ForceFeedback> _deviceForces = new();
+    [IgnoreMember]
     private float _appliedVibrationScale = -1f, _appliedForceScale = -1f;
 
     /// <summary>When the player's vibration or force-feedback strength changes, persistent outputs follow at once.</summary>
+    [IgnoreMember]
     private void ReapplyPersistentOutputs()
     {
         float vibration = VibrationScale, force = ForceScale;
@@ -675,6 +694,7 @@ internal partial class InputPlayer
         _appliedForceScale = force;
     }
 
+    [IgnoreMember]
     private void MixCustom(string id, HapticEffect e, Vector4 v)
     {
         if (_customTop.TryGetValue(id, out var top) && e.Priority < top) return;
@@ -689,10 +709,12 @@ internal partial class InputPlayer
         if (!top.TryGetValue(key, out var p) || priority > p) top[key] = priority;
     }
 
+    [IgnoreMember]
     private static Vector4 Combine(Vector4 a, Vector4 b, HapticBlend blend) => blend == HapticBlend.Add
         ? new Vector4(Mathf.Min(1f, a.X + b.X), Mathf.Min(1f, a.Y + b.Y), Mathf.Min(1f, a.Z + b.Z), Mathf.Min(1f, a.W + b.W))
         : new Vector4(Mathf.Max(a.X, b.X), Mathf.Max(a.Y, b.Y), Mathf.Max(a.Z, b.Z), Mathf.Max(a.W, b.W));
 
+    [IgnoreMember]
     private static bool Changed(Vector4 a, Vector4 b)
     {
         var d = (a - b).Abs();

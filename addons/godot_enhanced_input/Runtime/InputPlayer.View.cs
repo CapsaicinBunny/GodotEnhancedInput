@@ -28,6 +28,7 @@ internal partial class InputPlayer
         return GetViewCamera()?.Fov;
     }
 
+    [IgnoreMember]
     private Viewport GetPointerViewport()
     {
         if (PointerViewport != null && IsInstanceValid(PointerViewport)) return PointerViewport;

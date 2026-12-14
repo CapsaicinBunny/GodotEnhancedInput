@@ -31,6 +31,7 @@ public partial class VirtualButton : TouchControl
     private string _held;
 
     /// <inheritdoc/>
+    [IgnoreMember]
     protected override bool OnPointerDown(int pointer, Vector2 localPosition)
     {
         if (Pointers.Count == 0) _held = ControlName;   // the press holds the name it began with until its last finger lifts
@@ -39,6 +40,7 @@ public partial class VirtualButton : TouchControl
     }
 
     /// <inheritdoc/>
+    [IgnoreMember]
     protected override void OnPointerUp(int pointer)
     {
         if (Pointers.Count == 0) LetGoControl(_held);

@@ -68,6 +68,7 @@ public sealed partial class InputUserOwnership : RefCounted, IUserFeature
         return _a.Reading?.ExplicitOwnerOf(action) ?? default;
     }
 
+    [IgnoreMember]
     private InputPlayer Explicit(EnhancedInputAction action)
     {
         ArgumentNullException.ThrowIfNull(action);

@@ -35,13 +35,17 @@ public sealed partial class InputRebindSession : RefCounted, IScriptCalls
     }
 
     private readonly UserState _state;
+    [IgnoreMember]
     private InputPlayer _runtime;
     private InputProfile _profile;
     private Dictionary<string, Entry> _begin;
     private readonly List<Dictionary<string, Entry>> _undo = new();
     private Dictionary<string, Entry> _last;
+    [IgnoreMember]
     private Node _closeWith;
+    [IgnoreMember]
     private Callable _onCloseWithLeaving;
+    [IgnoreMember]
     private bool _ended, _restoring, _cancelWhenRestored;
 
     // One override as it was: the source (null for a cleared slot) and its saved form, to compare.
@@ -141,6 +145,7 @@ public sealed partial class InputRebindSession : RefCounted, IScriptCalls
 
     // ------------------------------------------------------------------
 
+    [IgnoreMember]
     private bool CheckOpen()
     {
         if (_ended) return false;
@@ -154,10 +159,13 @@ public sealed partial class InputRebindSession : RefCounted, IScriptCalls
     }
 
     // From the user's close, before its runtime goes: ends it as reading it afterwards would, keeping what was done.
+    [IgnoreMember]
     internal void EndForClose() => End(committed: true);
 
+    [IgnoreMember]
     private void OnProfileReplaced() => End(committed: true);
 
+    [IgnoreMember]
     private void ThrowIfRestoring()
     {
         if (_restoring)
@@ -166,11 +174,13 @@ public sealed partial class InputRebindSession : RefCounted, IScriptCalls
 
     // A capture still waiting would change the profile after the session ended: canceled first (it raises
     // RebindCaptureCanceled as usual, as Canceled).
+    [IgnoreMember]
     private void CancelPendingCapture()
     {
         if (IsInstanceValid(_runtime) && _runtime.IsCapturing) _runtime.CancelCapture(RebindCaptureStatus.Canceled);
     }
 
+    [IgnoreMember]
     private void OnProfileChanged()
     {
         if (_restoring || !CheckOpen()) return;
@@ -180,6 +190,7 @@ public sealed partial class InputRebindSession : RefCounted, IScriptCalls
         _last = now;
     }
 
+    [IgnoreMember]
     private void OnCloseWithLeaving()
     {
         _closeWith = null;
@@ -212,6 +223,7 @@ public sealed partial class InputRebindSession : RefCounted, IScriptCalls
         if (!_ended) _last = Take(profile);
     }
 
+    [IgnoreMember]
     private void End(bool committed)
     {
         if (_ended) return;
@@ -249,6 +261,7 @@ public sealed partial class InputRebindSession : RefCounted, IScriptCalls
         return all;
     }
 
+    [IgnoreMember]
     private static string Saved(InputSource source) => source == null ? string.Empty : InputSourceJson.ToJson(source)?.ToJsonString() ?? string.Empty;
 
     private static bool Same(Dictionary<string, Entry> a, Dictionary<string, Entry> b)
@@ -260,6 +273,7 @@ public sealed partial class InputRebindSession : RefCounted, IScriptCalls
     }
 
     /// <summary>Cancels an open session, then disposes the wrapper (Godot's), so <c>using</c> cancels it.</summary>
+    [IgnoreMember]
     protected override void Dispose(bool disposing)
     {
         try
@@ -270,6 +284,7 @@ public sealed partial class InputRebindSession : RefCounted, IScriptCalls
     }
 
     // C# throws from a profile Changed handler while rebinds are put back; GDScript is told instead.
+    [IgnoreMember]
     private bool NotRestoring(string method)
     {
         if (!_restoring) return true;

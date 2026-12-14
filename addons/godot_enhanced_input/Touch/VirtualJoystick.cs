@@ -36,6 +36,7 @@ public partial class VirtualJoystick : TouchControl
     }
 
     /// <inheritdoc/>
+    [IgnoreMember]
     protected override bool OnPointerDown(int pointer, Vector2 localPosition)
     {
         if (_pointer != int.MinValue) return false;
@@ -47,12 +48,14 @@ public partial class VirtualJoystick : TouchControl
     }
 
     /// <inheritdoc/>
+    [IgnoreMember]
     protected override void OnPointerMove(int pointer, Vector2 localPosition, Vector2 relative)
     {
         if (pointer == _pointer) Move(localPosition);
     }
 
     /// <inheritdoc/>
+    [IgnoreMember]
     protected override void OnPointerUp(int pointer)
     {
         if (pointer != _pointer) return;
@@ -61,6 +64,7 @@ public partial class VirtualJoystick : TouchControl
         LetGoControl(_held);
     }
 
+    [IgnoreMember]
     private void Move(Vector2 localPosition)
     {
         var offset = (localPosition - _center).LimitLength(Radius);
@@ -69,6 +73,7 @@ public partial class VirtualJoystick : TouchControl
 
     private string _held;
 
+    [IgnoreMember]
     private void Write(Vector2 value)
     {
         Value = value;

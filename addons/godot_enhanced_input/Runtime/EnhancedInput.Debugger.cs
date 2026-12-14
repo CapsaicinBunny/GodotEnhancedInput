@@ -15,7 +15,9 @@ public partial class EnhancedInput
     /// <summary>The debugger message prefix shared with the editor plugin.</summary>
     internal const string DebuggerCapture = "enhanced_input";
 
+    [IgnoreMember]
     private bool _debuggerRegistered, _streamingProfile;
+    [IgnoreMember]
     private int _streamCapacity = 600;
     private HashSet<string> _streamActions;
     private readonly List<ProfiledFrame> _streamQueue = new();
@@ -29,12 +31,15 @@ public partial class EnhancedInput
         public bool WasEnabled;
         public HashSet<string> Actions;
     }
+    [IgnoreMember]
     private double _sinceStream;
+    [IgnoreMember]
     private int _streamDropped;
 
     /// <summary>Most ticks sent in one message; older queued ticks are dropped when the editor falls behind.</summary>
     internal const int MaxFramesPerMessage = 120;
 
+    [IgnoreMember]
     private void RegisterDebuggerCapture()
     {
         if (_debuggerRegistered || Engine.IsEditorHint() || !EngineDebugger.IsActive()) return;
@@ -43,6 +48,7 @@ public partial class EnhancedInput
         _debuggerRegistered = true;
     }
 
+    [IgnoreMember]
     private void UnregisterDebuggerCapture()
     {
         StopStreamingProfile();
@@ -51,6 +57,7 @@ public partial class EnhancedInput
         _debuggerRegistered = false;
     }
 
+    [IgnoreMember]
     internal bool OnDebuggerMessage(string message, Godot.Collections.Array data)
     {
         switch (message)
@@ -72,6 +79,7 @@ public partial class EnhancedInput
         return false;
     }
 
+    [IgnoreMember]
     internal void StopStreamingProfile()
     {
         _streamingProfile = false;
@@ -95,6 +103,7 @@ public partial class EnhancedInput
 
     private readonly List<InputPlayer> _streamTargets = new(), _streamGone = new();
 
+    [IgnoreMember]
     internal void StreamProfilerFrames(double delta)
     {
         if (!_streamingProfile) return;

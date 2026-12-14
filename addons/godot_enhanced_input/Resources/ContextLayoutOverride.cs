@@ -22,6 +22,7 @@ public partial class ContextLayoutOverride : Resource
     [Export] public Array<ActionBinding> Added { get; set; } = new();
 
     /// <summary>Whether it is about a context.</summary>
+    [IgnoreMember]
     internal bool IsFor(EnhancedInputMappingContext context) => context != null && context.Matches(ContextId);
 
     /// <summary>The override of a binding (by <see cref="ActionBinding.Id"/>), or null.</summary>

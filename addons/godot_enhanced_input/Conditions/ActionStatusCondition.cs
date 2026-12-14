@@ -97,6 +97,7 @@ public partial class ActionStatusCondition : InputCondition
         => Enum.TryParse((name ?? string.Empty).Replace("_", string.Empty), ignoreCase: true, out status) && Enum.IsDefined(status);
 
     /// <summary>Whether a status can ever hold for a kind (the validator warns when it cannot).</summary>
+    [IgnoreMember]
     internal static bool AppliesTo(ActionStatus status, ActionValueKind kind) => status switch
     {
         ActionStatus.Present or ActionStatus.Valid or ActionStatus.Actuated => true,

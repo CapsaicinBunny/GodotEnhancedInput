@@ -277,6 +277,7 @@ public partial class InputUserNode : Node
         user.Close();
     }
 
+    [IgnoreMember]
     private InputRoute MakeRoute(EnhancedInput host)
     {
         var route = Route switch
@@ -337,6 +338,7 @@ public partial class InputUserNode : Node
     }
 
     /// <summary>The <see cref="InputUserNode"/> at <paramref name="path"/> from <paramref name="from"/>, or null.</summary>
+    [IgnoreMember]
     internal static InputUserNode NodeAt(Node from, NodePath path)
         => path == null || path.IsEmpty || from == null || !from.IsInsideTree() ? null : from.GetNodeOrNull<InputUserNode>(path);
 }

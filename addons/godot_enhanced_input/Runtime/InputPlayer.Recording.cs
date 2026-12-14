@@ -12,9 +12,13 @@ internal partial class InputPlayer
     private RecordedTick _recordingPending;
     private List<RecordedInput> PendingRecordingInputs => (_recordingPending ??= new()).Inputs;
     private InputRecording _replay;
+    [IgnoreMember]
     private int _replayIndex;
+    [IgnoreMember]
     private bool _replayFeeding;
+    [IgnoreMember]
     private bool _replayEndsThisTick;
+    [IgnoreMember]
     private double _replayClock;   // seconds of the replay played so far (stamps replayed samples)
 
     /// <summary>Whether input is being recorded.</summary>
@@ -30,6 +34,7 @@ internal partial class InputPlayer
     /// The kind of controller of a joypad (by index): from the recording being replayed when it names it, else the
     /// connected pad's. Mappings limited to some controllers read only theirs (see <see cref="ActionBinding.Controllers"/>).
     /// </summary>
+    [IgnoreMember]
     private ControllerFamily PadFamily(int joypad)
     {
         if (_replay != null && _replay.Pads.TryGetValue(joypad, out var recorded)) return recorded;
@@ -37,6 +42,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>The kind of an XR controller (by index): from the recording being replayed when it names it, else the connected one's.</summary>
+    [IgnoreMember]
     private ControllerFamily XRFamily(int index)
     {
         if (_replay != null && _replay.XRControllers.TryGetValue(index, out var recorded)) return recorded;
@@ -44,6 +50,7 @@ internal partial class InputPlayer
     }
 
     // Keeps each connected pad's and XR controller's kind in the recording, so a replay limits mappings the same way.
+    [IgnoreMember]
     private void NoteRecordedPads()
     {
         if (_recording == null || GetParent() is not EnhancedInput system) return;
@@ -110,6 +117,7 @@ internal partial class InputPlayer
         FinishReplay();
     }
 
+    [IgnoreMember]
     private void FinishReplay()
     {
         // Whatever the replay still held ends, as cut off by the replay (natural end or stopped early).
@@ -149,6 +157,7 @@ internal partial class InputPlayer
         if (!tracked) TrackCustomDevice(key, value);
     }
 
+    [IgnoreMember]
     private uint _poseSequence;
     private readonly System.Collections.Generic.Dictionary<(string Type, string Pose, int Device), PoseChannels> _poseKeys = new();
 
@@ -240,6 +249,7 @@ internal partial class InputPlayer
         else if (Raw.IsPresent(key)) Raw.Cancel(key, InputEndReason.TrackingLost);
     }
 
+    [IgnoreMember]
     private static Vector4 V4(Vector3 v) => new(v.X, v.Y, v.Z, 0f);
 
     private readonly System.Collections.Generic.Dictionary<(string Type, string Name, int Device), SourceKey> _payloadKeys = new();
@@ -334,6 +344,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>A polled sensor value (recorded while recording; replays play it back instead of polling).</summary>
+    [IgnoreMember]
     internal void ReceiveSensor(MotionSensor sensor, int device, Vector4 value)
     {
         if (LiveInputBlocked || !FiniteInput.IsFinite(value)) return;   // a broken reading: the last valid one stays
@@ -353,6 +364,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>True when live input must be ignored because a replay is running.</summary>
+    [IgnoreMember]
     private bool LiveInputBlocked => _replay != null && !_replayFeeding;
 
     private void Record(RecordedInput input)
@@ -362,6 +374,7 @@ internal partial class InputPlayer
         PendingRecordingInputs.Add(input);
     }
 
+    [IgnoreMember]
     private void RecordEvent(InputEvent @event, IntakeStage stage)
     {
         if (_recording == null || _replayFeeding) return;
@@ -383,6 +396,7 @@ internal partial class InputPlayer
     /// each input at the moment within it that it arrived — or feeds the next replayed one at its recorded
     /// moments. Returns the delta to use.
     /// </summary>
+    [IgnoreMember]
     private double BeginTickRecording(double delta, ulong now)
     {
         if (_replay != null)
@@ -429,6 +443,7 @@ internal partial class InputPlayer
         return delta;
     }
 
+    [IgnoreMember]
     private void EndTickRecording()
     {
         if (_replayEndsThisTick) FinishReplay();

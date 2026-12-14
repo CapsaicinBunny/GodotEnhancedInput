@@ -77,6 +77,7 @@ internal partial class InputPlayer
 
     // A value given from code that is not finite is refused (FiniteInput): an error at a live call; a replay of a
     // recording made in code that holds one skips it, with a warning. Nothing changes either way.
+    [IgnoreMember]
     private bool Refused(in ActionValue value, string method)
     {
         if (FiniteInput.IsFinite(value)) return false;
@@ -85,6 +86,7 @@ internal partial class InputPlayer
         return true;
     }
 
+    [IgnoreMember]
     private bool Refused(Vector4 value, string method) => Refused(new ActionValue(ActionValueKind.Axis4D, value), method);
 
     private void StartInjectingCore(EnhancedInputAction action, ActionValue value)
@@ -110,6 +112,7 @@ internal partial class InputPlayer
         else Record(new RecordedInput { Kind = RecordedInputKind.InjectStop, Name = action.Id });
     }
 
+    [IgnoreMember]
     private void StopInjectingCore(EnhancedInputAction action)
     {
         if (_injections.TryGetValue(action, out var injection)) injection.Continuous = false;
@@ -203,6 +206,7 @@ internal partial class InputPlayer
     // The action's injected input ends canceled with the reason. One-shot input injected before the cut is forgotten when
     // nothing holds the action; what is injected after it waits for the tick after the cut-off. During a tick, the cut is
     // for the next tick, like everything injected during it.
+    [IgnoreMember]
     private void CutInjection(EnhancedInputAction action, InputEndReason reason)
     {
         _injections.TryGetValue(action, out var injection);
@@ -228,6 +232,7 @@ internal partial class InputPlayer
     // A handle's cut-off waits while its action is still active or its input still down (a Pressed trigger is idle while held): that tick sees no injected input, so the activation
     // ends canceled, and what was injected after the cut starts a new one on the next tick. Other cut-offs (ClearInput,
     // focus loss) keep their behaviour: input injected after them is seen on the same tick.
+    [IgnoreMember]
     private bool HandleCutWaits(EnhancedInputAction action)
         => _handleCuts.Count != 0 && _handleCuts.Contains(action) && _injectionCuts.ContainsKey(action)
            && TryPeekState(action, out var state) && (state.Phase != TriggerPhase.Idle || state.IsInputDown);
@@ -279,6 +284,7 @@ internal partial class InputPlayer
         state.InvalidatePublishedFacts();
     }
 
+    [IgnoreMember]
     private static void WarnUnlessExplicit(EnhancedInputAction action)
     {
         if (action.EffectiveOwnership != BindingOwnership.Explicit)
@@ -337,6 +343,7 @@ internal partial class InputPlayer
     /// Counts changes to the states this player holds or their order (<see cref="GetAllStates"/>): a state made, retired
     /// or brought back. A loop's frame records its publication's actions again only when it moved.
     /// </summary>
+    [IgnoreMember]
     internal int StateSetVersion { get; private set; }
 
     /// <summary>Every action state this player holds.</summary>

@@ -216,10 +216,12 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
             ? device.Index : null;
 
     // Whether the device is a connected backend device of the user's host that the user owns.
+    [IgnoreMember]
     private bool IsBackendOf(InputPlayer runtime, InputDeviceInfo device)
         => device.Backend != null && device.IsDeviceConnected && IsOfHost(device) && runtime.OwnedCustomDevices.Contains(device.Id);
 
     // A device object of another host can carry the same index or id as one of this host's: it is never this host's.
+    [IgnoreMember]
     private bool IsOfHost(InputDeviceInfo device) => _a.State.Host is not { } host || host.IsOwnDevice(device);
 
     /// <summary>Where effects are sent (Godot's joypad vibration by default; tests and tools can capture them). C# only.</summary>
@@ -266,6 +268,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
         return _a.Answer(method, () => Bind(a, flags, effect, strength), null);
     }
 
+    [IgnoreMember]
     private bool Effect(HapticEffect effect, string method) => _a.Present(method, effect, "effect");
 
     /// <summary>GDScript: stops one playing effect (the same as the handle's <c>stop()</c>).</summary>
@@ -336,6 +339,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     // not reach every pad (the commands without _on do that). A closed or disposed handle is reported first.
     // The result says whether the request was accepted for the device: a connected device of the user's host that the
     // user may use. It does not confirm the hardware output (a pad without a light, or one another user drives).
+    [IgnoreMember]
     private bool DeviceArg(InputDeviceInfo device, string method)
     {
         if (!_a.Open(method)) return false;

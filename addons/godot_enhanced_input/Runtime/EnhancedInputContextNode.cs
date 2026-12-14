@@ -14,10 +14,15 @@ namespace GodotEnhancedInput;
 [Icon("res://addons/godot_enhanced_input/Icons/EnhancedInputMappingContext.svg")]
 public partial class EnhancedInputContextNode : Node
 {
+    [IgnoreMember]
     private EnhancedInputMappingContext _context;
+    [IgnoreMember]
     private bool _active = true;
+    [IgnoreMember]
     private ContextHandle _handle;
+    [IgnoreMember]
     private CanvasItem _watchedCanvas;
+    [IgnoreMember]
     private Node3D _watched3D;
 
     /// <summary>The mapping context to activate.</summary>
@@ -115,8 +120,10 @@ public partial class EnhancedInputContextNode : Node
     }
 
     // The InputUserNode makes a new user each time it enters the tree: the context follows it.
+    [IgnoreMember]
     private void OnUserCreated(InputUser user) => Refresh();
 
+    [IgnoreMember]
     private void Watch(Node parent)
     {
         if (_watchedCanvas != null && IsInstanceValid(_watchedCanvas)) _watchedCanvas.VisibilityChanged -= Refresh;
@@ -127,6 +134,7 @@ public partial class EnhancedInputContextNode : Node
         if (_watched3D != null) _watched3D.VisibilityChanged += Refresh;
     }
 
+    [IgnoreMember]
     private bool ParentVisible()
         => _watchedCanvas != null ? _watchedCanvas.IsVisibleInTree() : _watched3D == null || _watched3D.IsVisibleInTree();
 
@@ -148,6 +156,7 @@ public partial class EnhancedInputContextNode : Node
             IgnoreHeldSourcesUntilReleased ? new ContextOptions { IgnoreHeldSourcesUntilReleased = true } : null);
     }
 
+    [IgnoreMember]
     private void Release()
     {
         _handle?.Dispose();

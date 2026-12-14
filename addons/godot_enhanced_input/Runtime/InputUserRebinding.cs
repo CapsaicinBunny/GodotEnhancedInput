@@ -230,6 +230,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     // ------------------------------------------------------------------
 
     // A source from GDScript: null, the resource, or its text path; an ArgumentException for anything else.
+    [IgnoreMember]
     private static InputSource SourceOf(Variant source)
     {
         switch (source.VariantType)
@@ -397,8 +398,12 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     }
 
     // The capture state read piece by piece, for the tests (CurrentCapture is the public form).
+    [IgnoreMember]
     internal bool IsCapturing => _a.Reading?.IsCapturing ?? false;
+    [IgnoreMember]
     internal string CaptureId => _a.Reading?.CaptureId;
+    [IgnoreMember]
     internal int CapturePart => _a.Reading?.CapturePart ?? -1;
+    [IgnoreMember]
     internal bool LastCaptureTimedOut => _a.Reading?.LastCaptureTimedOut ?? false;
 }

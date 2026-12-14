@@ -19,6 +19,7 @@ public partial class EnhancedInput : Node
     /// </summary>
     public static EnhancedInput Instance { get; private set; }
 
+    [IgnoreMember]
     private bool _isMainHost = true;
 
     /// <summary>
@@ -56,6 +57,7 @@ public partial class EnhancedInput : Node
         }
     }
 
+    [IgnoreMember]
     private TickMode _tickMode = TickMode.Auto;
 
     /// <summary>
@@ -71,6 +73,7 @@ public partial class EnhancedInput : Node
 
     // The user's lookup rules (InputUser.Lookup) over the configuration's actions and the ones its contexts bind: an
     // exact id, then a former id, then a name; a name two actions share finds none (ambiguous).
+    [IgnoreMember]
     internal EnhancedInputAction FindAction(string idOrName, out bool ambiguous)
     {
         ambiguous = false;
@@ -100,10 +103,13 @@ public partial class EnhancedInput : Node
     /// <summary>How often the device registry is checked against Godot's list of connected pads (seconds).</summary>
     [Export] public double DeviceCheckSeconds { get; set; } = 2.0;
 
+    [IgnoreMember]
     private bool _tickedThisFrame;
     // TickMode.Auto's game clock: the sum of the frames' process deltas (scaled by Engine.TimeScale, fixed under
     // --fixed-fps and Movie Maker), and where it stood at the last tick. NaN: no tick yet.
+    [IgnoreMember]
     private double _autoClock;
+    [IgnoreMember]
     private double _autoClockAtTick = double.NaN;
 
     /// <summary>How event intake shares input with the GUI.</summary>
@@ -112,6 +118,7 @@ public partial class EnhancedInput : Node
     // A pressed pointer (mouse = -1, touch = its index), for the split-screen capture of pointer regions.
     private const int NoPointer = int.MinValue;
 
+    [IgnoreMember]
     private static int PointerId(InputEvent @event) => @event switch
     {
         InputEventMouse => -1,
@@ -120,10 +127,12 @@ public partial class EnhancedInput : Node
         _ => NoPointer,
     };
 
+    [IgnoreMember]
     private static bool IsPointerPress(InputEvent @event)
         => @event is InputEventMouseButton { Pressed: true } or InputEventScreenTouch { Pressed: true };
 
     // The interaction ends when the last mouse button is let go, or the finger lifts (or is canceled).
+    [IgnoreMember]
     private static bool IsPointerRelease(InputEvent @event) => @event switch
     {
         InputEventMouseButton { Pressed: false } button => button.ButtonMask == 0,
@@ -131,6 +140,7 @@ public partial class EnhancedInput : Node
         _ => false,
     };
 
+    [IgnoreMember]
     private bool _joySignalConnected;
 
     /// <summary>Creates a host (normally the autoload).</summary>
@@ -233,6 +243,7 @@ public partial class EnhancedInput : Node
 
     // The host leaving the tree or being deleted: nothing its users started keeps running on their devices or in the
     // InputMap.
+    [IgnoreMember]
     private void ReleaseUserOutputs(bool final = false)
     {
         foreach (var runtime in UserRuntimes())
@@ -258,6 +269,7 @@ public partial class EnhancedInput : Node
     /// through a relay only the window's own events (and its game action events) reach users: the rest already came
     /// through the host.
     /// </summary>
+    [IgnoreMember]
     internal bool FeedEvent(InputEvent @event, IntakeStage stage, Window window, bool viaRelay)
     {
         if (@event == null) return false;
@@ -311,6 +323,7 @@ public partial class EnhancedInput : Node
     // Ticks once per frame, by the game time since the last tick (not the wall clock: a stepped or fixed-fps run, a
     // movie render or a hitch must not run holds and taps on real time). A frame's own process delta is known only in
     // _Process, so a tick in the first physics step uses the time up to the previous frame; the sum stays exact.
+    [IgnoreMember]
     private void AutoTick(double fallbackDelta)
     {
         if (_tickedThisFrame) return;

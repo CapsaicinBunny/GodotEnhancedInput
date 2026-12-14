@@ -650,9 +650,7 @@ public sealed class GeneratorTests
     public void TheRepository_IsCurrent()
     {
         var r = Generator.Run(Root, new AnalyzerOptions(), new IScriptTarget[] { new GDScriptTarget() });
-        // TEMPORARY (Step 4 migration): SB052, nonpublic members Godot registers, is fixed by the reachability batch,
-        // which removes this filter.
-        Assert.Equal("", string.Join(" ", r.Diagnostics.Where(d => d.Severity == Severity.Error && d.Code != "SB052").Select(d => d.Code).Distinct().Order()));
+        Assert.Equal("", string.Join(" ", r.Diagnostics.Where(d => d.Severity == Severity.Error).Select(d => d.Code).Distinct().Order()));
         Assert.Empty(Generator.Compare(Root, r));
     }
 }

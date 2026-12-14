@@ -197,8 +197,10 @@ public partial class TriggerGroup : InputTrigger
         finally { Leave(); }
     }
 
+    [IgnoreMember]
     private bool Enter() => ReentryGuard<TriggerGroup>.Enter(this);
 
+    [IgnoreMember]
     private static void Leave() => ReentryGuard<TriggerGroup>.Leave();
 
     /// <summary>The triggers in a group and their memories as of the group's latest evaluation (false before the first).</summary>

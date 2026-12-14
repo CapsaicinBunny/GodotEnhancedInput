@@ -43,6 +43,7 @@ public partial class TouchZone : TouchControl
     private string _moved;
 
     /// <inheritdoc/>
+    [IgnoreMember]
     protected override bool OnPointerDown(int pointer, Vector2 localPosition)
     {
         if (_pointer != int.MinValue) return false;
@@ -54,12 +55,14 @@ public partial class TouchZone : TouchControl
     }
 
     /// <inheritdoc/>
+    [IgnoreMember]
     protected override void OnPointerMove(int pointer, Vector2 localPosition, Vector2 relative)
     {
         if (pointer == _pointer) Writer?.AddToVirtualControl(_moved, relative * Sensitivity);
     }
 
     /// <inheritdoc/>
+    [IgnoreMember]
     protected override void OnPointerUp(int pointer)
     {
         if (pointer != _pointer) return;

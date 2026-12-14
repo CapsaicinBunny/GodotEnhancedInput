@@ -118,6 +118,7 @@ public partial class TouchLayoutRoot : Control
         return false;
     }
 
+    [IgnoreMember]
     private bool BeginDrag(int pointer, Vector2 position)
     {
         if (_dragging != null) return false;
@@ -133,6 +134,7 @@ public partial class TouchLayoutRoot : Control
         return false;
     }
 
+    [IgnoreMember]
     private bool MoveDrag(Vector2 relative)
     {
         if (_dragging == null) return false;
@@ -140,6 +142,7 @@ public partial class TouchLayoutRoot : Control
         return true;
     }
 
+    [IgnoreMember]
     private bool EndDrag()
     {
         if (_dragging == null) return false;

@@ -114,6 +114,7 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
         return runtime != null ? runtime.ResolveEffectiveBinding(binding, context) : InputBindingLayout.ResolveLive(null, context, binding);
     }
 
+    [IgnoreMember]
     private InputPlayer Effective(ActionBinding binding, EnhancedInputMappingContext context)
     {
         ArgumentNullException.ThrowIfNull(binding);

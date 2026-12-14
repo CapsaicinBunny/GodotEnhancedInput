@@ -69,12 +69,15 @@ public partial class PressNode : InputStepNode
     [Export] public EnhancedInputAction Action { get; set; }
 
     /// <inheritdoc/>
+    [IgnoreMember]
     private protected override StepSource GetSource() => Source;
 
     /// <inheritdoc/>
+    [IgnoreMember]
     private protected override InputSource GetInput() => Input;
 
     /// <inheritdoc/>
+    [IgnoreMember]
     private protected override EnhancedInputAction GetAction() => Action;
 
     /// <summary>Which moment of the input counts (<see cref="StepSource.Input"/>).</summary>
@@ -126,6 +129,7 @@ public partial class PressNode : InputStepNode
         && ActionMoment is ActionStepMoment.Started or ActionStepMoment.Triggered or ActionStepMoment.Completed or ActionStepMoment.Canceled or ActionStepMoment.AnyOf;
 
     /// <summary>Whether one of the events this step waits for happened in the step being evaluated (whether it is waited for or not).</summary>
+    [IgnoreMember]
     internal bool EventThisStep(InputPlayer player)
         => IsEventStep && (player.GetEventsThisTick(Action) & WaitsForEvents) != 0;
 
@@ -230,6 +234,7 @@ public partial class PressNode : InputStepNode
     }
 
     // "started or completed", in the events' order.
+    [IgnoreMember]
     private static string EventWords(ActionEvents events)
     {
         var words = new System.Collections.Generic.List<string>(5);

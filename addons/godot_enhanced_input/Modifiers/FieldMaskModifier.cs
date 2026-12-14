@@ -33,6 +33,7 @@ public partial class FieldMaskModifier : InputModifier
         return flags == value.Flags ? value : value.WithFlags(flags);
     }
 
+    [IgnoreMember]
     private static ActionValueFlags TrackedFlagOf(ValueField field) => field switch
     {
         ValueField.Position or ValueField.Origin => ActionValueFlags.PositionTracked,

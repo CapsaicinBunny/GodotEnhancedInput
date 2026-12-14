@@ -20,21 +20,27 @@ namespace GodotEnhancedInput;
 [GlobalClass]
 public sealed partial class HapticHandle : RefCounted
 {
+    [IgnoreMember]
     private readonly InputPlayer _runtime;
     private HashSet<int> _excludedPads;
     private HashSet<string> _excludedIds;
     private HashSet<InputDeviceInfo> _excludedDevices;
 
+    [IgnoreMember]
     internal void Exclude(int pad) => (_excludedPads ??= new HashSet<int>()).Add(pad);
+    [IgnoreMember]
     internal void Exclude(string id) => (_excludedIds ??= new HashSet<string>()).Add(id);
 
     // A pad by its identity, whatever index it comes back under (a disconnect: it never resumes there).
+    [IgnoreMember]
     internal void Exclude(InputDeviceInfo pad) => (_excludedDevices ??= new HashSet<InputDeviceInfo>()).Add(pad);
 
+    [IgnoreMember]
     internal bool Excludes(int pad, EnhancedInput system)
         => (_excludedPads != null && _excludedPads.Contains(pad))
            || (_excludedDevices != null && system?.GetJoypadDevice(pad) is { } info && _excludedDevices.Contains(info));
 
+    [IgnoreMember]
     internal bool Excludes(string id) => _excludedIds != null && _excludedIds.Contains(id);
 
     /// <summary>For Godot only: a handle made this way plays nothing.</summary>
@@ -53,17 +59,24 @@ public sealed partial class HapticHandle : RefCounted
     }
 
     /// <summary>The handle, checked: a disposed one is no way to the playback (every member throws).</summary>
+    [IgnoreMember]
     private HapticHandle Live => IsInstanceValid(this)
         ? this
         : throw new ObjectDisposedException(nameof(HapticHandle), "This haptic handle was disposed (which stopped its effect).");
 
     // What the runtime reads while mixing, unchecked (a disposed handle has left its list already).
+    [IgnoreMember]
     internal readonly HapticEffect Played;
+    [IgnoreMember]
     internal readonly bool Loops;
+    [IgnoreMember]
     internal float Scale;
+    [IgnoreMember]
     internal double Elapsed;
+    [IgnoreMember]
     internal bool Playing = true;
 
+    [IgnoreMember]
     private readonly InputDeviceInfo _device;
 
     /// <summary>The effect playing.</summary>
@@ -73,9 +86,11 @@ public sealed partial class HapticHandle : RefCounted
     public InputDeviceInfo Device => Live._device;
 
     /// <summary>The joypad index it plays on, or −1 (internal: the public identity is <see cref="Device"/>).</summary>
+    [IgnoreMember]
     internal int Pad { get; }
 
     /// <summary>The backend device id it plays on (internal: the public identity is <see cref="Device"/>).</summary>
+    [IgnoreMember]
     internal string DeviceId { get; }
 
     /// <summary>Multiplier for the effect's strengths (0…1, clamped; NaN is 0); can be changed while playing (engine revs).</summary>
@@ -86,6 +101,7 @@ public sealed partial class HapticHandle : RefCounted
     }
 
     // 0…1; NaN (which Clamp passes through, and which would reach the motors) is silence.
+    [IgnoreMember]
     internal static float ClampStrength(float strength) => float.IsNaN(strength) ? 0f : Mathf.Clamp(strength, 0f, 1f);
 
     /// <summary>Whether it repeats until stopped.</summary>
@@ -101,12 +117,14 @@ public sealed partial class HapticHandle : RefCounted
     /// </summary>
     public bool IsPlaying => Live.Playing;
 
+    [IgnoreMember]
     internal float Intensity;
 
     /// <summary>Stops this effect (only this instance). Does nothing once it stopped.</summary>
     public void Stop() => Live.End();
 
     // Stops the playback (once). Never throws: a scope ends its kept handles with it, disposed or not.
+    [IgnoreMember]
     internal void End()
     {
         if (Playing && IsInstanceValid(_runtime)) _runtime.StopHaptic(this);
@@ -114,6 +132,7 @@ public sealed partial class HapticHandle : RefCounted
     }
 
     /// <summary>Stops the playback, then disposes the wrapper (Godot's) whatever happens, so <c>using</c> stops it.</summary>
+    [IgnoreMember]
     protected override void Dispose(bool disposing)
     {
         try

@@ -62,6 +62,7 @@ internal partial class InputPlayer
     /// Whether an input was cut off in this step (its device lost, focus lost, input cleared…) rather than let go: a
     /// sequence's release step does not count it. Only asked when the input just went up and something was canceled.
     /// </summary>
+    [IgnoreMember]
     internal bool WasCut(InputSource source)
     {
         if (source == null || !Raw.AnyCanceled) return false;
@@ -71,6 +72,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Queues a macro's event step reached during a step; it runs once the step's events have been dispatched.</summary>
+    [IgnoreMember]
     internal void QueueSequenceMarker(EnhancedInputAction action, EventNode node)
     {
         if (node == null) return;
@@ -84,6 +86,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Queues the action's events for a moment (its own, or one of its macros').</summary>
+    [IgnoreMember]
     internal void QueueActionMoment(EnhancedInputAction action, ActionEventMoment moment, SequenceBreak reason = SequenceBreak.None, int step = -1)
     {
         var events = action == null ? null : ActionEventsOf(action);   // as the layout has them
@@ -129,6 +132,7 @@ internal partial class InputPlayer
         _ => null,
     };
 
+    [IgnoreMember]
     private void FlushSequenceMarkers()
     {
         if (_sequenceMarkers.Count == 0) return;

@@ -60,6 +60,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Ends every subscription (a user closing): none is called again, and script callables are let go at once.</summary>
+    [Godot.IgnoreMember]
     internal void ReleaseAllSubscriptions()
     {
         foreach (var list in _subscriptions.Values)
@@ -72,6 +73,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>A subscription whose callback is a GDScript callable (see <see cref="ActionSubscription.ForScript"/>).</summary>
+    [Godot.IgnoreMember]
     internal ActionSubscription BindScript(EnhancedInputAction action, ActionEvents events, Godot.Variant callable, bool withArgs)
     {
         var subscription = ActionSubscription.ForScript(this, action, events, callable, withArgs);

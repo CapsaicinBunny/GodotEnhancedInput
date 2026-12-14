@@ -17,6 +17,7 @@ public partial class InputJoinAdapter : Node
 {
     // By host and id, never by handle: a disposed handle does not free a place while its user is open.
     private readonly List<UserRef> _users = new();
+    [IgnoreMember]
     private EnhancedInput _connected;
 
     /// <summary>Whether a press joins (<see cref="JoinMode.OnButtonPress"/>, default) or the adapter only listens (<see cref="JoinMode.Manual"/>).</summary>
@@ -68,8 +69,10 @@ public partial class InputJoinAdapter : Node
         _connected = null;
     }
 
+    [IgnoreMember]
     private void Prune() => _users.RemoveAll(u => u.Get() == null);
 
+    [IgnoreMember]
     private void OnUnclaimedDeviceUsed(InputDeviceInfo device, InputEvent @event)
     {
         if (JoinMode != JoinMode.OnButtonPress || device == null || !device.IsJoypad) return;

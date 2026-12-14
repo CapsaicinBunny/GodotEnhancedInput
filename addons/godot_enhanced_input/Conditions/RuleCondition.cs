@@ -92,6 +92,7 @@ public partial class RuleCondition : InputCondition
     [ApiTier(ApiTier.Tooling)]
     public bool HasDynamicActionNames => DynamicCall.IsMatch(_rule);
 
+    [IgnoreMember]
     private void Parse()
     {
         if (_expression != null || _error != null) return;

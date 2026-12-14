@@ -201,6 +201,7 @@ public partial class SmoothingModifier : InputModifier
         return memory.Previous;
     }
 
+    [IgnoreMember]
     private static float Alpha(float cutoff, float dt) => 1f / (1f + 1f / (Mathf.Tau * cutoff * dt));
 
     /// <inheritdoc/>
@@ -241,6 +242,7 @@ public partial class SmoothingModifier : InputModifier
 
     // RateLimit: towards the target at MaxRate, or at ReturnRate while heading back to the centre (crossing it: back to the
     // centre first, then out on the other side with the time left).
+    [IgnoreMember]
     private Vector3 Slew(Vector3 current, Vector3 target, float dt)
     {
         float rise = Mathf.Max(0f, MaxRate);

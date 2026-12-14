@@ -320,6 +320,7 @@ internal partial class InputPlayer
 
     // Whether an actuated candidate beats the best so far: options by press order; Latest by when it became actuated;
     // Strongest by strength; otherwise the first in priority order. Ties keep the earlier one.
+    [IgnoreMember]
     private static bool Prefer(bool haveBest, bool isEnum, BindingOwnership policy, ulong order, ulong bestOrder, float strength, float bestStrength)
         => !haveBest
            || (isEnum && order > bestOrder)
@@ -329,6 +330,7 @@ internal partial class InputPlayer
     private readonly HashSet<EnhancedInputAction> _warnedInjectedKinds = new();
 
     /// <summary>Warns once per action that an injection of another kind lost its flags, lanes and payload.</summary>
+    [IgnoreMember]
     private void WarnInjectedKind(EnhancedInputAction action, ActionValueKind injected)
     {
         if (!_warnedInjectedKinds.Add(action)) return;
@@ -507,6 +509,7 @@ internal partial class InputPlayer
         return value.WithField(field, v);
     }
 
+    [IgnoreMember]
     private static ValueNature NatureOf(ValueField field, ValueNature fallback) => field switch
     {
         ValueField.Delta => ValueNature.Delta,
@@ -515,5 +518,6 @@ internal partial class InputPlayer
         _ => ValueNature.State,
     };
 
+    [IgnoreMember]
     private static Vector4 Vec(Vector3 v) => new(v.X, v.Y, v.Z, 0f);
 }

@@ -69,6 +69,7 @@ public partial class EnhancedInput
     public InputDeviceInfo GetCustomDevice(string deviceType, int index) => GetCustomDevice(deviceType.AsSpan(), index);
 
     // By a span of the type, so a channel's "type/control" name finds its device without a substring.
+    [IgnoreMember]
     internal InputDeviceInfo GetCustomDevice(ReadOnlySpan<char> deviceType, int index)
     {
         InputDeviceInfo found = null;
@@ -80,6 +81,7 @@ public partial class EnhancedInput
     private int RuntimeIndexOf(InputBackend backend, string deviceType, int local)
         => backend != null && _runtimeIndex.TryGetValue((backend, deviceType, local), out var runtime) ? runtime : local;
 
+    [IgnoreMember]
     private bool CustomIndexTaken(string deviceType, int index, InputDeviceInfo except)
     {
         foreach (var d in _devices)
@@ -141,6 +143,7 @@ public partial class EnhancedInput
         return device;
     }
 
+    [IgnoreMember]
     private static DeviceRole GuessCustomRole(string deviceType, string name)
     {
         var n = (name ?? string.Empty).ToLowerInvariant();
@@ -152,6 +155,7 @@ public partial class EnhancedInput
         return DeviceRole.XRController;
     }
 
+    [IgnoreMember]
     internal void UnregisterCustomDevice(InputBackend backend, string deviceType, int index)
     {
         int runtime = RuntimeIndexOf(backend, deviceType, index);
@@ -160,6 +164,7 @@ public partial class EnhancedInput
         DisconnectCustomDevice(device);
     }
 
+    [IgnoreMember]
     private void DisconnectCustomDevice(InputDeviceInfo device)
     {
         // Persistent output must be stopped while the backend can still address the device (a user's cut may wait for
@@ -178,6 +183,7 @@ public partial class EnhancedInput
     }
 
     /// <summary>Marks a backend device disconnected by its type and runtime index.</summary>
+    [IgnoreMember]
     internal void UnregisterCustomDevice(string deviceType, int index) => UnregisterCustomDevice(null, deviceType, index);
 
     /// <summary>
@@ -194,6 +200,7 @@ public partial class EnhancedInput
     public void SetDeviceControl(string deviceType, int index, string control, Vector4 value)
         => RouteDeviceControl(deviceType, index, control, value, tracked: false, clear: false);
 
+    [IgnoreMember]
     internal void SetDeviceControl(InputBackend backend, string deviceType, int index, string control, Vector4 value, bool tracked, ulong arrivedUsec = 0)
     {
         int runtime = RuntimeIndexOf(backend, deviceType, index);
@@ -207,6 +214,7 @@ public partial class EnhancedInput
         if (IsCurrentDeviceOf(backend, device)) ApplyFeatures(device, features);
     }
 
+    [IgnoreMember]
     private static void ApplyFeatures(InputDeviceInfo device, ControllerFeatures features)
     {
         device.HardwareFeatures = features;
@@ -301,6 +309,7 @@ public partial class EnhancedInput
     private bool IsCurrentDeviceOf(InputBackend backend, InputDeviceInfo device)
         => device != null && device.IsDeviceConnected && (backend == null || device.Backend == backend && _backends.Contains(backend));
 
+    [IgnoreMember]
     private void RouteDeviceControl(string deviceType, int runtime, string control, Vector4 value, bool tracked, bool clear, ulong arrivedUsec = 0)
     {
         var device = GetCustomDevice(deviceType, runtime);
@@ -321,6 +330,7 @@ public partial class EnhancedInput
 
     private readonly List<InputBackend> _pollingBackends = new();
 
+    [IgnoreMember]
     private void PollBackends(double delta)
     {
         if (_backends.Count == 0 || _pollingBackends.Count > 0) return;

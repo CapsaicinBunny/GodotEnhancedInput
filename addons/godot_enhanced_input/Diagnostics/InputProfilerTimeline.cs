@@ -86,8 +86,10 @@ public partial class InputProfilerTimeline : Control
         return found;
     }
 
+    [IgnoreMember]
     private float XOf(double time, float width) => LabelWidth + (float)((time - _start) / (_end - _start)) * (width - LabelWidth - 8f);
 
+    [IgnoreMember]
     private double TimeAt(float x, float width) => _start + (x - LabelWidth) / Math.Max(1f, width - LabelWidth - 8f) * (_end - _start);
 
     /// <inheritdoc/>
@@ -103,6 +105,7 @@ public partial class InputProfilerTimeline : Control
         AcceptEvent();
     }
 
+    [IgnoreMember]
     private static float Signed(Vector4 v)
     {
         float m = v.Length();

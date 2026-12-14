@@ -102,6 +102,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
     /// yields to one that aims), <see cref="BindingOwnership.WhilePresent"/> for the others, so a contact, a stroke or a
     /// tracked pose never changes hands half-way.
     /// </summary>
+    [IgnoreMember]
     internal static BindingOwnership DefaultOwnershipFor(ActionValueKind kind)
         => kind == ActionValueKind.Ray3D ? BindingOwnership.WhileActuated : BindingOwnership.WhilePresent;
 
@@ -215,6 +216,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
     public const int IntegerLimit = 16_777_216;
 
     /// <summary>The index of an option id, or −1.</summary>
+    [IgnoreMember]
     internal int IndexOfOption(string id)
     {
         if (string.IsNullOrEmpty(id) || Options == null) return -1;
@@ -234,9 +236,11 @@ public partial class EnhancedInputAction : EnhancedInputResource
     }
 
     /// <summary>The option at an index, or null.</summary>
+    [IgnoreMember]
     internal InputEnumOption GetOption(int index) => Options != null && index >= 0 && index < Options.Count ? Options[index] : null;
 
     /// <summary>Rounds and limits a value the way this integer action does.</summary>
+    [IgnoreMember]
     internal float ToInteger(float value)
     {
         if (float.IsNaN(value)) return 0f;

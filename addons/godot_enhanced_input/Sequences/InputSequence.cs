@@ -332,6 +332,7 @@ public partial class InputSequence : Resource
     public void Invalidate() => _indexed = false;
 
     // Checked each step without allocating: nodes or links added, removed or replaced (in place: Invalidate).
+    [IgnoreMember]
     private void EnsureIndexed()
     {
         if (_indexed && _nodes.Count == _nodeCount && _links.Count == _linkCount && _valueLinks.Count == _valueLinkCount) return;

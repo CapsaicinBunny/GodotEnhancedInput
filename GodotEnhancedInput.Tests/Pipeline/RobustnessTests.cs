@@ -284,6 +284,33 @@ public class RobustnessTests(EngineFixture fixture)
         finally { system.Free(); }
     }
 
+    // With a second window, a focus loss is decided a frame later (focus may only be moving between the game's
+    // windows): the check is a deferred call, which must run on the next frame. Out of the tree the host has no window
+    // with focus, so the check cuts held input off.
+    [Fact]
+    public void DeferredFocusCheck_RunsOnTheNextFrame_AndCutsInputOff()
+    {
+        var run = Make.Action("run");
+        var system = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var player = Hosted.Runtime(system);
+            player.AddContext(Make.Context("C", Make.Bind(run, Key.Shift)));
+            player.FeedEvent(Rig.KeyEvent(Key.Shift, true));
+            system.Tick(Rig.Dt);
+            player.IsTriggered(run).Should().BeTrue();
+
+            system.QueueFocusCheck();
+            system.Tick(Rig.Dt);
+            player.IsTriggered(run).Should().BeTrue("the check waits for the frame's deferred calls");
+            fixture.Frame(Rig.Dt);
+            system.Tick(Rig.Dt);
+            player.IsTriggered(run).Should().BeFalse();
+            player.GetState(run).EndReason.Should().Be(InputEndReason.FocusLost);
+        }
+        finally { system.Free(); }
+    }
+
     [Fact]
     public void FocusLoss_ReleasesOnScreenControls()
     {

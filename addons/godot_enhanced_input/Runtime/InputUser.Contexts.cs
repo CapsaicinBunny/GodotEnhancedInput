@@ -53,6 +53,7 @@ public sealed partial class InputUser
         if (!before.SetEquals(runtime.GetContexts())) state.RaiseContextsChanged();
     }
 
+    [IgnoreMember]
     private static bool Contains(EnhancedInputConfig config, EnhancedInputMappingContext context)
         => config != null && (config.Contexts.Contains(context) || config.StartupContexts.Contains(context));
 

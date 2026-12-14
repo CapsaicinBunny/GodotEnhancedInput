@@ -130,9 +130,11 @@ public abstract partial class SequenceNode : Resource
     internal virtual bool ReadsUnsupportedValue => false;
 
     /// <summary>Whether an action's values are structured (steps can wait for its input and events, not read its value).</summary>
+    [IgnoreMember]
     private protected static bool IsStructured(EnhancedInputAction action) => action != null && ValueFields.IsStructured(action.ValueKind);
 
     /// <summary>Whether an input gives a structured sample (a pose or ray composite) rather than numbers.</summary>
+    [IgnoreMember]
     private protected static bool IsStructured(InputSource source) => source != null && source.IsSampleComposite;
 
     /// <summary>
@@ -199,25 +201,31 @@ public abstract partial class SequenceNode : Resource
     /// The kind of value an input gives, as the input says (<see cref="InputSource.Axes"/>: a button one axis, a stick
     /// two…); for an input that does not say (a virtual or device control), the widest kind, as the editor shows it.
     /// </summary>
+    [IgnoreMember]
     private protected static ActionValueKind KindOf(InputSource source) => ValueKinds.AxisKind(source?.Axes ?? 4);
 
     /// <summary>
     /// The kind of value an input gives at this sample: what the input says, else what the sample holds (its last
     /// non-zero axis), so a virtual control set to a number is never handed to modifiers as four axes.
     /// </summary>
+    [IgnoreMember]
     private protected static ActionValueKind KindOf(InputSource source, Vector4 sample) => ValueKinds.AxisKind(source?.Axes ?? AxesOf(sample));
 
+    [IgnoreMember]
     private static int AxesOf(Vector4 sample) => sample.W != 0f ? 4 : sample.Z != 0f ? 3 : sample.Y != 0f ? 2 : 1;
 
     /// <summary>A step whose input does not say its shape: the kind of its value comes from each sample (see <see cref="KindOf(InputSource, Vector4)"/>).</summary>
     internal virtual bool StepKindFromSamples => false;
 
     /// <summary>How strongly a raw value is pushed: a button's press, a stick's length.</summary>
+    [IgnoreMember]
     private protected static float PushOf(Vector4 value) => Mathf.Max(new Vector2(value.X, value.Y).Length(), Mathf.Max(Mathf.Abs(value.Z), Mathf.Abs(value.W)));
 
     /// <summary>The name of an input for summaries.</summary>
+    [IgnoreMember]
     protected static string NameOf(InputSource source) => source == null || source.Kind == SourceKind.None ? "(no input)" : InputSourcePath.Format(source);
 
     /// <summary>The name of an action for summaries.</summary>
+    [IgnoreMember]
     protected static string NameOf(EnhancedInputAction action) => action == null ? "(no action)" : action.GetDisplayName();
 }

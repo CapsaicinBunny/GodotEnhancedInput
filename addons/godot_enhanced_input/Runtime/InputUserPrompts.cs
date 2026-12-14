@@ -157,6 +157,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     }
 
     /// <summary>Whether the user owns or reads a connected joypad other than <paramref name="except"/>.</summary>
+    [IgnoreMember]
     [UserRead]
     internal bool HasOtherJoypad(int except) => _a.Reading?.HasOtherJoypad(except) ?? false;
 

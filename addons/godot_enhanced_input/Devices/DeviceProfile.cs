@@ -49,6 +49,7 @@ public partial class DeviceProfile : Resource
     /// Whether the profile describes this device: a unit profile matches its serial numbers only; any other
     /// matches the name or GUID.
     /// </summary>
+    [IgnoreMember]
     internal bool Matches(string name, string guid, string serial)
     {
         if (!IsForUnits) return Matches(name, guid);
@@ -59,6 +60,7 @@ public partial class DeviceProfile : Resource
     }
 
     /// <summary>A joypad's serial number, or an empty string when it reports none (many drivers do not).</summary>
+    [IgnoreMember]
     internal static string SerialOf(int joypad)
     {
         return JoypadFacts.IsConnected(joypad) ? JoypadFacts.Read(joypad).Serial : string.Empty;
@@ -81,6 +83,7 @@ public partial class DeviceProfile : Resource
     }
 
     /// <summary>Whether the profile describes a joypad with this name and GUID.</summary>
+    [IgnoreMember]
     internal bool Matches(string name, string guid)
     {
         // A list set to null in code is an empty one, as the Inspector would save it.
@@ -94,6 +97,7 @@ public partial class DeviceProfile : Resource
     }
 
     /// <summary>Applies this profile's calibration and inversion to one axis reading.</summary>
+    [IgnoreMember]
     internal float AdjustAxis(int axis, float value)
     {
         if (AxisCalibration != null && AxisCalibration.TryGetValue(axis, out var c)) value = CalibrationModifier.Map(value, c.X, c.Y, c.Z);

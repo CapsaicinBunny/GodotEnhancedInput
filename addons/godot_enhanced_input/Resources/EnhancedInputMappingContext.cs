@@ -109,6 +109,7 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     }
 
     // Adds a binding that tells this context when its shortcuts change it.
+    [IgnoreMember]
     private void Adopt(ActionBinding binding)
     {
         binding.BelongsTo(this);

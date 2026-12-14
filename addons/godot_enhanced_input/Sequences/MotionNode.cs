@@ -50,12 +50,15 @@ public partial class MotionNode : InputStepNode
     [Export] public EnhancedInputAction Action { get; set; }
 
     /// <inheritdoc/>
+    [IgnoreMember]
     private protected override StepSource GetSource() => Source;
 
     /// <inheritdoc/>
+    [IgnoreMember]
     private protected override InputSource GetInput() => Input;
 
     /// <inheritdoc/>
+    [IgnoreMember]
     private protected override EnhancedInputAction GetAction() => Action;
 
     /// <summary>The motion.</summary>
@@ -149,6 +152,7 @@ public partial class MotionNode : InputStepNode
         return new Vector2(v.X, v.Y);
     }
 
+    [IgnoreMember]
     private bool InSector(Vector2 value) => DirectionSector.Contains(Direction, SectorDegrees, value);
 
     private float Needed => Kind switch
@@ -238,6 +242,7 @@ public partial class MotionNode : InputStepNode
     }
 
     /// <summary>"up", "down-right"… for a direction on screen.</summary>
+    [IgnoreMember]
     internal static string DirectionName(Vector2 direction)
     {
         if (direction == Vector2.Zero) return "(none)";
