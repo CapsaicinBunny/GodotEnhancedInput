@@ -8,8 +8,8 @@ internal sealed record AnalyzerOptions
 {
     /// <summary>
     /// Every member must be classified on purpose: a hand-written method for a member the naming rules cover is an error
-    /// (delete it and let the generator write it, or mark the member [ScriptManual]). Off while the hand-written
-    /// bindings are migrated: they are reported instead.
+    /// (delete it and let the generator write it, or mark the member [ScriptManual]). CI runs with it (--strict);
+    /// without it they are only reported.
     /// </summary>
     public bool Strict { get; init; }
 }

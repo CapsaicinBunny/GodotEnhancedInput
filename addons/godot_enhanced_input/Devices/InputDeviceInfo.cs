@@ -211,7 +211,11 @@ public sealed partial class InputDeviceInfo : RefCounted
     [IgnoreMember]
     public JoypadStyle Style => ControllerDetection.StyleOf(Family);
 
-    /// <summary>When the device was last connected (engine ticks in milliseconds).</summary>
+    /// <summary>
+    /// When the pad was last connected: <see cref="Time.GetTicksMsec"/> then, the milliseconds since the engine started
+    /// (0 for a device that is not a pad). GDScript's <c>get_connected_at_ms()</c> gives it as an int, which holds every
+    /// value the engine can reach (an int overflows only after about 292 million years).
+    /// </summary>
     [IgnoreMember]
     public ulong ConnectedAtMs { get; internal set; }
 

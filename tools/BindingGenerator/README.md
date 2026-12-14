@@ -9,7 +9,8 @@ the Godot editor ignores the folder (`tools/.gdignore`), and a game never runs i
 
 ```sh
 dotnet run --project tools/BindingGenerator -- --check    # what CI runs (lint.yml): fails on any rule broken or file out of date
-dotnet run --project tools/BindingGenerator -- --write    # rewrite the generated files
+dotnet run --project tools/BindingGenerator -- --write    # rewrite the generated files (and only those)
+dotnet run --project tools/BindingGenerator -- --annotate # maintenance: mark [IgnoreMember] what SB052/SB053 report
 dotnet run --project tools/BindingGenerator -- --check --report report.md   # every member, every script method, and its state
 dotnet run --project tools/BindingGenerator.Tests         # the generator's own tests
 ```
@@ -83,7 +84,7 @@ The Godot API it compiles against is the plugin's own version: `BindingGenerator
 What Godot's generators register is what scripts can reach. Godot registers every method, property and field of a C#
 script class whose types it can marshal, private ones included: a script could call them, and read and write the
 fields. Scripts use the public API, so every nonpublic member Godot would register on a class the exported game has
-must be marked `[IgnoreMember]` (`SB052`; `--migrate` adds the mark). A private method the plugin calls by its Godot
+must be marked `[IgnoreMember]` (`SB052`; `--annotate` adds the mark). A private method the plugin calls by its Godot
 name (`CallDeferred(MethodName.X)`) then fails to compile (`SB050`): call it through a delegate instead
 (`Callable.From(X).CallDeferred()`). Editor-only classes are left out.
 
@@ -93,12 +94,10 @@ one). When the editor rebuilds the C# assembly it saves and restores exactly the
 reset a live editor instance's state, such as its child controls, on every rebuild. The generator lists them as kept
 (the summary line and `--report`); a `[Tool]` class's methods are hidden like any other.
 
-On a `[ScriptApi]` type Godot also registers the public C# members under their C# names, a second surface beside the
-generated snake_case API (D12): each must be `[IgnoreMember]` too (`SB053`; `--migrate` adds the mark), but for what
+On every shipped class Godot also registers the public C# members under their C# names, a second surface beside the
+generated snake_case API (D12, extended to every shipped class in U-A): each must be `[IgnoreMember]` too (`SB053`; `--annotate` adds the mark), but for what
 Godot or the editor needs by that name: engine callbacks (`_Ready`), overrides of an engine or .NET member
-(`ToString`), `[Export]` properties (the inspector, saved files), virtual members, and a `[Tool]` class's data. Classes
-that are not `[ScriptApi]` have no generated API, so their public members stay registered: which of them scripts
-should use is the owner's decision.
+(`ToString`), `[Export]` properties (the inspector, saved files), virtual members, and a `[Tool]` class's data.
 
 What Godot really binds is also checked against the running engine, in the plugin's test suite:
 
@@ -120,9 +119,9 @@ script method of every type with its GDScript signature, how it is bound, and ev
 `Scripting/gei.gd` (the `[ScriptEnum]` enums as `GEI.*` named values). Another language would add a target, not change
 the analysis.
 
-## Where the migration stands
+## Where the bindings stand
 
-Every script method is generated: 535 of 535 (22 of them script-only entry points), none written by hand. Each step
+Every script method is generated: 542 of 542 (22 of them script-only entry points), none written by hand. Each step
 left the manifest unchanged except for the binding origin (and, for the forwarders that declared `int` for an enum or
 used another parameter name, the enum's name and the parameter's).
 
@@ -131,8 +130,11 @@ used another parameter name, the enum's name and the parameter's).
 non-public snake_case method (`SB038`: C# access does not hide a method from Godot, `has_method` is true and the call
 works). CI runs `--check --strict`.
 
-`--migrate` stays as the fix mode: it deletes a hand-written method the generator writes the same, and marks
-`[IgnoreMember]` what `SB052` and `SB053` report; then run `--write`.
+Generation and maintenance are separate. `--check` (CI, and the default) reads and reports; it never edits a file.
+`--write` rewrites only the generated files (`Generated/*.g.cs`, `gei.gd`, the manifest) and refuses while a rule is
+broken. `--annotate` is the one mode that edits the C# source: it adds the `[IgnoreMember]` marks `SB052` and `SB053`
+ask for, nothing else, and only when run by hand; `--check --strict` then fails on any mark still missing (an exposure
+nobody chose) and on any hand-written public script method. The build never runs the tool.
 
 `GodotEnhancedInput.Tests/Api/ScriptBindingManifestTests.cs` compares the manifest with the running engine: the same
 methods, argument counts, argument and return types, and script properties for every type.

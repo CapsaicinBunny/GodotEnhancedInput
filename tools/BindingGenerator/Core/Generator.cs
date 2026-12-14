@@ -6,7 +6,7 @@ namespace BindingGenerator.Core;
 
 internal sealed record GeneratorResult(ApiModel Model, IReadOnlyList<Diagnostic> Diagnostics, SortedDictionary<string, string> Files, string AddonRelative)
 {
-    /// <summary>The nonpublic members Godot registers for scripts that need [IgnoreMember] (SB052), for --migrate.</summary>
+    /// <summary>The nonpublic members Godot registers for scripts that need [IgnoreMember] (SB052, SB053), for --annotate.</summary>
     public IReadOnlyList<ScriptSurface.Exposed> ToHide { get; init; } = Array.Empty<ScriptSurface.Exposed>();
 
     /// <summary>The nonpublic members Godot registers that stay registered, each with the rule's reason (a [Tool] class's data).</summary>

@@ -4,15 +4,16 @@ using BindingGenerator.Targets;
 namespace BindingGenerator;
 
 /// <summary>
-/// dotnet run --project tools/BindingGenerator -- [--check | --write] [--report FILE] [--strict] [--target NAME] [--root DIR]
+/// dotnet run --project tools/BindingGenerator -- [--check | --write | --annotate] [--report FILE] [--strict] [--target NAME] [--root DIR]
 ///   --check   (default) fail when the source breaks a binding rule or a generated file is missing, stale or extra.
 ///   --write   rewrite every generated file (and delete stale ones); refuses while the source breaks a rule.
 ///   --report  also write a Markdown report: every member's classification, every hand-written method and how close the
 ///             generator's version of it is.
 ///   --strict  a public script method written by hand is an error (SB054, D16), unless it is an allow-listed exception
 ///             ([ScriptManual] with a Reason and a Plan), and so is a nonpublic member Godot registers for scripts.
-///   --migrate delete the hand-written methods the generator writes the same (exact forwarders) and mark [IgnoreMember]
-///             what Godot would register for scripts beside the generated API (SB052, SB053); then run --write.
+///   --annotate maintenance, not generation: mark [IgnoreMember] what Godot would register for scripts beside the
+///             generated API (SB052, SB053), the one edit outside the generated files; then run --check. --check and
+///             --write never edit the C# source.
 /// </summary>
 internal static class Program
 {
@@ -20,7 +21,7 @@ internal static class Program
 
     public static int Main(string[] args)
     {
-        bool write = false, strict = false, migrate = false;
+        bool write = false, strict = false, annotate = false;
         string? report = null, root = null, targetName = null;
         for (int i = 0; i < args.Length; i++)
         {
@@ -29,12 +30,12 @@ internal static class Program
                 case "--check": break;
                 case "--write": write = true; break;
                 case "--strict": strict = true; break;
-                case "--migrate": migrate = true; break;
+                case "--annotate": annotate = true; break;
                 case "--report" when i + 1 < args.Length: report = args[++i]; break;
                 case "--root" when i + 1 < args.Length: root = args[++i]; break;
                 case "--target" when i + 1 < args.Length: targetName = args[++i]; break;
                 case "-h" or "--help":
-                    Console.WriteLine("usage: BindingGenerator [--check | --write | --migrate] [--report FILE] [--strict] [--target gdscript] [--root DIR]");
+                    Console.WriteLine("usage: BindingGenerator [--check | --write | --annotate] [--report FILE] [--strict] [--target gdscript] [--root DIR]");
                     return 0;
                 default:
                     Console.Error.WriteLine($"Unknown argument {args[i]} (see --help).");
@@ -66,17 +67,17 @@ internal static class Program
         }
 
         int errors = result.Diagnostics.Count(d => d.Severity == Severity.Error);
-        if (migrate)
+        if (annotate)
         {
-            // SB052 and SB053 are what --migrate fixes, so they do not block it.
+            // SB052 and SB053 are what --annotate fixes, so they do not block it.
             if (result.Diagnostics.Count(d => d.Severity == Severity.Error && d.Code is not ("SB052" or "SB053")) is var blocking && blocking > 0)
             {
                 Console.Error.WriteLine($"{blocking} error(s): nothing changed. Fix the source first.");
                 return 1;
             }
-            foreach (var change in Migration.RemoveExactForwarders(root, result)) Console.WriteLine(change);
-            foreach (var change in Migration.HideNonPublic(root, result)) Console.WriteLine(change);
-            Console.WriteLine($"Now run: {CSharpBindingEmitter.Command}");
+            var marked = Annotations.HideRegistered(root, result);
+            Console.WriteLine(marked.Count == 0 ? "Nothing to mark." : string.Join("\n", marked));
+            Console.WriteLine("Now run: dotnet run --project tools/BindingGenerator -- --check");
             return 0;
         }
         if (write)

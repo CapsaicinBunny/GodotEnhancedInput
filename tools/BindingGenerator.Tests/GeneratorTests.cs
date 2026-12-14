@@ -556,7 +556,7 @@ public sealed class GeneratorTests
     }
 
     // Godot registers nonpublic members for scripts too; the check reads what its generators register and requires
-    // [IgnoreMember] on each, and --migrate adds it.
+    // [IgnoreMember] on each, and --annotate adds it.
     [Fact]
     public void ANonpublicMemberGodotRegisters_MustBeIgnored_AndMigrateMarksIt()
     {
@@ -584,7 +584,7 @@ public sealed class GeneratorTests
             File.WriteAllText(Path.Combine(dir.FullName, "Source.cs"), set.Compilation.SyntaxTrees.Single(t => t.FilePath.EndsWith("Source.cs", StringComparison.Ordinal)).ToString());
             var moved = SourceSet.FromSources(new[] { ("addons/x/Attributes.cs", Attributes), ("Source.cs", File.ReadAllText(Path.Combine(dir.FullName, "Source.cs"))) });
             var (b, t, _) = moved.AsBuilt(Array.Empty<(string, string)>());
-            Migration.HideNonPublic(dir.FullName, r with { ToHide = ScriptSurface.NonPublic(b, t) });
+            Annotations.HideRegistered(dir.FullName, r with { ToHide = ScriptSurface.NonPublic(b, t) });
             string text = File.ReadAllText(Path.Combine(dir.FullName, "Source.cs"));
             Assert.Contains("    [IgnoreMember]\n    private bool _open;", text);
             Assert.Contains("    [IgnoreMember]\n    internal void Reset()", text);

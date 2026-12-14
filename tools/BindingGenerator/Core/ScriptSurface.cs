@@ -8,7 +8,7 @@ namespace BindingGenerator.Core;
 /// MethodName table lists every method a script can call, PropertyName every property and field a script can read or
 /// write. Godot registers members whatever their C# access, so a nonpublic one is reachable from any script unless it is
 /// marked <c>[IgnoreMember]</c>. Scripts use the public API (the snake_case bindings); every nonpublic member Godot
-/// would register must carry that attribute (SB052; --migrate adds it).
+/// would register must carry that attribute (SB052; --annotate adds it).
 /// <para>
 /// One exception, by rule: the fields and properties of a <c>[Tool]</c> class (or of a class nested in one, which Godot
 /// also runs in the editor). Godot saves and restores exactly the members it registers when the editor reloads the
@@ -102,7 +102,7 @@ internal static class ScriptSurface
         var location = e.Member.Locations.FirstOrDefault(l => l.IsInSource)?.GetLineSpan();
         return new Diagnostic(Severity.Error, "SB053",
             $"Godot lets scripts {(e.Kind == "method" ? "call" : "read and write")} {e.Type.Name}.{e.Member.Name} under its C# name, beside the " +
-            "generated script API: mark it [IgnoreMember] (--migrate adds it).",
+            "generated script API: mark it [IgnoreMember] (--annotate adds it).",
             location is { } l ? $"{l.Path}:{l.StartLinePosition.Line + 1}" : null);
     }
 
@@ -137,7 +137,7 @@ internal static class ScriptSurface
         var location = e.Member.Locations.FirstOrDefault(l => l.IsInSource)?.GetLineSpan();
         return new Diagnostic(Severity.Error, "SB052",
             $"Godot lets scripts {(e.Kind == "method" ? "call" : "read and write")} {e.Member.DeclaredAccessibility.ToString().ToLowerInvariant()} " +
-            $"{e.Type.Name}.{e.Member.Name}: mark it [IgnoreMember] (--migrate adds it).",
+            $"{e.Type.Name}.{e.Member.Name}: mark it [IgnoreMember] (--annotate adds it).",
             location is { } l ? $"{l.Path}:{l.StartLinePosition.Line + 1}" : null);
     }
 
