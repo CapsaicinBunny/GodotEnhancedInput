@@ -457,9 +457,7 @@ public sealed class InputRecording
     }
 
     private static InputEndReason ReasonOf(JsonObject node)
-        => node["why"] is JsonValue why && why.TryGetValue(out string name) && name == "ModeChanged"
-            ? InputEndReason.ControlSchemeChanged   // its name before 1.0.0-alpha.6
-            : JsonIO.EnumOr(node["why"], InputEndReason.Cleared);
+        => JsonIO.EnumOr(node["why"], InputEndReason.Cleared);
 
     private static RecordedInput ReadInputCore(JsonObject node)
     {

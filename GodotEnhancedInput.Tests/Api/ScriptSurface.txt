@@ -176,7 +176,6 @@ BranchModifier.Weight public read-write export
 BranchModifier.WeightFrom public read-write export
 BranchModifier.When public read-write export
 BranchModifier.WorksOnRotations public read-only virtual
-BranchModifier._Set() public engine callback
 BranchModifier._ValidateProperty() public engine callback
 BranchModifier._condition private read-write editor
 BranchModifier._mix private read-write editor
@@ -517,7 +516,6 @@ DirectionTrigger.ReleaseThreshold public read-write export
 DirectionTrigger.Role public read-only virtual
 DirectionTrigger.SectorDegrees public read-write export
 DirectionTrigger.SupportsFieldTargeting public read-only virtual
-DirectionTrigger._Set() public engine callback
 DirectionTrigger._ValidateProperty() public engine callback
 DirectionTrigger._enabled private read-write editor
 DistanceTrigger.ActuationThreshold public read-write export
@@ -673,7 +671,6 @@ EnhancedInputConfig.PromptIcons public read-write export
 EnhancedInputConfig.StartupContexts public read-write export
 EnhancedInputConfig.ToString() public native
 EnhancedInputConfig.TouchLayouts public read-write export
-EnhancedInputConfig._Set() public engine callback
 EnhancedInputConfig._id private read-write editor
 EnhancedInputContextNode.Active public read-write export
 EnhancedInputContextNode.Context public read-write export

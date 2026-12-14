@@ -8,7 +8,7 @@ namespace GodotEnhancedInput;
 /// throttle" — described by the device kinds it needs and may use, the binding groups it turns on,
 /// and default settings (sensitivities, deadzones) for it. A user has a list of schemes and one
 /// active scheme; it switches automatically to the scheme that fits the device the user last used,
-/// unless the scheme is locked. Named a mode (InputMode) before 1.0.0-alpha.6.
+/// unless the scheme is locked.
 /// </summary>
 [Tool]
 public partial class InputControlScheme : Resource

@@ -338,18 +338,6 @@ public partial class BranchModifier : InputModifier
         return value;
     }
 
-    // A modifier saved before 1.0.0-alpha.6 names the scheme "InputMode": it loads into ControlScheme.
-    /// <inheritdoc/>
-    public override bool _Set(StringName property, Variant value)
-    {
-        if (property == "InputMode" && value.VariantType == Variant.Type.String)
-        {
-            ControlScheme = value.AsString();
-            return true;
-        }
-        return base._Set(property, value);
-    }
-
     /// <inheritdoc/>
     public override void _ValidateProperty(Godot.Collections.Dictionary property)
     {

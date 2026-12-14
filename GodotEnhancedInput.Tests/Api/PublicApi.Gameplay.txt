@@ -440,7 +440,6 @@ class GodotEnhancedInput.BranchModifier : GodotEnhancedInput.InputModifier
   public float Weight { get; set; }
   public override Godot.Vector4 Apply(Godot.Vector4 value, in GodotEnhancedInput.ModifierContext context)
   public override bool ReadsOtherActions { get; }
-  public override bool _Set(Godot.StringName property, Godot.Variant value)
   public override void _ValidateProperty(Godot.Collections.Dictionary property)
   public static bool WouldCycle(GodotEnhancedInput.InputModifier parent, GodotEnhancedInput.InputModifier child)
   public string ControlScheme { get; set; }
@@ -814,7 +813,6 @@ class GodotEnhancedInput.DirectionTrigger : GodotEnhancedInput.InputTrigger
   public Godot.Vector2 Direction { get; set; }
   public bool OneShot { get; set; }
   public float SectorDegrees { get; set; }
-  public override bool _Set(Godot.StringName property, Godot.Variant value)
 class GodotEnhancedInput.DistanceTrigger : GodotEnhancedInput.InputTrigger
   protected override GodotEnhancedInput.TriggerPhase Update(in GodotEnhancedInput.TriggerContext context, bool actuated, bool wasActuated)
   public .ctor()
@@ -984,7 +982,6 @@ class GodotEnhancedInput.EnhancedInputConfig : GodotEnhancedInput.EnhancedInputR
   public GodotEnhancedInput.InputControlScheme FindControlScheme(string idOrName)
   public GodotEnhancedInput.PromptIconSet PromptIcons { get; set; }
   public GodotEnhancedInput.TouchLayout FindTouchLayout(string name)
-  public override bool _Set(Godot.StringName property, Godot.Variant value)
   public override string ToString()
   public string Description { get; set; }
   public string Id { get; set; }

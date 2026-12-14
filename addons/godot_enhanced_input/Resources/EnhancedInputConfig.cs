@@ -46,23 +46,6 @@ public partial class EnhancedInputConfig : EnhancedInputResource
     /// <summary>The scheme to start in (none: the first one, or none at all when there are no schemes).</summary>
     [Export] public InputControlScheme DefaultControlScheme { get; set; }
 
-    // A configuration saved before 1.0.0-alpha.6 names these "Modes" and "DefaultMode": it loads into the new names.
-    /// <inheritdoc/>
-    public override bool _Set(StringName property, Variant value)
-    {
-        if (property == "Modes" && value.VariantType == Variant.Type.Array)
-        {
-            ControlSchemes = new Array<InputControlScheme>(value.AsGodotArray<InputControlScheme>());
-            return true;
-        }
-        if (property == "DefaultMode")
-        {
-            DefaultControlScheme = value.As<InputControlScheme>();
-            return true;
-        }
-        return base._Set(property, value);
-    }
-
     /// <summary>Setting values used when neither the user's profile nor the active control scheme sets them.</summary>
     [Export] public Dictionary<string, double> DefaultSettings { get; set; } = new();
 
