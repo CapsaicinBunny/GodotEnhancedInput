@@ -1,0 +1,234 @@
+{
+  "format": 1,
+  "name": "fixture",
+  "overrides": [
+    {
+      "id": "act_crouch",
+      "source": {
+        "kind": "None"
+      }
+    },
+    {
+      "id": "act_fire",
+      "source": {
+        "kind": "MouseButton",
+        "mouseButton": "Right"
+      }
+    },
+    {
+      "id": "act_jump",
+      "source": {
+        "kind": "Key",
+        "key": "J",
+        "keyMatch": "Physical"
+      }
+    },
+    {
+      "id": "kind_composite",
+      "source": {
+        "kind": "Composite",
+        "mode": "Axis4D",
+        "parts": [],
+        "allowMixedDevices": true,
+        "opposing": "PositiveWins",
+        "opposingVertical": "PositiveWins"
+      }
+    },
+    {
+      "id": "kind_devicecontrol",
+      "source": {
+        "kind": "DeviceControl",
+        "deviceType": "fx_devicetype",
+        "control": "fx_controlname",
+        "device": 2
+      }
+    },
+    {
+      "id": "kind_gesture",
+      "source": {
+        "kind": "Gesture",
+        "gesture": "Swipe"
+      }
+    },
+    {
+      "id": "kind_inputmapaction",
+      "source": {
+        "kind": "InputMapAction",
+        "inputMapAction": "fx_inputmapaction"
+      }
+    },
+    {
+      "id": "kind_joyaxis",
+      "source": {
+        "kind": "JoyAxis",
+        "joyAxis": "TriggerRight",
+        "axisRange": "Negative",
+        "device": 2
+      }
+    },
+    {
+      "id": "kind_joybutton",
+      "source": {
+        "kind": "JoyButton",
+        "joyButton": "Misc6",
+        "device": 2
+      }
+    },
+    {
+      "id": "kind_joystick",
+      "source": {
+        "kind": "JoyStick",
+        "joyStick": "Right",
+        "device": 2
+      }
+    },
+    {
+      "id": "kind_joytouchpad",
+      "source": {
+        "kind": "JoyTouchpad",
+        "touchpadChannel": "Fingers",
+        "touchpad": 3,
+        "device": 2
+      }
+    },
+    {
+      "id": "kind_key",
+      "source": {
+        "kind": "Key",
+        "key": "Section",
+        "keyMatch": "Label",
+        "keySide": "Right"
+      }
+    },
+    {
+      "id": "kind_keyaxis1d",
+      "source": {
+        "kind": "KeyAxis1D",
+        "positiveKey": "Section",
+        "negativeKey": "Section",
+        "keyMatch": "Label",
+        "opposing": "PositiveWins",
+        "opposingVertical": "PositiveWins"
+      }
+    },
+    {
+      "id": "kind_keyaxis2d",
+      "source": {
+        "kind": "KeyAxis2D",
+        "upKey": "Section",
+        "downKey": "Section",
+        "negativeKey": "Section",
+        "positiveKey": "Section",
+        "keyMatch": "Label",
+        "opposing": "PositiveWins",
+        "opposingVertical": "PositiveWins"
+      }
+    },
+    {
+      "id": "kind_motion",
+      "source": {
+        "kind": "Motion",
+        "motionSensor": "Orientation",
+        "handheld": false,
+        "device": 2
+      }
+    },
+    {
+      "id": "kind_mousebutton",
+      "source": {
+        "kind": "MouseButton",
+        "mouseButton": "Xbutton2"
+      }
+    },
+    {
+      "id": "kind_mousemotion",
+      "source": {
+        "kind": "MouseMotion"
+      }
+    },
+    {
+      "id": "kind_mouseposition",
+      "source": {
+        "kind": "MousePosition"
+      }
+    },
+    {
+      "id": "kind_mousescreenmotion",
+      "source": {
+        "kind": "MouseScreenMotion"
+      }
+    },
+    {
+      "id": "kind_mousewheel",
+      "source": {
+        "kind": "MouseWheel"
+      }
+    },
+    {
+      "id": "kind_none",
+      "source": {
+        "kind": "None"
+      }
+    },
+    {
+      "id": "kind_pen",
+      "source": {
+        "kind": "Pen",
+        "penChannel": "Sample"
+      }
+    },
+    {
+      "id": "kind_touch",
+      "source": {
+        "kind": "Touch",
+        "touchChannel": "Velocity",
+        "touchIndex": 2
+      }
+    },
+    {
+      "id": "kind_virtual",
+      "source": {
+        "kind": "Virtual",
+        "virtualName": "fx_virtualname"
+      }
+    },
+    {
+      "id": "nested_composite",
+      "source": {
+        "kind": "Composite",
+        "mode": "WithModifiers",
+        "parts": [
+          {
+            "kind": "Key",
+            "key": "Ctrl",
+            "keyMatch": "Physical"
+          },
+          {
+            "kind": "Composite",
+            "mode": "AnyOf",
+            "parts": [
+              {
+                "kind": "KeyAxis2D",
+                "upKey": "Up",
+                "downKey": "Down",
+                "negativeKey": "Left",
+                "positiveKey": "Right",
+                "keyMatch": "Physical"
+              },
+              {
+                "kind": "JoyStick",
+                "joyStick": "Right",
+                "device": -1
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "settings": {
+    "invert_y": 1,
+    "look_sensitivity": 1.75
+  },
+  "layout": "fx_layout"
+}

@@ -1,0 +1,74 @@
+{
+  "format": 2,
+  "created": "2026-01-01T00:00:00Z",
+  "engine": "fixture engine",
+  "os": "fixture os",
+  "plugin": "fixture",
+  "notes": "fixture",
+  "devices": [
+    {
+      "id": "keyboard_mouse",
+      "name": "Keyboard and mouse",
+      "display_name": "Keyboard and mouse",
+      "kind": "KeyboardMouse",
+      "role": "KeyboardMouse",
+      "index": -1,
+      "connected": true,
+      "family": "Unknown",
+      "style": "Generic",
+      "vendor_id": 0,
+      "product_id": 0,
+      "guid": "",
+      "hardware_features": "None",
+      "features": "None",
+      "rumble": false,
+      "light": false,
+      "motion_sensors": false,
+      "users": [],
+      "profile": "",
+      "layout": "Keyboard and mouse",
+      "control_count": 199
+    },
+    {
+      "id": "joypad:0",
+      "name": "Fixture Pad",
+      "display_name": "Fixture Pad",
+      "kind": "Joypad",
+      "role": "Gamepad",
+      "index": 0,
+      "connected": true,
+      "family": "Unknown",
+      "style": "Generic",
+      "vendor_id": 1356,
+      "product_id": 3302,
+      "guid": "fixture-guid",
+      "hardware_features": "None",
+      "features": "None",
+      "rumble": true,
+      "light": true,
+      "motion_sensors": false,
+      "users": [
+        "player 1"
+      ],
+      "profile": ""
+    }
+  ],
+  "users": [
+    {
+      "id": "user:1",
+      "name": "player 1",
+      "route": "devices",
+      "mode": "keyboard",
+      "last_device": "Joypad",
+      "devices": [
+        "joypad:0"
+      ],
+      "contexts": [
+        {
+          "context": "gameplay",
+          "priority": 5
+        }
+      ]
+    }
+  ]
+}

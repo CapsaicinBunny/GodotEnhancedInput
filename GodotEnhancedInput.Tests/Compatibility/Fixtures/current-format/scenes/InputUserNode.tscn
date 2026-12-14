@@ -1,0 +1,52 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Runtime/InputUserNode.cs" id="1"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputMappingContext.cs" id="2"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/ActionBinding.cs" id="3"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputAction.cs" id="4"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputControlScheme.cs" id="5"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Devices/HapticEffect.cs" id="6"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputBindingLayout.cs" id="7"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Touch/TouchLayout.cs" id="8"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputConfig.cs" id="9"]
+
+[sub_resource type="Resource" id="Resource_lg8jv"]
+script = ExtResource("2")
+IntentionalIssues = PackedStringArray()
+Description = ""
+BlockLowerPriority = false
+Bindings = Array[ExtResource("3")]([])
+DefaultPriority = 0
+FormerIds = PackedStringArray()
+Id = ""
+Name = ""
+
+[sub_resource type="Resource" id="Resource_8tgks"]
+script = ExtResource("9")
+Description = ""
+ProfilePresets = PackedStringArray()
+Layouts = Array[ExtResource("7")]([])
+TouchLayouts = Array[ExtResource("8")]([])
+HapticEffects = Array[ExtResource("6")]([])
+DefaultSettings = Dictionary[String, float]({})
+ControlSchemes = Array[ExtResource("5")]([])
+StartupContexts = Array[ExtResource("2")]([])
+Contexts = Array[ExtResource("2")]([])
+Actions = Array[ExtResource("4")]([])
+Name = ""
+Id = ""
+
+[node name="" type="Node" unique_id=828130614]
+process_mode = 3
+process_priority = -2147483648
+process_physics_priority = -2147483648
+script = ExtResource("1")
+ListenToInput = false
+TickInProcess = false
+OwnHost = true
+ProfileId = "fx_profileid"
+Contexts = Array[ExtResource("2")]([SubResource("Resource_lg8jv")])
+Configuration = SubResource("Resource_8tgks")
+Shared = true
+Devices = 3
+Route = 3

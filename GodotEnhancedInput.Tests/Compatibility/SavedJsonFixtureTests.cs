@@ -163,6 +163,22 @@ public class SavedJsonFixtureTests
         Assert.True(problems.Count == 0, "Fixture folders that are not what was committed:\n" + string.Join("\n", problems));
     }
 
+    /// <summary>
+    /// The reviewed current-format fixtures are committed (Fixtures/current-format), captured from a committed revision
+    /// by its own capture code, so the checks above run on stored files and not only on what the code under test writes
+    /// just before reading it.
+    /// </summary>
+    [Fact]
+    public void The_current_format_fixtures_are_committed()
+    {
+        string folder = System.IO.Path.Combine(ReleasedCompatibilityTests.FixturesFolder, "current-format");
+        Assert.True(System.IO.Directory.Exists(folder), $"{folder} is missing (tools/compat/capture-fixtures.sh --current-format)");
+        var source = System.IO.File.ReadAllLines(System.IO.Path.Combine(folder, "source.txt"));
+        Assert.Contains("version: current-format", source);
+        Assert.Contains(source, l => l.StartsWith("commit: ", StringComparison.Ordinal) && l.Length == "commit: ".Length + 40);
+        Assert.Empty(ChecksumProblems(folder));
+    }
+
     internal static List<string> ChecksumProblems(string folder)
     {
         var problems = new List<string>();

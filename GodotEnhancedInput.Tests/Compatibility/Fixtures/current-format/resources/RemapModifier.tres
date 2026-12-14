@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/RemapModifier.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+Clamp = false
+OutputMax = Vector3(0.5, 1.5, -2.5)
+OutputMin = Vector3(0.5, 1.5, -2.5)
+InputMax = Vector3(0.5, 1.5, -2.5)
+InputMin = Vector3(0.5, 1.5, -2.5)
+Field = 3
+Enabled = false
