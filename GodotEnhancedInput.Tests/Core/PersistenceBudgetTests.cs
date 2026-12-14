@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Text;
 using FluentAssertions;
 using Godot;
@@ -209,5 +210,171 @@ public sealed class PersistenceBudgetTests : System.IDisposable
         long saved = Encoding.UTF8.GetByteCount(recording.ToJson());
         saved.Should().BeLessThanOrEqualTo(bound);
         bound.Should().BeLessThan(saved * 2 + 8_192, "an upper bound, not a guess far above it");
+    }
+
+    // ------------------------------------------------------------------
+    //  Step 6 follow-ups, owner decision 8: each budget requirement checked on its own
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// A file that grows while it is read (another process appending to it) is never read past its budget: whatever
+    /// the timing, the read either gets at most the budget or is refused, and never holds the whole file.
+    /// </summary>
+    [Fact]
+    public void AFileGrowingWhileItIsRead_IsNeverReadPastItsBudget()
+    {
+        long budget = SavedJsonFormats.Profile.MaxBytes;
+        var chunk = new byte[1 << 20];
+        System.Array.Fill(chunk, (byte)'x');
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            string path = PathOf($"growing-{attempt}.json");
+            using (var start = System.IO.File.Create(path))
+                for (long left = budget - (1 << 19); left > 0; left -= chunk.Length) start.Write(chunk, 0, (int)System.Math.Min(left, chunk.Length));
+            using var stop = new System.Threading.CancellationTokenSource();
+            var writer = System.Threading.Tasks.Task.Run(() =>
+            {
+                using var stream = new System.IO.FileStream(path, System.IO.FileMode.Append, System.IO.FileAccess.Write, System.IO.FileShare.ReadWrite);
+                for (int n = 0; n < 48 && !stop.IsCancellationRequested; n++)
+                {
+                    stream.Write(chunk);
+                    stream.Flush();
+                }
+            });
+            long before = System.GC.GetAllocatedBytesForCurrentThread();
+            var read = TextFiles.ReadBytes(path, budget, out var bytes);
+            long allocated = System.GC.GetAllocatedBytesForCurrentThread() - before;
+            stop.Cancel();
+            writer.Wait();
+            if (read == Error.Ok) bytes.LongLength.Should().BeLessThanOrEqualTo(budget);
+            else read.Should().Be(Error.ParameterRangeError);
+            allocated.Should().BeLessThan(3 * budget, "at most the budget and one more byte are read, in pieces, then copied once");
+            // Once it has grown, it is refused.
+            TextFiles.ReadBytes(path, budget, out _).Should().Be(Error.ParameterRangeError);
+        }
+    }
+
+    /// <summary>
+    /// A save over the budget, of every format, over a file already there: refused before anything is written, so the
+    /// file stays byte for byte, and no backup, temporary or moved-aside file is left beside it.
+    /// </summary>
+    [Fact]
+    public void ASaveOverTheBudget_OfEveryFormat_LeavesTheFolderAsItWas()
+    {
+        new InputProfile { Name = "previous" }.Save(PathOf("a.profile.json")).Should().Be(Error.Ok);
+        new InputRecording { Notes = "previous" }.Save(PathOf("a.recording.json")).Should().Be(Error.Ok);
+        new TouchLayout().SaveJson(PathOf("a.touch.json")).Should().Be(Error.Ok);
+        SavedFileBackups.Save(SavedJsonFormats.ProfilerTrace, PathOf("a.trace.json"), new InputProfiler(4).ToJson()).Should().Be(Error.Ok);
+        var before = System.IO.Directory.GetFiles(_folder).Order().Select(f => (f, System.IO.File.ReadAllBytes(f))).ToList();
+
+        new InputProfile { Name = new string('p', (int)SavedJsonFormats.Profile.MaxBytes) }.Save(PathOf("a.profile.json")).Should().Be(Error.ParameterRangeError);
+        new InputRecording { Notes = new string('n', (int)SavedJsonFormats.Recording.MaxBytes) }.Save(PathOf("a.recording.json")).Should().Be(Error.ParameterRangeError);
+        var touch = new TouchLayout();
+        touch.Rects[new string('t', (int)SavedJsonFormats.TouchLayout.MaxBytes)] = new Rect2(0, 0, 1, 1);
+        touch.SaveJson(PathOf("a.touch.json")).Should().Be(Error.ParameterRangeError);
+        SavedFileBackups.Save(SavedJsonFormats.ProfilerTrace, PathOf("a.trace.json"), "{\"format\":2,\"frames\":[],\"x\":\"" + new string('t', (int)SavedJsonFormats.ProfilerTrace.MaxBytes) + "\"}")
+            .Should().Be(Error.ParameterRangeError);
+
+        var after = System.IO.Directory.GetFiles(_folder).Order().Select(f => (f, System.IO.File.ReadAllBytes(f))).ToList();
+        after.Select(e => e.f).Should().Equal(before.Select(e => e.f), "no backup or temporary file");
+        for (int n = 0; n < before.Count; n++) after[n].Item2.Should().Equal(before[n].Item2, $"{before[n].f} is as it was");
+    }
+
+    // A device's own record, as large as a backend may make it: 64 KiB of text.
+    private sealed class BigPayload(string text) : ICustomInputPayload
+    {
+        public const string Type = "gei.tests.big/v1";
+        public string Text { get; } = text;
+        public string TypeId => Type;
+        public System.Text.Json.Nodes.JsonNode ToJson() => new System.Text.Json.Nodes.JsonObject { ["text"] = Text };
+        public Variant ToVariant() => Text;
+    }
+
+    /// <summary>
+    /// Skeletons (the largest built-in samples: a body is 70 joints) and custom samples with large records: the recording's count
+    /// stays an upper bound of what it saves, it stops at its budget with whole ticks, and what it kept is a valid prefix:
+    /// saved, it reads back, every tick as it was recorded.
+    /// </summary>
+    [Fact]
+    public void ARecordingOfSkeletonsAndCustomSamples_StaysWithinItsCount_StopsWithWholeTicks_AndReadsBack()
+    {
+        var jump = Make.Action("jump");
+        using var rig = new Rig().Add(Make.Context("C", Make.Bind(jump, Key.Space)));
+        var body = new InputSkeleton.Builder(SkeletonLayout.XRBody);
+        const TrackingFlags all = TrackingFlags.Position | TrackingFlags.Rotation | TrackingFlags.LinearVelocity | TrackingFlags.AngularVelocity;
+        CustomPayloads.Register(BigPayload.Type, node => new BigPayload(node["text"]!.GetValue<string>()));
+        var recording = rig.Player.StartRecording(new string('n', (int)SavedJsonFormats.Recording.MaxBytes - 3_000_000));
+        int tick = 0;
+        while (!rig.Player.RecordingFull && tick < 20_000)
+        {
+            for (int j = 0; j < body.Layout.JointCount; j++) body.SetJoint(j, new Vector3(j * 0.123456f, tick * 0.987654f, -j), new Quaternion(0.1f, 0.2f, 0.3f, 0.9f).Normalized(), all, 0.0123f);
+            rig.Player.ReceiveSkeleton("bench", 0, "body", body.Build());
+            rig.Player.ReceiveCustom("bench", 0, "glove", ActionValue.FromCustom(new BigPayload(new string((char)('a' + tick % 26), 64 * 1024) + "\"\\\u0001é"),
+                ActionValueFlags.Present | ActionValueFlags.Actuated, new Vector4(tick, -tick, 1e-7f, 3.4e38f)));
+            rig.Press(Key.Space).Release(Key.Space).Tick();
+            tick++;
+        }
+        rig.Player.RecordingFull.Should().BeTrue();
+        long bound = rig.Player.RecordingBytesBound;
+        rig.Player.StopRecording();
+        recording.Ticks.Count.Should().BeGreaterThan(10);
+        recording.Ticks.Should().OnlyContain(t => t.Inputs.Count == 4, "every tick whole: a skeleton, a custom sample, a press and a release");
+        string json = recording.ToJson();
+        long saved = Encoding.UTF8.GetByteCount(json);
+        saved.Should().BeLessThanOrEqualTo(bound, "the count is an upper bound of what is saved");
+        saved.Should().BeLessThanOrEqualTo(SavedJsonFormats.Recording.MaxBytes, "what it writes, its reader reads");
+        var path = PathOf("skeletons.recording.json");
+        recording.Save(path).Should().Be(Error.Ok);
+        var loaded = InputRecording.Load(path);
+        loaded.Should().NotBeNull();
+        loaded.ToJson().Should().Be(json, "the kept ticks read back exactly");
+        CustomPayloads.Unregister(BigPayload.Type);
+    }
+
+    /// <summary>
+    /// The profiler at the largest capacity the plugin uses (the editor's debugger keeps 3,000 ticks). Whatever it
+    /// holds, what a save writes the reader reads back, and a trace over the 32 MiB budget is refused visibly (an
+    /// error, nothing written) instead of being written and then unreadable. Measured sizes go to the test output.
+    /// </summary>
+    [Theory]
+    [InlineData(8)]
+    [InlineData(64)]
+    public void TheProfilerAtTheEditorsCapacity_SavesOnlyWhatItsReaderReads(int actions)
+    {
+        const int Capacity = 3_000;
+        var context = Make.Context("C");
+        var list = new System.Collections.Generic.List<EnhancedInputAction>();
+        var keys = new[] { Key.A, Key.S, Key.D, Key.W };
+        for (int a = 0; a < actions; a++)
+        {
+            var action = Make.Action($"action number {a}");
+            context.Add(action, InputSource.ForKey(keys[a % keys.Length]), new HoldTrigger { HoldSeconds = 0.1f });
+            list.Add(action);
+        }
+        using var rig = new Rig().Add(context);
+        var profiler = rig.Player.StartProfiling(Capacity);
+        for (int t = 0; t < Capacity; t++)
+        {
+            if (t % 7 == 0) rig.Press(keys[t % keys.Length]);
+            if (t % 7 == 3) rig.Release(keys[t % keys.Length]);
+            rig.Tick();
+        }
+        profiler.Frames.Count.Should().Be(Capacity);
+        string json = profiler.ToJson();
+        long size = Encoding.UTF8.GetByteCount(json);
+        TestContext.Current.TestOutputHelper?.WriteLine($"profiler: {Capacity} ticks x {actions} actions = {size / 1024} KiB ({(double)size / Capacity / actions:F0} B per action and tick); budget {SavedJsonFormats.ProfilerTrace.MaxBytes / 1024} KiB");
+        var path = PathOf($"trace-{actions}.json");
+        var saved = SavedFileBackups.Save(SavedJsonFormats.ProfilerTrace, path, json);
+        if (size <= SavedJsonFormats.ProfilerTrace.MaxBytes)
+        {
+            saved.Should().Be(Error.Ok);
+            TextFiles.Read(path, SavedJsonFormats.ProfilerTrace.MaxBytes, out var text).Should().Be(Error.Ok);
+            InputProfiler.FromJson(text).Should().NotBeNull().And.Subject.As<InputProfiler>().Frames.Count.Should().Be(Capacity);
+        }
+        else
+        {
+            saved.Should().Be(Error.ParameterRangeError, "a trace the reader would refuse is not written");
+            System.IO.File.Exists(path).Should().BeFalse();
+        }
     }
 }
