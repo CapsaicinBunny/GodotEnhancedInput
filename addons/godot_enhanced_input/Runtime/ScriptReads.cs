@@ -170,6 +170,49 @@ internal static class ScriptReads
         return result;
     }
 
+    /// <summary>An optional value from GDScript: null, or a value of the type (an int for a float); anything else is an ArgumentException.</summary>
+    public static float? OptionalFloat(Variant value) => value.VariantType switch
+    {
+        Variant.Type.Nil => null,
+        Variant.Type.Float or Variant.Type.Int => (float)value.AsDouble(),
+        _ => throw Expected(Variant.Type.Float, value),
+    };
+
+    /// <inheritdoc cref="OptionalFloat"/>
+    public static Vector2? OptionalVector2(Variant value)
+        => value.VariantType == Variant.Type.Nil ? null : value.VariantType == Variant.Type.Vector2 ? value.AsVector2() : throw Expected(Variant.Type.Vector2, value);
+
+    /// <inheritdoc cref="OptionalFloat"/>
+    public static Basis? OptionalBasis(Variant value)
+        => value.VariantType == Variant.Type.Nil ? null : value.VariantType == Variant.Type.Basis ? value.AsBasis() : throw Expected(Variant.Type.Basis, value);
+
+    /// <inheritdoc cref="OptionalFloat"/>
+    public static Transform2D? OptionalTransform2D(Variant value)
+        => value.VariantType == Variant.Type.Nil ? null : value.VariantType == Variant.Type.Transform2D ? value.AsTransform2D() : throw Expected(Variant.Type.Transform2D, value);
+
+    /// <summary>A device kind from GDScript as an int, −1 (any negative) for the last used one; an ArgumentException for an undefined one.</summary>
+    public static InputDeviceKind? DeviceKindOrLast(int kind) => kind < 0 ? null : Defined<InputDeviceKind>(kind);
+
+    /// <summary>A joypad style from GDScript as an int, −1 (any negative) for the detected one; an ArgumentException for an undefined one.</summary>
+    public static JoypadStyle? StyleOrDetected(int style) => style < 0 ? null : Defined<JoypadStyle>(style);
+
+    /// <summary>A forced joypad style from GDScript: null (detected) or a defined style as an int; anything else is an ArgumentException.</summary>
+    public static JoypadStyle? OptionalJoypadStyle(Variant style) => style.VariantType switch
+    {
+        Variant.Type.Nil => null,
+        Variant.Type.Int => Defined<JoypadStyle>(style.AsInt64()),
+        _ => throw new ArgumentException($"expected null or a JoypadStyle as an int, got {style.VariantType}."),
+    };
+
+    private static T Defined<T>(long value) where T : struct, Enum
+    {
+        foreach (var defined in Enum.GetValues<T>())
+            if (Convert.ToInt64(defined) == value) return defined;
+        throw new ArgumentException($"no {typeof(T).Name} {value} ({string.Join(", ", Enum.GetNames<T>())}, by their number).");
+    }
+
+    private static ArgumentException Expected(Variant.Type type, Variant value) => new($"expected null or a {type}, got {value.VariantType}.");
+
     /// <summary>
     /// Event flags from GDScript: an int of <see cref="ActionEvents"/>, or a name ("triggered") or an array of names. Null
     /// for an int with a bit that is no event (a 64-bit int is never cut to its low bits).

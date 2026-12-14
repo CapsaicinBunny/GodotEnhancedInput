@@ -58,6 +58,9 @@ internal sealed class ScriptBindAttribute : Attribute
     /// </summary>
     public string Via { get; set; }
 
+    /// <summary>For a property with a public setter: the shared internal adapter its setter goes through (as <see cref="Via"/>).</summary>
+    public string SetterVia { get; set; }
+
     /// <summary>
     /// What the form answers when it refuses a call (a C# expression), where the neutral value (false, 0, null, an empty
     /// list) would read as an answer: <c>try_set_route</c>'s empty list means "no conflict", so a refusal is null.

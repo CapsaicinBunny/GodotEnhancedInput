@@ -395,8 +395,23 @@ internal static class ScriptValues
     /// <summary>A user's id in its short form ("user 0.1@1"), as scripts compare it.</summary>
     public static string IdText(InputUserId id) => id.ToString();
 
-    /// <summary>An optional int: the int, or null.</summary>
+    /// <summary>An optional value: the value, or null.</summary>
     public static Variant OrNull(int? value) => value is { } v ? Variant.From(v) : default;
+
+    /// <inheritdoc cref="OrNull(int?)"/>
+    public static Variant OrNull(float? value) => value is { } v ? Variant.From(v) : default;
+
+    /// <inheritdoc cref="OrNull(int?)"/>
+    public static Variant OrNull(Vector2? value) => value is { } v ? Variant.From(v) : default;
+
+    /// <inheritdoc cref="OrNull(int?)"/>
+    public static Variant OrNull(Basis? value) => value is { } v ? Variant.From(v) : default;
+
+    /// <inheritdoc cref="OrNull(int?)"/>
+    public static Variant OrNull(Transform2D? value) => value is { } v ? Variant.From(v) : default;
+
+    /// <inheritdoc cref="OrNull(int?)"/>
+    public static Variant OrNull(JoypadStyle? value) => value is { } v ? Variant.From((int)v) : default;
 
     public static Godot.Collections.Dictionary ProgressData(in TriggerProgress p) => new()
     {

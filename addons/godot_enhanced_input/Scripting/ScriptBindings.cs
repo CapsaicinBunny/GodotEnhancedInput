@@ -21,7 +21,6 @@ using GodotEnhancedInput;
 [assembly: ScriptManual(typeof(InputUserLayouts), nameof(InputUserLayouts.Set), "set_layout")]          // a script method named set hides Object.set
 [assembly: ScriptManual(typeof(InputUserLayouts), nameof(InputUserLayouts.TrySet), "set_layout")]       // set_layout answers false where TrySet does
 [assembly: ScriptManual(typeof(InputUserOwnership), nameof(InputUserOwnership.Get), "get_owner")]       // a script method named get hides Object.get
-[assembly: ScriptManual(typeof(InputUserPrompts), nameof(InputUserPrompts.BBCode), "bbcode", "bbcode_for")]
 [assembly: ScriptManual(typeof(InputTester), nameof(InputTester.Press), "press_key", "press_mouse", "press_button")]
 [assembly: ScriptManual(typeof(InputTester), nameof(InputTester.Release), "release_key", "release_mouse", "release_button")]
 [assembly: ScriptManual(typeof(InputTester), nameof(InputTester.Tap), "tap_key")]
@@ -84,18 +83,9 @@ using GodotEnhancedInput;
 [assembly: ScriptManual(typeof(InputScope), nameof(InputScope.PushContext), "push_context", "push_context_at")]
 [assembly: ScriptManual(typeof(InjectionHandle), nameof(InjectionHandle.Cancel), "cancel", "cancel_with_reason")]
 [assembly: ScriptManual(typeof(VirtualControlHandle), nameof(VirtualControlHandle.Cancel), "cancel", "cancel_with_reason")]
-[assembly: ScriptManual(typeof(InputUserPrompts), nameof(InputUserPrompts.List), "list", "list_for")]
-[assembly: ScriptManual(typeof(InputUserPrompts), nameof(InputUserPrompts.Text), "text", "text_for")]
-[assembly: ScriptManual(typeof(InputUserPrompts), nameof(InputUserPrompts.Icon), "icon", "icon_for")]
 
 // One device rather than all the user's: the _on form, with the script failure contract for a device the user cannot use.
 [assembly: ScriptManual(typeof(InputScope), nameof(InputScope.PlayHaptic), "play_haptic", "play_haptic_on")]
-[assembly: ScriptManual(typeof(InputUserHaptics), nameof(InputUserHaptics.Play), "play", "play_on")]
-[assembly: ScriptManual(typeof(InputUserHaptics), nameof(InputUserHaptics.Rumble), "rumble", "rumble_on")]
-[assembly: ScriptManual(typeof(InputUserHaptics), nameof(InputUserHaptics.StopRumble), "stop_rumble", "stop_rumble_on")]
-[assembly: ScriptManual(typeof(InputUserHaptics), nameof(InputUserHaptics.SetLight), "set_light", "set_light_on")]
-[assembly: ScriptManual(typeof(InputUserHaptics), nameof(InputUserHaptics.SetTriggerResistance), "set_trigger_resistance", "set_trigger_resistance_on")]
-[assembly: ScriptManual(typeof(InputUserHaptics), nameof(InputUserHaptics.SetForceFeedback), "set_force_feedback", "set_force_feedback_on")]
 
 // C# members whose script form takes another kind of argument.
 [assembly: ScriptManual(typeof(InputScope), nameof(InputScope.On), "on")]                               // a Callable where C# takes a delegate
@@ -187,6 +177,11 @@ using GodotEnhancedInput;
 [assembly: ScriptReturn(typeof(TriggerProgress), "ScriptValues.ProgressData")]
 [assembly: ScriptReturn(typeof(InputUserId), "ScriptValues.IdText")]
 [assembly: ScriptReturn(typeof(int?), "ScriptValues.OrNull")]
+[assembly: ScriptReturn(typeof(float?), "ScriptValues.OrNull")]
+[assembly: ScriptReturn(typeof(Godot.Vector2?), "ScriptValues.OrNull")]
+[assembly: ScriptReturn(typeof(Godot.Basis?), "ScriptValues.OrNull")]
+[assembly: ScriptReturn(typeof(Godot.Transform2D?), "ScriptValues.OrNull")]
+[assembly: ScriptReturn(typeof(JoypadStyle?), "ScriptValues.OrNull")]
 
 // Converters (D5, shared): a context is the resource, its id or its name; a priority is a whole number or null (its
 // default); options are null or a Dictionary of known keys; an end reason is its int or its name. Each throws an
@@ -195,3 +190,9 @@ using GodotEnhancedInput;
 [assembly: ScriptParameter(typeof(int?), "ScriptReads.Priority")]
 [assembly: ScriptParameter(typeof(ContextOptions?), "ScriptReads.Options")]
 [assembly: ScriptParameter(typeof(InputEndReason), "ScriptReads.EndReasonOf")]
+[assembly: ScriptParameter(typeof(float?), "ScriptReads.OptionalFloat")]
+[assembly: ScriptParameter(typeof(Godot.Vector2?), "ScriptReads.OptionalVector2")]
+[assembly: ScriptParameter(typeof(Godot.Basis?), "ScriptReads.OptionalBasis")]
+[assembly: ScriptParameter(typeof(Godot.Transform2D?), "ScriptReads.OptionalTransform2D")]
+[assembly: ScriptParameter(typeof(InputDeviceKind?), "ScriptReads.DeviceKindOrLast")]
+[assembly: ScriptParameter(typeof(JoypadStyle?), "ScriptReads.OptionalJoypadStyle")]

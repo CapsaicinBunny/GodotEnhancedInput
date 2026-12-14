@@ -9,12 +9,20 @@ namespace GodotEnhancedInput;
 
 partial class InputUserHaptics
 {
+    /// <inheritdoc cref="Bind"/>
+    [UserChange]
+    public ActionSubscription bind(Variant action, Variant events, HapticEffect effect, float strength)
+    {
+        try { return ScriptBindHaptic(action, events, effect, strength, "bind"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("bind", e)) { return default; }
+    }
+
     /// <inheritdoc cref="ForceFeedbackStrengthSetting"/>
     [UserRead]
     public string get_force_feedback_strength_setting()
     {
         try { return ForceFeedbackStrengthSetting; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_force_feedback_strength_setting", e)) { return default; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_force_feedback_strength_setting", e)) { return string.Empty; }
     }
 
     /// <inheritdoc cref="Playing"/>
@@ -46,7 +54,55 @@ partial class InputUserHaptics
     public string get_vibration_strength_setting()
     {
         try { return VibrationStrengthSetting; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_vibration_strength_setting", e)) { return default; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_vibration_strength_setting", e)) { return string.Empty; }
+    }
+
+    /// <inheritdoc cref="Play(HapticEffect, float, bool)"/>
+    [UserChange]
+    public HapticHandle play(HapticEffect effect, float strength, bool loop)
+    {
+        try { return Play(effect, strength, loop); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("play", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Play(InputDeviceInfo, HapticEffect, float, bool)"/>
+    [UserChange]
+    public HapticHandle play_on(InputDeviceInfo device, HapticEffect effect, float strength, bool loop)
+    {
+        try { return Play(device, effect, strength, loop); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("play_on", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Rumble(float, float, float)"/>
+    [UserChange]
+    public HapticHandle rumble(float weak, float strong, float seconds)
+    {
+        try { return Rumble(weak, strong, seconds); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("rumble", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Rumble(InputDeviceInfo, float, float, float)"/>
+    [UserChange]
+    public HapticHandle rumble_on(InputDeviceInfo device, float weak, float strong, float seconds)
+    {
+        try { return Rumble(device, weak, strong, seconds); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("rumble_on", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="SetForceFeedback(ForceFeedback)"/>
+    [UserChange]
+    public bool set_force_feedback(Variant force)
+    {
+        try { return ScriptSetForceFeedback(force, "set_force_feedback"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_force_feedback", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="SetForceFeedback(InputDeviceInfo, ForceFeedback)"/>
+    [UserChange]
+    public bool set_force_feedback_on(InputDeviceInfo device, Variant force)
+    {
+        try { return ScriptSetForceFeedbackOn(device, force, "set_force_feedback_on"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_force_feedback_on", e)) { return default; }
     }
 
     /// <inheritdoc cref="ForceFeedbackStrengthSetting"/>
@@ -57,12 +113,44 @@ partial class InputUserHaptics
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_force_feedback_strength_setting", e)) { return default; }
     }
 
+    /// <inheritdoc cref="SetLight(Color)"/>
+    [UserChange]
+    public bool set_light(Color color)
+    {
+        try { return SetLight(color); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_light", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="SetLight(InputDeviceInfo, Color)"/>
+    [UserChange]
+    public bool set_light_on(InputDeviceInfo device, Color color)
+    {
+        try { return SetLight(device, color); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_light_on", e)) { return default; }
+    }
+
     /// <inheritdoc cref="RefreshSeconds"/>
     [UserChange]
     public bool set_refresh_seconds(float refresh_seconds)
     {
         try { RefreshSeconds = refresh_seconds; return true; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_refresh_seconds", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="SetTriggerResistance(TriggerSide, TriggerResistance)"/>
+    [UserChange]
+    public bool set_trigger_resistance(int side, Variant resistance)
+    {
+        try { return ScriptSetTriggerResistance(side, resistance, "set_trigger_resistance"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_trigger_resistance", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="SetTriggerResistance(InputDeviceInfo, TriggerSide, TriggerResistance)"/>
+    [UserChange]
+    public bool set_trigger_resistance_on(InputDeviceInfo device, int side, Variant resistance)
+    {
+        try { return ScriptSetTriggerResistanceOn(device, side, resistance, "set_trigger_resistance_on"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_trigger_resistance_on", e)) { return default; }
     }
 
     /// <inheritdoc cref="VibrationStrengthSetting"/>
@@ -73,12 +161,44 @@ partial class InputUserHaptics
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_vibration_strength_setting", e)) { return default; }
     }
 
+    /// <inheritdoc cref="Stop"/>
+    [UserChange]
+    public bool stop(HapticHandle handle)
+    {
+        try { return ScriptStop(handle, "stop"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("stop", e)) { return default; }
+    }
+
     /// <inheritdoc cref="StopAll"/>
     [UserChange]
     public bool stop_all()
     {
         try { StopAll(); return true; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("stop_all", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="StopEffect"/>
+    [UserChange]
+    public bool stop_effect(HapticEffect effect)
+    {
+        try { return ScriptStopEffect(effect, "stop_effect"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("stop_effect", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="StopRumble()"/>
+    [UserChange]
+    public bool stop_rumble()
+    {
+        try { StopRumble(); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("stop_rumble", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="StopRumble(InputDeviceInfo)"/>
+    [UserChange]
+    public bool stop_rumble_on(InputDeviceInfo device)
+    {
+        try { return StopRumble(device); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("stop_rumble_on", e)) { return default; }
     }
 
     /// <inheritdoc cref="VibrateHandheld"/>

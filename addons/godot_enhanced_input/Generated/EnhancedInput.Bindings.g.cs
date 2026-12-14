@@ -21,7 +21,7 @@ partial class EnhancedInput
     public string describe_state(bool only_active)
     {
         try { return DescribeState(only_active); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("describe_state", e)) { return default; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("describe_state", e)) { return string.Empty; }
     }
 
     /// <inheritdoc cref="GetDevice"/>

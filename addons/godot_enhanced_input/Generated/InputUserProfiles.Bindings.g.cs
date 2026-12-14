@@ -14,7 +14,7 @@ partial class InputUserProfiles
     public string get_default_path()
     {
         try { return DefaultPath; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_default_path", e)) { return default; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_default_path", e)) { return string.Empty; }
     }
 
     /// <inheritdoc cref="Folder"/>
@@ -22,7 +22,7 @@ partial class InputUserProfiles
     public string get_folder()
     {
         try { return Folder; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_folder", e)) { return default; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_folder", e)) { return string.Empty; }
     }
 
     /// <inheritdoc cref="Id"/>
@@ -30,7 +30,7 @@ partial class InputUserProfiles
     public string get_id()
     {
         try { return Id; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_id", e)) { return default; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_id", e)) { return string.Empty; }
     }
 
     /// <inheritdoc cref="LastLoadStatus"/>

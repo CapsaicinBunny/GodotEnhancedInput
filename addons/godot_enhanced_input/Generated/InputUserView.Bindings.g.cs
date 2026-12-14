@@ -9,12 +9,36 @@ namespace GodotEnhancedInput;
 
 partial class InputUserView
 {
+    /// <inheritdoc cref="BasisOverride"/>
+    [UserRead]
+    public Variant get_basis_override()
+    {
+        try { return ScriptValues.OrNull(BasisOverride); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_basis_override", e)) { return default; }
+    }
+
     /// <inheritdoc cref="Camera"/>
     [UserRead]
     public Camera3D get_camera()
     {
         try { return Camera; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_camera", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="CanvasTransformOverride"/>
+    [UserRead]
+    public Variant get_canvas_transform_override()
+    {
+        try { return ScriptValues.OrNull(CanvasTransformOverride); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_canvas_transform_override", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="FovOverride"/>
+    [UserRead]
+    public Variant get_fov_override()
+    {
+        try { return ScriptValues.OrNull(FovOverride); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_fov_override", e)) { return default; }
     }
 
     /// <inheritdoc cref="PointerViewport"/>
@@ -25,12 +49,28 @@ partial class InputUserView
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_pointer_viewport", e)) { return default; }
     }
 
+    /// <inheritdoc cref="ScreenDpiOverride"/>
+    [UserRead]
+    public Variant get_screen_dpi_override()
+    {
+        try { return ScriptValues.OrNull(ScreenDpiOverride); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_screen_dpi_override", e)) { return default; }
+    }
+
     /// <inheritdoc cref="User"/>
     [UserRead]
     public InputUser get_user()
     {
         try { return User; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_user", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="ViewportSizeOverride"/>
+    [UserRead]
+    public Variant get_viewport_size_override()
+    {
+        try { return ScriptValues.OrNull(ViewportSizeOverride); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_viewport_size_override", e)) { return default; }
     }
 
     /// <inheritdoc cref="ResolveBasis"/>
@@ -57,12 +97,28 @@ partial class InputUserView
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("resolve_canvas_transform", e)) { return default; }
     }
 
+    /// <inheritdoc cref="ResolveFov"/>
+    [UserRead]
+    public Variant resolve_fov()
+    {
+        try { return ScriptValues.OrNull(ResolveFov()); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("resolve_fov", e)) { return default; }
+    }
+
     /// <inheritdoc cref="ResolveViewportSize"/>
     [UserRead]
     public Vector2 resolve_viewport_size()
     {
         try { return ResolveViewportSize(); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("resolve_viewport_size", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="BasisOverride"/>
+    [UserChange]
+    public bool set_basis_override(Variant basis_override)
+    {
+        try { BasisOverride = global::GodotEnhancedInput.ScriptReads.OptionalBasis(basis_override); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_basis_override", e)) { return default; }
     }
 
     /// <inheritdoc cref="Camera"/>
@@ -73,11 +129,43 @@ partial class InputUserView
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_camera", e)) { return default; }
     }
 
+    /// <inheritdoc cref="CanvasTransformOverride"/>
+    [UserChange]
+    public bool set_canvas_transform_override(Variant canvas_transform_override)
+    {
+        try { CanvasTransformOverride = global::GodotEnhancedInput.ScriptReads.OptionalTransform2D(canvas_transform_override); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_canvas_transform_override", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="FovOverride"/>
+    [UserChange]
+    public bool set_fov_override(Variant fov_override)
+    {
+        try { FovOverride = global::GodotEnhancedInput.ScriptReads.OptionalFloat(fov_override); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_fov_override", e)) { return default; }
+    }
+
     /// <inheritdoc cref="PointerViewport"/>
     [UserChange]
     public bool set_pointer_viewport(Viewport pointer_viewport)
     {
         try { PointerViewport = pointer_viewport; return true; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_pointer_viewport", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="ScreenDpiOverride"/>
+    [UserChange]
+    public bool set_screen_dpi_override(Variant screen_dpi_override)
+    {
+        try { ScreenDpiOverride = global::GodotEnhancedInput.ScriptReads.OptionalFloat(screen_dpi_override); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_screen_dpi_override", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="ViewportSizeOverride"/>
+    [UserChange]
+    public bool set_viewport_size_override(Variant viewport_size_override)
+    {
+        try { ViewportSizeOverride = global::GodotEnhancedInput.ScriptReads.OptionalVector2(viewport_size_override); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_viewport_size_override", e)) { return default; }
     }
 }

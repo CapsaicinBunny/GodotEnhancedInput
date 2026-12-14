@@ -22,7 +22,7 @@ partial class InputUserLayouts
     public string get_id()
     {
         try { return Id; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_id", e)) { return default; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_id", e)) { return string.Empty; }
     }
 
     /// <inheritdoc cref="Layout"/>

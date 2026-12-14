@@ -3948,7 +3948,7 @@
             }
           ],
           "returns": "ActionSubscription",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Bind"
         },
         {
@@ -4003,7 +4003,7 @@
             }
           ],
           "returns": "HapticHandle",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Play"
         },
         {
@@ -4027,7 +4027,7 @@
             }
           ],
           "returns": "HapticHandle",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Play"
         },
         {
@@ -4047,7 +4047,7 @@
             }
           ],
           "returns": "HapticHandle",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Rumble"
         },
         {
@@ -4071,7 +4071,7 @@
             }
           ],
           "returns": "HapticHandle",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Rumble"
         },
         {
@@ -4083,7 +4083,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "SetForceFeedback"
         },
         {
@@ -4099,7 +4099,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "SetForceFeedback"
         },
         {
@@ -4123,7 +4123,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "SetLight"
         },
         {
@@ -4139,7 +4139,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "SetLight"
         },
         {
@@ -4167,7 +4167,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "SetTriggerResistance"
         },
         {
@@ -4187,7 +4187,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "SetTriggerResistance"
         },
         {
@@ -4211,7 +4211,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "Stop"
         },
         {
@@ -4230,14 +4230,14 @@
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "StopEffect"
         },
         {
           "name": "stop_rumble",
           "parameters": [],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "StopRumble"
         },
         {
@@ -4249,7 +4249,7 @@
             }
           ],
           "returns": "bool",
-          "binding": "manual",
+          "binding": "generated",
           "member": "StopRumble"
         },
         {
@@ -4637,7 +4637,7 @@
             }
           ],
           "returns": "String",
-          "binding": "manual",
+          "binding": "generated",
           "member": "BBCode"
         },
         {
@@ -4645,11 +4645,13 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "kind",
-              "type": "int"
+              "type": "int",
+              "accepts": "InputDeviceKind?"
             },
             {
               "name": "separator",
@@ -4661,7 +4663,7 @@
             }
           ],
           "returns": "String",
-          "binding": "manual",
+          "binding": "generated",
           "member": "BBCode"
         },
         {
@@ -4697,7 +4699,7 @@
           "name": "get_joypad_style_override",
           "parameters": [],
           "returns": "Variant",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "JoypadStyleOverride"
         },
         {
@@ -4741,11 +4743,12 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "Texture2D",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Icon"
         },
         {
@@ -4753,15 +4756,17 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "kind",
-              "type": "int"
+              "type": "int",
+              "accepts": "InputDeviceKind?"
             }
           ],
           "returns": "Texture2D",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Icon"
         },
         {
@@ -4777,7 +4782,7 @@
             }
           ],
           "returns": "Array[Dictionary]",
-          "binding": "manual",
+          "binding": "generated",
           "member": "List"
         },
         {
@@ -4797,7 +4802,7 @@
             }
           ],
           "returns": "Array[Dictionary]",
-          "binding": "manual",
+          "binding": "generated",
           "member": "List"
         },
         {
@@ -4835,12 +4840,13 @@
           "name": "set_joypad_style_override",
           "parameters": [
             {
-              "name": "style",
-              "type": "Variant"
+              "name": "joypad_style_override",
+              "type": "Variant",
+              "accepts": "JoypadStyle?"
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "JoypadStyleOverride"
         },
         {
@@ -4860,11 +4866,12 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             }
           ],
           "returns": "String",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Text"
         },
         {
@@ -4872,11 +4879,13 @@
           "parameters": [
             {
               "name": "action",
-              "type": "Variant"
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
             },
             {
               "name": "kind",
-              "type": "int"
+              "type": "int",
+              "accepts": "InputDeviceKind?"
             },
             {
               "name": "separator",
@@ -4884,7 +4893,7 @@
             }
           ],
           "returns": "String",
-          "binding": "manual",
+          "binding": "generated",
           "member": "Text"
         }
       ],
@@ -5407,7 +5416,7 @@
           "name": "get_basis_override",
           "parameters": [],
           "returns": "Variant",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "BasisOverride"
         },
         {
@@ -5421,14 +5430,14 @@
           "name": "get_canvas_transform_override",
           "parameters": [],
           "returns": "Variant",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "CanvasTransformOverride"
         },
         {
           "name": "get_fov_override",
           "parameters": [],
           "returns": "Variant",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "FovOverride"
         },
         {
@@ -5442,7 +5451,7 @@
           "name": "get_screen_dpi_override",
           "parameters": [],
           "returns": "Variant",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "ScreenDpiOverride"
         },
         {
@@ -5456,7 +5465,7 @@
           "name": "get_viewport_size_override",
           "parameters": [],
           "returns": "Variant",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "ViewportSizeOverride"
         },
         {
@@ -5484,7 +5493,7 @@
           "name": "resolve_fov",
           "parameters": [],
           "returns": "Variant",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "ResolveFov"
         },
         {
@@ -5498,12 +5507,13 @@
           "name": "set_basis_override",
           "parameters": [
             {
-              "name": "basis",
-              "type": "Variant"
+              "name": "basis_override",
+              "type": "Variant",
+              "accepts": "Basis?"
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "BasisOverride"
         },
         {
@@ -5522,24 +5532,26 @@
           "name": "set_canvas_transform_override",
           "parameters": [
             {
-              "name": "transform",
-              "type": "Variant"
+              "name": "canvas_transform_override",
+              "type": "Variant",
+              "accepts": "Transform2D?"
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "CanvasTransformOverride"
         },
         {
           "name": "set_fov_override",
           "parameters": [
             {
-              "name": "fov",
-              "type": "Variant"
+              "name": "fov_override",
+              "type": "Variant",
+              "accepts": "float?"
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "FovOverride"
         },
         {
@@ -5558,24 +5570,26 @@
           "name": "set_screen_dpi_override",
           "parameters": [
             {
-              "name": "dpi",
-              "type": "Variant"
+              "name": "screen_dpi_override",
+              "type": "Variant",
+              "accepts": "float?"
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "ScreenDpiOverride"
         },
         {
           "name": "set_viewport_size_override",
           "parameters": [
             {
-              "name": "size",
-              "type": "Variant"
+              "name": "viewport_size_override",
+              "type": "Variant",
+              "accepts": "Vector2?"
             }
           ],
           "returns": "bool",
-          "binding": "hand-written",
+          "binding": "generated",
           "member": "ViewportSizeOverride"
         }
       ],

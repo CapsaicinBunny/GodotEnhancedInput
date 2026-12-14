@@ -38,6 +38,10 @@ internal sealed class Analyzer
         public string? Via { get; init; }
         public string? Refused { get; init; }
         public bool Reads { get; init; }
+        /// <summary>Forms that each go through their own adapter (several [ScriptBind(..., Via)] for one member).</summary>
+        public IReadOnlyList<(string Form, string? Via, string? Refused)>? ViaForms { get; init; }
+        /// <summary>For a property: the adapter its setter goes through.</summary>
+        public string? SetterVia { get; init; }
     }
 
     /// <summary>How a generated form calls its member.</summary>
@@ -360,7 +364,21 @@ internal sealed class Analyzer
             Property = a.NamedArguments.FirstOrDefault(n => n.Key == "Property").Value.Value is true,
             Via = Named("Via"),
             Refused = Named("Refused"),
+            SetterVia = Named("SetterVia"),
         };
+        // Several forms of one member, each through its own adapter or directly: one [ScriptBind(form, Via)] per form.
+        if (c.Class == MemberClass.Generated && c.Forms.Length == 1 && !c.Property)
+        {
+            var existing = overload != null ? _overloads.GetValueOrDefault(overload) : _classified.GetValueOrDefault((type, member));
+            if (existing is { Class: MemberClass.Generated, Property: false } && (existing.ViaForms != null || existing.Forms.Length == 1)
+                && (c.Via != null || existing.Via != null || existing.ViaForms != null))
+            {
+                var forms = existing.ViaForms ?? new[] { (existing.Forms[0], existing.Via, existing.Refused) };
+                var merged = existing with { Forms = existing.Forms.Append(c.Forms[0]).ToArray(), ViaForms = forms.Append((c.Forms[0], c.Via, c.Refused)).ToList() };
+                if (overload != null) _overloads[overload] = merged; else _classified[(type, member)] = merged;
+                return;
+            }
+        }
 
         foreach (var form in c.Forms.Append(c.Setter).Where(f => f != null))
             if (!Naming.IsScriptName(form!)) Error("SB016", $"\"{form}\" (for {type.Name}.{member}) is not a snake_case script name.", Where(a));
@@ -409,7 +427,7 @@ internal sealed class Analyzer
             case IPropertySymbol p:
                 // Its getter: a method (get_p, or the name [ScriptBind] gives), or with Property a script property (user.layouts).
                 specs.Add(new FormSpec(c?.Forms.FirstOrDefault() ?? Naming.Getter(p.Name), p, c?.Property == true ? FormKind.Property : FormKind.Full));
-                if (p.SetMethod is { DeclaredAccessibility: Accessibility.Public, IsInitOnly: false }) specs.Add(new FormSpec(c?.Setter ?? Naming.Setter(p.Name), p, FormKind.Setter));
+                if (p.SetMethod is { DeclaredAccessibility: Accessibility.Public, IsInitOnly: false }) specs.Add(new FormSpec(c?.Setter ?? Naming.Setter(p.Name), p, FormKind.Setter) { Via = c?.SetterVia });
                 else if (c?.Setter != null) Error("SB017", $"[ScriptBind] gives {type.Name}.{p.Name} a setter, but it has no public one.", c.Location);
                 break;
             case IMethodSymbol when group.Length == 1:
@@ -459,6 +477,11 @@ internal sealed class Analyzer
         if (c?.Reads == true)
         {
             list.AddRange(_readList.Select(r => new FormSpec(r.Form, m, FormKind.Read) { Read = r }));
+            return list;
+        }
+        if (c?.ViaForms != null)
+        {
+            list.AddRange(c.ViaForms.Select(v => new FormSpec(v.Form, m, FormKind.Full) { Via = v.Via, Refused = v.Refused }));
             return list;
         }
         var names = c?.Forms ?? Array.Empty<string>();
@@ -571,6 +594,14 @@ internal sealed class Analyzer
                 if (p.IsIndexer) { Fail($"{entry.Type}.{p.Name} is an indexer."); return null; }
                 if (setter)
                 {
+                    string valueName = Naming.Parameter(char.ToLowerInvariant(p.Name[0]) + p.Name[1..]);
+                    if (_parameterAdapters.TryGetValue(p.Type, out var converterName) && Converter(type, converterName, p.Type) is (string convert, ITypeSymbol takes))
+                    {
+                        if (guard == Guard.None) { Fail($"{entry.Type}.{p.Name}'s setter takes a converted value, and {type.Name} has no script-call guard (IScriptCalls)."); return null; }
+                        return new ScriptMethod(type.Name, form, new[] { ConvertedParameter(valueName, takes, p.Type) },
+                            BindingType.Void, FormOrigin.Generated, p.Name, null)
+                        { Body = $"{Self(p)} = {convert}({Escape(valueName)})", CSharpReturn = "void" };
+                    }
                     var t = TypeMapper.Map(p.Type, out var why);
                     if (t == null) { Fail($"{entry.Type}.{p.Name}'s setter cannot be generated: {why}."); return null; }
                     string parameterName = Naming.Parameter(char.ToLowerInvariant(p.Name[0]) + p.Name[1..]);
@@ -607,7 +638,7 @@ internal sealed class Analyzer
                     if (p.IsParams) { Fail($"{entry.Type}.{m.Name} takes params ({p.Name})."); return null; }
                     // A full form takes every argument (script methods keep every argument explicit).
                     var name = Naming.Parameter(p.Name);
-                    if (_parameterAdapters.TryGetValue(p.Type, out var resolverName) && Converter(type, resolverName, p.Type) is { } converter)
+                    if (_parameterAdapters.TryGetValue(p.Type, out var resolverName) && Converter(type, resolverName, p.Type) is (string converter, ITypeSymbol takes))
                     {
                         // A converter (Variant) -> T that throws a caller error for a value it refuses: inside the guard,
                         // which reports it and answers the neutral value (D7). Only a guarded type can take one.
@@ -616,7 +647,7 @@ internal sealed class Analyzer
                             Fail($"{entry.Type}.{m.Name}: {p.Name} is converted by {resolverName}, which throws for a refused value, and {type.Name} has no script-call guard (IScriptCalls).");
                             return null;
                         }
-                        parameters.Add(new BindingParameter(name, BindingType.Variant, "Variant") { Accepts = TypeMapper.CSharpName(p.Type) });
+                        parameters.Add(ConvertedParameter(name, takes, p.Type));
                         arguments.Add($"{converter}({Escape(name)})");
                         continue;
                     }
@@ -786,22 +817,30 @@ internal sealed class Analyzer
         }
     }
 
-    // A converter of a script Variant to the parameter type, (Variant) -> T: static (Type.Method), or an instance method of
-    // the type or of an interface it implements. Null when there is none of that shape.
-    private string? Converter(INamedTypeSymbol type, string name, ITypeSymbol returns)
+    // A converter of a script value to the parameter type, (V) -> T, where V is the type scripts pass (a Variant, or a
+    // type that crosses as it is, such as an int for an enum whose -1 means "none"): static (Type.Method), or an
+    // instance method of the type or of an interface it implements. Null when there is none of that shape.
+    private (string Call, ITypeSymbol Takes)? Converter(INamedTypeSymbol type, string name, ITypeSymbol returns)
     {
-        bool Fits(IMethodSymbol m) => m.Parameters.Length == 1 && m.Parameters[0].Type.ToDisplayString() == "Godot.Variant"
+        bool Fits(IMethodSymbol m) => m.Parameters.Length == 1 && m.Parameters[0].RefKind == RefKind.None
+                                      && (m.Parameters[0].Type.ToDisplayString() == "Godot.Variant" || TypeMapper.Map(m.Parameters[0].Type, out _) != null)
                                       && SymbolEqualityComparer.Default.Equals(m.ReturnType, returns);
         int split = name.LastIndexOf('.');
         if (split > 0)
             return AllTypes().Where(t => t.Name == name[..split]).SelectMany(t => t.GetMembers(name[(split + 1)..]).OfType<IMethodSymbol>())
-                .Any(m => m.IsStatic && Fits(m)) ? "global::GodotEnhancedInput." + name : null;
+                .FirstOrDefault(m => m.IsStatic && Fits(m)) is { } s ? ("global::GodotEnhancedInput." + name, s.Parameters[0].Type) : null;
         for (var t = type; t != null; t = t.BaseType)
-            if (t.GetMembers(name).OfType<IMethodSymbol>().Any(m => !m.IsStatic && Fits(m))) return name;
+            if (t.GetMembers(name).OfType<IMethodSymbol>().FirstOrDefault(m => !m.IsStatic && Fits(m)) is { } own) return (name, own.Parameters[0].Type);
         foreach (var i in type.AllInterfaces)
-            if (i.GetMembers(name).OfType<IMethodSymbol>().Any(m => !m.IsStatic && Fits(m))) return $"(({i.Name})this).{name}";
+            if (i.GetMembers(name).OfType<IMethodSymbol>().FirstOrDefault(m => !m.IsStatic && Fits(m)) is { } declared) return ($"(({i.Name})this).{name}", declared.Parameters[0].Type);
         return null;
     }
+
+    // The script parameter a converter takes: a Variant (saying which C# type it accepts), or the converter's own type.
+    private static BindingParameter ConvertedParameter(string name, ITypeSymbol takes, ITypeSymbol target)
+        => takes.ToDisplayString() == "Godot.Variant"
+            ? new BindingParameter(name, BindingType.Variant, "Variant") { Accepts = TypeMapper.CSharpName(target) }
+            : new BindingParameter(name, TypeMapper.Map(takes, out _)!, TypeMapper.CSharpName(takes)) { Accepts = TypeMapper.CSharpName(target) };
 
     // How generated code inside the type calls a resolver: by name, or through the interface that declares it
     // explicitly. Null when the type has none of the shape (Variant, string) -> T.

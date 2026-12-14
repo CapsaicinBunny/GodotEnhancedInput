@@ -94,6 +94,8 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
 
     /// <summary>The action's prompts: the sources that drive it now, for one device kind (by default the last used one).</summary>
     [UserRead]
+    [ScriptBind("list", Via = nameof(ScriptList))]
+    [ScriptBind("list_for", Via = nameof(ScriptListFor))]
     public IReadOnlyList<ActionPrompt> List(EnhancedInputAction action, InputDeviceKind? kind = null, JoypadStyle? style = null)
     {
         ArgumentNullException.ThrowIfNull(action);
@@ -102,6 +104,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
 
     /// <summary>The action's prompts as text ("Space / A").</summary>
     [UserRead]
+    [ScriptBind("text", "text_for")]
     public string Text(EnhancedInputAction action, InputDeviceKind? kind = null, string separator = " / ")
     {
         ArgumentNullException.ThrowIfNull(action);
@@ -110,6 +113,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
 
     /// <summary>The action's first prompt as an icon from <see cref="IconSet"/>, or null.</summary>
     [UserRead]
+    [ScriptBind("icon", "icon_for")]
     public Texture2D Icon(EnhancedInputAction action, InputDeviceKind? kind = null)
     {
         ArgumentNullException.ThrowIfNull(action);
@@ -118,6 +122,8 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
 
     /// <summary>The action's prompts as BBCode (icons, or bold text where there is none).</summary>
     [UserRead]
+    [ScriptBind("bbcode", Via = nameof(ScriptBBCode))]
+    [ScriptBind("bbcode_for")]
     public string BBCode(EnhancedInputAction action, InputDeviceKind? kind = null, string separator = " / ", int height = 0)
     {
         ArgumentNullException.ThrowIfNull(action);
@@ -171,101 +177,35 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     // ------------------------------------------------------------------
     //  GDScript: an action is the resource, its id or its name; a device kind is an int, −1 for the last used one; a
     //  joypad style is an int, −1 for the detected one. The short forms (text, icon, bbcode, list) take C#'s defaults;
-    //  the _for forms take every argument C# does.
+    //  the _for forms take every argument C# does. Generated from the members above; the list forms and bbcode's short
+    //  form (which takes the icon height) go through these adapters.
     // ------------------------------------------------------------------
 
-    // An InputDeviceKind as an int (−1: the last used device); false, with an error, for an undefined one.
-    private bool Kind(string method, int kind, out InputDeviceKind? result)
-    {
-        result = null;
-        if (kind < 0) return true;
-        if (!_a.Defined(method, kind, out InputDeviceKind defined)) return false;
-        result = defined;
-        return true;
-    }
-
-    // A JoypadStyle as an int (−1: the detected one); false, with an error, for an undefined one.
-    private bool Style(string method, int style, out JoypadStyle? result)
-    {
-        result = null;
-        if (style < 0) return true;
-        if (!_a.Defined(method, style, out JoypadStyle defined)) return false;
-        result = defined;
-        return true;
-    }
-
+    // The prompts' dictionary schema (D5): text, source_text, chord_text, icon_key, device_kind, style, binding, context.
     private static Godot.Collections.Dictionary PromptData(ActionPrompt p) => new()
     {
         ["text"] = p.Text, ["source_text"] = p.SourceText, ["chord_text"] = p.ChordText, ["icon_key"] = p.IconKey,
         ["device_kind"] = (int)p.DeviceKind, ["style"] = (int)p.Style, ["binding"] = p.Binding, ["context"] = p.Context,
     };
 
-    /// <summary>GDScript: the action's prompts for a device kind (−1: the last used), as Dictionaries (text, source_text, chord_text, icon_key, device_kind, style, binding, context).</summary>
-    [UserRead]
-    public Godot.Collections.Array<Godot.Collections.Dictionary> list(Variant action, int kind) => Listed("list", action, kind, -1);
+    // list / list_for: the prompts as Dictionaries (PromptData), for a device kind (−1: the last used) and a style (−1: the detected one).
+    [IgnoreMember]
+    private Godot.Collections.Array<Godot.Collections.Dictionary> ScriptList(Variant action, int kind, string method)
+        => Listed(method, action, ScriptReads.DeviceKindOrLast(kind), null);
 
-    /// <summary>GDScript: <see cref="list"/> with a joypad style to name pad buttons in (<paramref name="style"/> −1: the detected one), as <see cref="List"/>.</summary>
-    [UserRead]
-    public Godot.Collections.Array<Godot.Collections.Dictionary> list_for(Variant action, int kind, int style) => Listed("list_for", action, kind, style);
+    [IgnoreMember]
+    private Godot.Collections.Array<Godot.Collections.Dictionary> ScriptListFor(Variant action, int kind, int style, string method)
+        => Listed(method, action, ScriptReads.DeviceKindOrLast(kind), ScriptReads.StyleOrDetected(style));
 
-    private Godot.Collections.Array<Godot.Collections.Dictionary> Listed(string method, Variant action, int kind, int style)
+    private Godot.Collections.Array<Godot.Collections.Dictionary> Listed(string method, Variant action, InputDeviceKind? kind, JoypadStyle? style)
     {
         var all = new Godot.Collections.Array<Godot.Collections.Dictionary>();
-        if (_a.Action(action, method) is not { } a || !Kind(method, kind, out var k) || !Style(method, style, out var s)) return all;
-        foreach (var p in List(a, k, s)) all.Add(PromptData(p));
+        if (_a.Action(action, method) is not { } a) return all;
+        foreach (var p in List(a, kind, style)) all.Add(PromptData(p));
         return all;
     }
 
-    /// <summary>GDScript: the action's prompts as text ("Space / A") for the last used device.</summary>
-    [UserRead]
-    public string text(Variant action) => _a.Action(action, "text") is { } a ? Text(a) : string.Empty;
-
-    /// <summary>GDScript: the action's prompts as text for a device kind (−1: the last used), joined by <paramref name="separator"/>, as <see cref="Text"/>.</summary>
-    [UserRead]
-    public string text_for(Variant action, int kind, string separator)
-        => _a.Action(action, "text_for") is { } a && Kind("text_for", kind, out var k) ? Text(a, k, separator ?? string.Empty) : string.Empty;
-
-    /// <summary>GDScript: the action's first prompt as an icon, or null.</summary>
-    [UserRead]
-    public Texture2D icon(Variant action) => _a.Action(action, "icon") is { } a ? Icon(a) : null;
-
-    /// <summary>GDScript: the action's first prompt for a device kind (−1: the last used) as an icon, or null, as <see cref="Icon"/>.</summary>
-    [UserRead]
-    public Texture2D icon_for(Variant action, int kind)
-        => _a.Action(action, "icon_for") is { } a && Kind("icon_for", kind, out var k) ? Icon(a, k) : null;
-
-    /// <summary>GDScript: the action's prompts as BBCode, icons <paramref name="height"/> pixels high (0: the text's).</summary>
-    [UserRead]
-    public string bbcode(Variant action, int height) => _a.Action(action, "bbcode") is { } a ? BBCode(a, null, " / ", height) : string.Empty;
-
-    /// <summary>GDScript: the action's prompts as BBCode for a device kind (−1: the last used), joined by <paramref name="separator"/>, icons <paramref name="height"/> pixels high (0: the text's), as <see cref="BBCode"/>.</summary>
-    [UserRead]
-    public string bbcode_for(Variant action, int kind, string separator, int height)
-        => _a.Action(action, "bbcode_for") is { } a && Kind("bbcode_for", kind, out var k) ? BBCode(a, k, separator ?? string.Empty, height) : string.Empty;
-
-    /// <summary>GDScript: the forced joypad style, or null.</summary>
-    [UserRead]
-    public Variant get_joypad_style_override() => JoypadStyleOverride is { } style ? (Variant)(int)style : default(Variant);
-
-    /// <summary>
-    /// GDScript: forces a joypad style, a <see cref="GodotEnhancedInput.JoypadStyle"/> as an int (null: detected). False,
-    /// with an error, on a closed user or for anything else (an undefined style, a string).
-    /// </summary>
-    [UserChange]
-    public bool set_joypad_style_override(Variant style)
-    {
-        if (!_a.Open("set_joypad_style_override")) return false;
-        JoypadStyle? value = null;
-        if (style.VariantType == Variant.Type.Int)
-        {
-            if (!_a.Defined("set_joypad_style_override", style.AsInt64(), out JoypadStyle defined)) return false;
-            value = defined;
-        }
-        else if (style.VariantType != Variant.Type.Nil)
-        {
-            _a.Error("set_joypad_style_override", $"expected null or a JoypadStyle as an int, got {style.VariantType}.");
-            return false;
-        }
-        return _a.Change("set_joypad_style_override", () => JoypadStyleOverride = value);
-    }
+    // bbcode: the short form, with the icon height (0: the text's).
+    [IgnoreMember]
+    private string ScriptBBCode(Variant action, int height, string method) => _a.Action(action, method) is { } a ? BBCode(a, height: height) : string.Empty;
 }

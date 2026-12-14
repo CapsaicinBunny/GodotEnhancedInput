@@ -9,6 +9,23 @@ namespace GodotEnhancedInput;
 
 partial class InputUserPrompts
 {
+    /// <inheritdoc cref="BBCode"/>
+    [UserRead]
+    public string bbcode(Variant action, int height)
+    {
+        try { return ScriptBBCode(action, height, "bbcode"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("bbcode", e)) { return string.Empty; }
+    }
+
+    /// <inheritdoc cref="BBCode"/>
+    [UserRead]
+    public string bbcode_for(Variant action, int kind, string separator, int height)
+    {
+        if (((IUserFeature)this).ScriptAction(action, "bbcode_for") is not { } resolved0) return string.Empty;
+        try { return BBCode(resolved0, global::GodotEnhancedInput.ScriptReads.DeviceKindOrLast(kind), separator, height); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("bbcode_for", e)) { return string.Empty; }
+    }
+
     /// <inheritdoc cref="CurrentDevice"/>
     [UserRead]
     public InputDeviceInfo get_current_device()
@@ -39,6 +56,14 @@ partial class InputUserPrompts
     {
         try { return JoypadStyle; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_joypad_style", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="JoypadStyleOverride"/>
+    [UserRead]
+    public Variant get_joypad_style_override()
+    {
+        try { return ScriptValues.OrNull(JoypadStyleOverride); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_joypad_style_override", e)) { return default; }
     }
 
     /// <inheritdoc cref="LastDeviceKind"/>
@@ -81,6 +106,40 @@ partial class InputUserPrompts
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_version", e)) { return default; }
     }
 
+    /// <inheritdoc cref="Icon"/>
+    [UserRead]
+    public Texture2D icon(Variant action)
+    {
+        if (((IUserFeature)this).ScriptAction(action, "icon") is not { } resolved0) return default;
+        try { return Icon(resolved0); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("icon", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Icon"/>
+    [UserRead]
+    public Texture2D icon_for(Variant action, int kind)
+    {
+        if (((IUserFeature)this).ScriptAction(action, "icon_for") is not { } resolved0) return default;
+        try { return Icon(resolved0, global::GodotEnhancedInput.ScriptReads.DeviceKindOrLast(kind)); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("icon_for", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="List"/>
+    [UserRead]
+    public Godot.Collections.Array<Godot.Collections.Dictionary> list(Variant action, int kind)
+    {
+        try { return ScriptList(action, kind, "list"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("list", e)) { return new(); }
+    }
+
+    /// <inheritdoc cref="List"/>
+    [UserRead]
+    public Godot.Collections.Array<Godot.Collections.Dictionary> list_for(Variant action, int kind, int style)
+    {
+        try { return ScriptListFor(action, kind, style, "list_for"); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("list_for", e)) { return new(); }
+    }
+
     /// <inheritdoc cref="Refresh"/>
     [UserChange]
     public bool refresh()
@@ -105,11 +164,37 @@ partial class InputUserPrompts
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_joy_axis_threshold", e)) { return default; }
     }
 
+    /// <inheritdoc cref="JoypadStyleOverride"/>
+    [UserChange]
+    public bool set_joypad_style_override(Variant joypad_style_override)
+    {
+        try { JoypadStyleOverride = global::GodotEnhancedInput.ScriptReads.OptionalJoypadStyle(joypad_style_override); return true; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_joypad_style_override", e)) { return default; }
+    }
+
     /// <inheritdoc cref="MouseMotionThreshold"/>
     [UserChange]
     public bool set_mouse_motion_threshold(float mouse_motion_threshold)
     {
         try { MouseMotionThreshold = mouse_motion_threshold; return true; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_mouse_motion_threshold", e)) { return default; }
+    }
+
+    /// <inheritdoc cref="Text"/>
+    [UserRead]
+    public string text(Variant action)
+    {
+        if (((IUserFeature)this).ScriptAction(action, "text") is not { } resolved0) return string.Empty;
+        try { return Text(resolved0); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("text", e)) { return string.Empty; }
+    }
+
+    /// <inheritdoc cref="Text"/>
+    [UserRead]
+    public string text_for(Variant action, int kind, string separator)
+    {
+        if (((IUserFeature)this).ScriptAction(action, "text_for") is not { } resolved0) return string.Empty;
+        try { return Text(resolved0, global::GodotEnhancedInput.ScriptReads.DeviceKindOrLast(kind), separator); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("text_for", e)) { return string.Empty; }
     }
 }

@@ -217,7 +217,7 @@ partial class InputUser
     public string get_id()
     {
         try { return ScriptValues.IdText(Id); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_id", e)) { return default; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_id", e)) { return string.Empty; }
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
@@ -231,14 +231,14 @@ partial class InputUser
     public string get_name()
     {
         try { return Name; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_name", e)) { return default; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_name", e)) { return string.Empty; }
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
     public string get_option_id(Variant action)
     {
         try { return global::GodotEnhancedInput.ScriptActionReads.Get<string>(this, action, "get_option_id"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_option_id", e)) { return default; }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_option_id", e)) { return string.Empty; }
     }
 
     /// <inheritdoc cref="GetOwnedDevices"/>
