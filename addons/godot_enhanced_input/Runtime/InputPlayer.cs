@@ -547,6 +547,7 @@ internal partial class InputPlayer : Node, ISourceReader
         entry.Priority = priority;
         entry.Options = options;
         entry.Sequence = ++_sequence;
+        if (_unboundBuffers.Count != 0) KeepBuffersBoundAgain(context);
         if (direct) entry.Direct = true;
         if (_profile?.Count > 0) MigrateFormerRebindIds(new[] { context });   // former rebind ids move when the profile meets the context
 
@@ -609,7 +610,7 @@ internal partial class InputPlayer : Node, ISourceReader
                 foreach (var binding in _bindingScratch)
                     if (binding?.Action is { } action) removed.Remove(action);
             }
-            foreach (var action in removed) ForgetBuffered(action);
+            foreach (var action in removed) ForgetBufferedWithContext(action, context);
         }
         _bindingScratch.Clear();
         _planDirty = true;
@@ -618,6 +619,32 @@ internal partial class InputPlayer : Node, ISourceReader
         RebuildNameIndex();
         EmitSignal(SignalName.ContextRemoved, context);
         return true;
+    }
+
+    // Buffered activations a context removal forgot, until the change takes effect (the plan compiles): a context added
+    // before then that binds the action again keeps it, as a switch (the old context out, the new one in, in one change)
+    // never leaves the action unbound. The removed context added back (a restart) does not: its actions are cut off.
+    private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, (EnhancedInputMappingContext From, ulong Consumed, ulong Count)> _unboundBuffers = new();
+
+    private void ForgetBufferedWithContext(EnhancedInputAction action, EnhancedInputMappingContext context)
+    {
+        if (action == null || action.KeepBufferedWhenCanceled || !TryPeekState(action, out var state)) return;
+        if (state.ConsumedActivation != state.TriggerCount) _unboundBuffers.TryAdd(action, (context, state.ConsumedActivation, state.TriggerCount));
+        state.ConsumedActivation = state.TriggerCount;
+    }
+
+    private void KeepBuffersBoundAgain(EnhancedInputMappingContext context)
+    {
+        var bindings = new List<ActionBinding>();
+        CollectContextBindings(context, bindings);
+        foreach (var binding in bindings)
+        {
+            if (binding?.Action is not { } action || !_unboundBuffers.TryGetValue(action, out var forgotten)) continue;
+            if (ReferenceEquals(forgotten.From, context)) continue;
+            _unboundBuffers.Remove(action);
+            if (TryPeekState(action, out var state) && state.TriggerCount == forgotten.Count && state.ConsumedActivation == forgotten.Count)
+                state.ConsumedActivation = forgotten.Consumed;
+        }
     }
 
     /// <summary>Removes every context.</summary>
