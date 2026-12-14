@@ -180,7 +180,14 @@ internal sealed partial class RawInputState
             switch (SamplingOf(key))
             {
                 case AnalogSampling.Latest:
-                    if (queue != null && queue.Count > 0) queue.ReplaceLast(value);   // the queued change shows the latest value
+                    // The queued change shows the latest value, when that moves nothing ahead of other input: the change
+                    // belongs to the event being written, or nothing was queued on any channel since it. Otherwise the
+                    // latest value is a change of its own, in its own place in the order (and its own event).
+                    if (queue != null && queue.Count > 0)
+                    {
+                        if (MayReplaceLast(queue)) queue.ReplaceLast(value);
+                        else Enqueue(queue, value, before, -1, present: true, presentBefore);
+                    }
                     break;
                 case AnalogSampling.All:
                     Enqueue(queue ?? QueueOf(key), value, before, -1, present: true, presentBefore);

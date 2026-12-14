@@ -8,6 +8,52 @@ namespace GodotEnhancedInput;
 /// </summary>
 internal sealed partial class RawInputState
 {
+    /// <summary>
+    /// How many changes one channel keeps waiting for evaluation (D8, provisional). Past it the oldest waiting input
+    /// events are merged (see <see cref="Coalesce"/>) until the channel has <see cref="CoalescedQueueLength"/> waiting, so
+    /// a flood costs bounded memory and ends in its last state.
+    /// </summary>
+    internal const int MaxQueuedChanges = 256;
+
+    // What an overflowing channel is brought down to: a flood is merged in batches, not at every further change.
+    private const int CoalescedQueueLength = MaxQueuedChanges * 3 / 4;
+
+    /// <summary>Waiting changes merged into a later change of their channel because of overload (diagnostics, tests).</summary>
+    internal long CoalescedChanges { get; private set; }
+
+    /// <summary>
+    /// Presses, releases, cut-offs and tracking changes that were merged away under overload, so never evaluated: the
+    /// channel went there and back (or back and forth) inside one merged event (diagnostics, tests).
+    /// </summary>
+    internal long LostTransitions { get; private set; }
+
+    /// <summary>How many overloads started (each warns once): runs of ticks in which waiting input had to be merged.</summary>
+    internal int Overloads { get; private set; }
+
+    /// <summary>The most changes any one channel has waiting (diagnostics and tests).</summary>
+    internal int LongestQueue
+    {
+        get
+        {
+            int longest = 0;
+            for (int i = 0; i < _active.Count; i++) longest = System.Math.Max(longest, _active[i].Count);
+            return longest;
+        }
+    }
+
+    /// <summary>One queued change: the channel's whole state after it, with its place in the order of input events.</summary>
+    private struct QueuedChange
+    {
+        public Vector4 Value;
+        public long Seq;
+        public long Group;
+        public ulong Stamp;
+        public double Fraction;   // NaN unless given (replays)
+        public int Cancel;        // −1, or the InputEndReason of a cut-off
+        public bool Present;      // whether the channel has a value after this change
+        public object Payload;    // the record attached after this change
+    }
+
     /// <summary>A channel's queued on/off changes (a small ring buffer).</summary>
     private sealed class ChannelQueue
     {
@@ -18,24 +64,12 @@ internal sealed partial class RawInputState
         public object BasePayload;    // the record attached before the first queued change (skeletons, custom values)
         public Vector4 Peak;          // the most extreme value of the current run (analog extremes)
         public int Trend;             // +1 moving away from zero, −1 towards it, 0 not yet known
-        private Entry[] _entries = new Entry[4];
+        private QueuedChange[] _entries = new QueuedChange[4];
         private int _head;
         public int Count;
         public bool Active;
 
-        private struct Entry
-        {
-            public Vector4 Value;
-            public long Seq;
-            public long Group;
-            public ulong Stamp;
-            public double Fraction;   // NaN unless given (replays)
-            public int Cancel;        // −1, or the InputEndReason of a cut-off
-            public bool Present;      // whether the channel has a value after this change
-            public object Payload;    // the record attached after this change
-        }
-
-        private ref Entry At(int i) => ref _entries[(_head + i) % _entries.Length];
+        private ref QueuedChange At(int i) => ref _entries[(_head + i) % _entries.Length];
 
         public Vector4 First => _entries[_head].Value;
         public long FirstSeq => _entries[_head].Seq;
@@ -49,17 +83,39 @@ internal sealed partial class RawInputState
         public Vector4 Last => At(Count - 1).Value;
 
         public void ReplaceLast(Vector4 value) => At(Count - 1).Value = value;
+        public long LastSeq => At(Count - 1).Seq;
+        public long LastGroup => At(Count - 1).Group;
+        public ref QueuedChange EntryAt(int i) => ref At(i);
+
+        // Scratch for Coalesce (only touched under overload).
+        public int ScanFrom, Scanned;            // the entries the pass may change: [ScanFrom, ScanFrom + Scanned)
+        public int Prev;                         // the class (ClassOf) of what the channel holds before them
+        public int Running;                      // the class of the latest entry walked
+        public int RunSerial, RunStart, RunLast, RunTrans;
+        public int EventSerial, EventCount, EventFirst, EventLast, EventTrans;
+        public int LastEvent;
+        public List<QueuedChange> Rebuilt;
+
+        /// <summary>Replaces the queued changes with <paramref name="entries"/> (same channel, in order).</summary>
+        public void Rebuild(List<QueuedChange> entries)
+        {
+            if (_entries.Length < entries.Count) _entries = new QueuedChange[System.Math.Max(4, entries.Count)];
+            System.Array.Clear(_entries);
+            for (int i = 0; i < entries.Count; i++) _entries[i] = entries[i];
+            _head = 0;
+            Count = entries.Count;
+        }
 
         public void Push(Vector4 value, long seq, long group, ulong stamp, double fraction, int cancel, bool present, object payload)
         {
             if (Count == _entries.Length)
             {
-                var entries = new Entry[_entries.Length * 2];
+                var entries = new QueuedChange[_entries.Length * 2];
                 for (int i = 0; i < Count; i++) entries[i] = At(i);
                 _entries = entries;
                 _head = 0;
             }
-            _entries[(_head + Count) % _entries.Length] = new Entry
+            _entries[(_head + Count) % _entries.Length] = new QueuedChange
             {
                 Value = value, Seq = seq, Group = group, Stamp = stamp, Fraction = fraction, Cancel = cancel, Present = present, Payload = payload,
             };
@@ -186,6 +242,7 @@ internal sealed partial class RawInputState
             queue.BasePayload = payloadBefore;
         }
         queue.BaseRun = 0;
+        if (queue.Count >= MaxQueuedChanges) Coalesce(queue, CoalescedQueueLength, long.MaxValue, 0);
         queue.Push(value, ++_sequence, NextGroup(), ArrivalOverride != 0 ? ArrivalOverride : Clock(), FractionOverride, cancel, present, payload);
         if (!queue.Active) { queue.Active = true; _active.Add(queue); }
     }
@@ -304,6 +361,7 @@ internal sealed partial class RawInputState
         fraction = FractionOf(first);
         StepArrivalUsec = first.FirstStamp;
         _frameStep = false;
+        _inEventStep = true;
         return true;
     }
 
@@ -337,6 +395,9 @@ internal sealed partial class RawInputState
         _boundary = long.MinValue;
         _canceled.Clear();
         _frameStep = true;
+        _inEventStep = false;
+        if (!_coalescedThisTick) _overloaded = false;   // a tick without merging ends an overload
+        _coalescedThisTick = false;
     }
 
     /// <summary>Ends an evaluation step: the changes it observed become the channels' settled values.</summary>
@@ -356,6 +417,7 @@ internal sealed partial class RawInputState
         }
         _boundary = long.MaxValue;
         _canceled.Clear();
+        _inEventStep = false;
     }
 
     /// <summary>Whether a channel was cut off this step (device lost, focus lost…) rather than released, and why.</summary>

@@ -122,7 +122,7 @@ public abstract class InputBackend
             if (!_warnedRefused)
             {
                 _warnedRefused = true;
-                GD.PushWarning($"[GodotEnhancedInput] backend {Name}: {_posted.Count} posted actions already wait; further posts are refused until the host polls (MaxPendingPosts).");
+                GD.PushWarning($"[GodotEnhancedInput] backend {Name}: {_posted.Count} posted actions already wait; further posts are refused until the host polls (MaxPendingPosts). A refused post may have been a release: write the current state of your controls at the next Poll (RefusedPosts counts refusals).");
             }
             return false;
         }
@@ -152,7 +152,12 @@ public abstract class InputBackend
         }
     }
 
-    /// <summary>How many posts <see cref="MaxPendingPosts"/> refused during the current attachment (safe from any thread).</summary>
+    /// <summary>
+    /// How many posts <see cref="MaxPendingPosts"/> refused during the current attachment (safe from any thread). A refused
+    /// post may have been a release: when this grows, write the current state of the backend's controls at the next
+    /// <see cref="Poll"/>, so nothing stays held that the device released (writing a value a control already has changes
+    /// nothing, so a control held all along stays held without a new press).
+    /// </summary>
     protected long RefusedPosts
     {
         get

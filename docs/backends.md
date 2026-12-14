@@ -77,6 +77,13 @@ once `MaxPendingPosts` actions (65,536 by default; override it) wait, a further 
 `RefusedPosts` counts it, and the host warns once per attachment. Nothing already waiting is dropped, so a refused post
 is the only input a backlog can lose, and the backend can see it.
 
+A refused post may have been a release, so a backend that sees a refusal (`Post` returned false, or `RefusedPosts` grew)
+writes the current state of its controls at its next `Poll`: the latest reading of each control its thread knows, not a
+replay of what was refused. The host does not do this for it, because only the backend knows what the device reports
+now. Writing a value a control already has changes nothing, so this invents no input: a control the device released
+meanwhile ends with a real release, and one held all along stays held, without a second press or a cut-off. A backend
+that ignores refusals can leave a control held until the device next changes it.
+
 A backend that only reads in `Poll` needs no `Post`.
 
 ## Time

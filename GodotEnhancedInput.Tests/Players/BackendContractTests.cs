@@ -339,6 +339,51 @@ public sealed class BackendContractTests
         s.Backend.TryLater(() => ran++).Should().BeTrue("room again after the poll");
     }
 
+    /// <summary>
+    /// Step 6 D7 (#126): a refused post can be a release. The backend can tell (Post returns false, RefusedPosts
+    /// grows), and the contract is that it then writes the current state of its controls at its next poll. That
+    /// recovers the input with no invented change: a control released meanwhile ends with a real release, one held
+    /// all along stays held without a second press, and nothing is cut off.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARefusedPost_IsRecoveredByTheNextPollsReport_WithoutAnInventedPressOrRelease(bool heldAgain)
+    {
+        using var s = new Setup();
+        s.Backend.Limit = 1;
+        var events = new List<string>();
+        s.User.State.Runtime.ActionEventRaised += e => events.Add(e.Event.ToString());
+        float hardware = 0f;   // what the device reports now, as the backend's reading thread knows it
+        long refusalsSeen = 0;
+        s.Backend.OnPoll = b =>
+        {
+            if (b.Refused == refusalsSeen) return;
+            refusalsSeen = b.Refused;
+            b.Write(hardware);   // the contract: after a refusal, write the current state
+        };
+        s.Host.Tick(Rig.Dt);
+
+        hardware = 1f;
+        s.Backend.TryLater(() => s.Backend.Write(1f)).Should().BeTrue();
+        hardware = 0f;
+        s.Backend.TryLater(() => s.Backend.Write(0f)).Should().BeFalse("the release is refused");
+        if (heldAgain)
+        {
+            hardware = 1f;
+            s.Backend.TryLater(() => s.Backend.Write(1f)).Should().BeFalse();
+        }
+        s.Host.Tick(Rig.Dt);
+        s.Host.Tick(Rig.Dt);
+        s.Host.Tick(Rig.Dt);
+
+        s.Value.Should().Be(hardware, "the input ends as the device is");
+        events.Count(e => e == "Started").Should().Be(1, "pressed once: " + string.Join(", ", events));
+        events.Should().NotContain("Canceled", "nothing is cut off");
+        if (heldAgain) events.Should().NotContain("Completed", "held all along: no release is invented");
+        else events.Should().Contain("Completed", "the device was released: a real release");
+    }
+
     [Fact]
     public void PendingPosts_CountsWhatWaits_AndNothingIsDroppedWhileAttached()
     {

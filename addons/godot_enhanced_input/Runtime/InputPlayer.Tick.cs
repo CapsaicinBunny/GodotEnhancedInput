@@ -70,7 +70,9 @@ internal partial class InputPlayer
             PrepareTick();
             SnapshotInjections();
 
-            // Input events, one at a time.
+            // Input events, one at a time. What a tick's step budget left waiting is evaluated by this one: merged first
+            // if it would not fit (overload, see RawInputState.Coalesce), so input waits at most one extra tick.
+            Raw.CoalesceOverdue(MaxStepsPerTick);
             int steps = 0;
             // A user closed from its own callback (CallbacksSuspended) evaluates no further event: what was not
             // evaluated yet is discarded when the close finishes, and what is held is cut off as of this step.
@@ -112,6 +114,7 @@ internal partial class InputPlayer
                 ReplanIfChanged();
                 RunAfterStep();
             }
+            if (steps == MaxStepsPerTick && !CallbacksSuspended) Raw.NoteStepBudgetSpent();
 
             // The frame: every action, with the frame's per-frame amounts.
             _frameTime = frameDelta;
@@ -168,7 +171,10 @@ internal partial class InputPlayer
         set => Raw.Clock = value ?? Time.GetTicksUsec;
     }
 
-    /// <summary>Most input events one tick evaluates one by one (more wait for the next tick).</summary>
+    /// <summary>
+    /// Most input events one tick evaluates one by one. More wait for the next tick, which evaluates them first; input
+    /// that would still not fit there is merged (overload), so nothing waits more than one extra tick.
+    /// </summary>
     public const int MaxStepsPerTick = 128;
 
     /// <summary>The evaluation steps the last tick ran: one per input event evaluated, plus the frame itself.</summary>
