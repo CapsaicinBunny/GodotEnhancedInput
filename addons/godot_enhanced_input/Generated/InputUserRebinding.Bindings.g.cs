@@ -117,6 +117,7 @@ partial class InputUserRebinding
     [UserChange]
     public bool register_context(Variant context)
     {
+        if (!((global::GodotEnhancedInput.IScriptCalls)this).ScriptOpen("register_context")) return default;
         if (((IUserFeature)this).ScriptContext(context, "register_context") is not { } resolved0) return default;
         try { RegisterContext(resolved0); return true; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("register_context", e)) { return default; }
@@ -142,6 +143,7 @@ partial class InputUserRebinding
     [UserChange]
     public bool unregister_context(Variant context)
     {
+        if (!((global::GodotEnhancedInput.IScriptCalls)this).ScriptOpen("unregister_context")) return default;
         if (((IUserFeature)this).ScriptContext(context, "unregister_context") is not { } resolved0) return default;
         try { UnregisterContext(resolved0); return true; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("unregister_context", e)) { return default; }

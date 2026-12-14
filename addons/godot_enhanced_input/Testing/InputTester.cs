@@ -31,6 +31,13 @@ public sealed partial class InputTester : RefCounted, IScriptCalls
         return true;
     }
 
+    bool IScriptCalls.ScriptOpen(string method)
+    {
+        if (_host != null && IsInstanceValid(_host)) return true;
+        GD.PushError($"[GodotEnhancedInput] tester.{method}: the tester is closed.");
+        return false;
+    }
+
     private readonly VirtualHardware _hardware = new();
     private readonly List<InputFrameSnapshot> _captures = new();
     private readonly System.Collections.ObjectModel.ReadOnlyCollection<InputFrameSnapshot> _capturesView;
@@ -159,6 +166,7 @@ public sealed partial class InputTester : RefCounted, IScriptCalls
     /// more steps than a tick count holds.</exception>
     [IgnoreMember]
     [UserChange]
+    [ScriptBind("tick_for", Via = nameof(ScriptTickFor))]
     public InputTester TickFor(double seconds)
     {
         if (!(seconds >= 0) || double.IsInfinity(seconds))
@@ -167,6 +175,15 @@ public sealed partial class InputTester : RefCounted, IScriptCalls
         double steps = Math.Round(seconds / _step);
         if (steps > int.MaxValue) throw new ArgumentOutOfRangeException(nameof(seconds), seconds, "More steps than one call ticks; tick in parts.");
         return Tick(Math.Max(1, (int)steps));
+    }
+
+    // tick_for (Via): refused on a closed tester, as before generation, even for a time that ticks nothing (C# returns).
+    [IgnoreMember]
+    private bool ScriptTickFor(double seconds, string method)
+    {
+        _ = Live;
+        TickFor(seconds);
+        return true;
     }
 
     // ------------------------------------------------------------------

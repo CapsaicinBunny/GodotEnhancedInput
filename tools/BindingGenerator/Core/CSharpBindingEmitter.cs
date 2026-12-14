@@ -77,7 +77,18 @@ internal static class CSharpBindingEmitter
         string neutral = m.Refused ?? (m.Returns.Kind is VariantKind.Array ? "new()" : m.CSharpReturn == "string[]" ? "System.Array.Empty<string>()" : m.CSharpReturn == "string" ? "string.Empty" : "default");
         string refused = returnsVoid ? "return;" : $"return {neutral};";
         text.Append('\n').Append(indent).Append("    {\n");
-        foreach (var check in m.Pre) text.Append(indent).Append("        ").Append(check.Replace("{refused}", refused, StringComparison.Ordinal)).Append('\n');
+        // A change on a closed object is refused as closed before an action or context is looked up by its name, which a
+        // closed user no longer has (IScriptCalls.ScriptOpen); other argument checks keep their place, as before generation.
+        bool open = !m.OpenBeforeLookup;
+        foreach (var check in m.Pre)
+        {
+            if (!open && (check.Contains(".ScriptAction(", StringComparison.Ordinal) || check.Contains(".ScriptContext(", StringComparison.Ordinal)))
+            {
+                text.Append(indent).Append("        if (!").Append(Analyzer.ScriptCalls).Append(".ScriptOpen(\"").Append(m.Name).Append("\")) ").Append(refused).Append('\n');
+                open = true;
+            }
+            text.Append(indent).Append("        ").Append(check.Replace("{refused}", refused, StringComparison.Ordinal)).Append('\n');
+        }
         string call = m.VoidAsBool ? $"{m.Body}; return true;" : returnsVoid ? $"{m.Body};" : $"return {m.Body};";
         if (m.Guard == Guard.None)
         {

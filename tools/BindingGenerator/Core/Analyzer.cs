@@ -633,6 +633,10 @@ internal sealed class Analyzer
     private static bool HasMark(ISymbol member, string attribute)
         => member.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == Ns + attribute);
 
+    // A type whose IScriptCalls.ScriptOpen is not the default: a user feature (FeatureAccess.Open), or one implementing it.
+    private static bool ChecksOpen(INamedTypeSymbol type)
+        => IsUserFeature(type) || type.GetMembers().Any(m => m.Name == Ns + "IScriptCalls.ScriptOpen");
+
     private static bool IsUserFeature(INamedTypeSymbol type)
         => type.AllInterfaces.Any(i => i.ToDisplayString() == "GodotEnhancedInput.IUserFeature");
 
@@ -642,6 +646,7 @@ internal sealed class Analyzer
         if (generated != null && spec.Kind == FormKind.Property) generated = generated with { IsProperty = true };
         if (generated != null && spec.Refused != null) generated = generated with { Refused = spec.Refused };
         if (generated == null || guard == Guard.None) return generated;
+        if (guard == Guard.Change && ChecksOpen(type)) generated = generated with { OpenBeforeLookup = true };
         // A void change answers whether it ran: false when an argument or the member refused it. So does one that returns
         // its own object for chaining (a tester's Tick(): scripts do not chain).
         if (guard == Guard.Change && spec.Via == null && (generated.CSharpReturn == "void" || spec.Symbol is IMethodSymbol { ReturnType: var r } && SymbolEqualityComparer.Default.Equals(r, type)))

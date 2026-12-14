@@ -62,6 +62,7 @@ partial class InputUserSettings
     [UserChange]
     public bool set_hold_to_toggle(Variant action, bool toggle)
     {
+        if (!((global::GodotEnhancedInput.IScriptCalls)this).ScriptOpen("set_hold_to_toggle")) return default;
         if (((IUserFeature)this).ScriptAction(action, "set_hold_to_toggle") is not { } resolved0) return default;
         try { SetHoldToToggle(resolved0, toggle); return true; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_hold_to_toggle", e)) { return default; }

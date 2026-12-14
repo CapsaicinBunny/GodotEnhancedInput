@@ -206,7 +206,7 @@ partial class InputTester
     [UserChange]
     public bool tick_for(double seconds)
     {
-        try { TickFor(seconds); return true; }
+        try { return ScriptTickFor(seconds, "tick_for"); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("tick_for", e)) { return default; }
     }
 }

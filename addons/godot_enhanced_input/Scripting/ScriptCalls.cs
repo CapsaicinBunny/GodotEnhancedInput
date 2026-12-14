@@ -17,4 +17,12 @@ internal interface IScriptCalls
     /// every member, its script forms included).
     /// </summary>
     bool ScriptRefused(string method, Exception error);
+
+    /// <summary>
+    /// Whether a change (a member marked [UserChange], or a feature's setter) may run: false, with this type's error,
+    /// once the object it changes is closed. Checked before an action or context argument is looked up by its name, so a
+    /// closed user's feature or a closed tester is reported as closed, not as an unknown name (as the hand-written forms
+    /// did); other argument checks keep their place.
+    /// </summary>
+    bool ScriptOpen(string method) => true;
 }

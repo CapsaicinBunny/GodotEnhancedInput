@@ -77,6 +77,12 @@ internal sealed record ScriptMethod(
     /// <summary>For a generated form: how the call is guarded (the type's shared script-call contract, D7).</summary>
     public Guard Guard { get; init; }
 
+    /// <summary>
+    /// For a generated change on a type that implements <c>IScriptCalls.ScriptOpen</c> (a user feature, the tester): a
+    /// closed object is refused before an action or context argument is looked up, not reported as an unknown name.
+    /// </summary>
+    public bool OpenBeforeLookup { get; init; }
+
     /// <summary>For a generated form of a void member on a guarded type: the script form answers whether it ran.</summary>
     public bool VoidAsBool { get; init; }
 

@@ -13,6 +13,7 @@ partial class InputUserOwnership
     [UserChange]
     public bool clear(Variant action)
     {
+        if (!((global::GodotEnhancedInput.IScriptCalls)this).ScriptOpen("clear")) return default;
         if (((IUserFeature)this).ScriptAction(action, "clear") is not { } resolved0) return default;
         try { Clear(resolved0); return true; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("clear", e)) { return default; }
@@ -46,6 +47,7 @@ partial class InputUserOwnership
     [UserChange]
     public bool select_injection(Variant action)
     {
+        if (!((global::GodotEnhancedInput.IScriptCalls)this).ScriptOpen("select_injection")) return default;
         if (((IUserFeature)this).ScriptAction(action, "select_injection") is not { } resolved0) return default;
         try { SelectInjection(resolved0); return true; }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("select_injection", e)) { return default; }

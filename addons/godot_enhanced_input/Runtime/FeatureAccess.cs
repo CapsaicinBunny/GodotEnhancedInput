@@ -258,6 +258,9 @@ internal interface IUserFeature : IScriptCalls
         return true;
     }
 
+    /// <summary>A generated change: refused, with the feature's error, once the user is not open.</summary>
+    bool IScriptCalls.ScriptOpen(string method) => Access.Open(method);
+
     /// <summary>The signals this feature declares; their connections end when the user closes.</summary>
     StringName[] Signals { get; }
 }
