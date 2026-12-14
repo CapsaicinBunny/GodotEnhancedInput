@@ -511,51 +511,77 @@ internal sealed partial class RawInputState
                 return V4(sum.X, sum.Y, 0f);
             }
             case RawKind.TouchPosition when key.Device == SourceKey.AnyDevice:
-                // The lowest-numbered finger that is down this tick.
-                var fingers = DeviceList(RawKind.TouchPressed);
-                for (int n = 0; n < fingers.Count; n++)
-                {
-                    int finger = fingers[n];
-                    var position = key with { Device = finger };
-                    if (Masked(mask, position)) continue;
-                    if (Observed(SourceKey.ForTouch(TouchChannel.Pressed, finger)) != Vector4.Zero) return GetCurrent(position);
-                }
-                return Vector4.Zero;
+            {
+                int finger = SelectedDevice(key, mask);
+                return finger < 0 ? Vector4.Zero : GetCurrent(key with { Device = finger });
+            }
             case RawKind.TouchPosition:
                 return Masked(mask, key) ? Vector4.Zero : GetCurrent(key);
         }
 
         if (key.Device == SourceKey.AnyDevice && key.IsPerDevice)
         {
-            var devices = DeviceList(key.Kind);
-            var best = Vector4.Zero;
-            for (int n = 0; n < devices.Count; n++)
-            {
-                var exact = key with { Device = devices[n] };
-                if (Masked(mask, exact)) continue;
-                var v = Observed(exact);
-                if (v.LengthSquared() > best.LengthSquared()) best = v;
-            }
-            return best;
+            int device = SelectedDevice(key, mask);
+            return device < 0 ? Vector4.Zero : Observed(key with { Device = device });
         }
 
         return Masked(mask, key) ? Vector4.Zero : Observed(key);
     }
 
     /// <summary>
+    /// The device (or finger) a channel on any device is read from (<see cref="Read(in SourceKey, IChannelMask)"/>):
+    /// the unmasked device whose value is strongest — of equals, the lowest-numbered — or, for a touch position, the
+    /// lowest-numbered finger down. −1 when none gives it a value. Consumption asks this too, so what a binding claims
+    /// on any device is the device its reading takes (InputPlayer.Consumption.cs).
+    /// </summary>
+    public int SelectedDevice(in SourceKey key, IChannelMask mask)
+    {
+        if (!key.IsPerDevice || key.Device != SourceKey.AnyDevice) return key.Device;
+        if (key.Kind == RawKind.TouchPosition)
+        {
+            var fingers = DeviceList(RawKind.TouchPressed);
+            for (int n = 0; n < fingers.Count; n++)
+            {
+                int finger = fingers[n];
+                if (Masked(mask, key with { Device = finger })) continue;
+                if (Observed(SourceKey.ForTouch(TouchChannel.Pressed, finger)) != Vector4.Zero) return finger;
+            }
+            return -1;
+        }
+        var devices = DeviceList(key.Kind);
+        int best = -1;
+        float bestStrength = 0f;
+        for (int n = 0; n < devices.Count; n++)
+        {
+            var exact = key with { Device = devices[n] };
+            if (Masked(mask, exact)) continue;
+            float strength = Observed(exact).LengthSquared();
+            if (strength > bestStrength) (best, bestStrength) = (devices[n], strength);
+        }
+        return best;
+    }
+
+    /// <summary>
     /// Both axes of a joypad stick, taken together from one device: the given one, or — for
-    /// <see cref="SourceKey.AnyDevice"/> — the unmasked device whose stick is pushed furthest. Two pads
-    /// never combine into a direction neither of them points.
+    /// <see cref="SourceKey.AnyDevice"/> — the unmasked device whose stick is pushed furthest (<see cref="SelectedStick"/>).
+    /// Two pads never combine into a direction neither of them points.
     /// </summary>
     public Vector2 ReadStick(JoyAxis x, JoyAxis y, int device, IChannelMask mask = null)
     {
-        if (device >= 0) return StickOf(x, y, device, mask);
-        var best = Vector2.Zero;
+        if (device < 0) device = SelectedStick(x, y, mask);
+        return device < 0 ? Vector2.Zero : StickOf(x, y, device, mask);
+    }
+
+    /// <summary>The pad an any-pad stick is read from: the unmasked one pushed furthest, of equals the lowest-numbered; −1 when none is pushed.</summary>
+    public int SelectedStick(JoyAxis x, JoyAxis y, IChannelMask mask)
+    {
+        int best = -1;
+        float bestStrength = 0f;
         var devices = DeviceList(RawKind.JoyAxis);
         for (int n = 0; n < devices.Count; n++)
         {
-            var v = StickOf(x, y, devices[n], mask);
-            if (v.LengthSquared() > best.LengthSquared()) best = v;
+            float strength = StickOf(x, y, devices[n], mask).LengthSquared();
+            if (strength > bestStrength) (best, bestStrength) = (devices[n], strength);
         }
         return best;
     }

@@ -25,10 +25,12 @@ internal partial class InputPlayer
         public bool Conditional;         // what it claims on one channel depends on other channels or devices
         public bool Frame;               // reads input that changes without an event of its own (motion, polled controls)
         public bool Eligible;            // its action runs: enabled, not paused out, its context not blocked
-        public int OwnChannels;
+        public int OwnChannels;           // how many of the channels gathered for its dependents are its own
         public InputSource CompiledFrom;  // the source its program was compiled from, at InputSource.EditVersion CompiledAt
-        public int CompiledAt;          // how many of the channels gathered for its dependents are its own
+        public int CompiledAt;
+        public ActionValueKind CompiledKind;   // the action's kind it was compiled for (a pose reads as one sample only for pose actions)
         public ActionProgram[] Dependents = System.Array.Empty<ActionProgram>();
+        public StructuredReadMemory PeekMemory;   // what a sample reading follows before the binding has read once
     }
 
     /// <summary>A leaf of a claimant's program that reads a channel.</summary>
@@ -110,10 +112,10 @@ internal partial class InputPlayer
             if (!binding.Action.ConsumeInput || binding.Entry.Rank >= lowest || binding.Source == null || binding.Source.Kind == SourceKind.None) continue;
             var claimant = binding.ClaimantCache ??= new Claimant { Binding = binding };
             int editVersion = InputSource.EditVersion;
-            if (!ReferenceEquals(claimant.CompiledFrom, binding.Source) || claimant.CompiledAt != editVersion)
+            if (!ReferenceEquals(claimant.CompiledFrom, binding.Source) || claimant.CompiledAt != editVersion || claimant.CompiledKind != binding.Action.ValueKind)
             {
                 _claimScratch.Clear();
-                binding.Source.CompileClaim(_claimScratch, _useScratch);
+                binding.Source.CompileClaim(_claimScratch, _useScratch, binding.Action.ValueKind);
                 if (!System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_claimScratch).SequenceEqual(claimant.Program.AsSpan()))
                 {
                     claimant.Program = _claimScratch.ToArray();
@@ -122,6 +124,7 @@ internal partial class InputPlayer
                 _claimScratch.Clear();
                 claimant.CompiledFrom = binding.Source;
                 claimant.CompiledAt = editVersion;
+                claimant.CompiledKind = binding.Action.ValueKind;
             }
             var program = claimant.Program;
             claimant.Rank = binding.Entry.Rank;
@@ -351,13 +354,10 @@ internal partial class InputPlayer
         if (own.IsPerDevice && own.Device != SourceKey.AnyDevice && own.Device != key.Device) return false;
         if (!Visible(claimant, key, node.Test, ownView: false)) return false;
         int parent = claimant.Parent[at];
-        if (own.IsPerDevice && own.Device == SourceKey.AnyDevice)
+        if (node.SelectsDevice)
         {
-            if (parent >= 0 && program[parent].Op == ClaimOp.Unit)
-            {
-                if (SelectedDevice(claimant, parent) != key.Device) return false;
-            }
-            else if (node.SelectsDevice && SelectedDevice(claimant, at) != key.Device) return false;
+            int device = SelectedDevice(claimant, parent >= 0 && program[parent].Op == ClaimOp.Unit ? parent : at);
+            if (device != InputSource.EveryDevice && device != key.Device) return false;
         }
         if (claimant.HasAllOf)
             for (int up = parent; up >= 0; up = claimant.Parent[up])
@@ -401,7 +401,12 @@ internal partial class InputPlayer
             case ClaimOp.Leaf:
             {
                 var own = Raw.PhysicalOf(node.Key);
-                if (!own.IsPerDevice || own.Device != SourceKey.AnyDevice) return Visible(claimant, own, node.Test, ownView: true);
+                if (!node.SelectsDevice) return Visible(claimant, own, node.Test, ownView: true);
+                // On any device: the device its reading takes (or, summed, any).
+                int parent = claimant.Parent[at];
+                int device = SelectedDevice(claimant, parent >= 0 && program[parent].Op == ClaimOp.Unit ? parent : at);
+                if (device >= 0) return Visible(claimant, own with { Device = device }, node.Test, ownView: true);
+                if (device != InputSource.EveryDevice) return false;
                 var devices = Raw.DeviceList(own.Kind);
                 for (int n = 0; n < devices.Count; n++)
                     if (Visible(claimant, own with { Device = devices[n] }, node.Test, ownView: true)) return true;
@@ -421,78 +426,38 @@ internal partial class InputPlayer
     }
 
     /// <summary>
-    /// The device or finger a claimant's input on any device takes (a leaf, or a unit read as one sample), as its reading
-    /// does: the one it follows while that has input, else the lowest finger down (positions), the first or last finger
-    /// down (contacts), the first device with input (poses), or the strongest — of equals, the one that became active
-    /// first. −1 when none has input.
+    /// The device or finger a claimant's input on any device takes (a leaf, or a unit read as one sample): asked of the
+    /// source itself, through the claimant's own view of the input (what is hidden from its context, its controllers),
+    /// so it is the device its reading takes, by the same code (<see cref="InputSource.ReadingDevice"/>). A sample
+    /// reading's followed device or finger is the binding's own memory of it, read but not changed.
+    /// <see cref="InputSource.EveryDevice"/> for a reading that sums them; −1 when none.
     /// </summary>
     [IgnoreMember]
     private int SelectedDevice(Claimant claimant, int at)
     {
-        var program = claimant.Program;
-        var node = program[at];
-        int first = node.Op == ClaimOp.Unit ? at + 1 : at, end = at + node.Size;
-        var kind = Raw.PhysicalOf(program[first].Key).Kind;
-        var select = node.Select;
-
-        if (select is ClaimSelect.Followed or ClaimSelect.FirstFinger or ClaimSelect.LatestFinger)
+        var node = claimant.Program[at];
+        var source = node.Source;
+        if (source == null) return SourceKey.AnyDevice;
+        var binding = claimant.Binding;
+        StructuredReadMemory memory = null;
+        if (node.Sample)
         {
-            var memories = claimant.Binding.Entry.Memories;
-            int index = claimant.Binding.Index;
-            var followed = index < memories.Length ? memories[index]?.Structured : null;
-            int device = followed == null ? -1 : select == ClaimSelect.Followed ? followed.Locked : followed.WasDown ? followed.LastFinger : -1;
-            if (device >= 0 && DeviceInUse(claimant, first, end, device, out _, out _)) return device;
+            var memories = binding.Entry.Memories;
+            var own = binding.Index < memories.Length ? memories[binding.Index] : null;
+            memory = (own != null && ReferenceEquals(own.Binding, binding.Binding) && ReferenceEquals(own.Source, binding.Source) ? own.Structured : null) ?? (claimant.PeekMemory ??= new StructuredReadMemory());
         }
-
-        var devices = Raw.DeviceList(kind);
-        int best = -1;
-        float bestStrength = -1f;
-        ulong bestOrder = 0;
-        for (int n = 0; n < devices.Count; n++)
+        var (entry, controllers, keys) = (_readEntry, _readControllers, _readKeys);
+        BeginBindingRead(binding);
+        try
         {
-            int device = devices[n];
-            if (!DeviceInUse(claimant, first, end, device, out float strength, out ulong order)) continue;
-            switch (select)
-            {
-                case ClaimSelect.Followed or ClaimSelect.LowestFinger:
-                    return device;
-                case ClaimSelect.FirstFinger:
-                    if (best < 0 || order < bestOrder) (best, bestOrder) = (device, order);
-                    break;
-                case ClaimSelect.LatestFinger:
-                    if (best < 0 || order > bestOrder) (best, bestOrder) = (device, order);
-                    break;
-                default:
-                    if (best < 0 || strength > bestStrength || (strength == bestStrength && order < bestOrder))
-                        (best, bestStrength, bestOrder) = (device, strength, order);
-                    break;
-            }
+            return source.ReadingDevice(this, node.Sample, memory);
         }
-        return best;
-    }
-
-    // Whether a claimant has any of the leaves first..end in use on a device as it reads them, how strong they are
-    // together, and when the earliest of them became active.
-    [IgnoreMember]
-    private bool DeviceInUse(Claimant claimant, int first, int end, int device, out float strength, out ulong order)
-    {
-        var program = claimant.Program;
-        bool any = false;
-        strength = 0f;
-        order = ulong.MaxValue;
-        for (int i = first; i < end; i++)
+        finally
         {
-            var node = program[i];
-            if (node.Op != ClaimOp.Leaf) continue;
-            var key = Raw.PhysicalOf(node.Key) with { Device = device };
-            if (!Visible(claimant, key, node.Test, ownView: true)) continue;
-            any = true;
-            strength += ReadRaw(key, null).LengthSquared();
-            var pressed = key.IsTouch ? SourceKey.ForTouch(TouchChannel.Pressed, device) : key;
-            ulong at = Raw.PressOrder(pressed);
-            if (at != 0 && at < order) order = at;
+            _readEntry = entry;
+            _readControllers = controllers;
+            _readKeys = keys;
         }
-        return any;
     }
 
     // What ChannelUse finds among a binding's channels that have input now: hidden by a claim and had by the binding

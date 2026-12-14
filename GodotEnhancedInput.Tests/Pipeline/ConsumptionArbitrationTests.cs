@@ -88,7 +88,7 @@ public class ConsumptionArbitrationTests(EngineFixture fixture)
         rig.Player.FeedEvent(Pad(1, JoyButton.A, true));
         rig.Tick();
         rig.Player.IsTriggered(upper).Should().BeTrue();
-        rig.Player.IsTriggered(lower).Should().BeTrue("pad 1's press is not what the binding above reads: it keeps pad 0, the first");
+        rig.Player.IsTriggered(lower).Should().BeTrue("pad 1's press is not what the binding above reads: of equal buttons it reads pad 0, the lowest-numbered");
 
         rig.Player.FeedEvent(Pad(1, JoyButton.A, false));
         rig.Tick();
@@ -118,27 +118,6 @@ public class ConsumptionArbitrationTests(EngineFixture fixture)
         rig.Player.GetState(lower).EndReason.Should().Be(InputEndReason.Blocked, "pad 1 was taken away, not let go");
         log.Where(s => s.Action == "upper").Count(s => s.Event == ActionEvents.Triggered).Should().Be(1,
             "the binding above read a held button all along: a handover is no new press");
-    }
-
-    [Fact]
-    public void AnyPadAbove_PressedOnTwoPads_KeepsTheFirstPressed_NotTheLowestNumbered()
-    {
-        var upper = Make.Action("upper");
-        var lower = Make.Action("lower");
-        using var rig = new Rig()
-            .Add(Make.Context("Lower", Make.Bind(lower, InputSource.ForJoyButton(JoyButton.A))), 0)
-            .Add(Make.Context("Upper", Make.Bind(upper, InputSource.ForJoyButton(JoyButton.A))), 10);
-
-        rig.Player.FeedEvent(Pad(1, JoyButton.A, true));
-        rig.Tick();
-        rig.Player.FeedEvent(Pad(0, JoyButton.A, true));
-        rig.Tick();
-        rig.Player.IsTriggered(lower).Should().BeTrue("pad 0's press came second: the binding above keeps pad 1, its first");
-
-        rig.Player.FeedEvent(Pad(0, JoyButton.A, false));
-        rig.Tick();
-        rig.Player.IsTriggered(lower).Should().BeFalse();
-        rig.Player.GetState(lower).EndReason.Should().Be(InputEndReason.Released, "what it had, pad 0, was let go; pad 1 never was its");
     }
 
     [Fact]

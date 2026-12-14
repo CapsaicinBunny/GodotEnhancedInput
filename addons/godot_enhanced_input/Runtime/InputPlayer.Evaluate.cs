@@ -818,6 +818,10 @@ internal partial class InputPlayer : IChannelMask
 
     Vector4 ISourceReader.Read(in SourceKey key) => ReadRaw(key, _readEntry != null ? this : null);
 
+    int ISourceReader.SelectedDevice(in SourceKey key) => Raw.SelectedDevice(key, _readEntry != null ? this : null);
+
+    int ISourceReader.SelectedStick(JoyAxis x, JoyAxis y) => Raw.SelectedStick(x, y, _readEntry != null ? this : null);
+
     ulong ISourceReader.PressOrder(in SourceKey key) => Raw.PressOrder(key);
 
     IReadOnlyList<int> ISourceReader.DevicesWith(RawKind kind) => Raw.DeviceList(kind);

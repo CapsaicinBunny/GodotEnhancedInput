@@ -225,6 +225,16 @@ public partial class InputSource
     /// </summary>
     private int ResolveDevice(ISourceReader reader, StructuredReadMemory memory, out bool mixed)
     {
+        int device = PeekDevice(reader, memory, out mixed, out bool follow);
+        if (follow) memory.Locked = device >= 0 ? device : -1;
+        return device;
+    }
+
+    // ResolveDevice without changing what the reading follows (follow: whether it would): consumption asks it what a
+    // binding's reading takes (ReadingDevice).
+    private int PeekDevice(ISourceReader reader, StructuredReadMemory memory, out bool mixed, out bool follow)
+    {
+        follow = false;
         mixed = false;
         int explicitDevice = int.MinValue;
         int primary = -1;
@@ -242,19 +252,23 @@ public partial class InputSource
 
         // A device with the first part (a pose's position) is kept, else the first one that has it.
         if (memory.Locked >= 0 && reader.IsPresent(memory.PartKeys[primary] with { Device = memory.Locked })) return memory.Locked;
+        follow = true;
         int found = FirstDeviceWith(reader, memory.PartKeys[primary]);
-        if (found >= 0) return memory.Locked = found;
+        if (found >= 0) return found;
         // No device has it: a partial tracker (rotation only, say) is followed while any of its parts is present.
         if (memory.Locked >= 0)
             for (int p = primary + 1; p < memory.PartKeys.Length; p++)
-                if (IsDevicePart(memory, p) && reader.IsPresent(memory.PartKeys[p] with { Device = memory.Locked })) return memory.Locked;
+                if (IsDevicePart(memory, p) && reader.IsPresent(memory.PartKeys[p] with { Device = memory.Locked }))
+                {
+                    follow = false;
+                    return memory.Locked;
+                }
         for (int p = primary + 1; p < memory.PartKeys.Length; p++)
         {
             if (!IsDevicePart(memory, p)) continue;
             found = FirstDeviceWith(reader, memory.PartKeys[p]);
-            if (found >= 0) return memory.Locked = found;
+            if (found >= 0) return found;
         }
-        memory.Locked = -1;
         return SourceKey.AnyDevice;
     }
 
@@ -436,7 +450,8 @@ public partial class InputSource
 
     private bool Down(ISourceReader reader, int finger) => reader.Read(SourceKey.ForTouch(TouchChannel.Pressed, finger)) != Vector4.Zero;
 
-    private int ChooseFinger(ISourceReader reader, StructuredReadMemory memory)
+    // follow false: only which finger, without marking a hand-over (consumption asks it: ReadingDevice).
+    private int ChooseFinger(ISourceReader reader, StructuredReadMemory memory, bool follow = true)
     {
         if (TouchIndex >= 0) return TouchIndex;
         // The finger followed so far stays until its final sample was given (Ended or Canceled).
@@ -446,7 +461,7 @@ public partial class InputSource
             if (!stillDown || ContactSelection != ContactSelection.Latest) return memory.LastFinger;
             // Latest: a newer finger takes over, but the followed contact first gets its final sample (Canceled:
             // it was not lifted); the newer one begins in the next frame.
-            if (PickFinger(reader) != memory.LastFinger) memory.HandOver = true;
+            if (follow && PickFinger(reader) != memory.LastFinger) memory.HandOver = true;
             return memory.LastFinger;
         }
         return PickFinger(reader);

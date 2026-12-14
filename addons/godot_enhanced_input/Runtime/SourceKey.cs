@@ -203,6 +203,12 @@ internal interface ISourceReader
     /// <summary>Both axes of a stick from one device (for any device: the one pushed furthest).</summary>
     Vector2 ReadStick(JoyAxis x, JoyAxis y, int device);
 
+    /// <summary>The device or finger <see cref="Read"/> takes a channel on any device from (−1: none gives it a value).</summary>
+    int SelectedDevice(in SourceKey key) => -1;
+
+    /// <summary>The pad <see cref="ReadStick"/> takes an any-pad stick from (−1: none is pushed).</summary>
+    int SelectedStick(JoyAxis x, JoyAxis y) => -1;
+
     /// <summary>
     /// When the channel last went from zero to non-zero, as an ever-increasing count (larger = later; 0 =
     /// never). Opposing-input rules (<see cref="OpposingInputs"/>) use it to tell which side came last.

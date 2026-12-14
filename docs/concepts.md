@@ -113,10 +113,9 @@ menu_handle.release()
   held. A hold or a tap in progress takes its key from its press: consumption follows the input, not the trigger. A
   binding that cannot run takes nothing: its action disabled, left out by the control scheme or the layout, not
   running while paused, or its context blocked. Bindings in the same context never take input from each other.
-  On any device, a binding takes only the device its reading uses: the strongest pad (of pads pressed equally,
-  the one pressed first, which it keeps), the finger a touch position or contact follows, the device a pose
-  follows; another pad's press still reaches the contexts below, and a mapping limited to some controllers
-  (*Controllers*: PlayStation only…) takes nothing from the others. A macro's steps read their keys and sticks
+  On any device or finger, a binding takes only the device or finger its reading takes, as the reading itself
+  chooses it (see the table below); another pad's press still reaches the contexts below, and a mapping limited to
+  some controllers (*Controllers*: PlayStation only…) takes nothing from the others. A macro's steps read their keys and sticks
   through their mapping's context too: a key taken above, or held when the context opened, is not seen by them. A
   key no binding reads does nothing and is taken by nobody. See [handing input over](#handing-input-over) for
   what an action sees when input moves between contexts.
@@ -148,6 +147,28 @@ When input moves from one context to another while it is held, nothing is presse
 - **Structured input** (poses, rays, contacts, pens) is one sample of one device or finger: the binding above
   takes every channel of the device or finger it follows, never part of a sample. A contact below that loses its
   finger ends as canceled; it does not follow another finger in the middle of a contact.
+
+Which device or finger a source on any device reads, and so takes, is decided once, by the source's reading; what it
+takes from the contexts below is never chosen separately:
+
+| Source on any device or finger | Reads (and takes) | Keeps it? |
+|---|---|---|
+| Joypad button, axis, half axis, sensor, touchpad, device control (read as numbers) | the device whose value is strongest (an axis by its magnitude, either side); of equals, the lowest-numbered | no: each step, the strongest now |
+| Joypad stick | the pad whose stick is pushed furthest; of equals, the lowest-numbered | no |
+| Touch position, pressure, velocity | the lowest-numbered finger down (position), else the strongest finger | no |
+| Touch drag | every finger, summed | — |
+| Touch contact (a contact action) | the finger it follows until lifted; else the first finger down (`ContactSelection.Latest`: the newest, handed over at the next frame) | yes, until lifted |
+| Pose, 2D pose, ray (a pose or ray action), skeleton or custom record | the device it follows while that has the first part (a pose's position); else the first device that has it | yes, while tracked |
+| Pose or ray bound to a number action (read as its position, or a ray's direction) | the device whose position (direction) is strongest | no |
+
+A stick, a pose, a ray and a contact are taken whole from that device or finger, every channel of it, however the
+binding reads them.
+
+A half axis reads the strongest pad whichever way it points, so a pad pushed further the other way gives zero and
+takes nothing, and a weaker pad pointing the claimed way is not taken either. Because buttons and sticks keep no
+device, a pad that becomes the strongest (or, pressed equally, is lower-numbered) takes over: the action below that
+had it is canceled with `Blocked`, and when the reading moves away again, the input still held below resumes as
+held all along.
 
 ## The tick
 
