@@ -584,7 +584,7 @@ public enum InputEndReason
     SystemCanceled,
     /// <summary>A newer input took over (a touch contact with <see cref="ContactSelection.Latest"/> moving to a newer finger).</summary>
     TakenOver,
-    /// <summary>The user switched binding layouts and the binding changed in the new one (<see cref="InputUserLayouts.Set(string)"/>).</summary>
+    /// <summary>The user switched binding layouts and the binding changed or is disabled in the new one (<see cref="InputUserLayouts.Set(string)"/>).</summary>
     LayoutChanged,
 }
 

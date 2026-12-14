@@ -245,8 +245,8 @@ internal partial class InputPlayer : IChannelMask
             // still held through another binding goes on without a cut.
             if (hiddenCut.HasValue && ActionValue.IsZeroOf(kind, firing)) cut ??= hiddenCut;
             // The same for a binding that giving it input left with the control scheme.
-            if (_schemeCuts.Count > 0 && _schemeCuts.Remove(action, out var schemeCut) && ActionValue.IsZeroOf(kind, firing)
-                && state.Phase != TriggerPhase.Idle) cut ??= schemeCut;
+            if (_planCuts.Count > 0 && _planCuts.Remove(action, out var planCut) && ActionValue.IsZeroOf(kind, firing)
+                && state.Phase != TriggerPhase.Idle) cut ??= planCut;
 
             // The action's own modifiers and triggers as the layout has them (memories start afresh when it swaps them).
             var actionModifiers = ActionModifiers(action);

@@ -128,7 +128,7 @@ internal partial class InputPlayer
         finally
         {
             _ticking = false;
-            _schemeCuts.Clear();
+            _planCuts.Clear();
         }
         if (_profileFrame != null)
         {
@@ -346,6 +346,8 @@ internal partial class InputPlayer
         _unboundBuffers.Clear();   // the context changes take effect: what they left unbound stays forgotten
         InvalidatePrompts();   // also edits to active contexts and layouts, which are seen only here
         _replacedReason = _layoutSwitched ? InputEndReason.LayoutChanged : InputEndReason.BindingChanged;
+        foreach (var (action, reason) in _removedCuts) _planCuts.TryAdd(action, reason);
+        _removedCuts.Clear();
         _layoutSwitched = false;
         _layoutSignature = _layout?.Signature ?? 0;
         _actionSettings.Clear();
@@ -620,11 +622,21 @@ internal partial class InputPlayer
     {
         var memory = entry.Memories[index];
         if (memory == null || memory.Suppressed || !ReferenceEquals(memory.Binding, binding)) return;
-        if (memory.Held && _states.TryGetValue(action, out var state) && state.Phase != TriggerPhase.Idle)
-            _schemeCuts.TryAdd(action, reason);
+        if (GivesInput(memory, action)) _planCuts.TryAdd(action, reason);
         memory.Held = false;
         memory.Reset();
+        memory.Structured?.Reset();
+        memory.ActuatedSince = 0;
         memory.Suppressed = true;
+    }
+
+    // Whether a binding (its memory) gives its active action input: a numeric binding read non-zero, a structured one
+    // owning the action's sample.
+    private bool GivesInput(BindingMemory memory, EnhancedInputAction action)
+    {
+        if (action == null || !_states.TryGetValue(action, out var state) || state.Phase == TriggerPhase.Idle) return false;
+        if (!ValueFields.IsStructured(action.ValueKind)) return memory.Held;
+        return memory.Binding != null && (ReferenceEquals(state.Owner, memory.Binding) || ReferenceEquals(state.ExplicitOwner, memory.Binding));
     }
 
     private static T[] Snapshot<[MustBeVariant] T>(Godot.Collections.Array<T> array, T[] previous) where T : GodotObject
