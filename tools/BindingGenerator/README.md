@@ -93,6 +93,13 @@ one). When the editor rebuilds the C# assembly it saves and restores exactly the
 reset a live editor instance's state, such as its child controls, on every rebuild. The generator lists them as kept
 (the summary line and `--report`); a `[Tool]` class's methods are hidden like any other.
 
+On a `[ScriptApi]` type Godot also registers the public C# members under their C# names, a second surface beside the
+generated snake_case API (D12): each must be `[IgnoreMember]` too (`SB053`; `--migrate` adds the mark), but for what
+Godot or the editor needs by that name: engine callbacks (`_Ready`), overrides of an engine or .NET member
+(`ToString`), `[Export]` properties (the inspector, saved files), virtual members, and a `[Tool]` class's data. Classes
+that are not `[ScriptApi]` have no generated API, so their public members stay registered: which of them scripts
+should use is the owner's decision.
+
 What Godot really binds is also checked against the running engine, in the plugin's test suite:
 
 - `ScriptBindingManifestTests` compares the manifest with each script's method and property lists as Godot reports

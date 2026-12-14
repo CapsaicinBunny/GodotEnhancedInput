@@ -576,6 +576,35 @@ public sealed class GeneratorTests
         }, all);
     }
 
+    // D12: on a [ScriptApi] type Godot also registers the public C# members under their C# names, beside the generated
+    // snake_case API. Each must be [IgnoreMember] (SB053), but for what Godot or the editor needs by that name.
+    [Fact]
+    public void ThePascalCaseSecondSurface_OfAScriptType_MustBeIgnored_ButForWhatGodotNeeds()
+    {
+        const string source = Header + """
+            [assembly: ScriptApi(typeof(Thing))]
+            public partial class Thing : Node
+            {
+                public bool IsOpen => true;
+                public void Close() { }
+                [IgnoreMember] public void Hidden() { }
+                [Export] public int Count { get; set; }
+                public override void _Ready() { }
+                public override string ToString() => "thing";
+                public virtual void Customize() { }
+            }
+            public partial class NotScriptFacing : RefCounted { public void Open() { } }
+            """;
+        var (built, trees, _) = Sources(source).AsBuilt(Array.Empty<(string, string)>());
+        var all = ScriptSurface.SecondSurface(built, trees).Select(e => $"{e.Type.Name}.{e.Member.Name}={e.Kept ?? "hide"}").Order(StringComparer.Ordinal);
+        Assert.Equal(new[]
+        {
+            "Thing.Close=hide", "Thing.Count=[Export]", "Thing.Customize=virtual", "Thing.IsOpen=hide",
+            "Thing.ToString=overrides an engine or .NET member", "Thing._Ready=engine callback",
+        }, all);
+        Assert.Equal("SB053", ScriptSurface.ToDiagnostic(ScriptSurface.SecondSurface(built, trees).First(e => e.Member.Name == "Close")).Code);
+    }
+
     // A script member only the editor build has: the export builds would compile other bindings than the committed ones.
     [Fact]
     public void AScriptMemberUnderToolsOnly_FailsTheConfigurationCheck()

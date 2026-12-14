@@ -36,7 +36,7 @@ internal static class Generator
             var (built, trees, godot) = source.AsBuilt(CSharpFiles(own));
             var found = CheckCompiles(source, SourceSet.ErrorsOf(built, godot)).ToList();
             if (configuration != BuildConfiguration.Editor) found.AddRange(CheckSameOutput(result, own, configuration));
-            return (configuration, found, Exposed: ScriptSurface.NonPublic(built, trees), Built: built);
+            return (configuration, found, Exposed: ScriptSurface.NonPublic(built, trees).Concat(ScriptSurface.SecondSurface(built, trees)).ToList(), Built: built);
         })).ToArray();
         var diagnostics = (List<Diagnostic>)result.Diagnostics;
         var runs = checks.Select(c => c.GetAwaiter().GetResult()).ToList();

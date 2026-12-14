@@ -38,6 +38,70 @@ internal static class ScriptSurface
 
     private static bool HasTool(INamedTypeSymbol type) => type.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == ToolAttribute);
 
+    public const string ScriptApiAttribute = "GodotEnhancedInput.ScriptApiAttribute";
+
+    /// <summary>
+    /// The second surface (D12): the public C# members of a [ScriptApi] type that Godot registers under their C# names,
+    /// beside the generated snake_case API that scripts use. Each must be [IgnoreMember] (SB053), but for what Godot or
+    /// the editor needs by that name: an engine callback (a <c>_</c> name, or an override of an engine member), an
+    /// [Export] (the inspector, saved files), a virtual member (a subclass's override), a [Tool] class's data (the
+    /// editor's reload). Those are kept, with the reason. The generated files (the script API itself) are not looked at.
+    /// </summary>
+    public static List<Exposed> SecondSurface(CSharpCompilation built, IReadOnlyList<SyntaxTree> godotTrees)
+    {
+        var godot = new HashSet<SyntaxTree>(godotTrees);
+        var api = built.Assembly.GetAttributes()
+            .Where(a => a.AttributeClass?.ToDisplayString() == ScriptApiAttribute)
+            .SelectMany(a => a.ConstructorArguments.SelectMany(c => c.Kind == TypedConstantKind.Array ? c.Values.AsEnumerable() : new[] { c }))
+            .Select(c => c.Value).OfType<INamedTypeSymbol>()
+            .ToHashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
+        var found = new List<Exposed>();
+        foreach (var type in Types(built.Assembly.GlobalNamespace).Where(api.Contains))
+        {
+            foreach (var (table, kind) in new[] { ("MethodName", "method"), ("PropertyName", "property") })
+            {
+                var names = Table(type, table, godot);
+                foreach (var member in type.GetMembers().Where(m => names.Contains(m.Name) && !IsGodotGenerated(m, godot)))
+                {
+                    if (member.DeclaredAccessibility != Accessibility.Public) continue;
+                    if (kind == "method" ? member is not IMethodSymbol { MethodKind: MethodKind.Ordinary } : member is not (IPropertySymbol or IFieldSymbol)) continue;
+                    if (member.DeclaringSyntaxReferences.Any(r => r.SyntaxTree.FilePath.EndsWith(SourceSet.GeneratedSuffix, StringComparison.Ordinal))) continue;
+                    if (member.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == IgnoreAttribute)) continue;
+                    found.Add(new Exposed(type, member, kind, KeptByName(type, member, kind, built.Assembly)));
+                }
+            }
+        }
+        return found;
+    }
+
+    // Why Godot or the editor needs a public member under its C# name, or null.
+    private static string? KeptByName(INamedTypeSymbol type, ISymbol member, string kind, IAssemblySymbol plugin)
+    {
+        if (member.Name.StartsWith('_')) return "engine callback";
+        if (member.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "Godot.ExportAttribute")) return "[Export]";
+        var overridden = member switch { IMethodSymbol m => (ISymbol?)m.OverriddenMethod, IPropertySymbol p => p.OverriddenProperty, _ => null };
+        for (var o = overridden; o != null; o = o switch { IMethodSymbol m => m.OverriddenMethod, IPropertySymbol p => p.OverriddenProperty, _ => null })
+            if (!SymbolEqualityComparer.Default.Equals(o.ContainingAssembly, plugin)) return "overrides an engine or .NET member";
+        if (member.IsVirtual || member.IsAbstract || member.IsOverride) return "virtual";
+        if (kind == "property" && IsTool(type)) return "[Tool] class: the editor's reload restores it";
+        return null;
+    }
+
+    private static HashSet<string> Table(INamedTypeSymbol type, string table, HashSet<SyntaxTree> godot)
+        => type.GetTypeMembers(table)
+            .Where(t => t.DeclaringSyntaxReferences.Any(r => godot.Contains(r.SyntaxTree)))
+            .SelectMany(t => t.GetMembers().OfType<IFieldSymbol>().Select(f => f.Name))
+            .ToHashSet(StringComparer.Ordinal);
+
+    private static Diagnostic ToSecondSurfaceDiagnostic(Exposed e)
+    {
+        var location = e.Member.Locations.FirstOrDefault(l => l.IsInSource)?.GetLineSpan();
+        return new Diagnostic(Severity.Error, "SB053",
+            $"Godot lets scripts {(e.Kind == "method" ? "call" : "read and write")} {e.Type.Name}.{e.Member.Name} under its C# name, beside the " +
+            "generated script API: mark it [IgnoreMember] (--migrate adds it).",
+            location is { } l ? $"{l.Path}:{l.StartLinePosition.Line + 1}" : null);
+    }
+
     /// <summary>The nonpublic members of the plugin's classes that Godot registers for scripts.</summary>
     public static List<Exposed> NonPublic(CSharpCompilation built, IReadOnlyList<SyntaxTree> godotTrees)
     {
@@ -65,6 +129,7 @@ internal static class ScriptSurface
 
     public static Diagnostic ToDiagnostic(Exposed e)
     {
+        if (e.Member.DeclaredAccessibility == Accessibility.Public) return ToSecondSurfaceDiagnostic(e);
         var location = e.Member.Locations.FirstOrDefault(l => l.IsInSource)?.GetLineSpan();
         return new Diagnostic(Severity.Error, "SB052",
             $"Godot lets scripts {(e.Kind == "method" ? "call" : "read and write")} {e.Member.DeclaredAccessibility.ToString().ToLowerInvariant()} " +

@@ -68,8 +68,8 @@ internal static class Program
         int errors = result.Diagnostics.Count(d => d.Severity == Severity.Error);
         if (migrate)
         {
-            // SB052 is what --migrate fixes, so it does not block it.
-            if (result.Diagnostics.Count(d => d.Severity == Severity.Error && d.Code != "SB052") is var blocking && blocking > 0)
+            // SB052 and SB053 are what --migrate fixes, so they do not block it.
+            if (result.Diagnostics.Count(d => d.Severity == Severity.Error && d.Code is not ("SB052" or "SB053")) is var blocking && blocking > 0)
             {
                 Console.Error.WriteLine($"{blocking} error(s): nothing changed. Fix the source first.");
                 return 1;
@@ -81,8 +81,8 @@ internal static class Program
         }
         if (write)
         {
-            // What Godot registers (SB052) is checked, never written: it does not change a generated file.
-            if (result.Diagnostics.Count(d => d.Severity == Severity.Error && d.Code != "SB052") > 0)
+            // What Godot registers (SB052, SB053) is checked, never written: it does not change a generated file.
+            if (result.Diagnostics.Count(d => d.Severity == Severity.Error && d.Code is not ("SB052" or "SB053")) > 0)
             {
                 Console.Error.WriteLine($"{errors} error(s): nothing written. Fix the source first.");
                 return 1;
