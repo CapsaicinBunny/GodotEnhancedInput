@@ -235,4 +235,34 @@ public class RuntimeCoreRegressionTests
         rig.Release(Key.Escape).Tick().Press(Key.Escape).Tick();
         rig.Player.WasTriggered(pause).Should().BeTrue();
     }
+
+    // A binding hidden by a menu that reads the same input, its input held through it, then shown again.
+    private static bool FiresWhenShownAgain(InputTrigger trigger, ActionValueKind kind, InputSource source, params InputEventJoypadMotion[] held)
+    {
+        var act = Make.Action("Act", kind);
+        var menuAction = Make.Action("MenuAction", kind);
+        var game = Make.Context("Game", Make.Bind(act, source, trigger));
+        var menu = Make.Context("Menu", Make.Bind(menuAction, source));
+        using var rig = new Rig().Add(game, 0).Add(menu, 10);
+        foreach (var motion in held) rig.Player.FeedEvent(motion);
+        rig.Tick();
+        rig.Player.ForceRemoveContext(menu);
+        bool fired = false;
+        for (int i = 0; i < 3; i++) fired |= rig.Tick().Player.WasTriggered(act);
+        return fired;
+    }
+
+    [Fact]
+    public void ARisingThreshold_AndADirectionOnce_DoNotFire_ForInputHeldAllAlong()
+    {
+        var pulled = new InputEventJoypadMotion { Axis = JoyAxis.TriggerLeft, AxisValue = 0.9f, Device = 0 };
+        FiresWhenShownAgain(new ThresholdTrigger { Threshold = 0.5f }, ActionValueKind.Axis1D, InputSource.ForJoyAxis(JoyAxis.TriggerLeft), pulled)
+            .Should().BeFalse("the trigger was above the threshold all along: it never crossed it");
+        var up = new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = -1f, Device = 0 };
+        FiresWhenShownAgain(new DirectionTrigger { Direction = Vector2.Up, OneShot = true }, ActionValueKind.Axis2D, InputSource.ForJoyStick(JoyStickSide.Left), up)
+            .Should().BeFalse("the stick pointed up all along: it never entered the sector");
+        // Not held through it, they fire as before.
+        FiresWhenShownAgain(new ThresholdTrigger { Threshold = 0.5f, Direction = CrossingDirection.WhileAbove }, ActionValueKind.Axis1D,
+            InputSource.ForJoyAxis(JoyAxis.TriggerLeft), pulled).Should().BeTrue("While Above fires for as long as it is above");
+    }
 }

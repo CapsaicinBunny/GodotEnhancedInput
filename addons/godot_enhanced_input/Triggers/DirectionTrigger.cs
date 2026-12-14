@@ -25,6 +25,10 @@ public partial class DirectionTrigger : InputTrigger
     /// <summary>Whether a 2D vector lies in the sector (length is not checked).</summary>
     internal bool InSector(Vector2 value) => DirectionSector.Contains(Direction, SectorDegrees, value);
 
+    // Inside all along: no entering.
+    internal override void PrimeHeld(TriggerMemory memory, Vector4 value, float magnitude)
+        => memory.Flag = IsActuated(magnitude) && InSector(new Vector2(value.X, value.Y));
+
     /// <inheritdoc/>
     protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
     {
