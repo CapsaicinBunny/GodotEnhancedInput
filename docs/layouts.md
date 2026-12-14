@@ -98,7 +98,9 @@ the required scope throws before changing the binding.
 
 `Reset(context, binding, fields)`, `ResetAction(action, fields)` and `ResetAll()` inherit again;
 `Resolve(context, binding)` and `ResolveAction(action)` say what a layout makes of something and where each
-property comes from.
+property comes from. Their lists are read-only copies taken at the call, holding the authored modifiers, triggers
+and events themselves: change those through the binding, the action or the layout (see
+[what a read hands out](api-tiers.md#what-a-read-hands-out)).
 
 # [C#](#tab/csharp)
 

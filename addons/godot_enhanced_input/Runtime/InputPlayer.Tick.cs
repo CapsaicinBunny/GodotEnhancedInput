@@ -557,9 +557,9 @@ internal partial class InputPlayer
             slot = null;
             return;
         }
-        var resolved = InputBindingLayout.Resolve(_layout, entry.Context, binding);
+        var resolved = InputBindingLayout.ResolveLive(_layout, entry.Context, binding);
         binding.BelongsTo(resolved.AddedBy);   // also covers layout resources loaded from disk
-        if (!resolved.Enabled || (_activeMode != null && !_activeMode.Allows(resolved.Groups)))
+        if (!resolved.Enabled || (_activeMode != null && !_activeMode.Allows(resolved.GroupList)))
         {
             slot = null;
             if (resolved.Enabled) LeaveWithScheme(entry, binding, index, action);
@@ -583,8 +583,8 @@ internal partial class InputPlayer
         compiled.Source = source;
         if (!CollectionsMarshal.AsSpan(_keyScratch).SequenceEqual(compiled.Keys)) compiled.Keys = _keyScratch.ToArray();
         compiled.Controllers = resolved.Controllers;
-        compiled.Modifiers = Snapshot(resolved.Modifiers, compiled.Modifiers);
-        compiled.Triggers = Snapshot(resolved.Triggers, compiled.Triggers);
+        compiled.Modifiers = Snapshot(resolved.ModifierList, compiled.Modifiers);
+        compiled.Triggers = Snapshot(resolved.TriggerList, compiled.Triggers);
         compiled.HasTriggers = HasTriggers(compiled.Triggers);
         compiled.PairedTapDistance = 0;
         compiled.MaskVersion = 0;

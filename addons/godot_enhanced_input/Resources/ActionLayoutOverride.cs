@@ -67,14 +67,38 @@ public readonly struct ResolvedAction
     /// <summary>The action.</summary>
     public EnhancedInputAction Action { get; init; }
 
-    /// <summary>Its modifier chain.</summary>
-    public Array<InputModifier> Modifiers { get; init; }
+    /// <summary>
+    /// Its modifier chain: a read-only copy of the list, taken when it was resolved, so changing what it holds is not
+    /// possible and later edits do not show in it. The modifiers in it are the authored resources themselves, not
+    /// copies: edit those through the action or the layout's override, then refresh the user's bindings (see "What a
+    /// read hands out" in the API tiers guide).
+    /// </summary>
+    public System.Collections.Generic.IReadOnlyList<InputModifier> Modifiers { get => _modifiers ?? ReadOnlyCopy.Of(ModifierList); private init => _modifiers = value; }
 
-    /// <summary>Its triggers.</summary>
-    public Array<InputTrigger> Triggers { get; init; }
+    /// <summary>Its triggers: a read-only copy of the list (its triggers are the authored resources, as for <see cref="Modifiers"/>).</summary>
+    public System.Collections.Generic.IReadOnlyList<InputTrigger> Triggers { get => _triggers ?? ReadOnlyCopy.Of(TriggerList); private init => _triggers = value; }
 
-    /// <summary>Its events.</summary>
-    public Array<ActionEventEffect> Events { get; init; }
+    /// <summary>Its events: a read-only copy of the list (its events are the authored resources, as for <see cref="Modifiers"/>).</summary>
+    public System.Collections.Generic.IReadOnlyList<ActionEventEffect> Events { get => _events ?? ReadOnlyCopy.Of(EventList); private init => _events = value; }
+
+    // The authored lists themselves (the action's or an override's), for the runtime: no copy, never handed out.
+    internal Array<InputModifier> ModifierList { get; init; }
+
+    internal Array<InputTrigger> TriggerList { get; init; }
+
+    internal Array<ActionEventEffect> EventList { get; init; }
+
+    private readonly System.Collections.Generic.IReadOnlyList<InputModifier> _modifiers;
+    private readonly System.Collections.Generic.IReadOnlyList<InputTrigger> _triggers;
+    private readonly System.Collections.Generic.IReadOnlyList<ActionEventEffect> _events;
+
+    // These settings as a public read hands them out: each list copied once, now.
+    internal ResolvedAction Snapshot() => this with
+    {
+        Modifiers = ReadOnlyCopy.Of(ModifierList),
+        Triggers = ReadOnlyCopy.Of(TriggerList),
+        Events = ReadOnlyCopy.Of(EventList),
+    };
 
     /// <summary>How its bindings add up.</summary>
     public ValueAccumulation Accumulation { get; init; }

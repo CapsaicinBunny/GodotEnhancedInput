@@ -185,7 +185,7 @@ internal static class LayoutTransfer
             copy.Modifiers = new Godot.Collections.Array<InputModifier>(resolved.Modifiers.Select(m => LayoutCopy.Of(m)));
             copy.Triggers = new Godot.Collections.Array<InputTrigger>(resolved.Triggers.Select(t => LayoutCopy.Of(t)));
             copy.PromptGlyph = resolved.PromptGlyph;
-            copy.Groups = (string[])resolved.Groups.Clone();
+            copy.Groups = resolved.Groups.ToArray();
             copy.Controllers = resolved.Controllers;
             copy.RebindId = resolved.RebindId;
             to.AddBinding(context, copy);
@@ -199,7 +199,7 @@ internal static class LayoutTransfer
         if ((fields & BindingOverrideFields.Triggers) != 0) to.SetTriggers(context, binding, resolved.Triggers.Select(t => LayoutCopy.Of(t)));
         if ((fields & BindingOverrideFields.Enabled) != 0) to.SetEnabled(context, binding, resolved.Enabled);
         if ((fields & BindingOverrideFields.Glyph) != 0) to.SetGlyph(context, binding, resolved.PromptGlyph);
-        if ((fields & BindingOverrideFields.Groups) != 0) to.SetGroups(context, binding, (string[])resolved.Groups.Clone());
+        if ((fields & BindingOverrideFields.Groups) != 0) to.SetGroups(context, binding, resolved.Groups.ToArray());
         if ((fields & BindingOverrideFields.Controllers) != 0) to.SetControllers(context, binding, resolved.Controllers);
         if ((fields & BindingOverrideFields.RebindId) != 0) to.SetRebindId(context, binding, resolved.RebindId);
         return binding;
