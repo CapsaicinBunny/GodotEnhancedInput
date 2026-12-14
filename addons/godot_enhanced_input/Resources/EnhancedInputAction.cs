@@ -90,7 +90,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
 
     /// <summary>
     /// Structured kinds (not enums): which binding gives the value when several have one (<see cref="BindingOwnership"/>).
-    /// <see cref="BindingOwnership.Default"/> follows the kind (<see cref="DefaultOwnershipFor"/>).
+    /// <see cref="BindingOwnership.Default"/> follows the kind (see <see cref="BindingOwnership.Default"/>).
     /// </summary>
     [Export] public BindingOwnership Ownership { get; set; } = BindingOwnership.Default;
 

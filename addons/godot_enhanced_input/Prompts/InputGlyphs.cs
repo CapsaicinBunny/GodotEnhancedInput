@@ -225,7 +225,7 @@ public static class InputGlyphs
     /// the imported texture is scaled to the height. At most <paramref name="maxGlyphs"/> are drawn. A
     /// <paramref name="flair"/> file (see <see cref="GetFlairs"/>) is drawn over the last glyph: its grey parts invert in the
     /// dark tone like the glyphs, its colours stay, and it is never tinted. Null when there are no glyphs or one cannot be
-    /// read. Cached per files, height, tone, tint and flair (up to <see cref="MaxCachedStrips"/>; see <see cref="ClearCache"/>);
+    /// read. Cached per files, height, tone, tint and flair (up to 2048 strips; see <see cref="ClearCache"/>);
     /// a strip whose flair could not be read is drawn without it and not cached.
     /// </summary>
     public static ImageTexture RenderStrip(IReadOnlyList<string> paths, int height, GlyphTone tone, Color tint, int maxGlyphs = 6, string flair = null)
