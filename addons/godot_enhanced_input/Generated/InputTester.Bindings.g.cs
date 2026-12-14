@@ -35,7 +35,7 @@ partial class InputTester
     [UserChange]
     public bool feed(InputEvent @event)
     {
-        try { Feed(@event); return true; }
+        try { return ScriptFeed(@event, "feed"); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("feed", e)) { return default; }
     }
 
@@ -56,7 +56,7 @@ partial class InputTester
     /// <inheritdoc cref="Host"/>
     public EnhancedInput get_host()
     {
-        try { return Host; }
+        try { return ScriptHost("get_host"); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_host", e)) { return default; }
     }
 
@@ -71,7 +71,7 @@ partial class InputTester
     /// <inheritdoc cref="User"/>
     public InputUser get_user()
     {
-        try { return User; }
+        try { return ScriptUser("get_user"); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_user", e)) { return default; }
     }
 

@@ -50,6 +50,8 @@ feed a press	A1	returned	return differs: C# false, GDScript true: feed and feed_
 feed_at_stage early	A1	returned	return differs: C# false, GDScript true: feed and feed_at_stage return whether the event was given, C# Feed whether a capture took it, as at 412ac615 (documented in docs/gdscript.md and on Feed)
 feed_at_stage unhandled	A1	returned	return differs: C# false, GDScript true: feed and feed_at_stage return whether the event was given, C# Feed whether a capture took it, as at 412ac615 (documented in docs/gdscript.md and on Feed)
 stop_hardware_monitor with none running	A1	returned	return differs: C# false, GDScript true: the monitor is C# only; stop_hardware_monitor returns true once it ran, as at 412ac615 (documented in docs/gdscript.md and on StopHardwareMonitor)
+host: tester get_host once closed	A1	error-name	closed tester: C# Host throws ObjectDisposedException, GDScript get_host() answers null without an error, as at 412ac615 (owner's Step 4 decision 4; documented in docs/gdscript.md and on Host)
+host: tester get_user once closed	A1	error-name	closed tester: C# User throws ObjectDisposedException, GDScript get_user() answers null without an error, as at 412ac615 (owner's Step 4 decision 4; documented in docs/gdscript.md and on User)
 virtual control hold made by VirtualControlHandle.new(): holds nothing	S3	returned	a null C# string reaches scripts as an empty String (Godot has no null String): get_control_name
 add_backend is case-sensitive, as source paths are	U1	engine-error,error-name	covers a member not in the approved API: EnhancedInput.add_backend
 add_backend of an empty kind	U1	engine-error,error-name	covers a member not in the approved API: EnhancedInput.add_backend

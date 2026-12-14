@@ -75,12 +75,14 @@ public sealed partial class InputTester : RefCounted, IScriptCalls
         if (configuration != null) _user.LoadConfiguration(configuration);
     }
 
-    /// <summary>The tester's host (ticked only by <see cref="Tick"/>).</summary>
+    /// <summary>The tester's host (ticked only by <see cref="Tick"/>). GDScript's <c>get_host()</c> answers null once the tester is closed, where this throws.</summary>
     [IgnoreMember]
+    [ScriptBind("get_host", Via = nameof(ScriptHost))]
     public EnhancedInput Host => Live._host;
 
-    /// <summary>The tester's user: push contexts, read actions, inject values, record.</summary>
+    /// <summary>The tester's user: push contexts, read actions, inject values, record. GDScript's <c>get_user()</c> answers null once the tester is closed, where this throws.</summary>
     [IgnoreMember]
+    [ScriptBind("get_user", Via = nameof(ScriptUser))]
     public InputUser User => Live._user;
 
     /// <summary>The seconds one <see cref="Tick"/> covers (1/60 by default).</summary>
@@ -112,7 +114,10 @@ public sealed partial class InputTester : RefCounted, IScriptCalls
     public void ClearCaptures() => _captures.Clear();
 
     [IgnoreMember]
-    private InputTester Live => _host != null && IsInstanceValid(_host)
+    private bool IsOpen => _host != null && IsInstanceValid(_host);
+
+    [IgnoreMember]
+    private InputTester Live => IsOpen
         ? this
         : throw new ObjectDisposedException(nameof(InputTester), "This tester was closed (its host is freed).");
 
@@ -249,6 +254,7 @@ public sealed partial class InputTester : RefCounted, IScriptCalls
     /// <summary>Gives the user any event, as the methods above do.</summary>
     [IgnoreMember]
     [UserChange]
+    [ScriptBind("feed", Via = nameof(ScriptFeed))]
     public InputTester Feed(InputEvent @event)
     {
         ArgumentNullException.ThrowIfNull(@event);
@@ -372,10 +378,29 @@ public sealed partial class InputTester : RefCounted, IScriptCalls
     //  answers false or null); these adapters keep the forms scripts give differently.
     // ------------------------------------------------------------------
 
-    // add_device: "" for no name or guid.
+    // add_device: "" for no name or guid. A closed tester is reported as closed before the device type is checked, as
+    // before generation (412ac615; owner's Step 4 decision 4).
     [IgnoreMember]
     private InputDeviceInfo ScriptAddDevice(string deviceType, string name, string guid, string method)
-        => AddDevice(deviceType, string.IsNullOrEmpty(name) ? null : name, string.IsNullOrEmpty(guid) ? null : guid);
+        => ((IScriptCalls)this).ScriptOpen(method)
+            ? AddDevice(deviceType, string.IsNullOrEmpty(name) ? null : name, string.IsNullOrEmpty(guid) ? null : guid)
+            : null;
+
+    // feed: whether the event was given. A closed tester is reported as closed before the event is checked (as above).
+    [IgnoreMember]
+    private bool ScriptFeed(InputEvent @event, string method)
+    {
+        if (!((IScriptCalls)this).ScriptOpen(method)) return false;
+        Feed(@event);
+        return true;
+    }
+
+    // get_host, get_user: null once closed, quietly, as before generation (a read, not a refused call).
+    [IgnoreMember]
+    private EnhancedInput ScriptHost(string method) => IsOpen ? _host : null;
+
+    [IgnoreMember]
+    private InputUser ScriptUser(string method) => IsOpen ? _user : null;
 
     // set_control: a number, a bool, a Vector2, a Vector3 or a Vector4; false, with an error, for another value.
     [IgnoreMember]

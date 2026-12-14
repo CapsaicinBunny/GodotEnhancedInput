@@ -59,7 +59,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// </summary>
     [IgnoreMember]
     [UserChange]
-    [ScriptBind("play_on")]
+    [ScriptBind("play_on", Via = nameof(ScriptPlayOn))]
     public HapticHandle Play(InputDeviceInfo device, HapticEffect effect, float strength = 1f, bool loop = false)
     {
         var runtime = OnDevice(device, out var pad);
@@ -284,6 +284,12 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
         }
         return _a.Answer(method, () => Bind(a, flags, effect, strength), null);
     }
+
+    // play_on: the effect is checked before the user or the device, as before generation (412ac615; owner's Step 4
+    // decision 4), so a missing effect is reported as such on a closed or blank user too.
+    [IgnoreMember]
+    private HapticHandle ScriptPlayOn(InputDeviceInfo device, HapticEffect effect, float strength, bool loop, string method)
+        => Effect(effect, method) ? Play(device, effect, strength, loop) : null;
 
     [IgnoreMember]
     private bool Effect(HapticEffect effect, string method) => _a.Present(method, effect, "effect");

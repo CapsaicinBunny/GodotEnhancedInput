@@ -69,7 +69,7 @@ partial class InputUserHaptics
     [UserChange]
     public HapticHandle play_on(InputDeviceInfo device, HapticEffect effect, float strength, bool loop)
     {
-        try { return Play(device, effect, strength, loop); }
+        try { return ScriptPlayOn(device, effect, strength, loop, "play_on"); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("play_on", e)) { return default; }
     }
 
