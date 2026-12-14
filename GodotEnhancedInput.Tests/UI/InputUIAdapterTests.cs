@@ -400,6 +400,53 @@ public sealed class InputUIAdapterTests
     }
 
     [Fact]
+    public void A3DNavigateAction_IsAccepted_AndMovesFocusByItsFirstTwoAxes()
+    {
+        using var rig = new UserRig();
+        using var menu = new Menu(rig.User, "ui_3d", Key.W, Key.S, Key.E, Key.Q);
+        var navigate3D = Make.Action("ui_3d_navigate3d", ActionValueKind.Axis3D);
+        rig.User.PushContext(Make.Context("ui_3d_nav3d",
+            Make.Bind(navigate3D, InputSource.ForKeyAxis2D(Key.I, Key.K, Key.None, Key.None), new PressedTrigger())));
+        menu.Adapter.Navigate = navigate3D;   // Axis3D is one of the kinds Navigate accepts
+        Press(rig, Key.K);
+        menu.Adapter.Focused.Should().BeSameAs(menu.Buttons[0]);
+        Press(rig, Key.K);
+        menu.Adapter.Focused.Should().BeSameAs(menu.Buttons[1]);
+    }
+
+    [Fact]
+    public void A3DScrollAction_IsAccepted_AndScrollsByItsFirstTwoAxes()
+    {
+        using var rig = new UserRig();
+        var scroll = Make.Action("ui_scroll3d", ActionValueKind.Axis3D);
+        rig.Add(Make.Context("ui_scrolling3d", Make.Bind(scroll, InputSource.ForKeyAxis2D(Key.I, Key.K, Key.J, Key.L))));
+        var root = new Control { Size = new Vector2(100, 100) };
+        var container = new ScrollContainer { Size = new Vector2(100, 100) };
+        container.AddChild(new Control { CustomMinimumSize = new Vector2(100, 2000) });
+        root.AddChild(container);
+        var adapter = new InputUIAdapter { Scroll = scroll, ScrollSpeed = 600f, User = rig.User };
+        root.AddChild(adapter);
+        var tree = (SceneTree)Engine.GetMainLoop();
+        tree.Root.AddChild(root);
+        try
+        {
+            var bar = container.GetVScrollBar();
+            bar.MaxValue = 2000;
+            bar.Page = 100;
+            rig.Tick();
+            rig.User.Feed(Rig.KeyEvent(Key.K, true));
+            rig.Tick();
+            for (int i = 0; i < 6; i++) adapter._Process(1.0 / 60.0);
+            container.ScrollVertical.Should().Be(60, "an Axis3D scroll action scrolls by its X and Y");
+        }
+        finally
+        {
+            tree.Root.RemoveChild(root);
+            root.Free();
+        }
+    }
+
+    [Fact]
     public void ANavigateActionWithoutAVector_IsRefused()
     {
         using var rig = new UserRig();
