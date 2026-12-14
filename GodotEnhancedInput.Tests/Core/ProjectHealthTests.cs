@@ -93,6 +93,21 @@ public class ProjectHealthTests
     }
 
     [Fact]
+    public void ConfigFinders_NeverMatchABlankName()
+    {
+        var config = new EnhancedInputConfig { Name = "game" };
+        config.ControlSchemes.Add(new InputControlScheme());
+        config.HapticEffects.Add(new HapticEffect());
+        config.TouchLayouts.Add(new TouchLayout());
+        config.Actions.Add(new EnhancedInputAction());
+        config.FindAction("").Should().BeNull();
+        config.FindControlScheme("").Should().BeNull("as for actions and contexts, a blank name names nothing");
+        config.FindControlScheme(null).Should().BeNull();
+        config.FindHapticEffect("").Should().BeNull();
+        config.FindTouchLayout("").Should().BeNull();
+    }
+
+    [Fact]
     public void PublicHelpers_NothingInThePluginCalls_StillWork()
     {
         var keyboard = InputControlScheme.Create("keyboard", DeviceKinds.KeyboardMouse, new[] { "kbm" });
