@@ -801,39 +801,53 @@ internal partial class InputPlayer
             return true;
         }
 
-        // Chords: modifier keys wait for the key they go with; released alone, they bind themselves.
-        if (options.AllowChords && @event is InputEventKey { Echo: false } chordKey)
+        // Chords. Modifier keys (Ctrl, Shift, Alt, Meta) wait for the input they go with. The first key or mouse button
+        // pressed with modifiers held binds the chord: the modifiers held then, in the order pressed, and the press.
+        // The first modifier released before any such press binds every modifier held then, the released one included:
+        // one alone binds itself, several bind a modifiers-only chord in the order pressed (Ctrl, Shift held, either
+        // released: "Ctrl + Shift"). Excluded modifiers are left out of it; a chord the filter refuses lets the released
+        // modifier go and the capture goes on.
+        if (options.AllowChords && @event is InputEventKey { Echo: false } chordKey
+            && (chordKey.PhysicalKeycode != Key.None ? chordKey.PhysicalKeycode : chordKey.Keycode) is var code && IsModifierKey(code))
         {
-            var code = chordKey.PhysicalKeycode != Key.None ? chordKey.PhysicalKeycode : chordKey.Keycode;
-            if (IsModifierKey(code))
+            if (chordKey.Pressed)
             {
-                if (chordKey.Pressed)
-                {
-                    if (!_captureModifiers.Contains(code)) _captureModifiers.Add(code);
-                    return true;
-                }
-                if (_captureModifiers.Contains(code))
-                {
-                    // Released alone: the modifier binds itself, unless it is excluded or filtered out.
-                    var alone = InputSource.ForKey(code, options.KeyMatch);
-                    if (!Accepted(alone, options)) { _captureModifiers.Remove(code); return true; }
-                    return Finish(alone);
-                }
-                return false;
+                if (!_captureModifiers.Contains(code)) _captureModifiers.Add(code);
+                return true;
             }
-            if (chordKey.Pressed && _captureModifiers.Count > 0)
+            if (!_captureModifiers.Contains(code)) return false;
+            var stillHeld = new List<InputSource>();
+            foreach (var modifier in _captureModifiers)
             {
-                var chord = InputSource.FromEvent(@event, options.KeyMatch);
-                if (chord == null) return false;
-                // An excluded key is not captured with modifiers held either.
-                if (IsExcluded(chord, options)) return true;
-                var parts = new InputSource[_captureModifiers.Count + 1];
-                for (int i = 0; i < _captureModifiers.Count; i++) parts[i] = InputSource.ForKey(_captureModifiers[i], options.KeyMatch);
-                parts[^1] = chord;
-                var combined = InputSource.Composite(CompositeMode.WithModifiers, parts);
-                if (options.Filter != null && !options.Filter(combined)) return true;
-                return Finish(combined);
+                var alone = InputSource.ForKey(modifier, options.KeyMatch);
+                if (!IsExcluded(alone, options)) stillHeld.Add(alone);
             }
+            var modifiers = stillHeld.Count switch
+            {
+                0 => null,
+                1 => stillHeld[0],
+                _ => InputSource.Composite(CompositeMode.WithModifiers, stillHeld.ToArray()),
+            };
+            if (modifiers == null || options.Filter != null && !options.Filter(modifiers))
+            {
+                _captureModifiers.Remove(code);
+                return true;
+            }
+            return Finish(modifiers);
+        }
+        if (options.AllowChords && _captureModifiers.Count > 0
+            && @event is InputEventKey { Pressed: true, Echo: false } or InputEventMouseButton { Pressed: true })
+        {
+            var chord = InputSource.FromEvent(@event, options.KeyMatch);
+            if (chord == null) return false;
+            // An excluded key is not captured with modifiers held either.
+            if (IsExcluded(chord, options)) return true;
+            var parts = new InputSource[_captureModifiers.Count + 1];
+            for (int i = 0; i < _captureModifiers.Count; i++) parts[i] = InputSource.ForKey(_captureModifiers[i], options.KeyMatch);
+            parts[^1] = chord;
+            var combined = InputSource.Composite(CompositeMode.WithModifiers, parts);
+            if (options.Filter != null && !options.Filter(combined)) return true;
+            return Finish(combined);
         }
 
         var source = InputSource.FromEvent(@event, options.KeyMatch, options.AxisThreshold, options.AnyJoypad);
