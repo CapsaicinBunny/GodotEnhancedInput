@@ -126,4 +126,30 @@ public class LossIsOneEventTests
         rig.Tick();
         log.Should().BeEquivalentTo(new[] { "drag:Canceled/DeviceReassigned", "tap 1:Canceled/DeviceReassigned" });
     }
+
+    [Fact]
+    public void AWindowLost_WithAKeyAndAGameActionHeldInAChordAbove_StartsNothingBelow()
+    {
+        const string jump = "loss_one_event_jump";
+        if (!InputMap.HasAction(jump)) InputMap.AddAction(jump);
+        var key = Make.Action("key");
+        var game = Make.Action("game");
+        var both = Make.Action("both");
+        using var rig = new Rig()
+            .Add(Make.Context("Lower", Make.Bind(key, InputSource.ForKey(Key.K)), Make.Bind(game, InputSource.ForInputMapAction(jump))), 0)
+            .Add(Make.Context("Upper", Make.Bind(both, InputSource.Composite(CompositeMode.WithModifiers, InputSource.ForKey(Key.K), InputSource.ForInputMapAction(jump)))), 10);
+        rig.Press(Key.K).Tick();
+        rig.Player.FeedEvent(new InputEventAction { Action = jump, Pressed = true, Strength = 1f });
+        rig.Tick(2);
+        rig.Player.IsTriggered(both).Should().BeTrue();
+        rig.Player.IsTriggered(key).Should().BeFalse("the chord above holds the key");
+        rig.Player.IsTriggered(game).Should().BeFalse("the chord above holds the game action");
+        var log = Record(rig.Player, key, game, both);
+
+        // The window goes to another user: its keys and its game actions are cut in one step, so the game action is
+        // never seen free below while the key is already gone.
+        rig.Player.ClearWindowInput(InputEndReason.DeviceReassigned);
+        rig.Tick(2);
+        log.Should().Equal("both:Canceled/DeviceReassigned");
+    }
 }

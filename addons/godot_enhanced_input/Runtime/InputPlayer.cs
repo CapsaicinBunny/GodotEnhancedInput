@@ -1094,9 +1094,16 @@ internal partial class InputPlayer : Node, ISourceReader
     [IgnoreMember]
     internal void ClearWindowInput(InputEndReason reason)
     {
-        Raw.ClearKeyboardMouse(reason);
-        Raw.ClearTouch(reason);
-        Raw.ClearInputMapActions(reason);
+        // The window's whole input is one loss: one input event, so no step sees its keys gone while its touches or game
+        // actions are still held (a chord of a key and a game action let go of one part first).
+        Raw.BeginEventGroup();
+        try
+        {
+            Raw.ClearKeyboardMouse(reason);
+            Raw.ClearTouch(reason);
+            Raw.ClearInputMapActions(reason);
+        }
+        finally { Raw.EndEventGroup(); }
         foreach (var action in _heldByActionEvents)
         {
             if (!_injections.TryGetValue(action, out var injection)) continue;
