@@ -104,6 +104,7 @@ internal partial class InputPlayer
                 for (int k = 0; k < compiled.Keys.Length && !bindingTracked; k++)
                     bindingTracked = Raw.IsTracked(compiled.Keys[k]);
 
+                int outerWork = ReentryGuard.BeginWork();   // the binding's stages share one work budget
                 var value = ApplyFieldModifiers(compiled.Modifiers, memory.Modifiers, input, compiled.Source?.Nature ?? ValueNature.State,
                     bindingTrace != null && compiled.Modifiers.Length != 0 ? bindingTrace.Modifiers : null);
                 TriggerPhase phase;
@@ -120,6 +121,7 @@ internal partial class InputPlayer
                     if (compiled.HasTriggers) ClearDisabled(compiled.Triggers, memory.Triggers);
                     phase = value.IsActuated ? TriggerPhase.Triggered : TriggerPhase.Idle;
                 }
+                ReentryGuard.EndWork(outerWork);
                 if (bindingTrace != null)
                 {
                     bindingTrace.Value = value.Raw;
@@ -275,6 +277,7 @@ internal partial class InputPlayer
             state.HadBindings = list != null && list.Count > 0;
             if (cut.HasValue && !chosenValue.IsActuated) state.ResetMemories();
             if (trace != null) trace.Combined = chosenValue.Raw;
+            int outerWork = ReentryGuard.BeginWork();   // the action's own stages share one work budget
             // A terminal contact sample is the last value as it was given, the action's modifiers already applied.
             var value = terminal ?? ApplyFieldModifiers(actionModifiers, state.ModifierMemories, chosenValue, ValueNature.State,
                 trace != null && (actionModifiers?.Count ?? 0) != 0 ? trace.Modifiers : null);
@@ -300,6 +303,7 @@ internal partial class InputPlayer
                 ClearDisabled(actionTriggers, state.TriggerMemories);
                 finalPhase = bindingPhase;
             }
+            ReentryGuard.EndWork(outerWork);
             if (action.Evaluation == ActionEvaluation.Tracked) finalPhase = tracked ? TriggerPhase.Triggered : TriggerPhase.Idle;
 
             bool latched = LatchToFrameEnd(state, list, ref finalPhase, cut, evaluatedThisFrame);

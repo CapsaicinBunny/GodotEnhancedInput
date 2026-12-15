@@ -15,26 +15,84 @@ internal static class ReentryGuard
     /// </summary>
     internal const int MaxDepth = 64;
 
+    /// <summary>
+    /// How many resources (of any of those types) one evaluation may enter in all, between <see cref="BeginWork"/> and
+    /// <see cref="EndWork"/>: a binding's modifiers and triggers, or an action's. A graph that reaches one resource by
+    /// many ways (a group holding the next group twice, a branch with the next branch in Then and Else) or macros
+    /// nested in macros can take exponential time without ever passing <see cref="MaxDepth"/>; past this budget the
+    /// rest of the evaluation is refused as too deep is, so a tick stays bounded. The largest legitimate graph measured
+    /// (5,461 distinct groups) entered about 5,500.
+    /// </summary>
+    internal const int MaxEntries = 16_384;
+
     [ThreadStatic] private static int _depth;
     [ThreadStatic] private static int _refusals;
+    [ThreadStatic] private static int _entries;
+    [ThreadStatic] private static bool _overBudget;
+    [ThreadStatic] private static bool _working;
 
     /// <summary>How many resources are entered on this thread.</summary>
     internal static int Depth => _depth;
 
-    /// <summary>Whether a further <see cref="ReentryGuard{T}.Enter"/> is refused for depth.</summary>
-    internal static bool AtLimit => _depth >= MaxDepth;
+    /// <summary>Whether a further <see cref="ReentryGuard{T}.Enter"/> is refused for depth or for the work budget (not a cycle).</summary>
+    internal static bool AtLimit => _depth >= MaxDepth || OverBudget;
 
-    /// <summary>Counts refusals for depth on this thread: compare before and after an evaluation to see one.</summary>
+    // Entries are counted only inside an evaluation (BeginWork): walks outside one (priming, a description) count nothing.
+    private static bool OverBudget => _working && _entries >= MaxEntries;
+
+    /// <summary>
+    /// Counts refusals for depth or for the work budget on this thread: compare before and after an evaluation to see
+    /// one.
+    /// </summary>
     internal static int DepthRefusals => _refusals;
+
+    /// <summary>Whether an evaluation's work budget is open on this thread (between <see cref="BeginWork"/> and <see cref="EndWork"/>).</summary>
+    internal static bool InWork => _working;
+
+    /// <summary>Whether the last refusal on this thread was for the work budget (<see cref="MaxEntries"/>) rather than depth.</summary>
+    internal static bool LastRefusalWasWork => _overBudget;
+
+    /// <summary>
+    /// Starts counting one evaluation's entries against <see cref="MaxEntries"/>; returns the count of the evaluation it
+    /// interrupts (an action another action's stage reads while it is evaluated; −1: none), for <see cref="EndWork"/>.
+    /// </summary>
+    internal static int BeginWork()
+    {
+        int outer = _working ? _entries : -1;
+        _working = true;
+        _entries = 0;
+        return outer;
+    }
+
+    /// <summary>Ends what <see cref="BeginWork"/> started: the interrupted evaluation goes on counting where it was.</summary>
+    internal static void EndWork(int outer)
+    {
+        _working = outer >= 0;
+        _entries = outer >= 0 ? outer : 0;
+    }
+
+    /// <summary>
+    /// Closes a work budget left open on this thread when nothing is entered (an exception out of a custom stage skipped
+    /// its <see cref="EndWork"/>), so walks outside evaluations are not counted against it. Called as a tick starts;
+    /// inside an entered resource it does nothing.
+    /// </summary>
+    internal static void ResetWorkOutside()
+    {
+        if (_depth != 0) return;
+        _working = false;
+        _entries = 0;
+    }
 
     internal static bool TryDeeper()
     {
-        if (_depth >= MaxDepth)
+        if (_depth >= MaxDepth || OverBudget)
         {
+            _overBudget = _depth < MaxDepth;
             _refusals++;
             return false;
         }
         _depth++;
+        _entries++;
         return true;
     }
 

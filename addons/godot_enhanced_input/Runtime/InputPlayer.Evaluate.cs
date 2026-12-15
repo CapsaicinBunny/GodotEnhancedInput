@@ -208,6 +208,7 @@ internal partial class InputPlayer : IChannelMask
                     var shaped = ActionValue.Shape(kind, value);
                     input = Accumulate(kind, input, shaped, mode);
                     if (kind != ActionValueKind.Euler) value = shaped;
+                    int outerWork = ReentryGuard.BeginWork();   // the binding's stages share one work budget
                     int depthRefusals = ReentryGuard.DepthRefusals;
                     value = ApplyModifiers(compiled.Modifiers, memory.Modifiers, value, kind, source?.Nature ?? ValueNature.State,
                         bindingTrace != null && compiled.Modifiers.Length != 0 ? bindingTrace.Modifiers : null);
@@ -249,6 +250,7 @@ internal partial class InputPlayer : IChannelMask
                         if (fires) triggerlessNonZero = true;
                         if (bindingTrace != null) bindingTrace.Phase = fires ? TriggerPhase.Triggered : TriggerPhase.Idle;
                     }
+                    ReentryGuard.EndWork(outerWork);
                     if (bindingTrace != null)
                     {
                         bindingTrace.Value = value;
@@ -326,6 +328,7 @@ internal partial class InputPlayer : IChannelMask
                 // What the combined value is: the nature of the bindings that gave it (an idle alternate binding does
                 // not turn motion into held state), else of every binding evaluated. Mixed natures count as held state.
                 if (trace != null) trace.Combined = firing;
+                int outerWork = ReentryGuard.BeginWork();   // the action's own stages share one work budget
                 int actionDepthRefusals = ReentryGuard.DepthRefusals;
                 var value = Trim(kind, ApplyModifiers(actionModifiers, state.ModifierMemories, firing, kind, firingNature ?? nature ?? ValueNature.State,
                     trace != null && (actionModifiers?.Count ?? 0) != 0 ? trace.Modifiers : null));
@@ -357,6 +360,7 @@ internal partial class InputPlayer : IChannelMask
                     finalPhase = bindingPhase;
                     if (triggerlessNonZero) finalPhase = TriggerPhase.Triggered;
                 }
+                ReentryGuard.EndWork(outerWork);
                 // A tracked action is triggered exactly while tracked, whatever the value.
                 if (action.Evaluation == ActionEvaluation.Tracked) finalPhase = tracked ? TriggerPhase.Triggered : TriggerPhase.Idle;
                 if (IsHoldToToggle(action))
@@ -752,7 +756,9 @@ internal partial class InputPlayer : IChannelMask
     private Vector4 CutTooDeep(EnhancedInputAction action)
     {
         if (_warnedTooDeep.Add(action))
-            GD.PushWarning($"[GodotEnhancedInput] The stages of {action} nest more than {ReentryGuard.MaxDepth} deep (trigger groups, branches or macros): its binding gives nothing.");
+            GD.PushWarning(ReentryGuard.LastRefusalWasWork
+                ? $"[GodotEnhancedInput] The stages of {action} take more than {ReentryGuard.MaxEntries} nested evaluations at once (trigger groups, branches or macros reached many ways, or macros nested in macros): its binding gives nothing."
+                : $"[GodotEnhancedInput] The stages of {action} nest more than {ReentryGuard.MaxDepth} deep (trigger groups, branches or macros): its binding gives nothing.");
         return Vector4.Zero;
     }
 

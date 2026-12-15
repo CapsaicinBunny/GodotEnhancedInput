@@ -148,7 +148,13 @@ public static class BindingValidator
                     binding.IsRebindable ? "No default input (left for the player to choose)." : "The binding has no input.");
 
             BeginWalk();
-            CheckLists(binding.Modifiers, binding.Triggers, binding.Action, bound, Add);
+            bool bindingTooDeep = false;
+            CheckLists(binding.Modifiers, binding.Triggers, binding.Action, bound, (severity, rule, message, subject) =>
+            {
+                bindingTooDeep |= rule == IssueRules.NestingTooDeep;
+                Add(severity, rule, message, subject);
+            });
+            CheckNestedWork(binding.Modifiers, binding.Triggers, bindingTooDeep, Add);
             if (binding.Action != null) CheckStructuredBinding(binding, Add);
 
             if (binding.Action != null && binding.Source != null && binding.Source.Kind != SourceKind.None)
@@ -223,7 +229,14 @@ public static class BindingValidator
             else names[action.Name] = action;
 
             BeginWalk();
-            CheckLists(action.Modifiers, action.Triggers, action, bound, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
+            bool actionTooDeep = false;
+            void AddForAction(IssueSeverity severity, string rule, string message, string subject = "")
+            {
+                actionTooDeep |= rule == IssueRules.NestingTooDeep;
+                Add(severity, rule, $"{action.Name}: {message}", subject);
+            }
+            CheckLists(action.Modifiers, action.Triggers, action, bound, AddForAction);
+            CheckNestedWork(action.Modifiers, action.Triggers, actionTooDeep, AddForAction);
             CheckStructuredAction(action, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
             if (action.Events != null)
                 for (int e = 0; e < action.Events.Count; e++)
@@ -440,6 +453,119 @@ public static class BindingValidator
     // walk, which would otherwise recurse as deep as the groups go.
     private static bool GroupNestsTooDeep(TriggerGroup group)
         => ResourceGraph.ExceedsDepth<InputTrigger>(group, t => t is TriggerGroup g ? g.Triggers.Where(static c => c is TriggerGroup) : System.Array.Empty<InputTrigger>(), ReentryGuard.MaxDepth);
+
+    // What a player enters while evaluating one list's stages (ReentryGuard): trigger groups, macros reached through
+    // Sequence triggers, and branch modifiers, in any mix. The per-kind checks above count each kind on its own; the
+    // player counts them together, so a mix can be cut although each kind is within the limit.
+    private static IEnumerable<object> NestedStages(object stage)
+    {
+        switch (stage)
+        {
+            case TriggerGroup group:
+                foreach (var inner in StagesIn(group.Triggers)) yield return inner;
+                break;
+            case InputSequence sequence:
+                foreach (var node in sequence.Nodes)
+                {
+                    if (node is TriggerNode step)
+                        foreach (var inner in StagesIn(step.Triggers)) yield return inner;
+                    else if (node is ModifierNode { Modifier: BranchModifier branch }) yield return branch;
+                }
+                break;
+            case BranchModifier branch:
+                foreach (var chain in branch.Chains())
+                    foreach (var inner in StagesIn(chain)) yield return inner;
+                break;
+        }
+    }
+
+    private static IEnumerable<object> StagesIn(Godot.Collections.Array<InputTrigger> triggers)
+    {
+        if (triggers == null) yield break;
+        foreach (var trigger in triggers)
+        {
+            if (trigger is TriggerGroup group) yield return group;
+            else if (trigger is SequenceTrigger { Sequence: { } sequence }) yield return sequence;
+        }
+    }
+
+    private static IEnumerable<object> StagesIn(Godot.Collections.Array<InputModifier> modifiers)
+    {
+        if (modifiers == null) yield break;
+        foreach (var modifier in modifiers)
+            if (modifier is BranchModifier branch) yield return branch;
+    }
+
+    /// <summary>
+    /// The nesting checks a player applies to one evaluation of a list's stages, counted as it counts them: the depth
+    /// of all kinds together (<see cref="ReentryGuard.MaxDepth"/>; nothing more is reported when the per-kind checks
+    /// found a list too deep), and how many stages one evaluation enters in all (<see cref="ReentryGuard.MaxEntries"/>), where a
+    /// stage reached many ways (shared by both halves of a group or branch) counts once per way. Counted with a table
+    /// per stage and depth, so the walk is linear in the graph, not in the ways through it.
+    /// </summary>
+    private static void CheckNestedWork(Godot.Collections.Array<InputModifier> modifiers, Godot.Collections.Array<InputTrigger> triggers,
+        bool tooDeepReported, AddIssue add)
+    {
+        var roots = new List<(object Stage, string At)>();
+        if (modifiers != null)
+            for (int m = 0; m < modifiers.Count; m++)
+                if (modifiers[m] is BranchModifier branch) roots.Add((branch, $"modifier {m + 1}"));
+        if (triggers != null)
+            for (int t = 0; t < triggers.Count; t++)
+                if (triggers[t] is TriggerGroup group) roots.Add((group, $"trigger {t + 1}"));
+                else if (triggers[t] is SequenceTrigger { Sequence: { } sequence }) roots.Add((sequence, $"trigger {t + 1}"));
+        if (roots.Count == 0 || tooDeepReported) return;   // too deep already gives nothing: one error says so
+        foreach (var (stage, at) in roots)
+            if (ResourceGraph.ExceedsDepth(stage, NestedStages, ReentryGuard.MaxDepth))
+            {
+                add(IssueSeverity.Error, IssueRules.NestingTooDeep, $"Trigger groups, macros and branch modifiers nest more than {ReentryGuard.MaxDepth} deep together: players stop there and the binding gives nothing.", at);
+                return;
+            }
+        long work = 0;
+        var known = new Dictionary<(object, int), long>();
+        var onPath = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        foreach (var (stage, _) in roots)
+            work = System.Math.Min(work + Entries(stage, 0), ReentryGuard.MaxEntries + 1L);
+        if (work > ReentryGuard.MaxEntries)
+            add(IssueSeverity.Error, IssueRules.NestingTooManyPaths, string.Create(CultureInfo.InvariantCulture,
+                $"One evaluation would enter more than {ReentryGuard.MaxEntries:N0} trigger groups, macros and branch modifiers (a stage held twice by the stage above it, at many levels, is entered once per way): players stop there and the binding gives nothing."));
+
+        // Entries for a stage entered at a depth: itself and, within the depth limit, what it runs. A Switch branch runs
+        // one chain, the costliest counted; a Blend branch, a group and a macro (each of its steps) run all of them.
+        // Counts are capped just past the budget, so a product of capped counts stays far inside a long.
+        long Entries(object stage, int depth)
+        {
+            if (depth >= ReentryGuard.MaxDepth) return 1;   // refused there
+            if (known.TryGetValue((stage, depth), out long counted)) return counted;
+            if (!onPath.Add(stage)) return 0;   // a cycle, reported on its own
+            long total;
+            if (stage is BranchModifier { Mix: BranchMix.Switch } branch)
+            {
+                long costliest = 0;
+                foreach (var chain in branch.Chains())
+                {
+                    long sum = 0;
+                    foreach (var inner in StagesIn(chain)) sum = System.Math.Min(sum + Entries(inner, depth + 1), ReentryGuard.MaxEntries + 1L);
+                    costliest = System.Math.Max(costliest, sum);
+                }
+                total = costliest;
+            }
+            else
+            {
+                // A macro enters what its steps hold up to three times an evaluation: a step's triggers run in its update
+                // and again when the run restarts after completing (Enter), so a macro nested in a macro is stepped about
+                // 2.6 times per level (issue #128, a Beta 1 fix). Counted as three, an upper bound: the validator may
+                // report a chain that still runs, never miss one that is cut.
+                int times = stage is InputSequence ? 3 : 1;
+                total = 0;
+                foreach (var inner in NestedStages(stage)) total = System.Math.Min(total + times * Entries(inner, depth + 1), ReentryGuard.MaxEntries + 1L);
+            }
+            onPath.Remove(stage);
+            total = System.Math.Min(total + 1, ReentryGuard.MaxEntries + 1L);
+            known[(stage, depth)] = total;
+            return total;
+        }
+    }
 
     private static void ReportNestingTooDeep(string what, string at, AddIssue add)
         => add(IssueSeverity.Error, IssueRules.NestingTooDeep, $"{what} nest more than {ReentryGuard.MaxDepth} deep: players stop there and the binding gives nothing.", at);
@@ -1195,6 +1321,12 @@ internal static class IssueRules
     public const string NestingTooDeep = "nesting-too-deep";
 
     /// <summary>
+    /// One evaluation of a list's stages would enter more trigger groups, macros and branch modifiers than players
+    /// allow (<see cref="ReentryGuard.MaxEntries"/>): a stage reached many ways counts once per way.
+    /// </summary>
+    public const string NestingTooManyPaths = "nesting-too-many-paths";
+
+    /// <summary>
     /// An input that is not one (a sentinel joypad button or axis, a side on a key that has none, a composite whose part
     /// count does not fit its mode…): it has no source path (<see cref="InputSourcePath"/>).
     /// </summary>
@@ -1275,6 +1407,7 @@ internal static class IssueRules
         [SourceCycle] = "Input holds itself",
         [SourceTooDeep] = "Input nested too deep",
         [NestingTooDeep] = "Nested too deep",
+        [NestingTooManyPaths] = "Nested too many ways",
         [InvalidSource] = "Input is not an input",
         [ModifierCycle] = "Branch holds itself",
         [SequenceNestedCycle] = "Macro holds itself",
