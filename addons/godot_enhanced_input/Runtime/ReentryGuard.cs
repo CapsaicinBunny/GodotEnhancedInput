@@ -37,7 +37,7 @@ internal static class ReentryGuard
     /// <summary>Whether a further <see cref="ReentryGuard{T}.Enter"/> is refused for depth or for the work budget (not a cycle).</summary>
     internal static bool AtLimit => _depth >= MaxDepth || OverBudget;
 
-    // Entries are counted only inside an evaluation (BeginWork): walks outside one (priming, a description) count nothing.
+    // Entries are counted only inside an evaluation or a priming walk (BeginWork): other walks (a description) count nothing.
     private static bool OverBudget => _working && _entries >= MaxEntries;
 
     /// <summary>

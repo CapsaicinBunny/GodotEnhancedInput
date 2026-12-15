@@ -165,6 +165,12 @@ internal sealed class ActionState
     // Every binding of the action was hidden (blocked, consumed, paused, the action disabled), so its own trigger
     // memories were reset: when it is evaluated again they start as a resumed binding's do (InputPlayer.PrimeResumed).
     internal bool TriggersHidden;
+
+    /// <summary>
+    /// Set while the action's own stages are cut for their nesting: when they run again, its triggers are primed as
+    /// held when its input is held, so mending the graph is not a fresh press.
+    /// </summary>
+    internal bool StagesCut;
     internal double EvalTime;            // seconds into the current tick of the last evaluation
     internal ulong EvalTick;
     internal ActionEvents FrameDispatched;
@@ -440,6 +446,7 @@ internal sealed class ActionState
         ConsumedActivation = TriggerCount;   // nothing from before the reset can be consumed
         Injected = false;
         TriggersHidden = false;
+        StagesCut = false;
         ResetMemories(full: true);
     }
 

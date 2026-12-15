@@ -235,6 +235,12 @@ internal partial class InputPlayer : Node, ISourceReader
         /// </summary>
         public bool Suppressed;
 
+        /// <summary>
+        /// Set while the binding's stages are cut for their nesting (InputPlayer.CutTooDeep): when they run again, input
+        /// held then was held all along, as for a hidden binding shown again (no press edge, triggers primed as held).
+        /// </summary>
+        public bool CutForNesting;
+
         /// <summary>Whether the binding's input was non-zero when it was last read (numeric bindings).</summary>
         public bool Held;
 

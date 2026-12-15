@@ -16,8 +16,8 @@ the workloads below, and may change before the API freeze if they block legitima
 | `RawInputState.MaxQueuedChanges` | 256 | Changes waiting on one channel (one key, axis or button of one device). When a channel reaches it, the oldest waiting input events are merged with the ones after them until the channel has 192 waiting. A merge takes whole events, never part of one, so a grouped sample (a pad's sticks and buttons read together) is never applied in part, and it never reorders events across channels. The merged event is applied at the moment its last part arrived, with every channel's last change in it, so each channel ends in its newest state (a final release or cut-off included). What went there and back inside the merged events is not evaluated: a tap, a release and press again, a cut-off followed by a new press, an analog value between two others. A merge never makes a press, release or cut-off that did not happen. Merges that lose no press, release, cut-off or tracking change come first; under a genuine flood the oldest transitions are the ones lost, and they are counted. The player warns once per overload. |
 | `InputPlayer.MaxStepsPerTick` | 128 | Changes one tick evaluates, each as its own step, in arrival order. What is left waits for the next tick, which merges it the same way to fit in its own 128 steps, so input is never more than one tick late. Taps over 128 a tick per player are lost, not delayed further: for example, four pads with every button pressed as fast as people can, at 10 frames a second. |
 | `InputBackend.MaxPendingPosts` | 65,536 | Actions a backend's threads posted that wait for the next poll (a backend can override it). Past it, `Post` returns false, `RefusedPosts` counts the refusal and the host warns once per attachment; `PostLatest` replaces a waiting post with the same key and is not counted twice. A refused post may have been a release, so a backend that sees `RefusedPosts` grow must write the current state of its controls at its next `Poll` (see [Writing a backend](backends.md)). The runtime does not release the backend's inputs itself, because it cannot tell a refused release from a refused press. |
-| `ReentryGuard.MaxDepth` | 64 | How deep trigger groups nest in groups, branch modifiers in branches and macros in macros, shared by all three. A binding whose stages nest deeper gives nothing (value zero, phase idle), with a warning once per action, and the binding validator reports it (`nesting-too-deep`), counting all kinds together as players do. Cycles are reported separately. |
-| `ReentryGuard.MaxEntries` | 16,384 | Trigger groups, macros and branch modifiers one evaluation enters in all: one binding's modifiers and triggers, or an action's own (each has a budget of its own). A stage reached many ways (a group holding the next group twice, a blended branch with the next branch in both chains, macros nested in macros) is entered once per way, so such a graph can cost 2^depth a tick within the depth limit. Past the budget the evaluation is cut as one too deep is: the binding gives nothing, with a warning once per action. The validator counts the same way (`nesting-too-many-paths`); for macros in macros it counts three steppings a level, an upper bound of today's (issue #128), so it may report a chain one level before players cut it, never after. The largest legitimate graph measured, 11,111 distinct groups, is within it. |
+| `ReentryGuard.MaxDepth` | 64 | How deep trigger groups nest in groups, branch modifiers in branches and macros in macros, shared by all three. A binding whose stages nest deeper is cut (see [Nested graphs](#nested-graphs)), with a warning once per action, and the binding validator reports it (`nesting-too-deep`), counting all kinds together as players do. Cycles are reported separately. |
+| `ReentryGuard.MaxEntries` | 16,384 | Trigger groups, macros and branch modifiers one evaluation enters in all: one binding's modifiers and triggers, or an action's own (each has a budget of its own). A stage reached many ways (a group holding the next group twice, a blended branch with the next branch in both chains, macros nested in macros) is entered once per way, so such a graph can cost 2^depth a tick within the depth limit. Past the budget the evaluation is cut as one too deep is (see [Nested graphs](#nested-graphs)), with a warning once per action. The largest legitimate graph measured, 11,111 distinct groups, is within it. |
 | `InputSource.MaxCompositeDepth` | 8 | How deep composite sources nest. Deeper parts are never read, and the validator reports an error (`source-too-deep`). |
 | `InputBindingLayout.MaxDepth` | 32 | The longest chain of parent layouts followed. A longer chain, or a cycle, stops there. |
 | `ConditionGuard.MaxDepth` | 64 | How deep conditions nest when evaluated or described. Deeper counts as a cycle, and the whole question fails (false). |
@@ -26,6 +26,35 @@ the workloads below, and may change before the API freeze if they block legitima
 | `FrameData.MaxPendingEvents` | 256 | Events of one action that a published frame keeps when nobody reads them (a host ticked by hand, out of the tree). The oldest are dropped (`ActionSnapshot.DroppedEventCount`); counts stay exact. |
 
 Callbacks that tick again from inside a tick are ignored and counted (`ReentrantTicksIgnored`), with a warning once.
+
+### Nested graphs
+
+`ReentryGuard.MaxEntries` bounds how many nested stages one evaluation enters: it counts recursive entries into
+trigger groups, macros and branch modifiers, per binding and per action's own stages. It does not bound the time a
+whole frame takes, and it does not bound what a project's own code does inside a stage (a custom trigger or modifier,
+a `CodeTrigger` rule); such code is counted only where it enters one of those stages.
+
+A binding cut for its depth or its entries is cut as a whole, never in part: it gives nothing, not the value or phase
+the part of its graph that ran made, and its triggers do not run after its modifiers were cut. For a numeric binding
+the value is zero and its phase idle. For a structured binding (a pose, ray, touch contact, pen sample, custom value
+or option) the sample is empty, what the cut evaluation changed in the binding's memories (timers, counters,
+smoothing, a macro's progress) is dropped, and an activation the binding owned is taken away, not let go, the way a
+hidden owner's is: it ends as canceled with `InputEndReason.BindingChanged` (a touch contact with its Canceled sample),
+or a pose or ray hands over to another binding without a break. An action's own stages cut the same way: the action
+gives nothing and its own memories start over. An action at rest when its binding is cut gets no event. When the graph
+is mended, input held through the cut was held all along, as input given back after a block is: a new activation
+starts, with no press edge, and triggers that fire on a press (Pressed, a tap) do not fire for it; a finger still down
+is a new contact. A numeric action cut while held ends today as a release (`InputEndReason.Released`).
+
+Priming triggers for input given back held all along walks the graph as an evaluation does, so it has a budget of its
+own (`ReentryGuard.MaxEntries`), apart from the evaluation after it; a graph cut while priming is cut.
+
+The validator and the players count differently, and their thresholds are not the same number. The validator
+estimates the worst case from the graph's shape (for a Switch branch the costliest chain, for macros in macros three
+steppings a level, an upper bound of today's, issue #128) and reports `nesting-too-many-paths` above the budget. Players
+count the entries an evaluation actually makes, which depend on the state of its macros and branches. So the
+validator may report a graph that players run, for example a macro chain one level before players cut it; it is
+meant never to call fine a graph that players cut.
 
 ## Saved files
 
