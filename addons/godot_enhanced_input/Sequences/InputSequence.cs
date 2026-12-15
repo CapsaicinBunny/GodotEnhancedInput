@@ -368,7 +368,7 @@ public partial class InputSequence : Resource
         _reach = null;   // worked out when Strict Order with a tolerance first asks
         _chains = new ModifierNode[_nodeCount][];
         for (int i = 0; i < _nodeCount; i++)
-            _chains[i] = _nodeList[i] is { TakesValue: true } step ? ModifiersOf(step.Id).ToArray() : System.Array.Empty<ModifierNode>();
+            _chains[i] = _nodeList[i] is { } step && step.Takes() ? ModifiersOf(step.Id).ToArray() : System.Array.Empty<ModifierNode>();
     }
 
     /// <summary>True when a node of the sequence reads other actions (or raw inputs, which every sequence does).</summary>

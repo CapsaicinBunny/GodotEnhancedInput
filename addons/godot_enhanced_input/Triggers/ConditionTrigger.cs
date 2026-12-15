@@ -96,7 +96,7 @@ public partial class ConditionTrigger : InputTrigger
     };
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => (Condition?.ReadsOtherActions ?? false) || BuiltInTypes.MayReadOtherActions(this);
+    public override bool ReadsOtherActions => (Condition?.ReadsActions() ?? false) || BuiltInTypes.MayReadOtherActions(this);
 
     /// <inheritdoc/>
     protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
