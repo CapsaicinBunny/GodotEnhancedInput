@@ -48,7 +48,9 @@ internal sealed class FaultRuns
     internal static bool Recoverable(Exception e) => e is not (OutOfMemoryException or InsufficientExecutionStackException);
 
     /// <summary>A call failed: logged when it starts a run of failures (see the class).</summary>
+    /// <param name="target">The backend or output whose call failed.</param>
     /// <param name="operation">A constant naming the call (it is compared by reference).</param>
+    /// <param name="e">What the call threw.</param>
     internal void Failed(object target, string operation, Exception e)
     {
         var key = new Key(target, operation);
