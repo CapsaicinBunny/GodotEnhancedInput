@@ -438,16 +438,6 @@ internal partial class InputPlayer
         }
     }
 
-    /// <summary>At the frame: what a conditional claim reading input without events claims may have changed.</summary>
-    [IgnoreMember]
-    private void WakeFrameClaimDependents()
-    {
-        if (!_frameClaims || _sleepingPrograms == 0) return;
-        foreach (var claimant in _claimants)
-            if (claimant.Conditional && claimant.Frame)
-                foreach (var program in claimant.Dependents) WakeFinalProgram(program);
-    }
-
     /// <summary>Whether a channel (exact: one device or finger) has input now, unmasked: non-zero or tracked; a finger's channels while it is down.</summary>
     [IgnoreMember]
     private bool RawInUse(in SourceKey exact)

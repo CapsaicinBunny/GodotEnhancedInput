@@ -124,7 +124,6 @@ internal partial class InputPlayer
             _finalStep = true;
             Raw.BeginFinalStep();
             UpdateIgnoredAll();
-            WakeFrameClaimDependents();
             ResolveFinalPrograms();
             for (int i = 0; i < _extraTickActions.Count; i++) Resolve(GetOrCreateState(_extraTickActions[i]), scheduled: true);
             Dispatch(final: true);

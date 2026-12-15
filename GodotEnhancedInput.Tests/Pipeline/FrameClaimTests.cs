@@ -6,8 +6,8 @@ namespace GodotEnhancedInput.Tests.Pipeline;
 /// <summary>
 /// A consuming binding whose claim reads input that changes without an event of its own (mouse motion, a touch drag)
 /// starts and stops claiming at the frame, not at an event: the context below loses the input at the frame the mouse
-/// moves and gets it back, as held all along, at the frame it stops (InputPlayer.Consumption.cs, Claimant.Frame;
-/// WakeFrameClaimDependents). A touch drag is in use while its finger is down, so its claim follows the finger's
+/// moves and gets it back, as held all along, at the frame it stops (InputPlayer.Consumption.cs, Claimant.Frame: with such
+/// a claim, an action hidden from below is evaluated at every frame). A touch drag is in use while its finger is down, so its claim follows the finger's
 /// events. Step 6 follow-ups, owner decision 9.
 /// </summary>
 [Collection("Godot")]

@@ -445,6 +445,9 @@ internal partial class InputPlayer : IChannelMask
             {
                 // The stacks do not run while every binding is hidden by stable masks. A mask,
                 // enable or source-kind change wakes the action even while the input stays held.
+                // Masks that change at the frame without an event (a claim reading mouse motion or a
+                // controller's input) are not stable: such an action never sleeps hidden. One asleep as
+                // settled idle has no hidden input in use (IsNeutralBinding), so no claim changes it.
                 program.SettledSuppressed = true;
                 SleepFinalProgram(program, state, neutralChecked: true);
             }
