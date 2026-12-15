@@ -74,9 +74,8 @@ internal partial class InputPlayer
             {
                 if ((device >= 0 && d != device) || HasPendingHapticStop(d)) continue;
                 if (!DrivesJoypad(d)) continue;   // a shared pad's outputs are its output owner's
-                _padForces[d] = force;   // the driver can apply force before reporting failure
-                ff.SetForceFeedback(d, scaled);
-                sent++;
+                _padForces[d] = force;   // the driver can apply force before reporting failure: released at the end
+                if (SendForce(ff, d, scaled)) sent++;
                 if (!ReferenceEquals(ff, HapticsOutput)) break;
             }
         }
@@ -87,8 +86,7 @@ internal partial class InputPlayer
             var info = system.GetDevice(id);
             if (info?.Backend == null || !info.IsDeviceConnected || HasPendingHapticStop(id)) continue;
             _deviceForces[id] = force;
-            info.Backend.SetForceFeedback(info, scaled);
-            sent++;
+            if (SendForce(info, scaled)) sent++;
         }
         return sent;
     }

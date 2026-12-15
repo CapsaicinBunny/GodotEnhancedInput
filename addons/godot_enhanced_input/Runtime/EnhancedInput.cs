@@ -283,7 +283,21 @@ public partial class EnhancedInput : Node
         // Events a backend turns into its own controls (MIDI): once, before any user sees them.
         if (stage != IntakeStage.Unhandled)
             foreach (var backend in _backends)
-                if (backend.HandleEvent(@event)) return false;
+            {
+                // A backend that fails on the event has not taken it: the other backends and the users still get it.
+                bool taken;
+                try
+                {
+                    taken = backend.HandleEvent(@event);
+                    BackendFaults.Succeeded(backend, nameof(InputBackend.HandleEvent));
+                }
+                catch (Exception e) when (FaultRuns.Recoverable(e))
+                {
+                    BackendFaults.Failed(backend, nameof(InputBackend.HandleEvent), e);
+                    taken = false;
+                }
+                if (taken) return false;
+            }
         @event = ApplyDeviceProfile(@event);
         // A pad whose owner is still being asked (ResolveJoypadReconnect) gives nobody anything yet.
         if (@event is InputEventJoypadButton or InputEventJoypadMotion && IsJoypadReconnectPending(@event.Device)) return false;

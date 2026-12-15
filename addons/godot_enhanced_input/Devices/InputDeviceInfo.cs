@@ -103,9 +103,29 @@ public sealed partial class InputDeviceInfo : RefCounted
         InputDeviceKind.KeyboardMouse => InputDeviceLayout.KeyboardMouse,
         InputDeviceKind.Touch => InputDeviceLayout.Touch,
         InputDeviceKind.Pen => InputDeviceLayout.Pen,
-        InputDeviceKind.Custom => Backend?.DescribeDevice(this),
+        InputDeviceKind.Custom => DescribeCustom(),
         _ => null,
     };
+
+    // What the backend describes; when that fails, null (not described, as a backend that does not describe its
+    // devices), and the failure is logged once until a description works again.
+    private InputDeviceLayout DescribeCustom()
+    {
+        var backend = Backend;
+        if (backend == null) return null;
+        try
+        {
+            var layout = backend.DescribeDevice(this);
+            backend.Host?.BackendFaults.Succeeded(backend, nameof(InputBackend.DescribeDevice));
+            return layout;
+        }
+        catch (System.Exception e) when (FaultRuns.Recoverable(e))
+        {
+            if (backend.Host is { } host) host.BackendFaults.Failed(backend, nameof(InputBackend.DescribeDevice), e);
+            else GD.PushError($"[GodotEnhancedInput] backend {backend.Name}: {nameof(InputBackend.DescribeDevice)} failed for {Id}: {e}");
+            return null;
+        }
+    }
 
     /// <summary>How many times the device has (re)connected.</summary>
     [IgnoreMember]

@@ -132,6 +132,24 @@ internal partial class InputPlayer
 
     private IHapticsOutput _hapticsOutput = new GodotHapticsOutput();
 
+    // The failures of commands to the outputs (this player's HapticsOutput, its backend devices), logged once per run. A
+    // command that throws counts as not sent, as one to a device that cannot take it: the haptics go on with the next.
+    [IgnoreMember]
+    private FaultRuns _outputFaults;
+
+    [IgnoreMember]
+    private FaultRuns OutputFaults => _outputFaults ??= new FaultRuns(Who);
+
+    [IgnoreMember]
+    private void OutputWorked(object output, string operation) => _outputFaults?.Succeeded(output, operation);
+
+    [IgnoreMember]
+    private void OutputFailed(object output, string operation, Exception e) => OutputFaults.Failed(output, operation, e);
+
+    /// <summary>Tests: what the output failures logged.</summary>
+    [IgnoreMember]
+    internal FaultRuns OutputFaultLog => OutputFaults;
+
     /// <summary>Where this player's haptics go (Godot by default). Replacing it releases the old pad's outputs.</summary>
     public IHapticsOutput HapticsOutput
     {
@@ -141,6 +159,7 @@ internal partial class InputPlayer
             var previous = _hapticsOutput;
             if (ReferenceEquals(previous, value)) return;
             _hapticsOutput = value;
+            _outputFaults?.Forget(previous);
             if (_releasingHaptics) return;
 
             _releasingHaptics = true;
@@ -394,9 +413,19 @@ internal partial class InputPlayer
             // Compared with what was last transmitted, so a slow ramp is sent once it has moved enough.
             if (known && !refresh && !Changed(sent, v)) continue;
             _hapticSent[pair.Key] = v;   // the driver can apply a command before reporting failure
-            output.StartJoypad(pair.Key, Mathf.Clamp(v.X, 0f, 1f), Mathf.Clamp(v.Y, 0f, 1f), hold);
+            try
+            {
+                output.StartJoypad(pair.Key, Mathf.Clamp(v.X, 0f, 1f), Mathf.Clamp(v.Y, 0f, 1f), hold);
+                OutputWorked(output, nameof(IHapticsOutput.StartJoypad));
+            }
+            catch (Exception e) when (FaultRuns.Recoverable(e)) { OutputFailed(output, nameof(IHapticsOutput.StartJoypad), e); }
             if ((v.Z > 0f || v.W > 0f || sent.Z > 0f || sent.W > 0f) && _hapticSent.ContainsKey(pair.Key))
-                output.StartTriggers(pair.Key, Mathf.Clamp(v.Z, 0f, 1f), Mathf.Clamp(v.W, 0f, 1f), hold);
+                try
+                {
+                    output.StartTriggers(pair.Key, Mathf.Clamp(v.Z, 0f, 1f), Mathf.Clamp(v.W, 0f, 1f), hold);
+                    OutputWorked(output, nameof(IHapticsOutput.StartTriggers));
+                }
+                catch (Exception e) when (FaultRuns.Recoverable(e)) { OutputFailed(output, nameof(IHapticsOutput.StartTriggers), e); }
             if (!ReferenceEquals(output, HapticsOutput)) break;
         }
         _hapticStops.Clear();
@@ -419,7 +448,12 @@ internal partial class InputPlayer
             var info = system.GetDevice(pair.Key);
             if (info?.Backend is not { } backend || !info.IsDeviceConnected) continue;
             _customSent[pair.Key] = pair.Value;
-            backend.Rumble(info, pair.Value.X, pair.Value.Y, hold, pair.Value.Z);
+            try
+            {
+                backend.Rumble(info, pair.Value.X, pair.Value.Y, hold, pair.Value.Z);
+                OutputWorked(backend, nameof(InputBackend.Rumble));
+            }
+            catch (Exception e) when (FaultRuns.Recoverable(e)) { OutputFailed(backend, nameof(InputBackend.Rumble), e); }
         }
         _customStops.Clear();
         foreach (var id in _customSent.Keys)
@@ -544,7 +578,7 @@ internal partial class InputPlayer
     }
 
     // A failed stop keeps the original command target. A device at a reused index must never receive a stale stop.
-    private sealed record PendingHapticStop(int Pad, InputDeviceInfo Device, int Connection, InputBackend Backend, Action Stop);
+    private sealed record PendingHapticStop(int Pad, InputDeviceInfo Device, int Connection, InputBackend Backend, Action Stop, object Target);
     private readonly List<PendingHapticStop> _pendingHapticStops = new();
     [IgnoreMember]
     private bool _releasingHaptics, _retryingHapticStops, _updatingHaptics;
@@ -570,8 +604,9 @@ internal partial class InputPlayer
         if (pad >= 0 && GetParent() is EnhancedInput host) device = host.GetJoypadDevice(pad);
         int connection = device?.ConnectionCount ?? 0;
         var backend = device?.Backend;
-        if (!TryReleaseHapticOutput(stop))
-            _pendingHapticStops.Add(new PendingHapticStop(pad, device, connection, backend, stop));
+        object target = pad >= 0 || backend == null ? (object)HapticsOutput ?? this : backend;   // what its failures are logged under
+        if (!TryReleaseHapticOutput(stop, target))
+            _pendingHapticStops.Add(new PendingHapticStop(pad, device, connection, backend, stop, target));
     }
 
     [IgnoreMember]
@@ -586,7 +621,7 @@ internal partial class InputPlayer
             {
                 if (!_pendingHapticStops.Contains(stop)) continue;
                 bool owned = stop.Pad >= 0 ? DrivesJoypad(stop.Pad, host) : DrivesCustom(stop.Device.Id);
-                if (!owned || !IsSameHapticConnection(stop, host) || TryReleaseHapticOutput(stop.Stop))
+                if (!owned || !IsSameHapticConnection(stop, host) || TryReleaseHapticOutput(stop.Stop, stop.Target))
                     _pendingHapticStops.Remove(stop);
             }
         }
@@ -603,7 +638,7 @@ internal partial class InputPlayer
         {
             if (stop.Pad != pad || (pad < 0 && !ReferenceEquals(stop.Device, device))) continue;
             if (_pendingHapticStops.Remove(stop) && IsSameHapticConnection(stop, host))
-                TryReleaseHapticOutput(stop.Stop);
+                TryReleaseHapticOutput(stop.Stop, stop.Target);
         }
     }
 
@@ -616,12 +651,71 @@ internal partial class InputPlayer
     }
 
     // Release each output independently so a failed driver call cannot skip another stop or abort teardown.
-    private static bool TryReleaseHapticOutput(Action release)
+    private bool TryReleaseHapticOutput(Action release, object target)
     {
-        try { release(); return true; }
-        catch (Exception error)
+        try
         {
-            GD.PushError($"[GodotEnhancedInput] Failed to release haptic output: {error}");
+            release();
+            OutputWorked(target, ReleaseOperation);
+            return true;
+        }
+        catch (Exception error) when (FaultRuns.Recoverable(error))
+        {
+            OutputFailed(target, ReleaseOperation, error);
+            return false;
+        }
+    }
+
+    private const string ReleaseOperation = "releasing an output";
+
+    // One adaptive-trigger or force command: false when it threw (logged once per run).
+    [IgnoreMember]
+    private bool SendResistance(IAdaptiveTriggerOutput output, int pad, TriggerSide side, TriggerResistance resistance)
+    {
+        try
+        {
+            output.SetTriggerResistance(pad, side, resistance);
+            OutputWorked(output, nameof(IAdaptiveTriggerOutput.SetTriggerResistance));
+            return true;
+        }
+        catch (Exception e) when (FaultRuns.Recoverable(e))
+        {
+            OutputFailed(output, nameof(IAdaptiveTriggerOutput.SetTriggerResistance), e);
+            return false;
+        }
+    }
+
+    /// <inheritdoc cref="SendResistance"/>
+    [IgnoreMember]
+    internal bool SendForce(IForceFeedbackOutput output, int pad, ForceFeedback force)
+    {
+        try
+        {
+            output.SetForceFeedback(pad, force);
+            OutputWorked(output, nameof(IForceFeedbackOutput.SetForceFeedback));
+            return true;
+        }
+        catch (Exception e) when (FaultRuns.Recoverable(e))
+        {
+            OutputFailed(output, nameof(IForceFeedbackOutput.SetForceFeedback), e);
+            return false;
+        }
+    }
+
+    /// <inheritdoc cref="SendResistance"/>
+    [IgnoreMember]
+    internal bool SendForce(InputDeviceInfo device, ForceFeedback force)
+    {
+        var backend = device.Backend;
+        try
+        {
+            backend.SetForceFeedback(device, force);
+            OutputWorked(backend, nameof(InputBackend.SetForceFeedback));
+            return true;
+        }
+        catch (Exception e) when (FaultRuns.Recoverable(e))
+        {
+            OutputFailed(backend, nameof(InputBackend.SetForceFeedback), e);
             return false;
         }
     }
@@ -686,18 +780,18 @@ internal partial class InputPlayer
                 var left = pair.Value.Left.Scaled(vibration);
                 var right = pair.Value.Right.Scaled(vibration);
                 _triggerResistance[pair.Key] = (left, right);
-                triggers.SetTriggerResistance(pair.Key, TriggerSide.Left, left);
-                triggers.SetTriggerResistance(pair.Key, TriggerSide.Right, right);
+                SendResistance(triggers, pair.Key, TriggerSide.Left, left);
+                SendResistance(triggers, pair.Key, TriggerSide.Right, right);
             }
         if (force != _appliedForceScale && _appliedForceScale >= 0f)
         {
             if (HapticsOutput is IForceFeedbackOutput forces)
-                foreach (var pair in _padForces) forces.SetForceFeedback(pair.Key, pair.Value.Scaled(force));
+                foreach (var pair in _padForces) SendForce(forces, pair.Key, pair.Value.Scaled(force));
             if (GetParent() is EnhancedInput system)
                 foreach (var pair in _deviceForces)
                 {
                     var info = system.GetDevice(pair.Key);
-                    if (info?.Backend != null && info.IsDeviceConnected) info.Backend.SetForceFeedback(info, pair.Value.Scaled(force));
+                    if (info?.Backend != null && info.IsDeviceConnected) SendForce(info, pair.Value.Scaled(force));
                 }
         }
         _appliedVibrationScale = vibration;
@@ -760,7 +854,7 @@ internal partial class InputPlayer
         }
         UpdateHaptics(0);
         foreach (var d in HapticJoypads(device))
-            if (!_hapticSent.ContainsKey(d)) HapticsOutput?.StopJoypad(d);
+            if (!_hapticSent.ContainsKey(d) && HapticsOutput is { } output) StopHapticOutput(() => output.StopJoypad(d), pad: d);
     }
 
     /// <summary>Stops vibration on one backend device (e.g. one XR hand); other devices keep their effects.</summary>
@@ -793,8 +887,13 @@ internal partial class InputPlayer
             if (!DrivesJoypad(d, system)) continue;
             var info = system?.GetJoypadDevice(d);
             if (info != null && (!info.IsDeviceConnected || !(info.HasLight || (info.HardwareFeatures & ControllerFeatures.Light) != 0))) continue;
-            output.SetJoypadLight(d, color);
-            sent++;
+            try
+            {
+                output.SetJoypadLight(d, color);
+                OutputWorked(output, nameof(IHapticsOutput.SetJoypadLight));
+                sent++;
+            }
+            catch (Exception e) when (FaultRuns.Recoverable(e)) { OutputFailed(output, nameof(IHapticsOutput.SetJoypadLight), e); }
         }
         return sent;
     }
@@ -831,8 +930,7 @@ internal partial class InputPlayer
             _triggerResistance[d] = side == TriggerSide.Left ? (scaled, current.Right) : (current.Left, scaled);
             _requestedResistance.TryGetValue(d, out var requested);
             _requestedResistance[d] = side == TriggerSide.Left ? (resistance, requested.Right) : (requested.Left, resistance);
-            output.SetTriggerResistance(d, side, scaled);
-            sent++;
+            if (SendResistance(output, d, side, scaled)) sent++;   // still recorded when it fails: released at the end
         }
         return sent;
     }
@@ -846,7 +944,16 @@ internal partial class InputPlayer
         if (scale <= 0f) return false;
         // −1 is the platform's default strength; scale only when a strength is given or the setting lowers it.
         float a = amplitude < 0f ? (scale < 1f ? scale : -1f) : Mathf.Clamp(amplitude * scale, 0f, 1f);
-        output.VibrateHandheld(milliseconds, a);
-        return true;
+        try
+        {
+            output.VibrateHandheld(milliseconds, a);
+            OutputWorked(output, nameof(IHapticsOutput.VibrateHandheld));
+            return true;
+        }
+        catch (Exception e) when (FaultRuns.Recoverable(e))
+        {
+            OutputFailed(output, nameof(IHapticsOutput.VibrateHandheld), e);
+            return false;
+        }
     }
 }

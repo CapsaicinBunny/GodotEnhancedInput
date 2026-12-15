@@ -25,10 +25,15 @@ public partial class EnhancedInput
         }
     }
 
+    // The failures of the backends' calls the host makes on its own (Poll, HandleEvent, DescribeDevice), logged once per run.
+    [IgnoreMember]
+    internal readonly FaultRuns BackendFaults = new();
+
     /// <summary>Removes a backend and disconnects its devices.</summary>
     public void RemoveBackend(InputBackend backend)
     {
         if (backend == null || !_backends.Remove(backend)) return;
+        BackendFaults.Forget(backend);
         try
         {
             foreach (var device in _devices.ToArray())
@@ -345,8 +350,12 @@ public partial class EnhancedInput
                 if (!_backends.Contains(backend)) continue;
                 backend.RunPosted();   // what its own threads handed over, on this thread, just before it polls
                 if (!_backends.Contains(backend)) continue;
-                try { backend.Poll(delta); }
-                catch (Exception e) { GD.PushError($"[GodotEnhancedInput] backend {backend.Name} failed: {e}"); }
+                try
+                {
+                    backend.Poll(delta);
+                    BackendFaults.Succeeded(backend, nameof(InputBackend.Poll));
+                }
+                catch (Exception e) when (FaultRuns.Recoverable(e)) { BackendFaults.Failed(backend, nameof(InputBackend.Poll), e); }
             }
         }
         finally { _pollingBackends.Clear(); }
