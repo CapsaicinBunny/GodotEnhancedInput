@@ -216,7 +216,11 @@ internal sealed partial class RawInputState
         {
             if (!_devices.TryGetValue(key.Kind, out var set)) _devices[key.Kind] = set = new SortedSet<int>();
             if (set.Add(key.Device)) _devicesVersion++;
-            if (key.IsJoypad) _joyDevices.Add(key.Device);
+            if (key.IsJoypad)
+            {
+                _joyDevices.Add(key.Device);
+                if (_leavingJoypads.Count != 0) _leavingJoypads.Remove(key.Device);
+            }
             if (key.IsTouch && _fingers.Add(key.Device)) _devicesVersion++;
         }
     }
@@ -661,11 +665,42 @@ internal sealed partial class RawInputState
     {
         if (Frozen) return;
         CancelWhere(static (in SourceKey key, int device, string _) => key.IsJoypad && key.Device == device, device, null, reason);
+        // Its cut-offs are queued: until they are observed it stays listed, so the step before the loss still reads the
+        // pad as it was (an action it holds there ends at the loss, canceled for it, not released a step early).
+        if (HasQueuedJoypadChanges(device)) _leavingJoypads.Add(device);
+        else ForgetJoypad(device);
+    }
+
+    // Disconnected pads whose queued cut-offs have not been observed yet (see ClearDevice).
+    private readonly HashSet<int> _leavingJoypads = new();
+
+    private bool HasQueuedJoypadChanges(int device)
+    {
+        for (int i = 0; i < _active.Count; i++)
+            if (_active[i].Count > 0 && _active[i].Key.IsJoypad && _active[i].Key.Device == device) return true;
+        return false;
+    }
+
+    private void ForgetJoypad(int device)
+    {
+        _leavingJoypads.Remove(device);
         _joyDevices.Remove(device);
         foreach (var pair in _devices)
             if (pair.Key is RawKind.JoyButton or RawKind.JoyAxis or RawKind.Motion or RawKind.JoyTouchpad) pair.Value.Remove(device);
         _devicesVersion++;
     }
+
+    // After a step: a leaving pad whose cut-offs have all been observed is forgotten.
+    private void ForgetLeftJoypads()
+    {
+        if (_leavingJoypads.Count == 0) return;
+        _leftScratch.Clear();
+        foreach (int device in _leavingJoypads)
+            if (!HasQueuedJoypadChanges(device)) _leftScratch.Add(device);
+        foreach (int device in _leftScratch) ForgetJoypad(device);
+    }
+
+    private readonly List<int> _leftScratch = new();
 
     /// <summary>Forgets all channels of one custom device (e.g. when its backend removes it). Held channels are cut off.</summary>
     public void ClearCustomDevice(string deviceType, int device, InputEndReason reason = InputEndReason.DeviceDisconnected)

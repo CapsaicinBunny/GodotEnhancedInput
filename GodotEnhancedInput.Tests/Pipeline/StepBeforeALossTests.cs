@@ -5,10 +5,11 @@ using GodotEnhancedInput.Tests.Harness;
 namespace GodotEnhancedInput.Tests.Pipeline;
 
 /// <summary>
-/// The step evaluated just before a loss (a focus loss, a clear) reads the input as it was before it: the loss has not
-/// happened there. So nothing ends there for the loss's reason and nothing restarts there because of it. The actions the
-/// loss cuts end canceled at the loss's own step, for its reason. Expected sequences are written from these rules, not
-/// taken from a run (owner's Step 6 final closure, decision 2). The defect was on bb8cf022 too.
+/// The step evaluated just before a loss (a focus loss, a clear, a pad disconnected or given to another user) reads the
+/// input as it was before it: the loss has not happened there. So nothing ends there for the loss's reason, nothing
+/// restarts there because of it, and a pad that is going still gives what it did earlier in the same tick. The actions
+/// the loss cuts end canceled at the loss's own step, for its reason. Expected sequences are written from these rules,
+/// not taken from a run (owner's Step 6 final closure, decision 2). Both defects were on bb8cf022 too.
 /// </summary>
 [Collection("Godot")]
 public class StepBeforeALossTests
@@ -83,5 +84,74 @@ public class StepBeforeALossTests
         log.Steps.Where(s => s.Tick == 1 && s.Kind == "BeforeEvent").SelectMany(s => s.Events)
             .Where(e => e.Action == "fire").Should().BeEmpty();
         StartsAndEnds(log, 2).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void APadDisconnected_StillGivesWhatItDidEarlierInTheTick()
+    {
+        // In one tick: A pressed at 2 ms and let go at 4 ms, Y pressed at 6 ms, the pad disconnected at 10 ms.
+        var b = new TraceBuilder("standard").Tick()
+            .At(2).JoyButton(JoyButton.A, true, 0).At(4).JoyButton(JoyButton.A, false, 0)
+            .At(6).JoyButton(JoyButton.Y, true, 0).At(10).Disconnect(0);
+        var log = TraceRunner.Run(b.Tick().Tick().Trace);
+
+        StartsAndEnds(log, 1).Should().Equal(
+            "Event@2: jump:Started",
+            "Event@4: jump:Completed/Released",
+            "Event@6: tap:Started",
+            "Event@10: tap:Canceled/DeviceDisconnected");
+        StartsAndEnds(log, 2).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void APadHeldWhenItDisconnects_EndsAtTheDisconnect_ForIt()
+    {
+        // A and the left stick held from the tick before; the pad disconnected at 8 ms. The step before it still
+        // reads them held.
+        var b = new TraceBuilder("standard")
+            .At(3).JoyButton(JoyButton.A, true, 0).JoyAxis(JoyAxis.LeftX, 0.9f, 0).Tick()
+            .At(8).Disconnect(0);
+        var log = TraceRunner.Run(b.Tick().Tick().Trace);
+
+        StartsAndEnds(log, 0).Should().Equal("Event@3: jump:Started", "Event@3: move:Started");
+        StartsAndEnds(log, 1).Should().Equal(
+            "Event@8: jump:Canceled/DeviceDisconnected",
+            "Event@8: move:Canceled/DeviceDisconnected");
+        StartsAndEnds(log, 2).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void APadGivenToAnotherUser_EndsAtTheHandover_AsReassigned()
+    {
+        // User 1 holds A on its pad (device 1); at 7 ms of the next tick the pad is given to user 0.
+        var b = new TraceBuilder("standard", 2).At(10).JoyButton(JoyButton.A, true, 1).Tick()
+            .At(7).Add(new TraceOp { Kind = TraceOpKind.TransferDevice, Device = 1, User = 0 });
+        var log = TraceRunner.Run(b.Tick().Tick().Trace);
+
+        StartsAndEnds(log, 0, user: 1).Should().Equal("Event@10: jump:Started");
+        StartsAndEnds(log, 1, user: 1).Should().Equal("Event@7: jump:Canceled/DeviceReassigned");
+        StartsAndEnds(log, 1, user: 0).Should().BeEmpty("A was pressed before the pad came to user 0: held all along, no press");
+    }
+
+    [Fact]
+    public void APadThatComesBackInTheSameTick_KeepsWhatItGivesAfterwards()
+    {
+        // Pad 2 holds X; it is lost and, before the tick, back at the same index with X pressed again: the action is
+        // cut off for the loss, then started by the new press, and stays held after it.
+        var fire = Make.Action("fire");
+        using var rig = new Rig().Add(Make.Context("Game", Make.Bind(fire, InputSource.ForJoyButton(JoyButton.X))), 0);
+        rig.Player.FeedEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.X, Pressed = true, Device = 2 });
+        rig.Tick();
+        var log = new List<string>();
+        rig.Player.Bind(fire, ActionEvents.Started | ActionEvents.Completed | ActionEvents.Canceled,
+            e => log.Add($"{e.Event}{(e.Event == ActionEvents.Started ? "" : "/" + e.EndReason)}"));
+
+        rig.Player.Raw.ClearDevice(2);
+        rig.Player.FeedEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.X, Pressed = true, Device = 2 });
+        rig.Tick();
+        rig.Tick();
+
+        log.Should().Equal("Canceled/DeviceDisconnected", "Started");
+        rig.Player.IsTriggered(fire).Should().BeTrue("X is down on the pad that came back");
     }
 }

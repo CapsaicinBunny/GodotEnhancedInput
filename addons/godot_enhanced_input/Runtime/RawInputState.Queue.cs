@@ -165,6 +165,7 @@ internal sealed partial class RawInputState
         _active.Clear();
         _boundary = long.MaxValue;
         _canceled.Clear();
+        ForgetLeftJoypads();
     }
 
     /// <summary>
@@ -191,6 +192,7 @@ internal sealed partial class RawInputState
             queue.BaseRun = 0;
             if (match != null) _active.RemoveAt(i);
         }
+        if (match != null) ForgetLeftJoypads();
     }
 
     /// <summary>Starts a group: every change made until <see cref="EndEventGroup"/> belongs to one input event.</summary>
@@ -446,6 +448,7 @@ internal sealed partial class RawInputState
         _boundary = long.MaxValue;
         _canceled.Clear();
         _inEventStep = false;
+        ForgetLeftJoypads();
     }
 
     /// <summary>Whether a channel was cut off this step (device lost, focus lost…) rather than released, and why.</summary>
