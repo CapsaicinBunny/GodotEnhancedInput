@@ -311,7 +311,7 @@ public sealed class BehaviorCoverageTests
     public void EveryKnownDifference_IsARow()
     {
         var names = BehaviorCases.All.Select(r => r.Name).ToHashSet(StringComparer.Ordinal);
-        Assert.Empty(BehaviorParityTests.KnownDifferences.Value.Keys.Where(k => !names.Contains(k)));
+        Assert.DoesNotContain(BehaviorParityTests.KnownDifferences.Value.Keys, k => !names.Contains(k));
     }
 
     [Fact]

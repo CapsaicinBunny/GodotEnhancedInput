@@ -107,12 +107,18 @@ public sealed class SafeSaveContentionTests
         {
             string happened = SaveUnder(folder, _ =>
             {
-                System.IO.File.SetUnixFileMode(folder, System.IO.UnixFileMode.UserRead | System.IO.UnixFileMode.UserExecute);
-                return new Undo(() => System.IO.File.SetUnixFileMode(folder,
+                SetFolderMode(folder, System.IO.UnixFileMode.UserRead | System.IO.UnixFileMode.UserExecute);
+                return new Undo(() => SetFolderMode(folder,
                     System.IO.UnixFileMode.UserRead | System.IO.UnixFileMode.UserWrite | System.IO.UnixFileMode.UserExecute));
             });
             if (System.Environment.UserName != "root") Assert.DoesNotContain(": Ok", happened);
         }
         finally { Cleanup(folder); }
+    }
+
+    // Unix permissions (the test returns on Windows before it gets here; the guard says so to the platform analyzer).
+    private static void SetFolderMode(string folder, System.IO.UnixFileMode mode)
+    {
+        if (!OperatingSystem.IsWindows()) System.IO.File.SetUnixFileMode(folder, mode);
     }
 }
