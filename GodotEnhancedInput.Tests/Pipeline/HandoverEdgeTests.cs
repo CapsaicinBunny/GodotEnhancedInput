@@ -10,7 +10,7 @@ namespace GodotEnhancedInput.Tests.Pipeline;
 /// decisions 1 and 3; both defects were also on bb8cf022.
 /// </summary>
 [Collection("Godot")]
-public class HandoverEdgeTests(EngineFixture fixture)
+public class HandoverEdgeTests
 {
     [Fact]
     public void ChordAboveLetGo_GivesCtrlBackHeldAllAlong_WithoutAPressEdge()

@@ -11,7 +11,7 @@ namespace GodotEnhancedInput.Tests.Pipeline;
 /// events. Step 6 follow-ups, owner decision 9.
 /// </summary>
 [Collection("Godot")]
-public class FrameClaimTests(EngineFixture fixture)
+public class FrameClaimTests
 {
     private static List<string> Record(Rig rig, EnhancedInputAction action)
     {

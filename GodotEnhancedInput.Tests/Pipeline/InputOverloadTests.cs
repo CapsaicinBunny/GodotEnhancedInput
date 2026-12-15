@@ -56,7 +56,7 @@ public class InputOverloadTests
             for (int i = 0; i < 133; i++)
             {
                 down = !down;
-                rig.Player.FeedEvent(new InputEventJoypadButton { Device = 0, ButtonIndex = JoyButton.A, Pressed = down, Pressure = down ? 1f : 0f });
+                rig.Player.FeedEvent(new InputEventJoypadButton { Device = 0, ButtonIndex = JoyButton.A, Pressed = down });
             }
             rig.Tick();
             rig.Player.Raw.LongestQueue.Should().BeLessThanOrEqualTo(2 * 133, "at most this tick's input and the last one's");
@@ -202,7 +202,7 @@ public class InputOverloadTests
             foreach (var key in keys) { if (down) rig.Press(key); else rig.Release(key); }
             foreach (int pad in new[] { 0, 1 })
                 foreach (var button in buttons)
-                    rig.Player.FeedEvent(new InputEventJoypadButton { Device = pad, ButtonIndex = button, Pressed = down, Pressure = down ? 1f : 0f });
+                    rig.Player.FeedEvent(new InputEventJoypadButton { Device = pad, ButtonIndex = button, Pressed = down });
             for (int i = 0; i < 50; i++) rig.Player.SetVirtualControl("gyro", 0.1f + 0.8f * ((tick * 50 + i) % 97) / 97f);
             if (down) presses++;
             rig.Tick(1, 0.05);
@@ -454,7 +454,7 @@ public class InputOverloadTests
             {
                 if (pad == CutPad && round > CutRound) continue;   // pad 7 is gone
                 foreach (var button in buttons)
-                    rig.Player.FeedEvent(new InputEventJoypadButton { Device = pad, ButtonIndex = button, Pressed = down, Pressure = down ? 1f : 0f });
+                    rig.Player.FeedEvent(new InputEventJoypadButton { Device = pad, ButtonIndex = button, Pressed = down });
                 foreach (var axis in axes)
                     rig.Player.FeedEvent(new InputEventJoypadMotion { Device = pad, Axis = axis, AxisValue = value });
                 if (pad == CutPad && round == CutRound)

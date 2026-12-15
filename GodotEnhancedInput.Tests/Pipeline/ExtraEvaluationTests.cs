@@ -15,7 +15,7 @@ namespace GodotEnhancedInput.Tests.Pipeline;
 /// state only, in ConsumptionArbitrationTests.)
 /// </summary>
 [Collection("Godot")]
-public class ExtraEvaluationTests(EngineFixture fixture)
+public class ExtraEvaluationTests
 {
     private static readonly Key[] Keys = { Key.A, Key.S, Key.D, Key.Shift, Key.Ctrl, Key.Space };
     // Two pad buttons on any pad, pressed on pad 0 or 1: claims on any device take the pad the reading takes.

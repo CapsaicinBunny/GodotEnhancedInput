@@ -13,7 +13,7 @@ namespace GodotEnhancedInput.Tests.Pipeline;
 /// from those rules.
 /// </summary>
 [Collection("Godot")]
-public class ConsumptionSelectionTests(EngineFixture fixture)
+public class ConsumptionSelectionTests
 {
     private static InputEventJoypadButton Pad(int device, JoyButton button, bool pressed) => new() { Device = device, ButtonIndex = button, Pressed = pressed };
 

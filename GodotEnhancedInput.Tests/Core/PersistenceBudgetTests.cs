@@ -232,7 +232,7 @@ public sealed class PersistenceBudgetTests : System.IDisposable
             using (var start = System.IO.File.Create(path))
                 for (long left = budget - (1 << 19); left > 0; left -= chunk.Length) start.Write(chunk, 0, (int)System.Math.Min(left, chunk.Length));
             using var stop = new System.Threading.CancellationTokenSource();
-            var writer = System.Threading.Tasks.Task.Run(() =>
+            var writer = new System.Threading.Thread(() =>
             {
                 using var stream = new System.IO.FileStream(path, System.IO.FileMode.Append, System.IO.FileAccess.Write, System.IO.FileShare.ReadWrite);
                 for (int n = 0; n < 48 && !stop.IsCancellationRequested; n++)
@@ -241,11 +241,12 @@ public sealed class PersistenceBudgetTests : System.IDisposable
                     stream.Flush();
                 }
             });
+            writer.Start();
             long before = System.GC.GetAllocatedBytesForCurrentThread();
             var read = TextFiles.ReadBytes(path, budget, out var bytes);
             long allocated = System.GC.GetAllocatedBytesForCurrentThread() - before;
             stop.Cancel();
-            writer.Wait();
+            writer.Join();
             if (read == Error.Ok) bytes.LongLength.Should().BeLessThanOrEqualTo(budget);
             else read.Should().Be(Error.ParameterRangeError);
             allocated.Should().BeLessThan(3 * budget, "at most the budget and one more byte are read, in pieces, then copied once");
