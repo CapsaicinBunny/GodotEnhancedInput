@@ -403,4 +403,131 @@ public sealed class ExtensionFaultTests
         var modifier = new CodeModifier { Fn = _ => throw new Boom("direct") };
         Assert.Throws<Boom>(() => modifier.Run(Vector4.One, default));
     }
+
+    // --- Structured bindings ----------------------------------------------------------------------------------------
+
+    private sealed class PoseRig : InputBackend
+    {
+        public override string Name => "poses";
+        public override void Attached()
+        {
+            AddDevice("ctl", 0, "Left", "left-guid");
+            AddDevice("ctl", 1, "Right", "right-guid");
+        }
+        public void Pose(int device, InputPose value) => SetPose("ctl", device, "aim", value);
+    }
+
+    private sealed class PoseSetup : System.IDisposable
+    {
+        public readonly EnhancedInput System = new() { TickMode = TickMode.Manual };
+        public readonly InputPlayer Player;
+        public readonly PoseRig Poses = new();
+
+        public PoseSetup(EnhancedInputMappingContext context)
+        {
+            Player = Hosted.Backends(System);
+            Player.AddContext(context);
+            System.AddBackend(Poses);
+        }
+
+        public void Tick(int ticks = 1)
+        {
+            for (int i = 0; i < ticks; i++)
+            {
+                Poses.Pose(0, Tracked(new Vector3(1, 0, 0)));
+                Poses.Pose(1, Tracked(new Vector3(2, 0, 0)));
+                System.Tick(Rig.Dt);
+            }
+        }
+
+        public void Dispose() => System.Free();
+    }
+
+    private static InputPose Tracked(Vector3 position)
+        => new() { Position = position, Rotation = Quaternion.Identity, Tracking = TrackingFlags.Position | TrackingFlags.Rotation };
+
+    private static InputSource Aim(int device) => InputSourcePath.Parse($"pose(@ctl[{device}]:aim/*)");
+
+    [Theory]
+    [InlineData(false)]
+    public void APoseWhoseStageFails_IsCanceled_NotHalfMade_AndComesBackWithoutAPress(bool notFinite)
+    {
+        var head = EnhancedInputAction.Pose("head");
+        bool fail = false;
+        var modifier = new CodeModifier
+        {
+            Fields = ValueField.Position,
+            Fn = v => !fail ? v : notFinite ? new Vector4(v.X, float.NaN, v.Z, v.W) : throw new Boom("pose"),
+        };
+        modifier.Field = ValueField.Position;
+        using var s = new PoseSetup(Make.Context("game", Make.Bind(head, Aim(0), modifier)));
+        var events = Watch(s.Player, head);
+        s.Tick(2);
+        Assert.Equal(new Vector3(1, 0, 0), s.Player.ReadPose(head).Position);
+        events.Clear();
+
+        fail = true;
+        s.Tick();
+        Assert.Equal(new[] { "Canceled BindingChanged" }, events);
+        Assert.False(s.Player.WasReleased(head));
+        var pose = s.Player.ReadPose(head);
+        Assert.True(float.IsFinite(pose.Position.Y), "no half-made sample is published");
+        events.Clear();
+
+        fail = false;
+        s.Tick();
+        Assert.Equal(new[] { "Started", "Triggered" }, events);
+        Assert.False(s.Player.WasPressed(head), "tracked all along");
+        Assert.Equal(new Vector3(1, 0, 0), s.Player.ReadPose(head).Position);
+    }
+
+    [Fact]
+    public void APoseWhoseOwnerFails_HandsOverToAnotherBindingWithoutABreak()
+    {
+        var head = EnhancedInputAction.Pose("head");
+        bool fail = false;
+        var left = Make.Bind(head, Aim(0), new CodeTrigger { Rule = c => fail ? throw new Boom("left") : c.Sample.IsActuated ? TriggerPhase.Triggered : TriggerPhase.Idle });
+        var right = Make.Bind(head, Aim(1));
+        using var s = new PoseSetup(Make.Context("game", left, right));
+        var events = Watch(s.Player, head);
+        s.Tick(2);
+        Assert.Same(left, s.Player.GetState(head).SourceBinding);
+        events.Clear();
+
+        fail = true;
+        s.Tick();
+        Assert.DoesNotContain(events, e => e != "Triggered");
+        Assert.Same(right, s.Player.GetState(head).SourceBinding);
+        Assert.Equal(new Vector3(2, 0, 0), s.Player.ReadPose(head).Position);
+    }
+
+    [Fact]
+    public void ATouchContactWhoseStageThrows_GivesItsCanceledSample_AndANewContactAfterwards()
+    {
+        var finger = EnhancedInputAction.Contact("finger");
+        bool fail = false;
+        var trigger = new CodeTrigger { Rule = c => fail ? throw new Boom("touch") : c.Sample.IsActuated ? TriggerPhase.Triggered : TriggerPhase.Idle };
+        using var rig = new Rig().Add(Make.Context("game", Make.Bind(finger, InputSource.ForTouch(TouchChannel.Contact), trigger)));
+        var events = Watch(rig.Player, finger);
+        rig.Player.FeedEvent(new InputEventScreenTouch { Index = 0, Pressed = true, Position = new Vector2(10, 10) });
+        rig.Tick(2);
+        Assert.Equal(ContactPhase.Stationary, rig.Player.ReadTouch(finger).Phase);
+        events.Clear();
+
+        fail = true;
+        rig.Tick();
+        Assert.Equal(new[] { "Canceled BindingChanged" }, events);
+        Assert.Equal(ContactPhase.Canceled, rig.Player.ReadTouch(finger).Phase);
+        Assert.False(rig.Player.WasReleased(finger));
+        events.Clear();
+        rig.Tick();
+        Assert.False(rig.Player.GetValue(finger).IsPresent);
+        Assert.Empty(events);
+
+        fail = false;
+        rig.Tick();
+        Assert.Equal(new[] { "Started", "Triggered" }, events);
+        Assert.Equal(ContactPhase.Began, rig.Player.ReadTouch(finger).Phase);
+        Assert.False(rig.Player.WasPressed(finger), "down all along: not a press");
+    }
 }

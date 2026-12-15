@@ -115,8 +115,10 @@ internal partial class InputPlayer
                     bindingTracked = Raw.IsTracked(compiled.Keys[k]);
 
                 var outerWork = ReentryGuard.BeginWork();   // the binding's stages share one work budget
-                var value = ApplyFieldModifiers(compiled.Modifiers, memory.Modifiers, input, compiled.Source?.Nature ?? ValueNature.State,
-                    bindingTrace != null && compiled.Modifiers.Length != 0 ? bindingTrace.Modifiers : null);
+                // Refused while priming: none of its stages run (as on the numeric path, whose priming comes after its modifiers).
+                var value = ReentryGuard.DepthRefusals != depthRefusals ? input
+                    : ApplyFieldModifiers(compiled.Modifiers, memory.Modifiers, input, compiled.Source?.Nature ?? ValueNature.State,
+                        bindingTrace != null && compiled.Modifiers.Length != 0 ? bindingTrace.Modifiers : null);
                 TriggerPhase phase;
                 if (ReentryGuard.DepthRefusals != depthRefusals) phase = TriggerPhase.Idle;   // cut below: its triggers are not run
                 else if (compiled.HasTriggers && HasEnabledTriggers(compiled.Triggers))
@@ -135,11 +137,11 @@ internal partial class InputPlayer
                 ReentryGuard.EndWork(outerWork);
                 if (ReentryGuard.DepthRefusals != depthRefusals)
                 {
-                    // Nested too deep or past the work budget: the binding gives nothing (as on the numeric path), and what
-                    // the cut evaluation changed in its memories is dropped. Its owner is taken away, never let go, as a
-                    // hidden owner is: the activation ends as cut off (a contact with its Canceled sample), or a pose or a
-                    // ray hands over to another binding without a break.
-                    CutTooDeep(action);
+                    // Refused (nested too deep, past the work budget, or a stage of the project's failed): the binding gives
+                    // nothing (as on the numeric path), and what the refused evaluation changed in its memories is dropped.
+                    // Its owner is taken away, never let go, as a hidden owner is: the activation ends as cut off (a contact
+                    // with its Canceled sample), or a pose or a ray hands over to another binding without a break.
+                    RefuseEvaluation(action, compiled, isOwner && state.Phase != TriggerPhase.Idle);
                     memory.Reset();
                     memory.Structured?.Reset();   // a contact read again afterwards is a new one (Began), as after hiding
                     memory.CutForNesting = true;
@@ -147,6 +149,7 @@ internal partial class InputPlayer
                     phase = TriggerPhase.Idle;
                     if (isOwner && state.Phase != TriggerPhase.Idle) hiddenOwnerCut ??= InputEndReason.BindingChanged;
                 }
+                else if (_stageFaults.Count != 0) StageEvaluated(action, compiled);
                 if (bindingTrace != null)
                 {
                     bindingTrace.Value = value.Raw;
@@ -345,11 +348,13 @@ internal partial class InputPlayer
             }
             ReentryGuard.EndWork(outerWork);
             bool actionCut = ReentryGuard.DepthRefusals != actionDepthRefusals;
+            if (!actionCut && _stageFaults.Count != 0) StageEvaluated(action, null);
             if (actionCut)
             {
-                // The action's own stages cut: it gives nothing, its own memories start over, and an activation ends as
-                // cut off, never as a release (a contact with its Canceled sample; an option stays the one it held).
-                CutTooDeep(action);
+                // The action's own stages cut (refused as a binding's are): it gives nothing, its own memories start over,
+                // and an activation ends as cut off, never as a release (a contact with its Canceled sample; an option
+                // stays the one it held).
+                RefuseEvaluation(action, null, state.Phase != TriggerPhase.Idle);
                 state.ResetMemories();
                 state.StagesCut = true;
                 finalPhase = TriggerPhase.Idle;
