@@ -154,4 +154,31 @@ public class StepBeforeALossTests
         log.Should().Equal("Canceled/DeviceDisconnected", "Started");
         rig.Player.IsTriggered(fire).Should().BeTrue("X is down on the pad that came back");
     }
+
+    [Fact]
+    public void PadsConnectedAndDisconnectedRepeatedly_LeaveNothingBehind()
+    {
+        // A pad stays listed only until its cut-offs are observed (owner's Step 6 approval, decision 5): after many
+        // connect / press / disconnect cycles over many indices, no pad is listed, none is a reading candidate, and the
+        // index of a pad back again holds only its new input.
+        var fire = Make.Action("fire");
+        using var rig = new Rig().Add(Make.Context("Game", Make.Bind(fire, InputSource.ForJoyButton(JoyButton.X))), 0);
+        var raw = rig.Player.Raw;
+        var anyX = new[] { SourceKey.ForJoyButton(JoyButton.X) };
+        for (int cycle = 0; cycle < 200; cycle++)
+        {
+            int pad = cycle % 40;
+            rig.Player.FeedEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.X, Pressed = true, Device = pad });
+            rig.Tick();
+            raw.DeviceList(RawKind.JoyButton).Should().Equal(pad);
+            raw.ClearDevice(pad);
+            raw.DeviceList(RawKind.JoyButton).Should().Equal(new[] { pad }, "listed until the tick observes its cut-offs");
+            rig.Tick();
+            rig.Player.IsTriggered(fire).Should().BeFalse();
+            raw.DeviceList(RawKind.JoyButton).Should().BeEmpty($"pad {pad} is gone after the tick that cut it");
+            raw.JoypadDevices.Should().BeEmpty();
+            raw.TryStrongestChannel(anyX, out var exact).Should().BeTrue();
+            exact.Should().Be(anyX[0], "a gone pad is no reading candidate");
+        }
+    }
 }

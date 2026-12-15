@@ -49,7 +49,9 @@ user.recording.replay_file(PATH)
   closed, so they replay in the same frame), and cut-offs with their reasons (focus lost, device
   lost, tracking lost, `ClearInput`). The cut-offs of one loss (a pad unplugged, a window's input given to
   another user) share a number (`Sequence`, the optional `seq` of a `cancel` entry) and replay in one step, as they
-  happened; a recording without it cuts them one at a time. Each input also keeps the moment within its tick it
+  happened; a recording without it cuts them one at a time. The number is a whole number from 1 to 4294967295 and only
+  joins cut-offs that follow each other in one tick; a cut-off on its own has none. A `seq` that is not such a number
+  makes the entry malformed (skipped with a warning, as any malformed entry). The field is optional: the format stays 3. Each input also keeps the moment within its tick it
   arrived (`At`), so time-based triggers replay the same.
 - Raw input is cleared when a replay starts, and whatever the replay still holds is released (as
   `InputEndReason.Replay`) when it ends or is stopped. For an exact match, start recording while
