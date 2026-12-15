@@ -465,6 +465,21 @@ internal sealed partial class RawInputState
         => Observed(key).X == 0f && !IsTracked(key);
 
     /// <summary>
+    /// Takes a value held outside the raw state (a polled InputMap action) as the channel's value without an input
+    /// event: it was held already, so no step sees it pressed, and a cut-off that follows ends it canceled. False (and
+    /// nothing changes) when changes are queued on the channel.
+    /// </summary>
+    internal bool Adopt(in SourceKey key, Vector4 value)
+    {
+        if (_pending.TryGetValue(key, out var queue) && queue.Count > 0) return false;
+        if (GetCurrent(key) == Vector4.Zero && value != Vector4.Zero) _pressOrder[key] = ++_pressCounter;
+        _current[key] = value;
+        _present.Add(key);
+        SetSampleMetadata(key, preserveSequence: false);
+        return true;
+    }
+
+    /// <summary>
     /// Cuts a channel off: it goes to zero as a queued change that carries <paramref name="reason"/>, so the
     /// tick sees it in order with everything else and actions end canceled instead of released. The
     /// channel also stops being tracked (see <see cref="IsPresent"/>).

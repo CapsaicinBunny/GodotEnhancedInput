@@ -1071,17 +1071,23 @@ internal partial class InputPlayer : Node, ISourceReader
     [IgnoreMember]
     internal void StopPollingInputMap(InputEndReason reason)
     {
-        // A polled action is not in the raw state: put each one held now there, then cut it, so the action ends
-        // canceled rather than released when polling stops.
-        foreach (var (key, name) in _inputMapNames)
+        // A polled action is not in the raw state: put each one held now there (held already: no input event), then
+        // cut it, so the action ends canceled rather than released when polling stops. The cuts are one input event
+        // (one loss): no step sees part of a chord of polled actions let go first.
+        Raw.BeginEventGroup();
+        try
         {
-            if (!InputMap.HasAction(name)) continue;
-            float held = Input.GetActionRawStrength(name);
-            if (held <= 0f) continue;
-            var channel = SourceKey.ForInputMapAction(key);
-            if (Raw.GetCurrent(channel).X < held) Raw.Set(channel, held);
-            Raw.Cancel(channel, reason);
+            foreach (var (key, name) in _inputMapNames)
+            {
+                if (!InputMap.HasAction(name)) continue;
+                float held = Input.GetActionRawStrength(name);
+                if (held <= 0f) continue;
+                var channel = SourceKey.ForInputMapAction(key);
+                if (Raw.GetCurrent(channel).X < held && !Raw.Adopt(channel, new Vector4(held, 0f, 0f, 0f))) Raw.Set(channel, held);
+                Raw.Cancel(channel, reason);
+            }
         }
+        finally { Raw.EndEventGroup(); }
         PollInputMap = false;
     }
 

@@ -152,4 +152,41 @@ public class LossIsOneEventTests
         rig.Tick(2);
         log.Should().Equal("both:Canceled/DeviceReassigned");
     }
+
+    [Fact]
+    public void PollingTheInputMapStopped_UnderAChordOfPolledActions_CancelsTheChord_AndStartsNothingBelow()
+    {
+        const string first = "loss_one_event_first", second = "loss_one_event_second";
+        foreach (var name in new[] { first, second })
+            if (!InputMap.HasAction(name)) InputMap.AddAction(name);
+        var one = Make.Action("one");
+        var two = Make.Action("two");
+        var both = Make.Action("both");
+        using var rig = new Rig()
+            .Add(Make.Context("Lower", Make.Bind(one, InputSource.ForInputMapAction(first)), Make.Bind(two, InputSource.ForInputMapAction(second))), 0)
+            .Add(Make.Context("Upper", Make.Bind(both, InputSource.Composite(CompositeMode.WithModifiers, InputSource.ForInputMapAction(first), InputSource.ForInputMapAction(second)))), 10);
+        rig.Player.PollInputMap = true;
+        try
+        {
+            Input.ActionPress(first);
+            rig.Tick();
+            Input.ActionPress(second);
+            rig.Tick(2);
+            rig.Player.IsTriggered(both).Should().BeTrue();
+            rig.Player.IsTriggered(one).Should().BeFalse("the chord above holds it");
+            rig.Player.IsTriggered(two).Should().BeFalse("the chord above holds it");
+            var log = Record(rig.Player, one, two, both);
+
+            // The InputMap goes to another user: what was polled is cut off, never let go (on bb8cf022 the chord ended
+            // Released, since polling stopped before the tick saw the actions held), and in one step.
+            rig.Player.StopPollingInputMap(InputEndReason.DeviceReassigned);
+            rig.Tick(2);
+            log.Should().Equal("both:Canceled/DeviceReassigned");
+        }
+        finally
+        {
+            Input.ActionRelease(first);
+            Input.ActionRelease(second);
+        }
+    }
 }
