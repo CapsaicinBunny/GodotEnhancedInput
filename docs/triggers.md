@@ -275,7 +275,9 @@ A `TriggerMemory` holds a state of your own, and that is its whole extension con
 trigger reported last tick; the timers and counters the built-in triggers use are internal):
 `context.Memory.GetCustom<MyState>()` creates it the first time and keeps it per binding and per player, and
 `TryGetCustom<MyState>(out var state)` reads it without creating it. It is dropped when the memory resets (the trigger
-disabled, the binding cut off or hidden), as on a modifier's memory ([modifiers](modifiers.md#writing-your-own)).
+disabled, the binding cut off or hidden), as on a modifier's memory ([modifiers](modifiers.md#writing-your-own)), and
+when the trigger, or another stage of its binding, fails: a trigger that throws or returns a phase that is not a
+`TriggerPhase` refuses its binding for that evaluation ([when a stage of your own fails](modifiers.md#when-a-stage-of-your-own-fails)).
 
 To show [progress](#trigger-progress), override `TryGetProgress(in TriggerContext context, out TriggerProgress progress)`:
 read the memory (`context.Memory`; the context's value and delta are zero) and return

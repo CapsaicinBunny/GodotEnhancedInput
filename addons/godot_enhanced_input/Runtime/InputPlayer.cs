@@ -35,6 +35,7 @@ internal partial class InputPlayer : Node, ISourceReader
     [Signal] public delegate void ContextRemovedEventHandler(EnhancedInputMappingContext context);
 
     /// <summary>Every action event of this player, in the order they are raised.</summary>
+    /// <remarks>A handler that throws is logged; the handlers added after it are not called for that event.</remarks>
     public event Action<ActionEventArgs> ActionEventRaised;
 
     // ------------------------------------------------------------------

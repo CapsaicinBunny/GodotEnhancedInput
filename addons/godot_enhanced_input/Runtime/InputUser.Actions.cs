@@ -218,6 +218,11 @@ public sealed partial class InputUser
     }
 
     /// <summary>Every event of every action, after the subscriptions of its action.</summary>
+    /// <remarks>
+    /// A handler that throws is logged, and the other actions' events and callbacks go on. As for any C# event, the
+    /// handlers added after it are not called for that event; a per-action subscription (<c>OnStarted</c> and the others)
+    /// is called on its own, so one that throws does not keep the next from running.
+    /// </remarks>
     public event Action<ActionEventArgs> ActionEvent
     {
         add => Changing().ActionEventRaised += value;

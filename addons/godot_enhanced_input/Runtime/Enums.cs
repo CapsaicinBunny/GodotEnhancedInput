@@ -566,7 +566,13 @@ public enum InputEndReason
     ContextRemoved,
     /// <summary>The device went to another user.</summary>
     DeviceReassigned,
-    /// <summary>The binding was rebound or its modifiers or triggers changed.</summary>
+    /// <summary>
+    /// The binding was rebound or its modifiers or triggers changed, or it was refused for an evaluation: it nests deeper
+    /// or takes more work than a player evaluates (see the workload limits), or one of the project's own stages on it (a
+    /// modifier, trigger, condition or sequence node) threw or gave a value it may not give (not finite, an undefined
+    /// phase). The action ends as when the binding is taken away; once the binding evaluates again, input still held
+    /// starts it as held all along, with no new press.
+    /// </summary>
     BindingChanged,
     /// <summary>The user's control scheme changed and the binding's group is no longer active.</summary>
     ControlSchemeChanged,

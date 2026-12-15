@@ -12,8 +12,8 @@ one it must keep.
 | When | What the host does |
 |---|---|
 | `EnhancedInput.AddBackend(backend)` | sets `backend.Host` and calls `Attached()`. If `Attached` throws, the backend is removed again (its devices disconnected) and the exception is rethrown. A backend belongs to one host at a time. |
-| Every host tick | before any user is ticked: runs what the backend [posted](#threads), then calls `Poll(delta)`. An exception from `Poll` is reported with `GD.PushError`; the other backends are still polled, and this one is polled again next tick. A backend may remove itself from `Poll`. |
-| Every input event | `HandleEvent(event)`, once per event, before the users see it. Return true when the event was the backend's own (MIDI): the users then do not get it. |
+| Every host tick | before any user is ticked: runs what the backend [posted](#threads), then calls `Poll(delta)`. An exception from `Poll` is logged ([once per run](#when-a-backend-call-fails)); the other backends are still polled, and this one is polled again next tick. A backend may remove itself from `Poll`. |
+| Every input event | `HandleEvent(event)`, once per event, before the users see it. Return true when the event was the backend's own (MIDI): the users then do not get it. One that throws has not taken the event: the other backends and the users still get it. |
 | Haptics | `Rumble(device, weak, strong, seconds)`, `Rumble(..., frequency)` and `SetForceFeedback(device, force)` for its devices, when the user that owns the device plays them. |
 | `EnhancedInput.RemoveBackend(backend)` | disconnects each of its devices (actions reading them end), forgets its indices, calls `Detached()`, clears `Host` and drops what it posted and the host has not run yet. Freeing the host does the same, after stopping force feedback on its devices. |
 
@@ -197,6 +197,31 @@ on its own.
 
 A backend device that no user's route takes still reaches the host: a control pushed past halfway raises
 `UnclaimedDeviceUsed`, for a "press a button to join" screen.
+
+### When a backend call fails
+
+The host calls a backend's `Poll`, `HandleEvent` and `DescribeDevice`, and a user's haptics call its `Rumble` and
+`SetForceFeedback`. When one of them throws, the call counts as not made, as each one's own convention says, and the
+rest goes on:
+
+| Call | When it throws |
+|---|---|
+| `Poll` | the other backends are polled; this one is polled again next tick |
+| `HandleEvent` | the event was not taken: the other backends and the users get it |
+| `DescribeDevice` | the device is not described (`Layout` is null, as for a backend that does not describe its devices) |
+| `Rumble`, `SetForceFeedback` | the command was not sent: `SetForceFeedback` does not count the device, and the next refresh sends rumble again; what was started is still stopped when it ends, and a stop that throws is tried again each tick while it is the same device connection |
+
+The same holds for a user's `HapticsOutput` (`IHapticsOutput`, `IForceFeedbackOutput`, `IAdaptiveTriggerOutput`): a
+command that throws counts as not sent (`SetTriggerResistance`, `SetForceFeedback` and `SetLight` count only the
+devices it went to, `VibrateHandheld` returns false), and the haptics go on with the next device.
+
+Each failure is logged once when a call starts failing, and once when that same call works again. The same failure
+coming back after that is logged once more, and then no longer; a different failure is logged as new. Calls are told
+apart by backend (or output) and by operation, so a `Poll` that fails is not taken for recovered because the same
+backend's `DescribeDevice` works. Removing the backend, or replacing the output, forgets them. `AddBackend` and
+`RemoveBackend` keep their own rule: an exception from `Attached` or `Detached` reaches their caller (see
+[lifecycle](#lifecycle)). There are no retries, timeouts or failure counts beyond this: a backend that can tell its
+device failed says so ([failing devices](#invalid-samples-and-failing-devices)).
 
 ## Recording and replay
 

@@ -51,6 +51,13 @@ press (Pressed, a tap, a toggle) do not fire for it; a finger still down is a ne
 Priming triggers for input given back held all along walks the graph as an evaluation does, so it has a budget of its
 own (`ReentryGuard.MaxEntries`), apart from the evaluation after it; a graph cut while priming is cut.
 
+A project's own stage that throws, or gives a value it may not (not finite, an undefined phase), refuses its binding
+the same way, through the same cut ([when a stage of your own fails](modifiers.md#when-a-stage-of-your-own-fails)).
+None of this adds a limit: a failing binding is logged once per run of failures, not once a tick, and what a player
+keeps about it lasts while the binding is in its plan. The same holds for a backend's or an output's failing calls
+([backends](backends.md#when-a-backend-call-fails)): kept per backend or output and operation, forgotten when the
+backend is removed or the output replaced.
+
 The validator and the players count differently, and their thresholds are not the same number. The validator
 estimates the worst case from the graph's shape (for a Switch branch the costliest chain, for macros in macros three
 steppings a level, an upper bound of today's, issue #128) and reports `nesting-too-many-paths` above the budget. Players

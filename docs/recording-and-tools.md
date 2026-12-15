@@ -590,7 +590,11 @@ errors, warnings or notes:
   loop). `InputBindingLayout.Validate` checks the same with each layout's own events, and runs these checks on
   each layout's resolved bindings, reporting what the layout brings on the binding it concerns;
 - actions that read each other in a loop (`action-read-cycle`, a note): within the loop one sees the other as it
-  was at its previous evaluation.
+  was at its previous evaluation;
+- a stage of the project's own that throws when the validator reads it (`stage-threw`, an error): its `Role`,
+  `ReadsOtherActions`, `CollectActions`, `SupportedFieldsFor`, `Describe` and the like. The binding is reported once,
+  with what threw, in place of what its walk had found; the other bindings are still checked. Players leave such a
+  binding out until it compiles ([when a stage of your own fails](modifiers.md#when-a-stage-of-your-own-fails)).
 
 A binding fired by a macro needs no input of its own. Bindings are compared with the others of their
 context only where they read a common channel, so validating hundreds of bindings stays quick.

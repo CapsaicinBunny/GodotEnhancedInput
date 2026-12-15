@@ -155,7 +155,10 @@ A condition that reads other actions should:
 - list those actions in `CollectActions`, for the validator;
 - Use `context.GetPhase(action)` or `context.Read(action)` to resolve and read another action in the current step.
 
-Keep `Evaluate` cheap and free of side effects, because it can be asked at every step.
+Keep `Evaluate` cheap and free of side effects, because it can be asked at every step. A condition that throws
+refuses the binding it is on for that evaluation, as a failing modifier or trigger does
+([when a stage of your own fails](modifiers.md#when-a-stage-of-your-own-fails)); a `PredicateCondition`'s predicate counts
+as your project's code.
 
 ## Sharing and cycles
 

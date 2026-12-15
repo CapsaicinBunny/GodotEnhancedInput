@@ -197,6 +197,43 @@ on a copy. A copy holds the same custom state object as the live memory, unless 
 which case the copy holds its `Clone()`. That is only as deep as your `Clone` makes it: clone the lists and objects the
 state changes too.
 
+### When a stage of your own fails
+
+A modifier, trigger, condition (`PredicateCondition` included) or sequence node of your project can fail while a binding
+is evaluated: it throws, a modifier gives a component that is not finite (`NaN`, ±infinity) from a finite value, or a
+trigger or node gives a phase or result that is not one of its enum's values. The player then **refuses the binding for
+that evaluation**, as it does a binding that nests too deep ([limits](limits.md#nested-graphs)):
+
+- The binding gives nothing: its later stages do not run, and no part of the failed value reaches the action. Zero is a
+  valid value, not a failure. Hardware input is never refused: only what your stage gave.
+- **Its memory starts over**: every modifier, trigger and sequence memory of that binding, with the custom state of each
+  (`GetCustom` gives a new one). When the failing stage is one of the action's own modifiers or triggers, only the
+  action's own memories start over; its bindings keep theirs. Other bindings, actions and users are not touched.
+- An action that this binding was carrying, with no other binding giving it input, ends **canceled** with
+  `InputEndReason.BindingChanged`, never released or completed. An action that was not active raises nothing. An action
+  another binding still carries goes on. A structured action does the same; a touch contact ends with a canceled sample.
+- Input that the binding consumes stays consumed while it is held, so a lower context's action does not start because
+  the binding above failed; it is let go when the input is released, lost or moves elsewhere, as always.
+- Once the binding evaluates normally again, input that is still held starts the action **as held all along**: there is
+  no new press (`WasPressed` stays false), a one-shot trigger does not fire again, and a hold or tap starts timing over.
+  Nothing is buffered while the binding fails.
+- The failure is **logged once** when the binding starts failing and once when it evaluates normally again. The same
+  failure coming back after that is logged once more, and then no longer; a different failure is logged as new.
+
+What your stage did outside its memory before it failed (a sound it played, a counter in another object, a message it
+sent) is yours to undo: the plugin resets only the memory it keeps for the stage. A failure the runtime cannot go on
+from (out of memory, out of stack) is not refused. A failure of the plugin's own code is not refused either: it reaches
+the caller of the tick (the host still ticks its other users, then throws the first such exception).
+
+The same goes for the properties the player reads when it compiles the bindings (`Role`, `ReadsOtherActions`,
+`CollectActions`, `CollectConditions`, `SupportedFieldsFor` and the like): if one throws, that binding is left out of the
+plan (logged once), with nothing guessed for it, and the other bindings compile. It is tried again whenever the player
+compiles its bindings: a context added, removed or edited, a rebind, a layout or control scheme change, an edit to the
+binding's lists, or `InputUser.RefreshBindings()`. The [validator](recording-and-tools.md#validation) reports such a binding as an
+error with the rule `stage-threw`, and goes on checking the others. A `Describe` that throws shows the stage's type name
+instead (logged once per type). `TryGetProgress` is the exception: what it throws reaches the caller of
+`GetTriggerProgress`, as documented there.
+
 Triggers have the same typed state: `context.Memory.GetCustom<MyState>()` and `TryGetCustom` on a `TriggerMemory`,
 dropped when the memory resets.
 

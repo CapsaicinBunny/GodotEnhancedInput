@@ -80,6 +80,7 @@ internal partial class InputPlayer
     /// Raised at the end of a tick in which anything the player's prompts are read from changed, at most once per tick.
     /// It can be raised when the text of a prompt stays the same.
     /// </summary>
+    /// <remarks>A handler that throws is logged; the handlers added after it are not called for that change.</remarks>
     public event System.Action PromptsChanged;
 
     [IgnoreMember]
