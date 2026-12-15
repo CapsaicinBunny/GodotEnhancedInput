@@ -189,4 +189,44 @@ public class LossIsOneEventTests
             Input.ActionRelease(second);
         }
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AKeyboardLossReplayed_IsOneEventToo(bool throughJson)
+    {
+        // Ctrl+S held for the chord above, then the keyboard and mouse go to another user. Live, the chord ends canceled
+        // and nothing below starts; the recording numbers the two cut-offs as one loss, so the replay (also after saving
+        // and loading) cuts them in one step too. Before, it cut key by key and started s below for an instant.
+        var ctrl = Make.Action("ctrl");
+        var s = Make.Action("s");
+        var save = Make.Action("save");
+        Rig Build() => new Rig()
+            .Add(Make.Context("Lower", Make.Bind(ctrl, InputSource.ForKey(Key.Ctrl)), Make.Bind(s, InputSource.ForKey(Key.S))), 0)
+            .Add(Make.Context("Upper", Make.Bind(save, InputSource.WithModifiers(Key.S, Key.Ctrl))), 10);
+        InputRecording recording;
+        List<string> live;
+        using (var rig = Build())
+        {
+            live = Record(rig.Player, ctrl, s, save);
+            rig.Player.StartRecording("loss");
+            rig.Press(Key.Ctrl).Tick();
+            rig.Press(Key.S).Tick(2);
+            rig.Player.Raw.ClearKeyboardMouse();
+            rig.Tick(2);
+            recording = rig.Player.StopRecording();
+        }
+        var cuts = recording.Ticks.SelectMany(t => t.Inputs).Where(i => i.Kind == RecordedInputKind.Cancel).ToList();
+        cuts.Should().HaveCount(2);
+        cuts.Select(c => c.Sequence).Distinct().Should().ContainSingle().Which.Should().NotBe(0u);
+        if (throughJson) recording = InputRecording.FromJson(recording.ToJson());
+
+        using var replay = Build();
+        var replayed = Record(replay.Player, ctrl, s, save);
+        replay.Player.StartReplay(recording);
+        while (replay.Player.IsReplaying) replay.Player.Tick(Rig.Dt);
+
+        live.Should().Equal("ctrl:Started", "save:Started", "ctrl:Canceled/Blocked", "save:Canceled/DeviceReassigned");
+        replayed.Should().Equal(live);
+    }
 }

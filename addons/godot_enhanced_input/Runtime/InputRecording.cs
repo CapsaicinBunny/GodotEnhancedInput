@@ -105,7 +105,11 @@ public sealed class RecordedInput
     /// <summary>The kind of an injected value (injections of structured values), or the option index (<see cref="RecordedInputKind.EnumInitial"/>).</summary>
     public int ValueKind { get; init; } = -1;
 
-    /// <summary>The sequence number of a committed pose, or of an injected structured sample.</summary>
+    /// <summary>
+    /// The sequence number of a committed pose, or of an injected structured sample. For a cut-off
+    /// (<see cref="RecordedInputKind.Cancel"/>): the loss it belongs to; cut-offs with the same number (not 0) were one
+    /// input event and replay as one.
+    /// </summary>
     public uint Sequence { get; init; }
 
     /// <summary>The source id of an injected structured sample.</summary>
@@ -434,11 +438,15 @@ public sealed class InputRecording
                 return dc;
             case RecordedInputKind.Sensor: return new JsonObject { ["t"] = "sensor", ["sensor"] = input.Sensor.ToString(), ["dev"] = input.Device, ["v"] = V3(input.Value) };
             case RecordedInputKind.Cancel:
-                return new JsonObject
+            {
+                var node = new JsonObject
                 {
                     ["t"] = "cancel", ["kind"] = input.ChannelKind.ToString(), ["code"] = input.Code, ["dev"] = input.Device,
                     ["name"] = input.Name, ["why"] = input.Reason.ToString(),
                 };
+                if (input.Sequence != 0) node["seq"] = input.Sequence;   // the loss it belongs to (optional)
+                return node;
+            }
             case RecordedInputKind.ClearAll: return new JsonObject { ["t"] = "clear", ["why"] = input.Reason.ToString() };
             case RecordedInputKind.Channel:
                 return new JsonObject { ["t"] = "channel", ["kind"] = input.ChannelKind.ToString(), ["code"] = input.Code, ["dev"] = input.Device, ["name"] = input.Name, ["v"] = V3(input.Value) };
@@ -551,7 +559,7 @@ public sealed class InputRecording
                     ? new RecordedInput
                     {
                         Kind = RecordedInputKind.Cancel, ChannelKind = kind, Code = JsonIO.Long(node["code"]) ?? 0, Device = JsonIO.Int(node["dev"]) ?? -1,
-                        Name = (string)node["name"], Reason = ReasonOf(node),
+                        Name = (string)node["name"], Reason = ReasonOf(node), Sequence = JsonIO.UInt(node["seq"]) ?? 0,
                     }
                     : null;
             case "clear": return new RecordedInput { Kind = RecordedInputKind.ClearAll, Reason = ReasonOf(node) };

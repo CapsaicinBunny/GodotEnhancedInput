@@ -47,8 +47,10 @@ user.recording.replay_file(PATH)
 - Everything goes through one ordered stream: events, virtual controls, injections, backend device
   controls (with whether they are tracked), motion sensor samples (polled before the frame is
   closed, so they replay in the same frame), and cut-offs with their reasons (focus lost, device
-  lost, tracking lost, `ClearInput`). Each input also keeps the moment within its tick it arrived
-  (`At`), so time-based triggers replay the same.
+  lost, tracking lost, `ClearInput`). The cut-offs of one loss (a pad unplugged, a window's input given to
+  another user) share a number (`Sequence`, the optional `seq` of a `cancel` entry) and replay in one step, as they
+  happened; a recording without it cuts them one at a time. Each input also keeps the moment within its tick it
+  arrived (`At`), so time-based triggers replay the same.
 - Raw input is cleared when a replay starts, and whatever the replay still holds is released (as
   `InputEndReason.Replay`) when it ends or is stopped. For an exact match, start recording while
   nothing is held (a level start, a menu) and replay into a player with the same contexts, control scheme,

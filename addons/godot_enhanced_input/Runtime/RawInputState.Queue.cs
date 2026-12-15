@@ -209,6 +209,9 @@ internal sealed partial class RawInputState
 
     private long NextGroup() => _groupDepth > 0 ? _currentGroup : ++_groupCounter;
 
+    /// <summary>The input event a group started with <see cref="BeginEventGroup"/> makes, while one is open; else 0.</summary>
+    internal long OpenEventGroup => _groupDepth > 0 ? _currentGroup : 0;
+
     private readonly HashSet<SourceKey> _retiredChannels = new();
 
     private bool ReclaimRetiredChannel(SourceKey key)

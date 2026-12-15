@@ -435,8 +435,26 @@ internal partial class InputPlayer
     {
         if (_recording == null || _replayFeeding) return;
         AddRecorded(key is { } k
-            ? new RecordedInput { Kind = RecordedInputKind.Cancel, ChannelKind = k.Kind, Code = k.Code, Device = k.Device, Name = k.Name, Reason = reason, Stamp = Raw.Clock() }
+            ? new RecordedInput { Kind = RecordedInputKind.Cancel, ChannelKind = k.Kind, Code = k.Code, Device = k.Device, Name = k.Name, Reason = reason, Sequence = LossNumber(), Stamp = Raw.Clock() }
             : new RecordedInput { Kind = RecordedInputKind.ClearAll, Reason = reason, Stamp = Raw.Clock() });
+    }
+
+    [IgnoreMember] private long _lastRecordedLoss;
+    [IgnoreMember] private uint _recordedLosses;
+
+    // The cut-offs of one loss (one event group: a pad lost, a window's input cleared) share a number, so a replay cuts
+    // them in one step as the live run did; a cut-off on its own has none (0).
+    [IgnoreMember]
+    private uint LossNumber()
+    {
+        long group = Raw.OpenEventGroup;
+        if (group == 0) return 0;
+        if (group != _lastRecordedLoss)
+        {
+            _lastRecordedLoss = group;
+            if (++_recordedLosses == 0) _recordedLosses = 1;
+        }
+        return _recordedLosses;
     }
 
     /// <summary>
@@ -453,11 +471,20 @@ internal partial class InputPlayer
             _replayFeeding = true;
             bool frozen = Raw.Frozen;
             Raw.Frozen = false;
+            uint openLoss = 0;
             try
             {
                 if (tick.ExistingInputs is { } inputs)
                     foreach (var input in inputs)
                     {
+                        // Cut-offs numbered as one loss are cut in one input event, as they were live.
+                        uint loss = input.Kind == RecordedInputKind.Cancel ? input.Sequence : 0;
+                        if (loss != openLoss)
+                        {
+                            if (openLoss != 0) Raw.EndEventGroup();
+                            if (loss != 0) Raw.BeginEventGroup();
+                            openLoss = loss;
+                        }
                         Raw.FractionOverride = input.At;
                         // Samples are stamped with the input's recorded moment (microseconds since the replay began).
                         Raw.StampOverride = 1 + (ulong)System.Math.Round((_replayClock + input.At * tick.Delta) * 1_000_000.0);
@@ -467,6 +494,7 @@ internal partial class InputPlayer
             }
             finally
             {
+                if (openLoss != 0) Raw.EndEventGroup();
                 Raw.FractionOverride = double.NaN;
                 Raw.StampOverride = 0;
                 Raw.Frozen = frozen;
