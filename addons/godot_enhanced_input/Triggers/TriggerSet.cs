@@ -119,7 +119,7 @@ internal static class TriggerSet
             var input = box == null ? value : trigger.TargetsFields() ? box.Value.GetField(trigger.Field) : box.Value.Raw;
             var phase = trigger.Evaluate(new TriggerContext(input, kind, delta, player, memories[i], action, box, pairedTapDistance));
             if (phases != null) phases[i] = phase;
-            reduction.Add(trigger.RoleOf(), phase);
+            reduction.Add(trigger.ReadRole(), phase);
         }
         return reduction;
     }

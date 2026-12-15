@@ -342,7 +342,7 @@ public abstract partial class InputTrigger : Resource
     internal bool ReadsActions() => StageGuard.Read(this, ref _origin, nameof(ReadsOtherActions), static s => ((InputTrigger)s).ReadsOtherActions, true);
 
     [IgnoreMember]
-    internal TriggerRole RoleOf() => StageGuard.Read(this, ref _origin, nameof(Role), static s => ((InputTrigger)s).Role, TriggerRole.Explicit);
+    internal TriggerRole ReadRole() => StageGuard.Read(this, ref _origin, nameof(Role), static s => ((InputTrigger)s).Role, TriggerRole.Explicit);
 
     [IgnoreMember]
     internal bool TargetsFields() => StageGuard.Read(this, ref _origin, nameof(SupportsFieldTargeting), static s => ((InputTrigger)s).SupportsFieldTargeting, false);
