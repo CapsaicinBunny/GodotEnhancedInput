@@ -53,7 +53,8 @@ Before any test, the fixture loads every script of the plugin (each class GDScri
 
 ## Traces, goldens and seeds
 
-- **Golden traces** live in `Harness/Golden`. After an approved behavior change, rewrite them with
+- **Golden traces** live in `Harness/Golden` (one re-recorded after an approved behavior change in a folder of its
+  version, `Golden/v4`). After an approved behavior change, rewrite them with
   `$env:GEI_WRITE_GOLDEN = "1"` and the `*GoldenTrace_MatchesItsLog` filter, and review the diff.
 - **Phase 4 baseline.** [`phase3-afedfe5-v1.zip`](Harness/Baselines/phase3-afedfe5-v1.zip) contains the 27 original Godot
   captures from pre-cutover commit `afedfe5ab14a4281a6df68c611c65bc0b1c93231`. The default suite replays three
@@ -65,7 +66,7 @@ Before any test, the fixture loads every script of the plugin (each class GDScri
   `look` action's stick values no longer depend on frame time. Every difference from v1 is in `look`'s value, or a step
   where that value no longer changes because its input didn't; with the old modifier, v1 still matches. v2 stays in the
   folder as a historical baseline.
-- **Current corpus.** The comparison reads [`alpha6-fbfe99f-v3.zip`](Harness/Baselines/alpha6-fbfe99f-v3.zip): the same
+- **Alpha 6 baseline.** [`alpha6-fbfe99f-v3.zip`](Harness/Baselines/alpha6-fbfe99f-v3.zip): the same
   27 traces (same operations), all 27 logs captured at `fbfe99f6` with `GEI_DIFFERENTIAL_WRITE=1` and stored with sorted
   entries, 1980 timestamps and deflate level 9. The three migration cases are unchanged from v2 except line endings (v2
   kept v1's CRLF). The 24 seed logs differ from v2 because of three approved alpha 6 fixes, and only those (with the three
@@ -76,7 +77,49 @@ Before any test, the fixture loads every script of the plugin (each class GDScri
   - removing a context while an action is held ends it with reason `ContextRemoved`, not `BindingChanged` (seeds 04
     and 15; `2a756213`).
 
-  After a later approved behavior change, add a new version the same way and record here what changed.
+  v3 stays in the folder as a historical baseline.
+- **Current corpus.** The comparison reads [`alpha6-7c0e6f1-v4.zip`](Harness/Baselines/alpha6-7c0e6f1-v4.zip): the same
+  27 traces (same operations), all 27 logs captured at `7c0e6f10` (alpha 6 recovery, Step 6) with
+  `GEI_DIFFERENTIAL_WRITE=1`. The archive has sorted entries and deflate, but fixed 2026-12-15 timestamps and the default
+  deflate level rather than v3's 1980 timestamps and level 9: it is the exact file the owner reviewed (its SHA-256 below),
+  so it was committed as reviewed rather than repacked. The owner approved each kind of difference from v3, attributed
+  user-tick by user-tick, and nothing else differs:
+  - an action whose key is at rest under a context above is no longer cut as `Blocked`: input at rest is nobody's
+    (`dash` under the menu; `ea66a71d`);
+  - input handed back to an action below while still held is held all along, without a `Pressed` edge (`dash` at
+    hand-backs; `d8e5d224`);
+  - in seed 18, `shift`'s edges are recorded at an earlier step of tick 1 (an evaluation moment; every public read at
+    every step is the same);
+  - a loss (clear, focus loss, disconnect, device handover, touchscreen removal) is one event: its cut-offs are one step,
+    so 1,252 steps are gone, and an action below no longer starts and ends at once part way through a loss
+    (A; `62c13831`, `4da75028`, `502c1bdc`);
+  - a pad's input earlier in its disconnect's tick is seen before the disconnect ends what is still held (B; `5ed2f95c`);
+  - the step before a loss evaluates held actions under the input before it, with no reason from the loss
+    (C; `040cfbff`);
+  - end reasons follow the order of the operations: `Blocked` when a menu took the key before a focus loss, `FocusLost`
+    or `Cleared` when the loss came before a rebind or layout change, device reasons at the disconnect or handover step
+    (D);
+  - a menu opened while its key is held lets an action start in the step before a loss (held keys are not ignored
+    unless the menu opts in), and the loss then ends it: legitimate, not manufactured (E);
+  - 5 ticks after a disconnect end a tap that B now triggers before it (F).
+
+  The golden `callback_opens_a_menu` was re-recorded at the same commit and is in [`Golden/v4`](Harness/Golden/v4); the
+  file it replaces stays in `Golden/` byte for byte. SHA-256:
+
+  | File | SHA-256 |
+  |---|---|
+  | `Baselines/phase3-afedfe5-v1.zip` | `ad78eef690943e0bf65ee0c84fce4cdcf69ffc5f6c503084578e929ce2299ba2` |
+  | `Baselines/phase7-329e567-v2.zip` | `af5e6e061d7164558df928c3bf2a8a4423f7b93cc42dbb7c3d8748b33282d7f8` |
+  | `Baselines/alpha6-fbfe99f-v3.zip` | `65fdc5e5836919c4e52f78849f01d6711a02b1df2cf82079404a9fad4f076148` |
+  | `Baselines/alpha6-7c0e6f1-v4.zip` | `c053111d9f5e31eb3e1c993ffcef6fdd93cb7a6419d2d3daa8b33e69b2def8b1` |
+  | `Golden/callback_opens_a_menu.json` (history) | `48e6ef89afb31381899572abefc8f6b4caa8c2d1acc4d05437240a50543a5b35` |
+  | `Golden/v4/callback_opens_a_menu.json` | `af0b8fbad448b2cfaf9b1e99715d581d43bc6409fcfdc1268fb5ededd6b270d4` |
+
+  Known open timing gaps kept in v4 as they are (Beta 1): a pointer ray's tracking loss ends `Completed/Released`
+  (#138), and an injected action cut by a clear ends at its next evaluation, later than the clear (#139).
+
+  After a later approved behavior change, add a new version the same way and record here what changed. A re-recorded
+  golden goes in a folder of its version (`TraceHarnessTests.GoldenVersions`).
 
   ```powershell
   dotnet run --project GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj -c Debug -- --explicit only --filter-method "*ComparePreCutoverCorpus"

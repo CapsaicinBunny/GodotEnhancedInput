@@ -207,7 +207,7 @@ Each in a throwaway branch, expected to turn the named check red:
 | Break | Expected to fail |
 | --- | --- |
 | Assert false in one unit test | Tests (3 OS) |
-| Edit one event in a corpus trace inside the current corpus archive (`alpha6-fbfe99f-v3.zip`); delete one entry | Tests › differential |
+| Edit one event in a corpus trace inside the current corpus archive (`alpha6-7c0e6f1-v4.zip`); delete one entry | Tests › differential |
 | Remove a public member | Tests › PublicApi snapshot |
 | `--filter-method` typo in the differential step | Tests (MTP exit 8, zero tests) |
 | Throw in the plugin's `_EnterTree`; make `plugin.cfg` point to a missing script | Editor smoke (F8 predicts the second passes) |
