@@ -32,7 +32,7 @@ internal partial class InputPlayer
         public ActionProgram[] Dependents = System.Array.Empty<ActionProgram>();
         public StructuredReadMemory PeekMemory;   // what a sample reading follows before the binding has read once
         public bool FollowsMemory;       // takes the device or finger a sample reading follows (its memory changes as it reads)
-        public ulong CheckedAt;          // the event ClaimsChange last looked at it for
+        public ulong CheckedAt;          // the event whose dependents were last looked at for it
     }
 
     /// <summary>A leaf of a claimant's program that reads a channel.</summary>
@@ -320,10 +320,9 @@ internal partial class InputPlayer
                     foreach (var dependent in claimant.Dependents) AddAffected(dependent);
                     continue;
                 }
-                // Otherwise only where what it claims changes with this event, and of the actions below only those whose
-                // input claimed from above changes with it: an action evaluated at an event that changes nothing it sees
-                // would end a one-shot or split its time there instead of at the frame.
-                if (!ClaimsChange(claimant)) continue;
+                // Otherwise only the actions below whose input claimed from above changes with this event: an action
+                // evaluated at an event that changes nothing it sees would end a one-shot or split its time there instead
+                // of at the frame.
                 var dependents = claimant.Dependents;
                 for (int d = 0; d < dependents.Length; d++)
                     if (dependents[d].AffectedAt != _affectedAt && HiddenChanges(dependents[d])) AddAffected(dependents[d]);
@@ -332,53 +331,8 @@ internal partial class InputPlayer
     }
 
     /// <summary>
-    /// Whether what a claimant claims (which channels, on which devices) differs before and after the event being
-    /// evaluated: worked out under each view of the input (RawInputState.ObserveBefore, ObserveStep).
-    /// </summary>
-    [IgnoreMember]
-    private bool ClaimsChange(Claimant claimant)
-    {
-        var after = _claimedAfter;
-        var before = _claimedBefore;
-        after.Clear();
-        before.Clear();
-        ClaimedBy(claimant, after);
-        Raw.ObserveBefore();
-        ClaimedBy(claimant, before);
-        Raw.ObserveStep();
-        bool changed = !System.Runtime.InteropServices.CollectionsMarshal.AsSpan(after).SequenceEqual(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(before));
-        after.Clear();
-        before.Clear();
-        return changed;
-    }
-
-    /// <summary>The exact channels a claimant claims now, in its program's order (on any device: device by device).</summary>
-    [IgnoreMember]
-    private void ClaimedBy(Claimant claimant, List<SourceKey> into)
-    {
-        var program = claimant.Program;
-        for (int i = 0; i < program.Length; i++)
-        {
-            if (program[i].Op != ClaimOp.Leaf) continue;
-            var own = Raw.PhysicalOf(program[i].Key);
-            var claim = new ClaimRef(claimant, i, claimant.Rank);
-            if (!own.IsPerDevice || own.Device != SourceKey.AnyDevice)
-            {
-                if (RawInUse(own) && Claims(claim, own)) into.Add(own);
-                continue;
-            }
-            var devices = Raw.DeviceList(own.Kind);
-            for (int n = 0; n < devices.Count; n++)
-            {
-                var exact = own with { Device = devices[n] };
-                if (RawInUse(exact) && Claims(claim, exact)) into.Add(exact);
-            }
-        }
-    }
-
-    /// <summary>
     /// Tests: at an event, every action whose input claimed from above (on any channel it reads, any device) differs
-    /// before and after, found by asking every one (what the claimants' Dependents and ClaimsChange narrow down).
+    /// before and after, found by asking every one (what the claimants' Dependents narrow down).
     /// </summary>
     [IgnoreMember]
     private void AddEveryActionWhoseClaimsChange()
