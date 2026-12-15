@@ -117,6 +117,11 @@ internal sealed class SavedJsonFormat
             problem = $"not {Noun}";
             return SavedJsonStatus.NotThisKind;
         }
+        if (!HasReadableText(obj))
+        {
+            problem = "not JSON: a key or a string holds half of a UTF-16 surrogate pair (an escape from \\ud800 to \\udfff without its other half)";
+            return SavedJsonStatus.NotJson;
+        }
         if (!HasUniqueKeys(obj))
         {
             problem = $"not {Noun} (a key is repeated)";
@@ -150,6 +155,36 @@ internal sealed class SavedJsonFormat
     {
         try { _ = json.Count; return true; }
         catch (ArgumentException) { return false; }
+    }
+
+    /// <summary>
+    /// Whether every key and every string of <paramref name="node"/>, at every depth, can be read as text. The parser
+    /// accepts an escape of half a UTF-16 surrogate pair ("\ud800"), and reading that key or string later throws
+    /// (<see cref="InvalidOperationException"/>): a damaged file, refused as text that is not JSON. A whole pair (a
+    /// character outside the Basic Multilingual Plane) reads fine. An object that repeats a key is left to the rules for
+    /// that (<see cref="HasUniqueKeys"/>); its own entries are not looked into, as the readers skip it.
+    /// </summary>
+    internal static bool HasReadableText(JsonNode node)
+    {
+        switch (node)
+        {
+            case JsonObject obj:
+                try { _ = obj.Count; }
+                catch (InvalidOperationException) { return false; }
+                catch (ArgumentException) { return true; }
+                foreach (var pair in obj)
+                    if (!HasReadableText(pair.Value)) return false;
+                return true;
+            case JsonArray array:
+                foreach (var item in array)
+                    if (!HasReadableText(item)) return false;
+                return true;
+            case JsonValue value when value.GetValueKind() == JsonValueKind.String:
+                try { _ = value.GetValue<string>(); return true; }
+                catch (InvalidOperationException) { return false; }
+            default:
+                return true;
+        }
     }
 }
 
