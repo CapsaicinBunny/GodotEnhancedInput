@@ -245,6 +245,8 @@ public partial class EnhancedInput
 
     // Ticks every open user's runtime. A user created during the tick is ticked from the next. With releaseStuck,
     // keys and buttons Godot no longer reports as held are let go first, for the users that take Godot's own input.
+    // A user whose tick throws does not keep the users after it from ticking: once every user has ticked, the first
+    // such exception is thrown again as it was (its own stack trace kept), and any later one is logged.
     [IgnoreMember]
     private void TickUsers(double delta, bool releaseStuck = false)
     {
@@ -253,11 +255,21 @@ public partial class EnhancedInput
         int count = open.Count;
         var users = System.Buffers.ArrayPool<UserState>.Shared.Rent(count);   // a copy without garbage: callbacks may open or close users
         for (int i = 0; i < count; i++) users[i] = open[i];
+        System.Runtime.ExceptionServices.ExceptionDispatchInfo first = null;
         try
         {
-            for (int i = 0; i < count; i++) TickOne(users[i], delta, releaseStuck);
+            for (int i = 0; i < count; i++)
+            {
+                try { TickOne(users[i], delta, releaseStuck); }
+                catch (Exception e) when (e is not (OutOfMemoryException or InsufficientExecutionStackException))
+                {
+                    if (first == null) first = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e);
+                    else GD.PushError($"[GodotEnhancedInput] user {users[i].Name} ({users[i].Id}) failed to tick, after another user did: {e}");
+                }
+            }
         }
         finally { System.Buffers.ArrayPool<UserState>.Shared.Return(users, clearArray: true); }
+        first?.Throw();
     }
 
     private void TickOne(UserState state, double delta, bool releaseStuck)

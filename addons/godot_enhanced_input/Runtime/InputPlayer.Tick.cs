@@ -137,6 +137,11 @@ internal partial class InputPlayer
         {
             _ticking = false;
             _planCuts.Clear();
+            // A tick a failure ended part-way leaves no step of its own behind for the next one to finish: the actions it
+            // evaluated were not dispatched yet, and dispatching them with the next step would raise their events twice.
+            _stepResolved.Clear();
+            _eventPhase = false;
+            _finalStep = false;
         }
         if (_profileFrame != null)
         {

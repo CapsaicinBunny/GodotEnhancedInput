@@ -307,6 +307,12 @@ public partial class EnhancedInput : Node
     }
 
     /// <summary>Ticks every user (call it in <see cref="TickMode.Manual"/>; the host ticks itself otherwise).</summary>
+    /// <remarks>
+    /// A user whose tick throws does not keep the other users from ticking. A project's trigger, modifier, condition or
+    /// sequence node that throws does not reach here at all: its binding is refused for the evaluation (see
+    /// <see cref="InputEndReason.BindingChanged"/>). What does is a failure of the plugin itself: once every user has
+    /// ticked, the first one is thrown again as it was, and any later one in the same tick is logged.
+    /// </remarks>
     [IgnoreMember]
     public void Tick(double delta)
     {
