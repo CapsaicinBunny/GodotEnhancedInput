@@ -1,4 +1,5 @@
 using System;
+using Godot;
 
 namespace GodotEnhancedInput;
 
@@ -94,6 +95,9 @@ internal static class StageGuard
         ReentryGuard.RefuseStage();
     }
 
+    /// <summary>Refuses the evaluation for a result a stage may not give (a non-finite number, an undefined phase).</summary>
+    internal static void RefuseResult(object stage, string member, string invalid) => Refuse(stage, member, null, invalid);
+
     /// <summary>The first stage failure since the last call, then forgets it (null when the refusal was for depth).</summary>
     internal static StageFault TakeFault()
     {
@@ -101,6 +105,12 @@ internal static class StageGuard
         _fault = null;
         return fault;
     }
+
+    /// <summary>Whether every component is a finite number.</summary>
+    internal static bool IsFinite(Vector4 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z) && float.IsFinite(v.W);
+
+    /// <summary>What was wrong with a non-finite value, for the log.</summary>
+    internal static string NotFinite(Vector4 v) => $"gave {v}, which is not a finite number in every component";
 }
 
 /// <summary>What a refused stage did: its type, the member that failed, and the exception or the invalid result.</summary>

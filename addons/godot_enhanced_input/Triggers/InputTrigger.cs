@@ -347,7 +347,8 @@ public abstract partial class InputTrigger : Resource
     /// <see cref="TriggerMemory.LastPhase"/> up to date around <see cref="Update"/>.
     /// </summary>
     /// <remarks>
-    /// While an action is evaluated, a trigger of your own whose <see cref="Update"/> throws refuses the evaluation of the binding (or action) it belongs to: the binding gives
+    /// While an action is evaluated, a trigger of your own whose <see cref="Update"/> throws, or returns a value that is
+    /// not a <see cref="TriggerPhase"/>, refuses the evaluation of the binding (or action) it belongs to: the binding gives
     /// no input that step, the triggers after it do not run, its stage memories start over, and an action it was holding
     /// ends canceled (<see cref="InputEndReason.BindingChanged"/>), never released or fired. Called from code outside an
     /// evaluation, an exception reaches the caller.
@@ -367,7 +368,8 @@ public abstract partial class InputTrigger : Resource
     // Whether this trigger's type is the plugin's or a project's (null until first asked).
     private StageGuard.Origin _origin;
 
-    // Inside an evaluation: a refused evaluation runs no further trigger; a project's trigger is guarded. False when the evaluation is (or now was) refused: nothing of this trigger's is kept.
+    // Inside an evaluation: a refused evaluation runs no further trigger; a project's trigger is guarded and its phase
+    // checked. False when the evaluation is (or now was) refused: nothing of this trigger's is kept.
     private bool TryUpdateEvaluating(in TriggerContext context, bool actuated, out TriggerPhase phase)
     {
         phase = TriggerPhase.Idle;
@@ -383,6 +385,12 @@ public abstract partial class InputTrigger : Resource
                 return false;
             }
             finally { StageGuard.Leave(); }
+            if ((uint)phase > (uint)TriggerPhase.Triggered)
+            {
+                StageGuard.RefuseResult(this, nameof(Update), $"returned {(int)phase}, which is not a TriggerPhase");
+                phase = TriggerPhase.Idle;
+                return false;
+            }
             return true;
         }
         if (StageGuard.InProjectCode)

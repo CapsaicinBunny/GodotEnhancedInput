@@ -193,6 +193,87 @@ public sealed class ExtensionFaultTests
         Assert.False(rig.Player.WasPressed(fire), "Enter was held all along");
     }
 
+    public static TheoryData<float, float> NotFinite => new()
+    {
+        { float.NaN, 0f },
+        { float.PositiveInfinity, 0f },
+        { float.NegativeInfinity, 0f },
+        { 1f, float.NaN },   // one component only: a partial vector is not a value
+    };
+
+    [Theory]
+    [MemberData(nameof(NotFinite))]
+    public void AModifierGivingANumberThatIsNotFinite_IsRefused_NotReadAsZeroOrPublished(float x, float y)
+    {
+        var aim = Make.Action("aim", ActionValueKind.Axis2D);
+        bool bad = false;
+        var modifier = new CodeModifier { Fn = v => bad ? new Vector4(x, y, 0, 0) : v };
+        using var rig = new Rig().Add(Make.Context("game", Make.Bind(aim, InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D), modifier)));
+        var events = Watch(rig.Player, aim);
+        rig.Press(Key.D).Tick();
+        events.Clear();
+
+        bad = true;
+        rig.Tick();
+        Assert.Equal(new[] { "Canceled BindingChanged" }, events);
+        var value = rig.Player.GetValue(aim).AsVector2();
+        Assert.Equal(Vector2.Zero, value);
+        Assert.False(rig.Player.WasReleased(aim), "not a release of a value read as zero");
+
+        bad = false;
+        events.Clear();
+        rig.Tick();
+        Assert.Equal(new[] { "Started", "Triggered" }, events);
+        Assert.False(rig.Player.WasPressed(aim), "held all along: no second press");
+    }
+
+    [Fact]
+    public void ANotFiniteValueBetweenModifiers_IsRefused_EvenWhenALaterModifierWouldHideIt()
+    {
+        // The first modifier gives NaN, the next turns NaN into 1: the chain's end looks fine, the binding is still refused.
+        var throttle = Make.Action("throttle", ActionValueKind.Axis1D);
+        var nan = new CodeModifier { Fn = _ => new Vector4(float.NaN, 0, 0, 0) };
+        bool reached = false;
+        var mask = new CodeModifier { Fn = v => { reached = true; return float.IsNaN(v.X) ? Vector4.One : v; } };
+        using var rig = new Rig().Add(Make.Context("game", Make.Bind(throttle, Key.T, nan, mask)));
+        rig.Press(Key.T).Tick(2);
+        Assert.False(reached, "the modifiers after a refused result do not run");
+        Assert.False(rig.Player.IsTriggered(throttle));
+        Assert.Equal(0f, rig.Player.GetValue(throttle).AsFloat());
+    }
+
+    [Fact]
+    public void ZeroIsAValidResult_AndEndsAHeldActionAsUsual()
+    {
+        var push = Make.Action("push");
+        bool zero = false;
+        var modifier = new CodeModifier { Fn = v => zero ? Vector4.Zero : v };
+        using var rig = new Rig().Add(Make.Context("game", Make.Bind(push, Key.P, modifier)));
+        var events = Watch(rig.Player, push);
+        rig.Press(Key.P).Tick();
+        events.Clear();
+        zero = true;
+        rig.Tick();
+        Assert.Single(events);
+        Assert.StartsWith("Completed", events[0]);
+    }
+
+    [Fact]
+    public void ATriggerGivingAValueThatIsNotAPhase_IsRefused()
+    {
+        var use = Make.Action("use");
+        var phase = (TriggerPhase)7;
+        var trigger = new CodeTrigger { Rule = _ => phase };
+        using var rig = new Rig().Add(Make.Context("game", Make.Bind(use, Key.E, trigger)));
+        var events = Watch(rig.Player, use);
+        rig.Press(Key.E).Tick(2);
+        Assert.Empty(events);
+        Assert.False(rig.Player.IsTriggered(use));
+        phase = TriggerPhase.Triggered;
+        rig.Tick();
+        Assert.Equal(new[] { "Started", "Triggered" }, events);
+    }
+
     [Fact]
     public void AThrowingConditionOrPredicate_RefusesOnlyItsBinding()
     {
@@ -232,6 +313,7 @@ public sealed class ExtensionFaultTests
 
     [Theory]
     [InlineData(false)]
+    [InlineData(true)]
     public void AThrowingOrUndefinedSequenceNode_RefusesItsBinding_NotTheOtherTriggersOfTheGraph(bool undefined)
     {
         var combo = Make.Action("combo");
@@ -450,6 +532,7 @@ public sealed class ExtensionFaultTests
 
     [Theory]
     [InlineData(false)]
+    [InlineData(true)]
     public void APoseWhoseStageFails_IsCanceled_NotHalfMade_AndComesBackWithoutAPress(bool notFinite)
     {
         var head = EnhancedInputAction.Pose("head");

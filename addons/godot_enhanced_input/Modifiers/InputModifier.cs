@@ -318,7 +318,8 @@ public abstract partial class InputModifier : Resource
     /// write one.
     /// </summary>
     /// <remarks>
-    /// While an action is evaluated, a modifier of your own that throws refuses the evaluation of the binding (or action) it belongs to: the binding gives no input
+    /// While an action is evaluated, a modifier of your own that throws, or returns a value that is not a finite number
+    /// in every component, refuses the evaluation of the binding (or action) it belongs to: the binding gives no input
     /// that step, the modifiers after it do not run, its stage memories start over (custom state from
     /// <see cref="ModifierMemory.GetCustom{T}"/> too), and an action it was holding ends canceled
     /// (<see cref="InputEndReason.BindingChanged"/>), never released. Called from code outside an evaluation, it returns
@@ -350,7 +351,9 @@ public abstract partial class InputModifier : Resource
     // Whether this modifier's type is the plugin's or a project's (null until first asked).
     private StageGuard.Origin _origin;
 
-    // Inside an evaluation: a refused evaluation runs no further modifier; a project's modifier is guarded.
+    // Inside an evaluation: a refused evaluation runs no further modifier; a project's modifier is guarded; every
+    // result is checked: one that is not finite where the value given was refuses the evaluation before anything after
+    // it sees it (a value not finite already, which the intake does not let through, is passed on as before).
     private Vector4 RunEvaluating(Vector4 value, in ModifierContext context)
     {
         if (StageGuard.Refused) return value;
@@ -372,6 +375,11 @@ public abstract partial class InputModifier : Resource
             catch (Exception e) when (StageGuard.MarkInternal(e)) { throw; }
         }
         else result = Apply(value, context);
+        if (!StageGuard.IsFinite(result) && StageGuard.IsFinite(value))
+        {
+            StageGuard.RefuseResult(this, nameof(Apply), StageGuard.NotFinite(result));
+            return value;
+        }
         return result;
     }
 }

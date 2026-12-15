@@ -164,7 +164,8 @@ public abstract partial class SequenceNode : Resource
 
     /// <summary>One step while the node is waited for.</summary>
     /// <remarks>
-    /// While an action is evaluated, a node of your own whose <see cref="Enter"/> or <see cref="Update"/> throws refuses the evaluation of the binding (or action)
+    /// While an action is evaluated, a node of your own whose <see cref="Enter"/> or <see cref="Update"/> throws, or whose
+    /// Update returns a value that is not a <see cref="NodeResult"/>, refuses the evaluation of the binding (or action)
     /// whose sequence it is in: the binding gives no input that step, its stage memories (the sequence's run with them)
     /// start over, and an action it was holding ends canceled (<see cref="InputEndReason.BindingChanged"/>).
     /// </remarks>
@@ -192,6 +193,11 @@ public abstract partial class SequenceNode : Resource
                 return NodeResult.Waiting;
             }
             finally { StageGuard.Leave(); }
+            if ((uint)result > (uint)NodeResult.Done)
+            {
+                StageGuard.RefuseResult(this, nameof(Update), $"returned {(int)result}, which is not a NodeResult");
+                return NodeResult.Waiting;
+            }
             return result;
         }
         if (!StageGuard.InProjectCode) return Update(context, run);
