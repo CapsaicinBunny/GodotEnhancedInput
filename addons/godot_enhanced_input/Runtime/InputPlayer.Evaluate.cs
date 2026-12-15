@@ -100,6 +100,7 @@ internal partial class InputPlayer : IChannelMask
             var bindingPhase = TriggerPhase.Idle;
             bool triggerlessNonZero = false;
             bool resumedHeld = false;   // a binding shown again with its input held (held all along: see PrimeResumed)
+            bool pressedNow = false;    // a binding whose input went down at this evaluation, not shown again held
             bool anyEvaluated = false;
             bool allEvaluated = true, allNeutral = true;
             InputEndReason? cut = null;
@@ -192,7 +193,10 @@ internal partial class InputPlayer : IChannelMask
                         bindingTrace.RawValue = value;
                         trace.Bindings.Add(bindingTrace);
                     }
-                    bool resumed = memory.Suppressed;   // its triggers are primed once its modifiers ran (PrimeResumed)
+                    // Shown again (hidden at its last evaluation): input down now was held all along, unless it went
+                    // down in this very step (a press made after it was shown again). Its triggers are primed once its
+                    // modifiers ran (PrimeResumed).
+                    bool resumed = memory.Suppressed && HeldBeforeThisStep(source, kind);
                     memory.Suppressed = false;
                     bool bindingTracked = false;
                     for (int k = 0; k < compiled.Keys.Length && !bindingTracked; k++)
@@ -210,8 +214,10 @@ internal partial class InputPlayer : IChannelMask
                     if (ReentryGuard.DepthRefusals != depthRefusals) value = CutTooDeep(action);
                     if (kind == ActionValueKind.Euler) value = ActionValue.Shape(kind, value);
                     raw = Accumulate(kind, raw, value, mode);
+                    bool wasHeld = memory.Held;
                     memory.Held = !ActionValue.IsZeroOf(kind, value);   // after its modifiers: a stick inside its deadzone gives nothing
                     resumedHeld |= resumed && memory.Held;
+                    pressedNow |= !resumed && !wasHeld && memory.Held;
                     allNeutral &= !memory.Held;
 
                     bool fires;
@@ -370,6 +376,7 @@ internal partial class InputPlayer : IChannelMask
                 if (latched) value = state.ValueRaw;
                 state.SetInputRaw(Trim(kind, input));
                 if (state.ValueRaw != value) state.LastChangeTime = StepClock;
+                state.ResumedHeld = resumedHeld && !pressedNow;   // given back held all along: not a press (InputEdges)
                 state.Advance(finalPhase, kind, value, _delta, Trim(kind, raw), _tick, cut);
                 AfterAdvance(action, state, latched, cut);
             }
@@ -652,6 +659,24 @@ internal partial class InputPlayer : IChannelMask
     /// own threshold. A held key does not look freshly pressed (closing a menu with Esc does not also press "pause"), and
     /// a value resting below a trigger's threshold is not taken for a release.
     /// </summary>
+    // Whether a binding shown again had its input down before this step's change (the step's event, if any): then it was
+    // held all along, through the time it was hidden. One that is down only with the step's change was pressed now.
+    // Read with the binding's controllers but not what hid it (a claim above, input ignored); an analog input off rest
+    // before the step counts as held (its modifiers, which may have memory, are not run twice).
+    [IgnoreMember]
+    private bool HeldBeforeThisStep(InputSource source, ActionValueKind kind)
+    {
+        if (source == null) return false;
+        Raw.ObserveBefore();
+        _readHeldThrough = true;
+        try { return !ActionValue.IsZeroOf(kind, ActionValue.Shape(kind, ModifierMath.Finite(source.Read(this)))); }
+        finally
+        {
+            _readHeldThrough = false;
+            Raw.ObserveStep();
+        }
+    }
+
     private static void PrimeResumed(IList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, ActionValueKind kind, Vector4 value)
         => TriggerSet.Prime(triggers, memories, value, ActionValue.MagnitudeOf(kind, value), null);
 
@@ -799,7 +824,11 @@ internal partial class InputPlayer : IChannelMask
     };
 
     bool IChannelMask.IsMasked(in SourceKey exactKey)
-        => _readEntry != null && ((!HasNoChannelMask(_readEntry) && ChannelHidden(_readEntry, Raw.PhysicalOf(exactKey))) || OtherController(exactKey));
+        => _readEntry != null && ((!_readHeldThrough && !HasNoChannelMask(_readEntry) && ChannelHidden(_readEntry, Raw.PhysicalOf(exactKey))) || OtherController(exactKey));
+
+    // While asking whether a binding shown again was held through the time it was hidden (HeldBeforeThisStep): what was
+    // claimed above or ignored is read as it is, as only its controllers limit it.
+    [IgnoreMember] private bool _readHeldThrough;
 
     /// <summary>
     /// A pad's or XR controller's channel while reading a mapping limited to other kinds of controller

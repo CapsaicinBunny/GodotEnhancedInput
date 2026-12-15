@@ -135,7 +135,7 @@ When input moves from one context to another while it is held, nothing is presse
   `Blocked` at the event that makes the binding above use it (the chord's last key, the context added, the claim's
   action enabled), never completed, and release triggers do not fire. When the binding above stops using it and it
   is still held, the action below gets it back as held all along: a held action simply continues (`Started` again),
-  and a one-shot does not fire again. What the action below was not using (input that was taken from its press)
+  a one-shot does not fire again, and its `InputEdges` show no press. What the action below was not using (input that was taken from its press)
   never was its own: letting go of the part it had is an ordinary release.
 - **On any device.** A binding above that follows another device (its first pad let go, the other still held) takes
   that device's input from then on: the action below that had it is canceled with `Blocked`, and the action above
@@ -224,7 +224,9 @@ Bindings are **suppressed** — not evaluated at all — while their context is 
 in use is taken by a context above or ignored, or the tree is paused (for actions that do not run while paused).
 A suppressed binding's triggers and modifiers start over, so a menu opening never looks like a
 release. When it comes back with its key still held, the key counts as held all along: held actions
-simply continue, and one-shots do not fire — closing a menu with Esc does not also press "pause".
+simply continue, and one-shots do not fire — closing a menu with Esc does not also press "pause". Held all along
+means down before the step that shows the binding again: a key that goes down in that very step (a press right
+after the menu closes, in the same frame) is an ordinary press.
 
 ## Scopes and lifetimes
 

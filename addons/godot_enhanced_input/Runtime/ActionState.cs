@@ -112,7 +112,8 @@ internal sealed class ActionState
     /// The input edges of the last tick: <see cref="GodotEnhancedInput.InputEdges.Pressed"/> when the input went down,
     /// <see cref="GodotEnhancedInput.InputEdges.Released"/> when it was let go (both when a press and its release came
     /// in one frame). Unlike <see cref="Events"/>, which follow the triggers (a Pressed trigger completes while the
-    /// key is still held), these follow the input itself.
+    /// key is still held), these follow the input itself. Input taken away (a cut) is not let go, and input given back
+    /// held all along (a claim above let go, a blocking context removed) is not pressed.
     /// </summary>
     public InputEdges InputEdges { get; private set; }
 
@@ -270,6 +271,10 @@ internal sealed class ActionState
     // This step's Triggered is a new activation of an action that stayed triggered through a hold-over: raised at once,
     // like a phase change, not as a steady event of a held action.
     internal bool StepReactivated;
+
+    // Set by the player just before an evaluation advances the action: its input is down again only because a binding
+    // hidden from it (claimed above, blocked, paused) was shown again with that input held all along. Not a press.
+    internal bool ResumedHeld;
     internal bool ToggleOn;
     internal bool TogglePressed;
     internal Vector4 ToggleValue;
@@ -335,6 +340,8 @@ internal sealed class ActionState
     {
         InputCut = cut;
         StepReactivated = false;
+        bool resumedHeld = ResumedHeld;
+        ResumedHeld = false;
         var previous = _facts.Phase;
         _facts.PreviousPhase = previous;
         _facts.Phase = next;
@@ -380,7 +387,7 @@ internal sealed class ActionState
         // The input's own edges: down while the bindings' combined value is non-zero; taken away is not let go.
         bool down = _structured ? _samples.Raw.IsActuated : !ActionValue.IsZeroOf(_facts.Kind, _rawRaw);
         var edges = InputEdges.None;
-        if (down && !_facts.IsInputDown) edges = InputEdges.Pressed;
+        if (down && !_facts.IsInputDown && !resumedHeld) edges = InputEdges.Pressed;   // given back held all along is not pressed
         else if (!down && _facts.IsInputDown && !cut.HasValue) edges = InputEdges.Released;
         _facts.IsInputDown = down;
         if (!sameTick)

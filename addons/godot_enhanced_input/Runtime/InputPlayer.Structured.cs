@@ -306,6 +306,7 @@ internal partial class InputPlayer
             if (latched) value = state.Value;
             state.InputValue = chosenInput;
             if (!state.ValueContentEquals(value)) state.LastChangeTime = StepClock;
+            state.ResumedHeld = resumedHeld;   // given back held all along: not a press (InputEdges)
             state.Advance(finalPhase, value, _delta, chosenValue, _tick, cut);
             AfterAdvance(action, state, latched, cut);
         }
