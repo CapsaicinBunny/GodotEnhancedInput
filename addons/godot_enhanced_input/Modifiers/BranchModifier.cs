@@ -142,7 +142,7 @@ public partial class BranchModifier : InputModifier
         {
             if (BuiltInTypes.MayReadOtherActions(this)) return true;   // a project's subclass: what it reads is not known
             if (Action != null && UsesAction) return true;
-            if (_mix == BranchMix.Switch && _condition == BranchCondition.Condition && When != null && When.ReadsOtherActions) return true;
+            if (_mix == BranchMix.Switch && _condition == BranchCondition.Condition && When != null && When.ReadsActions()) return true;
             // A branch already answered in this question answered no (a yes ends the question): one that several chains
             // share is asked once, not once for every way down to it, which took time exponential in the nesting.
             bool first = _readsAsking++ == 0;
@@ -173,7 +173,7 @@ public partial class BranchModifier : InputModifier
     {
         if (chain == null) return false;
         foreach (var modifier in chain)
-            if (modifier != null && modifier.Enabled && modifier.ReadsOtherActions) return true;   // a disabled one never runs
+            if (modifier != null && modifier.Enabled && modifier.ReadsActions()) return true;   // a disabled one never runs
         return false;
     }
 
@@ -352,7 +352,7 @@ public partial class BranchModifier : InputModifier
         for (int i = 0; i < chain.Count; i++)
         {
             var modifier = chain[i];
-            if (modifier == null || !modifier.SupportsValueKind(context.Kind)) continue;
+            if (modifier == null || !modifier.SupportsKind(context.Kind)) continue;
             value = modifier.Run(value, context.WithMemory(memories[i]));
         }
         return value;

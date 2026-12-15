@@ -106,6 +106,144 @@ internal static class StageGuard
         return fault;
     }
 
+    // How many scopes outside an evaluation guard project code on this thread (a plan compiling a binding, the validator
+    // checking one), and the first failure inside the innermost one.
+    [ThreadStatic] private static int _scopes;
+    [ThreadStatic] private static StageFault _scopeFault;
+
+    /// <summary>Whether a read of a project's stage member is guarded here: inside an evaluation or a scope.</summary>
+    internal static bool Scoped => _scopes > 0 || ReentryGuard.InWork;
+
+    /// <summary>
+    /// Opens a scope in which a project's stage member that throws is put down to the stage and noted (see
+    /// <see cref="EndScope"/>) instead of leaving: a plan compiling one binding, the validator checking one. Returns
+    /// the enclosing scope's failure, to hand back to <see cref="EndScope"/>.
+    /// </summary>
+    internal static StageFault BeginScope()
+    {
+        _scopes++;
+        var outer = _scopeFault;
+        _scopeFault = null;
+        return outer;
+    }
+
+    /// <summary>Closes the scope <see cref="BeginScope"/> opened: the first failure in it, or null.</summary>
+    internal static StageFault EndScope(StageFault outer)
+    {
+        _scopes--;
+        var fault = _scopeFault;
+        _scopeFault = outer;
+        return fault;
+    }
+
+    // A project's member failed where it was guarded: inside a scope it is noted for the scope; inside an evaluation it
+    // refuses the evaluation.
+    private static void Failed(object stage, string member, Exception e)
+    {
+        if (_scopes > 0) _scopeFault ??= new StageFault(stage?.GetType(), member, e, null);
+        else Refuse(stage, member, e);
+    }
+
+    /// <summary>
+    /// Reads an overridable member of a stage (a property such as ReadsOtherActions, a question such as
+    /// SupportsValueKind): the plugin's own stages unguarded, a project's guarded where <see cref="Scoped"/>, giving
+    /// <paramref name="fallback"/> when it throws (the evaluation or scope it is read in is refused, so the fallback is
+    /// never acted on as the stage's answer). Outside an evaluation or a scope it is read as it always was.
+    /// </summary>
+    internal static T Read<T>(object stage, ref Origin origin, string member, Func<object, T> read, T fallback)
+    {
+        if (!IsProjects(stage, ref origin))
+        {
+            if (!InProjectCode) return read(stage);
+            try { return read(stage); }
+            catch (Exception e) when (MarkInternal(e)) { throw; }
+        }
+        if (!Scoped) return read(stage);
+        Enter();
+        try { return read(stage); }
+        catch (Exception e) when (Refusable(e))
+        {
+            Failed(stage, member, e);
+            return fallback;
+        }
+        finally { Leave(); }
+    }
+
+    /// <summary><see cref="Read{T}"/> for a member that takes an argument.</summary>
+    internal static T Read<TArg, T>(object stage, ref Origin origin, string member, TArg arg, Func<object, TArg, T> read, T fallback)
+    {
+        if (!IsProjects(stage, ref origin))
+        {
+            if (!InProjectCode) return read(stage, arg);
+            try { return read(stage, arg); }
+            catch (Exception e) when (MarkInternal(e)) { throw; }
+        }
+        if (!Scoped) return read(stage, arg);
+        Enter();
+        try { return read(stage, arg); }
+        catch (Exception e) when (Refusable(e))
+        {
+            Failed(stage, member, e);
+            return fallback;
+        }
+        finally { Leave(); }
+    }
+
+    /// <summary>
+    /// A stage member that adds to a list (CollectActions, CollectConditions), guarded as <see cref="Read{T}"/>: when a
+    /// project's throws, what it added is taken out again, so the list is left as it was.
+    /// </summary>
+    internal static void Collect<TItem>(object stage, ref Origin origin, string member, System.Collections.Generic.List<TItem> into,
+        Action<object, System.Collections.Generic.List<TItem>> collect)
+    {
+        if (!IsProjects(stage, ref origin) || !Scoped)
+        {
+            if (!InProjectCode || !ReferenceEquals(origin, Origin.Plugin)) collect(stage, into);
+            else
+            {
+                try { collect(stage, into); }
+                catch (Exception e) when (MarkInternal(e)) { throw; }
+            }
+            return;
+        }
+        int count = into.Count;
+        Enter();
+        try { collect(stage, into); }
+        catch (Exception e) when (Refusable(e))
+        {
+            Failed(stage, member, e);
+            if (into.Count > count) into.RemoveRange(count, into.Count - count);
+        }
+        finally { Leave(); }
+    }
+
+    // Stage types whose description failed, each told once (bounded by the types there are).
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, bool> DescribeFailed = new();
+
+    /// <summary>
+    /// A stage's description for text (a validator message, a prompt): a project's that throws gives its type's name
+    /// instead, noted in a scope (the validator reports it) and otherwise logged once for the type.
+    /// </summary>
+    internal static string Describe(object stage, ref Origin origin, Func<object, string> describe)
+    {
+        if (!IsProjects(stage, ref origin))
+        {
+            if (!InProjectCode) return describe(stage);
+            try { return describe(stage); }
+            catch (Exception e) when (MarkInternal(e)) { throw; }
+        }
+        Enter();
+        try { return describe(stage) ?? stage.GetType().Name; }
+        catch (Exception e) when (Refusable(e))
+        {
+            if (Scoped) Failed(stage, "Describe", e);
+            else if (DescribeFailed.TryAdd(stage.GetType(), true))
+                GD.PushError($"[GodotEnhancedInput] {stage.GetType().Name}.Describe threw {e.GetType().Name}: {e.Message}. Its type's name is shown instead.\n{e}");
+            return stage.GetType().Name;
+        }
+        finally { Leave(); }
+    }
+
     /// <summary>Whether every component is a finite number.</summary>
     internal static bool IsFinite(Vector4 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z) && float.IsFinite(v.W);
 

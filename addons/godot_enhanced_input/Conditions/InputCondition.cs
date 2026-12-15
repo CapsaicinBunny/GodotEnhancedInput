@@ -175,6 +175,22 @@ public abstract partial class InputCondition : Resource
     /// <summary>The condition in words ("Aim held", "Gamepad in use", "All of (…)").</summary>
     public abstract string Describe();
 
+    // The plugin reads this condition's overridable members through these: a project's that throws there is put down to
+    // it (StageGuard.Read), refusing the evaluation, or the binding while the plan is compiled or validated.
+    [IgnoreMember]
+    internal bool ReadsActions() => StageGuard.Read(this, ref _origin, nameof(ReadsOtherActions), static s => ((InputCondition)s).ReadsOtherActions, true);
+
+    [IgnoreMember]
+    internal void GatherActions(List<EnhancedInputAction> into)
+        => StageGuard.Collect(this, ref _origin, nameof(CollectActions), into, static (s, list) => ((InputCondition)s).CollectActions(list));
+
+    [IgnoreMember]
+    internal void GatherConditions(List<InputCondition> into)
+        => StageGuard.Collect(this, ref _origin, nameof(CollectConditions), into, static (s, list) => ((InputCondition)s).CollectConditions(list));
+
+    [IgnoreMember]
+    internal string DescribeSafely() => StageGuard.Describe(this, ref _origin, static s => ((InputCondition)s).Describe());
+
     /// <inheritdoc/>
     public override string ToString() => Describe();
 

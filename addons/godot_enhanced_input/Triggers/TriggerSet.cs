@@ -116,10 +116,10 @@ internal static class TriggerSet
                 Skip(memories, phases, i);
                 continue;
             }
-            var input = box == null ? value : trigger.SupportsFieldTargeting ? box.Value.GetField(trigger.Field) : box.Value.Raw;
+            var input = box == null ? value : trigger.TargetsFields() ? box.Value.GetField(trigger.Field) : box.Value.Raw;
             var phase = trigger.Evaluate(new TriggerContext(input, kind, delta, player, memories[i], action, box, pairedTapDistance));
             if (phases != null) phases[i] = phase;
-            reduction.Add(trigger.Role, phase);
+            reduction.Add(trigger.RoleOf(), phase);
         }
         return reduction;
     }

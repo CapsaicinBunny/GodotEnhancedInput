@@ -147,10 +147,10 @@ public abstract partial class SequenceNode : Resource
     internal virtual int Parts => 0;
 
     /// <summary>True when the node reads other actions.</summary>
-    public virtual bool ReadsOtherActions => Only != null && Only.ReadsOtherActions;
+    public virtual bool ReadsOtherActions => Only != null && Only.ReadsActions();
 
     /// <summary>Adds the actions the node reads.</summary>
-    public virtual void CollectActions(List<EnhancedInputAction> into) => Only?.CollectActions(into);
+    public virtual void CollectActions(List<EnhancedInputAction> into) => Only?.GatherActions(into);
 
     /// <summary>
     /// Adds the raw inputs the node reads itself (keys, buttons, sticks; not the inputs of actions it reads), so its
@@ -234,6 +234,27 @@ public abstract partial class SequenceNode : Resource
     /// <summary>The node in a few words ("Press A", "L stick ⟲ 270°").</summary>
     public abstract string Describe();
 
+    // The plugin reads this node's overridable members through these: a project's that throws there is put down to it
+    // (StageGuard.Read), refusing the evaluation, or the binding while the plan is compiled or validated.
+    [IgnoreMember]
+    internal bool ReadsActions() => StageGuard.Read(this, ref _origin, nameof(ReadsOtherActions), static s => ((SequenceNode)s).ReadsOtherActions, true);
+
+    [IgnoreMember]
+    internal void GatherActions(List<EnhancedInputAction> into)
+        => StageGuard.Collect(this, ref _origin, nameof(CollectActions), into, static (s, list) => ((SequenceNode)s).CollectActions(list));
+
+    [IgnoreMember]
+    internal bool Takes() => StageGuard.Read(this, ref _origin, nameof(TakesValue), static s => ((SequenceNode)s).TakesValue, false);
+
+    [IgnoreMember]
+    internal ActionValueKind? StepKind() => StageGuard.Read(this, ref _origin, nameof(StepValueKind), static s => ((SequenceNode)s).StepValueKind, null);
+
+    [IgnoreMember]
+    internal bool Windowed() => StageGuard.Read(this, ref _origin, nameof(HasWindow), static s => ((SequenceNode)s).HasWindow, true);
+
+    [IgnoreMember]
+    internal string DescribeSafely() => StageGuard.Describe(this, ref _origin, static s => ((SequenceNode)s).Describe());
+
     /// <inheritdoc/>
     public override void _ValidateProperty(Godot.Collections.Dictionary property)
     {
@@ -254,7 +275,7 @@ public abstract partial class SequenceNode : Resource
         for (int i = 0; i < chain.Length; i++)
         {
             var modifier = chain[i].Modifier;
-            if (modifier == null || !modifier.SupportsValueKind(kind)) continue;
+            if (modifier == null || !modifier.SupportsKind(kind)) continue;
             var memory = run.Memories[i];
             value = modifier.Run(value, context.Player != null
                 ? context.Player.NestedModifierContext(kind, context.Delta, memory, nature)

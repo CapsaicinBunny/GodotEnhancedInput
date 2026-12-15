@@ -336,6 +336,17 @@ public abstract partial class InputTrigger : Resource
     /// </summary>
     public virtual bool ReadsOtherActions => BuiltInTypes.MayReadOtherActions(this);
 
+    // The plugin reads this trigger's overridable members through these: a project's that throws there is put down to
+    // it (StageGuard.Read), refusing the evaluation, or the binding while the plan is compiled or validated.
+    [IgnoreMember]
+    internal bool ReadsActions() => StageGuard.Read(this, ref _origin, nameof(ReadsOtherActions), static s => ((InputTrigger)s).ReadsOtherActions, true);
+
+    [IgnoreMember]
+    internal TriggerRole RoleOf() => StageGuard.Read(this, ref _origin, nameof(Role), static s => ((InputTrigger)s).Role, TriggerRole.Explicit);
+
+    [IgnoreMember]
+    internal bool TargetsFields() => StageGuard.Read(this, ref _origin, nameof(SupportsFieldTargeting), static s => ((InputTrigger)s).SupportsFieldTargeting, false);
+
     /// <summary>
     /// Adds the raw inputs the trigger reads itself, apart from the value it is given (a macro's keys and sticks), so the
     /// mapping's context can ignore those already held when it opens. Most triggers read none.

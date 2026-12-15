@@ -281,7 +281,7 @@ public partial class InputSequence : Resource
         foreach (var (_, steps) in columns)
             foreach (var step in steps)
             {
-                if (!step.TakesValue) continue;
+                if (!step.Takes()) continue;
                 var chain = ModifiersOf(step.Id);
                 if (chain.Count == 0) continue;
                 foreach (var modifier in chain) inChain.Add(modifier.Id);
@@ -376,9 +376,9 @@ public partial class InputSequence : Resource
     {
         get
         {
-            if (CancelWhen != null && CancelWhen.ReadsOtherActions) return true;
+            if (CancelWhen != null && CancelWhen.ReadsActions()) return true;
             foreach (var node in Nodes)
-                if (node != null && node.ReadsOtherActions) return true;
+                if (node != null && node.ReadsActions()) return true;
             return false;
         }
     }
@@ -387,8 +387,8 @@ public partial class InputSequence : Resource
     [ApiTier(ApiTier.Tooling)]
     public void CollectActions(List<EnhancedInputAction> into)
     {
-        CancelWhen?.CollectActions(into);
-        foreach (var node in Nodes) node?.CollectActions(into);
+        CancelWhen?.GatherActions(into);
+        foreach (var node in Nodes) node?.GatherActions(into);
     }
 
     /// <summary>
@@ -477,7 +477,7 @@ public partial class InputSequence : Resource
             var node = _nodeList[index];
             var progress = run.NodeAt(index, node.Parts);
             progress.Elapsed += context.Delta;
-            if (run.Started && node.HasWindow && node.MaxSeconds > 0f && progress.Elapsed > node.MaxSeconds + Epsilon)
+            if (run.Started && node.Windowed() && node.MaxSeconds > 0f && progress.Elapsed > node.MaxSeconds + Epsilon)
             {
                 timedOut = node.Id;
                 run.Frontier.RemoveAt(i--);
@@ -485,7 +485,7 @@ public partial class InputSequence : Resource
             }
             bool allowed = node.Only == null || node.Only.Check(conditions);
             var result = node.Step(context, progress);   // always updated, so a press is fresh when the guard opens
-            bool inWindow = !run.Started || !node.HasWindow || progress.Elapsed + Epsilon >= node.MinSeconds;
+            bool inWindow = !run.Started || !node.Windowed() || progress.Elapsed + Epsilon >= node.MinSeconds;
             if (result == NodeResult.Done && allowed && inWindow && done < 0) done = index;
         }
 
@@ -643,7 +643,7 @@ public partial class InputSequence : Resource
             {
                 // Only now, when something happened out of turn: what the nodes waited for read.
                 run.WaitedActions.Clear();
-                for (int f = 0; f < run.Frontier.Count; f++) _nodeList[run.Frontier[f]].CollectActions(run.WaitedActions);
+                for (int f = 0; f < run.Frontier.Count; f++) _nodeList[run.Frontier[f]].GatherActions(run.WaitedActions);
                 gathered = true;
             }
             if (run.WaitedActions.Contains(((PressNode)_nodeList[i]).Action)) continue;

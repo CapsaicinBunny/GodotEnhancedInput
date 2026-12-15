@@ -264,7 +264,7 @@ public abstract partial class InputModifier : Resource
     {
         if (!ValueFields.IsStructured(kind)) return kind;
         field = ValueFields.Resolve(kind, field);
-        if (TreatsAsRotation(field)) return ActionValueKind.Quaternion;
+        if (RotationIn(field)) return ActionValueKind.Quaternion;
         int count = ValueFields.Slot(kind, field).Count;
         return count == 0 ? ActionValueKind.Axis3D : ValueKinds.AxisKind(count);   // a field the kind lacks: three axes
     }
@@ -277,6 +277,24 @@ public abstract partial class InputModifier : Resource
     /// override it to return false when the modifier reads only its own value.
     /// </summary>
     public virtual bool ReadsOtherActions => BuiltInTypes.MayReadOtherActions(this);
+
+    // The plugin reads this modifier's overridable members through these: a project's that throws there is put down to
+    // it (StageGuard.Read), refusing the evaluation, or the binding while the plan is compiled or validated.
+    [IgnoreMember]
+    internal bool ReadsActions() => StageGuard.Read(this, ref _origin, nameof(ReadsOtherActions), static s => ((InputModifier)s).ReadsOtherActions, true);
+
+    [IgnoreMember]
+    internal bool SupportsKind(ActionValueKind kind) => StageGuard.Read(this, ref _origin, nameof(SupportedFieldsFor), kind, static (s, k) => ((InputModifier)s).SupportsValueKind(k), false);
+
+    [IgnoreMember]
+    internal bool SupportsField(ActionValueKind kind, ValueField field)
+        => StageGuard.Read(this, ref _origin, nameof(SupportedFieldsFor), (kind, field), static (s, a) => ((InputModifier)s).Supports(a.kind, a.field), false);
+
+    [IgnoreMember]
+    internal ValueField FieldsFor(ActionValueKind kind) => StageGuard.Read(this, ref _origin, nameof(SupportedFieldsFor), kind, static (s, k) => ((InputModifier)s).SupportedFieldsFor(k), ValueField.None);
+
+    [IgnoreMember]
+    internal bool RotationIn(ValueField field) => StageGuard.Read(this, ref _origin, nameof(TreatsAsRotation), field, static (s, f) => ((InputModifier)s).TreatsAsRotation(f), false);
 
     /// <summary>The structured fields this modifier type can ever change (used to show <see cref="Field"/> in the Inspector).</summary>
     protected virtual ValueField StructuredFields => ValueField.None;

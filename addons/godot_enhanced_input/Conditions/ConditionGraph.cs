@@ -49,7 +49,7 @@ public static class ConditionGraph
     private static List<InputCondition> ChildrenOf(InputCondition condition)
     {
         var children = new List<InputCondition>();
-        condition.CollectConditions(children);
+        condition.GatherConditions(children);
         return children;
     }
 }

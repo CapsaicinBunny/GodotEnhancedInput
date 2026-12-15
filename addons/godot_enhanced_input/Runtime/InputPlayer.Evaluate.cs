@@ -829,7 +829,7 @@ internal partial class InputPlayer : IChannelMask
         {
             var modifier = modifiers[i];
             if (modifier == null) continue;
-            if (!modifier.SupportsValueKind(kind))
+            if (!modifier.SupportsKind(kind))
             {
                 TraceModifier(stages, modifier, value, skipped: true);
                 continue;

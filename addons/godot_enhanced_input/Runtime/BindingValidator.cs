@@ -147,15 +147,28 @@ public static class BindingValidator
                 Add(binding.IsRebindable ? IssueSeverity.Info : IssueSeverity.Warning, IssueRules.NoInput,
                     binding.IsRebindable ? "No default input (left for the player to choose)." : "The binding has no input.");
 
-            BeginWalk();
-            bool bindingTooDeep = false;
-            CheckLists(binding.Modifiers, binding.Triggers, binding.Action, bound, (severity, rule, message, subject) =>
+            int walkIssues = issues.Count;
+            var outer = StageGuard.BeginScope();
+            StageFault threw;
+            try
             {
-                bindingTooDeep |= rule == IssueRules.NestingTooDeep;
-                Add(severity, rule, message, subject);
-            });
-            CheckNestedWork(binding.Modifiers, binding.Triggers, bindingTooDeep, Add);
-            if (binding.Action != null) CheckStructuredBinding(binding, Add);
+                BeginWalk();
+                bool bindingTooDeep = false;
+                CheckLists(binding.Modifiers, binding.Triggers, binding.Action, bound, (severity, rule, message, subject) =>
+                {
+                    bindingTooDeep |= rule == IssueRules.NestingTooDeep;
+                    Add(severity, rule, message, subject);
+                });
+                CheckNestedWork(binding.Modifiers, binding.Triggers, bindingTooDeep, Add);
+                if (binding.Action != null) CheckStructuredBinding(binding, Add);
+            }
+            finally { threw = StageGuard.EndScope(outer); }
+            if (threw != null)
+            {
+                // What the walk said may follow from the failure (a fallback answer): only the failure is reported.
+                issues.RemoveRange(walkIssues, issues.Count - walkIssues);
+                Add(IssueSeverity.Error, IssueRules.StageThrew, StageThrewMessage(threw, "binding"), threw.Where);
+            }
 
             if (binding.Action != null && binding.Source != null && binding.Source.Kind != SourceKind.None)
             {
@@ -228,16 +241,28 @@ public static class BindingValidator
             else if (names.TryGetValue(action.Name, out var other) && other != action) Add(IssueSeverity.Warning, IssueRules.DuplicateActionName, $"Two different actions are named \"{action.Name}\".");
             else names[action.Name] = action;
 
-            BeginWalk();
             bool actionTooDeep = false;
             void AddForAction(IssueSeverity severity, string rule, string message, string subject = "")
             {
                 actionTooDeep |= rule == IssueRules.NestingTooDeep;
                 Add(severity, rule, $"{action.Name}: {message}", subject);
             }
-            CheckLists(action.Modifiers, action.Triggers, action, bound, AddForAction);
-            CheckNestedWork(action.Modifiers, action.Triggers, actionTooDeep, AddForAction);
-            CheckStructuredAction(action, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
+            int walkIssues = issues.Count;
+            var outer = StageGuard.BeginScope();
+            StageFault threw;
+            try
+            {
+                BeginWalk();
+                CheckLists(action.Modifiers, action.Triggers, action, bound, AddForAction);
+                CheckNestedWork(action.Modifiers, action.Triggers, actionTooDeep, AddForAction);
+                CheckStructuredAction(action, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
+            }
+            finally { threw = StageGuard.EndScope(outer); }
+            if (threw != null)
+            {
+                issues.RemoveRange(walkIssues, issues.Count - walkIssues);
+                Add(IssueSeverity.Error, IssueRules.StageThrew, $"{action.Name}: {StageThrewMessage(threw, "action's own stages")}", threw.Where);
+            }
             if (action.Events != null)
                 for (int e = 0; e < action.Events.Count; e++)
                     if (action.Events[e] is { Kind: SequenceEventKind.SetVariable } set && !float.IsFinite(set.Value))
@@ -248,6 +273,12 @@ public static class BindingValidator
                 CheckDeltaTime(action, mixed.Delta, mixed.Other, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
         }
     }
+
+    // What a stage-threw issue says: the stage and member that threw, and what players do about it.
+    private static string StageThrewMessage(StageFault fault, string what)
+        => $"{fault.Where} {fault.What}. Players cannot read what they need of this {what} while it throws: one the plan needs "
+           + "to compile it is left out of the plan until a plan compiles it again (after an edit of its stages or contexts, or "
+           + "RefreshBindings()), and one read while it is evaluated refuses that evaluation (it gives no input).";
 
     // An action that mixes per-tick inputs (mouse motion, drags) with held ones (a stick, keys) cannot tell them apart
     // in its own modifiers and treats the sum as held: a delta-time step there multiplies the mouse's movement by delta
@@ -349,7 +380,7 @@ public static class BindingValidator
             // A numeric kind has only the whole value: a modifier either takes it or is skipped.
             if (modifiers != null)
                 for (int m = 0; m < modifiers.Count; m++)
-                    if (modifiers[m] is { Enabled: true } modifier && !modifier.SupportsValueKind(kind))
+                    if (modifiers[m] is { Enabled: true } modifier && !modifier.SupportsKind(kind))
                         add(IssueSeverity.Error, IssueRules.UnsupportedModifier, $"{InputProfiler.NameOf(modifier)} does not work on {kind} values (it is skipped).", $"modifier {m + 1}");
             return;
         }
@@ -359,15 +390,15 @@ public static class BindingValidator
                 var modifier = modifiers[m];
                 if (modifier is not { Enabled: true }) continue;   // a disabled modifier never runs: nothing to skip
                 var field = ValueFields.Resolve(kind, modifier.Field);
-                if (!modifier.SupportsValueKind(kind))
+                if (!modifier.SupportsKind(kind))
                     add(IssueSeverity.Error, IssueRules.UnsupportedModifier, $"{InputProfiler.NameOf(modifier)} does not work on {kind} values (it is skipped).", $"modifier {m + 1}");
-                else if (modifier is not FieldMaskModifier && !modifier.Supports(kind, field))   // a mask takes the whole value: its Field is not read
-                    add(IssueSeverity.Error, IssueRules.UnsupportedModifier, $"{InputProfiler.NameOf(modifier)} cannot change the {field} of a {kind} value (it is skipped; it can change: {modifier.SupportedFieldsFor(kind)}).", $"modifier {m + 1}");
+                else if (modifier is not FieldMaskModifier && !modifier.SupportsField(kind, field))   // a mask takes the whole value: its Field is not read
+                    add(IssueSeverity.Error, IssueRules.UnsupportedModifier, $"{InputProfiler.NameOf(modifier)} cannot change the {field} of a {kind} value (it is skipped; it can change: {modifier.FieldsFor(kind)}).", $"modifier {m + 1}");
             }
         if (triggers != null)
             for (int t = 0; t < triggers.Count; t++)
                 foreach (var trigger in TriggerGroup.Leaves(new[] { triggers[t] }, enabledOnly: true))   // a group's triggers are at its slot
-                    if (trigger.SupportsFieldTargeting && !ValueFields.Has(kind, ValueFields.Resolve(kind, trigger.Field)))
+                    if (trigger.TargetsFields() && !ValueFields.Has(kind, ValueFields.Resolve(kind, trigger.Field)))
                         add(IssueSeverity.Warning, IssueRules.MissingTriggerField, $"{InputProfiler.NameOf(trigger)} looks at {trigger.Field}, which a {kind} value does not have (it reads zero).", $"trigger {t + 1}");
     }
 
@@ -625,7 +656,7 @@ public static class BindingValidator
         foreach (var node in sequence.Nodes)
         {
             if (node == null) { add(IssueSeverity.Warning, IssueRules.EmptySlot, "Empty node slot in the sequence.", at); continue; }
-            string where = $"{at} node {node.Id} ({node.Describe()})";
+            string where = $"{at} node {node.Id} ({node.DescribeSafely()})";
             if (node is EndNode && reached.Contains(node.Id)) ends = true;
             if (node is ModifierNode wired)
             {
@@ -638,7 +669,7 @@ public static class BindingValidator
             }
             if (!reached.Contains(node.Id) && node is not StartNode)
                 add(IssueSeverity.Warning, IssueRules.SequenceUnreachableNode, "Nothing leads to this node: it is never reached.", where);
-            if (node.HasWindow && node.MaxSeconds > 0f && node.MinSeconds > node.MaxSeconds)
+            if (node.Windowed() && node.MaxSeconds > 0f && node.MinSeconds > node.MaxSeconds)
                 add(IssueSeverity.Warning, IssueRules.SequenceWindowSwapped, string.Create(CultureInfo.InvariantCulture, $"Its window opens at {node.MinSeconds:0.##} s but closes at {node.MaxSeconds:0.##} s: it never counts."), where);
             switch (node)
             {
@@ -673,7 +704,7 @@ public static class BindingValidator
             }
             if (node.Only != null) CheckCondition(node.Only, where, "A step's Only", self, bound, add);
             var actions = new List<EnhancedInputAction>();
-            if (node is PressNode or MotionNode or ChordNode or TriggerNode) node.CollectActions(actions);
+            if (node is PressNode or MotionNode or ChordNode or TriggerNode) node.GatherActions(actions);
             foreach (var action in actions)
                 if (action != null && action != self && !bound.Contains(action))
                     add(IssueSeverity.Warning, IssueRules.UnboundTriggerAction, $"This step waits for {action.Name}, which is not bound in any of these contexts.", where);
@@ -691,9 +722,9 @@ public static class BindingValidator
         {
             if (node == null) continue;
             if (!byId.TryAdd(node.Id, node))
-                add(IssueSeverity.Error, IssueRules.SequenceDuplicateId, $"Two nodes share id {node.Id} ({byId[node.Id].Describe()}, {node.Describe()}): links reach only the first.", $"{at} node {node.Id}");
+                add(IssueSeverity.Error, IssueRules.SequenceDuplicateId, $"Two nodes share id {node.Id} ({byId[node.Id].DescribeSafely()}, {node.DescribeSafely()}): links reach only the first.", $"{at} node {node.Id}");
         }
-        string Where(SequenceNode node) => $"{at} node {node.Id} ({node.Describe()})";
+        string Where(SequenceNode node) => $"{at} node {node.Id} ({node.DescribeSafely()})";
         IEnumerable<int> Next(int id) => sequence.NextIds(id).Where(byId.ContainsKey);
 
         foreach (var link in sequence.Links)
@@ -703,7 +734,7 @@ public static class BindingValidator
         {
             if (link == null) continue;
             bool fromOk = byId.TryGetValue(link.From, out var from) && from is ModifierNode;
-            bool toOk = byId.TryGetValue(link.To, out var to) && (to is ModifierNode || to.TakesValue);
+            bool toOk = byId.TryGetValue(link.To, out var to) && (to is ModifierNode || to.Takes());
             if (!fromOk || !toOk)
                 add(IssueSeverity.Error, IssueRules.SequenceDanglingLink, $"A value wire from node {link.From} to node {link.To} does not join a modifier node to a step or another modifier.", at);
         }
@@ -771,16 +802,16 @@ public static class BindingValidator
         {
             if (node.ReadsUnsupportedValue)
                 add(IssueSeverity.Error, IssueRules.SequenceStructuredValue, "This step reads a structured value (a pose, a ray, a contact, a pen…) as numbers, which loses its fields and flags: it never counts. Wait for the action's input or events with a Press step, or use a numeric action.", Where(node));
-            if (node.TakesValue)
+            if (node.Takes())
             {
                 var chain = sequence.ModifiersOf(node.Id);
-                var kind = node.StepValueKind;
+                var kind = node.StepKind();
                 foreach (var wired in chain)
                 {
                     if (wired.Modifier is not { Enabled: true }) continue;   // a disabled modifier never runs: nothing to skip
                     if (kind == null)
                         add(IssueSeverity.Warning, IssueRules.SequenceModifierKind, $"{BindingEditing.ShortName(wired.Modifier)} is wired into a step that runs no modifiers (it waits for an action's input or events).", Where(node));
-                    else if (!node.StepKindFromSamples && !wired.Modifier.SupportsValueKind(kind.Value))
+                    else if (!node.StepKindFromSamples && !wired.Modifier.SupportsKind(kind.Value))
                         add(IssueSeverity.Warning, IssueRules.SequenceModifierKind, $"{BindingEditing.ShortName(wired.Modifier)} cannot apply to this step's {kind.Value} value: it is skipped.", Where(node));
                 }
             }
@@ -816,9 +847,9 @@ public static class BindingValidator
             var signatures = new Dictionary<string, SequenceNode>();
             foreach (var step in waited)
             {
-                string signature = $"{step.GetType().Name}|{step.Describe()}|{step.Only?.Describe()}|{step.MinSeconds}|{step.MaxSeconds}";
+                string signature = $"{step.GetType().Name}|{step.DescribeSafely()}|{step.Only?.DescribeSafely()}|{step.MinSeconds}|{step.MaxSeconds}";
                 if (!signatures.TryAdd(signature, step))
-                    add(IssueSeverity.Warning, IssueRules.SequenceAmbiguousAlternatives, $"Two alternatives after this step both wait for {step.Describe()}: the first always wins, so the way after node {step.Id} is never taken.", Where(node));
+                    add(IssueSeverity.Warning, IssueRules.SequenceAmbiguousAlternatives, $"Two alternatives after this step both wait for {step.DescribeSafely()}: the first always wins, so the way after node {step.Id} is never taken.", Where(node));
             }
         }
     }
@@ -937,7 +968,7 @@ public static class BindingValidator
         }
 
         var actions = new List<EnhancedInputAction>();
-        condition.CollectActions(actions);
+        condition.GatherActions(actions);
         bool needsAction = condition is ActionHeldCondition or ActionTriggeredCondition or ActionEventCondition or ActionValueCondition or ActionStatusCondition or OptionCondition;
         string name = condition.GetType().Name;
         if (needsAction && actions.Count == 0)
@@ -969,9 +1000,9 @@ public static class BindingValidator
     {
         if (modifier is not { Enabled: true } || self == null) return null;
         var kind = self.ValueKind;
-        if (!ValueFields.IsStructured(kind)) return modifier.SupportsValueKind(kind) ? kind : null;
+        if (!ValueFields.IsStructured(kind)) return modifier.SupportsKind(kind) ? kind : null;
         var field = ValueFields.Resolve(kind, modifier.Field);
-        return modifier is not FieldMaskModifier && modifier.Supports(kind, field) ? modifier.ContextKindFor(kind, field) : null;
+        return modifier is not FieldMaskModifier && modifier.SupportsField(kind, field) ? modifier.ContextKindFor(kind, field) : null;
     }
 
     // A modifier that reads another action needs one, bound somewhere; a branch's chains are checked too. seen: the
@@ -1091,7 +1122,7 @@ public static class BindingValidator
             var kind = seen;
             bool runs = kind != null && modifier is { Enabled: true };
             CheckModifier(modifier, where, self, bound, add, runs ? kind : null);
-            if (runs && !modifier.SupportsValueKind(kind.Value))
+            if (runs && !modifier.SupportsKind(kind.Value))
                 add(IssueSeverity.Error, IssueRules.UnsupportedModifier,
                     ValueFields.IsStructured(self.ValueKind)
                         ? $"{InputProfiler.NameOf(modifier)} inside a Branch modifier receives {kind.Value} values here (a field of the {self.ValueKind} value) and does not work on them (it is skipped)."
@@ -1124,15 +1155,31 @@ public static class BindingValidator
             foreach (var binding in context.Bindings)
             {
                 if (binding?.Action == null) continue;
-                foreach (var trigger in TriggerGroup.Leaves(binding.Triggers, enabledOnly: true)) collector.Trigger(trigger);
-                foreach (var modifier in binding.Modifiers) collector.Modifier(modifier);
-                Note(binding.Action);
+                if (ReadsSafely(collector, binding.Triggers, binding.Modifiers) is not { } threw) Note(binding.Action);
+                else
+                {
+                    collector.Clear();
+                    if (!issues.Exists(i => i.Rule == IssueRules.StageThrew && ReferenceEquals(i.Binding, binding)))
+                        issues.Add(new BindingIssue
+                        {
+                            Severity = IssueSeverity.Error, Context = context, Binding = binding, BindingIndex = context.Bindings.IndexOf(binding),
+                            Action = binding.Action, Rule = IssueRules.StageThrew, Message = StageThrewMessage(threw, "binding"), Subject = threw.Where,
+                        });
+                }
             }
         foreach (var action in actions)
         {
-            foreach (var trigger in TriggerGroup.Leaves(action.Triggers, enabledOnly: true)) collector.Trigger(trigger);
-            foreach (var modifier in action.Modifiers) collector.Modifier(modifier);
-            Note(action);
+            if (ReadsSafely(collector, action.Triggers, action.Modifiers) is not { } threw) Note(action);
+            else
+            {
+                collector.Clear();
+                if (!issues.Exists(i => i.Rule == IssueRules.StageThrew && i.Action == action && i.Binding == null))
+                    issues.Add(new BindingIssue
+                    {
+                        Severity = IssueSeverity.Error, Action = action, Rule = IssueRules.StageThrew,
+                        Message = $"{action.Name}: {StageThrewMessage(threw, "action's own stages")}", Subject = threw.Where,
+                    });
+            }
         }
 
         foreach (var action in actions)
@@ -1163,6 +1210,20 @@ public static class BindingValidator
                 Message = $"{action.Name} reads actions that read it back ({string.Join(" → ", path)}): within that loop one of them sees the other as it was at its previous evaluation.",
             });
         }
+    }
+
+    // What stages read, into the collector; the failure when a stage of the project's throws on the way.
+    private static StageFault ReadsSafely(ReadCollector collector, Godot.Collections.Array<InputTrigger> triggers, Godot.Collections.Array<InputModifier> modifiers)
+    {
+        var outer = StageGuard.BeginScope();
+        StageFault threw;
+        try
+        {
+            foreach (var trigger in TriggerGroup.Leaves(triggers, enabledOnly: true)) collector.Trigger(trigger);
+            foreach (var modifier in modifiers) collector.Modifier(modifier);
+        }
+        finally { threw = StageGuard.EndScope(outer); }
+        return threw;
     }
 
     /// <summary>
@@ -1327,6 +1388,13 @@ internal static class IssueRules
     public const string NestingTooManyPaths = "nesting-too-many-paths";
 
     /// <summary>
+    /// A stage of the project's (a custom modifier, trigger, condition or sequence node) threw while the validator read
+    /// what players read of it (what it reads, the kinds and fields it supports, its role): players refuse the binding
+    /// or action while it does (see <see cref="StageGuard"/>).
+    /// </summary>
+    public const string StageThrew = "stage-threw";
+
+    /// <summary>
     /// An input that is not one (a sentinel joypad button or axis, a side on a key that has none, a composite whose part
     /// count does not fit its mode…): it has no source path (<see cref="InputSourcePath"/>).
     /// </summary>
@@ -1408,6 +1476,7 @@ internal static class IssueRules
         [SourceTooDeep] = "Input nested too deep",
         [NestingTooDeep] = "Nested too deep",
         [NestingTooManyPaths] = "Nested too many ways",
+        [StageThrew] = "A stage threw",
         [InvalidSource] = "Input is not an input",
         [ModifierCycle] = "Branch holds itself",
         [SequenceNestedCycle] = "Macro holds itself",

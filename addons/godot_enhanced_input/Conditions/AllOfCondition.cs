@@ -89,7 +89,7 @@ internal static class CompositeConditions
         try
         {
             foreach (var c in conditions)
-                if (c != null && c.ReadsOtherActions) return true;
+                if (c != null && c.ReadsActions()) return true;
             return false;
         }
         finally
@@ -103,7 +103,7 @@ internal static class CompositeConditions
         if (conditions == null || !ConditionGuard.Enter(self, into)) return;
         try
         {
-            foreach (var c in conditions) c?.CollectActions(into);
+            foreach (var c in conditions) c?.GatherActions(into);
         }
         finally
         {
@@ -125,7 +125,7 @@ internal static class CompositeConditions
             var parts = new List<string>();
             if (conditions != null)
                 foreach (var c in conditions)
-                    if (c != null) parts.Add(c.Describe());
+                    if (c != null) parts.Add(c.DescribeSafely());
             return $"{word} ({string.Join(", ", parts)})";
         }
         finally

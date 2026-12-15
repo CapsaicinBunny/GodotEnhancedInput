@@ -572,6 +572,7 @@ internal partial class InputPlayer
         _layoutSwitched = false;
         _layoutSignature = _layout?.Signature ?? 0;
         _actionSettings.Clear();
+        BeginCompileChecks();
         _eventLoops.Clear();
         PlanCompileCount++;
         OrderEntries();
@@ -635,6 +636,7 @@ internal partial class InputPlayer
             }
         _keyActions.Clear();
         ForgetStageFaults();
+        EndCompileChecks();
         EndWatching();
     }
 
@@ -741,22 +743,18 @@ internal partial class InputPlayer
         {
             var list = program.Bindings;
             collector.Clear();
+            // What the bindings' stages read was read once already (CompilesSafely); one read again that throws now
+            // leaves its action evaluated at every step.
+            var outer = StageGuard.BeginScope();
             bool reads = false;
-            for (int i = 0; i < list.Count; i++)
+            StageFault failed;
+            try { reads = ScheduleReads(action, list, collector); }
+            finally { failed = StageGuard.EndScope(outer); }
+            if (failed != null)
             {
-                var compiled = list[i];
-                if (!ReadsOtherActions(compiled.Triggers) && !ModifiersReadOtherActions(compiled.Modifiers)) continue;
-                reads = true;
-                foreach (var trigger in compiled.Triggers) collector.Trigger(trigger);
-                foreach (var modifier in compiled.Modifiers) collector.Modifier(modifier);
-            }
-            var actionTriggers = _layout != null || action.Stages.Shared ? ActionTriggers(action) : null;
-            var actionModifiers = _layout != null || action.Stages.Shared ? ActionModifiers(action) : null;
-            if (ReadsOtherActions(actionTriggers) || ModifiersReadOtherActions(actionModifiers))
-            {
-                reads = true;
-                if (actionTriggers != null) foreach (var trigger in actionTriggers) collector.Trigger(trigger);
-                if (actionModifiers != null) foreach (var modifier in actionModifiers) collector.Modifier(modifier);
+                CompileFailed(action, null, failed, scheduling: true);
+                _alwaysEvaluate.Add(program);
+                continue;
             }
             if (!reads) continue;
             if (!collector.Known)
@@ -778,6 +776,29 @@ internal partial class InputPlayer
         }
         collector.Clear();
         keys.Clear();
+    }
+
+    // What an action's bindings and its own stages read, into the collector; whether any reads other actions.
+    private bool ScheduleReads(EnhancedInputAction action, List<CompiledBinding> list, ReadCollector collector)
+    {
+        bool reads = false;
+        for (int i = 0; i < list.Count; i++)
+        {
+            var compiled = list[i];
+            if (!ReadsOtherActions(compiled.Triggers) && !ModifiersReadOtherActions(compiled.Modifiers)) continue;
+            reads = true;
+            foreach (var trigger in compiled.Triggers) collector.Trigger(trigger);
+            foreach (var modifier in compiled.Modifiers) collector.Modifier(modifier);
+        }
+        var actionTriggers = _layout != null || action.Stages.Shared ? ActionTriggers(action) : null;
+        var actionModifiers = _layout != null || action.Stages.Shared ? ActionModifiers(action) : null;
+        if (ReadsOtherActions(actionTriggers) || ModifiersReadOtherActions(actionModifiers))
+        {
+            reads = true;
+            if (actionTriggers != null) foreach (var trigger in actionTriggers) collector.Trigger(trigger);
+            if (actionModifiers != null) foreach (var modifier in actionModifiers) collector.Modifier(modifier);
+        }
+        return reads;
     }
 
     // One binding into the plan, as the layout resolves it (skipped when disabled there or outside the mode's groups).
@@ -826,6 +847,22 @@ internal partial class InputPlayer
         {
             if (resolved.ModifierList != null) Watch(resolved.ModifierList);
             if (resolved.TriggerList != null) Watch(resolved.TriggerList);
+        }
+        if (!CompilesSafely(compiled))
+        {
+            // A stage of the project's threw while the plan read what it needs of it: the binding is left out, as a
+            // disabled one is, until a later plan compiles it (StageFaults).
+            slot = null;
+            ref var memory = ref entry.Memories[index];
+            if (memory != null && memory.Matches(compiled)) LeavePlan(entry, binding, index, action, InputEndReason.BindingChanged);
+            else
+            {
+                // Never evaluated yet: a memory of its own, hidden, so input held when it comes back was held all along.
+                memory = new BindingMemory { Binding = binding, Source = compiled.Source, ModifierRefs = compiled.Modifiers, TriggerRefs = compiled.Triggers };
+                memory.Ensure(compiled.Modifiers.Length, compiled.Triggers.Length);
+                memory.Suppressed = true;
+            }
+            return;
         }
         compiled.PairedTapDistance = 0;
         compiled.ClaimAbove = false;   // worked out with the claimants (BuildClaimants)
@@ -916,7 +953,7 @@ internal partial class InputPlayer
     {
         if (triggers == null) return false;
         for (int i = 0; i < triggers.Count; i++)
-            if (triggers[i] is TriggerGroup || (triggers[i] != null && triggers[i].ReadsOtherActions)) return true;
+            if (triggers[i] is TriggerGroup || (triggers[i] != null && triggers[i].ReadsActions())) return true;
         return false;
     }
 
@@ -925,7 +962,7 @@ internal partial class InputPlayer
     {
         if (modifiers == null) return false;
         for (int i = 0; i < modifiers.Count; i++)
-            if (modifiers[i] != null && modifiers[i].Enabled && modifiers[i].ReadsOtherActions) return true;
+            if (modifiers[i] != null && modifiers[i].Enabled && modifiers[i].ReadsActions()) return true;
         return false;
     }
 
@@ -1442,7 +1479,7 @@ internal sealed class ReadCollector
             Known = false;
             return;
         }
-        if (trigger == null || !trigger.ReadsOtherActions) return;
+        if (trigger == null || !trigger.ReadsActions()) return;
         var type = trigger.GetType();
         if (type == typeof(SequenceTrigger))
         {
@@ -1457,7 +1494,7 @@ internal sealed class ReadCollector
 
     public void Modifier(InputModifier modifier)
     {
-        if (modifier == null || !modifier.Enabled || !modifier.ReadsOtherActions) return;
+        if (modifier == null || !modifier.Enabled || !modifier.ReadsActions()) return;
         var type = modifier.GetType();
         if (type == typeof(CombineModifier)) Actions.Add(((CombineModifier)modifier).Action);
         else if (type == typeof(LatchModifier)) Actions.Add(((LatchModifier)modifier).Action);
@@ -1483,7 +1520,7 @@ internal sealed class ReadCollector
     public void Condition(InputCondition condition)
     {
         if (condition == null || !_visiting.Add(condition)) return;
-        if (!condition.ReadsOtherActions) return;
+        if (!condition.ReadsActions()) return;
         if (!KnownConditions.Contains(condition.GetType()))
         {
             Known = false;   // code (Predicate), or a condition of the project's own
@@ -1497,10 +1534,10 @@ internal sealed class ReadCollector
             return;
         }
         _children.Clear();
-        condition.CollectConditions(_children);
+        condition.GatherConditions(_children);
         if (_children.Count == 0)
         {
-            condition.CollectActions(Actions);
+            condition.GatherActions(Actions);
             return;
         }
         var children = _children.ToArray();

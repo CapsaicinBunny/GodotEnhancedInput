@@ -40,7 +40,7 @@ public partial class NotCondition : InputCondition
         {
             if (BuiltInTypes.MayReadOtherActions(this)) return true;   // a project's subclass: what it reads is not known
             if (Condition == null || !ConditionGuard.Enter(this, ConditionGuard.Reads)) return false;
-            try { return Condition.ReadsOtherActions; }
+            try { return Condition.ReadsActions(); }
             finally { ConditionGuard.Exit(); }
         }
     }
@@ -49,7 +49,7 @@ public partial class NotCondition : InputCondition
     public override void CollectActions(List<EnhancedInputAction> into)
     {
         if (Condition == null || !ConditionGuard.Enter(this, into)) return;
-        try { Condition.CollectActions(into); }
+        try { Condition.GatherActions(into); }
         finally { ConditionGuard.Exit(); }
     }
 
@@ -64,7 +64,7 @@ public partial class NotCondition : InputCondition
     {
         if (Condition == null) return "not (nothing)";
         if (!ConditionGuard.Enter(this, ConditionGuard.Describing)) return "not (…)";
-        try { return $"not {Condition.Describe()}"; }
+        try { return $"not {Condition.DescribeSafely()}"; }
         finally { ConditionGuard.Exit(); }
     }
 }

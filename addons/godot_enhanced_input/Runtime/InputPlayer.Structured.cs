@@ -551,7 +551,7 @@ internal partial class InputPlayer
                 continue;
             }
             var field = ValueFields.Resolve(kind, modifier.Field);
-            if (!modifier.Supports(kind, field))
+            if (!modifier.SupportsField(kind, field))
             {
                 // Skipped (BindingValidator reports it); the profiler shows it as skipped rather than leaving it out.
                 TraceModifier(stages, modifier, value.Raw, field, skipped: true);
@@ -568,7 +568,7 @@ internal partial class InputPlayer
     {
         var kind = value.Kind;
         var v = value.GetField(field);
-        if (modifier.TreatsAsRotation(field))
+        if (modifier.RotationIn(field))
         {
             // A rotation lane of all zero is no rotation (not reported), not the identity: rotation modifiers leave it so.
             if ((field == ValueField.Rotation || kind == ActionValueKind.Custom) && v == Vector4.Zero) return value;
