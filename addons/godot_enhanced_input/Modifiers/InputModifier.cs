@@ -317,11 +317,21 @@ public abstract partial class InputModifier : Resource
     /// not Apply, to run a modifier from code — another modifier's chain, a tool, a test; override Apply, not this, to
     /// write one.
     /// </summary>
+    /// <remarks>
+    /// While an action is evaluated, a modifier of your own that throws refuses the evaluation of the binding (or action) it belongs to: the binding gives no input
+    /// that step, the modifiers after it do not run, its stage memories start over (custom state from
+    /// <see cref="ModifierMemory.GetCustom{T}"/> too), and an action it was holding ends canceled
+    /// (<see cref="InputEndReason.BindingChanged"/>), never released. Called from code outside an evaluation, it returns
+    /// what <see cref="Apply"/> returns and an exception reaches the caller.
+    /// </remarks>
     public Vector4 Run(Vector4 value, in ModifierContext context)
     {
-        if (Enabled) return Apply(value, context);
-        context.Memory.Reset();
-        return value;
+        if (!Enabled)
+        {
+            context.Memory.Reset();
+            return value;
+        }
+        return StageGuard.Evaluating ? RunEvaluating(value, context) : Apply(value, context);
     }
 
     /// <summary>Applies this modifier to a three-component value if it is enabled (W is zero going in and dropped coming out); as <see cref="Run(Vector4, in ModifierContext)"/> otherwise.</summary>
@@ -332,8 +342,37 @@ public abstract partial class InputModifier : Resource
             context.Memory.Reset();
             return value;
         }
-        var result = Apply(new Vector4(value.X, value.Y, value.Z, 0f), context);
+        var input = new Vector4(value.X, value.Y, value.Z, 0f);
+        var result = StageGuard.Evaluating ? RunEvaluating(input, context) : Apply(input, context);
         return new Vector3(result.X, result.Y, result.Z);
+    }
+
+    // Whether this modifier's type is the plugin's or a project's (null until first asked).
+    private StageGuard.Origin _origin;
+
+    // Inside an evaluation: a refused evaluation runs no further modifier; a project's modifier is guarded.
+    private Vector4 RunEvaluating(Vector4 value, in ModifierContext context)
+    {
+        if (StageGuard.Refused) return value;
+        Vector4 result;
+        if (StageGuard.IsProjects(this, ref _origin))
+        {
+            StageGuard.Enter();
+            try { result = Apply(value, context); }
+            catch (Exception e) when (StageGuard.Refusable(e))
+            {
+                StageGuard.Refuse(this, nameof(Apply), e);
+                return value;
+            }
+            finally { StageGuard.Leave(); }
+        }
+        else if (StageGuard.InProjectCode)
+        {
+            try { result = Apply(value, context); }
+            catch (Exception e) when (StageGuard.MarkInternal(e)) { throw; }
+        }
+        else result = Apply(value, context);
+        return result;
     }
 }
 

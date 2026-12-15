@@ -105,7 +105,7 @@ internal partial class InputPlayer
                     resumedHeld |= resumed;
                     if (resumed && compiled.HasTriggers)
                     {
-                        int primeWork = ReentryGuard.BeginWork();   // priming walks the graph too: a budget of its own
+                        var primeWork = ReentryGuard.BeginWork();   // priming walks the graph too: a budget of its own
                         PrimeResumed(compiled.Triggers, memory.Triggers, true);
                         ReentryGuard.EndWork(primeWork);
                     }
@@ -114,7 +114,7 @@ internal partial class InputPlayer
                 for (int k = 0; k < compiled.Keys.Length && !bindingTracked; k++)
                     bindingTracked = Raw.IsTracked(compiled.Keys[k]);
 
-                int outerWork = ReentryGuard.BeginWork();   // the binding's stages share one work budget
+                var outerWork = ReentryGuard.BeginWork();   // the binding's stages share one work budget
                 var value = ApplyFieldModifiers(compiled.Modifiers, memory.Modifiers, input, compiled.Source?.Nature ?? ValueNature.State,
                     bindingTrace != null && compiled.Modifiers.Length != 0 ? bindingTrace.Modifiers : null);
                 TriggerPhase phase;
@@ -302,7 +302,7 @@ internal partial class InputPlayer
             state.HadBindings = list != null && list.Count > 0;
             if (cut.HasValue && !chosenValue.IsActuated) state.ResetMemories();
             if (trace != null) trace.Combined = chosenValue.Raw;
-            int outerWork = ReentryGuard.BeginWork();   // the action's own stages share one work budget
+            var outerWork = ReentryGuard.BeginWork();   // the action's own stages share one work budget
             int actionDepthRefusals = ReentryGuard.DepthRefusals;
             // A terminal contact sample is the last value as it was given, the action's modifiers already applied.
             var value = terminal ?? ApplyFieldModifiers(actionModifiers, state.ModifierMemories, chosenValue, ValueNature.State,
@@ -315,7 +315,7 @@ internal partial class InputPlayer
                 state.TriggersHidden = false;
                 if (resumedHeld)
                 {
-                    int primeWork = ReentryGuard.BeginWork();   // a budget of its own, apart from the action's evaluation
+                    var primeWork = ReentryGuard.BeginWork();   // a budget of its own, apart from the action's evaluation
                     PrimeResumed(actionTriggers, state.TriggerMemories, value.IsActuated);
                     ReentryGuard.EndWork(primeWork);
                 }
@@ -324,7 +324,7 @@ internal partial class InputPlayer
             {
                 // Its own stages run again after a cut: input held now was held all along.
                 state.StagesCut = false;
-                int primeWork = ReentryGuard.BeginWork();
+                var primeWork = ReentryGuard.BeginWork();
                 PrimeResumed(actionTriggers, state.TriggerMemories, value.IsActuated);
                 ReentryGuard.EndWork(primeWork);
             }

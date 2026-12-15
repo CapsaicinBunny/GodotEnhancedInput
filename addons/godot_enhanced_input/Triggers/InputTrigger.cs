@@ -346,14 +346,52 @@ public abstract partial class InputTrigger : Resource
     /// Evaluates this trigger for one tick. Keeps the memory's record of whether the value was actuated and
     /// <see cref="TriggerMemory.LastPhase"/> up to date around <see cref="Update"/>.
     /// </summary>
+    /// <remarks>
+    /// While an action is evaluated, a trigger of your own whose <see cref="Update"/> throws refuses the evaluation of the binding (or action) it belongs to: the binding gives
+    /// no input that step, the triggers after it do not run, its stage memories start over, and an action it was holding
+    /// ends canceled (<see cref="InputEndReason.BindingChanged"/>), never released or fired. Called from code outside an
+    /// evaluation, an exception reaches the caller.
+    /// </remarks>
     public TriggerPhase Evaluate(in TriggerContext context)
     {
         // Structured values are actuated by their own flags (a contact down, a pose tracked), never by a magnitude.
         bool actuated = context.IsStructured ? context.Sample.IsActuated : IsActuated(context.Magnitude, context.Memory.WasActuated);
-        var phase = Update(context, actuated, context.Memory.WasActuated);
+        TriggerPhase phase;
+        if (!StageGuard.Evaluating) phase = Update(context, actuated, context.Memory.WasActuated);
+        else if (!TryUpdateEvaluating(context, actuated, out phase)) return TriggerPhase.Idle;
         context.Memory.WasActuated = actuated;
         context.Memory.LastPhase = phase;
         return phase;
+    }
+
+    // Whether this trigger's type is the plugin's or a project's (null until first asked).
+    private StageGuard.Origin _origin;
+
+    // Inside an evaluation: a refused evaluation runs no further trigger; a project's trigger is guarded. False when the evaluation is (or now was) refused: nothing of this trigger's is kept.
+    private bool TryUpdateEvaluating(in TriggerContext context, bool actuated, out TriggerPhase phase)
+    {
+        phase = TriggerPhase.Idle;
+        if (StageGuard.Refused) return false;
+        if (StageGuard.IsProjects(this, ref _origin))
+        {
+            StageGuard.Enter();
+            try { phase = Update(context, actuated, context.Memory.WasActuated); }
+            catch (Exception e) when (StageGuard.Refusable(e))
+            {
+                StageGuard.Refuse(this, nameof(Update), e);
+                phase = TriggerPhase.Idle;
+                return false;
+            }
+            finally { StageGuard.Leave(); }
+            return true;
+        }
+        if (StageGuard.InProjectCode)
+        {
+            try { phase = Update(context, actuated, context.Memory.WasActuated); }
+            catch (Exception e) when (StageGuard.MarkInternal(e)) { throw; }
+        }
+        else phase = Update(context, actuated, context.Memory.WasActuated);
+        return true;
     }
 
     /// <summary>

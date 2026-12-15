@@ -4,6 +4,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>Where a sequence begins. Every sequence has one; the nodes linked from it are the first inputs.</summary>
 [Tool]
+[BuiltInStage]
 public partial class StartNode : SequenceNode
 {
     /// <inheritdoc/>

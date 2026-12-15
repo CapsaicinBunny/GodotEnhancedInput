@@ -9,6 +9,7 @@ namespace GodotEnhancedInput;
 /// furthest from the step runs first. It is not a step: the sequence never waits on it.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class ModifierNode : SequenceNode
 {
     /// <summary>The modifier (any; ones that cannot apply to the step's value are skipped).</summary>

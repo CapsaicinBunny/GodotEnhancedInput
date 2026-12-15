@@ -163,7 +163,67 @@ public abstract partial class SequenceNode : Resource
     public virtual void Enter(in SequenceContext context, NodeRun run) { }
 
     /// <summary>One step while the node is waited for.</summary>
+    /// <remarks>
+    /// While an action is evaluated, a node of your own whose <see cref="Enter"/> or <see cref="Update"/> throws refuses the evaluation of the binding (or action)
+    /// whose sequence it is in: the binding gives no input that step, its stage memories (the sequence's run with them)
+    /// start over, and an action it was holding ends canceled (<see cref="InputEndReason.BindingChanged"/>).
+    /// </remarks>
     public abstract NodeResult Update(in SequenceContext context, NodeRun run);
+
+    // Whether this node's type is the plugin's or a project's (null until first asked).
+    private StageGuard.Origin _origin;
+
+    /// <summary>
+    /// <see cref="Update"/> from the sequence's run: during an evaluation a refused evaluation steps nothing more, and a
+    /// project's node is guarded (see <see cref="StageGuard"/>).
+    /// </summary>
+    internal NodeResult Step(in SequenceContext context, NodeRun run)
+    {
+        if (!StageGuard.Evaluating) return Update(context, run);
+        if (StageGuard.Refused) return NodeResult.Waiting;
+        if (StageGuard.IsProjects(this, ref _origin))
+        {
+            NodeResult result;
+            StageGuard.Enter();
+            try { result = Update(context, run); }
+            catch (System.Exception e) when (StageGuard.Refusable(e))
+            {
+                StageGuard.Refuse(this, nameof(Update), e);
+                return NodeResult.Waiting;
+            }
+            finally { StageGuard.Leave(); }
+            return result;
+        }
+        if (!StageGuard.InProjectCode) return Update(context, run);
+        try { return Update(context, run); }
+        catch (System.Exception e) when (StageGuard.MarkInternal(e)) { throw; }
+    }
+
+    /// <summary><see cref="Enter"/> from the sequence's run, guarded as <see cref="Step"/> is.</summary>
+    internal void Reach(in SequenceContext context, NodeRun run)
+    {
+        if (!StageGuard.Evaluating)
+        {
+            Enter(context, run);
+            return;
+        }
+        if (StageGuard.Refused) return;
+        if (StageGuard.IsProjects(this, ref _origin))
+        {
+            StageGuard.Enter();
+            try { Enter(context, run); }
+            catch (System.Exception e) when (StageGuard.Refusable(e)) { StageGuard.Refuse(this, nameof(Enter), e); }
+            finally { StageGuard.Leave(); }
+            return;
+        }
+        if (!StageGuard.InProjectCode)
+        {
+            Enter(context, run);
+            return;
+        }
+        try { Enter(context, run); }
+        catch (System.Exception e) when (StageGuard.MarkInternal(e)) { throw; }
+    }
 
     /// <summary>The node in a few words ("Press A", "L stick ⟲ 270°").</summary>
     public abstract string Describe();

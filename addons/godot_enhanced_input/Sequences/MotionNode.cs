@@ -35,6 +35,7 @@ public enum TurnSense
 /// (0, −1), right is (1, 0). Letting the stick go back to the middle starts a turn over.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class MotionNode : InputStepNode
 {
     /// <summary>What is read.</summary>

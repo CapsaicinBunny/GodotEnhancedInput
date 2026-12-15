@@ -5,6 +5,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>Waits for a time to pass ("wait 3 s"), then the sequence moves on.</summary>
 [Tool]
+[BuiltInStage]
 public partial class WaitNode : SequenceNode
 {
     /// <summary>How long to wait.</summary>

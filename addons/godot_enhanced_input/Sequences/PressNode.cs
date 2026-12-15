@@ -54,6 +54,7 @@ public enum ActionStepMoment
 /// away (its context removed, its device lost, the control scheme changed) is not a release.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class PressNode : InputStepNode
 {
     /// <summary>What is read.</summary>

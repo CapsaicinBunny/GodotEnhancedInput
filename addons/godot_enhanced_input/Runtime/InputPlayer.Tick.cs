@@ -45,6 +45,7 @@ internal partial class InputPlayer
         // A NaN or infinite delta would leave the input time NaN or infinite for good (Math.Max passes NaN through).
         if (!double.IsFinite(delta)) delta = 0.0;
         ReentryGuard.ResetWorkOutside();   // an exception out of a stage last tick may have left a work budget open
+        StageGuard.TakeFault();            // and a stage failure no refusal took
         _tickStarts++;
         ulong now = Raw.Clock();
         if (_lastFrameUsec == 0 || now < _lastFrameUsec) _lastFrameUsec = now;
@@ -633,6 +634,7 @@ internal partial class InputPlayer
                 removed.State = null;
             }
         _keyActions.Clear();
+        ForgetStageFaults();
         EndWatching();
     }
 

@@ -88,6 +88,8 @@ internal partial class InputPlayer : IChannelMask
         var outerReadControllers = _readControllers;
         var outerReadKeys = _readKeys;
         var outerActionKeys = _actionKeys;
+        bool nested = ReentryGuard.InWork;
+        int refusalsBefore = ReentryGuard.DepthRefusals;
         try
         {
             var kind = action.ValueKind;
@@ -210,7 +212,7 @@ internal partial class InputPlayer : IChannelMask
                     var shaped = ActionValue.Shape(kind, value);
                     input = Accumulate(kind, input, shaped, mode);
                     if (kind != ActionValueKind.Euler) value = shaped;
-                    int outerWork = ReentryGuard.BeginWork();   // the binding's stages share one work budget
+                    var outerWork = ReentryGuard.BeginWork();   // the binding's stages share one work budget
                     int depthRefusals = ReentryGuard.DepthRefusals;
                     value = ApplyModifiers(compiled.Modifiers, memory.Modifiers, value, kind, source?.Nature ?? ValueNature.State,
                         bindingTrace != null && compiled.Modifiers.Length != 0 ? bindingTrace.Modifiers : null);
@@ -220,7 +222,7 @@ internal partial class InputPlayer : IChannelMask
                     var phase = TriggerPhase.Idle;
                     if (resumed && compiled.HasTriggers && ReentryGuard.DepthRefusals == depthRefusals)
                     {
-                        int primeWork = ReentryGuard.BeginWork();   // priming walks the graph too: a budget of its own
+                        var primeWork = ReentryGuard.BeginWork();   // priming walks the graph too: a budget of its own
                         PrimeResumed(compiled.Triggers, memory.Triggers, kind, value);
                         ReentryGuard.EndWork(primeWork);
                     }
@@ -241,16 +243,19 @@ internal partial class InputPlayer : IChannelMask
                     ReentryGuard.EndWork(outerWork);
                     if (ReentryGuard.DepthRefusals != depthRefusals)
                     {
-                        // Nested too deep or past the work budget: the binding gives nothing, and what the cut evaluation
-                        // changed in its memories is dropped. Input it gave is taken away, never let go, as a hidden
-                        // binding's is: the action ends canceled (BindingChanged) unless another binding still gives it input.
-                        value = CutTooDeep(action);
+                        // Refused: nested too deep, past the work budget, or a stage of the project's failed (StageGuard).
+                        // The binding gives nothing, and what the refused evaluation changed in its memories is dropped.
+                        // Input it gave is taken away, never let go, as a hidden binding's is: the action ends canceled
+                        // (BindingChanged) unless another binding still gives it input.
+                        bool heldIt = memory.Held && state.Phase != TriggerPhase.Idle;
+                        value = RefuseEvaluation(action, compiled, heldIt);
                         phase = TriggerPhase.Idle;
                         fires = false;
-                        if (memory.Held && state.Phase != TriggerPhase.Idle) hiddenCut ??= InputEndReason.BindingChanged;
+                        if (heldIt) hiddenCut ??= InputEndReason.BindingChanged;
                         memory.Reset();
                         memory.CutForNesting = true;
                     }
+                    else if (_stageFaults.Count != 0) StageEvaluated(action, compiled);
                     raw = Accumulate(kind, raw, value, mode);
                     bool wasHeld = memory.Held;
                     memory.Held = !ActionValue.IsZeroOf(kind, value);   // after its modifiers: a stick inside its deadzone gives nothing
@@ -346,7 +351,7 @@ internal partial class InputPlayer : IChannelMask
                 // What the combined value is: the nature of the bindings that gave it (an idle alternate binding does
                 // not turn motion into held state), else of every binding evaluated. Mixed natures count as held state.
                 if (trace != null) trace.Combined = firing;
-                int outerWork = ReentryGuard.BeginWork();   // the action's own stages share one work budget
+                var outerWork = ReentryGuard.BeginWork();   // the action's own stages share one work budget
                 int actionDepthRefusals = ReentryGuard.DepthRefusals;
                 var value = Trim(kind, ApplyModifiers(actionModifiers, state.ModifierMemories, firing, kind, firingNature ?? nature ?? ValueNature.State,
                     trace != null && (actionModifiers?.Count ?? 0) != 0 ? trace.Modifiers : null));
@@ -359,7 +364,7 @@ internal partial class InputPlayer : IChannelMask
                     state.TriggersHidden = false;
                     if (resumedHeld)
                     {
-                        int primeWork = ReentryGuard.BeginWork();   // a budget of its own, apart from the action's evaluation
+                        var primeWork = ReentryGuard.BeginWork();   // a budget of its own, apart from the action's evaluation
                         PrimeResumed(actionTriggers, state.TriggerMemories, kind, value);
                         ReentryGuard.EndWork(primeWork);
                     }
@@ -368,7 +373,7 @@ internal partial class InputPlayer : IChannelMask
                 {
                     // Its own stages run again after a cut: input held now was held all along.
                     state.StagesCut = false;
-                    int primeWork = ReentryGuard.BeginWork();
+                    var primeWork = ReentryGuard.BeginWork();
                     PrimeResumed(actionTriggers, state.TriggerMemories, kind, value);
                     ReentryGuard.EndWork(primeWork);
                 }
@@ -388,11 +393,12 @@ internal partial class InputPlayer : IChannelMask
                 }
                 ReentryGuard.EndWork(outerWork);
                 bool actionCut = ReentryGuard.DepthRefusals != actionDepthRefusals;
+                if (!actionCut && _stageFaults.Count != 0) StageEvaluated(action, null);
                 if (actionCut)
                 {
-                    // The action's own stages cut: it gives nothing, its own memories start over, and an activation ends
-                    // as cut off, never as a release (a toggle switched on by it is off).
-                    value = CutTooDeep(action);
+                    // The action's own stages cut (refused as a binding's are): it gives nothing, its own memories start
+                    // over, and an activation ends as cut off, never as a release (a toggle switched on by it is off).
+                    value = RefuseEvaluation(action, null, state.Phase != TriggerPhase.Idle);
                     finalPhase = TriggerPhase.Idle;
                     state.ResetMemories();
                     state.StagesCut = true;
@@ -453,8 +459,11 @@ internal partial class InputPlayer : IChannelMask
             }
             if (trace != null) EndActionTrace(trace, state, cut);
         }
+        catch (Exception e) when (StageGuard.MarkInternal(e)) { throw; }   // read from a project's stage: the plugin's own failure
         finally
         {
+            // Evaluated inside another's evaluation (one of its stages read this action): this one's refusals are its own.
+            if (nested) ReentryGuard.RestoreRefusals(refusalsBefore);
             if (_captureFrameChanges && state.LastTick == _tick && (state.Events != ActionEvents.None || state.InputEdges != InputEdges.None))
                 MarkFrameChange(state);
             state.Resolving = false;

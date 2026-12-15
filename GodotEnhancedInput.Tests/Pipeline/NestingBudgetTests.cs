@@ -241,21 +241,37 @@ public class NestingBudgetTests
     }
 
     [Fact]
-    public void AnExceptionOutOfAStage_DoesNotLeaveTheBudgetOpenForTheNextTick()
+    public void AnExceptionOutOfAStage_RefusesItsBinding_AndLeavesNoBudgetOpen()
     {
+        // A project's trigger failing inside a binding's graph refuses that binding's evaluation (Step 7): the tick goes
+        // on, the binding gives nothing, its work budget is closed at the end of its evaluation as always, and the next
+        // evaluations (another binding's large graph in the same tick, the same binding once mended) count afresh.
         bool fail = true;
         var jump = Make.Action("jump");
+        var heavy = Make.Action("heavy");
         var throwing = new CodeTrigger { Rule = _ => fail ? throw new System.InvalidOperationException("a project's trigger failing") : TriggerPhase.Idle };
-        var context = Make.Context("C", Make.Bind(jump, Key.Space, Tree(2, 4), throwing));
+        var context = Make.Context("C", Make.Bind(jump, Key.Space, Tree(2, 4), throwing), Make.Bind(heavy, Key.K, Tree(4, 10)));
         using var rig = new Rig().Add(context);
-        rig.Press(Key.Space);
+        int jumpStarts = 0;
+        rig.Player.ActionEventRaised += e => { if (e.Action == jump && e.Event == ActionEvents.Started) jumpStarts++; };
+        rig.Press(Key.Space).Press(Key.K);
         var tick = () => rig.Tick(1);
-        tick.Should().Throw<System.InvalidOperationException>();
-        ReentryGuard.InWork.Should().BeTrue("the exception skipped the end of the binding's evaluation");
+        tick.Should().NotThrow("the failing trigger refuses its own binding's evaluation only");
+        ReentryGuard.InWork.Should().BeFalse("the refused evaluation ended its budget like any other");
+        ReentryGuard.LastRefusalWasStage.Should().BeTrue();
+        rig.Player.IsTriggered(jump).Should().BeFalse("a refused binding gives nothing");
+        rig.Player.GetPhase(jump).Should().Be(TriggerPhase.Idle);
+        rig.Player.IsTriggered(heavy).Should().BeTrue("11,111 entries of its own: no count was left over from the refused binding");
+        rig.Tick(3);
+        rig.Player.IsTriggered(jump).Should().BeFalse("still failing: still refused, every tick");
+        rig.Player.IsTriggered(heavy).Should().BeTrue();
         fail = false;
         rig.Tick(1);
-        ReentryGuard.InWork.Should().BeFalse("the next tick closed it before evaluating");
-        rig.Player.IsTriggered(jump).Should().BeTrue();
+        ReentryGuard.InWork.Should().BeFalse();
+        rig.Player.IsTriggered(jump).Should().BeTrue("mended, with Space held all along, its graph is evaluated whole again");
+        rig.Player.IsTriggered(heavy).Should().BeTrue();
+        rig.Player.WasPressed(jump).Should().BeFalse("Space was held all along: mending the trigger is no press");
+        jumpStarts.Should().Be(1, "the action starts once, when it evaluates whole again");
     }
 
     // shift: a tree of 11,111 groups on K. The reader: the same tree on Space, then a trigger asking whether shift is

@@ -30,6 +30,8 @@ internal static class ReentryGuard
     [ThreadStatic] private static int _entries;
     [ThreadStatic] private static bool _overBudget;
     [ThreadStatic] private static bool _working;
+    [ThreadStatic] private static int _windowRefusals;   // _refusals when the evaluation under way began
+    [ThreadStatic] private static bool _stage;            // the last refusal was for a stage's failure (StageGuard)
 
     /// <summary>How many resources are entered on this thread.</summary>
     internal static int Depth => _depth;
@@ -52,24 +54,63 @@ internal static class ReentryGuard
     /// <summary>Whether the last refusal on this thread was for the work budget (<see cref="MaxEntries"/>) rather than depth.</summary>
     internal static bool LastRefusalWasWork => _overBudget;
 
+    /// <summary>Whether the last refusal on this thread was for a stage that failed (<see cref="StageGuard"/>), not for depth or work.</summary>
+    internal static bool LastRefusalWasStage => _stage;
+
     /// <summary>
-    /// Starts counting one evaluation's entries against <see cref="MaxEntries"/>; returns the count of the evaluation it
-    /// interrupts (an action another action's stage reads while it is evaluated; −1: none), for <see cref="EndWork"/>.
+    /// Whether the evaluation under way (since its <see cref="BeginWork"/>) was refused already: its later stages are
+    /// not run, as their result would be dropped.
     /// </summary>
-    internal static int BeginWork()
+    internal static bool RefusedInWork => _working && _refusals != _windowRefusals;
+
+    /// <summary>The evaluation an inner one interrupts, kept by <see cref="BeginWork"/> for <see cref="EndWork"/>.</summary>
+    internal readonly struct Work
     {
-        int outer = _working ? _entries : -1;
+        internal readonly int Entries;      // its count so far (−1: none was under way)
+        internal readonly int Refusals;     // the refusal count when it began
+
+        internal Work(int entries, int refusals)
+        {
+            Entries = entries;
+            Refusals = refusals;
+        }
+    }
+
+    /// <summary>
+    /// Starts counting one evaluation's entries against <see cref="MaxEntries"/>; returns the evaluation it interrupts (an
+    /// action another action's stage reads while it is evaluated), for <see cref="EndWork"/>.
+    /// </summary>
+    internal static Work BeginWork()
+    {
+        var outer = new Work(_working ? _entries : -1, _windowRefusals);
         _working = true;
         _entries = 0;
+        _windowRefusals = _refusals;
         return outer;
     }
 
     /// <summary>Ends what <see cref="BeginWork"/> started: the interrupted evaluation goes on counting where it was.</summary>
-    internal static void EndWork(int outer)
+    internal static void EndWork(Work outer)
     {
-        _working = outer >= 0;
-        _entries = outer >= 0 ? outer : 0;
+        _working = outer.Entries >= 0;
+        _entries = outer.Entries >= 0 ? outer.Entries : 0;
+        _windowRefusals = outer.Refusals;
     }
+
+    /// <summary>Counts a refusal for a stage that failed (see <see cref="StageGuard"/>).</summary>
+    internal static void RefuseStage()
+    {
+        _refusals++;
+        _overBudget = false;
+        _stage = true;
+    }
+
+    /// <summary>
+    /// Puts the refusal count back to <paramref name="refusals"/> (taken before): an action evaluated in the middle of
+    /// another's evaluation (one of its stages reads it) is an evaluation of its own, so its refusals are not the reading
+    /// binding's — that one reads the refused action as giving nothing.
+    /// </summary>
+    internal static void RestoreRefusals(int refusals) => _refusals = refusals;
 
     /// <summary>
     /// Closes a work budget left open on this thread when nothing is entered (an exception out of a custom stage skipped
@@ -88,6 +129,7 @@ internal static class ReentryGuard
         if (_depth >= MaxDepth || OverBudget)
         {
             _overBudget = _depth < MaxDepth;
+            _stage = false;
             _refusals++;
             return false;
         }

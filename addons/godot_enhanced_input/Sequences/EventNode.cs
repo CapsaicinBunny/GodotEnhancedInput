@@ -21,6 +21,7 @@ public enum SequenceEventKind
 /// or plays a haptic effect, and the sequence moves straight on. Markers run after the step that reached them.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class EventNode : SequenceNode, IEventEffect
 {
     /// <summary>What the marker does.</summary>

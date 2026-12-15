@@ -125,6 +125,36 @@ public abstract partial class InputCondition : Resource
     internal bool Evaluate(InputPlayer player, EnhancedInputAction action = null) => Evaluate(new ConditionContext(player, action));
 
     /// <summary>
+    /// Asks the condition from inside the pipeline (a trigger, a modifier, a sequence step asking it): during an evaluation a
+    /// refused evaluation asks nothing more, and a condition of your own that throws refuses the evaluation of the
+    /// binding (or action) asking it, as a throwing stage does (false is returned). Outside one, as
+    /// <see cref="Evaluate(in ConditionContext)"/>.
+    /// </summary>
+    [IgnoreMember]
+    internal bool Check(in ConditionContext context)
+    {
+        if (!StageGuard.Evaluating) return Evaluate(context);
+        if (StageGuard.Refused) return false;
+        if (StageGuard.IsProjects(this, ref _origin))
+        {
+            StageGuard.Enter();
+            try { return Evaluate(context); }
+            catch (Exception e) when (StageGuard.Refusable(e))
+            {
+                StageGuard.Refuse(this, nameof(Evaluate), e);
+                return false;
+            }
+            finally { StageGuard.Leave(); }
+        }
+        if (!StageGuard.InProjectCode) return Evaluate(context);
+        try { return Evaluate(context); }
+        catch (Exception e) when (StageGuard.MarkInternal(e)) { throw; }
+    }
+
+    // Whether this condition's type is the plugin's or a project's (null until first asked).
+    private StageGuard.Origin _origin;
+
+    /// <summary>
     /// True for conditions that read other actions: whoever holds them (a trigger, a modifier) is evaluated at the steps
     /// where what they read changes (at every step when that cannot be known), so it sees the other actions' changes in
     /// order. A project's own condition that does not override this
