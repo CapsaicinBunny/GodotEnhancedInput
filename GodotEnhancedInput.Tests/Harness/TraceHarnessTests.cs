@@ -52,16 +52,27 @@ public sealed class TraceHarnessTests
         _ => throw new ArgumentException(name),
     };
 
+    // A golden re-recorded after an approved behavior change goes in a folder of its version; the file it replaces stays
+    // where it was, byte for byte, as history (README, Traces, goldens and seeds).
+    private static readonly Dictionary<string, string> GoldenVersions = new(StringComparer.Ordinal)
+    {
+        ["callback_opens_a_menu"] = "v4",
+    };
+
+    private static string GoldenPath(string name) => GoldenVersions.TryGetValue(name, out var version)
+        ? Path.Combine(TraceFiles.GoldenDir, version, name + ".json")
+        : Path.Combine(TraceFiles.GoldenDir, name + ".json");
+
     [Theory]
     [MemberData(nameof(GoldenNames))]
     public void GoldenTrace_MatchesItsLog(string name)
     {
         var trace = GoldenTrace(name);
         var log = TraceRunner.Run(trace);
-        string path = Path.Combine(TraceFiles.GoldenDir, name + ".json");
+        string path = GoldenPath(name);
         if (TraceFiles.WriteGolden)
         {
-            Directory.CreateDirectory(TraceFiles.GoldenDir);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
             File.WriteAllText(path, new GoldenTrace { Trace = trace, Log = log }.ToJson());
             return;
         }

@@ -53,7 +53,8 @@ Before any test, the fixture loads every script of the plugin (each class GDScri
 
 ## Traces, goldens and seeds
 
-- **Golden traces** live in `Harness/Golden`. After an approved behavior change, rewrite them with
+- **Golden traces** live in `Harness/Golden` (one re-recorded after an approved behavior change in a folder of its
+  version, `Golden/v4`). After an approved behavior change, rewrite them with
   `$env:GEI_WRITE_GOLDEN = "1"` and the `*GoldenTrace_MatchesItsLog` filter, and review the diff.
 - **Phase 4 baseline.** [`phase3-afedfe5-v1.zip`](Harness/Baselines/phase3-afedfe5-v1.zip) contains the 27 original Godot
   captures from pre-cutover commit `afedfe5ab14a4281a6df68c611c65bc0b1c93231`. The default suite replays three
@@ -65,7 +66,7 @@ Before any test, the fixture loads every script of the plugin (each class GDScri
   `look` action's stick values no longer depend on frame time. Every difference from v1 is in `look`'s value, or a step
   where that value no longer changes because its input didn't; with the old modifier, v1 still matches. v2 stays in the
   folder as a historical baseline.
-- **Current corpus.** The comparison reads [`alpha6-fbfe99f-v3.zip`](Harness/Baselines/alpha6-fbfe99f-v3.zip): the same
+- **Alpha 6 baseline.** [`alpha6-fbfe99f-v3.zip`](Harness/Baselines/alpha6-fbfe99f-v3.zip): the same
   27 traces (same operations), all 27 logs captured at `fbfe99f6` with `GEI_DIFFERENTIAL_WRITE=1` and stored with sorted
   entries, 1980 timestamps and deflate level 9. The three migration cases are unchanged from v2 except line endings (v2
   kept v1's CRLF). The 24 seed logs differ from v2 because of three approved alpha 6 fixes, and only those (with the three
@@ -76,7 +77,32 @@ Before any test, the fixture loads every script of the plugin (each class GDScri
   - removing a context while an action is held ends it with reason `ContextRemoved`, not `BindingChanged` (seeds 04
     and 15; `2a756213`).
 
-  After a later approved behavior change, add a new version the same way and record here what changed.
+  v3 stays in the folder as a historical baseline.
+- **Current corpus.** The comparison reads [`alpha6-763fe4d-v4.zip`](Harness/Baselines/alpha6-763fe4d-v4.zip): the same
+  27 traces (same operations), all 27 logs captured at `763fe4d8` (alpha 6 recovery, Step 6: the claim-based
+  consumption, B3) with `GEI_DIFFERENTIAL_WRITE=1`, stored the same way as v3 (the procedure rebuilds v3 byte for byte).
+  The owner approved the three kinds of difference from v3, each attributed user-tick by user-tick, and nothing else
+  differs (events with their reasons and order, step counts, phases and values are v3's):
+  - an action whose key is at rest under a context above is no longer cut as `Blocked`: input at rest is nobody's
+    (`dash` under the menu, 2,173 user-ticks in 25 traces; `ea66a71d`);
+  - input handed back to an action below while still held is held all along, without a `Pressed` edge (`dash` at 11
+    hand-backs in seeds 03, 07, 15, 17, 19, 21 and 24; `d8e5d224`);
+  - in seed 18, `shift`'s edges are recorded at an earlier step of tick 1 (an evaluation moment; every public read at
+    every step is the same).
+  The golden `callback_opens_a_menu` was re-recorded at the same commit for the first kind (its `dash` cut label) and
+  is in [`Golden/v4`](Harness/Golden/v4); the file it replaces stays in `Golden/` byte for byte. SHA-256:
+
+  | File | SHA-256 |
+  |---|---|
+  | `Baselines/phase3-afedfe5-v1.zip` | `ad78eef690943e0bf65ee0c84fce4cdcf69ffc5f6c503084578e929ce2299ba2` |
+  | `Baselines/phase7-329e567-v2.zip` | `af5e6e061d7164558df928c3bf2a8a4423f7b93cc42dbb7c3d8748b33282d7f8` |
+  | `Baselines/alpha6-fbfe99f-v3.zip` | `65fdc5e5836919c4e52f78849f01d6711a02b1df2cf82079404a9fad4f076148` |
+  | `Baselines/alpha6-763fe4d-v4.zip` | `fcc2e0a82139ce09344e0f6f6589dd1854e56e319c4455c4eb31e1d2aac5b99b` |
+  | `Golden/callback_opens_a_menu.json` (history) | `48e6ef89afb31381899572abefc8f6b4caa8c2d1acc4d05437240a50543a5b35` |
+  | `Golden/v4/callback_opens_a_menu.json` | `af0b8fbad448b2cfaf9b1e99715d581d43bc6409fcfdc1268fb5ededd6b270d4` |
+
+  After a later approved behavior change, add a new version the same way and record here what changed. A re-recorded
+  golden goes in a folder of its version (`TraceHarnessTests.GoldenVersions`).
 
   ```powershell
   dotnet run --project GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj -c Debug -- --explicit only --filter-method "*ComparePreCutoverCorpus"
