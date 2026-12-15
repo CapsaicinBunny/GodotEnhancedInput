@@ -29,6 +29,10 @@ internal partial class InputPlayer
     public InputDeviceInfo CurrentDevice { get; private set; }
 
     /// <summary>Raised when the player switches to another device (previous, current; either may be null).</summary>
+    /// <remarks>
+    /// A handler that throws is logged and does not keep the input that switched the device from being taken. As for any
+    /// C# event, the handlers added after it are not called for that switch.
+    /// </remarks>
     public event System.Action<InputDeviceInfo, InputDeviceInfo> DeviceSwitched;
 
     [IgnoreMember]
@@ -38,7 +42,8 @@ internal partial class InputPlayer
         var previous = CurrentDevice;
         CurrentDevice = device;
         InvalidatePrompts();
-        DeviceSwitched?.Invoke(previous, device);
+        try { DeviceSwitched?.Invoke(previous, device); }
+        catch (System.Exception e) { GD.PushError($"[GodotEnhancedInput] a DeviceSwitched handler failed: {e}"); }
     }
 
     // ------------------------------------------------------------------

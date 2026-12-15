@@ -78,6 +78,10 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     /// Raised when the device the user uses switched (from, to). Kept with the user, so a fresh handle has the same
     /// handlers; they are let go when the user closes.
     /// </summary>
+    /// <remarks>
+    /// A handler that throws is logged and does not keep the input that switched the device from being taken. As for any
+    /// C# event, the handlers added after it are not called for that switch.
+    /// </remarks>
     public event Action<InputDeviceInfo, InputDeviceInfo> DeviceSwitched
     {
         add
