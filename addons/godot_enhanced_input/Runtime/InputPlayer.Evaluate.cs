@@ -196,8 +196,10 @@ internal partial class InputPlayer : IChannelMask
                     // Shown again (hidden at its last evaluation): input down now was held all along, unless it went
                     // down in this very step (a press made after it was shown again). Its triggers are primed once its
                     // modifiers ran (PrimeResumed).
-                    bool resumed = memory.Suppressed && HeldBeforeThisStep(source, kind);
+                    // The same after a cut for its nesting (CutForNesting): mending the graph is not a press.
+                    bool resumed = (memory.Suppressed || memory.CutForNesting) && HeldBeforeThisStep(source, kind);
                     memory.Suppressed = false;
+                    memory.CutForNesting = false;
                     bool bindingTracked = false;
                     for (int k = 0; k < compiled.Keys.Length && !bindingTracked; k++)
                         bindingTracked = Raw.IsTracked(compiled.Keys[k]);
@@ -212,45 +214,61 @@ internal partial class InputPlayer : IChannelMask
                     int depthRefusals = ReentryGuard.DepthRefusals;
                     value = ApplyModifiers(compiled.Modifiers, memory.Modifiers, value, kind, source?.Nature ?? ValueNature.State,
                         bindingTrace != null && compiled.Modifiers.Length != 0 ? bindingTrace.Modifiers : null);
-                    if (ReentryGuard.DepthRefusals != depthRefusals) value = CutTooDeep(action);
                     if (kind == ActionValueKind.Euler) value = ActionValue.Shape(kind, value);
+                    bool evaluatesTriggers = compiled.HasTriggers && HasEnabledTriggers(compiled.Triggers);
+                    bool fires = false;
+                    var phase = TriggerPhase.Idle;
+                    if (resumed && compiled.HasTriggers && ReentryGuard.DepthRefusals == depthRefusals)
+                    {
+                        int primeWork = ReentryGuard.BeginWork();   // priming walks the graph too: a budget of its own
+                        PrimeResumed(compiled.Triggers, memory.Triggers, kind, value);
+                        ReentryGuard.EndWork(primeWork);
+                    }
+                    if (ReentryGuard.DepthRefusals != depthRefusals) { }   // cut below: its triggers are not run
+                    else if (evaluatesTriggers)
+                    {
+                        var phases = bindingTrace == null ? null : TracePhases(compiled.Triggers.Length);
+                        phase = TriggerSet.Evaluate(compiled.Triggers, memory.Triggers, value, kind, _delta, this, action, phases, compiled.PairedTapDistance);
+                        fires = phase == TriggerPhase.Triggered;
+                        if (bindingTrace != null) CopyTriggerPhases(compiled.Triggers, bindingTrace.Triggers);
+                    }
+                    else
+                    {
+                        if (compiled.HasTriggers) ClearDisabled(compiled.Triggers, memory.Triggers);
+                        // A tracked pose is input even at the origin or the identity rotation.
+                        fires = bindingTracked || !ActionValue.IsZeroOf(kind, value);
+                    }
+                    ReentryGuard.EndWork(outerWork);
+                    if (ReentryGuard.DepthRefusals != depthRefusals)
+                    {
+                        // Nested too deep or past the work budget: the binding gives nothing, and what the cut evaluation
+                        // changed in its memories is dropped. Input it gave is taken away, never let go, as a hidden
+                        // binding's is: the action ends canceled (BindingChanged) unless another binding still gives it input.
+                        value = CutTooDeep(action);
+                        phase = TriggerPhase.Idle;
+                        fires = false;
+                        if (memory.Held && state.Phase != TriggerPhase.Idle) hiddenCut ??= InputEndReason.BindingChanged;
+                        memory.Reset();
+                        memory.CutForNesting = true;
+                    }
                     raw = Accumulate(kind, raw, value, mode);
                     bool wasHeld = memory.Held;
                     memory.Held = !ActionValue.IsZeroOf(kind, value);   // after its modifiers: a stick inside its deadzone gives nothing
                     resumedHeld |= resumed && memory.Held;
                     pressedNow |= !resumed && !wasHeld && memory.Held;
                     allNeutral &= !memory.Held;
-
-                    bool fires;
-                    if (resumed && compiled.HasTriggers) PrimeResumed(compiled.Triggers, memory.Triggers, kind, value);
-                    if (compiled.HasTriggers && HasEnabledTriggers(compiled.Triggers))
+                    if (evaluatesTriggers)
                     {
-                        var phases = bindingTrace == null ? null : TracePhases(compiled.Triggers.Length);
-                        var phase = TriggerSet.Evaluate(compiled.Triggers, memory.Triggers, value, kind, _delta, this, action, phases, compiled.PairedTapDistance);
-                        if (ReentryGuard.DepthRefusals != depthRefusals)
-                        {
-                            CutTooDeep(action);
-                            phase = TriggerPhase.Idle;
-                        }
                         if (phase > bindingPhase) bindingPhase = phase;
-                        fires = phase == TriggerPhase.Triggered;
                         if (fires) firing = Accumulate(kind, firing, value, mode);
-                        if (bindingTrace != null)
-                        {
-                            CopyTriggerPhases(compiled.Triggers, bindingTrace.Triggers);
-                            bindingTrace.Phase = phase;
-                        }
+                        if (bindingTrace != null) bindingTrace.Phase = phase;
                     }
                     else
                     {
-                        if (compiled.HasTriggers) ClearDisabled(compiled.Triggers, memory.Triggers);
                         firing = Accumulate(kind, firing, value, mode);
-                        // A tracked pose is input even at the origin or the identity rotation.
-                        fires = bindingTracked || !ActionValue.IsZeroOf(kind, value);
                         if (fires) triggerlessNonZero = true;
                         if (bindingTrace != null) bindingTrace.Phase = fires ? TriggerPhase.Triggered : TriggerPhase.Idle;
                     }
-                    ReentryGuard.EndWork(outerWork);
                     if (bindingTrace != null)
                     {
                         bindingTrace.Value = value;
@@ -332,27 +350,35 @@ internal partial class InputPlayer : IChannelMask
                 int actionDepthRefusals = ReentryGuard.DepthRefusals;
                 var value = Trim(kind, ApplyModifiers(actionModifiers, state.ModifierMemories, firing, kind, firingNature ?? nature ?? ValueNature.State,
                     trace != null && (actionModifiers?.Count ?? 0) != 0 ? trace.Modifiers : null));
-                if (ReentryGuard.DepthRefusals != actionDepthRefusals) value = CutTooDeep(action);
                 // Whole numbers are rounded (and limited) after the action's modifiers, the way the action says.
                 if (kind == ActionValueKind.Integer) value = new Vector4(action.ToInteger(value.X), 0f, 0f, 0f);
-                TriggerPhase finalPhase;
+                TriggerPhase finalPhase = TriggerPhase.Idle;
                 if (state.TriggersHidden)
                 {
                     // Only input that was hidden counts as held all along: a press injected now is a press.
                     state.TriggersHidden = false;
-                    if (resumedHeld) PrimeResumed(actionTriggers, state.TriggerMemories, kind, value);
+                    if (resumedHeld)
+                    {
+                        int primeWork = ReentryGuard.BeginWork();   // a budget of its own, apart from the action's evaluation
+                        PrimeResumed(actionTriggers, state.TriggerMemories, kind, value);
+                        ReentryGuard.EndWork(primeWork);
+                    }
                 }
-                if (HasEnabledTriggers(actionTriggers))
+                if (state.StagesCut && ReentryGuard.DepthRefusals == actionDepthRefusals)
+                {
+                    // Its own stages run again after a cut: input held now was held all along.
+                    state.StagesCut = false;
+                    int primeWork = ReentryGuard.BeginWork();
+                    PrimeResumed(actionTriggers, state.TriggerMemories, kind, value);
+                    ReentryGuard.EndWork(primeWork);
+                }
+                if (ReentryGuard.DepthRefusals != actionDepthRefusals) { }   // cut below
+                else if (HasEnabledTriggers(actionTriggers))
                 {
                     var phases = trace == null ? null : TracePhases(actionTriggers.Count);
                     finalPhase = TriggerSet.Evaluate(actionTriggers, state.TriggerMemories, value, kind, _delta, this, action, phases);
                     if (trace != null) CopyTriggerPhases(actionTriggers, trace.Triggers);
-                    if (ReentryGuard.DepthRefusals != actionDepthRefusals)
-                    {
-                        CutTooDeep(action);
-                        finalPhase = TriggerPhase.Idle;
-                    }
-                    else if (finalPhase == TriggerPhase.Idle && bindingPhase == TriggerPhase.Ongoing) finalPhase = TriggerPhase.Ongoing;
+                    if (finalPhase == TriggerPhase.Idle && bindingPhase == TriggerPhase.Ongoing) finalPhase = TriggerPhase.Ongoing;
                 }
                 else
                 {
@@ -361,9 +387,21 @@ internal partial class InputPlayer : IChannelMask
                     if (triggerlessNonZero) finalPhase = TriggerPhase.Triggered;
                 }
                 ReentryGuard.EndWork(outerWork);
+                bool actionCut = ReentryGuard.DepthRefusals != actionDepthRefusals;
+                if (actionCut)
+                {
+                    // The action's own stages cut: it gives nothing, its own memories start over, and an activation ends
+                    // as cut off, never as a release (a toggle switched on by it is off).
+                    value = CutTooDeep(action);
+                    finalPhase = TriggerPhase.Idle;
+                    state.ResetMemories();
+                    state.StagesCut = true;
+                    state.ToggleOn = false;
+                    if (state.Phase != TriggerPhase.Idle) cut ??= InputEndReason.BindingChanged;
+                }
                 // A tracked action is triggered exactly while tracked, whatever the value.
-                if (action.Evaluation == ActionEvaluation.Tracked) finalPhase = tracked ? TriggerPhase.Triggered : TriggerPhase.Idle;
-                if (IsHoldToToggle(action))
+                else if (action.Evaluation == ActionEvaluation.Tracked) finalPhase = tracked ? TriggerPhase.Triggered : TriggerPhase.Idle;
+                if (IsHoldToToggle(action) && !actionCut)
                 {
                     // Accessibility: each press flips the action instead of having to hold it.
                     bool pressed = finalPhase == TriggerPhase.Triggered;
@@ -750,8 +788,9 @@ internal partial class InputPlayer : IChannelMask
 
     private ControllerFamily ControllerFamilyOf(in SourceKey key) => key.IsJoypad ? PadFamily(key.Device) : XRFamily(key.Device);
 
-    // A binding (or an action's own stages) whose graph nests deeper than ReentryGuard.MaxDepth was evaluated only down to
-    // there: it gives nothing, rather than a value or phase a part of the graph made.
+    // A binding (or an action's own stages) whose graph nests deeper than ReentryGuard.MaxDepth, or enters more than
+    // ReentryGuard.MaxEntries stages, was evaluated only part-way: it gives nothing, rather than a value or phase a part of
+    // the graph made.
     [IgnoreMember]
     private Vector4 CutTooDeep(EnhancedInputAction action)
     {

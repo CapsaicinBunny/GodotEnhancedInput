@@ -34,17 +34,19 @@ trigger groups, macros and branch modifiers, per binding and per action's own st
 whole frame takes, and it does not bound what a project's own code does inside a stage (a custom trigger or modifier,
 a `CodeTrigger` rule); such code is counted only where it enters one of those stages.
 
-A binding cut for its depth or its entries is cut as a whole, never in part: it gives nothing, not the value or phase
-the part of its graph that ran made, and its triggers do not run after its modifiers were cut. For a numeric binding
-the value is zero and its phase idle. For a structured binding (a pose, ray, touch contact, pen sample, custom value
-or option) the sample is empty, what the cut evaluation changed in the binding's memories (timers, counters,
-smoothing, a macro's progress) is dropped, and an activation the binding owned is taken away, not let go, the way a
-hidden owner's is: it ends as canceled with `InputEndReason.BindingChanged` (a touch contact with its Canceled sample),
-or a pose or ray hands over to another binding without a break. An action's own stages cut the same way: the action
-gives nothing and its own memories start over. An action at rest when its binding is cut gets no event. When the graph
-is mended, input held through the cut was held all along, as input given back after a block is: a new activation
-starts, with no press edge, and triggers that fire on a press (Pressed, a tap) do not fire for it; a finger still down
-is a new contact. A numeric action cut while held ends today as a release (`InputEndReason.Released`).
+A binding cut for its depth or its entries is cut as a whole, never in part: it gives nothing, not the value, input
+edge or phase the part of its graph that ran made, its triggers do not run after its modifiers were cut, and what the
+cut evaluation changed in the binding's memories (timers, counters, smoothing, a macro's progress) is dropped; the
+action's other bindings keep theirs. Input the binding gave is taken away, not let go, the way a hidden binding's is.
+For a numeric binding the value is zero, and a held action ends as canceled with `InputEndReason.BindingChanged`
+unless another binding still gives it input, in which case it goes on. For a structured binding (a pose, ray, touch
+contact, pen sample, custom value or option) the sample is empty, and an activation the binding owned ends as canceled
+with `InputEndReason.BindingChanged` (a touch contact with its Canceled sample), or a pose or ray hands over to
+another binding without a break. An action's own stages cut the same way: the action gives nothing, its own memories
+start over, an activation ends as canceled with `BindingChanged`, and a hold-to-toggle switched on is off. An action
+at rest when its binding is cut gets no event. When the graph is mended, input held through the cut was held all
+along, as input given back after a block is: a new activation starts, with no press edge, and triggers that fire on a
+press (Pressed, a tap, a toggle) do not fire for it; a finger still down is a new contact.
 
 Priming triggers for input given back held all along walks the graph as an evaluation does, so it has a budget of its
 own (`ReentryGuard.MaxEntries`), apart from the evaluation after it; a graph cut while priming is cut.
