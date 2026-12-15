@@ -116,6 +116,29 @@ public sealed class ExtensionFaultRecoveryTests
     }
 
     [Fact]
+    public void ABindingsRefusal_LeavesTheActionsOwnStateAlone()
+    {
+        // The action's own modifier counts its evaluations in its memory; a binding of the action refused for two ticks,
+        // while the other binding holds the action, does not start that count over.
+        var throttle = Make.Action("throttle", ActionValueKind.Axis2D);
+        var own = new CountingModifier();
+        throttle.Modifiers.Add(own);
+        var failing = new FailingModifier();
+        using var rig = new Rig().Add(Make.Context("game",
+            Make.Bind(throttle, InputSource.ForKey(Key.T), failing),
+            Make.Bind(throttle, InputSource.ForKey(Key.O))));
+        rig.Press(Key.T).Press(Key.O).Tick(10);
+        float before = rig.Player.GetValue(throttle).AsVector2().Y;
+        Assert.True(before >= 10, $"counted {before}");
+        failing.Fail = true;
+        rig.Tick(2);
+        Assert.True(rig.Player.IsTriggered(throttle), "the other binding holds the action");
+        failing.Fail = false;
+        rig.Tick();
+        Assert.True(rig.Player.GetValue(throttle).AsVector2().Y > before + 2, "the action's own count went on");
+    }
+
+    [Fact]
     public void AnotherBindingsHold_KeepsItsTime_ThroughARefusal()
     {
         var charge = Make.Action("charge");
