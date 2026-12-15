@@ -633,7 +633,10 @@ internal sealed partial class RawInputState
             foreach (var key in _current.Keys) _scratch.Add(key);
             foreach (var queue in _pending.Values)
                 if (queue.Count > 0 && !_current.ContainsKey(queue.Key)) _scratch.Add(queue.Key);
-            foreach (var key in _scratch) Cancel(key, reason);
+            // One clear is one input event (see CancelWhere).
+            BeginEventGroup();
+            try { foreach (var key in _scratch) Cancel(key, reason); }
+            finally { EndEventGroup(); }
         }
         finally
         {
@@ -715,11 +718,18 @@ internal sealed partial class RawInputState
         _scratch.Clear();
         foreach (var key in _current.Keys)
             if (filter(key, number, text)) _scratch.Add(key);
-        foreach (var key in _scratch)
+        // One loss is one input event: no step sees part of it (a pose with some of its parts gone, a reading above let go
+        // of a device whose other channels still look held below).
+        BeginEventGroup();
+        try
         {
-            if (retire) _retiredChannels.Add(key);
-            Cancel(key, reason);
+            foreach (var key in _scratch)
+            {
+                if (retire) _retiredChannels.Add(key);
+                Cancel(key, reason);
+            }
         }
+        finally { EndEventGroup(); }
     }
 
     /// <summary>Cuts off every game action channel (InputEventAction input of a window that is no longer the user's).</summary>
