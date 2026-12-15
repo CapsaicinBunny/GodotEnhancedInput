@@ -96,14 +96,17 @@ internal partial class InputPlayer
                 int depthRefusals = ReentryGuard.DepthRefusals;   // a cut while priming or evaluating cuts the binding
                 if (memory.Suppressed || memory.CutForNesting)
                 {
-                    // Shown again, or its stages run again after a cut: input held now was held all along (see PrimeResumed).
+                    // Shown again, or its stages run again after a cut: input held now counts as held all along only if
+                    // it was held before this step (see PrimeResumed), as for numeric bindings; input that went down in
+                    // this very step (a touch right after a blocking menu closed) is a press.
+                    bool resumed = input.IsActuated && SampleHeldBeforeThisStep(compiled.Source, kind);
                     memory.Suppressed = false;
                     memory.CutForNesting = false;
-                    resumedHeld |= input.IsActuated;
-                    if (compiled.HasTriggers)
+                    resumedHeld |= resumed;
+                    if (resumed && compiled.HasTriggers)
                     {
                         int primeWork = ReentryGuard.BeginWork();   // priming walks the graph too: a budget of its own
-                        PrimeResumed(compiled.Triggers, memory.Triggers, input.IsActuated);
+                        PrimeResumed(compiled.Triggers, memory.Triggers, true);
                         ReentryGuard.EndWork(primeWork);
                     }
                 }
@@ -423,6 +426,23 @@ internal partial class InputPlayer
             return null;
         }
         return new ActionValue(kind, value);
+    }
+
+    // Whether a structured source gave input before the step being evaluated (through what hides it, as
+    // HeldBeforeThisStep): read with a memory of its own, so the binding's selection (the finger or device it follows)
+    // is left as it is.
+    [IgnoreMember]
+    private bool SampleHeldBeforeThisStep(InputSource source, ActionValueKind kind)
+    {
+        if (source == null) return false;
+        long view = Raw.PeekBefore();
+        _readHeldThrough = true;
+        try { return source.ReadSample(this, kind, new StructuredReadMemory()).IsActuated; }
+        finally
+        {
+            _readHeldThrough = false;
+            Raw.EndPeekBefore(view);
+        }
     }
 
     private ActionValue ReadSampleOf(CompiledBinding compiled, BindingMemory memory, ActionValueKind kind)

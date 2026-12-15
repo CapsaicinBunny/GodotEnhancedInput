@@ -125,6 +125,47 @@ public class HandoverEdgeTests
         rig.Player.GetState(use).InputEdges.Should().Be(InputEdges.None, "Ctrl was held all along");
     }
 
+    // Structured actions (#133): the same rule. On bb8cf022 a touch right after a blocking menu closed was a press; the
+    // structured path then counted any input actuated when the binding was shown again as held all along.
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public void ABlockingMenuClosed_ThenATouch_IsAPress(bool blocksLower, int ticksBetween)
+    {
+        var drag = EnhancedInputAction.Contact("drag");
+        var point = EnhancedInputAction.Contact("point");
+        var menu = Make.Context("Menu", Make.Bind(point, InputSource.ForTouch(TouchChannel.Contact)));
+        menu.BlockLowerPriority = blocksLower;
+        using var rig = new Rig()
+            .Add(Make.Context("Game", Make.Bind(drag, InputSource.ForTouch(TouchChannel.Contact))), 0)
+            .Add(menu, 10);
+        rig.Tick(2);
+        rig.Player.ForceRemoveContext(menu);
+        rig.Tick(ticksBetween);
+        rig.Player.FeedEvent(new InputEventScreenTouch { Index = 0, Pressed = true, Position = new Vector2(5f, 5f) });
+        rig.Tick();
+        rig.Player.IsTriggered(drag).Should().BeTrue();
+        rig.Player.GetState(drag).InputEdges.Should().Be(InputEdges.Pressed, "the finger went down after the menu was gone");
+    }
+
+    [Fact]
+    public void ABlockingMenuClosed_WithAFingerHeld_GivesItBackHeldAllAlong()
+    {
+        var drag = EnhancedInputAction.Contact("drag");
+        var menu = Make.Context("Menu");
+        menu.BlockLowerPriority = true;
+        using var rig = new Rig()
+            .Add(Make.Context("Game", Make.Bind(drag, InputSource.ForTouch(TouchChannel.Contact))), 0)
+            .Add(menu, 10);
+        rig.Player.FeedEvent(new InputEventScreenTouch { Index = 0, Pressed = true, Position = new Vector2(5f, 5f) });
+        rig.Tick(2);
+        rig.Player.ForceRemoveContext(menu);
+        rig.Tick();
+        rig.Player.IsTriggered(drag).Should().BeTrue();
+        rig.Player.GetState(drag).InputEdges.Should().Be(InputEdges.None, "the finger was down all along");
+    }
+
     private sealed class Steps(EnhancedInputAction action, List<string> into) : IStepObserver
     {
         public void StepEvaluated(InputPlayer player, ulong tick, ProfiledStepKind kind, double secondsIntoTick)
