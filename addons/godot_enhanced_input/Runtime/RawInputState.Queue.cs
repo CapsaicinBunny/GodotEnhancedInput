@@ -451,6 +451,13 @@ internal sealed partial class RawInputState
     /// <summary>Whether a channel was cut off this step (device lost, focus lost…) rather than released, and why.</summary>
     public bool WasCanceled(in SourceKey key, out InputEndReason reason)
     {
+        // Read as before the event (ObserveBefore, PeekBefore): the event's cut-offs have not happened yet, so they are
+        // nobody's reason (an action the step before a focus loss ends for a menu that took its key ends Blocked).
+        if (_boundary == long.MinValue)
+        {
+            reason = default;
+            return false;
+        }
         if (_canceled.TryGetValue(key, out reason)) return true;
         if (key.Device == SourceKey.AnyDevice && key.IsPerDevice)
             foreach (var pair in _canceled)
