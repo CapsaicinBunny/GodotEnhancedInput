@@ -256,7 +256,7 @@ internal partial class InputPlayer : IChannelMask
                         memory.Reset();
                         memory.CutForNesting = true;
                     }
-                    else if (_stageFaults.Count != 0) StageEvaluated(action, compiled);
+                    else if (_failingStages != 0) StageEvaluated(action, compiled);
                     raw = Accumulate(kind, raw, value, mode);
                     bool wasHeld = memory.Held;
                     memory.Held = !ActionValue.IsZeroOf(kind, value);   // after its modifiers: a stick inside its deadzone gives nothing
@@ -394,7 +394,7 @@ internal partial class InputPlayer : IChannelMask
                 }
                 ReentryGuard.EndWork(outerWork);
                 bool actionCut = ReentryGuard.DepthRefusals != actionDepthRefusals;
-                if (!actionCut && _stageFaults.Count != 0) StageEvaluated(action, null);
+                if (!actionCut && _failingStages != 0) StageEvaluated(action, null);
                 if (actionCut)
                 {
                     // The action's own stages cut (refused as a binding's are): it gives nothing, its own memories start

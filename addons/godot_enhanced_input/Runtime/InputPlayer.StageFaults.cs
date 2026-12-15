@@ -4,17 +4,32 @@ using Godot;
 namespace GodotEnhancedInput;
 
 // Refused evaluations: one log line when a binding's (or an action's own) stages start failing, one when they evaluate
-// normally again, and nothing in between, however many ticks it goes on (see StageGuard).
+// normally again, and nothing in between, however many ticks it goes on (see StageGuard). The same failure coming back
+// after a recovery is logged once more, then no longer (a stage failing every other tick logs three lines, not one a
+// tick); a different failure is logged as new.
 internal partial class InputPlayer
 {
-    // The failures under way, by action and binding (null: the action's own stages): the authored binding, not its compiled
-    // form, so a rebuilt plan does not make an old failure look new. Bounded by the bindings there are (see ForgetStageFaults).
-    [IgnoreMember]
-    private readonly Dictionary<(EnhancedInputAction Action, ActionBinding Binding), StageFault> _stageFaults = new();
+    /// <summary>A binding's (or an action's own stages') failure: the last one seen, and whether it goes on now.</summary>
+    private sealed class FaultRun
+    {
+        public StageFault Fault;
+        public bool Failing;
+        public bool Quiet;   // its recurrences are no longer logged
+    }
 
-    // Tests: how many failures and recoveries were logged (one line each).
+    // The failures seen, by action and binding (null: the action's own stages): the authored binding, not its compiled
+    // form, so a rebuilt plan does not make an old failure look new. Kept while the binding stays in the plan, and so
+    // bounded by the bindings there are (ForgetStageFaults); how many are failing now (no lookup while none is).
+    [IgnoreMember]
+    private readonly Dictionary<(EnhancedInputAction Action, ActionBinding Binding), FaultRun> _stageFaults = new();
+    [IgnoreMember]
+    private int _failingStages;
+
+    // Tests: how many failures and recoveries were logged (one line each), and how many bindings' failures are kept.
     [IgnoreMember]
     internal int StageFaultsLogged, StageRecoveriesLogged;
+    [IgnoreMember]
+    internal int StageFaultsKept => _stageFaults.Count + _compileFaults.Count;
 
     // What a refused binding (or action, compiled null) gives: nothing. Logs a stage failure when it is new for the binding;
     // a refusal for depth or work warns as it always did (CutTooDeep).
@@ -24,13 +39,38 @@ internal partial class InputPlayer
         var fault = StageGuard.TakeFault();
         if (fault == null) return CutTooDeep(action);
         var key = (action, compiled?.Binding);
-        if (_stageFaults.TryGetValue(key, out var known) && known.SameAs(fault)) return Vector4.Zero;
-        _stageFaults[key] = fault;
+        string again = null;
+        if (_stageFaults.TryGetValue(key, out var run))
+        {
+            bool same = run.Fault.SameAs(fault);
+            if (run.Failing && same) return Vector4.Zero;   // the run goes on
+            if (!run.Failing)
+            {
+                run.Failing = true;
+                _failingStages++;
+            }
+            if (same)
+            {
+                if (run.Quiet) return Vector4.Zero;
+                run.Quiet = true;
+                again = " It failed so before and evaluated normally in between: this failure is not logged again, nor its recoveries.";
+            }
+            else
+            {
+                run.Fault = fault;
+                run.Quiet = false;
+            }
+        }
+        else
+        {
+            _stageFaults[key] = new FaultRun { Fault = fault, Failing = true };
+            _failingStages++;
+        }
         StageFaultsLogged++;
         GD.PushError($"[GodotEnhancedInput] {Who()}: {action} {Where(compiled)}: {fault.Where} {fault.What}. "
             + (compiled == null ? "The action's own stages give nothing" : "The binding gives nothing")
             + (heldIt ? " and the activation it held is canceled (BindingChanged) unless another binding still holds it" : "")
-            + " until it evaluates normally again (logged once until then)."
+            + " until it evaluates normally again (logged once until then)." + again
             + (fault.Exception != null ? $"\n{fault.Exception}" : ""));
         return Vector4.Zero;
     }
@@ -140,9 +180,12 @@ internal partial class InputPlayer
     [IgnoreMember]
     private void StageEvaluated(EnhancedInputAction action, CompiledBinding compiled)
     {
-        if (!_stageFaults.Remove((action, compiled?.Binding), out var fault)) return;
+        if (!_stageFaults.TryGetValue((action, compiled?.Binding), out var run) || !run.Failing) return;
+        run.Failing = false;
+        _failingStages--;
+        if (run.Quiet) return;
         StageRecoveriesLogged++;
-        GD.Print($"[GodotEnhancedInput] {Who()}: {action} {Where(compiled)}: evaluates normally again ({fault.Where} had failed).");
+        GD.Print($"[GodotEnhancedInput] {Who()}: {action} {Where(compiled)}: evaluates normally again ({run.Fault.Where} had failed).");
     }
 
     /// <summary>
@@ -156,7 +199,9 @@ internal partial class InputPlayer
         List<(EnhancedInputAction, ActionBinding)> gone = null;
         foreach (var key in _stageFaults.Keys)
             if (!StillInPlan(key.Action, key.Binding)) (gone ??= new()).Add(key);
-        if (gone != null) foreach (var key in gone) _stageFaults.Remove(key);
+        if (gone == null) return;
+        foreach (var key in gone)
+            if (_stageFaults.Remove(key, out var run) && run.Failing) _failingStages--;
     }
 
     // An action's own stages stay with the action (one entry per action at most, even while it is unbound).

@@ -149,7 +149,7 @@ internal partial class InputPlayer
                     phase = TriggerPhase.Idle;
                     if (isOwner && state.Phase != TriggerPhase.Idle) hiddenOwnerCut ??= InputEndReason.BindingChanged;
                 }
-                else if (_stageFaults.Count != 0) StageEvaluated(action, compiled);
+                else if (_failingStages != 0) StageEvaluated(action, compiled);
                 if (bindingTrace != null)
                 {
                     bindingTrace.Value = value.Raw;
@@ -348,7 +348,7 @@ internal partial class InputPlayer
             }
             ReentryGuard.EndWork(outerWork);
             bool actionCut = ReentryGuard.DepthRefusals != actionDepthRefusals;
-            if (!actionCut && _stageFaults.Count != 0) StageEvaluated(action, null);
+            if (!actionCut && _failingStages != 0) StageEvaluated(action, null);
             if (actionCut)
             {
                 // The action's own stages cut (refused as a binding's are): it gives nothing, its own memories start over,
