@@ -403,6 +403,20 @@ internal sealed partial class RawInputState
     /// <summary>Within an event step: read the channels with its changes applied.</summary>
     public void ObserveStep() => _boundary = _savedBoundary;
 
+    /// <summary>
+    /// Reads the channels as they were before the step's change, from any view (also inside <see cref="ObserveBefore"/>):
+    /// returns the view to give back to <see cref="EndPeekBefore"/>, and leaves the view <see cref="ObserveStep"/> restores alone.
+    /// </summary>
+    internal long PeekBefore()
+    {
+        long view = _boundary;
+        _boundary = long.MinValue;
+        return view;
+    }
+
+    /// <summary>Ends <see cref="PeekBefore"/>: back to the view it returned.</summary>
+    internal void EndPeekBefore(long view) => _boundary = view;
+
     /// <summary>Starts the tick's final step: settled values plus the frame's per-frame amounts.</summary>
     public void BeginFinalStep()
     {

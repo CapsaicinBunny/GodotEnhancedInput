@@ -124,4 +124,46 @@ public class HandoverEdgeTests(EngineFixture fixture)
         rig.Player.IsTriggered(use).Should().BeTrue();
         rig.Player.GetState(use).InputEdges.Should().Be(InputEdges.None, "Ctrl was held all along");
     }
+
+    private sealed class Steps(EnhancedInputAction action, List<string> into) : IStepObserver
+    {
+        public void StepEvaluated(InputPlayer player, ulong tick, ProfiledStepKind kind, double secondsIntoTick)
+            => into.Add($"{kind} {player.SnapshotOf(action).Phase} {player.SnapshotOf(action).Events}");
+    }
+
+    [Fact]
+    public void GivenBackAtTheStepBeforeAnEvent_TheEventStillHappensInItsOwnStep()
+    {
+        // The action reads another action, so it is evaluated in the step before each event, under the input as it was
+        // before the event; there it gets Space back held all along. Asking whether Space was held before must not
+        // change the view of the input that step and the event after it read: the release is the next step's event.
+        ulong now = 1_000_000;
+        var shift = Make.Action("shift");
+        var dash = Make.Action("dash");
+        var confirm = Make.Action("confirm");
+        var menu = Make.Context("Menu", Make.Bind(confirm, InputSource.ForKey(Key.Space)));
+        using var rig = new Rig()
+            .Add(Make.Context("Game", Make.Bind(shift, InputSource.ForKey(Key.Shift)), Make.Bind(dash, InputSource.ForKey(Key.Space)).When(ActionHeldCondition.Of(shift))), 0)
+            .Add(menu, 10);
+        rig.Player.Clock = () => now;
+        rig.Player.UseEventTimes = true;
+        rig.Tick();
+        now += 2_000;
+        rig.Press(Key.Space);
+        now += 14_667;
+        rig.Tick(2);
+        rig.Player.IsTriggered(confirm).Should().BeTrue();
+        rig.Player.ForceRemoveContext(menu);
+        var steps = new List<string>();
+        rig.Player.StepObserver = new Steps(dash, steps);
+        now += 4_000;
+        rig.Release(Key.Space);
+        now += 12_667;
+        rig.Tick();
+        rig.Player.StepObserver = null;
+        steps.Count.Should().Be(3, string.Join(" | ", steps));
+        steps[0].Should().StartWith("BeforeEvent", string.Join(" | ", steps));
+        steps[1].Should().StartWith("Event Idle", "Space is let go at the event: " + string.Join(" | ", steps));
+        steps[2].Should().StartWith("Frame");
+    }
 }

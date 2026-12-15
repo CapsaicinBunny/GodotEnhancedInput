@@ -667,13 +667,13 @@ internal partial class InputPlayer : IChannelMask
     private bool HeldBeforeThisStep(InputSource source, ActionValueKind kind)
     {
         if (source == null) return false;
-        Raw.ObserveBefore();
+        long view = Raw.PeekBefore();   // also from a step already read as before its event (BeforeEvent)
         _readHeldThrough = true;
         try { return !ActionValue.IsZeroOf(kind, ActionValue.Shape(kind, ModifierMath.Finite(source.Read(this)))); }
         finally
         {
             _readHeldThrough = false;
-            Raw.ObserveStep();
+            Raw.EndPeekBefore(view);
         }
     }
 
