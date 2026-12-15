@@ -246,8 +246,9 @@ internal partial class InputPlayer : IChannelMask
                         // Refused: nested too deep, past the work budget, or a stage of the project's failed (StageGuard).
                         // The binding gives nothing, and what the refused evaluation changed in its memories is dropped.
                         // Input it gave is taken away, never let go, as a hidden binding's is: the action ends canceled
-                        // (BindingChanged) unless another binding still gives it input.
-                        bool heldIt = memory.Held && state.Phase != TriggerPhase.Idle;
+                        // (BindingChanged) unless another binding still gives it input. An activation its triggers kept
+                        // after the input was let go (a buffered press, a pulse) is taken away as well, never completed.
+                        bool heldIt = state.Phase != TriggerPhase.Idle && (memory.Held || KeptActivation(memory));
                         value = RefuseEvaluation(action, compiled, heldIt);
                         phase = TriggerPhase.Idle;
                         fires = false;

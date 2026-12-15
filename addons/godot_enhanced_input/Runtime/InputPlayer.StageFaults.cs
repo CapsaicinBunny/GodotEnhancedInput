@@ -30,6 +30,15 @@ internal partial class InputPlayer
         return Vector4.Zero;
     }
 
+    // Whether a refused binding's triggers were keeping an activation without input (a buffered press, a pulse): their
+    // phase as last evaluated (this step's, for the triggers that ran before the refusal).
+    private static bool KeptActivation(BindingMemory memory)
+    {
+        foreach (var trigger in memory.Triggers)
+            if (trigger != null && trigger.LastPhase != TriggerPhase.Idle) return true;
+        return false;
+    }
+
     // A binding (or action) evaluated whole: a failure it had is over.
     [IgnoreMember]
     private void StageEvaluated(EnhancedInputAction action, CompiledBinding compiled)
