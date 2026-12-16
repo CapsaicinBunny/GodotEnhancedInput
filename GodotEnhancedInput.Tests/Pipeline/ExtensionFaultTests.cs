@@ -430,10 +430,12 @@ public sealed class ExtensionFaultTests
         Assert.True(rig.Player.IsTriggered(act));
         curve.Dispose();
         Assert.Throws<System.ObjectDisposedException>(() => rig.Tick());
-        Assert.True(ReentryGuard.InWork, "the exception skipped the end of the binding's evaluation, as at 95d80fa5");
+        // Until Step 8 (W3) the exception skipped the end of the binding's evaluation and the window stayed open until the
+        // next tick; it is now closed on the way out (owner decision 5 of Step 8).
+        Assert.False(ReentryGuard.InWork, "the exception left the binding's evaluation window open");
         binding.Modifiers.Clear();
         rig.Tick();
-        Assert.False(ReentryGuard.InWork, "the next tick closed it before evaluating");
+        Assert.False(ReentryGuard.InWork, "the next tick left a window open");
         Assert.True(rig.Player.IsTriggered(act));
     }
 
@@ -612,5 +614,139 @@ public sealed class ExtensionFaultTests
         Assert.Equal(new[] { "Started", "Triggered" }, events);
         Assert.Equal(ContactPhase.Began, rig.Player.ReadTouch(finger).Phase);
         Assert.False(rig.Player.WasPressed(finger), "down all along: not a press");
+    }
+
+    // ------------------------------------------------------------------
+    //  The evaluation window after an exception that is not refused (Step 8, W3)
+    // ------------------------------------------------------------------
+
+    // Exceptions that are not refused and leave the tick as they were raised: one the runtime cannot go on from, thrown by
+    // a project's stage, and a defect of the plugin's own code (a built-in modifier whose curve was freed under it).
+    public static TheoryData<string> Unrefused() => new() { "project stage, no stack left", "plugin's own stage" };
+
+    private static (InputModifier Modifier, System.Action Arm, System.Type Thrown) Failing(string kind)
+    {
+        if (kind == "plugin's own stage")
+        {
+            var (modifier, curve) = BuiltInThatWillFail();
+            return (modifier, () => curve.Dispose(), typeof(System.ObjectDisposedException));
+        }
+        bool armed = false;
+        var code = new CodeModifier { Fields = ValueField.Position, Fn = v => armed ? throw new System.InsufficientExecutionStackException() : v };
+        return (code, () => armed = true, typeof(System.InsufficientExecutionStackException));
+    }
+
+    // Once such an exception has left Tick, nothing on this thread is inside an evaluation: a stage the game calls
+    // directly before any further tick throws to its caller, as InputModifier.Run documents ("Called from code outside an
+    // evaluation … an exception reaches the caller"), instead of being refused as if it ran inside one.
+    private static void AssertOutsideAnyEvaluation()
+    {
+        Assert.False(ReentryGuard.InWork, "an evaluation window was left open");
+        Assert.False(StageGuard.Evaluating);
+        Assert.False(StageGuard.InProjectCode);
+        Assert.Equal(0, ReentryGuard.Depth);
+        var direct = new CodeModifier { Fn = _ => throw new Boom("called directly") };
+        Assert.Throws<Boom>(() => direct.Run(Vector4.One, default));
+    }
+
+    [Theory]
+    [MemberData(nameof(Unrefused))]
+    public void AnUnrefusedException_OutOfABindingsStage_LeavesNoEvaluationWindowOpen(string kind)
+    {
+        var act = Make.Action("act");
+        var (modifier, arm, thrown) = Failing(kind);
+        using var rig = new Rig().Add(Make.Context("game", Make.Bind(act, Key.A, modifier)));
+        rig.Press(Key.A).Tick();
+        arm();
+        Assert.Throws(thrown, () => rig.Tick());
+        AssertOutsideAnyEvaluation();
+    }
+
+    [Theory]
+    [MemberData(nameof(Unrefused))]
+    public void AnUnrefusedException_OutOfAnActionsOwnStage_LeavesNoEvaluationWindowOpen(string kind)
+    {
+        var act = Make.Action("act");
+        var (modifier, arm, thrown) = Failing(kind);
+        act.Modifiers.Add(modifier);
+        using var rig = new Rig().Add(Make.Context("game", Make.Bind(act, Key.A)));
+        rig.Press(Key.A).Tick();
+        arm();
+        Assert.Throws(thrown, () => rig.Tick());
+        AssertOutsideAnyEvaluation();
+    }
+
+    [Fact]
+    public void AnUnrefusedException_OutOfAStructuredBindingsStage_LeavesNoEvaluationWindowOpen()
+    {
+        var head = EnhancedInputAction.Pose("head");
+        var (modifier, arm, thrown) = Failing("project stage, no stack left");
+        modifier.Field = ValueField.Position;
+        using var s = new PoseSetup(Make.Context("game", Make.Bind(head, Aim(0), modifier)));
+        s.Tick(2);
+        arm();
+        Assert.Throws(thrown, () => s.Tick());
+        AssertOutsideAnyEvaluation();
+    }
+
+    [Fact]
+    public void AnUnrefusedException_OutOfAStructuredActionsOwnStage_LeavesNoEvaluationWindowOpen()
+    {
+        var head = EnhancedInputAction.Pose("head");
+        var (modifier, arm, thrown) = Failing("project stage, no stack left");
+        modifier.Field = ValueField.Position;
+        head.Modifiers.Add(modifier);
+        using var s = new PoseSetup(Make.Context("game", Make.Bind(head, Aim(0))));
+        s.Tick(2);
+        arm();
+        Assert.Throws(thrown, () => s.Tick());
+        AssertOutsideAnyEvaluation();
+    }
+
+    // A user whose tick fails lets the users after it tick (Step 7, D6). The window its evaluation had open must not follow
+    // them: a game handler on the next user's Started, outside any evaluation, gets the exception of a stage it calls.
+    [Fact]
+    public void AUserWhoseTickFailed_LeavesNoEvaluationWindow_ForTheNextUsersHandlers()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual, IsMainHost = false };
+        try
+        {
+            var broken = Make.Action("window_broken");
+            var jump = Make.Action("window_jump");
+            var (modifier, curve) = BuiltInThatWillFail();
+            var first = host.CreateUser(InputRoute.Manual());
+            var second = host.CreateUser(InputRoute.Manual());
+            first.PushContext(Make.Context("a", Make.Bind(broken, Key.Space, modifier)));
+            second.PushContext(Make.Context("b", Make.Bind(jump, Key.Space)));
+            var direct = new CodeModifier { Fn = _ => throw new Boom("from the game's handler") };
+            bool? inWork = null, reachedTheHandler = null;
+            second.On(jump, ActionEvents.Started, _ =>
+            {
+                inWork = ReentryGuard.InWork;
+                try { direct.Run(Vector4.One, default); reachedTheHandler = false; }
+                catch (Boom) { reachedTheHandler = true; }
+            });
+            curve.Dispose();
+            first.Feed(Rig.KeyEvent(Key.Space, true));
+            second.Feed(Rig.KeyEvent(Key.Space, true));
+
+            Assert.Throws<System.ObjectDisposedException>(() => host.Tick(Rig.Dt));
+            Assert.True(second.WasTriggered(jump), "the second user ticked");
+            Assert.False(inWork, "the second user's handler ran inside the first user's evaluation window");
+            Assert.True(reachedTheHandler, "the stage's exception was refused instead of reaching the handler");
+            AssertOutsideAnyEvaluation();
+        }
+        finally { host.Free(); }
+    }
+
+    // The combination that exposed this on Windows, in a fixed order on one thread: each failure that leaves Tick, then the
+    // direct call that must still throw (OutsideAnEvaluation_AStagesExceptionReachesTheCode_ThatRanIt).
+    [Fact]
+    public void TheFailuresThatLeaveTick_ThenADirectCall_InThatOrder()
+    {
+        ADefectOfThePluginsOwnStage_RunInsideAProjectsStage_StillReachesTheCaller();
+        OutsideAnEvaluation_AStagesExceptionReachesTheCode_ThatRanIt();
+        AFailureTheRuntimeCannotGoOnFrom_IsNotARefusal();
+        OutsideAnEvaluation_AStagesExceptionReachesTheCode_ThatRanIt();
     }
 }

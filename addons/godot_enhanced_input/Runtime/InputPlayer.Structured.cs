@@ -107,8 +107,8 @@ internal partial class InputPlayer
                     if (resumed && compiled.HasTriggers)
                     {
                         var primeWork = ReentryGuard.BeginWork();   // priming walks the graph too: a budget of its own
-                        PrimeResumed(compiled.Triggers, memory.Triggers, true);
-                        ReentryGuard.EndWork(primeWork);
+                        try { PrimeResumed(compiled.Triggers, memory.Triggers, true); }
+                        finally { ReentryGuard.EndWork(primeWork); }
                     }
                 }
                 bool bindingTracked = false;
@@ -116,26 +116,30 @@ internal partial class InputPlayer
                     bindingTracked = Raw.IsTracked(compiled.Keys[k]);
 
                 var outerWork = ReentryGuard.BeginWork();   // the binding's stages share one work budget
-                // Refused while priming: none of its stages run (as on the numeric path, whose priming comes after its modifiers).
-                var value = ReentryGuard.DepthRefusals != depthRefusals ? input
-                    : ApplyFieldModifiers(compiled.Modifiers, memory.Modifiers, input, compiled.Source?.Nature ?? ValueNature.State,
-                        bindingTrace != null && compiled.Modifiers.Length != 0 ? bindingTrace.Modifiers : null);
+                ActionValue value;
                 TriggerPhase phase;
-                if (ReentryGuard.DepthRefusals != depthRefusals) phase = TriggerPhase.Idle;   // cut below: its triggers are not run
-                else if (compiled.HasTriggers && HasEnabledTriggers(compiled.Triggers))
+                try
                 {
-                    var phases = bindingTrace == null ? null : TracePhases(compiled.Triggers.Length);
-                    memory.Box ??= new SampleBox();
-                    memory.Box.Value = value;
-                    phase = TriggerSet.EvaluateStructured(compiled.Triggers, memory.Triggers, memory.Box, _delta, this, action, phases);
-                    if (bindingTrace != null) CopyTriggerPhases(compiled.Triggers, bindingTrace.Triggers);
+                    // Refused while priming: none of its stages run (as on the numeric path, whose priming comes after its modifiers).
+                    value = ReentryGuard.DepthRefusals != depthRefusals ? input
+                        : ApplyFieldModifiers(compiled.Modifiers, memory.Modifiers, input, compiled.Source?.Nature ?? ValueNature.State,
+                            bindingTrace != null && compiled.Modifiers.Length != 0 ? bindingTrace.Modifiers : null);
+                    if (ReentryGuard.DepthRefusals != depthRefusals) phase = TriggerPhase.Idle;   // cut below: its triggers are not run
+                    else if (compiled.HasTriggers && HasEnabledTriggers(compiled.Triggers))
+                    {
+                        var phases = bindingTrace == null ? null : TracePhases(compiled.Triggers.Length);
+                        memory.Box ??= new SampleBox();
+                        memory.Box.Value = value;
+                        phase = TriggerSet.EvaluateStructured(compiled.Triggers, memory.Triggers, memory.Box, _delta, this, action, phases);
+                        if (bindingTrace != null) CopyTriggerPhases(compiled.Triggers, bindingTrace.Triggers);
+                    }
+                    else
+                    {
+                        if (compiled.HasTriggers) ClearDisabled(compiled.Triggers, memory.Triggers);
+                        phase = value.IsActuated ? TriggerPhase.Triggered : TriggerPhase.Idle;
+                    }
                 }
-                else
-                {
-                    if (compiled.HasTriggers) ClearDisabled(compiled.Triggers, memory.Triggers);
-                    phase = value.IsActuated ? TriggerPhase.Triggered : TriggerPhase.Idle;
-                }
-                ReentryGuard.EndWork(outerWork);
+                finally { ReentryGuard.EndWork(outerWork); }   // closed also when an exception that is not refused leaves a stage
                 if (ReentryGuard.DepthRefusals != depthRefusals)
                 {
                     // Refused (nested too deep, past the work budget, or a stage of the project's failed): the binding gives
@@ -308,46 +312,50 @@ internal partial class InputPlayer
             if (trace != null) trace.Combined = chosenValue.Raw;
             var outerWork = ReentryGuard.BeginWork();   // the action's own stages share one work budget
             int actionDepthRefusals = ReentryGuard.DepthRefusals;
-            // A terminal contact sample is the last value as it was given, the action's modifiers already applied.
-            var value = terminal ?? ApplyFieldModifiers(actionModifiers, state.ModifierMemories, chosenValue, ValueNature.State,
-                trace != null && (actionModifiers?.Count ?? 0) != 0 ? trace.Modifiers : null);
-
+            ActionValue value;
             TriggerPhase finalPhase;
-            if (state.TriggersHidden)
+            try
             {
-                // Only input that was hidden counts as held all along: a press injected now is a press.
-                state.TriggersHidden = false;
-                if (resumedHeld)
+                // A terminal contact sample is the last value as it was given, the action's modifiers already applied.
+                value = terminal ?? ApplyFieldModifiers(actionModifiers, state.ModifierMemories, chosenValue, ValueNature.State,
+                    trace != null && (actionModifiers?.Count ?? 0) != 0 ? trace.Modifiers : null);
+
+                if (state.TriggersHidden)
                 {
-                    var primeWork = ReentryGuard.BeginWork();   // a budget of its own, apart from the action's evaluation
-                    PrimeResumed(actionTriggers, state.TriggerMemories, value.IsActuated);
-                    ReentryGuard.EndWork(primeWork);
+                    // Only input that was hidden counts as held all along: a press injected now is a press.
+                    state.TriggersHidden = false;
+                    if (resumedHeld)
+                    {
+                        var primeWork = ReentryGuard.BeginWork();   // a budget of its own, apart from the action's evaluation
+                        try { PrimeResumed(actionTriggers, state.TriggerMemories, value.IsActuated); }
+                        finally { ReentryGuard.EndWork(primeWork); }
+                    }
+                }
+                if (state.StagesCut && ReentryGuard.DepthRefusals == actionDepthRefusals)
+                {
+                    // Its own stages run again after a cut: input held now was held all along.
+                    state.StagesCut = false;
+                    var primeWork = ReentryGuard.BeginWork();
+                    try { PrimeResumed(actionTriggers, state.TriggerMemories, value.IsActuated); }
+                    finally { ReentryGuard.EndWork(primeWork); }
+                }
+                if (ReentryGuard.DepthRefusals != actionDepthRefusals) finalPhase = TriggerPhase.Idle;   // cut below
+                else if (HasEnabledTriggers(actionTriggers))
+                {
+                    var phases = trace == null ? null : TracePhases(actionTriggers.Count);
+                    state.Box ??= new SampleBox();
+                    state.Box.Value = value;
+                    finalPhase = TriggerSet.EvaluateStructured(actionTriggers, state.TriggerMemories, state.Box, _delta, this, action, phases);
+                    if (trace != null) CopyTriggerPhases(actionTriggers, trace.Triggers);
+                    if (finalPhase == TriggerPhase.Idle && bindingPhase == TriggerPhase.Ongoing) finalPhase = TriggerPhase.Ongoing;
+                }
+                else
+                {
+                    ClearDisabled(actionTriggers, state.TriggerMemories);
+                    finalPhase = bindingPhase;
                 }
             }
-            if (state.StagesCut && ReentryGuard.DepthRefusals == actionDepthRefusals)
-            {
-                // Its own stages run again after a cut: input held now was held all along.
-                state.StagesCut = false;
-                var primeWork = ReentryGuard.BeginWork();
-                PrimeResumed(actionTriggers, state.TriggerMemories, value.IsActuated);
-                ReentryGuard.EndWork(primeWork);
-            }
-            if (ReentryGuard.DepthRefusals != actionDepthRefusals) finalPhase = TriggerPhase.Idle;   // cut below
-            else if (HasEnabledTriggers(actionTriggers))
-            {
-                var phases = trace == null ? null : TracePhases(actionTriggers.Count);
-                state.Box ??= new SampleBox();
-                state.Box.Value = value;
-                finalPhase = TriggerSet.EvaluateStructured(actionTriggers, state.TriggerMemories, state.Box, _delta, this, action, phases);
-                if (trace != null) CopyTriggerPhases(actionTriggers, trace.Triggers);
-                if (finalPhase == TriggerPhase.Idle && bindingPhase == TriggerPhase.Ongoing) finalPhase = TriggerPhase.Ongoing;
-            }
-            else
-            {
-                ClearDisabled(actionTriggers, state.TriggerMemories);
-                finalPhase = bindingPhase;
-            }
-            ReentryGuard.EndWork(outerWork);
+            finally { ReentryGuard.EndWork(outerWork); }   // closed also when an exception that is not refused leaves a stage
             bool actionCut = ReentryGuard.DepthRefusals != actionDepthRefusals;
             if (!actionCut && _failingStages != 0) StageEvaluated(action, null);
             if (actionCut)
