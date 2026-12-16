@@ -616,6 +616,46 @@ public sealed class ExtensionFaultTests
         Assert.False(rig.Player.WasPressed(finger), "down all along: not a press");
     }
 
+    // Step 8 (item E), faulted structured input in a fuller scene: a pose action owned by the binding that follows pad 0's
+    // aim, another binding following pad 1's, and an independent key action. The owner's stage fails: the pose hands
+    // over to the other binding without a break (no Canceled, no new Started), the key action is untouched throughout, and
+    // when the failing stage recovers the pose stays with its new owner, again without an event.
+    [Fact]
+    public void AFailingPoseOwner_HandsOver_WhileAnIndependentKeyAction_GoesOn_AndRecoveryStartsNothing()
+    {
+        var head = EnhancedInputAction.Pose("head");
+        var jump = Make.Action("jump");
+        bool fail = false;
+        var left = Make.Bind(head, Aim(0), new CodeTrigger { Rule = c => fail ? throw new Boom("left") : c.Sample.IsActuated ? TriggerPhase.Triggered : TriggerPhase.Idle });
+        var right = Make.Bind(head, Aim(1));
+        using var s = new PoseSetup(Make.Context("game", left, right, Make.Bind(jump, Key.Space)));
+        var events = Watch(s.Player, head);
+        var jumps = Watch(s.Player, jump);
+        s.Tick(2);
+        Assert.Equal(new Vector3(1, 0, 0), s.Player.ReadPose(head).Position);
+        events.Clear();
+
+        fail = true;
+        s.Player.FeedEvent(Rig.KeyEvent(Key.Space, true));
+        s.Tick();
+        Assert.DoesNotContain(events, e => e != "Triggered");   // handed over without a break: only its steady events
+        Assert.Same(right, s.Player.GetState(head).SourceBinding);
+        Assert.Equal(new Vector3(2, 0, 0), s.Player.ReadPose(head).Position);
+        Assert.Equal(new[] { "Started", "Triggered" }, jumps);
+        jumps.Clear();
+
+        fail = false;
+        s.Tick(2);
+        Assert.DoesNotContain(events, e => e != "Triggered");   // recovery starts nothing and ends nothing
+        Assert.Same(right, s.Player.GetState(head).SourceBinding);   // it stays with the binding that has it
+        Assert.False(s.Player.WasPressed(head));
+        Assert.Empty(jumps.Where(e => e != "Triggered"));   // the held key goes on, only its steady events
+        Assert.True(s.Player.IsTriggered(jump));
+        s.Player.FeedEvent(Rig.KeyEvent(Key.Space, false));
+        s.Tick();
+        Assert.Contains("Completed Released", jumps);
+    }
+
     // ------------------------------------------------------------------
     //  The evaluation window after an exception that is not refused (Step 8, W3)
     // ------------------------------------------------------------------
