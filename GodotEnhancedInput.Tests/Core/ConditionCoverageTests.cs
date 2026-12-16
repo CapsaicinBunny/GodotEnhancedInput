@@ -455,27 +455,20 @@ public class ConditionCoverageTests
     private static PredicateCondition Counted(bool result, List<string> log, string name)
         => PredicateCondition.Of(_ => { log.Add(name); return result; }, name);
 
-    [Fact]
-    public void AllOf_AsksInOrder_AndStopsAtTheFirstFalse()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AllOfAndAnyOf_AskInOrder_AndStopAtTheFirstDecidingAnswer(bool all)
     {
+        // All of stops at the first false, any of at the first true: b decides, c is never asked.
         using var rig = new Rig();
         var log = new List<string>();
-        AllOfCondition.Of(Counted(true, log, "a"), Counted(false, log, "b"), Counted(true, log, "c")).Evaluate(rig.Player).Should().BeFalse();
+        InputCondition Of(params InputCondition[] parts) => all ? AllOfCondition.Of(parts) : AnyOfCondition.Of(parts);
+        bool goOn = all;   // the answer that does not decide
+        Of(Counted(goOn, log, "a"), Counted(!goOn, log, "b"), Counted(goOn, log, "c")).Evaluate(rig.Player).Should().Be(!goOn);
         log.Should().Equal("a", "b");
         log.Clear();
-        AllOfCondition.Of(Counted(true, log, "a"), Counted(true, log, "b")).Evaluate(rig.Player).Should().BeTrue();
-        log.Should().Equal("a", "b");
-    }
-
-    [Fact]
-    public void AnyOf_AsksInOrder_AndStopsAtTheFirstTrue()
-    {
-        using var rig = new Rig();
-        var log = new List<string>();
-        AnyOfCondition.Of(Counted(false, log, "a"), Counted(true, log, "b"), Counted(true, log, "c")).Evaluate(rig.Player).Should().BeTrue();
-        log.Should().Equal("a", "b");
-        log.Clear();
-        AnyOfCondition.Of(Counted(false, log, "a"), Counted(false, log, "b")).Evaluate(rig.Player).Should().BeFalse();
+        Of(Counted(goOn, log, "a"), Counted(goOn, log, "b")).Evaluate(rig.Player).Should().Be(goOn, "nothing decided: every part is asked");
         log.Should().Equal("a", "b");
     }
 

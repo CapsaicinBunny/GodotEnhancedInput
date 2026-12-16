@@ -4,7 +4,7 @@ using static GodotEnhancedInput.ActionEvents;
 
 namespace GodotEnhancedInput.Tests.Pipeline;
 
-/// <summary>EVT-1 (one test per transition) and EVT-2 (timings).</summary>
+/// <summary>EVT-1 (one case per transition) and EVT-2 (timings).</summary>
 [Collection("Godot")]
 public class StateMachineTests
 {
@@ -34,56 +34,23 @@ public class StateMachineTests
         public void Dispose() => Rig.Dispose();
     }
 
-    [Fact] public void IdleToIdle_RaisesNothing() { using var s = new Scripted(); s.Step(TriggerPhase.Idle).Should().Be(None); }
-    [Fact] public void IdleToOngoing_StartedAndOngoing() { using var s = new Scripted(); s.Step(TriggerPhase.Ongoing).Should().Be(Started | Ongoing); }
-    [Fact] public void IdleToTriggered_StartedAndTriggered() { using var s = new Scripted(); s.Step(TriggerPhase.Triggered).Should().Be(Started | Triggered); }
-
-    [Fact]
-    public void OngoingToOngoing_Ongoing()
+    [Theory]
+    [InlineData(TriggerPhase.Idle, TriggerPhase.Idle, None)]
+    [InlineData(TriggerPhase.Idle, TriggerPhase.Ongoing, Started | Ongoing)]
+    [InlineData(TriggerPhase.Idle, TriggerPhase.Triggered, Started | Triggered)]
+    [InlineData(TriggerPhase.Ongoing, TriggerPhase.Ongoing, Ongoing)]
+    [InlineData(TriggerPhase.Ongoing, TriggerPhase.Triggered, Triggered)]
+    [InlineData(TriggerPhase.Ongoing, TriggerPhase.Idle, Canceled)]
+    [InlineData(TriggerPhase.Triggered, TriggerPhase.Triggered, Triggered)]
+    [InlineData(TriggerPhase.Triggered, TriggerPhase.Ongoing, Ongoing)]
+    [InlineData(TriggerPhase.Triggered, TriggerPhase.Idle, Completed)]
+    public void EachTransition_RaisesItsEvents_AndEndsInTheNewPhase(TriggerPhase from, TriggerPhase to, ActionEvents expected)
     {
         using var s = new Scripted();
-        s.Step(TriggerPhase.Ongoing);
-        s.Step(TriggerPhase.Ongoing).Should().Be(Ongoing);
-    }
-
-    [Fact]
-    public void OngoingToTriggered_Triggered()
-    {
-        using var s = new Scripted();
-        s.Step(TriggerPhase.Ongoing);
-        s.Step(TriggerPhase.Triggered).Should().Be(Triggered);
-    }
-
-    [Fact]
-    public void OngoingToIdle_Canceled()
-    {
-        using var s = new Scripted();
-        s.Step(TriggerPhase.Ongoing);
-        s.Step(TriggerPhase.Idle).Should().Be(Canceled);
-    }
-
-    [Fact]
-    public void TriggeredToTriggered_Triggered()
-    {
-        using var s = new Scripted();
-        s.Step(TriggerPhase.Triggered);
-        s.Step(TriggerPhase.Triggered).Should().Be(Triggered);
-    }
-
-    [Fact]
-    public void TriggeredToOngoing_Ongoing()
-    {
-        using var s = new Scripted();
-        s.Step(TriggerPhase.Triggered);
-        s.Step(TriggerPhase.Ongoing).Should().Be(Ongoing);
-    }
-
-    [Fact]
-    public void TriggeredToIdle_Completed()
-    {
-        using var s = new Scripted();
-        s.Step(TriggerPhase.Triggered);
-        s.Step(TriggerPhase.Idle).Should().Be(Completed);
+        if (from != TriggerPhase.Idle) s.Step(from);
+        s.Rig.Player.GetPhase(s.Action).Should().Be(from);
+        s.Step(to).Should().Be(expected, $"{from} to {to}");
+        s.Rig.Player.GetPhase(s.Action).Should().Be(to);
     }
 
     [Fact]

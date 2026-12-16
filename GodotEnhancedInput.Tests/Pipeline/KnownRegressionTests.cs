@@ -290,6 +290,12 @@ public sealed class KnownRegressionTests
         rig.Player.FeedEvent(new InputEventMouseMotion { Relative = new Vector2(0.2f, 0f), ScreenRelative = new Vector2(0.2f, 0f) });
         rig.Tick(1, 0.02);
         Assert.False(rig.Player.WasTriggered(special));
+
+        // The macro does press when the motion is enough: 0.3 px in 20 ms is 15 px/s, gain 2.5, so 0.75.
+        now = 1_040_000;
+        rig.Player.FeedEvent(new InputEventMouseMotion { Relative = new Vector2(0.3f, 0f), ScreenRelative = new Vector2(0.3f, 0f) });
+        rig.Tick(1, 0.02);
+        Assert.True(rig.Player.WasTriggered(special));
     }
 
     // ------------------------------------------------------------------

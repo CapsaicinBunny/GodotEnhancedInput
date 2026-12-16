@@ -122,7 +122,9 @@ public sealed class InputTesterTests
                 return string.Join("\n---\n", tester.Captures.Select(c => c.ToText()));
             }
         }
-        Run().Should().Be(Run());
+        string first = Run();
+        first.Split("\n---\n").Should().HaveCount(37, "one capture per tick: 24 + 1 + 12").And.Contain(f => f.Contains("tester_jump"));
+        Run().Should().Be(first);
     }
 
     [Fact]
@@ -167,7 +169,7 @@ public sealed class InputTesterTests
     }
 
     [Fact]
-    public void CaptureFrame_FromACallbackDuringATick_IsRefused()
+    public void CaptureTick_FromACallbackDuringATick_IsRefused()
     {
         var (tester, jump, _) = Platformer();
         using (tester)
@@ -263,7 +265,7 @@ public sealed class InputTesterTests
     }
 
     [Fact]
-    public void CaptureFrame_OnAnyUser_AndEmptyOnceClosed()
+    public void CaptureTick_OnAnyUser_AndEmptyOnceClosed()
     {
         using var rig = new UserRig();
         var jump = Make.Action("capture_jump");

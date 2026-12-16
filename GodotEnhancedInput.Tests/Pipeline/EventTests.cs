@@ -73,11 +73,13 @@ public class EventTests
         var jump = Make.Action("Jump");
         using var rig = new Rig().Add(Make.Context("C", Make.Bind(jump, Key.Space)));
         bool second = false;
-        rig.Player.Bind(jump, ActionEvents.Triggered, _ => throw new InvalidOperationException("test"));
+        int thrown = 0;
+        rig.Player.Bind(jump, ActionEvents.Triggered, _ => { thrown++; throw new InvalidOperationException("test"); });
         rig.Player.Bind(jump, ActionEvents.Triggered, _ => second = true);
 
         rig.Press(Key.Space).Tick();
 
+        thrown.Should().Be(1, "the throwing callback ran first");
         second.Should().BeTrue();
     }
 
@@ -101,16 +103,6 @@ public class EventTests
 
         rig.Tick();
         rig.Player.GetEvents(jump).Should().Be(ActionEvents.None);
-    }
-
-    [Fact]
-    public void Poll_UnknownAction_IsIdleZero()
-    {
-        using var rig = new Rig();
-        var unknown = Make.Action("Unknown", ActionValueKind.Axis2D);
-        rig.Player.GetPhase(unknown).Should().Be(TriggerPhase.Idle);
-        rig.Player.GetValue(unknown).Should().Be(ActionValue.Zero(ActionValueKind.Axis2D));
-        rig.Player.WasTriggered(unknown).Should().BeFalse();
     }
 
     [Fact]

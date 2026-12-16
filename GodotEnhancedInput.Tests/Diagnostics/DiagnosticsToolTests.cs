@@ -86,11 +86,11 @@ public class DiagnosticsToolTests
     private class FakeOutput : IHapticsOutput
     {
         public readonly List<string> Calls = new();
-        public void StartJoypad(int device, float weak, float strong, float seconds) => Calls.Add($"start {device} {weak:0.##} {strong:0.##}");
+        public void StartJoypad(int device, float weak, float strong, float seconds) => Calls.Add(FormattableString.Invariant($"start {device} {weak:0.##} {strong:0.##}"));
         public void StopJoypad(int device) => Calls.Add($"stop {device}");
         public void SetJoypadLight(int device, Color color) => Calls.Add($"light {device} {color.ToHtml(false)}");
         public void VibrateHandheld(int milliseconds, float amplitude) => Calls.Add($"handheld {milliseconds}");
-        public void StartTriggers(int device, float left, float right, float seconds) => Calls.Add($"triggers {device} {left:0.##} {right:0.##}");
+        public void StartTriggers(int device, float left, float right, float seconds) => Calls.Add(FormattableString.Invariant($"triggers {device} {left:0.##} {right:0.##}"));
     }
 
     private sealed class FakeAdaptiveOutput : FakeOutput, IAdaptiveTriggerOutput

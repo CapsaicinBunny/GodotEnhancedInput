@@ -163,7 +163,7 @@ public class ValueCoverageTests
     }
 
     [Fact]
-    public void Equality_IncludesTheSample_AndEqualValuesHashAlike()
+    public void Equality_ComparesKindComponentsAndSample_AndEqualValuesHashAlike()
     {
         var a = ActionValue.FromInt(3);
         var later = a.WithSample(new InputSampleInfo(100, 1, 0));
@@ -173,6 +173,10 @@ public class ValueCoverageTests
         a.Equals((object)ActionValue.FromInt(3)).Should().BeTrue();
         a.Equals((object)3).Should().BeFalse();
         a.GetHashCode().Should().Be(ActionValue.FromInt(3).GetHashCode());
+        var flat = new ActionValue(ActionValueKind.Axis2D, new Vector3(1f, 2f, 0f));
+        (flat == new ActionValue(ActionValueKind.Axis2D, new Vector3(1f, 2f, 0f))).Should().BeTrue();
+        (flat == new ActionValue(ActionValueKind.Axis3D, new Vector3(1f, 2f, 0f))).Should().BeFalse("the kind is compared too");
+        (flat == new ActionValue(ActionValueKind.Axis2D, new Vector3(1f, 2.5f, 0f))).Should().BeFalse();
         new ActionValue(ActionValueKind.Axis1D, new Vector4(-0f, 0f, 0f, 0f)).Should().Be(ActionValue.Zero(ActionValueKind.Axis1D), "minus zero is zero");
         new ActionValue(ActionValueKind.Axis1D, new Vector4(-0f, 0f, 0f, 0f)).GetHashCode().Should().Be(ActionValue.Zero(ActionValueKind.Axis1D).GetHashCode());
     }

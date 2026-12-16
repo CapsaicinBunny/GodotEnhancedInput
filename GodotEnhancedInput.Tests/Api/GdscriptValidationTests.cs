@@ -514,6 +514,23 @@ public sealed class GdscriptValidationTests
         Assert.True(problems.Count == 0, $"{problems.Count} inconsistent reports:\n" + string.Join("\n", problems));
     }
 
+    // InputDiagnosticCode's contract: tools read a refused call's problem by its code, not by parsing the message. So
+    // every error the plugin reports for a refused script call carries one ("… (GEI2004)") and is raised on
+    // InputDiagnosticCodes.Reported, not only logged as text. Found by the API and metadata foundations audit: most
+    // script refusals are still plain GD.PushError text with no code.
+    [Fact]
+    public void EveryReportOfARefusedCall_CarriesAStableCode()
+    {
+        var uncoded = Result.Value.Calls
+            .SelectMany(c => c.Errors.Where(e => !IsEscapedException(e) && e.ErrorType == ErrorTypeError && e.Message.StartsWith(Prefix))
+                .Where(e => !Regex.IsMatch(FirstLine(e.Message), @"\(GEI\d{4}\)\s*$"))
+                .Select(e => $"{QualifiedName(c)}: {FirstLine(e.Message)}"))
+            .Select(line => Regex.Replace(line, @"\d+", "#"))
+            .Distinct().Order(StringComparer.Ordinal).ToList();
+        int methods = uncoded.Select(l => l[..l.IndexOf(':')]).Distinct().Count();
+        Assert.True(uncoded.Count == 0, $"{uncoded.Count} kinds of report from {methods} script methods carry no diagnostic code:\n" + string.Join("\n", uncoded));
+    }
+
     [Fact]
     public void ClosingEachWorld_ReportsNothing()
     {

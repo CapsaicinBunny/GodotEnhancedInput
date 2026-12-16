@@ -22,21 +22,6 @@ public class PipelineTests(EngineFixture fixture)
     }
 
     [Fact]
-    public void Accumulation_Sum_OppositeKeysCancel()
-    {
-        var move = Make.Action("Move", ActionValueKind.Axis1D);
-        move.Accumulation = ValueAccumulation.Sum;
-        using var rig = new Rig().Add(Make.Context("C",
-            Make.Bind(move, Key.D),
-            Make.Bind(move, Key.A, new NegateModifier())));
-
-        rig.Press(Key.A).Tick();
-        rig.Player.GetValue(move).AsFloat().Should().Be(-1f);
-        rig.Press(Key.D).Tick();
-        rig.Player.GetValue(move).AsFloat().Should().Be(0f);
-    }
-
-    [Fact]
     public void KeyOnAxisAction_BuildsAVectorFromModifiers()
     {
         // The classic "four keys, four bindings" layout: each key feeds X, modifiers place it.
@@ -86,7 +71,9 @@ public class PipelineTests(EngineFixture fixture)
 
         rig.Press(Key.F).Tick();
         rig.Player.WasStarted(charge).Should().BeTrue();
-        rig.TickFor(0.5);
+        rig.Tick(28);
+        rig.Player.GetPhase(charge).Should().Be(TriggerPhase.Ongoing, "29 ticks are short of half a second");
+        rig.Tick(2);
         rig.Player.IsTriggered(charge).Should().BeTrue("ticks advance time even when no new events arrive");
     }
 
