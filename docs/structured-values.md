@@ -238,7 +238,8 @@ Implement `ICustomInputPayload` in the C# backend, register its JSON reader unde
 - When `ToJson()` throws, saving a recording or a profiler trace is refused (`ERR_INVALID_DATA`, with an error naming
   the payload's type): nothing is written and a file already there is left as it was; the recording or trace stays in
   memory and saves once the payload writes itself again. When `ToVariant()` throws, a script's `get_custom` is refused
-  as any refused call is (an error, and `null`). Your own C# calls of `ToJson()` get the exception.
+  as any refused call is (an error, and `null`), on a user and on a frame alike. Your own C# calls of `ToJson()` get
+  the exception.
 
 ## Enum options
 

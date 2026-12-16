@@ -159,4 +159,42 @@ public sealed class PayloadSaveIntegrityTests
             host.Free();
         }
     }
+
+    [Fact]
+    public void AScriptReadingAFrame_IsRefusedTheSameWay_WithNoExceptionEscapingToTheEngine()
+    {
+        // InputFrame's script calls have no generated guard: the frame's read refuses as InputUser's does (an error
+        // naming the call and the payload's type, and null), seen from a real GDScript call. Before, the conversion's
+        // exception escaped to Godot's interop, which logged it as an unhandled exception.
+        var (host, user, payload, glove) = World();
+        var log = new EngineErrorLog();
+        OS.AddLogger(log);
+        try
+        {
+            var script = new GDScript { SourceCode = "extends RefCounted\nfunc read(frame, action):\n\treturn frame.get_custom(action)\n" };
+            Assert.Equal(Error.Ok, script.Reload());
+            var caller = (GodotObject)script.New();
+            user.Inject(glove, ActionValue.FromCustom(payload, Held));
+            host.Tick(Rig.Dt);
+            host._Process(Rig.Dt);   // publishes the process frame
+            var frame = user.Process;
+            payload.Fail = true;
+            log.Clear();
+            Assert.Equal(Variant.Type.Nil, caller.Call("read", frame, glove).VariantType);
+            var entry = Assert.Single(log.Entries);
+            Assert.StartsWith("[GodotEnhancedInput] get_custom", entry.Message, System.StringComparison.Ordinal);
+            Assert.Contains(typeof(Flaky).FullName!, entry.Message, System.StringComparison.Ordinal);
+            Assert.Throws<HostileExtensionException>(() => frame.Read<Flaky>(glove).ToVariant());   // C# keeps its contract
+
+            payload.Fail = false;
+            var data = caller.Call("read", frame, glove).AsGodotDictionary();
+            Assert.Equal("test.flaky/v1", data["type"].AsString());
+            Assert.True(data["payload"].AsGodotDictionary()["ok"].AsBool());
+        }
+        finally
+        {
+            OS.RemoveLogger(log);
+            host.Free();
+        }
+    }
 }

@@ -35,7 +35,15 @@ internal static class ScriptActionReads
                                                          Func<ActionValue, Godot.Collections.Dictionary> build, string method)
     {
         var a = reader.ScriptAction(action, method);
-        return ScriptReads.Structured(a, Facts(reader, a), kind, build, method);
+        if (kind != ActionValueKind.Custom || reader is IScriptCalls) return ScriptReads.Structured(a, Facts(reader, a), kind, build, method);
+        // A reader whose bindings have no script-call guard (InputFrame): a payload that cannot give itself to GDScript
+        // (ScriptValues.CustomData) refuses the read as that guard does, with an error naming the call and null.
+        try { return ScriptReads.Structured(a, Facts(reader, a), kind, build, method); }
+        catch (InvalidOperationException e) when (e.InnerException != null)
+        {
+            GD.PushError($"[GodotEnhancedInput] {method} on {reader}: {e.Message}");
+            return null;
+        }
     }
 
     /// <summary>has_value: whether the action has a usable value of its own kind (TryRead's answer).</summary>
