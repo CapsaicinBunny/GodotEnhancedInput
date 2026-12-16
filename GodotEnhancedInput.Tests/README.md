@@ -34,13 +34,13 @@ Each test class names the requirement IDs from [docs/design.md](../docs/design.m
 
 ## Opt-in tests
 
-A plain run skips 23 tests marked `Explicit`, by design, and the known-defect reproductions in `KnownDefects/`.
+A plain run skips 24 tests marked `Explicit`, by design, and the known-defect reproductions in `KnownDefects/`.
 None needs hardware, and none is skipped for a missing engine feature. Run them with `-- --explicit only` and a filter.
 
 | Tests | Why opt-in |
 |---|---|
 | `PerformanceTests` (12), `ArchitectureBaselineTests` (5), `LatencyTests.Latency_WallClock` | Benchmarks: slow, and their numbers depend on the machine |
-| `PropertyTraceTests.RotatingSeeds_KeepEveryProperty` | Fuzzing with new seeds each day (`GEI_FUZZ_RUNS`, `GEI_FUZZ_START`) |
+| `PropertyTraceTests.RotatingSeeds_KeepEveryProperty`, `RichTraceTests.RotatingRichSeeds_KeepEveryProperty` | Fuzzing with new seeds each day (`GEI_FUZZ_RUNS`, `GEI_FUZZ_START`) |
 | `DifferentialTraceTests.ComparePreCutoverCorpus` | Replays all 27 traces against the tracked Phase 4 baseline |
 | `TraceReplayTests.ReplayTraceFile` | Replays the trace file in `GEI_TRACE` |
 | `HandleLifetimeSpikeTests.DisposingAScriptedHandleWhileAScriptHoldsIt_StripsItsScript`, `.AnIgnoredDispose_KeepsTheWrapperFromEverBeingReleased` | Leak objects on purpose, to show why a handle a script holds is never disposed and why the handle has no `Dispose` override (the rejected design) |
@@ -131,9 +131,11 @@ Before any test, the fixture loads every script of the plugin (each class GDScri
   also set `GEI_DIFFERENTIAL_WRITE=1` to create a capture there. Preserve each archive as it was recorded.
 - **A failing trace** (a golden mismatch or a property failure) is saved with both logs to `GEI_TRACE_OUT` (default:
   `gei-traces` in the temporary folder); the failure message has the replay command
-  (`$env:GEI_TRACE = "<dir>	race.json"`, then `-- --explicit only --filter-method "*TraceReplayTests.ReplayTraceFile"`).
-  Pin a shrunk property failure by copying its `trace.json` into `Harness/Regressions` (create the folder; it is empty until a trace is pinned).
-- **Longer property runs**: `-- --explicit only --filter-method "*RotatingSeeds_KeepEveryProperty"`, with
+  (`$env:GEI_TRACE = "<dir>\trace.json"`, then `-- --explicit only --filter-method "*TraceReplayTests.ReplayTraceFile"`).
+  Pin a shrunk property failure by copying its `trace.json` into `Harness/Regressions`, with a `Note` saying what it
+  pinned: every run replays the folder with the trace's scenario's properties (it must exist and hold at least one trace).
+- **Longer property runs**: `-- --explicit only --filter-method "*RotatingSeeds_KeepEveryProperty"` (and
+  `"*RotatingRichSeeds_KeepEveryProperty"` for the rich scenario), with
   `GEI_FUZZ_RUNS` (default 200) and `GEI_FUZZ_START` (default: today's date as a number).
 - **Latency**: `LatencyTests` run real engine frames (`EngineFixture.Frame`) with a GDScript consumer made at run
   time; the wall-clock matrix is opt-in (`-- --explicit only --filter-method "*Latency_WallClock"`).
