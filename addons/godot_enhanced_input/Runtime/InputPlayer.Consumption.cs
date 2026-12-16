@@ -498,8 +498,8 @@ internal partial class InputPlayer
     }
 
     // Drops what a failing binding kept and is no longer in use (released, lost, disconnected): a press made again within
-    // the failure is the lower contexts' own. Also where its action is not evaluated at rest (TryAdvanceSettled), so a
-    // release between two refusals is not missed.
+    // the failure is the lower contexts' own. A failing binding is evaluated (refused) every step: only built-in stages
+    // let an action settle at rest (CanSettleBinding), and a binding fails only through a project's stage.
     [IgnoreMember]
     private void ForgetReleasedClaims(CompiledBinding compiled)
     {

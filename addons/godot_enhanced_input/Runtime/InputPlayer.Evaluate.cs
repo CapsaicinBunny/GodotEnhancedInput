@@ -500,9 +500,6 @@ internal partial class InputPlayer : IChannelMask
             return false;
         foreach (var binding in program.Bindings)
             if (!IsNeutralBinding(binding)) return false;
-        // Not evaluated while at rest: a failing binding lets go here of the claims it kept (InputPlayer.Consumption).
-        if (_failingStages != 0)
-            foreach (var binding in program.Bindings) ForgetReleasedClaims(binding);
 
         state.LastTick = state.EvalTick = _tick;
         state.EvalTime = _frameTime;
