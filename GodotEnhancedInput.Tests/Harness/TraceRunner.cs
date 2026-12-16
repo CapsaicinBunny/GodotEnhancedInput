@@ -23,6 +23,27 @@ public static class TraceRunner
         return session.Play();
     }
 
+    /// <summary>
+    /// Plays <paramref name="trace"/> while every user records itself (<see cref="InputUserRecording.Start"/>), then
+    /// replays each user's recording into the same user of a fresh run of the scenario (the same startup contexts, pads
+    /// and routes, and nothing held) with <see cref="InputRecording.ReplayInto"/>. Returns both step logs (Step 8 R3).
+    /// The recording contract covers input only: give it a trace without context, layout, profile or ownership changes.
+    /// </summary>
+    public static (TraceLog Live, TraceLog Replayed) RecordAndReplay(InputTrace trace)
+    {
+        List<InputRecording> recordings;
+        TraceLog live;
+        using (var session = new Session(trace, TraceScenarios.Build(trace.Scenario)))
+        {
+            session.StartRecording();
+            live = session.Play();
+            recordings = session.StopRecording();
+        }
+        using var replay = new Session(trace.Where((_, _) => false), TraceScenarios.Build(trace.Scenario));
+        for (int u = 0; u < recordings.Count; u++) replay.Replay(u, recordings[u]);
+        return (live, replay.Log);
+    }
+
     private sealed class Session : IDisposable
     {
         private readonly InputTrace _trace;
@@ -80,6 +101,17 @@ public static class TraceRunner
             foreach (var op in _trace.Ops) Apply(op);
             return _log;
         }
+
+        public TraceLog Log => _log;
+
+        public void StartRecording()
+        {
+            foreach (var user in _users) user.Recording.Start();
+        }
+
+        public List<InputRecording> StopRecording() => _users.Select(u => u.Recording.Stop()).ToList();
+
+        public void Replay(int user, InputRecording recording) => recording.ReplayInto(_users[user]);
 
         private void Apply(TraceOp op)
         {
@@ -149,6 +181,19 @@ public static class TraceRunner
                     if (user == null) break;
                     var then = op.Then;
                     user.On(_scenario.Action(op.Name), Enum.Parse<ActionEvents>(op.Text), _ => Apply(then));
+                    break;
+                case TraceOpKind.Connect:
+                    // The same serial as at the start, so the pad comes back to the user that lost it.
+                    _host.NotifyJoypadConnection(op.Device, true, $"trace-pad-{op.Device}", $"trace-serial-{op.Device}", "Trace Pad");
+                    break;
+                case TraceOpKind.Fault:
+                    if (user == null) break;
+                    if (op.Pressed) _scenario.Faults.Add((user.Name, op.Name));
+                    else _scenario.Faults.Remove((user.Name, op.Name));
+                    break;
+                case TraceOpKind.ConsumeBuffered:
+                    if (user == null) break;
+                    (_log.Consumed ??= new()).Add(user.TryConsumeBufferedTrigger(_scenario.Action(op.Name), 0.0));
                     break;
             }
         }

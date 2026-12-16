@@ -1,0 +1,75 @@
+{
+  "Version": 1,
+  "Scenario": "rich",
+  "Users": 2,
+  "Note": "Device reassignment while held: user 1\u0027s pad B (pad_only) is moved to user 0; user 1\u0027s action ends DeviceReassigned, the held button is no press for user 0, and its next press is user 0\u0027s.",
+  "Ops": [
+    {
+      "Kind": "JoyButton",
+      "User": 1,
+      "At": 1001000,
+      "Code": 1,
+      "Device": 1,
+      "Pressed": true
+    },
+    {
+      "Kind": "Tick",
+      "At": 1016667,
+      "Delta": 0.016666666666666666
+    },
+    {
+      "Kind": "TransferDevice",
+      "At": 1017667,
+      "Device": 1
+    },
+    {
+      "Kind": "Tick",
+      "At": 1033334,
+      "Delta": 0.016666666666666666
+    },
+    {
+      "Kind": "JoyButton",
+      "At": 1034334,
+      "Code": 1,
+      "Device": 1
+    },
+    {
+      "Kind": "Tick",
+      "At": 1050001,
+      "Delta": 0.016666666666666666
+    },
+    {
+      "Kind": "JoyButton",
+      "At": 1051001,
+      "Code": 1,
+      "Device": 1,
+      "Pressed": true
+    },
+    {
+      "Kind": "Tick",
+      "At": 1066668,
+      "Delta": 0.016666666666666666
+    },
+    {
+      "Kind": "JoyButton",
+      "At": 1067668,
+      "Code": 1,
+      "Device": 1
+    },
+    {
+      "Kind": "Tick",
+      "At": 1083335,
+      "Delta": 0.016666666666666666
+    },
+    {
+      "Kind": "Tick",
+      "At": 1100002,
+      "Delta": 0.016666666666666666
+    },
+    {
+      "Kind": "Tick",
+      "At": 1116669,
+      "Delta": 0.016666666666666666
+    }
+  ]
+}

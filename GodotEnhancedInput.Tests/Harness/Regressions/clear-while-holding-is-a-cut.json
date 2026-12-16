@@ -1,0 +1,47 @@
+{
+  "Version": 1,
+  "Scenario": "standard",
+  "Users": 1,
+  "Note": "RTV-8 and the cut-off rule: a hold in progress cleared by focus loss ends Canceled (FocusLost), never Completed, and the key\u0027s release afterwards starts nothing.",
+  "Ops": [
+    {
+      "At": 1001000,
+      "Name": "F",
+      "Pressed": true
+    },
+    {
+      "Kind": "Tick",
+      "At": 1100000,
+      "Delta": 0.1
+    },
+    {
+      "Kind": "ClearInput",
+      "At": 1100000,
+      "Text": "FocusLost"
+    },
+    {
+      "Kind": "Tick",
+      "At": 1200000,
+      "Delta": 0.1
+    },
+    {
+      "At": 1201000,
+      "Name": "F"
+    },
+    {
+      "Kind": "Tick",
+      "At": 1216667,
+      "Delta": 0.016666666666666666
+    },
+    {
+      "Kind": "Tick",
+      "At": 1233334,
+      "Delta": 0.016666666666666666
+    },
+    {
+      "Kind": "Tick",
+      "At": 1250001,
+      "Delta": 0.016666666666666666
+    }
+  ]
+}

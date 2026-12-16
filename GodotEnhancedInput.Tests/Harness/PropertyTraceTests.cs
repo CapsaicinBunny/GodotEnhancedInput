@@ -35,20 +35,34 @@ public sealed class PropertyTraceTests
         }
     }
 
+    // The pinned corpus (Harness/Regressions) must exist and hold traces: an empty or missing folder would let this test
+    // pass on nothing (Step 8). Each trace is checked with the properties of its scenario.
     [Fact]
     public void PinnedRegressionTraces_KeepEveryProperty()
     {
-        if (!Directory.Exists(TraceFiles.RegressionDir)) return;
-        foreach (var file in Directory.GetFiles(TraceFiles.RegressionDir, "*.json"))
-            Check(InputTrace.FromJson(File.ReadAllText(file)), Path.GetFileNameWithoutExtension(file), shrink: false);
+        Assert.True(Directory.Exists(TraceFiles.RegressionDir), $"the pinned trace corpus {TraceFiles.RegressionDir} is missing");
+        var files = Directory.GetFiles(TraceFiles.RegressionDir, "*.json");
+        Assert.NotEmpty(files);
+        foreach (var file in files)
+        {
+            var trace = InputTrace.FromJson(File.ReadAllText(file));
+            Assert.False(string.IsNullOrEmpty(trace.Note), $"{Path.GetFileName(file)} says nothing of the regression it pins (its Note)");
+            Check(trace, Path.GetFileNameWithoutExtension(file), PropertiesOf(trace), shrink: false);
+        }
     }
 
-    private static void Check(InputTrace trace, string name, bool shrink = true)
+    /// <summary>The properties a trace is checked with: its scenario's.</summary>
+    internal static Func<InputTrace, PropertyFailure> PropertiesOf(InputTrace trace)
+        => trace.Scenario == "rich" ? RichTraceProperties.CheckAll : TraceProperties.CheckAll;
+
+    private static void Check(InputTrace trace, string name, bool shrink = true) => Check(trace, name, TraceProperties.CheckAll, shrink);
+
+    internal static void Check(InputTrace trace, string name, Func<InputTrace, PropertyFailure> check, bool shrink = true)
     {
-        var failure = TraceProperties.CheckAll(trace);
+        var failure = check(trace);
         if (failure == null) return;
-        var minimal = shrink ? TraceShrinker.Shrink(trace, TraceProperties.CheckAll, failure) : trace;
-        var again = TraceProperties.CheckAll(minimal) ?? failure;
+        var minimal = shrink ? TraceShrinker.Shrink(trace, check, failure) : trace;
+        var again = check(minimal) ?? failure;
         string dir = TraceFiles.SaveFailure(name, minimal, null, TraceRunner.Run(minimal));
         Assert.Fail($"{again}\n\nMinimal trace ({minimal.Ops.Count} of {trace.Ops.Count} operations), saved in {dir}:\n"
             + string.Join("\n", minimal.Ops)
@@ -90,8 +104,11 @@ public sealed class PropertyTraceTests
                 previous = op.At;
             }
         }
+        // The standard generator is kept as it was, so every seed still gives its trace; the kinds it never writes are
+        // written by the rich generator, whose test exempts none (RichTraceTests.RichGenerator_IsDeterministic_AndWritesEveryOperation).
         foreach (var kind in Enum.GetValues<TraceOpKind>())
-            if (kind is not (TraceOpKind.OnEvent or TraceOpKind.MouseButton or TraceOpKind.TransferDevice or TraceOpKind.SelectBinding)) Assert.Contains(kind, kinds);
+            if (kind is not (TraceOpKind.OnEvent or TraceOpKind.MouseButton or TraceOpKind.TransferDevice or TraceOpKind.SelectBinding
+                or TraceOpKind.Connect or TraceOpKind.Fault or TraceOpKind.ConsumeBuffered)) Assert.Contains(kind, kinds);
         Assert.True(burst, "a burst past the step limit");
         Assert.True(zeroTick, "a zero-length tick");
         Assert.True(longTick, "a long frame");
