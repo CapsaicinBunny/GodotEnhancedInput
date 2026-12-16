@@ -34,16 +34,17 @@ Each test class names the requirement IDs from [docs/design.md](../docs/design.m
 
 ## Opt-in tests
 
-A plain run skips 22 tests marked `Explicit`, by design. None needs hardware, and none is skipped for a missing
-engine feature. Run them with `-- --explicit only` and a filter.
+A plain run skips 23 tests marked `Explicit`, by design, and the known-defect reproductions in `KnownDefects/`.
+None needs hardware, and none is skipped for a missing engine feature. Run them with `-- --explicit only` and a filter.
 
 | Tests | Why opt-in |
 |---|---|
-| `PerformanceTests` (11), `ArchitectureBaselineTests` (5), `LatencyTests.Latency_WallClock` | Benchmarks: slow, and their numbers depend on the machine |
+| `PerformanceTests` (12), `ArchitectureBaselineTests` (5), `LatencyTests.Latency_WallClock` | Benchmarks: slow, and their numbers depend on the machine |
 | `PropertyTraceTests.RotatingSeeds_KeepEveryProperty` | Fuzzing with new seeds each day (`GEI_FUZZ_RUNS`, `GEI_FUZZ_START`) |
 | `DifferentialTraceTests.ComparePreCutoverCorpus` | Replays all 27 traces against the tracked Phase 4 baseline |
 | `TraceReplayTests.ReplayTraceFile` | Replays the trace file in `GEI_TRACE` |
 | `HandleLifetimeSpikeTests.DisposingAScriptedHandleWhileAScriptHoldsIt_StripsItsScript`, `.AnIgnoredDispose_KeepsTheWrapperFromEverBeingReleased` | Leak objects on purpose, to show why a handle a script holds is never disposed and why the handle has no `Dispose` override (the rejected design) |
+| `KnownDefects/` (each with its issue as a `KnownDefect` trait) | Known, filed, deferred defects: each states an approved contract and fails today. Run them apart (`-- --explicit only --filter-namespace "GodotEnhancedInput.Tests.KnownDefects"`) and report them apart; one that passes is investigated and promoted ([KnownDefects/README.md](KnownDefects/README.md)) |
 
 ## How the tests drive input
 
