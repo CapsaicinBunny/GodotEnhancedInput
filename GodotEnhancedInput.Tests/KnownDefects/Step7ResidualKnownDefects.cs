@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using FluentAssertions;
 using Godot;
 using static GodotEnhancedInput.Tests.Pipeline.ExtensionFaultRecoveryTests;
@@ -6,9 +5,9 @@ using static GodotEnhancedInput.Tests.Pipeline.ExtensionFaultRecoveryTests;
 namespace GodotEnhancedInput.Tests.KnownDefects;
 
 /// <summary>
-/// The two limitations Step 7 reproduced and left for Beta 1 (Step 7 final checks, sections 1 and 2; owner decision to
-/// file them). The reproductions follow the Step 7 probes (TmpScheduleProbe, TmpStreamProbe), made deterministic.
-/// See KnownDefects/README.md.
+/// The limitation Step 7 reproduced and left for Beta 1 (Step 7 final checks, section 1; owner decision to file it),
+/// following the Step 7 probe (TmpScheduleProbe), made deterministic. See KnownDefects/README.md. The other one (#158,
+/// the live profiler stream) was fixed and its reproduction promoted to <c>Diagnostics/DebuggerStreamFaultTests</c>.
 /// </summary>
 [Collection("Godot")]
 public sealed class Step7ResidualKnownDefects
@@ -41,46 +40,5 @@ public sealed class Step7ResidualKnownDefects
             rig.Player.WasTriggered(fire).Should().BeTrue("a Pressed trigger fires on the press");
         }
         finally { Input.ActionRelease(polled); }
-    }
-
-    private sealed class Flaky : ICustomInputPayload
-    {
-        public bool Fail;
-        public string TypeId => "test.known_defect_flaky/v1";
-        public JsonNode ToJson() => Fail ? throw new HostileExtensionException(nameof(ToJson)) : new JsonObject { ["ok"] = true };
-        public Variant ToVariant() => Fail ? throw new HostileExtensionException(nameof(ToVariant)) : new Godot.Collections.Dictionary { ["ok"] = true };
-    }
-
-    // Step 7 owner decision 3: a project's payload that cannot give itself must not interrupt the runtime's processing;
-    // a failed diagnostic frame may be refused by an existing diagnostic convention. While the debugger's live profiler
-    // stream is on, a custom payload that cannot write itself (the stream writes frames as JSON, so its ToJson throws)
-    // makes the host's _Process throw each time a message is due (every tick still runs first), and the failing frame
-    // stays queued, so nothing is sent until the payload recovers.
-    [Fact(Explicit = true)]
-    [Trait("KnownDefect", "#158")]
-    public void APayloadThatCannotGiveItself_DoesNotMakeTheLiveStreamThrowOutOfProcess()
-    {
-        var host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Process };
-        var log = new EngineErrorLog();
-        OS.AddLogger(log);
-        try
-        {
-            var user = host.CreateUser(InputRoute.Manual());
-            var glove = Make.Action("known_defect_glove", ActionValueKind.Custom);
-            user.PushContext(Make.Context("C"));
-            var payload = new Flaky();
-            host.OnDebuggerMessage("profile_start", new Godot.Collections.Array { 60 });
-            const ActionValueFlags Held = ActionValueFlags.Present | ActionValueFlags.Valid | ActionValueFlags.Actuated;
-            user.Inject(glove, ActionValue.FromCustom(payload, Held));
-            host._Process(0.2);
-            payload.Fail = true;
-            for (int i = 0; i < 3; i++)
-            {
-                user.Inject(glove, ActionValue.FromCustom(payload, Held));
-                FluentActions.Invoking(() => host._Process(0.2)).Should().NotThrow("the stream's failure is the payload's, not the host's processing");
-            }
-            host.OnDebuggerMessage("profile_stop", new Godot.Collections.Array());
-        }
-        finally { OS.RemoveLogger(log); host.Free(); }
     }
 }

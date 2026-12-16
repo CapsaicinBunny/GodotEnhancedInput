@@ -36,6 +36,11 @@ public partial class EnhancedInput
     [IgnoreMember]
     private int _streamDropped;
 
+    // A streamed frame that could not be written (a custom payload's ToJson threw), logged once per run.
+    [IgnoreMember]
+    internal readonly FaultRuns StreamFaults = new();
+    private const string StreamFrameOperation = "writing a profiled frame for the debugger";
+
     /// <summary>Most ticks sent in one message; older queued ticks are dropped when the editor falls behind.</summary>
     internal const int MaxFramesPerMessage = 120;
 
@@ -145,7 +150,21 @@ public partial class EnhancedInput
         int start = System.Math.Max(0, _streamQueue.Count - MaxFramesPerMessage);
         _streamDropped += start;
         var frames = new JsonArray();
-        for (int i = start; i < _streamQueue.Count; i++) frames.Add(InputProfiler.FrameToJson(_streamQueue[i]));
+        for (int i = start; i < _streamQueue.Count; i++)
+        {
+            // A frame whose custom payload cannot write itself is refused, logged once per run of failures, and counted
+            // as dropped; the other frames are sent (#158, Step 7 decision 3).
+            try
+            {
+                frames.Add(InputProfiler.FrameToJson(_streamQueue[i]));
+                StreamFaults.Succeeded(this, StreamFrameOperation);
+            }
+            catch (System.Exception e) when (CustomPayloads.PayloadFailed(e, out _))
+            {
+                _streamDropped++;
+                StreamFaults.Failed(this, StreamFrameOperation, e);
+            }
+        }
         _streamQueue.Clear();
         var message = new JsonObject { ["frames"] = frames, ["dropped"] = _streamDropped };
         var arrivals = new JsonArray();
