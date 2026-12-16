@@ -3,10 +3,16 @@ uid: GodotEnhancedInput.EnhancedInput
 summary: The Godot autoload that routes input and advances the addon runtime.
 ---
 
-**EnhancedInput** is the project-level host. Enabling the addon registers the
-autoload. It receives Godot input, tracks devices and ticks the runtime. Keep
-actions and mappings in resources, and read input from the consumer that owns
-them.
+**EnhancedInput** is the project-level host. The editor plugin registers the
+`EnhancedInput` autoload. The host receives Godot input, tracks devices, routes
+events to users and publishes their frame views. Game code reads actions from an
+`InputUser` or its process and physics frames.
+
+An open user belongs to one host. It loads the configuration supplied in its
+options, or the host's current configuration. It activates startup contexts by
+default. Changing the host configuration later leaves existing users on their
+own configuration. A route conflict fails before the host creates a user, and
+only users on the main host can opt into mirroring actions to Godot's InputMap.
 
 ## Create a user
 
@@ -19,8 +25,9 @@ window route covers keyboard, mouse and touch. See
 
 ```csharp
 var user = EnhancedInput.Instance.CreateUser(InputRoute.ForWindow(GetWindow()));
-user.PushContext(gameplay);
-// At session teardown:
+var gameplayContext = user.PushContext(gameplay);
+// Keep both handles for the session. At teardown:
+gameplayContext.Release();
 user.Close();
 ```
 
@@ -28,9 +35,11 @@ user.Close();
 
 ```gdscript
 var user := EnhancedInput.create_user(EnhancedInput.window_route(get_window()), null)
-user.push_context(gameplay)
-# At session teardown:
-user.close()
+if user != null:
+    var gameplay_context := user.push_context(gameplay)
+    # Keep both handles for the session. At teardown:
+    gameplay_context.release()
+    user.close()
 ```
 
 ***
@@ -43,9 +52,10 @@ C# host ticks all its users together, and `PublishFrames` publishes the chosen
 loop view. A direct user read and a loop view can therefore observe different
 points in a manually driven test. See [headless input](users-routing.md#editor-and-headless-input).
 
-Handle device reassignment on the host and update the controls screen using the
-user's availability signals. When the user closes, release gameplay references
-to it and create a new user when the session resumes.
+The host emits `UserCreated` / `user_created` after the configuration is loaded
+and `UserClosed` / `user_closed` after the user's own closed signal. Use the
+user's availability signals to refresh controls during device reassignment.
+Create a fresh user when a closed session resumes.
 
 ## Where to put input code
 

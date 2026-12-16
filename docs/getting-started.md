@@ -10,7 +10,7 @@ Set up Move and Jump in the Godot editor, then read them from GDScript or C#.
    registers the `EnhancedInput` autoload.
 
 > [!NOTE]
-> Use the .NET edition of Godot and an SDK supported by your project. This applies to GDScript
+> Alpha 6 requires Godot 4.8 or later (.NET edition) and the .NET 10 SDK. This applies to GDScript
 > projects too, because the add-on is compiled from C#.
 
 ## 2. Create actions and bindings
@@ -93,6 +93,18 @@ func _physics_process(_delta: float) -> void:
 
 See [Getting started with InputUser](users-getting-started.md) for context priorities and menu input.
 
+## Run a sample
+
+Open one of these scenes from the repository and press **F6** in Godot.
+
+| Scene | What to try |
+|---|---|
+| `samples/platformer_cs/platformer.tscn` or `samples/platformer_gd/platformer.tscn` | Play the same platformer in C# or GDScript. Try a buffered jump, tap and hold actions, and the pause context. |
+| `samples/couch_coop/couch_coop.tscn` | Join on a gamepad, ready up in a per-player menu, and disconnect and reconnect a pad. |
+| `samples/controls_menu_gd/controls_demo.tscn` | Capture a binding, resolve a conflict, undo or apply the change, and load the profile again. |
+| `samples/touch_kart/touch_kart.tscn` | Steer with the virtual joystick, press the virtual button, and try rumble on supported hardware. |
+| `samples/brawler_replay/brawler.tscn` | Try a custom mash trigger, then record and replay the input session. |
+
 ## Next
 
 - [Concepts](concepts.md) — how contexts, the tick, phases and events fit together; ids,
@@ -101,4 +113,3 @@ See [Getting started with InputUser](users-getting-started.md) for context prior
 - [Rebinding](rebinding.md), [users and touch](players-and-touch.md),
   [prompts and debugging](prompts-and-debugging.md)
 - [Godot integration](godot-integration.md) — InputMap, `InputEventAction`, GUI focus, headless tests
-- The demo: `addons/godot_enhanced_input_demo/demo.tscn`

@@ -56,5 +56,5 @@ if (user.Physics.WasTriggered(input.Jump)) Jump();
 using var driving = input.PushVehicle();
 ```
 
-The demo's `addons/godot_enhanced_input_demo/DemoInput.cs` is generated from `demo_input.tres`; a test
-checks that it is up to date.
+To try the generator, select `samples/platformer_gd/input/config.tres` and generate its C# class.
+The GDScript platformer reads those resources directly through its input user.

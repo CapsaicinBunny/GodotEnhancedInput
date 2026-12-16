@@ -51,7 +51,7 @@ for example to publish a tag whose run was missed.
 
 The site publishes every stable release, and the newest prerelease while it is newer than the newest
 stable release. Older prereleases are not published. Each edition has a stable path, such as
-`versions/v0.2.0/` or `versions/v0.3.0-alpha.2/`. The site root serves the newest stable edition, or
+`versions/v1.0.0-alpha.6/`. The site root serves the newest stable edition, or
 the newest prerelease when no stable edition exists. The version menu opens the equivalent page in the
 chosen edition when available and that edition's home otherwise. Local and pull-request builds show a
 **Preview** label.
