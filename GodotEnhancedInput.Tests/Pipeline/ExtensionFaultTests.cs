@@ -649,7 +649,7 @@ public sealed class ExtensionFaultTests
         Assert.DoesNotContain(events, e => e != "Triggered");   // recovery starts nothing and ends nothing
         Assert.Same(right, s.Player.GetState(head).SourceBinding);   // it stays with the binding that has it
         Assert.False(s.Player.WasPressed(head));
-        Assert.Empty(jumps.Where(e => e != "Triggered"));   // the held key goes on, only its steady events
+        Assert.DoesNotContain(jumps, e => e != "Triggered");   // the held key goes on, only its steady events
         Assert.True(s.Player.IsTriggered(jump));
         s.Player.FeedEvent(Rig.KeyEvent(Key.Space, false));
         s.Tick();
