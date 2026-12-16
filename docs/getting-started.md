@@ -49,48 +49,14 @@ Add an [InputUserNode](xref:GodotEnhancedInput.InputUserNode) to the scene. Leav
 
 ## 4. Read input
 
-Attach a script to the character and assign the user node and the Move and Jump resources in the Inspector.
+Attach the script to a **Node2D** with a visible child, such as a Sprite2D with a texture.
+Save the C# script as `CharacterInput.cs`. In either language, assign the user
+node and the Move and Jump resources in the Inspector.
 
-# [C#](#tab/csharp)
+[!include[Read Move and Jump in C# and GDScript](includes/read-move-and-jump.md)]
 
-```csharp
-using Godot;
-using GodotEnhancedInput;
-
-public partial class CharacterInput : Node
-{
-    [Export] public InputUserNode Input { get; set; }
-    [Export] public EnhancedInputAction Move { get; set; }
-    [Export] public EnhancedInputAction Jump { get; set; }
-
-    public override void _PhysicsProcess(double delta)
-    {
-        var frame = Input.User.Physics;
-        Vector2 direction = frame.Read<Vector2>(Move);
-        bool jump = frame.WasTriggered(Jump);   // honours Jump's triggers (a Hold, a Tap…)
-        // Pass direction and jump to your character controller.
-    }
-}
-```
-
-# [GDScript](#tab/gdscript)
-
-```gdscript
-extends Node
-
-@export var input: InputUserNode
-@export var move: EnhancedInputAction
-@export var jump: EnhancedInputAction
-
-func _physics_process(_delta: float) -> void:
-    var user: InputUser = input.get_user()
-    var direction := user.physics.get_vector2(move)
-    var jump_triggered := user.physics.was_triggered(jump)  # honours Jump's triggers
-    # Pass direction and jump_triggered to your character controller.
-```
-
----
-
+Run the scene. WASD or the left stick moves the character. Space or the gamepad
+south button prints a message when Jump triggers.
 See [Getting started with InputUser](users-getting-started.md) for context priorities and menu input.
 
 ## Run a sample

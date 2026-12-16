@@ -32,10 +32,10 @@ Error saveResult = user.Profiles.Save();
 
 ```gdscript
 user.profiles.load("")
-var slots := user.rebinding.get_slots()
-var jump_prompt := user.prompts.text(jump)
+var slots: Array = user.rebinding.get_slots()
+var jump_prompt: String = user.prompts.text(jump)
 # After confirming a successful edit:
-var save_result := user.profiles.save("")
+var save_result: Error = user.profiles.save("")
 ```
 
 ---
@@ -59,5 +59,6 @@ several contexts. See [binding layouts](layouts.md) for the resource model.
 
 GDScript exposes the same feature objects as snake_case properties and methods.
 For example, `user.prompts.text(jump)` returns prompt text and
-`user.profiles.save("")` saves to the default path. The demo's F3 overlay is an
-`InputDebugOverlay` showing every user of its host ([overlay](prompts-and-debugging.md#overlay)).
+`user.profiles.save("")` saves to the default path. Add an
+`InputDebugOverlay` to show one user or every user of its host. See
+[Debug overlay](prompts-and-debugging.md#overlay) for how to select the target.

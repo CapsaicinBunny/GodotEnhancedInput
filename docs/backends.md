@@ -36,7 +36,9 @@ Posting is open only while the backend is attached: from `AddBackend` (`Attached
 Each attachment is an object of its own, `Attachment` (a `BackendAttachment`). When the backend is removed, that
 attachment ends before `Detached` is called: its `Token` is canceled, and every post through it is refused, even if
 the backend is added again at once. What is still waiting is dropped. A thread the backend starts takes the attachment
-along, posts through it and stops when its token is canceled, so it can never write into a later attachment:
+along, posts through it and stops when its token is canceled, so it can never write into a later attachment.
+The backend extension type is C#. In this example the driver's blocking read
+accepts the cancellation token and throws when that token cancels.
 
 ```csharp
 public override void Attached()
@@ -48,12 +50,17 @@ public override void Attached()
 
 private void ReadLoop(BackendAttachment attachment)
 {
-    while (!attachment.Token.IsCancellationRequested)
+    try
     {
-        var report = _driver.Read();
-        attachment.PostLatest("steering", () => SetControl("wheel", 0, "steering", report.Steering, report.TimestampUsec));
-        if (report.ButtonChanged) attachment.Post(() => SetControl("wheel", 0, "horn", report.Horn ? 1f : 0f, report.TimestampUsec));
+        while (!attachment.Token.IsCancellationRequested)
+        {
+            var report = _driver.Read(attachment.Token);
+            attachment.PostLatest("steering", () => SetControl("wheel", 0, "steering", report.Steering, report.TimestampUsec));
+            if (report.ButtonChanged)
+                attachment.Post(() => SetControl("wheel", 0, "horn", report.Horn ? 1f : 0f, report.TimestampUsec));
+        }
     }
+    catch (OperationCanceledException) when (attachment.Token.IsCancellationRequested) { }
 }
 
 public override void Detached() => _reader.Join();   // the token is already canceled

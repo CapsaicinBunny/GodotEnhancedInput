@@ -421,6 +421,8 @@
   items:
   - name: ContextHandle
     href: runtime/ContextHandle.md
+  - name: InjectionHandle
+    href: runtime/InjectionHandle.md
   - name: InputFrame
     href: runtime/InputFrame.md
   - name: InputFrameSnapshot
@@ -435,6 +437,8 @@
     href: runtime/InputUser.md
   - name: InputUserOptions
     href: runtime/InputUserOptions.md
+  - name: VirtualControlHandle
+    href: runtime/VirtualControlHandle.md
 - name: Devices and sources
   href: devices/index.md
   items:
@@ -506,6 +510,8 @@
     href: customization/InputUserSettings.md
   - name: PromptIconSet
     href: customization/PromptIconSet.md
+  - name: RebindCapture
+    href: customization/RebindCapture.md
 - name: Diagnostics and tools
   href: tools/index.md
   items:

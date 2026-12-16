@@ -47,7 +47,7 @@ double sensitivity = user.Settings.GetValue("mouse_sensitivity", 1.0);
 ```gdscript
 user.settings.set_value("mouse_sensitivity", 1.4)
 user.settings.set_flag("invert_look_y", true)
-var sensitivity := user.settings.get_value("mouse_sensitivity", 1.0)
+var sensitivity: float = user.settings.get_value("mouse_sensitivity", 1.0)
 ```
 
 ---

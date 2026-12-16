@@ -17,7 +17,7 @@ bool triggered = user.Physics.IsTriggered(jump);
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-var triggered := user.physics.is_triggered(jump)
+var triggered: bool = user.physics.is_triggered(jump)
 ```
 
 ---

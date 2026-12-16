@@ -1,8 +1,19 @@
 # Recordings
 
-Use Recordings to inspect and replay accepted runtime input. Load a capture, check its timing and device events, select a portion, or replay it through the configured consumer. Use a text view or export to identify the exact press, release or injection near a problem.
+Use **Open recording…** to load a JSON file saved by `InputRecording`.
+In **Mapping contexts**, select the contexts used for the recording. The dock
+replays them at their default priorities.
 
-Trim idle leading and trailing time when sharing a reproduction. Start a slice before any input that needs to be held for the reproduction, because a press before the slice is absent when you replay it. A live hardware capture is different from a runtime recording; it does not include an action's configured evaluation state.
+1. Use **Step** for one tick, **Play** for continuous playback, or **Restart**
+   to start again. The speed picker ranges from 0.25× to 4×.
+2. Seek with the slider, or double-click a row in **Ticks with input** to replay
+   up to that tick. Seeking backwards replays from the start.
+3. Select an action and inspect its evaluation. **Copy trace** copies the
+   replayed ticks of the selected action as text.
+
+Use the C# `RecordingInspector.Slice` or `Trim` API to make a shorter recording.
+Start the slice before the press for any control that needs to be held. The
+hardware logs from Live Input contain raw samples and use a different format.
 
 See [recording and replay](../../recording-and-tools.md#recording-and-replay) and [inspecting captured sessions](../../recording-and-tools.md#inspecting-and-replaying-captured-sessions).
 

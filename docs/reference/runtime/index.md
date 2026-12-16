@@ -3,6 +3,7 @@
 Choose the host and input consumer, then read the frame or capture the state your game needs.
 
 - [ContextHandle](ContextHandle.md)
+- [InjectionHandle](InjectionHandle.md)
 - [InputFrame](InputFrame.md)
 - [InputFrameSnapshot](InputFrameSnapshot.md)
 - [InputRoute](InputRoute.md)
@@ -10,3 +11,4 @@ Choose the host and input consumer, then read the frame or capture the state you
 - [InputTester](InputTester.md)
 - [InputUser](InputUser.md)
 - [InputUserOptions](InputUserOptions.md)
+- [VirtualControlHandle](VirtualControlHandle.md)

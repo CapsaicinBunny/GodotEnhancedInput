@@ -34,9 +34,9 @@ user.Close();
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-var user := EnhancedInput.create_user(EnhancedInput.window_route(get_window()), null)
+var user: InputUser = EnhancedInput.create_user(EnhancedInput.window_route(get_window()), null)
 if user != null:
-    var gameplay_context := user.push_context(gameplay)
+    var gameplay_context: ContextHandle = user.push_context(gameplay)
     # Keep both handles for the session. At teardown:
     gameplay_context.release()
     user.close()
@@ -52,8 +52,8 @@ C# host ticks all its users together, and `PublishFrames` publishes the chosen
 loop view. A direct user read and a loop view can therefore observe different
 points in a manually driven test. See [headless input](users-routing.md#editor-and-headless-input).
 
-The host emits `UserCreated` / `user_created` after the configuration is loaded
-and `UserClosed` / `user_closed` after the user's own closed signal. Use the
+The host emits `UserCreated` after the configuration is loaded and `UserClosed`
+after the user's own `Closed` signal. These signal names are the same in C# and GDScript. Use the
 user's availability signals to refresh controls during device reassignment.
 Create a fresh user when a closed session resumes.
 

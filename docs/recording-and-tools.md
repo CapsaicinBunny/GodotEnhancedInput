@@ -154,9 +154,12 @@ state, and replays input (a recording) to reach the same actions again.
 
 ## Inspecting and replaying captured sessions
 
-`RecordingInspector` reads a recording without playing it:
-
-Use the **Recordings** tab to inspect, slice or trim a captured session. In C#, `RecordingInspector.Summarize` reports duration, event counts, devices and delta range, `ToText` prints the ordered input, `Slice` keeps an interval such as ticks 120–240, and `Trim` removes leading and trailing idle ticks with an optional margin.
+`RecordingInspector` reads a recording without playing it. In C#,
+`Summarize` reports duration, event counts, devices and delta range. `ToText`
+prints the ordered input, `Slice` keeps an interval such as ticks 120–240, and
+`Trim` removes leading and trailing idle ticks with an optional margin.
+The [Recordings workspace](reference/editor/recordings.md) shows a summary
+and lets you replay the file through selected contexts.
 
 Cut where nothing is held: input held before the first kept tick is not in a slice.
 
@@ -183,19 +186,33 @@ The profiler records a user's **whole pipeline**, tick by tick, not just the raw
 - the action's own modifiers and triggers, whether it consumes its input, injected input, the final value,
   phase, the events raised, and the end reason of input that was cut off.
 
+Start the profiler before reproducing the issue and stop it afterward. Both examples
+retain up to 600 ticks and print whether profiling is active after it stops.
+
+# [C#](#tab/csharp)
+
 ```csharp
-InputProfiler profiler = user.Diagnostics.StartProfiling(600);   // keeps the last 600 ticks
-profiler.Actions = new HashSet<string> { "move", "jump" };        // optional: only these
-// … play …
-ProfiledFrame tick = profiler.Latest;
-ProfiledAction move = tick.Final("move");
-foreach (var binding in move.Bindings)
-    GD.Print(binding.Source, " raw ", binding.RawValue, " → ", string.Join(" → ", binding.Modifiers.Select(m => m.Output)));
-List<ProfilerSample> timeline = profiler.GetTimeline("jump");     // input, value and phase over input time
-GD.Print(profiler.ToText("jump"));                                // readable, one tick after another
-string trace = profiler.ToJson();                                 // a shareable trace (InputProfiler.FromJson reads it; a trace of another format is null)
-user.Diagnostics.StopProfiling();
+user.Diagnostics.StartProfiling(600);
+// Reproduce the issue before stopping.
+var trace = user.Diagnostics.StopProfiling();
+GD.Print(user.Diagnostics.IsProfiling);
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+user.diagnostics.start_profiling(600)
+# Reproduce the issue before stopping.
+user.diagnostics.stop_profiling("")
+print(user.diagnostics.is_profiling())
+```
+
+---
+
+C# gets the profiler object back. Use `Latest.Final("move")` to inspect the
+final step for Move, `GetTimeline("jump")` for Jump over time, or `ToJson()`
+to serialize the trace. Pass a file path to GDScript's `stop_profiling(path)`
+to save the trace and receive a Godot error code. An empty path discards it.
 
 Each profiled tick names its user (`ProfiledFrame.User`, the id, and `UserName`). An `InputProfilerView` shows a
 profiler; set its `User` to profile a user and show it.
@@ -341,6 +358,9 @@ accelerometer or magnetometer gets a `RemapModifier` applying the offset and sca
 the sensor's unit (m/s² stays m/s²) and not limiting readings beyond the range turned through
 (`SensorCorrection()`); a pen a `CalibrationModifier` plus a `DeadzoneModifier` at its activation point.
 
+C# tools can drive the session directly. To calibrate without code, open
+[Calibration](reference/editor/calibration.md) in the Enhanced Input dock.
+
 ```csharp
 var session = new CalibrationSession(CalibrationTarget.Pedal, device: 0, axes: 2);
 session.Start();
@@ -408,7 +428,9 @@ correcting twice — else Godot's `Input`).
 
 ## Output testing
 
-`OutputTester` exercises a device's outputs and logs every command it sends:
+`OutputTester` exercises a device's outputs and logs every command it sends.
+The [Devices workspace](reference/editor/devices.md) provides output testing
+in the editor. C# tools can also call the tester directly.
 
 ```csharp
 var tester = new OutputTester();                         // to Godot's Input (or any IHapticsOutput)

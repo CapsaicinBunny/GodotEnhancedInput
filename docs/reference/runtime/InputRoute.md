@@ -20,8 +20,8 @@ var user = host.CreateUser(route);
 
 ```gdscript
 var host = EnhancedInput
-var route := host.window_route(get_window()).with_devices([pad])
-var user := host.create_user(route, null)
+var route: InputRoute = host.window_route(get_window()).with_devices([pad])
+var user: InputUser = host.create_user(route, null)
 ```
 
 ---

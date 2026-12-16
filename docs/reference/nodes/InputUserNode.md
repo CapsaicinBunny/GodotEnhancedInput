@@ -62,7 +62,7 @@ extends Node
 @export var jump: EnhancedInputAction
 
 func _physics_process(_delta: float) -> void:
-    var user := local_input.get_user()
+    var user: InputUser = local_input.get_user()
     if user != null and user.physics.was_triggered(jump):
         print("Jump triggered")
 ```

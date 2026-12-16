@@ -110,7 +110,7 @@ requirement IDs link the [design](design.md) to those tests).
 | Split-screen pointer routing and window routing | ✅ / 🔌 | Tests with controls and a window; real split-screen and native windows not yet tried |
 | `InputUserNode` with its own host for editor plugins and tool scripts | ✅ / 🔌 | Runs on its own in tests; not yet tried inside an editor plugin |
 | GDScript API | ✅ | Called through Godot in tests |
-| Typed C# generated from a config | ✅ / 🔌 | Generator tested; the demo's class compiles and resolves; the editor buttons not yet tried by hand |
+| Typed C# generated from a config | ✅ | [Generate and use a config class](code-generation.md) |
 | Input profiler: the whole pipeline per tick (raw values, every modifier stage, each trigger's phase, consumed and blocked bindings, context priorities, arrival times, final values, events), opt-in and allocation-free when off; JSON traces | ✅ | TOOL-1…6 |
 | Profiler view with an interactive timeline (raw, modified, triggered), in games and in the editor | ✅ / 🔌 | Built and read in tests; drawing and scrubbing not yet checked by hand |
 | Live profiling of the running game from the editor's Debugger panel; device report on request | 🔌 | Editor and debugger session only; not yet checked by hand |

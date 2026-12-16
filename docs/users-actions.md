@@ -74,7 +74,7 @@ scope.OnTriggered(jump, OnJump);
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-var scope := user.create_scope(self)
+var scope: InputScope = user.create_scope(self)
 scope.on_triggered(jump, _on_jump)
 ```
 
@@ -132,14 +132,30 @@ before.
 
 ### Continuous injection
 
-Continuous injection is owned: each caller holds the handle it began, so when more than one system feeds an action (an
-assist and a cutscene, say), one finishing never ends the other's input:
+Each system that feeds an action holds its own handle. Here, `throttle` is an Axis1D action.
+Both examples start at full throttle, reduce it, then release it.
+
+# [C#](#tab/csharp)
 
 ```csharp
-using var boost = user.BeginInjection(throttle, 1f);   // held until released or disposed
-boost.Update(0.6f);                                     // false once the handle has ended
-boost.Release();                                        // let go; Cancel(reason) cuts it off instead
+using var boost = user.BeginInjection(throttle, 1f);
+// On a later tick:
+boost.Update(0.6f);
+// When the boost ends:
+boost.Release();
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+var boost: InjectionHandle = user.begin_injection(throttle, 1.0)
+# On a later tick:
+boost.update(0.6)
+# When the boost ends:
+boost.release()
+```
+
+---
 
 Each handle is a contributor of its own: the action gets the strongest numeric value (for a structured kind, the actuated
 sample updated most recently, whichever contributor began first), and one handle ending leaves the others' input alone.

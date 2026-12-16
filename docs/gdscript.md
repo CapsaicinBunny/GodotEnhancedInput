@@ -13,60 +13,33 @@ The generated methods are checked against the supported scripting surface, membe
 cover everything C# can do: `TouchLayoutRoot` cannot apply or capture a touch layout from GDScript (#163), and a value
 of the wrong type passed to a typed method is converted by Godot rather than refused (#105).
 
+[!include[Read Move and Jump in C# and GDScript](includes/read-move-and-jump.md)]
+Create a user for the current window and include all joypads through a device filter.
+Keep the user for the session and close it at teardown. See [device routing](users-routing.md)
+for conflicts and explicit assignments.
+
 # [C#](#tab/csharp)
 
 ```csharp
-using Godot;
-using GodotEnhancedInput;
-
-public partial class CharacterInput : Node
-{
-    [Export] public InputUserNode Input { get; set; }
-    [Export] public EnhancedInputAction Move { get; set; }
-    [Export] public EnhancedInputAction Jump { get; set; }
-
-    public override void _PhysicsProcess(double delta)
-    {
-        var frame = Input.User.Physics;
-        Vector2 direction = frame.Read<Vector2>(Move);
-        bool jump = frame.WasTriggered(Jump);   // honours Jump's triggers (a Hold, a Tap…)
-        // Pass direction and jump to your character controller.
-    }
-}
+var host = EnhancedInput.Instance;
+var route = InputRoute.ForWindow(GetWindow()).WithDevices(DeviceFilter.AnyJoypad);
+var user = host.CreateUser(route);
+// At teardown:
+user.Close();
 ```
 
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-extends Node
-
-@export var input: InputUserNode
-@export var move: EnhancedInputAction
-@export var jump: EnhancedInputAction
-
-func _physics_process(_delta: float) -> void:
-    var user: InputUser = input.get_user()
-    var direction := user.physics.get_vector2(move)
-    var jump_triggered := user.physics.was_triggered(jump)  # honours Jump's triggers
-    # Pass direction and jump_triggered to your character controller.
+var host = EnhancedInput
+var route: InputRoute = host.window_route(get_window()).with_filter("any_joypad")
+var user: InputUser = host.create_user(route, null)
+# At teardown:
+if user != null:
+    user.close()
 ```
 
 ---
-
-Routes take a window's keyboard, mouse, touch, pen and action events, joypads and backend devices named explicitly,
-or the devices a filter selects:
-
-```gdscript
-var pad: InputDeviceInfo = EnhancedInput.get_devices().filter(func(d): return d.is_joypad())[0]
-var user: InputUser = EnhancedInput.create_user(EnhancedInput.device_route([pad]), null)   # null when the route conflicts
-var bot: InputUser = EnhancedInput.create_user(EnhancedInput.manual_route(), null)      # receives only what it is fed
-user.Closed.connect(_on_user_closed)
-if not user.set_route(user.get_route().with_devices([other_pad])):   # false, with an error, on a conflict
-    pass
-EnhancedInput.transfer_device(other_pad, bot)   # false: a manual route takes no devices
-bot.inject("jump", true)                         # one tick of input from code
-user.close()                # idempotent; the handle stays readable: is_open() is false, get_id() is kept
-```
 
 Read and change these objects through the methods below. Godot also lets a script write a C# property or field
 by name (`device.Index = 7`); that is not supported and can break the host's bookkeeping.
@@ -111,11 +84,25 @@ drift: pass `GEI.ConflictPolicy.SWAP` to `rebind`, compare `get_phase(action)` w
 `GEI.ActionValueKind.AXIS_2D`, test a pose's `"tracking"` with `GEI.TrackingFlags.POSITION`. Flags enums (`GEI.ActionEvents`)
 combine with `|`. That covers the numbers in dictionaries too (`flags`, `input_edges`, `controllers`, `overridden`).
 
-```gdscript
-user.rebinding.rebind("jump_key", "key:j", GEI.ConflictPolicy.SWAP, GEI.ConflictScope.SAME_CONTEXT)
-if user.get_phase(jump) == GEI.TriggerPhase.TRIGGERED:
-    pass
+Rebind the Jump keyboard slot to J. Use the swap policy within the same context.
+
+# [C#](#tab/csharp)
+
+```csharp
+var result = user.Rebinding.Rebind("jump_key", InputSource.ForKey(Key.J),
+    RebindConflictPolicy.Swap, ConflictScope.SameContext);
+GD.Print(result.Applied);
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+var result: Dictionary = user.rebinding.rebind("jump_key", "key:j",
+    GEI.ConflictPolicy.SWAP, GEI.ConflictScope.SAME_CONTEXT)
+print(result["applied"])
+```
+
+---
 
 | Method | Returns |
 |---|---|

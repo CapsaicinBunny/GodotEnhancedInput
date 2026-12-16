@@ -8,6 +8,8 @@ Expand **C# declaration** for the generated type or member signature. Example
 tabs show how to call the documented feature in C# and GDScript. Use the
 GDScript spelling shown in the example, such as
 [`ContextCondition.Describe()`](xref:GodotEnhancedInput.ContextCondition.Describe).
+The [GDScript API guide](gdscript.md) lists the generated methods, signals and
+dictionary fields.
 
 | API section | Entry point | Manual |
 |---|---|---|

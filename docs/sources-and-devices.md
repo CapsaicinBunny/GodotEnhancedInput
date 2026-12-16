@@ -342,7 +342,7 @@ Quaternion rotation = user.Read<Quaternion>(aim);
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-var rotation := user.get_rotation(aim)
+var rotation: Quaternion = user.get_rotation(aim)
 ```
 
 ---
@@ -431,7 +431,7 @@ user.Haptics.VibrateHandheld(200, -1f);
 ```gdscript
 user.haptics.rumble(0.3, 0.8, 0.25)             # every device of the user's
 user.haptics.rumble_on(device, 0.3, 0.8, 0.25)   # one InputDeviceInfo of the user's
-var engine := user.haptics.play(engine_effect, 1.0, true)
+var engine: HapticHandle = user.haptics.play(engine_effect, 1.0, true)
 engine.set_strength(revs)                         # adjust or stop this instance alone
 engine.stop()
 user.haptics.vibrate_handheld(200, -1.0)

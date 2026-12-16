@@ -68,11 +68,11 @@ driving.Release();
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-var frame := user.physics
+var frame: InputFrame = user.physics
 print(frame.get_vector2("move"))
 if frame.was_triggered("jump"):
     print("Jump triggered")
-var driving := user.push_context("vehicle")
+var driving: ContextHandle = user.push_context("vehicle")
 # At the end of the driving state:
 driving.release()
 ```

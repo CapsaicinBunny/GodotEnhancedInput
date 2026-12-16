@@ -27,8 +27,10 @@ what needs a person and the hardware.
 
 ## Hardware checklist
 
-Run through the parts that matter for your game before a release, ideally with the demo scene and the
-debug overlay (`InputDebugOverlay`) open. Tick a box only after seeing the behaviour on the device.
+Run the checks relevant to your game with the target device connected. The
+[sample scenes](getting-started.md#run-a-sample) give you a starting point for
+controller, multiplayer, touch and replay checks. Add an `InputDebugOverlay`
+to see what the user receives.
 
 ### Joypads
 

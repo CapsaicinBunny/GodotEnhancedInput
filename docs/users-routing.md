@@ -21,7 +21,7 @@ user.Close();
 
 ```gdscript
 var host = EnhancedInput
-var user := host.create_user(host.window_route(get_window()), null)
+var user: InputUser = host.create_user(host.window_route(get_window()), null)
 
 # When the session ends:
 user.close()

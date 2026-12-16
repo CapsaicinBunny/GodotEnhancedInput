@@ -18,6 +18,8 @@
           href: users-routing.md
         - name: Reading actions in C# and GDScript
           href: users-actions.md
+        - name: GDScript API
+          href: gdscript.md
         - name: Rebinding, profiles and diagnostics
           href: users-features.md
         - name: Migrating from the player API
