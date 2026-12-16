@@ -90,7 +90,7 @@ requirement IDs link the [design](design.md) to those tests).
 | One signal to refresh prompts from (`InputUserPrompts.Changed`), with a version for polling | ✅ | Tests |
 | Menus driven by one user's actions (`InputUIAdapter`): navigate, submit, cancel, scroll; focus per user for split screen; a context that keeps gameplay quiet | ✅ / 🔌 | Tests, with Godot's GUI dispatch; a real split-screen menu not yet tried by hand |
 | Text dump and F3 debug overlay | ✅ | DBG-* |
-| Recording and deterministic replay (events, controls, sensors, cut-offs, arrival moments) | ✅ | REC-1…2 |
+| Recording and replay of input (events, controls, sensors, cut-offs, arrival moments), repeatable under the [stated conditions](recording-and-tools.md#recording-and-replay); not a restore of runtime state | ✅ | REC-1…2 |
 | Testing gameplay input: `InputTester` (a host ticked by hand on its own clock, keys, pads, mouse, virtual devices) and immutable frame captures | ✅ | Tests; [testing gameplay input](recording-and-tools.md#testing-gameplay-input) |
 | Binding validator | ✅ | EDT-1 |
 | Editor dock: edit mappings, drag to reorder or move them between mapping contexts, every action file, config filter, double-click to reveal, problems, live device inspector | ✅ | Checked by hand in the Godot 4.8 editor (grouped mappings, dragging, creating actions, a DualShock 4 in the device inspector) and headless (reveal, moves, undo, file drops) |

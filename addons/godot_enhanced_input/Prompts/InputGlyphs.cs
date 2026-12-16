@@ -21,7 +21,7 @@ public enum GlyphTone
 /// south face button as an Xbox, PlayStation, Nintendo or Steam Deck pad prints it, <c>wasd</c> → four key caps.
 /// Joypad glyphs follow a <see cref="JoypadStyle"/>; <see cref="JoypadStyle.Generic"/> uses the Xbox set, since the
 /// generic set has no labelled face buttons. XR hand tracking and controller controls have glyphs
-/// (<see cref="DeviceControlGlyph"/>). Sources without artwork (InputMap actions, virtual controls, pens, motion sensors,
+/// (<see cref="DeviceControlGlyph(string, string, ControllerFamilies)"/>). Sources without artwork (InputMap actions, virtual controls, pens, motion sensors,
 /// other backend devices such as eye trackers and wheels, hand joints, raw indices past the standard layout) have none.
 /// Drawing works in the editor and in exported games: an SVG is drawn straight from its file where the file is there
 /// (the editor), else from its imported texture (exports leave the source files out).

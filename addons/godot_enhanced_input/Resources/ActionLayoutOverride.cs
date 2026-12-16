@@ -63,7 +63,7 @@ public partial class ActionLayoutOverride : Resource
     public override string ToString() => $"{ActionId}: {Fields}";
 }
 
-/// <summary>An action's settings as a layout resolves them (see <see cref="InputBindingLayout.ResolveAction"/>).</summary>
+/// <summary>An action's settings as a layout resolves them (see <see cref="InputBindingLayout.ResolveAction(EnhancedInputAction)"/>).</summary>
 public readonly struct ResolvedAction
 {
     /// <summary>The action.</summary>

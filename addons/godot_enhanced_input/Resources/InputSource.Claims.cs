@@ -193,12 +193,12 @@ public partial class InputSource
     }
 }
 
-/// <summary>What a node of a claim program (<see cref="InputSource.CompileClaim"/>) is.</summary>
+/// <summary>What a node of a claim program (<see cref="InputSource.CompileClaim(List{ClaimNode}, List{SourceKey}, ActionValueKind)"/>) is.</summary>
 internal enum ClaimOp : byte
 {
     /// <summary>Claims nothing.</summary>
     Nothing,
-    /// <summary>One channel (<see cref="ClaimNode.Key"/>), while <see cref="ClaimNode.Test"/> holds; on any device, the device <see cref="ClaimNode.Select"/> takes.</summary>
+    /// <summary>One channel (<see cref="ClaimNode.Key"/>), while <see cref="ClaimNode.Test"/> holds; on any device (<see cref="ClaimNode.SelectsDevice"/>), the device its <see cref="ClaimNode.Source"/> reads.</summary>
     Leaf,
     /// <summary>The leaves that follow, read as one sample from one device: all of them while any is in use.</summary>
     Unit,

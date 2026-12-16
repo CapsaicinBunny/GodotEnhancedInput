@@ -269,16 +269,16 @@ public partial class EnhancedInput : Node
     [ScriptBind("feed_event", Via = nameof(ScriptFeedEvent))]
     public bool FeedEvent(InputEvent @event, IntakeStage stage = IntakeStage.Direct) => FeedEvent(@event, stage, MainWindow, viaRelay: false);
 
+    // The event a backend took at the Early stage, so the Unhandled offer of the same event skips the users.
+    [IgnoreMember]
+    private InputEvent _backendTakenEvent;
+
     /// <summary>
     /// Offers an event that came from <paramref name="window"/>. <paramref name="viaRelay"/>: it came through the
     /// relay of another window. Godot hands events that belong to no window (joypads, MIDI) to every window, so
     /// through a relay only the window's own events (and its game action events) reach users: the rest already came
     /// through the host.
     /// </summary>
-    // The event a backend took at the Early stage, so the Unhandled offer of the same event skips the users.
-    [IgnoreMember]
-    private InputEvent _backendTakenEvent;
-
     [IgnoreMember]
     internal bool FeedEvent(InputEvent @event, IntakeStage stage, Window window, bool viaRelay)
     {

@@ -8,7 +8,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// A binding as a layout resolves it: what it reads, its modifiers and triggers, whether it is used and its
-/// glyph, and where each came from (see <see cref="InputBindingLayout.Resolve"/>).
+/// glyph, and where each came from (see <see cref="InputBindingLayout.Resolve(EnhancedInputMappingContext, ActionBinding)"/>).
 /// </summary>
 public readonly struct ResolvedBinding
 {
@@ -468,7 +468,7 @@ public partial class InputBindingLayout : Resource
 
     /// <summary>
     /// This layout's override of a binding, made when <paramref name="create"/> and missing. Creating an override
-    /// may pin the binding's id. If that would change a shared id, call <see cref="PinId"/> with the full layout scope first.
+    /// may pin the binding's id. If that would change a shared id, call <see cref="PinId(EnhancedInputMappingContext, ActionBinding, IEnumerable{InputBindingLayout})"/> with the full layout scope first.
     /// </summary>
     /// <exception cref="InvalidOperationException">Creating the override would change a shared binding id.</exception>
     [IgnoreMember]

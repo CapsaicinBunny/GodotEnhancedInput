@@ -829,7 +829,7 @@ public partial class EnhancedInputDock
     /// Gives a binding an id of its own before a layout overrides it, and saves its context so the id is in the file
     /// (an override saved without it would point at nothing after a reload). Never an id another binding of its context
     /// goes by (two actions on one rebind slot stay apart); when that means a new id, every layout of every config keeps
-    /// doing to it what it did by the id it shared (<see cref="InputBindingLayout.PinId"/>), and those configs are saved.
+    /// doing to it what it did by the id it shared (<see cref="InputBindingLayout.PinId(EnhancedInputMappingContext, ActionBinding, System.Collections.Generic.IEnumerable{InputBindingLayout})"/>), and those configs are saved.
     /// </summary>
     private void PinBindingId(ActionBinding binding)
     {

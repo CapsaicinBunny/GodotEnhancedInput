@@ -283,7 +283,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>
-    /// Makes the injected input (<see cref="InjectInput(EnhancedInputAction, ActionValue)"/>, <see cref="StartInjecting"/>)
+    /// Makes the injected input (<see cref="InjectInput(EnhancedInputAction, ActionValue)"/>, <see cref="StartInjecting(EnhancedInputAction, ActionValue)"/>)
     /// the owner of a structured action whose ownership is <see cref="BindingOwnership.Explicit"/>: only injected values
     /// reach it, until <see cref="SetBindingOwner"/> sets a binding (or none). Like that, not recorded.
     /// </summary>

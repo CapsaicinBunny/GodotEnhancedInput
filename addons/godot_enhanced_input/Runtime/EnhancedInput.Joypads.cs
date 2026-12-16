@@ -175,7 +175,7 @@ public partial class EnhancedInput
 
     /// <summary>
     /// Answers the question about a doubtful reconnection (see <see cref="JoypadReconnectAmbiguous"/>), in either of its
-    /// two cases: it resolves a pad that waits (<see cref="IsJoypadReconnectPending"/>), or corrects where a pad went on
+    /// two cases: it resolves a pad that waits (<see cref="IsJoypadReconnectPending(InputDeviceInfo)"/>), or corrects where a pad went on
     /// its own (<see cref="IsJoypadReconnectCorrectable"/>). The pad becomes the missing pad the user's route claims now,
     /// and goes back to it; a user it had gone to has it missing again (a physical loss for that user). The question is
     /// then closed. False when the user is not a candidate now (closed, or its route no longer claims such a pad).

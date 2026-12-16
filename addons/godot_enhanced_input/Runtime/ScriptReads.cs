@@ -29,7 +29,7 @@ internal static class ScriptReads
         return null;
     }
 
-    /// <summary>A typed read (see <see cref="ValueReads.TryConvert{T}"/>): the neutral value, with an error, when it makes no sense.</summary>
+    /// <summary>A typed read (see <see cref="ValueReads.TryConvert{T}(EnhancedInputAction, in ActionFacts, out T, out Exception)"/>): the neutral value, with an error, when it makes no sense.</summary>
     public static T Get<T>(EnhancedInputAction action, in ActionFacts facts, string method, T neutral = default)
     {
         if (action == null) return neutral;

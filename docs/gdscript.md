@@ -9,6 +9,10 @@ per loop. The host reads no actions and takes no player index. An action or a co
 id or its name (an id first, then a name; a name two of them share is an error). Every method takes all its
 arguments, `null` for "none": GDScript gets no default arguments from C#.
 
+The generated methods are checked against the supported scripting surface, member by member. That surface does not yet
+cover everything C# can do: `TouchLayoutRoot` cannot apply or capture a touch layout from GDScript (#163), and a value
+of the wrong type passed to a typed method is converted by Godot rather than refused (#105).
+
 # [C#](#tab/csharp)
 
 ```csharp

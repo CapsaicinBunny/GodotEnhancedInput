@@ -153,9 +153,9 @@ public sealed class ControlStatistics
 
 /// <summary>
 /// Hardware diagnostics: watches every value a user's devices write (attach with
-/// <see cref="InputUserDiagnostics.StartHardwareMonitor"/>, or feed it yourself with <see cref="Observe"/>) and keeps
+/// <see cref="InputUserDiagnostics.StartHardwareMonitor"/>, or feed it yourself with <see cref="Observe(InputEvent, ulong)"/>) and keeps
 /// per-control statistics — range reached, resting offset (drift), noise and jitter at rest, and the
-/// measured rate new values arrived at — plus a list of <see cref="Findings"/> (a drifting stick, a noisy
+/// measured rate new values arrived at — plus a list of <see cref="Findings()"/> (a drifting stick, a noisy
 /// axis, a pedal that never reached its end).
 /// </summary>
 public sealed class InputChannelMonitor : IRawInputObserver

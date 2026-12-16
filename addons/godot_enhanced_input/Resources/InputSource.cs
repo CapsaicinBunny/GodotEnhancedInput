@@ -916,7 +916,7 @@ public partial class InputSource : Resource
     }
 
     /// <summary>
-    /// <see cref="Overlaps(InputSource)"/> for two sources whose channels were collected already (<see cref="CollectKeys"/>),
+    /// <see cref="Overlaps(InputSource)"/> for two sources whose channels were collected already (<see cref="CollectKeys(List{SourceKey})"/>),
     /// so checking many pairs reads each source once.
     /// </summary>
     [IgnoreMember]

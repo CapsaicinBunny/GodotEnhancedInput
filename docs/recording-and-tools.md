@@ -12,6 +12,19 @@ A player can record everything it receives — events, virtual controls, injecti
 each tick's time step, and play it back so the same action values, phases and events happen on the
 same ticks. Use it for bug reports, automated tests of gameplay code, demos and attract modes.
 
+A replay repeats the recorded **input**; it does not restore the runtime's state. It reproduces the recorded action
+values, phases and events only when the replaying user starts from the same conditions:
+
+- the same configuration, mapping contexts and priorities, control scheme, profile and user settings;
+- the same device availability and routing: a recorded pad's input goes nowhere, and an automatic control scheme switch
+  does not happen, on a host where that pad is not connected or not routed to the user;
+- the same effective input operations: context and control scheme changes made by game code are not recorded, and
+  Godot's InputMap state is neither recorded nor polled during a replay;
+- the same external conditions the game's own code depends on (its callbacks run again, with whatever they read).
+
+Known limit: an injection into an action that is in no active context is not replayed (#156). Restoring the input
+evaluator itself to an earlier tick (rollback) is not part of 1.0 ([rollback note](rollback-integration.md)).
+
 Both versions record the same scenario, save it to the same path, and replay that file. C# exposes the recording object. GDScript's recording facade saves and loads the file directly.
 
 # [C#](#tab/csharp)
@@ -150,7 +163,8 @@ Cut where nothing is held: input held before the first kept tick is not in a sli
 `RecordingPlayback` replays a recording into a user under control (`new RecordingPlayback(user, recording)`;
 give it a user with a manual route and the recording's contexts): `Restart`, `Step` (one tick),
 `Play` / `Pause` with `Update(delta)` and a `Speed`, and `Seek(tick)`. Seeking back replays from the start;
-replays are deterministic, so a tick always ends in the same state. Profile the user (below) to see the
+under the conditions [above](#recording-and-replay) a replay gives the same input each time, so a tick ends in the
+same state. Profile the user (below) to see the
 pipeline of every replayed tick. The dock's **Recordings** tab does all of this in the
 editor: open a recording, pick the mapping contexts it was recorded with, step, play or seek, and inspect
 each tick in the profiler view.
