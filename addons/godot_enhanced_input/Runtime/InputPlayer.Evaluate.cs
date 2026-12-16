@@ -174,6 +174,7 @@ internal partial class InputPlayer : IChannelMask
                         memory.Held = false;
                         memory.Reset();
                         memory.Suppressed = true;
+                        memory.HeldClaims?.Clear();   // hidden: a failing binding keeps no claim (KeepOnlyHeldClaims)
                         if (trace != null && _profiler.IncludeSuppressedBindings) trace.Bindings.Add(SuppressedTrace(compiled, disabled, silenced));
                         continue;
                     }

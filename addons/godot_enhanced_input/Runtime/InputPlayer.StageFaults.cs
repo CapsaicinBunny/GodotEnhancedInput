@@ -38,6 +38,7 @@ internal partial class InputPlayer
     {
         var fault = StageGuard.TakeFault();
         if (fault == null) return CutTooDeep(action);
+        if (compiled != null) KeepOnlyHeldClaims(compiled);
         var key = (action, compiled?.Binding);
         string again = null;
         if (_stageFaults.TryGetValue(key, out var run))
@@ -180,6 +181,7 @@ internal partial class InputPlayer
     [IgnoreMember]
     private void StageEvaluated(EnhancedInputAction action, CompiledBinding compiled)
     {
+        if (compiled != null && MemoryOf(compiled) is { ClaimsOnlyHeld: true } memory) memory.ClaimsOnlyHeld = false;   // claims as before
         if (!_stageFaults.TryGetValue((action, compiled?.Binding), out var run) || !run.Failing) return;
         run.Failing = false;
         _failingStages--;

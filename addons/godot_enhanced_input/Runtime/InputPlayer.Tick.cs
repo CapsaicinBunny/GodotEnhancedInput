@@ -902,7 +902,10 @@ internal partial class InputPlayer
     private void LeavePlan(ContextEntry entry, ActionBinding binding, int index, EnhancedInputAction action, InputEndReason reason)
     {
         var memory = entry.Memories[index];
-        if (memory == null || memory.Suppressed || !ReferenceEquals(memory.Binding, binding)) return;
+        if (memory == null || !ReferenceEquals(memory.Binding, binding)) return;
+        memory.ClaimsOnlyHeld = false;   // what it claimed ends here; failing again later, it keeps nothing it took meanwhile
+        memory.HeldClaims?.Clear();
+        if (memory.Suppressed) return;
         if (GivesInput(memory, action)) _planCuts.TryAdd(action, reason);
         memory.Held = false;
         memory.Reset();

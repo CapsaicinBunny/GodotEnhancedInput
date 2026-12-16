@@ -75,6 +75,7 @@ internal partial class InputPlayer
                     memory.Reset();
                     memory.Structured?.Reset();
                     memory.Suppressed = true;
+                    memory.HeldClaims?.Clear();   // hidden: a failing binding keeps no claim (KeepOnlyHeldClaims)
                     memory.ActuatedSince = 0;
                     if (trace != null && _profiler.IncludeSuppressedBindings) trace.Bindings.Add(SuppressedTrace(compiled, disabled, silenced));
                     continue;

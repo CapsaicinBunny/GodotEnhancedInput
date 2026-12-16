@@ -242,6 +242,13 @@ internal partial class InputPlayer : Node, ISourceReader
         /// </summary>
         public bool CutForNesting;
 
+        /// <summary>
+        /// Set while the binding is refused because a stage of its failed (InputPlayer.KeepOnlyHeldClaims): it claims only
+        /// the channels (exact) in <see cref="HeldClaims"/>, what it held when the failure began and still holds.
+        /// </summary>
+        public bool ClaimsOnlyHeld;
+        public List<SourceKey> HeldClaims;
+
         /// <summary>Whether the binding's input was non-zero when it was last read (numeric bindings).</summary>
         public bool Held;
 

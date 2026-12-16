@@ -8,8 +8,9 @@ namespace GodotEnhancedInput.Tests.Pipeline;
 /// binding comes back (owner decisions D2 and D5 of Step 7): only the refused binding's stage memories start over (its
 /// modifiers', triggers', sequences' and the custom state they keep), or for the action's own stages only the action's;
 /// a hold or a tap in progress starts over; input held through the failure is held all along when the binding evaluates
-/// again, so it is not a press and a one-shot does not fire again; and the input a consuming binding uses stays claimed
-/// while it is held, exactly as when a binding is cut for its nesting (Step 6), and no longer.
+/// again, so it is not a press and a one-shot does not fire again; and the input a consuming binding claimed before it
+/// failed stays claimed while it is held, and no longer, while input that comes in during the failure is never its own
+/// (D8 of the Step 7 closure; a binding cut for its nesting still claims as Step 6 left it).
 /// </summary>
 [Collection("Godot")]
 public sealed class ExtensionFaultRecoveryTests
@@ -385,22 +386,181 @@ public sealed class ExtensionFaultRecoveryTests
         }
     }
 
+    // A stage failure takes no new input: a press made while the binding above fails is the lower action's own (owner
+    // decision D8 of the Step 7 closure), unlike a binding cut for its nesting, which claims its input as Step 6 left it.
+
     [Fact]
-    public void APressWhileTheBindingAboveIsRefused_IsClaimedByIt_AsWhenItIsCutForItsNesting()
+    public void AFreshPressWhileTheBindingAboveFails_IsTheLowerActionsOwn()
     {
-        // The claim is the binding's own input in use (consumption as Step 6 left it): a press of Space while the menu's
-        // binding is refused is still the menu's, so the jump below does not start because the menu failed.
+        var (rig, jump, menu, failing, _) = Layered();
+        using (rig)
+        {
+            var jumps = Watch(rig.Player, jump);
+            rig.Tick();
+            failing.Fail = true;
+            rig.Tick();
+            rig.Press(Key.Space).Tick();
+            Assert.True(rig.Player.IsTriggered(jump));
+            Assert.True(rig.Player.WasPressed(jump));
+            Assert.False(rig.Player.IsTriggered(menu));
+            rig.Tick(3);
+            Assert.True(rig.Player.IsTriggered(jump));
+            rig.Release(Key.Space).Tick();
+            Assert.Equal(new[] { "Started", "Completed Released" }, Edges(jumps));
+        }
+    }
+
+    [Fact]
+    public void ABindingFailingFromItsFirstEvaluation_NeverClaims()
+    {
         var (rig, jump, menu, failing, _) = Layered();
         using (rig)
         {
             var jumps = Watch(rig.Player, jump);
             failing.Fail = true;
-            rig.Press(Key.Space).Tick(3);
-            Assert.Empty(jumps);
+            rig.Press(Key.Space).Tick();
+            Assert.True(rig.Player.WasPressed(jump));
             Assert.False(rig.Player.IsTriggered(menu));
             rig.Release(Key.Space).Tick();
-            Assert.Empty(jumps);
+            Assert.Equal(new[] { "Started", "Completed Released" }, Edges(jumps));
         }
+    }
+
+    /// <summary>A modifier of the project's that throws on any input off rest: it fails from the very press.</summary>
+    public partial class FailingOnInput : InputModifier
+    {
+        public override Vector4 Apply(Vector4 value, in ModifierContext context) => value != Vector4.Zero ? throw new Boom("on input") : value;
+    }
+
+    [Fact]
+    public void AStageFailingFromThePressItself_TakesNothingOfThatPress()
+    {
+        var jump = Make.Action("jump");
+        var menu = Make.Action("menu");
+        using var rig = new Rig()
+            .Add(Make.Context("game", Make.Bind(jump, Key.Space)), 0)
+            .Add(Make.Context("menu", Make.Bind(menu, Key.Space, new FailingOnInput())), 10);
+        var jumps = Watch(rig.Player, jump);
+        rig.Tick();
+        rig.Press(Key.Space).Tick();
+        Assert.True(rig.Player.WasPressed(jump));
+        Assert.False(rig.Player.IsTriggered(menu));
+        rig.Tick(2);
+        rig.Release(Key.Space).Tick();
+        Assert.Equal(new[] { "Started", "Completed Released" }, Edges(jumps));
+    }
+
+    [Fact]
+    public void AClaimHeldBeforeTheFault_EndsWithItsRelease_AndTheNextPressInTheSameFaultIsTheLowerActionsOwn()
+    {
+        var (rig, jump, menu, failing, _) = Layered();
+        using (rig)
+        {
+            var jumps = Watch(rig.Player, jump);
+            rig.Press(Key.Space).Tick();
+            failing.Fail = true;
+            rig.Tick(3);
+            rig.Release(Key.Space).Tick(2);
+            Assert.Empty(jumps);
+            rig.Press(Key.Space).Tick();
+            Assert.True(rig.Player.WasPressed(jump));
+            Assert.False(rig.Player.IsTriggered(menu));
+            rig.Release(Key.Space).Tick();
+            Assert.Equal(new[] { "Started", "Completed Released" }, Edges(jumps));
+        }
+    }
+
+    [Fact]
+    public void ARecoveryWhileTheLowerActionHoldsThePress_ClaimsItAsAnyClaim_WithoutAPressAbove()
+    {
+        var (rig, jump, menu, failing, _) = Layered();
+        using (rig)
+        {
+            var jumps = Watch(rig.Player, jump);
+            var menus = Watch(rig.Player, menu);
+            failing.Fail = true;
+            rig.Tick();
+            rig.Press(Key.Space).Tick(2);
+            Assert.True(rig.Player.IsTriggered(jump));
+
+            // Fixed while Space is down: the menu's binding claims it as a consuming binding claims what it uses; the jump
+            // is taken away from it (blocked, not released), and the menu sees Space held all along, not a press.
+            failing.Fail = false;
+            rig.Tick();
+            Assert.Equal(new[] { "Started", "Canceled Blocked" }, Edges(jumps));
+            Assert.True(rig.Player.IsTriggered(menu));
+            Assert.False(rig.Player.WasPressed(menu));
+            rig.Release(Key.Space).Tick();
+            Assert.Equal(new[] { "Started", "Completed Released" }, Edges(menus));
+            Assert.Equal(new[] { "Started", "Canceled Blocked" }, Edges(jumps));
+        }
+    }
+
+    private static InputEventJoypadButton Pad(int device, bool down) => new() { Device = device, ButtonIndex = JoyButton.A, Pressed = down };
+
+    [Fact]
+    public void OnAnyPad_OnlyThePadHeldBeforeTheFaultStaysClaimed_AndAnotherPadsPressGoesBelow()
+    {
+        var menu = Make.Action("menu");
+        var lows = new[] { Make.Action("pad0"), Make.Action("pad1") };
+        var failing = new FailingTrigger();
+        using var rig = new Rig()
+            .Add(Make.Context("game", Make.Bind(lows[0], InputSource.ForJoyButton(JoyButton.A, device: 0)), Make.Bind(lows[1], InputSource.ForJoyButton(JoyButton.A, device: 1))), 0)
+            .Add(Make.Context("menu", Make.Bind(menu, InputSource.ForJoyButton(JoyButton.A), failing)), 10);
+        var pad0 = Watch(rig.Player, lows[0]);
+        var pad1 = Watch(rig.Player, lows[1]);
+        rig.Player.FeedEvent(Pad(0, true));
+        rig.Tick();
+        Assert.True(rig.Player.IsTriggered(menu));
+        failing.Fail = true;
+        rig.Tick();
+
+        rig.Player.FeedEvent(Pad(1, true));
+        rig.Tick();
+        Assert.True(rig.Player.WasPressed(lows[1]), "pad 1 went down while the menu fails: not the menu's");
+        Assert.False(rig.Player.IsTriggered(lows[0]), "pad 0 is still the menu's while held");
+
+        // Pad 0 let go and pressed again within the fault: its own now.
+        rig.Player.FeedEvent(Pad(0, false));
+        rig.Tick();
+        rig.Player.FeedEvent(Pad(0, true));
+        rig.Tick();
+        Assert.True(rig.Player.WasPressed(lows[0]));
+        Assert.True(rig.Player.IsTriggered(lows[1]));
+        Assert.Equal(new[] { "Started" }, Edges(pad0));
+        Assert.Equal(new[] { "Started" }, Edges(pad1));
+    }
+
+    private static InputEventScreenTouch Finger(int index, bool down) => new() { Index = index, Pressed = down, Position = new Vector2(10f + 40f * index, 10f) };
+
+    [Fact]
+    public void AContactOnAnyFinger_KeepsOnlyTheFingerItHeldBeforeTheFault_AndAFingerDownWithinItGoesBelow()
+    {
+        var drag = EnhancedInputAction.Contact("drag");
+        var taps = new[] { Make.Action("tap0"), Make.Action("tap1") };
+        var failing = new FailingTrigger();
+        using var rig = new Rig()
+            .Add(Make.Context("game", Make.Bind(taps[0], InputSource.ForTouch(TouchChannel.Pressed, finger: 0)),
+                Make.Bind(taps[1], InputSource.ForTouch(TouchChannel.Pressed, finger: 1))), 0)
+            .Add(Make.Context("hud", Make.Bind(drag, InputSource.ForTouch(TouchChannel.Contact), failing)), 10);
+        rig.Player.FeedEvent(Finger(0, true));
+        rig.Tick(2);
+        Assert.True(rig.Player.IsTriggered(drag));
+        Assert.False(rig.Player.IsTriggered(taps[0]));
+        failing.Fail = true;
+        rig.Tick(2);
+        Assert.False(rig.Player.IsTriggered(drag));
+        Assert.False(rig.Player.IsTriggered(taps[0]), "finger 0 stays the drag's while it is down");
+
+        rig.Player.FeedEvent(Finger(1, true));
+        rig.Tick();
+        Assert.True(rig.Player.WasPressed(taps[1]), "finger 1 went down while the drag fails: not the drag's");
+        rig.Player.FeedEvent(Finger(0, false));
+        rig.Tick();
+        rig.Player.FeedEvent(Finger(0, true));
+        rig.Tick();
+        Assert.True(rig.Player.WasPressed(taps[0]), "finger 0 down again within the fault: a new contact, not the drag's");
+        Assert.True(rig.Player.IsTriggered(taps[1]));
     }
 
     private sealed class PoseRig : InputBackend
@@ -420,7 +580,7 @@ public sealed class ExtensionFaultRecoveryTests
     }
 
     [Fact]
-    public void ARefusedPoseOnAnyController_ClaimsOnlyTheControllerItsReadingTakes_AndNotPastItsTracking()
+    public void ARefusedPoseOnAnyController_KeepsOnlyTheControllerItHeld_AndNotPastItsTracking()
     {
         var hand = EnhancedInputAction.Pose("hand");
         var lows = new[] { EnhancedInputAction.Pose("p0"), EnhancedInputAction.Pose("p1") };
@@ -454,17 +614,19 @@ public sealed class ExtensionFaultRecoveryTests
             Assert.False(player.IsTriggered(lows[0]), "still the hand's while it is tracked");
             Assert.True(player.IsTriggered(lows[1]), "the other controller is not reserved");
 
-            // Controller 0 loses tracking: its claim is gone, and the hand's reading moves on to controller 1, which
-            // the hand now holds instead (one controller at a time, the one its reading takes).
+            // Controller 0 loses tracking: its claim is gone. The failing hand takes nothing new: controller 1 stays the
+            // lower action's, and controller 0 tracked again is new input, the lower action's too.
             tracked[0] = false;
             Frame();
-            Assert.False(player.IsTriggered(lows[1]));
+            Assert.True(player.IsTriggered(lows[1]), "no new claim while the hand fails");
             tracked[0] = true;
             Frame();
             Frame();
-            Assert.True(player.IsTriggered(lows[0]) != player.IsTriggered(lows[1]), "one controller is the hand's, the other free");
+            Assert.True(player.IsTriggered(lows[0]), "tracked again within the fault: not the hand's");
+            Assert.True(player.IsTriggered(lows[1]));
 
-            // Disconnected: nothing of controller 1 is held either.
+            // Disconnected: nothing of controller 1 is held either. The hand evaluates again: it reads and claims as any
+            // pose does (controller 0, the one left), tracked all along, so not a press; the action below is taken away.
             backend.Drop(1);
             tracked[1] = false;
             Frame();
@@ -473,6 +635,7 @@ public sealed class ExtensionFaultRecoveryTests
             Frame();
             Assert.True(player.IsTriggered(hand));
             Assert.False(player.WasPressed(hand), "tracked all along");
+            Assert.False(player.IsTriggered(lows[0]), "controller 0 is the hand's again");
         }
         finally { system.Free(); }
     }

@@ -430,6 +430,10 @@ internal partial class InputPlayer
     {
         var claimant = claim.Claimant;
         if (!claimant.Eligible) return false;
+        // A binding whose stages fail takes no new input: it claims only what it held when they started failing, for as
+        // long as that is held (KeepOnlyHeldClaims), on the device or finger it was claimed on then.
+        bool failing = _failingStages != 0 && MemoryOf(claimant.Binding) is { ClaimsOnlyHeld: true };
+        if (failing && !MemoryOf(claimant.Binding).HeldClaims.Contains(key)) return false;
         var program = claimant.Program;
         int at = claim.Node;
         var node = program[at];
@@ -437,7 +441,7 @@ internal partial class InputPlayer
         if (own.IsPerDevice && own.Device != SourceKey.AnyDevice && own.Device != key.Device) return false;
         if (!Visible(claimant, key, node.Test, ownView: false)) return false;
         int parent = claimant.Parent[at];
-        if (node.SelectsDevice)
+        if (node.SelectsDevice && !failing)
         {
             int device = SelectedDevice(claimant, parent >= 0 && program[parent].Op == ClaimOp.Unit ? parent : at);
             if (device != InputSource.EveryDevice && device != key.Device) return false;
@@ -446,6 +450,65 @@ internal partial class InputPlayer
             for (int up = parent; up >= 0; up = claimant.Parent[up])
                 if (program[up].Op == ClaimOp.AllOf && !InUse(claimant, up)) return false;
         return true;
+    }
+
+    /// <summary>A compiled binding's memory, when it has one of its own (null before it was first evaluated).</summary>
+    [IgnoreMember]
+    private static BindingMemory MemoryOf(CompiledBinding binding)
+    {
+        var memories = binding.Entry.Memories;
+        var own = binding.Index < memories.Length ? memories[binding.Index] : null;
+        return own != null && ReferenceEquals(own.Binding, binding.Binding) && ReferenceEquals(own.Source, binding.Source) ? own : null;
+    }
+
+    /// <summary>
+    /// A consuming binding refused because one of its stages failed (not cut for its nesting, which claims as before): it
+    /// keeps the claims it had before the failure, on the input in use then and still in use, and takes no new one
+    /// (owner decision D8 of the Step 7 closure). At the first refusal of a failure, what it claims now and was in use
+    /// before this step is kept; at the next ones, what was let go since (released, lost, disconnected) is dropped, so a
+    /// press made again within the failure is the lower contexts' own. Over when the binding evaluates whole
+    /// (StageEvaluated) or leaves the plan; while it is hidden it keeps nothing.
+    /// </summary>
+    [IgnoreMember]
+    private void KeepOnlyHeldClaims(CompiledBinding compiled)
+    {
+        if (compiled.Claimant is not { } claimant || MemoryOf(compiled) is not { } memory) return;
+        var held = memory.HeldClaims ??= new List<SourceKey>(2);
+        if (memory.ClaimsOnlyHeld)
+        {
+            for (int i = held.Count - 1; i >= 0; i--)
+                if (!RawInUse(held[i])) held.RemoveAt(i);
+            return;
+        }
+        held.Clear();
+        var program = claimant.Program;
+        for (int at = 0; at < program.Length; at++)
+        {
+            if (program[at].Op != ClaimOp.Leaf) continue;
+            var claim = new ClaimRef(claimant, at, claimant.Rank);
+            var own = Raw.PhysicalOf(program[at].Key);
+            if (!own.IsPerDevice || own.Device != SourceKey.AnyDevice)
+            {
+                KeepIfHeldBefore(claim, own, held);
+                continue;
+            }
+            var devices = Raw.DeviceList(own.Kind);
+            for (int n = 0; n < devices.Count; n++) KeepIfHeldBefore(claim, own with { Device = devices[n] }, held);
+        }
+        memory.ClaimsOnlyHeld = true;
+    }
+
+    // A channel (exact) the binding claims now, kept if it was in use before this step: one that went down with this
+    // step's change is new input, never the failing binding's.
+    [IgnoreMember]
+    private void KeepIfHeldBefore(in ClaimRef claim, in SourceKey key, List<SourceKey> held)
+    {
+        if (held.Contains(key) || !RawInUse(key) || !Claims(claim, key)) return;
+        long view = Raw.PeekBefore();
+        bool before;
+        try { before = RawInUse(key); }
+        finally { Raw.EndPeekBefore(view); }
+        if (before) held.Add(key);
     }
 
     /// <summary>

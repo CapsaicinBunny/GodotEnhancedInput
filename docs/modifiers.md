@@ -212,8 +212,12 @@ that evaluation**, as it does a binding that nests too deep ([limits](limits.md#
 - An action that this binding was carrying, with no other binding giving it input, ends **canceled** with
   `InputEndReason.BindingChanged`, never released or completed. An action that was not active raises nothing. An action
   another binding still carries goes on. A structured action does the same; a touch contact ends with a canceled sample.
-- Input that the binding consumes stays consumed while it is held, so a lower context's action does not start because
-  the binding above failed; it is let go when the input is released, lost or moves elsewhere, as always.
+- Input that the binding consumed before it failed stays consumed while it is held, so a lower context's action does
+  not start because the binding above failed. It is let go when that input is released, loses tracking or disconnects,
+  or when the binding's context goes away. A failing binding consumes nothing new: a key pressed (or pressed again), a
+  pad, finger or controller that comes in while it fails goes to the contexts below it.
+- Once the binding evaluates normally again it consumes as any binding does, input already held included: an action
+  below that has it is taken away (`Blocked`), not released.
 - Once the binding evaluates normally again, input that is still held starts the action **as held all along**: there is
   no new press (`WasPressed` stays false), a one-shot trigger does not fire again, and a hold or tap starts timing over.
   Nothing is buffered while the binding fails.
