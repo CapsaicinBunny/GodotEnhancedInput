@@ -13,11 +13,15 @@ namespace GodotEnhancedInput;
 /// </summary>
 internal static class JsonIO
 {
-    /// <summary>Indented output (profiles, layouts, reports meant to be read).</summary>
-    internal static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
+    /// <summary>
+    /// Indented output (profiles, layouts, reports meant to be read). Lines end with "\n" on every operating system, so the
+    /// same data saves to the same bytes on Windows, Linux and macOS (the serializer's default is the platform's newline);
+    /// a newline inside a string value is written escaped either way. Files saved with "\r\n" still read.
+    /// </summary>
+    internal static readonly JsonSerializerOptions Indented = new() { WriteIndented = true, NewLine = "\n" };
 
-    /// <summary>Compact output (recordings, captures, traces).</summary>
-    internal static readonly JsonSerializerOptions Compact = new() { WriteIndented = false };
+    /// <summary>Compact output (recordings, captures, traces): no line breaks; "\n" as for <see cref="Indented"/>.</summary>
+    internal static readonly JsonSerializerOptions Compact = new() { WriteIndented = false, NewLine = "\n" };
 
     // ---- vectors -------------------------------------------------------------------------------------------------
 

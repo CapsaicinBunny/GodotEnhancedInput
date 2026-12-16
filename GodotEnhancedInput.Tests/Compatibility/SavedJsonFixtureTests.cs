@@ -103,6 +103,55 @@ public class SavedJsonFixtureTests
     }
 
     /// <summary>
+    /// Saved JSON ends its lines with "\n" on every operating system (Step 8, W1): what the plugin writes holds no "\r".
+    /// A file saved with "\r\n" line breaks (as Windows saves were before) still reads, without a warning, to what its
+    /// "\n" form reads to, and is written back in "\n": byte for byte the fixture while its format is the current one.
+    /// </summary>
+    [Theory, MemberData(nameof(Versions))]
+    public void Json_saved_with_CRLF_line_breaks_still_reads_and_is_written_back_with_LF(string version)
+    {
+        var problems = new List<string>();
+        int checkedFiles = 0;
+        foreach (var file in JsonFiles(version).Where(f => Readers.ContainsKey(FormatName(f))))
+        {
+            string name = System.IO.Path.GetFileName(file), format = FormatName(file);
+            string text = System.IO.File.ReadAllText(file);
+            Assert.DoesNotContain('\r', text);   // the committed fixtures are LF; a CR here would make this test pass on nothing
+            string crlf = text.Replace("\n", "\r\n", StringComparison.Ordinal);
+            var warnings = new List<string>();
+            object loaded = Readers[format].Load(crlf, warnings);
+            if (loaded == null) { problems.Add($"{name}: refused with CRLF line breaks"); continue; }
+            foreach (var w in warnings) problems.Add($"{name}: reading CRLF warned \"{w}\"");
+            string written = Readers[format].Write(loaded);
+            if (written.Contains('\r')) problems.Add($"{name}: written back with a \\r");
+            int current = SavedJsonFormats.All.First(f => f.Name.Replace(' ', '_') == format).Current;
+            if (FormatOf(text) == current && written != text)
+                problems.Add($"{name}: read from CRLF, it writes back differently from the LF fixture\n  {FirstDifference(text, written)}");
+            checkedFiles++;
+        }
+        foreach (var (format, write) in WrittenOnly)
+            if (write().Contains('\r')) problems.Add($"{format}: written with a \\r");
+        Assert.True(problems.Count == 0, $"JSON fixtures of {version}:\n" + string.Join("\n", problems));
+        Assert.True(checkedFiles > 0, $"{version} has no readable JSON fixture");
+    }
+
+    /// <summary>
+    /// A line break inside a string value is data, not formatting: it is written escaped ("\n" as two characters, never a
+    /// raw line break), and reads back as the same line break on every operating system.
+    /// </summary>
+    [Fact]
+    public void A_line_break_inside_a_saved_string_is_kept_as_data()
+    {
+        var profile = new InputProfile { Name = "first line\nsecond line\r\nthird" };
+        string json = profile.ToJson();
+        Assert.DoesNotContain('\r', json);
+        Assert.Contains("first line\\nsecond line\\r\\nthird", json, StringComparison.Ordinal);
+        var back = InputProfile.FromJson(json);
+        Assert.NotNull(back);
+        Assert.Equal("first line\nsecond line\r\nthird", back.Name);
+    }
+
+    /// <summary>
     /// A format only written is what the current code writes from the same fixed input, while its format number is the
     /// one the current code writes: changing what an export holds has to raise its number.
     /// </summary>
