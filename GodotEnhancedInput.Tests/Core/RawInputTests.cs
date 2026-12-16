@@ -117,6 +117,11 @@ public class RawInputTests
             rig.Player.FeedEvent(Rig.KeyEvent(Key.Space, true, echo: true));
             rig.Tick();
             rig.Player.IsTriggered(action).Should().BeFalse();
+
+            // The binding itself works: the same key, pressed for real, is read.
+            rig.Player.FeedEvent(Rig.KeyEvent(Key.Space, true));
+            rig.Tick();
+            rig.Player.IsTriggered(action).Should().BeTrue("a real press is not an echo");
         }
     }
 

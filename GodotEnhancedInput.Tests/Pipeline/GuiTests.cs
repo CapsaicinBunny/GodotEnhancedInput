@@ -21,6 +21,11 @@ public class GuiTests(EngineFixture fixture)
         rig.Player.FeedEvent(Rig.KeyEvent(Key.Space, true), IntakeStage.Early);
         rig.Tick();
         rig.Player.IsTriggered(jump).Should().BeFalse();
+
+        // The binding itself works: the same press, left to _UnhandledInput (no control took it), is read.
+        rig.Player.FeedEvent(Rig.KeyEvent(Key.Space, true), IntakeStage.Unhandled);
+        rig.Tick();
+        rig.Player.IsTriggered(jump).Should().BeTrue("the press the GUI did not take is gameplay input");
     }
 
     [Fact]
