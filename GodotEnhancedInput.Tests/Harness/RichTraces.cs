@@ -447,19 +447,22 @@ public static class RichTraceProperties
 
     /// <summary>
     /// A buffered activation is consumed once: <c>TryConsumeBufferedTrigger</c> succeeds at most once per press of the
-    /// buffered action's input (dodge: B, user 0's keyboard), and never for a user who has no such input.
+    /// buffered action's input (dodge: B, user 0's keyboard) that a tick has evaluated, and never for a user who has no
+    /// such input. (A consumption between the events of a frame reads the last tick's state, so a press that arrived
+    /// since is not yet an activation.)
     /// </summary>
     public static PropertyFailure ABufferedPressIsConsumedOnce(InputTrace trace, TraceLog log)
     {
         if (trace.Scenario != "rich") return null;
         bool down = false;
-        int unused = 0, answer = 0;
+        int unused = 0, pending = 0, answer = 0;   // presses a tick has evaluated (since the last consumption), and not yet
         for (int i = 0; i < trace.Ops.Count; i++)
         {
             var op = trace.Ops[i];
-            if (op.Kind == TraceOpKind.Key && op.Name == nameof(Key.B))
+            if (op.Kind == TraceOpKind.Tick) { unused += pending; pending = 0; }
+            else if (op.Kind == TraceOpKind.Key && op.Name == nameof(Key.B))
             {
-                if (op.Pressed && !down) unused++;
+                if (op.Pressed && !down) pending++;
                 down = op.Pressed;
             }
             else if (op.Kind == TraceOpKind.ClearInput && op.User == 0) down = false;
@@ -472,7 +475,8 @@ public static class RichTraceProperties
                     return new PropertyFailure("buffered press consumed once", $"user {op.User} consumed a dodge it never pressed", $"{op.User}/dodge/none");
                 if (unused == 0)
                     return new PropertyFailure("buffered press consumed once", "a dodge press was consumed twice", "0/dodge/twice");
-                unused = 0;   // the latest press is the one consumed; earlier ones are past their window or merged into it
+                unused = 0;   // the latest evaluated press is the one consumed; earlier ones are past their window or merged into it;
+                              // a press that arrived after the last tick is not evaluated yet and stays pending
             }
         }
         return null;
