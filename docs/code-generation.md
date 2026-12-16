@@ -49,12 +49,35 @@ class's own members. When the user's configuration lacks an action, the class's 
 warning once; `Push…` for a context it lacks throws. `Read…(frame)` and `TryRead…(frame, out value)` take only the
 user's own frames (they read idle once the user is closed): another user's throws, also once the view's user has closed. A `default` value has no user: its members throw, naming `For(user)`.
 
+With `move`, `jump` and `vehicle` present in the user's config, both examples read
+the physics frame, print on a Jump trigger, and briefly activate Vehicle.
+
+# [C#](#tab/csharp)
+
 ```csharp
 var input = GameInput.Shared.For(user);
-Vector2 move = input.ReadMove(user.Physics);
-if (user.Physics.WasTriggered(input.Jump)) Jump();
-using var driving = input.PushVehicle();
+var frame = user.Physics;
+GD.Print(input.ReadMove(frame));
+if (frame.WasTriggered(input.Jump))
+    GD.Print("Jump triggered");
+var driving = input.PushVehicle();
+// At the end of the driving state:
+driving.Release();
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+var frame := user.physics
+print(frame.get_vector2("move"))
+if frame.was_triggered("jump"):
+    print("Jump triggered")
+var driving := user.push_context("vehicle")
+# At the end of the driving state:
+driving.release()
+```
+
+---
 
 To try the generator, select `samples/platformer_gd/input/config.tres` and generate its C# class.
 The GDScript platformer reads those resources directly through its input user.

@@ -105,6 +105,11 @@ Open one of these scenes from the repository and press **F6** in Godot.
 | `samples/touch_kart/touch_kart.tscn` | Steer with the virtual joystick, press the virtual button, and try rumble on supported hardware. |
 | `samples/brawler_replay/brawler.tscn` | Try a custom mash trigger, then record and replay the input session. |
 
+> [!NOTE]
+> Godot 4.8 reports GDScript type-inference errors for `running` and `slot` in
+> `samples/controls_menu_gd/controls_menu.gd` on this alpha 6 revision. See
+> [Rebinding](rebinding.md) for the controls-screen workflow and API.
+
 ## Next
 
 - [Concepts](concepts.md) — how contexts, the tick, phases and events fit together; ids,

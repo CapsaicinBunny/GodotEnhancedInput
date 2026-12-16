@@ -111,6 +111,8 @@
     href: triggers/ThresholdTrigger.md
   - name: ToggleTrigger
     href: triggers/ToggleTrigger.md
+  - name: TriggerGroup
+    href: triggers/TriggerGroup.md
   - name: TriggerProgress
     href: triggers/TriggerProgress.md
 - name: Conditions
