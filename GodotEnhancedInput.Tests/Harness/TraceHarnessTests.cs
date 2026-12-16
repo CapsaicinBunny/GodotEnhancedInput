@@ -212,7 +212,7 @@ public sealed class TraceReplayTests
             var divergence = TraceComparer.Compare(TraceLog.FromJson(File.ReadAllText(expectedPath)), log);
             Assert.True(divergence == null, divergence?.ToString());
         }
-        var failure = TraceProperties.CheckAll(trace);
+        var failure = PropertyTraceTests.PropertiesOf(trace)(trace);   // its scenario's properties, as the pinned corpus checks it
         Assert.True(failure == null, failure?.ToString());
     }
 }
