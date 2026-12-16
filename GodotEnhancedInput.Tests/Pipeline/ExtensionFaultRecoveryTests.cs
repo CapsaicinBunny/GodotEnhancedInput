@@ -548,6 +548,108 @@ public sealed class ExtensionFaultRecoveryTests
         Assert.Equal(new[] { "Started", "Completed Released" }, Edges(jumps));
     }
 
+    // An InputMap action polled live (no event of its own) under a consuming binding above, with fire below waiting for a
+    // press (Pressed). fireAbove: fire also has a binding in the menu context, before the menu's, so it is evaluated
+    // first in a step without an event.
+    private static (Rig Rig, EnhancedInputAction Fire, EnhancedInputAction Menu) PolledLayers(string polled, bool fireAbove, Resource failing)
+    {
+        if (!InputMap.HasAction(polled)) InputMap.AddAction(polled);
+        var fire = Make.Action("fire");
+        var menu = Make.Action("menu");
+        var above = fireAbove
+            ? Make.Context("menu", Make.Bind(fire, Key.K), Make.Bind(menu, InputSource.ForInputMapAction(polled), failing))
+            : Make.Context("menu", Make.Bind(menu, InputSource.ForInputMapAction(polled), failing));
+        var rig = new Rig()
+            .Add(Make.Context("game", Make.Bind(fire, InputSource.ForInputMapAction(polled), new PressedTrigger())), 0)
+            .Add(above, 10);
+        rig.Player.PollInputMap = true;
+        return (rig, fire, menu);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APolledPressWhileTheBindingAboveFails_IsTheLowerActionsOwn_WhicheverIsEvaluatedFirst(bool fireAbove)
+    {
+        const string polled = "fault_polled_fresh";
+        var failing = new FailingTrigger();
+        var (rig, fire, menu) = PolledLayers(polled, fireAbove, failing);
+        using (rig)
+        {
+            try
+            {
+                var fires = Watch(rig.Player, fire);
+                rig.Tick();
+                failing.Fail = true;
+                rig.Tick(2);
+                Input.ActionPress(polled);
+                rig.Tick();
+                Assert.True(rig.Player.WasPressed(fire));
+                Assert.True(rig.Player.WasTriggered(fire));
+                Assert.False(rig.Player.IsTriggered(menu));
+                Input.ActionRelease(polled);
+                rig.Tick();
+                Assert.Equal(new[] { "Started", "Completed Released" }, Edges(fires));
+            }
+            finally { Input.ActionRelease(polled); }
+        }
+    }
+
+    [Fact]
+    public void APolledPressTheBindingAboveFailsFrom_IsNotKeptAsHeld_ThoughThePollHasNoEarlierReading()
+    {
+        // Polled live, the InputMap action reads as down in the view before the step too: the failing binding must not
+        // keep it as a claim it held. It gave nothing when last evaluated, so the press is new and goes below.
+        const string polled = "fault_polled_onset";
+        var (rig, fire, menu) = PolledLayers(polled, false, new FailingOnInput());
+        using (rig)
+        {
+            try
+            {
+                var fires = Watch(rig.Player, fire);
+                rig.Tick();
+                Input.ActionPress(polled);
+                rig.Tick();
+                Assert.True(rig.Player.WasPressed(fire));
+                Assert.True(rig.Player.WasTriggered(fire));
+                Assert.False(rig.Player.IsTriggered(menu));
+                rig.Tick(2);
+                Input.ActionRelease(polled);
+                rig.Tick();
+                Assert.Equal(new[] { "Started", "Completed Released" }, Edges(fires));
+            }
+            finally { Input.ActionRelease(polled); }
+        }
+    }
+
+    [Fact]
+    public void APolledInputHeldBeforeTheFault_StaysClaimedUntilReleased()
+    {
+        const string polled = "fault_polled_held";
+        var failing = new FailingTrigger();
+        var (rig, fire, menu) = PolledLayers(polled, false, failing);
+        using (rig)
+        {
+            try
+            {
+                var fires = Watch(rig.Player, fire);
+                Input.ActionPress(polled);
+                rig.Tick();
+                Assert.True(rig.Player.IsTriggered(menu));
+                failing.Fail = true;
+                rig.Tick(3);
+                Assert.Empty(fires);
+                Input.ActionRelease(polled);
+                rig.Tick(2);
+                Input.ActionPress(polled);
+                rig.Tick();
+                Assert.True(rig.Player.WasPressed(fire));
+                Assert.False(rig.Player.IsTriggered(menu));
+            }
+            finally { Input.ActionRelease(polled); }
+        }
+    }
+
     [Fact]
     public void AClaimHeldBeforeTheFault_EndsWithItsRelease_AndTheNextPressInTheSameFaultIsTheLowerActionsOwn()
     {

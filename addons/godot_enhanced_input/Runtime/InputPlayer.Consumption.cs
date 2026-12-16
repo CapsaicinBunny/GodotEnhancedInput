@@ -476,8 +476,7 @@ internal partial class InputPlayer
         var held = memory.HeldClaims ??= new List<SourceKey>(2);
         if (memory.ClaimsOnlyHeld)
         {
-            for (int i = held.Count - 1; i >= 0; i--)
-                if (!RawInUse(held[i])) held.RemoveAt(i);
+            ForgetReleasedClaims(compiled);
             return;
         }
         held.Clear();
@@ -489,24 +488,46 @@ internal partial class InputPlayer
             var own = Raw.PhysicalOf(program[at].Key);
             if (!own.IsPerDevice || own.Device != SourceKey.AnyDevice)
             {
-                KeepIfHeldBefore(claim, own, held);
+                KeepIfHeldBefore(claim, own, held, memory.Held);
                 continue;
             }
             var devices = Raw.DeviceList(own.Kind);
-            for (int n = 0; n < devices.Count; n++) KeepIfHeldBefore(claim, own with { Device = devices[n] }, held);
+            for (int n = 0; n < devices.Count; n++) KeepIfHeldBefore(claim, own with { Device = devices[n] }, held, memory.Held);
         }
         memory.ClaimsOnlyHeld = true;
     }
 
-    // A channel (exact) the binding claims now, kept if it was in use before this step: one that went down with this
-    // step's change is new input, never the failing binding's.
+    // Drops what a failing binding kept and is no longer in use (released, lost, disconnected): a press made again within
+    // the failure is the lower contexts' own. Also where its action is not evaluated at rest (TryAdvanceSettled), so a
+    // release between two refusals is not missed.
     [IgnoreMember]
-    private void KeepIfHeldBefore(in ClaimRef claim, in SourceKey key, List<SourceKey> held)
+    private void ForgetReleasedClaims(CompiledBinding compiled)
+    {
+        if (MemoryOf(compiled) is not { ClaimsOnlyHeld: true, HeldClaims: { Count: > 0 } held }) return;
+        for (int i = held.Count - 1; i >= 0; i--)
+        {
+            var key = held[i];
+            if (RawInUse(key)) continue;
+            held.RemoveAt(i);
+            // The bindings below it may sleep hidden under the claim (SettledSuppressed), with nothing waking them when
+            // input without an event of its own is let go: they are woken, so they see it at rest and a press again is one.
+            if (_sleepingPrograms == 0 || !_claimReaders.TryGetValue(ClaimChannel(key), out var below)) continue;
+            foreach (var reader in below)
+                if (reader.Entry.Rank > compiled.Entry.Rank && _programs.TryGetValue(reader.Action, out var program) && program.SettledSuppressed)
+                    WakeFinalProgram(program);
+        }
+    }
+
+    // A channel (exact) the binding claims now, kept if it was in use before this step: one that went down with this
+    // step's change is new input, never the failing binding's. An InputMap action polled live has no earlier reading:
+    // its poll counts as in use before only if the binding gave input when it was last evaluated (bindingHeld).
+    [IgnoreMember]
+    private void KeepIfHeldBefore(in ClaimRef claim, in SourceKey key, List<SourceKey> held, bool bindingHeld)
     {
         if (held.Contains(key) || !RawInUse(key) || !Claims(claim, key)) return;
         long view = Raw.PeekBefore();
         bool before;
-        try { before = RawInUse(key); }
+        try { before = PolledLive(key) && !bindingHeld ? Raw.Read(key, null) != Vector4.Zero : RawInUse(key); }
         finally { Raw.EndPeekBefore(view); }
         if (before) held.Add(key);
     }

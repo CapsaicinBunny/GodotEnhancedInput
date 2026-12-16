@@ -500,6 +500,9 @@ internal partial class InputPlayer : IChannelMask
             return false;
         foreach (var binding in program.Bindings)
             if (!IsNeutralBinding(binding)) return false;
+        // Not evaluated while at rest: a failing binding lets go here of the claims it kept (InputPlayer.Consumption).
+        if (_failingStages != 0)
+            foreach (var binding in program.Bindings) ForgetReleasedClaims(binding);
 
         state.LastTick = state.EvalTick = _tick;
         state.EvalTime = _frameTime;
@@ -933,10 +936,14 @@ internal partial class InputPlayer : IChannelMask
 
     Vector2 ISourceReader.ReadStick(JoyAxis x, JoyAxis y, int device) => Raw.ReadStick(x, y, device, _readEntry != null ? this : null);
 
+    // An InputMap action read from Godot's Input as it is now (PollInputMap, live input): no earlier view of it is kept.
+    [IgnoreMember]
+    private bool PolledLive(in SourceKey key) => key.Kind == RawKind.InputMapAction && PollInputMap && _replay == null && !string.IsNullOrEmpty(key.Name);
+
     private Vector4 ReadRaw(in SourceKey key, IChannelMask mask)
     {
         var value = Raw.Read(key, mask);
-        if (key.Kind == RawKind.InputMapAction && PollInputMap && _replay == null && !string.IsNullOrEmpty(key.Name) && (mask == null || !mask.IsMasked(key)))
+        if (PolledLive(key) && (mask == null || !mask.IsMasked(key)))
         {
             if (!_inputMapNames.TryGetValue(key.Name, out var name))
                 _inputMapNames[key.Name] = name = new StringName(key.Name);
