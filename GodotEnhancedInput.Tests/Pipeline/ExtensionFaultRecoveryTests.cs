@@ -304,6 +304,104 @@ public sealed class ExtensionFaultRecoveryTests
         Assert.False(rig.Player.IsTriggered(jump));
     }
 
+    // Input buffering at the action level (HasBufferedTrigger, TryConsumeBufferedTrigger) is the action's activation
+    // count, not a memory of the binding's: a refusal resets the binding's memories, not that. What forgets a buffered
+    // activation is the established cut-off rule (EnhancedInputAction.KeepBufferedWhenCanceled): an activation the
+    // refusal cancels is forgotten as at any cut-off, unless the action keeps it (D9 of the Step 7 closure).
+
+    [Fact]
+    public void ABufferedActivation_MadeBeforeTheFault_StaysUsable_WhenTheBindingFailsAtRest_AndItsWindowEndsAsBefore()
+    {
+        var jump = Make.Action("jump");
+        var failing = new FailingModifier();
+        using var rig = new Rig().Add(Make.Context("game", Make.Bind(jump, Key.Space, failing)));
+        rig.Press(Key.Space).Tick();
+        rig.Release(Key.Space).Tick();
+        failing.Fail = true;
+        rig.Tick();
+        Assert.True(rig.Player.HasBufferedTrigger(jump, 0.2));
+        Assert.True(rig.Player.TryConsumeBufferedTrigger(jump, 0.2));
+        Assert.False(rig.Player.TryConsumeBufferedTrigger(jump, 0.2), "used once");
+
+        rig.Press(Key.Space).Tick();   // a press made while it fails is not an activation
+        rig.Release(Key.Space).Tick();
+        Assert.False(rig.Player.HasBufferedTrigger(jump, 0.2));
+
+        failing.Fail = false;
+        rig.Press(Key.Space).Tick();
+        rig.Release(Key.Space).Tick();
+        failing.Fail = true;
+        rig.TickFor(0.25);
+        Assert.False(rig.Player.HasBufferedTrigger(jump, 0.2), "its window ended as it would have");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnActivationTheRefusalCancels_IsForgotten_AsAtAnyCutOff_UnlessTheActionKeepsIt(bool keep)
+    {
+        var jump = Make.Action("jump");
+        jump.KeepBufferedWhenCanceled = keep;
+        var failing = new FailingModifier();
+        using var rig = new Rig().Add(Make.Context("game", Make.Bind(jump, Key.Space, failing)));
+        var events = Watch(rig.Player, jump);
+        rig.Press(Key.Space).Tick();
+        failing.Fail = true;
+        rig.Tick();
+        Assert.Equal(new[] { "Started", "Canceled BindingChanged" }, Edges(events));
+        Assert.Equal(keep, rig.Player.HasBufferedTrigger(jump, 0.2));
+        Assert.Equal(keep, rig.Player.TryConsumeBufferedTrigger(jump, 0.2));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ABufferTriggersWindow_EndsWithTheBindingsMemories_ButItsActivationFollowsTheCutOffRule(bool keep)
+    {
+        var jump = Make.Action("jump");
+        jump.KeepBufferedWhenCanceled = keep;
+        var failing = new FailingModifier();
+        using var rig = new Rig().Add(Make.Context("game", Make.Bind(jump, Key.Space, failing, new BufferTrigger { BufferSeconds = 0.3f })));
+        rig.Press(Key.Space).Tick();
+        rig.Release(Key.Space).Tick();
+        failing.Fail = true;
+        rig.Tick();
+        Assert.False(rig.Player.IsTriggered(jump), "the window is trigger memory");
+        Assert.Equal(keep, rig.Player.TryConsumeBufferedTrigger(jump, 0.3));
+        Assert.False(rig.Player.TryConsumeBufferedTrigger(jump, 0.3));
+    }
+
+    [Fact]
+    public void AnActivationConsumedBeforeTheFault_IsNotUsedAgain_AndARecoveryWhileHeldIsANewActivation_AsAfterABlock()
+    {
+        // Recovery while held starts the action as held all along (no press, WasPressed false), and that is a new
+        // activation for input buffering, as when a blocked binding is shown again with its key held (behaviour from
+        // before Step 7). Pinned side by side as found; whether either should count is reported, not decided here.
+        int Recovered(bool fault)
+        {
+            var jump = Make.Action("jump");
+            var failing = new FailingModifier();
+            var game = Make.Context("game", Make.Bind(jump, Key.Space, failing));
+            var blocker = Make.Context("blocker");
+            blocker.BlockLowerPriority = true;
+            using var rig = new Rig().Add(game);
+            rig.Press(Key.Space).Tick();
+            Assert.True(rig.Player.TryConsumeBufferedTrigger(jump, 0));
+            if (fault) failing.Fail = true;
+            else rig.Add(blocker, 10);
+            rig.Tick(2);
+            Assert.False(rig.Player.HasBufferedTrigger(jump, 0.5), "consumed");
+            if (fault) failing.Fail = false;
+            else rig.Player.ForceRemoveContext(blocker);
+            rig.Tick();
+            Assert.True(rig.Player.IsTriggered(jump));
+            Assert.False(rig.Player.WasPressed(jump));
+            return rig.Player.HasBufferedTrigger(jump, 0) ? 1 : 0;
+        }
+        Assert.Equal(1, Recovered(fault: false));
+        Assert.Equal(1, Recovered(fault: true));
+    }
+
     // --- Consumption ------------------------------------------------------------------------------------------------
 
     private static (Rig Rig, EnhancedInputAction Jump, EnhancedInputAction Menu, FailingTrigger Failing, EnhancedInputMappingContext Above) Layered()
