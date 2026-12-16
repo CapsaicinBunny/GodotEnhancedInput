@@ -594,6 +594,54 @@ public sealed class ExtensionFaultRecoveryTests
         }
     }
 
+    [Fact]
+    public void ARecoveryWhileAnotherBindingStillFails_ClaimsAsAnyClaim()
+    {
+        // Two broken stages at once: the one that recovers claims again even though the other still fails.
+        var jump = Make.Action("jump");
+        var menu = Make.Action("menu");
+        var lean = Make.Action("lean");
+        var failing = new FailingTrigger();
+        var stillFailing = new FailingTrigger { Fail = true };
+        using var rig = new Rig()
+            .Add(Make.Context("game", Make.Bind(jump, Key.Space), Make.Bind(lean, Key.Q, stillFailing)), 0)
+            .Add(Make.Context("menu", Make.Bind(menu, Key.Space, failing)), 10);
+        var jumps = Watch(rig.Player, jump);
+        rig.Tick();
+        failing.Fail = true;
+        rig.Tick();
+        rig.Press(Key.Space).Tick(2);
+        Assert.True(rig.Player.IsTriggered(jump));
+        failing.Fail = false;
+        rig.Tick(2);
+        Assert.Equal(new[] { "Started", "Canceled Blocked" }, Edges(jumps));
+        Assert.True(rig.Player.IsTriggered(menu));
+    }
+
+    [Fact]
+    public void AFailingBindingWhoseActionIsDisabled_LosesItsClaim_AndDoesNotGetItBackWhenEnabledAgain()
+    {
+        // Disabled, the menu claims nothing (as any disabled action): the jump gets the held key, held all along. Enabled
+        // again while it still fails, it takes nothing new: that claim ended with the availability change.
+        var (rig, jump, menu, failing, _) = Layered();
+        using (rig)
+        {
+            var jumps = Watch(rig.Player, jump);
+            rig.Press(Key.Space).Tick();
+            failing.Fail = true;
+            rig.Tick(2);
+            Assert.Empty(jumps);
+            rig.Player.SetActionEnabled(menu, false);
+            rig.Tick(2);
+            Assert.True(rig.Player.IsTriggered(jump));
+            Assert.False(rig.Player.WasPressed(jump), "held all along");
+            rig.Player.SetActionEnabled(menu, true);
+            rig.Tick(2);
+            Assert.True(rig.Player.IsTriggered(jump), "the menu fails: no new claim");
+            Assert.Equal(new[] { "Started" }, Edges(jumps));
+        }
+    }
+
     private static InputEventJoypadButton Pad(int device, bool down) => new() { Device = device, ButtonIndex = JoyButton.A, Pressed = down };
 
     [Fact]
@@ -675,6 +723,46 @@ public sealed class ExtensionFaultRecoveryTests
             : new InputPose { Tracking = TrackingFlags.None });
 
         public void Drop(int device) => RemoveDevice("ctl", device);
+    }
+
+    [Fact]
+    public void ARefusedPoseKeepsTheControllerItFollowed_NotTheOneItsReadingWouldPickAfresh()
+    {
+        // The hand follows controller 1 (tracked first); controller 0 comes in later and is the lower action's. The
+        // refusal starts the hand's reading memory over, so read afresh it would pick another controller: what it keeps
+        // is the one it held when it failed.
+        var hand = EnhancedInputAction.Pose("hand");
+        var lows = new[] { EnhancedInputAction.Pose("p0"), EnhancedInputAction.Pose("p1") };
+        var system = new EnhancedInput { TickMode = TickMode.Manual };
+        var backend = new PoseRig();
+        var failing = new FailingTrigger();
+        try
+        {
+            var player = Hosted.Backends(system);
+            player.AddContext(Make.Context("below", Make.Bind(lows[0], InputSource.Pose("ctl", "aim", 0)), Make.Bind(lows[1], InputSource.Pose("ctl", "aim", 1))), 0);
+            player.AddContext(Make.Context("above", Make.Bind(hand, InputSource.Pose("ctl", "aim"), failing)), 10);
+            system.AddBackend(backend);
+            var tracked = new[] { false, true };
+            void Frame()
+            {
+                for (int d = 0; d < 2; d++) backend.Pose(d, tracked[d]);
+                system.Tick(Rig.Dt);
+            }
+            Frame();
+            Frame();
+            tracked[0] = true;
+            Frame();
+            Frame();
+            Assert.True(player.IsTriggered(lows[0]), "controller 0 is not the hand's");
+            Assert.False(player.IsTriggered(lows[1]), "controller 1 is the hand's");
+
+            failing.Fail = true;
+            Frame();
+            Frame();
+            Assert.False(player.IsTriggered(lows[1]), "still the hand's while it is tracked");
+            Assert.True(player.IsTriggered(lows[0]));
+        }
+        finally { system.Free(); }
     }
 
     [Fact]
