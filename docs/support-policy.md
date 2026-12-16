@@ -52,6 +52,14 @@ file behind. What this does not promise:
 - **Platforms**: this has been verified on Linux. Windows and macOS (replacing a file, a file another program holds
   open, permissions, a failed replace, an interrupted save, backups, temporary files) must be verified before 1.0.0-rc.1.
 
+The editor dock's saves of Godot resources (`.tres`, `.res`: actions, mapping contexts, configurations, device
+profiles, exported layouts) use Godot's own saver, which writes over its target. So the dock first copies the existing
+file beside it (a save that cannot even make that copy is refused and changes nothing), saves in place, and checks the
+file by loading it back and comparing every stored property with what was saved. If the save failed, the copy is
+renamed back, so the file is byte for byte what it was, and the dock reports the failure; a failed new file is removed.
+The same limits apply: no flush to the disk device, and a crash during the save leaves the copy
+(`<file>.<8 hex digits>.gei-save-backup`) beside the file rather than putting it back.
+
 A file the current version cannot read (written by a newer version, or damaged) is never saved over unseen: before a
 profile, recording, touch layout or profiler trace replaces it, it is kept, byte for byte, as `<file>.format<N>.bak`
 (a newer format `N`) or `<file>.unreadable.bak`. When that name holds a different backup, the next free one of

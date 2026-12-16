@@ -534,8 +534,8 @@ public partial class EnhancedInputDock : VBoxContainer
         var folder = _selectedPath.GetBaseDir();
         var path = $"{folder}/{name.ToLowerInvariant().Replace(' ', '_')}.tres";
         if (FileAccess.FileExists(path)) { SetStatus($"{path} already exists."); return; }
-        var error = ResourceSaver.Save(action, path);
-        if (error != Error.Ok) { SetStatus($"Could not save {path}: {error}"); return; }
+        var error = SafeResourceSave.Save(action, path);
+        if (error != Error.Ok) { SetStatus($"Could not save {path}: {error}. {SafeResourceSave.KeptNote}"); return; }
         var saved = ResourceLoader.Load<EnhancedInputAction>(path);
         _newActionName.Text = string.Empty;
         Change("Create action", binding, ActionBinding.PropertyName.Action, saved);
@@ -891,8 +891,8 @@ public partial class EnhancedInputDock : VBoxContainer
             new[] { ("*.tres", "Input mapping context") }, path =>
             {
                 var context = EnhancedInputMappingContext.Create(path.GetFile().GetBaseName());
-                var error = ResourceSaver.Save(context, path);
-                SetStatus(error == Error.Ok ? $"Created {path}" : $"Could not save {path}: {error}");
+                var error = SafeResourceSave.Save(context, path);
+                SetStatus(error == Error.Ok ? $"Created {path}" : $"Could not save {path}: {error}. {SafeResourceSave.KeptNote}");
                 EditorInterface.Singleton.GetResourceFilesystem().UpdateFile(path);
                 _selectedPath = path;
                 _selectedIndex = -1;
@@ -928,16 +928,16 @@ public partial class EnhancedInputDock : VBoxContainer
                 reused++;
                 continue;
             }
-            var error = ResourceSaver.Save(action, path);
-            if (error != Error.Ok) return $"Could not save {path}: {error}";
+            var error = SafeResourceSave.Save(action, path);
+            if (error != Error.Ok) return $"Could not save {path}: {error}. {SafeResourceSave.KeptNote}";
             saved[action] = ResourceLoader.Load<EnhancedInputAction>(path);
             created++;
         }
         foreach (var binding in imported.Context.Bindings) binding.Action = saved[binding.Action];
         var contextPath = dir.PathJoin("input_map.tres");
         for (int n = 2; FileAccess.FileExists(contextPath); n++) contextPath = dir.PathJoin($"input_map_{n}.tres");
-        var contextError = ResourceSaver.Save(imported.Context, contextPath);
-        if (contextError != Error.Ok) return $"Could not save {contextPath}: {contextError}";
+        var contextError = SafeResourceSave.Save(imported.Context, contextPath);
+        if (contextError != Error.Ok) return $"Could not save {contextPath}: {contextError}. {SafeResourceSave.KeptNote}";
         var text = $"Imported {imported.Actions.Count} action(s) ({created} new, {reused} existing) and {imported.Context.Bindings.Count} mapping(s) into {contextPath}.";
         if (imported.Skipped.Count > 0) text += $" Skipped {imported.Skipped.Count} event(s) without an equivalent: {string.Join("; ", imported.Skipped)}.";
         if (imported.Approximated.Count > 0) text += $" Approximated {imported.Approximated.Count}: {string.Join("; ", imported.Approximated)}.";
@@ -957,8 +957,8 @@ public partial class EnhancedInputDock : VBoxContainer
             new[] { ("*.tres", "Input action") }, path =>
             {
                 var action = EnhancedInputAction.Create(path.GetFile().GetBaseName(), ActionValueKind.Digital);
-                var error = ResourceSaver.Save(action, path);
-                SetStatus(error == Error.Ok ? $"Created {path}. Drag it from the Actions tab onto a mapping context." : $"Could not save {path}: {error}");
+                var error = SafeResourceSave.Save(action, path);
+                SetStatus(error == Error.Ok ? $"Created {path}. Drag it from the Actions tab onto a mapping context." : $"Could not save {path}: {error}. {SafeResourceSave.KeptNote}");
                 EditorInterface.Singleton.GetResourceFilesystem().UpdateFile(path);
                 Refresh();
                 if (error == Error.Ok && ResourceLoader.Load(path) is EnhancedInputAction saved)
@@ -974,8 +974,8 @@ public partial class EnhancedInputDock : VBoxContainer
         var entry = _contexts.FirstOrDefault(c => c.Path == path);
         if (entry.Context == null) return;
         entry.Context.NotifyBindingsChanged();
-        var error = ResourceSaver.Save(entry.Context, path);
-        if (error != Error.Ok) SetStatus($"Could not save {path}: {error}");
+        var error = SafeResourceSave.Save(entry.Context, path);
+        if (error != Error.Ok) SetStatus($"Could not save {path}: {error}. {SafeResourceSave.KeptNote}");
         Revalidate();
     }
 
