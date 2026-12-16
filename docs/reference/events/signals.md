@@ -72,6 +72,7 @@ Choose the signal on the object that owns the input, feature or tool. The signal
 
 ## InputUserPrompts
 
+- [Changed](InputUserPrompts.ChangedEventHandler.md)
 - [InputDeviceChanged](InputUserPrompts.InputDeviceChangedEventHandler.md)
 
 ## InputUserRebinding
@@ -83,3 +84,8 @@ Choose the signal on the object that owns the input, feature or tool. The signal
 ## InputUserRecording
 
 - [ReplayFinished](InputUserRecording.ReplayFinishedEventHandler.md)
+
+## RebindCapture
+
+- [Canceled](RebindCapture.CanceledEventHandler.md)
+- [Completed](RebindCapture.CompletedEventHandler.md)

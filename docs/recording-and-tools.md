@@ -88,12 +88,16 @@ the steps ticked, so the same calls give the same actions, event timestamps and 
 host is not the main host, so nothing it does reaches Godot's InputMap (an action's `MirrorToInputMap` is ignored),
 and several testers run side by side without touching each other or the game's own host.
 
+For the example, load a config with a startup context that binds **C** to
+`charge_attack` through a 0.5-second one-shot Hold trigger. Check the recent
+trigger after 0.6 seconds, when the one-shot phase may already have ended.
+
 # [C#](#tab/csharp)
 
 ```csharp
 using var tester = new InputTester(config);   // the configuration's startup contexts are active
 tester.Press(Key.C).TickFor(0.6);
-Assert.True(tester.User.IsTriggered(chargeAttack));
+Assert.True(tester.User.HasBufferedTrigger(chargeAttack, 0.2));
 tester.Release(Key.C).Tap(Key.Space);
 
 var wheel = tester.AddDevice("wheel", "Test Wheel");
@@ -107,7 +111,13 @@ var tester := InputTester.new()
 tester.load_configuration(config)
 tester.press_key(KEY_C)
 tester.tick_for(0.6)
-assert(tester.get_user().is_triggered(&"charge_attack"))
+assert(tester.get_user().has_buffered_trigger(&"charge_attack", 0.2))
+tester.release_key(KEY_C)
+tester.tap_key(KEY_SPACE)
+
+var wheel: InputDeviceInfo = tester.add_device("wheel", "Test Wheel", "")
+tester.set_control(wheel, "steering", -0.5)
+tester.tick(1)
 tester.close()
 ```
 

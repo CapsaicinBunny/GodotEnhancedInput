@@ -105,8 +105,7 @@ and events themselves: change those through the binding, the action or the layou
 # [C#](#tab/csharp)
 
 ```csharp
-user.Layouts.Set("southpaw");                 // throws for a layout the configuration does not have
-if (!user.Layouts.TrySet(savedLayoutId)) { }  // the Try form when it may be missing
+user.Layouts.TrySet("southpaw");
 // Return to the base bindings:
 user.Layouts.UseBase();
 ```
@@ -120,6 +119,10 @@ user.layouts.use_base()
 ```
 
 ---
+
+For an optional layout ID, check the result of C# `TrySet(id)` or GDScript
+`set_layout(id)` before updating the UI. C# `Set(id)` throws when the ID is
+missing.
 
 The layout a player chooses is kept in their profile (`user.Profiles.Current.Layout`) and saved with their rebinds
 (`user.Profiles.Save()`; see [Rebinding](rebinding.md#5-save-and-load)). Loading the profile, or giving it

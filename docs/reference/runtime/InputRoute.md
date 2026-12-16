@@ -1,6 +1,8 @@
 # InputRoute
 
-A route tells the preview host which window, devices, or manually fed events belong to a user. Exclusive claims reject conflicts; explicitly shared routes can receive the same supported sources.
+A route tells the host which window and devices supply input to a user, or whether
+the user receives input directly from code. Exclusive claims reject conflicts.
+Every route claiming a shared window or device must opt in to sharing.
 
 [Generated API reference](xref:GodotEnhancedInput.InputRoute).
 

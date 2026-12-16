@@ -38,7 +38,9 @@ attachment ends before `Detached` is called: its `Token` is canceled, and every 
 the backend is added again at once. What is still waiting is dropped. A thread the backend starts takes the attachment
 along, posts through it and stops when its token is canceled, so it can never write into a later attachment.
 The backend extension type is C#. In this example the driver's blocking read
-accepts the cancellation token and throws when that token cancels.
+accepts the cancellation token and throws when that token cancels. Its
+timestamps are unsigned microseconds, and each scalar reading goes in X of
+the vector passed to `SetControl`.
 
 ```csharp
 public override void Attached()
@@ -55,9 +57,11 @@ private void ReadLoop(BackendAttachment attachment)
         while (!attachment.Token.IsCancellationRequested)
         {
             var report = _driver.Read(attachment.Token);
-            attachment.PostLatest("steering", () => SetControl("wheel", 0, "steering", report.Steering, report.TimestampUsec));
+            attachment.PostLatest("steering", () =>
+                SetControl("wheel", 0, "steering", new Vector4(report.Steering, 0, 0, 0), report.TimestampUsec));
             if (report.ButtonChanged)
-                attachment.Post(() => SetControl("wheel", 0, "horn", report.Horn ? 1f : 0f, report.TimestampUsec));
+                attachment.Post(() =>
+                    SetControl("wheel", 0, "horn", new Vector4(report.Horn ? 1f : 0f, 0, 0, 0), report.TimestampUsec));
         }
     }
     catch (OperationCanceledException) when (attachment.Token.IsCancellationRequested) { }

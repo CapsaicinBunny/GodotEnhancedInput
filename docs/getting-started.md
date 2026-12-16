@@ -75,6 +75,7 @@ Open one of these scenes from the repository and press **F6** in Godot.
 > Godot 4.8 reports GDScript type-inference errors for `running` and `slot` in
 > `samples/controls_menu_gd/controls_menu.gd` on this alpha 6 revision. See
 > [Rebinding](rebinding.md) for the controls-screen workflow and API.
+> [Track the sample error on GitHub](https://github.com/CapsaicinBunny/GodotEnhancedInput/issues/168).
 
 ## Next
 

@@ -248,7 +248,7 @@ Both callbacks use the Jump action resource.
 ```csharp
 public override void _PhysicsProcess(double delta)
 {
-    if (user.Physics.WasTriggered(jump)) Jump();
+    if (user.Physics.WasTriggered(jumpAction)) Jump();
 }
 ```
 

@@ -288,6 +288,8 @@
     href: events/InputUserNode.ActionTriggeredEventHandler.md
   - name: InputUserNode.UserCreated
     href: events/InputUserNode.UserCreatedEventHandler.md
+  - name: InputUserPrompts.Changed
+    href: events/InputUserPrompts.ChangedEventHandler.md
   - name: InputUserPrompts.InputDeviceChanged
     href: events/InputUserPrompts.InputDeviceChangedEventHandler.md
   - name: InputUserRebinding.BindingsChanged
@@ -312,6 +314,10 @@
     href: events/pressed.md
   - name: Raised
     href: events/raised.md
+  - name: RebindCapture.Canceled
+    href: events/RebindCapture.CanceledEventHandler.md
+  - name: RebindCapture.Completed
+    href: events/RebindCapture.CompletedEventHandler.md
   - name: Released input edge
     href: events/released.md
   - name: SequenceEventArgs
