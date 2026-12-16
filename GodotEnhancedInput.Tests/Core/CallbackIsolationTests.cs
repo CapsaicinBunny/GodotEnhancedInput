@@ -211,21 +211,41 @@ public sealed class CallbackIsolationTests
         finally { host.Free(); }
     }
 
-    // NOT DECIDED (reported to the owner, Step 7): the profiler raises FrameRecorded inside the tick, unguarded, so a
-    // handler that throws escapes the tick (the host rethrows it). The tick's input is already published. Pinned so a
-    // change to it is a visible decision.
+    // Raised inside the tick: caught there (D2 of the Step 7 closure, #147). Logged once while it keeps failing and once
+    // when it works again; the handler after it is not called (one multicast delegate); every frame is recorded, the
+    // user's input carries on and so does the other user's tick. AddFrame, the game's own call, gets the throw.
     private static void FrameRecorded()
     {
-        var jump = Make.Action("cb_profiler");
-        using var rig = new UserRig().Add(Make.Context("C", Make.Bind(jump, Key.Space)));
-        var profiler = rig.User.Diagnostics.StartProfiling();
-        int seen = 0;
-        profiler.FrameRecorded += _ => Throw();
-        profiler.FrameRecorded += _ => seen++;
-        rig.User.Feed(Rig.KeyEvent(Key.Space, true));
-        Assert.Throws<HostileExtensionException>(() => rig.Tick());
-        Assert.Equal(0, seen);
-        Assert.True(rig.User.IsTriggered(jump));
-        rig.User.Diagnostics.StopProfiling();
+        var host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
+        try
+        {
+            var users = new[] { host.CreateUser(InputRoute.Manual()), host.CreateUser(InputRoute.Manual()) };
+            var jumps = new[] { Make.Action("cb_profiler0"), Make.Action("cb_profiler1") };
+            for (int i = 0; i < 2; i++) users[i].PushContext(Make.Context("C", Make.Bind(jumps[i], Key.Space)));
+            var profiler = users[0].Diagnostics.StartProfiling();
+            profiler.IncludeIdle = true;
+            bool fail = true;
+            int seen = 0;
+            profiler.FrameRecorded += _ => { if (fail) Throw(); };
+            profiler.FrameRecorded += _ => seen++;
+            foreach (var user in users) user.Feed(Rig.KeyEvent(Key.Space, true));
+            for (int t = 0; t < 5; t++) host.Tick(Rig.Dt);
+            Assert.True(users[0].IsTriggered(jumps[0]));
+            Assert.True(users[1].IsTriggered(jumps[1]), "the other user ticked");
+            Assert.Equal(0, seen);
+            Assert.Equal(5, profiler.Frames.Count);
+            Assert.Equal(1, profiler.HandlerFaultsLogged);
+
+            fail = false;
+            host.Tick(Rig.Dt);
+            Assert.Equal(1, seen);
+            Assert.Equal(6, profiler.Frames.Count);
+            Assert.Equal(1, profiler.HandlerRecoveriesLogged);
+
+            fail = true;
+            Assert.Throws<HostileExtensionException>(() => profiler.AddFrame(new ProfiledFrame()));
+            users[0].Diagnostics.StopProfiling();
+        }
+        finally { host.Free(); }
     }
 }

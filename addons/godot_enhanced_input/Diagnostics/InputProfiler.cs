@@ -376,7 +376,21 @@ public sealed class InputProfiler
     public IReadOnlyDictionary<string, EventArrivalStats> Arrivals => _arrivals;
 
     /// <summary>Raised after each recorded tick.</summary>
+    /// <remarks>
+    /// Raised inside the user's tick: a handler that throws is logged (once while it keeps failing, and once when it
+    /// works again) and does not stop the tick; the frame is recorded all the same, and so are the next ones. As for any
+    /// C# event, the handlers added after it are not called for that frame. Raised by <see cref="AddFrame"/>, a handler
+    /// that throws reaches that call.
+    /// </remarks>
     public event Action<ProfiledFrame> FrameRecorded;
+
+    // A FrameRecorded handler that throws inside the tick, logged as a run of failures (created at the first one).
+    private FaultRuns _handlerFaults;
+    private const string FrameRecordedHandler = "a FrameRecorded handler";
+
+    // Tests: the lines logged for a failing FrameRecorded handler and its recoveries.
+    internal int HandlerFaultsLogged => _handlerFaults?.Logged ?? 0;
+    internal int HandlerRecoveriesLogged => _handlerFaults?.Recoveries ?? 0;
 
     /// <summary>The recorded ticks, oldest first.</summary>
     public IReadOnlyList<ProfiledFrame> Frames
@@ -407,10 +421,15 @@ public sealed class InputProfiler
     public void AddFrame(ProfiledFrame frame)
     {
         if (frame == null) return;
+        Store(frame);
+        FrameRecorded?.Invoke(frame);
+    }
+
+    private void Store(ProfiledFrame frame)
+    {
         _ring[_head] = frame;
         _head = (_head + 1) % Capacity;
         if (_count < Capacity) _count++;
-        FrameRecorded?.Invoke(frame);
     }
 
     /// <summary>Names of every action seen in the recorded ticks, sorted.</summary>
@@ -459,7 +478,16 @@ public sealed class InputProfiler
         // Measured only while profiling: how long the tick took to process (including recording it).
         if (frame.BeganTicks != 0)
             frame.ProcessUsec = (System.Diagnostics.Stopwatch.GetTimestamp() - frame.BeganTicks) * 1_000_000.0 / System.Diagnostics.Stopwatch.Frequency;
-        AddFrame(frame);
+        Store(frame);
+        // Inside the tick: a handler's failure is the game's, not the tick's (owner decision D2 of the Step 7 closure, #147).
+        var handlers = FrameRecorded;
+        if (handlers == null) return;
+        try
+        {
+            handlers(frame);
+            _handlerFaults?.Succeeded(this, FrameRecordedHandler);
+        }
+        catch (Exception e) when (FaultRuns.Recoverable(e)) { (_handlerFaults ??= new FaultRuns()).Failed(this, FrameRecordedHandler, e); }
     }
 
     internal bool Wants(EnhancedInputAction action)
