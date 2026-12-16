@@ -1,20 +1,19 @@
 using FluentAssertions;
 using Godot;
 
-namespace GodotEnhancedInput.Tests.KnownDefects;
+namespace GodotEnhancedInput.Tests.Players;
 
 /// <summary>
-/// Backend lifecycle and event routing defects against docs/backends.md (Lifecycle table and "Posting is open only while
-/// the backend is attached"). Reproductions recovered from the PR 99 audit (SurfacesSuspectedBugTests at 12e15df2),
-/// reviewed individually in Step 8. See KnownDefects/README.md. The two #153 reproductions (freeing the host) were
-/// promoted to <c>Players/HostTeardownBackendTests</c> when the defect was fixed.
+/// A backend's device connections and the events it takes, against docs/backends.md (#154, #155). These were the
+/// known-defect reproductions recovered from the PR 99 audit (SurfacesSuspectedBugTests at 12e15df2), reviewed in Step 8
+/// and promoted unchanged once the defects were fixed. The #153 reproductions are in <c>HostTeardownBackendTests</c>.
 /// </summary>
 [Collection("Godot")]
-public sealed class BackendLifecycleKnownDefects
+public sealed class BackendEventTests
 {
     private sealed class Reader : InputBackend
     {
-        public override string Name => "known-defect reader";
+        public override string Name => "event reader";
         public InputDeviceInfo Device;
         public System.Func<InputEvent, bool> OnEvent;
 
@@ -26,9 +25,9 @@ public sealed class BackendLifecycleKnownDefects
     }
 
     // EnhancedInput.DeviceConnectionChanged: "Raised when a device connects or disconnects". Adding a device that is
-    // already connected keeps its record and ConnectionCount (nothing connected), yet raises the event again.
-    [Fact(Explicit = true)]
-    [Trait("KnownDefect", "#155")]
+    // already connected keeps its record and ConnectionCount (nothing connected), so it raises nothing (it used to
+    // raise the event again).
+    [Fact]
     public void AddingAConnectedDeviceAgain_RaisesNoSecondConnection()
     {
         var host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
@@ -47,9 +46,8 @@ public sealed class BackendLifecycleKnownDefects
 
     // docs/backends.md: "HandleEvent(event), once per event, before the users see it. Return true when the event was the
     // backend's own (MIDI): the users then do not get it." Under the default GuiPolicy.RespectGui, an event a backend
-    // took in _Input still reaches the users when Godot offers it again in _UnhandledInput.
-    [Fact(Explicit = true)]
-    [Trait("KnownDefect", "#154")]
+    // took in _Input used to reach the users when Godot offered it again in _UnhandledInput.
+    [Fact]
     public void AnEventABackendTakes_UnderRespectGui_ReachesNoUser()
     {
         var root = ((SceneTree)Engine.GetMainLoop()).Root;

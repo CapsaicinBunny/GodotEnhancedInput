@@ -144,8 +144,9 @@ public partial class EnhancedInput
         device.Role = device.Profile?.Role ?? GuessCustomRole(deviceType, name);
         if (features.HasValue) ApplyFeatures(device, features.Value);   // before anyone hears of the device
         if (HasUsers) SyncAllDeviceOwnership();   // before anyone hears of it: a handler finds the device its users'
+        if (!reconnect) return device;   // already connected: nothing connected, so nothing is announced (#155)
         RaiseDeviceConnectionChanged(device, true);
-        if (reconnect) DeviceCame(device);
+        DeviceCame(device);
         return device;
     }
 

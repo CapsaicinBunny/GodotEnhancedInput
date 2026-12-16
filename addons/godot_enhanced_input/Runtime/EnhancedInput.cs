@@ -275,12 +275,23 @@ public partial class EnhancedInput : Node
     /// through a relay only the window's own events (and its game action events) reach users: the rest already came
     /// through the host.
     /// </summary>
+    // The event a backend took at the Early stage, so the Unhandled offer of the same event skips the users.
+    [IgnoreMember]
+    private InputEvent _backendTakenEvent;
+
     [IgnoreMember]
     internal bool FeedEvent(InputEvent @event, IntakeStage stage, Window window, bool viaRelay)
     {
         if (@event == null) return false;
         bool windowEvent = @event is InputEventFromWindow or InputEventAction;
         if (viaRelay && !windowEvent) return false;
+        // An event a backend took when it was first offered is not the users' when Godot offers it again, unhandled by
+        // the GUI (RespectGui reads presses at that stage): a backend's event never reaches a user (#154).
+        if (stage == IntakeStage.Unhandled && _backendTakenEvent != null && ReferenceEquals(@event, _backendTakenEvent))
+        {
+            _backendTakenEvent = null;
+            return false;
+        }
         // Events a backend turns into its own controls (MIDI): once, before any user sees them.
         if (stage != IntakeStage.Unhandled)
             foreach (var backend in _backends)
@@ -297,7 +308,11 @@ public partial class EnhancedInput : Node
                     BackendFaults.Failed(backend, nameof(InputBackend.HandleEvent), e);
                     taken = false;
                 }
-                if (taken) return false;
+                if (taken)
+                {
+                    if (stage == IntakeStage.Early) _backendTakenEvent = @event;   // Godot may offer it again, unhandled
+                    return false;
+                }
             }
         @event = ApplyDeviceProfile(@event);
         // A pad whose owner is still being asked (ResolveJoypadReconnect) gives nobody anything yet.
