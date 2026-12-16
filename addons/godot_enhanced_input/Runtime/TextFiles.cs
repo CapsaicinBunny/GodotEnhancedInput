@@ -26,6 +26,11 @@ internal static class TextFiles
     /// content stays in the moved-aside file (named in a pushed error) rather than being deleted. The text is not
     /// flushed to the disk device (no fsync): a power loss right after a save is not covered.
     /// </para>
+    /// <para>
+    /// A read-only target is replaced on every system, as a rename replaces it on Linux: its read-only attribute
+    /// (Windows, macOS) is cleared for the replacement and set again if the replacement fails. When it cannot be
+    /// cleared, the save is <see cref="Error.FileNoPermission"/> and the target is left as it was.
+    /// </para>
     /// </summary>
     internal static Error Write(string path, string text) => WriteBytes(path, System.Text.Encoding.UTF8.GetBytes(text ?? string.Empty), replace: true);
 
@@ -49,9 +54,24 @@ internal static class TextFiles
             DirAccess.RemoveAbsolute(source);   // the file this call created, and nothing else
             return stored;
         }
-        var replaced = !replace && (FileAccess.FileExists(path) || DirAccess.DirExistsAbsolute(ProjectSettings.GlobalizePath(path)))
-            ? Error.AlreadyExists
-            : Replace(source, ProjectSettings.GlobalizePath(path), path);
+        Error replaced;
+        if (!replace && (FileAccess.FileExists(path) || DirAccess.DirExistsAbsolute(ProjectSettings.GlobalizePath(path))))
+            replaced = Error.AlreadyExists;
+        else
+        {
+            // A read-only target (an attribute Windows, macOS and the BSDs have) is replaced as on Linux, where a rename
+            // replaces it: its attribute is cleared just before, and set again when the replacement fails. On Windows the
+            // rename cannot replace it, and a moved-aside read-only file cannot be deleted, so without this a successful
+            // save left the old file beside it. If the attribute cannot be cleared, the save is refused and nothing changes.
+            bool readOnly = replace && FileAccess.FileExists(path) && FileAccess.GetReadOnlyAttribute(path);
+            if (readOnly && FileAccess.SetReadOnlyAttribute(path, false) != Error.Ok)
+                replaced = Error.FileNoPermission;
+            else
+            {
+                replaced = Replace(source, ProjectSettings.GlobalizePath(path), path);
+                if (readOnly && replaced != Error.Ok && FileAccess.FileExists(path)) FileAccess.SetReadOnlyAttribute(path, true);
+            }
+        }
         if (replaced != Error.Ok && FileAccess.FileExists(temporary)) DirAccess.RemoveAbsolute(source);
         return replaced;
     }

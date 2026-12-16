@@ -116,6 +116,69 @@ public sealed class SafeSaveContentionTests
         finally { Cleanup(folder); }
     }
 
+    // ---- a read-only target (Step 8, W2) ----------------------------------------------------------------------------
+
+    // A read-only target is replaced as on Linux (where a rename replaces it whatever its mode): the save is Ok, the file
+    // holds the new text, nothing of this save is left beside it, and a file of someone else's that only looks like a
+    // moved-aside one is left as it was. On Windows a successful save used to leave the old file moved aside, because a
+    // read-only file can be renamed there but not deleted. RenameOverExistingFails takes the moved-aside path everywhere.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_read_only_target_is_replaced_completely_and_an_unrelated_old_file_is_kept(bool renameOverExistingFails)
+    {
+        string folder = NewFolder();
+        try
+        {
+            string target = System.IO.Path.Combine(folder, "saved.txt");
+            string unrelated = target + ".0badf00d.old";
+            System.IO.File.WriteAllText(target, "old");
+            System.IO.File.WriteAllText(unrelated, "someone else's");
+            System.IO.File.SetAttributes(target, System.IO.FileAttributes.ReadOnly);
+            TextFiles.Faults.RenameOverExistingFails = renameOverExistingFails;
+
+            Assert.Equal(Error.Ok, TextFiles.Write(target, "new"));
+
+            Assert.Equal("new", System.IO.File.ReadAllText(target));
+            Assert.Equal("someone else's", System.IO.File.ReadAllText(unrelated));
+            var files = System.IO.Directory.GetFiles(folder).Select(System.IO.Path.GetFileName).Order(StringComparer.Ordinal);
+            Assert.Equal(new[] { "saved.txt", "saved.txt.0badf00d.old" }, files);
+        }
+        finally
+        {
+            TextFiles.Faults.Reset();
+            Cleanup(folder);
+        }
+    }
+
+    // A read-only target whose replacement fails is kept as it was: its text, and its read-only attribute, which the
+    // save cleared to replace it, is set again. Nothing is left beside it, and the error is the replacement's.
+    [Fact]
+    public void A_read_only_target_whose_replacement_fails_is_kept_read_only()
+    {
+        string folder = NewFolder();
+        try
+        {
+            string target = System.IO.Path.Combine(folder, "saved.txt");
+            System.IO.File.WriteAllText(target, "old");
+            System.IO.File.SetAttributes(target, System.IO.FileAttributes.ReadOnly);
+            TextFiles.Faults.RenameOverExistingFails = true;
+            TextFiles.Faults.SecondRenameFails = true;
+
+            Assert.NotEqual(Error.Ok, TextFiles.Write(target, "new"));
+
+            Assert.Equal("old", System.IO.File.ReadAllText(target));
+            Assert.Equal(new[] { "saved.txt" }, System.IO.Directory.GetFiles(folder).Select(System.IO.Path.GetFileName));
+            if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())   // where Godot has the attribute
+                Assert.True(System.IO.File.GetAttributes(target).HasFlag(System.IO.FileAttributes.ReadOnly), "the read-only attribute was not set again");
+        }
+        finally
+        {
+            TextFiles.Faults.Reset();
+            Cleanup(folder);
+        }
+    }
+
     // Unix permissions (the test returns on Windows before it gets here; the guard says so to the platform analyzer).
     private static void SetFolderMode(string folder, System.IO.UnixFileMode mode)
     {
