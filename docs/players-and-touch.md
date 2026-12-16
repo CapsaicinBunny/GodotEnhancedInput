@@ -29,6 +29,10 @@ every route claiming the same window or device is `.Shared()`; a conflict throws
 (`TrySetRoute` reports it instead) and changes nothing. A pad a route names reaches that user only; joypad sources
 with device −1 read any pad the user has, so one context works for every user.
 
+Two players on one keyboard (one on WASD, one on the arrow keys) is not supported in this version. The keyboard is
+part of the window: one user receives it, or every user whose window route is `.Shared()` receives every key. No
+route splits the keys between users.
+
 ### Joypads
 
 ```csharp
