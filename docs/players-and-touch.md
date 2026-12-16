@@ -4,7 +4,7 @@
 
 Each local player is an `InputUser`, made by a host (the `EnhancedInput` autoload, or a host of your own) with a
 route that says where its input comes from. Each user has its own contexts, raw input, action states and
-rebinding profile. Nothing exists until the game makes it: there is no default player.
+rebinding profile. The game creates each user explicitly, or adds an `InputUserNode` to own it.
 
 Create a window user for keyboard and pointer input, and give the second user a route for its gamepad.
 In these examples `pad` is a connected gamepad selected by the lobby, and `gameplay`

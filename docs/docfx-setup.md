@@ -16,9 +16,9 @@ Open http://localhost:8080 to preview the generated site. Rebuild the assembly a
 API changes. The build writes the assembly to `docs/obj/`, the reference metadata to `docs/api/`,
 and the HTML site to `docs/_site/`.
 
-Use Node.js for the API table-of-contents step. It groups the types produced by DocFX and adds
-links from available API types to their manual pages. When rebuilding against another checkout,
-start with fresh API metadata so the reference matches that checkout.
+Use Node.js for the API table-of-contents step. It groups the types produced by DocFX,
+links them to their manual pages, and clears generated type pages left by an earlier
+assembly. Run metadata generation before the grouping step when rebuilding against another checkout.
 
 Use the Debug configuration so the API reference includes Godot's editor-only plugin and dock types.
 

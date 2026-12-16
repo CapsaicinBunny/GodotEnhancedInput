@@ -5,7 +5,7 @@ a script reaches only them (and the signals, exported properties and engine call
 C# PascalCase methods and properties are not registered for scripts, since Godot tells overloads apart only by their
 number of arguments and a C# overload called from GDScript could run the wrong one. The `EnhancedInput` autoload (the
 host) makes users, and a user reads actions, holds contexts, takes subscriptions and input from code, and has a view
-per loop. The host reads no actions and takes no player index. An action or a context is given as the resource, its
+per loop. Read actions from the user or its loop view. An action or a context is given as the resource, its
 id or its name (an id first, then a name; a name two of them share is an error). Every method takes all its
 arguments, `null` for "none": GDScript gets no default arguments from C#.
 
