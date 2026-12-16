@@ -409,7 +409,7 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
     // ------------------------------------------------------------------
 
     [Fact]
-    public void Capture_IsEachLoopsOwnPublication_WhileCaptureFrameIsTheLatestTick()
+    public void Capture_IsEachLoopsOwnPublication_WhileCaptureTickIsTheLatestTick()
     {
         var host = Host();
         try

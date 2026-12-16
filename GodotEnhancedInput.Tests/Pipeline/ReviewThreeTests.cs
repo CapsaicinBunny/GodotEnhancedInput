@@ -11,16 +11,6 @@ public class ReviewThreeTests
     //  Time within a frame
     // ------------------------------------------------------------------
 
-    private static (Rig Rig, Func<ulong> Advance) TimedRig(params ActionBinding[] bindings)
-    {
-        var rig = new Rig().Add(Make.Context("C", bindings));
-        ulong now = 1_000_000;
-        rig.Player.Clock = () => now;
-        rig.Player.UseEventTimes = true;
-        rig.Tick();   // the first frame starts the clock
-        return (rig, null);
-    }
-
     [Fact]
     public void ALongPressWithinOneSlowFrame_IsNotATap_AndHoldsCountItsRealLength()
     {
@@ -160,6 +150,7 @@ public class ReviewThreeTests
         ulong now = 1_000_000;
         InputRecording recording;
         var live = new List<string>();
+        var liveTap = ActionEvents.None;
         Func<EnhancedInputMappingContext> context = () => Make.Context("C",
             Make.Bind(tap, Key.Space, new TapTrigger { TapSeconds = 0.2f }), Make.Bind(run, Key.Shift));
         using (var rig = new Rig().Add(context()))
@@ -172,6 +163,7 @@ public class ReviewThreeTests
             now += 400_000; rig.Release(Key.Space);
             now += 10_000; rig.Tick(1, 0.42);
             live.Add($"{rig.Player.GetEvents(tap)}|{rig.Player.GetEvents(run)}");
+            liveTap = rig.Player.GetEvents(tap);
             rig.Player.ClearRawInput(InputEndReason.FocusLost);
             rig.Tick();
             live.Add($"{rig.Player.GetEvents(run)}|{rig.Player.GetState(run).EndReason}");
@@ -188,7 +180,8 @@ public class ReviewThreeTests
         replay.Tick();
         replayed.Add($"{replay.Player.GetEvents(run)}|{replay.Player.GetState(run).EndReason}");
         replayed.Should().Equal(live);
-        live[0].Should().NotContain("Triggered|", "the 0.4 s press was not a tap, live or replayed");
+        (liveTap & ActionEvents.Triggered).Should().Be(ActionEvents.None, "the 0.4 s press was not a tap, live or replayed");
+        (liveTap & ActionEvents.Started).Should().Be(ActionEvents.Started, "the press was seen");
     }
 
     [Fact]
@@ -322,12 +315,16 @@ public class ReviewThreeTests
         rig.Player.HapticRefreshSeconds = 100f;
         var handle = rig.Player.Haptics.Play(HapticEffect.Constant(1f, 1f, 0f), loop: true, strength: 0.5f);
         output.Log.Clear();
-        for (int i = 0; i < 5; i++)
+        handle.Strength += 0.01f;
+        rig.Player.UpdateHaptics(0.01);
+        output.Log.Should().BeEmpty("one 0.01 step is below the threshold, and no refresh is due");
+        for (int i = 0; i < 4; i++)
         {
             handle.Strength += 0.01f;
             rig.Player.UpdateHaptics(0.01);
         }
-        output.Log.Should().NotBeEmpty("0.01 steps add up past the threshold");
+        output.Log.Should().NotBeEmpty("0.01 steps add up past the threshold")
+            .And.OnlyContain(l => l.StartsWith("start 1 "));
     }
 
     [Fact]

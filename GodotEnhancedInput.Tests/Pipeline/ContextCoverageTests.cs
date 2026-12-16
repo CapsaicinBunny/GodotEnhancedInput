@@ -247,8 +247,8 @@ public class ContextCoverageTests
         rig.Tick();
 
         rig.Player.GetContexts().Should().BeEmpty();
-        removed.Should().BeEquivalentTo(new[] { a, b });
-        removed.Should().HaveCount(2);
+        // Each context once, by identity (the order of the removals is not promised).
+        removed.Should().HaveCount(2).And.Contain(a).And.Contain(b);
         rig.Player.WasCanceled(jump).Should().BeTrue();
         rig.Player.WasCanceled(fire).Should().BeTrue();
         rig.Player.GetState(jump).EndReason.Should().Be(InputEndReason.ContextRemoved);

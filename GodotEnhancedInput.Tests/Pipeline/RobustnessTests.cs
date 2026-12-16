@@ -205,6 +205,11 @@ public class RobustnessTests(EngineFixture fixture)
         rig.Player.FeedEvent(Pad(1));
         rig.Tick();
         rig.Player.IsTriggered(jump).Should().BeFalse();
+
+        // The press does reach the pad-1 binding once nothing above takes it.
+        rig.Player.ForceRemoveContext(rig.Player.GetContexts()[0]);
+        rig.Tick();
+        rig.Player.IsTriggered(jump).Should().BeTrue("pad 1's A is still held");
     }
 
     [Fact]
@@ -216,9 +221,15 @@ public class RobustnessTests(EngineFixture fixture)
             .Add(Make.Context("low", Make.Bind(interact, InputSource.ForKey(Key.A, KeyMatch.Logical))))
             .Add(Make.Context("top", Make.Bind(Make.Action("ability"), InputSource.ForKey(Key.Q))), 10);
 
+        var top = rig.Player.GetContexts()[0];
         rig.Player.FeedEvent(new InputEventKey { PhysicalKeycode = Key.Q, Keycode = Key.A, Pressed = true });
         rig.Tick();
         rig.Player.IsTriggered(interact).Should().BeFalse();
+
+        // Without the physical binding above, the logical binding reads the same key.
+        rig.Player.ForceRemoveContext(top);
+        rig.Tick();
+        rig.Player.IsTriggered(interact).Should().BeTrue("the key in the Q position produces \"A\"");
     }
 
     // ------------------------------------------------------------------

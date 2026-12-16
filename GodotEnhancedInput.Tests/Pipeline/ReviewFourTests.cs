@@ -246,6 +246,12 @@ public class ReviewFourTests
 
             var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C", Make.Bind(steer, InputSource.ForDeviceControl("wheel", "steering", b.Device.Index))));
+            a.Steer(-0.25f);
+            b.Steer(0.5f);
+            c.Steer(-0.75f);
+            system.Tick(Rig.Dt);
+            player.GetValue(steer).AsFloat().Should().Be(0.5f, "the binding reads b's wheel, and only it");
+
             b.Unplug();
             b.Steer(1f);   // a removed device still talking
             system.Tick(Rig.Dt);

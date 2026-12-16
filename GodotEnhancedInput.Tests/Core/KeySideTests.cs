@@ -37,10 +37,15 @@ public class KeySideTests
     [Fact]
     public void Names_ShowTheSide()
     {
+        bool before = InputPrompts.LayoutLabelsSupported;
         InputPrompts.LayoutLabelsSupported = false;
-        InputPrompts.GetName(InputSource.ForKey(Key.Shift, KeyLocation.Left)).Should().StartWith("Left ");
-        InputPrompts.GetName(InputSource.ForKey(Key.Ctrl, KeyLocation.Right)).Should().StartWith("Right ");
-        InputPrompts.GetName(InputSource.ForKey(Key.Shift)).Should().NotContain("Left");
+        try
+        {
+            InputPrompts.GetName(InputSource.ForKey(Key.Shift, KeyLocation.Left)).Should().StartWith("Left ");
+            InputPrompts.GetName(InputSource.ForKey(Key.Ctrl, KeyLocation.Right)).Should().StartWith("Right ");
+            InputPrompts.GetName(InputSource.ForKey(Key.Shift)).Should().NotContain("Left");
+        }
+        finally { InputPrompts.LayoutLabelsSupported = before; }   // a static: leave it as other tests expect
     }
 
     [Fact]
