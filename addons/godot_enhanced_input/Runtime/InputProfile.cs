@@ -24,6 +24,10 @@ public sealed class InputProfile
     public string Name { get; set; } = "default";
 
     /// <summary>Raised whenever an override is added, changed or removed.</summary>
+    /// <remarks>
+    /// The users the profile is given to have heard of the change before it is raised (they use it from their next
+    /// tick). A handler that throws reaches the call that changed the profile, and the handlers after it are not called.
+    /// </remarks>
     public event Action Changed
     {
         add => _changed += value;
@@ -32,9 +36,17 @@ public sealed class InputProfile
 
     private Action _changed;
 
-    // Raised just before Changed: an open rebinding session records the change here, so every Changed handler (the
-    // runtime's BindingsChanged among them) already sees it as an undo step.
+    // The plugin's own listeners, raised just before Changed, so a game's Changed handler that throws cannot keep them
+    // from hearing of the change: an open rebinding session first (ObserveFirst), which records the change, so every
+    // later handler (the runtimes' BindingsChanged among them) already sees it as an undo step; then every runtime the
+    // profile is given to, which rebuilds its bindings from it (owner decision D1 of the Step 7 closure, #146).
     internal event Action ChangedFirst;
+
+    // Adds a listener ahead of the others on ChangedFirst (removed with -=, as any).
+    internal void ObserveFirst(Action listener) => ChangedFirst = listener + ChangedFirst;
+
+    // Tests: how many of the plugin's listeners the profile has.
+    internal int PluginListeners => ChangedFirst?.GetInvocationList().Length ?? 0;
 
     private void InvokeChanged()
     {

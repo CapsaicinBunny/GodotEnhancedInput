@@ -67,7 +67,7 @@ public sealed partial class InputRebindSession : RefCounted, IScriptCalls
         _runtime = state.Runtime;
         _profile = _runtime.Profile;
         _begin = _last = Take(_profile);
-        _profile.ChangedFirst += OnProfileChanged;   // before the runtime's BindingsChanged and other Changed handlers
+        _profile.ObserveFirst(OnProfileChanged);   // before the runtimes' BindingsChanged and every Changed handler
         _runtime.ProfileReplaced += OnProfileReplaced;
         OpenOnProfile.AddOrUpdate(_profile, this);
         if (closeWith != null && IsInstanceValid(closeWith))

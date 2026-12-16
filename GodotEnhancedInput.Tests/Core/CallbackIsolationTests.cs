@@ -139,38 +139,76 @@ public sealed class CallbackIsolationTests
         Assert.True(rig.User.IsTriggered(jump), "the rebind was made");
     }
 
-    // Raised by the game's own SetOverride call: the throw goes back to that call.
-    // NOT DECIDED (reported to the owner, Step 7): the runtime listens on the same event, so a game handler added before
-    // the profile is handed to the user runs first, and when it throws the runtime never rebuilds: the override is not
-    // used until something else rebuilds. Pinned so a change to it is a visible decision.
+    // Raised by the game's own SetOverride call: the throw goes back to that call (the multicast contract). The runtime
+    // listens among the plugin's own listeners, before every Changed handler (D1 of the Step 7 closure, #146): the
+    // override is used whether the throwing handler was added before or after the profile was handed to the user, and
+    // the key it replaced no longer drives the action.
     private static void ProfileChanged()
     {
-        var jump = Make.Action("cb_profile");
-        var binding = Make.Bind(jump, Key.Space);
-        binding.RebindId = "cb_profile_slot";
-        using var rig = new UserRig().Add(Make.Context("C", binding));
-        var profile = new InputProfile();
-        profile.Changed += Throw;
-        rig.User.Profiles.Current = profile;
-        rig.Tick();
-        Assert.Throws<HostileExtensionException>(() => profile.SetOverride("cb_profile_slot", InputSource.ForKey(Key.J)));
-        rig.User.Feed(Rig.KeyEvent(Key.J, true));
-        rig.Tick();
-        Assert.False(rig.User.IsTriggered(jump), "NOT DECIDED: the runtime did not see the override");
+        foreach (bool handlerFirst in new[] { true, false })
+        {
+            var jump = Make.Action("cb_profile");
+            var binding = Make.Bind(jump, Key.Space);
+            binding.RebindId = "cb_profile_slot";
+            using var rig = new UserRig().Add(Make.Context("C", binding));
+            var profile = new InputProfile();
+            if (handlerFirst) profile.Changed += Throw;
+            rig.User.Profiles.Current = profile;
+            if (!handlerFirst) profile.Changed += Throw;
+            rig.Tick();
+            Assert.Throws<HostileExtensionException>(() => profile.SetOverride("cb_profile_slot", InputSource.ForKey(Key.J)));
+            rig.User.Feed(Rig.KeyEvent(Key.Space, true));
+            rig.Tick();
+            Assert.False(rig.User.IsTriggered(jump), "Space was replaced");
+            rig.User.Feed(Rig.KeyEvent(Key.J, true));
+            rig.Tick();
+            Assert.True(rig.User.IsTriggered(jump), handlerFirst ? "handler added first" : "handler added after");
+        }
+    }
 
-        // A handler added after the profile is handed over runs after the runtime's: the override is used.
-        var jump2 = Make.Action("cb_profile2");
-        var binding2 = Make.Bind(jump2, Key.Space);
-        binding2.RebindId = "cb_profile_slot2";
-        using var rig2 = new UserRig().Add(Make.Context("C", binding2));
-        var profile2 = new InputProfile();
-        rig2.User.Profiles.Current = profile2;
-        profile2.Changed += Throw;
-        rig2.Tick();
-        Assert.Throws<HostileExtensionException>(() => profile2.SetOverride("cb_profile_slot2", InputSource.ForKey(Key.J)));
-        rig2.User.Feed(Rig.KeyEvent(Key.J, true));
-        rig2.Tick();
-        Assert.True(rig2.User.IsTriggered(jump2));
+    [Fact]
+    public void AProfileSharedByTwoUsers_RebuildsBoth_ThoughAGameHandlerThrows()
+    {
+        var host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
+        try
+        {
+            var profile = new InputProfile();
+            profile.Changed += Throw;
+            var users = new[] { host.CreateUser(InputRoute.Manual()), host.CreateUser(InputRoute.Manual()) };
+            var jumps = new[] { Make.Action("cb_shared0"), Make.Action("cb_shared1") };
+            for (int i = 0; i < 2; i++)
+            {
+                var binding = Make.Bind(jumps[i], Key.Space);
+                binding.RebindId = "cb_shared_slot";
+                users[i].PushContext(Make.Context("C", binding));
+                users[i].Profiles.Current = profile;
+            }
+            host.Tick(Rig.Dt);
+            Assert.Equal(2, profile.PluginListeners);
+            Assert.Throws<HostileExtensionException>(() => profile.SetOverride("cb_shared_slot", InputSource.ForKey(Key.J)));
+            for (int i = 0; i < 2; i++)
+            {
+                users[i].Feed(Rig.KeyEvent(Key.Space, true));
+                host.Tick(Rig.Dt);
+                Assert.False(users[i].IsTriggered(jumps[i]), $"user {i}: Space was replaced");
+                users[i].Feed(Rig.KeyEvent(Key.J, true));
+                host.Tick(Rig.Dt);
+                Assert.True(users[i].IsTriggered(jumps[i]), $"user {i}");
+            }
+
+            // Replaced: the old profile no longer reaches the user. Closed: nor the user's runtime.
+            var other = new InputProfile();
+            users[0].Profiles.Current = other;
+            Assert.Equal(1, profile.PluginListeners);
+            Assert.Equal(1, other.PluginListeners);
+            users[1].Close();
+            host.Tick(Rig.Dt);
+            Assert.Equal(0, profile.PluginListeners);
+            users[0].Close();
+            host.Tick(Rig.Dt);
+            Assert.Equal(0, other.PluginListeners);
+        }
+        finally { host.Free(); }
     }
 
     // NOT DECIDED (reported to the owner, Step 7): the profiler raises FrameRecorded inside the tick, unguarded, so a

@@ -1233,6 +1233,7 @@ internal partial class InputPlayer
     {
         if (what == NotificationParented) _host = GetParent() as EnhancedInput;
         else if (what == NotificationUnparented) _host = null;
+        else if (what == NotificationPredelete) DetachProfile();   // a profile outliving the runtime keeps no listener of it
     }
 
     /// <summary>The strongest channel an action's input comes from now, for its provenance (null when none).</summary>

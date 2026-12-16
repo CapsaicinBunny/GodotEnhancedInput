@@ -45,7 +45,7 @@ internal partial class InputPlayer
         }
         set
         {
-            if (_profile != null) _profile.Changed -= _profileChanged;
+            DetachProfile();
             var replaced = _profile;
             AttachProfile(value ?? new InputProfile());
             if (replaced != null && !ReferenceEquals(replaced, _profile)) ProfileReplaced?.Invoke();
@@ -61,16 +61,26 @@ internal partial class InputPlayer
     private void AttachProfile(InputProfile profile)
     {
         _profile = profile;
-        // Profiles can outlive the Godot node and be shared by several runtimes.
+        // Profiles can outlive the Godot node and be shared by several runtimes. The runtime listens among the plugin's
+        // own listeners (ChangedFirst), ahead of the game's Changed handlers, so one of those that throws does not keep
+        // it from rebuilding its bindings.
         var owner = new WeakReference<InputPlayer>(this);
         Action changed = null;
         changed = () =>
         {
             if (owner.TryGetTarget(out var player) && IsInstanceValid(player)) player.OnProfileChanged();
-            else profile.Changed -= changed;
+            else profile.ChangedFirst -= changed;
         };
         _profileChanged = changed;
-        profile.Changed += changed;
+        profile.ChangedFirst += changed;
+    }
+
+    // Stops listening to the profile: when another takes its place, and when the runtime is freed (a closed user).
+    [IgnoreMember]
+    private void DetachProfile()
+    {
+        if (_profile != null && _profileChanged != null) _profile.ChangedFirst -= _profileChanged;
+        _profileChanged = null;
     }
 
     [IgnoreMember]
