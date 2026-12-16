@@ -199,6 +199,28 @@ public sealed class EditorResourceSaveTests
     });
 
     /// <summary>
+    /// A failed save is also an editor error naming the file (the dock's status line can be overwritten by the operation
+    /// that saved); a save that works reports nothing.
+    /// </summary>
+    [Fact]
+    public void A_failed_save_is_reported_as_an_editor_error_and_one_that_works_is_not() => InFolder(folder =>
+    {
+        string path = System.IO.Path.Combine(folder, "action.tres");
+        SaveValid(path, "old");
+        var log = new EngineErrorLog();
+        OS.AddLogger(log);
+        try
+        {
+            Assert.Equal(Error.Ok, SafeResourceSave.Save(Action("works"), path));
+            Assert.DoesNotContain(log.Entries, e => e.OnMainThread && e.Message.Contains("Could not save", StringComparison.Ordinal));
+
+            SafeResourceSave.Save(Action("fails"), path, () => Error.FileCantWrite);
+            Assert.Contains(log.Entries, e => e.OnMainThread && e.Message.Contains($"Could not save {path}: FileCantWrite", StringComparison.Ordinal));
+        }
+        finally { OS.RemoveLogger(log); }
+    });
+
+    /// <summary>
     /// The check never refuses a save that worked: every committed resource fixture (every saved type and format) and
     /// every resource the demo and the samples ship, as the dock would save them, saves and passes the check, in text
     /// and in binary.

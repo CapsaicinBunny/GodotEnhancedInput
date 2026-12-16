@@ -56,7 +56,8 @@ The editor dock's saves of Godot resources (`.tres`, `.res`: actions, mapping co
 profiles, exported layouts) use Godot's own saver, which writes over its target. So the dock first copies the existing
 file beside it (a save that cannot even make that copy is refused and changes nothing), saves in place, and checks the
 file by loading it back and comparing every stored property with what was saved. If the save failed, the copy is
-renamed back, so the file is byte for byte what it was, and the dock reports the failure; a failed new file is removed.
+renamed back, so the file is byte for byte what it was, and the failure is reported (the dock's status and an editor
+error in the Output panel); a failed new file is removed.
 The same limits apply: no flush to the disk device, and a crash during the save leaves the copy
 (`<file>.<8 hex digits>.gei-save-backup`) beside the file rather than putting it back.
 

@@ -17,7 +17,8 @@ namespace GodotEnhancedInput;
 /// (of the resource and its sub-resources) equal to the resource that was saved. The saver's report alone is not
 /// trusted, and neither is a load alone: a text resource cut part way still loads.</item>
 /// <item>If anything failed, the copy is renamed back over the target (a rename needs no new space), so the file is
-/// exactly what it was, uid header included. A new file that failed is removed. The error is returned.</item>
+/// exactly what it was, uid header included. A new file that failed is removed. The error is returned and pushed as an
+/// editor error.</item>
 /// </list>
 /// The copy is named <c>&lt;file&gt;.&lt;8 hex digits&gt;.gei-save-backup</c> and removed once the save is done. If
 /// putting it back fails, it is kept and its name is pushed as an error, so the previous content stays recoverable.
@@ -34,9 +35,17 @@ internal static class SafeResourceSave
     /// <summary>
     /// <see cref="Save(Resource, string)"/> with the save step given: the tests pass one that fails the ways a full disk
     /// does (an error, or an empty or cut file reported as success). An exception from the step puts the previous file
-    /// back and is thrown again.
+    /// back and is thrown again. A failure is also pushed as an editor error (Output panel), because several dock
+    /// operations set their own status line right after saving, which would hide the failure there.
     /// </summary>
     internal static Error Save(Resource resource, string path, Func<Error> save)
+    {
+        var error = Attempt(resource, path, save);
+        if (error != Error.Ok) GD.PushError($"[GodotEnhancedInput] Could not save {path}: {error}. {KeptNote}");
+        return error;
+    }
+
+    private static Error Attempt(Resource resource, string path, Func<Error> save)
     {
         if (resource == null || !TextFiles.IsWritablePath(path)) return Error.InvalidParameter;
         bool existed = FileAccess.FileExists(path);
