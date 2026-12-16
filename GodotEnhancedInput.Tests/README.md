@@ -34,7 +34,7 @@ Each test class names the requirement IDs from [docs/design.md](../docs/design.m
 
 ## Opt-in tests
 
-A plain run skips 24 tests marked `Explicit`, by design, and the known-defect reproductions in `KnownDefects/`.
+A plain run skips 25 tests marked `Explicit`, by design, and the known-defect reproductions in `KnownDefects/`.
 None needs hardware, and none is skipped for a missing engine feature. Run them with `-- --explicit only` and a filter.
 
 | Tests | Why opt-in |
@@ -43,6 +43,7 @@ None needs hardware, and none is skipped for a missing engine feature. Run them 
 | `PropertyTraceTests.RotatingSeeds_KeepEveryProperty`, `RichTraceTests.RotatingRichSeeds_KeepEveryProperty` | Fuzzing with new seeds each day (`GEI_FUZZ_RUNS`, `GEI_FUZZ_START`) |
 | `DifferentialTraceTests.ComparePreCutoverCorpus` | Replays all 27 traces against the tracked Phase 4 baseline |
 | `TraceReplayTests.ReplayTraceFile` | Replays the trace file in `GEI_TRACE` |
+| `LifecycleMemoryDiagnostic.ManyUserLifecycles_DoNotClimbInManagedMemory` | A resource investigation, not a correctness test: the whole process's managed memory over 2,000 user lifecycles. Run it alone, in a fresh process (`-- --explicit only --filter-class "*LifecycleMemoryDiagnostic"`): it refuses a process that already holds over 256 MB. In the full suite that memory is what earlier tests left (#165); the default suite's `LifecycleBoundsTests` checks retained collections instead |
 | `HandleLifetimeSpikeTests.DisposingAScriptedHandleWhileAScriptHoldsIt_StripsItsScript`, `.AnIgnoredDispose_KeepsTheWrapperFromEverBeingReleased` | Leak objects on purpose, to show why a handle a script holds is never disposed and why the handle has no `Dispose` override (the rejected design) |
 | `KnownDefects/` (each with its issue as a `KnownDefect` trait) | Known, filed, deferred defects: each states an approved contract and fails today. Run them apart (`-- --explicit only --filter-namespace "GodotEnhancedInput.Tests.KnownDefects"`) and report them apart; one that passes is investigated and promoted ([KnownDefects/README.md](KnownDefects/README.md)) |
 
