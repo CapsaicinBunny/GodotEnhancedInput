@@ -208,7 +208,7 @@ internal sealed partial class RawInputState
         _present.Add(key);
         SetSampleMetadata(key, preserveSequence: false);
         var observer = Observer;
-        if (observer != null) observer.OnChannelSet(key, value, Clock());
+        if (observer != null) Observe(observer, key, value);
         // A present backend control already registered its device. A route or backend removal
         // clears presence before it can remove the device from the index.
         if (key.Device >= 0 && key.IsPerDevice && (key.Kind != RawKind.DeviceControl || !presentBefore ||
@@ -333,9 +333,30 @@ internal sealed partial class RawInputState
 
     /// <summary>
     /// Receives every value written to a channel (hardware diagnostics, see <see cref="InputChannelMonitor"/>).
-    /// Null by default: nothing extra is done per value.
+    /// Null by default: nothing extra is done per value. One that throws is logged (once while it keeps failing, once
+    /// when it works again) and the channel is written all the same.
     /// </summary>
     public IRawInputObserver Observer { get; set; }
+
+    // An observer that throws, logged as a run of failures (created at the first one) (owner decision D4 of the Step 7
+    // closure, #149): its failure does not stop the write, so the channel, its device and what is evaluated from it are
+    // as without the observer.
+    private FaultRuns _observerFaults;
+    private const string ObserverCall = nameof(IRawInputObserver.OnChannelSet);
+
+    // Tests: the lines logged for a failing observer and its recoveries.
+    internal int ObserverFaultsLogged => _observerFaults?.Logged ?? 0;
+    internal int ObserverRecoveriesLogged => _observerFaults?.Recoveries ?? 0;
+
+    private void Observe(IRawInputObserver observer, in SourceKey key, Vector4 value)
+    {
+        try
+        {
+            observer.OnChannelSet(key, value, Clock());
+            _observerFaults?.Succeeded(observer, ObserverCall);
+        }
+        catch (System.Exception e) when (FaultRuns.Recoverable(e)) { (_observerFaults ??= new FaultRuns()).Failed(observer, ObserverCall, e); }
+    }
 
     /// <summary>
     /// Whether a pen has shown itself (a pressure between 0 and 1, tilt or the eraser). Until then motion events are

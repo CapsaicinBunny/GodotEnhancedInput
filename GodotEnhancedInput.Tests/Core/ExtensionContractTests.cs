@@ -424,25 +424,71 @@ public sealed class ExtensionContractTests
 
     private sealed class HostileObserver : IRawInputObserver
     {
-        public void OnChannelSet(in SourceKey key, Vector4 value, ulong usec) => throw new HostileExtensionException(nameof(OnChannelSet));
+        public bool Fail = true;
+        public int Seen;
+        public void OnChannelSet(in SourceKey key, Vector4 value, ulong usec)
+        {
+            if (Fail) throw new HostileExtensionException(nameof(OnChannelSet));
+            Seen++;
+        }
     }
 
+    // An observer that throws (D4 of the Step 7 closure, #149) is logged once while it keeps failing, and the channel is
+    // written all the same: with keyboard, pad and mouse input, the user it watches evaluates, records and raises events
+    // exactly as a user without one fed the same input, and the other user is not touched. Once it works again it gets
+    // every write, and that is logged once.
     private static void ObserverScenario()
     {
         var host = new EnhancedInput { TickMode = TickMode.Manual };
         try
         {
-            var jump = Make.Action("ext_obs_jump");
-            var user = host.CreateUser(InputRoute.Manual());
-            user.PushContext(Make.Context("ext_obs", Make.Bind(jump, Key.Space)));
-            // NOT DECIDED (reported to the owner, Step 7): an observer that throws is not isolated; the throw reaches the
-            // code that wrote the channel (here Feed). Pinned so a change to it is a visible decision.
-            user.State.Runtime.Raw.Observer = new HostileObserver();
-            Assert.Throws<HostileExtensionException>(() => { user.Feed(Rig.KeyEvent(Key.Space, true)); host.Tick(Rig.Dt); });
-            user.State.Runtime.Raw.Observer = null;
-            user.Feed(Rig.KeyEvent(Key.Space, false));
-            host.Tick(Rig.Dt);
-            Assert.False(user.IsTriggered(jump), "input carries on once the observer is gone");
+            var logs = new List<string>[2];
+            var users = new InputUser[2];
+            var recordings = new InputRecording[2];
+            for (int u = 0; u < 2; u++)
+            {
+                var jump = Make.Action($"ext_obs_jump{u}");
+                var fire = Make.Action($"ext_obs_fire{u}");
+                var shoot = Make.Action($"ext_obs_shoot{u}");
+                users[u] = host.CreateUser(InputRoute.Manual());
+                users[u].PushContext(Make.Context("ext_obs", Make.Bind(jump, Key.Space), Make.Bind(fire, InputSource.ForJoyButton(JoyButton.A)),
+                    Make.Bind(shoot, InputSource.ForMouseButton(MouseButton.Left))));
+                var log = logs[u] = new List<string>();
+                users[u].ActionEvent += e => log.Add($"{e.Action.Name.TrimEnd('0', '1')}:{e.Event}");
+                recordings[u] = users[u].Recording.Start();
+            }
+            var observer = new HostileObserver();
+            var raw = users[0].State.Runtime.Raw;
+            raw.Observer = observer;
+            InputEvent[] frames =
+            {
+                Rig.KeyEvent(Key.Space, true),
+                new InputEventJoypadButton { Device = 0, ButtonIndex = JoyButton.A, Pressed = true },
+                new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true },
+                Rig.KeyEvent(Key.Space, false),
+                new InputEventJoypadButton { Device = 0, ButtonIndex = JoyButton.A, Pressed = false },
+                new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false },
+            };
+            void Play(int from, int to)
+            {
+                for (int f = from; f < to; f++)
+                {
+                    foreach (var user in users) user.Feed(frames[f]);
+                    host.Tick(Rig.Dt);
+                }
+            }
+            Play(0, 3);
+            Assert.Equal(logs[1], logs[0]);
+            Assert.Contains("ext_obs_fire:Started", logs[0]);   // the pad is listed though the observer threw at its press
+            Assert.Equal(1, raw.ObserverFaultsLogged);
+
+            observer.Fail = false;
+            Play(3, 6);
+            Assert.Equal(logs[1], logs[0]);
+            Assert.True(observer.Seen >= 3, "it gets the writes again");
+            Assert.Equal(1, raw.ObserverRecoveriesLogged);
+            for (int u = 0; u < 2; u++) users[u].Recording.Stop();
+            Assert.Equal(recordings[1].Ticks.Select(t => t.Inputs.Count), recordings[0].Ticks.Select(t => t.Inputs.Count));
         }
         finally { host.Free(); }
     }
