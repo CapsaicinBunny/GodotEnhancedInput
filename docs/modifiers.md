@@ -222,12 +222,18 @@ that evaluation**, as it does a binding that nests too deep ([limits](limits.md#
   no new press (`WasPressed` stays false), a one-shot trigger does not fire again, and a hold or tap starts timing over.
   Nothing is buffered while the binding fails.
 - The failure is **logged once** when the binding starts failing and once when it evaluates normally again. The same
-  failure coming back after that is logged once more, and then no longer; a different failure is logged as new.
+  failure coming back after that is logged once more, and then no longer; a different failure is logged as new. This
+  is remembered for as long as the binding stays in its context: a rebuild of the bindings (a rebind, a layout or
+  control scheme change) keeps it, so a failure that goes on is not logged again. A context removed and added back
+  starts afresh, so its failing binding is logged once more.
 
 What your stage did outside its memory before it failed (a sound it played, a counter in another object, a message it
 sent) is yours to undo: the plugin resets only the memory it keeps for the stage. A failure the runtime cannot go on
 from (out of memory, out of stack) is not refused. A failure of the plugin's own code is not refused either: it reaches
-the caller of the tick (the host still ticks its other users, then throws the first such exception).
+the caller of the tick (the host still ticks its other users, then throws the first such exception). Such a failure is
+not rolled back: what the failed tick changed before it stays as it is, and an event that tick did not raise is not
+raised later (an action can already be started without its `Started` having been raised). The next tick goes on from
+there without raising anything twice.
 
 The same goes for the properties the player reads when it compiles the bindings (`Role`, `ReadsOtherActions`,
 `CollectActions`, `CollectConditions`, `SupportedFieldsFor` and the like): if one throws, that binding is left out of the
