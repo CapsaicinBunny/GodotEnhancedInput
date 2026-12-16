@@ -1,7 +1,7 @@
 # Profiler
 
-The dock profiles input delivered to the editor. To profile a running game,
-open **Debugger → Enhanced Input** instead.
+The dock profiles input delivered to the editor. See the
+[Debugger workspace](debugger.md) for profiling a running game.
 
 1. Select **Mapping contexts** and a **Layout**. The layout can follow the one
    you are editing, use base bindings, or use a specific configuration layout.

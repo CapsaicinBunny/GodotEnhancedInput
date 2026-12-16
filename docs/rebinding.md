@@ -26,6 +26,9 @@ the player binds it.
 
 ## 2. List the slots
 
+A [`RebindSlot`](xref:GodotEnhancedInput.RebindSlot) supplies the slot ID,
+display information, and the default and current sources for a controls menu.
+
 Use the `Rebinding` feature on the user whose bindings you want to edit.
 
 # [C#](#tab/csharp)
@@ -79,6 +82,9 @@ smoothing on that binding start over. Assigning the default source removes the o
 only store what differs.
 
 ### Conflicts
+
+A [`RebindConflict`](xref:GodotEnhancedInput.RebindConflict) identifies the
+binding and context that already use the requested source.
 
 Before changing anything, `Rebind` (and `RebindPart`, and a capture) looks for other bindings whose current
 source conflicts with the new one (`user.Rebinding.FindConflicts` does the same without changing anything). Two

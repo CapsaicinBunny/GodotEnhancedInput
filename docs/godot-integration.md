@@ -111,11 +111,10 @@ build events by hand, set `PhysicalKeycode`.
 
 ## GUI focus
 
-The system never calls `SetInputAsHandled`, so everything else still receives every event — with
-two exceptions: a press taken by a running [rebind capture](rebinding.md#4-capture-the-next-press)
-(so the focused button does not also react to it), and touches or clicks used by an
-[on-screen control](players-and-touch.md#on-screen-controls) you placed in the scene. With
-`GuiPolicy.RespectGui` (default):
+Ordinary action evaluation leaves the Godot event available to the scene.
+A [rebind capture](rebinding.md#4-capture-the-next-press) marks the captured press
+as handled. [On-screen controls](players-and-touch.md#on-screen-controls) also
+handle touches and clicks they use. With `GuiPolicy.RespectGui` (default):
 
 - **presses** and movement away from zero are read in `_UnhandledInput` — when a focused `LineEdit`
   or button accepts a key, gameplay does not see it;
@@ -125,6 +124,12 @@ two exceptions: a press taken by a running [rebind capture](rebinding.md#4-captu
   not counted as look input.
 
 `GuiPolicy.ReadEverything` reads everything in `_Input`, even while a control has focus.
+
+When forwarding events from a Godot callback, pass the matching
+[`IntakeStage`](xref:GodotEnhancedInput.IntakeStage). Use `Early` for `_Input`,
+`Unhandled` for `_UnhandledInput`, and `Direct` for synthetic events that
+should apply in full. In GDScript, use `feed_at_stage(event, stage)` with a
+`GEI.IntakeStage` value.
 
 ## Menus driven by one user
 

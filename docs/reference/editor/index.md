@@ -11,6 +11,7 @@ Enable Godot Enhanced Input in **Project Settings → Plugins**, then open the *
 - [Profiler](profiler.md)
 - [Recordings](recordings.md)
 - [Graph](graph.md)
+- [Debugger](debugger.md) for profiling a running game
 
 The dock's toolbar and layout picker affect multiple workspaces. Check the selected context, action and layout before editing a binding.
 

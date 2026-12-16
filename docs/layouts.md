@@ -63,7 +63,7 @@ all show and edit it; it never changes the layout a running game uses.
   *Compare with parent* lists every change the layout makes, one row per property, with its parent's value
   next to the layout's; double-click a row to open its action.
 - **Actions & Layouts** is a matrix: every action, with its input in the base and in each layout,
-  coloured by what the layout does. *Changed only* hides the rest; the device filter shows one kind of
+  coloured by what the layout does. *Overridden only* hides the rest; the device filter shows one kind of
   input. Click a cell for the action in that layout: a card for the action itself (accumulation, its own
   modifiers, triggers and events) and one per binding (input, glyph, modes, controllers, rebind ID, on /
   off, override modifiers or triggers, reset), and *Add binding in …*.
@@ -80,6 +80,16 @@ all show and edit it; it never changes the layout a running game uses.
 Everything is undoable and saved into the config.
 
 ## In code
+
+The config stores each layout as an `InputBindingLayout`. A
+[`ContextLayoutOverride`](xref:GodotEnhancedInput.ContextLayoutOverride)
+groups binding changes for one context. A
+[`BindingLayoutOverride`](xref:GodotEnhancedInput.BindingLayoutOverride)
+uses [`BindingOverrideFields`](xref:GodotEnhancedInput.BindingOverrideFields)
+to identify which values are local. An
+[`ActionLayoutOverride`](xref:GodotEnhancedInput.ActionLayoutOverride) uses
+[`ActionOverrideFields`](xref:GodotEnhancedInput.ActionOverrideFields)
+for action-wide changes. Use the layout editing methods to maintain these masks.
 
 Layouts belong to the config (`EnhancedInputConfig.Layouts`). An override belongs to one context and one
 binding id (`ActionBinding.Id`, given automatically the first time a layout overrides a binding): a binding
