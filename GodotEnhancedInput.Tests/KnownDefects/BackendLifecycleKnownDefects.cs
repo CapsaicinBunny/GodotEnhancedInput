@@ -6,7 +6,8 @@ namespace GodotEnhancedInput.Tests.KnownDefects;
 /// <summary>
 /// Backend lifecycle and event routing defects against docs/backends.md (Lifecycle table and "Posting is open only while
 /// the backend is attached"). Reproductions recovered from the PR 99 audit (SurfacesSuspectedBugTests at 12e15df2),
-/// reviewed individually in Step 8. See KnownDefects/README.md.
+/// reviewed individually in Step 8. See KnownDefects/README.md. The two #153 reproductions (freeing the host) were
+/// promoted to <c>Players/HostTeardownBackendTests</c> when the defect was fixed.
 /// </summary>
 [Collection("Godot")]
 public sealed class BackendLifecycleKnownDefects
@@ -14,63 +15,14 @@ public sealed class BackendLifecycleKnownDefects
     private sealed class Reader : InputBackend
     {
         public override string Name => "known-defect reader";
-        public BackendAttachment AtAttach;
-        public bool TokenCanceledInDetached;
-        public bool AttachmentActiveInDetached = true;
-        public int Detaches;
         public InputDeviceInfo Device;
         public System.Func<InputEvent, bool> OnEvent;
 
-        public override void Attached()
-        {
-            AtAttach = Attachment;
-            Device = AddDevice("known_defect", 0, "Known Defect", "known-defect-guid");
-        }
-
-        public override void Detached()
-        {
-            Detaches++;
-            TokenCanceledInDetached = AtAttach.Token.IsCancellationRequested;
-            AttachmentActiveInDetached = AtAttach.IsActive;
-        }
+        public override void Attached() => Device = AddDevice("known_defect", 0, "Known Defect", "known-defect-guid");
 
         public override bool HandleEvent(InputEvent @event) => OnEvent?.Invoke(@event) ?? false;
 
-        public bool Later(System.Action write) => Post(write);
         public InputDeviceInfo PlugAgain() => AddDevice("known_defect", 0, "Known Defect", "known-defect-guid");
-    }
-
-    // docs/backends.md: RemoveBackend "disconnects each of its devices …, calls Detached(), clears Host …. Freeing the host
-    // does the same"; "When the backend is removed, that attachment ends before Detached is called: its Token is
-    // canceled, and every post through it is refused". Freeing the host calls Detached without ending the attachment.
-    [Fact(Explicit = true)]
-    [Trait("KnownDefect", "#153")]
-    public void FreeingTheHost_EndsTheBackendsAttachment_BeforeDetached()
-    {
-        var host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
-        var backend = new Reader();
-        host.AddBackend(backend);
-        host.Free();
-        backend.Detaches.Should().Be(1);
-        backend.TokenCanceledInDetached.Should().BeTrue("Detached may join a reader thread that stops on the token");
-        backend.AttachmentActiveInDetached.Should().BeFalse();
-        backend.AtAttach.IsActive.Should().BeFalse();
-        backend.Later(() => { }).Should().BeFalse("nothing is attached any more");
-        backend.Host.Should().BeNull();
-    }
-
-    // The same contract: freeing the host disconnects each of the backend's devices, as RemoveBackend does.
-    [Fact(Explicit = true)]
-    [Trait("KnownDefect", "#153")]
-    public void FreeingTheHost_DisconnectsTheBackendsDevices()
-    {
-        var host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
-        var backend = new Reader();
-        host.AddBackend(backend);
-        var device = backend.Device;
-        host.Free();
-        device.IsDeviceConnected.Should().BeFalse();
-        device.Backend.Should().BeNull();
     }
 
     // EnhancedInput.DeviceConnectionChanged: "Raised when a device connects or disconnects". Adding a device that is

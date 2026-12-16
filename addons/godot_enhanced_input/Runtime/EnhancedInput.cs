@@ -181,11 +181,12 @@ public partial class EnhancedInput : Node
             RemoveAllUserWindowRelays();
             // Backends may listen to engine-wide signals (XR trackers coming and going): they must stop calling
             // into a host that is being deleted.
+            // The same teardown as RemoveBackend (docs/backends.md): devices disconnected, indices forgotten, the
+            // attachment ended (token canceled, posts refused) before Detached, Host cleared and waiting posts dropped.
             foreach (var backend in _backends.ToArray())
             {
-                try { backend.Detached(); }
+                try { RemoveBackend(backend); }
                 catch (System.Exception e) { GD.PushError($"[GodotEnhancedInput] backend {backend.Name} failed to detach: {e}"); }
-                backend.Host = null;
             }
             _backends.Clear();
             return;
