@@ -150,8 +150,8 @@ what the controls are in `DescribeDevice` (below): each `InputControlDescriptor`
 
 A sample that is not finite (NaN or infinite, in any component) is dropped where it arrives, and the control keeps
 its last valid value. This holds for Godot's own events, backend controls, poses and sensors; virtual controls and
-injections refuse such a value with an error instead. Skeleton joints and custom value lanes are not checked yet
-([#113](https://github.com/CapsaicinBunny/GodotEnhancedInput/issues/113)).
+injections refuse such a value with an error instead. Validate skeleton joints
+and custom payload lanes in the backend before submitting them.
 
 The host never guesses that a device has failed: it has no timeout and no count of bad samples, because a quiet
 device and a broken one look the same from here, and noise must not become presses and releases. So a device that
@@ -164,9 +164,7 @@ backend that can tell its device has failed must say so with what it already has
 | The device is gone or unusable | `RemoveDevice` | end canceled with `InputEndReason.DeviceDisconnected` |
 | Only some controls are unreliable | their resting value (`SetControl(..., 0)` for a button) | release as usual |
 
-Each case keeps its own reason, so a game can tell lost tracking from a disconnect. Whether the host should cut a
-device after a run of invalid samples is an open question
-([#114](https://github.com/CapsaicinBunny/GodotEnhancedInput/issues/114)), to be decided with real hardware.
+Each case keeps its own reason, so a game can tell lost tracking from a disconnect.
 
 ## Identity
 

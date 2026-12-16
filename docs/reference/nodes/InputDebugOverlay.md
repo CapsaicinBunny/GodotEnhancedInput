@@ -1,6 +1,6 @@
 # InputDebugOverlay
 
-A debug overlay: shows `InputUserDiagnostics.DescribeState` for one user (`InputDebugOverlay.User` set in code, else the `InputUserNode` at `InputDebugOverlay.UserNode`) or, with neither set, for every user of its host, refreshed every frame, with the most recent action events underneath. Toggle it with `InputDebugOverlay.ToggleKey` (F3 by default); the key is not consumed. Drop it into any scene. An adapter (api-proposal.md §6) built on the public user API only.
+A debug overlay: shows `InputUserDiagnostics.DescribeState` for one user (`InputDebugOverlay.User` set in code, else the `InputUserNode` at `InputDebugOverlay.UserNode`) or, with neither set, for every user of its host, refreshed every frame, with the most recent action events underneath. Toggle it with `InputDebugOverlay.ToggleKey` (F3 by default); the key is not consumed. Drop it into any scene. An adapter built on the public user API only.
 
 [API reference for InputDebugOverlay](xref:GodotEnhancedInput.InputDebugOverlay).
 

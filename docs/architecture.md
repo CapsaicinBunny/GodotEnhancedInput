@@ -12,7 +12,7 @@ Godot input and device backends
     → process and physics frame publication
 ```
 
-`EnhancedInput` is the Godot node that handles intake, devices, routing, ticking and frame publication. A host starts with zero users. Phase 3 introduced `InputUser` as the public handle and moved device and window assignment to `InputRoute`. The [migration guide](users-migration.md) maps the removed player API to these entry points.
+`EnhancedInput` is the Godot node that handles intake, devices, routing, ticking and frame publication. A host starts with zero users. Phase 3 introduced `InputUser` as the public handle and moved device and window assignment to `InputRoute`. See [Creating users and routing devices](users-routing.md).
 
 ## 2. InputUser and InputWorld
 

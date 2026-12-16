@@ -26,4 +26,6 @@ dictionary fields.
 | [Rebinding, profiles and prompts](api/categories/customization.md) | [InputProfile](xref:GodotEnhancedInput.InputProfile) | [Layouts, profiles and prompts](reference/customization/index.md) |
 | [Diagnostics and editor tools](api/categories/tools.md) | [InputProfiler](xref:GodotEnhancedInput.InputProfiler) | [Diagnostics and tools](reference/tools/index.md) |
 
-See [Getting started with InputUser](users-getting-started.md) for setup examples and the [public input API design](api-proposal.md) for user lifetime, routing, and frame semantics.
+See [Getting started with InputUser](users-getting-started.md) for setup examples,
+[user routes and lifetime](users-routing.md) for device assignment, and
+[action reads](users-actions.md) for frame semantics.

@@ -67,15 +67,10 @@ Open one of these scenes from the repository and press **F6** in Godot.
 |---|---|
 | `samples/platformer_cs/platformer.tscn` or `samples/platformer_gd/platformer.tscn` | Play the same platformer in C# or GDScript. Try a buffered jump, tap and hold actions, and the pause context. |
 | `samples/couch_coop/couch_coop.tscn` | Join on a gamepad, ready up in a per-player menu, and disconnect and reconnect a pad. |
-| `samples/controls_menu_gd/controls_demo.tscn` | Capture a binding, resolve a conflict, undo or apply the change, and load the profile again. |
 | `samples/touch_kart/touch_kart.tscn` | Steer with the virtual joystick, press the virtual button, and try rumble on supported hardware. |
 | `samples/brawler_replay/brawler.tscn` | Try a custom mash trigger, then record and replay the input session. |
 
-> [!NOTE]
-> Godot 4.8 reports GDScript type-inference errors for `running` and `slot` in
-> `samples/controls_menu_gd/controls_menu.gd` on this alpha 6 revision. See
-> [Rebinding](rebinding.md) for the controls-screen workflow and API.
-> [Track the sample error on GitHub](https://github.com/CapsaicinBunny/GodotEnhancedInput/issues/168).
+For a controls screen, follow the [rebinding guide](rebinding.md).
 
 ## Next
 

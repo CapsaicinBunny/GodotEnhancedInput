@@ -3,7 +3,6 @@
 - [Feature reference](reference/index.md)
 - [Editor workspaces](reference/editor/index.md)
 - [Input users](users-getting-started.md)
-- [Migrating from the player API](users-migration.md)
 
 ## Actions and bindings
 

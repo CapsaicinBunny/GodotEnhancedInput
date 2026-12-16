@@ -11,7 +11,7 @@ The API can change before 1.0.0.
 - [Concepts](concepts.md) explains how actions, modifiers, triggers, and contexts work together.
 - [Feature reference](reference/index.md) has individual pages for modifiers, triggers, events,
   nodes, and other addon features. [Editor workspaces](reference/editor/index.md) explains each tab.
-- [Input users](users-getting-started.md) covers routing, action reads, and migration from the player API.
+- [Input users](users-getting-started.md) covers routing, action reads, and user lifetime.
 - The [API reference](api-guide.md) groups the generated type pages by feature.
 
 > [!NOTE]

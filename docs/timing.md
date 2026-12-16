@@ -30,11 +30,11 @@ frame is measured to the release.
 | Pausing the tree | An action with `TriggerWhenPaused` keeps running, and its timers go on counting. | `Pause_ActionsThatRunWhenPaused_KeepTheirTimers` |
 | `Engine.TimeScale`, slow motion | Durations are in game time. At time scale 0.5, a 0.5 s hold takes one real second. | `TimeScale_HoldsAndTapsRunOnTheFrameDeltaGodotGives` |
 | A stall or hitch | In `Auto` mode one tick moves input time by at most one second (or `Engine.TimeScale` seconds when that is larger). `Manual` passes your delta as given. | `TimeScale_AHitchCountsAsAtMostOneSecond` |
-| `Manual` deltas | A negative, NaN or infinite delta moves input time by nothing: evaluation counts it as 0. (A recording still keeps a negative delta as given; see the known discrepancy below.) | `ManualDeltas_NegativeAndNonFinite_MoveInputTimeByNothing` |
+| `Manual` deltas | Evaluation treats negative, NaN and infinite deltas as zero. For recording, use [finite, nonnegative deltas](#deltas-for-manual-recordings). | `ManualDeltas_NegativeAndNonFinite_MoveInputTimeByNothing` |
 | Low frame rates | Every press and release in a frame is its own step, so two taps in one 4 fps frame trigger twice. | `LowFrameRate_APressAndReleaseInOneFrame_AreBothSeen` |
 | Low frame rates | Time is split at each change. A key held for 0.2 s of a 0.5 s frame was held for 0.2 s. | `LowFrameRate_TimeWithinAFrame_IsSplitAtEachChange` |
 | Several activations in one frame | Each activation is counted and raised (`ActionState.TriggerCount`, the `Triggered` event), apart from the state the frame publishes, which is the last one. Input buffering holds the latest activation and uses it once: it is not a queue. | `Activations_TwoTapsInOneFrame_AreTwoActivations_AndTheBufferUsesTheLatestOnce` |
-| More changes than a frame evaluates | A tick evaluates at most `InputPlayer.MaxStepsPerTick` (128) changes, in arrival order. The rest waits for the next tick, which merges it to fit, so it is never more than one tick late and its final state is kept. Taps inside the merged part can be lost; the player warns once per overload (see [Limits](limits.md)). | `StepBudget_InputPastTheBudget_WaitsOneTick_AndNoLonger` |
+| More changes than a frame evaluates | A tick evaluates at most 128 input steps per user in arrival order. The next tick merges excess changes to fit and preserves the final state. Taps inside the merged portion can be lost. See [Workload limits](limits.md). | `StepBudget_InputPastTheBudget_WaitsOneTick_AndNoLonger` |
 | Callbacks | Event handlers run between steps. A change one makes (a context added, an action enabled) applies from the next step of the same tick, never to the step that raised it. | `Callbacks_AContextAddedInACallback_AppliesFromTheNextStep` |
 | Several physics steps per frame | `Auto` ticks once per frame, whichever loop comes first, so a press triggers once however many physics steps the frame has. Code in `_PhysicsProcess` and in `_Process` sees the same tick. | `PhysicsSteps_AutoTicksOncePerFrame_SoAPressTriggersOnce` |
 | Several physics steps per frame | `Physics` ticks every physics step. A press still triggers once; the steps after it see it held. | `PhysicsSteps_PhysicsModeTicksEachStep_AndAPressStillTriggersOnce` |
@@ -59,14 +59,10 @@ frame are two activations and one published state. `TryConsumeBufferedTrigger` a
 activations, as their own documentation describes: they need a window, hold only the latest activation, and a
 cut-off forgets it unless the action has `KeepBufferedWhenCanceled`.
 
-## Known discrepancy: negative deltas in recordings (#111)
+## Deltas for manual recordings
 
-Evaluation counts a negative `Tick` delta as 0, but a recording keeps the delta as it was given, and playback moves
-its arrival clock by it, so replayed arrival stamps can go backwards. The contract is that a negative or non-finite
-delta counts as 0 everywhere: at the tick, in what is recorded, and when a recording is read (files written before
-the fix stay readable and read a negative delta as 0). Only evaluation does this today. The fix is planned for Beta 1
-([#111](https://github.com/CapsaicinBunny/GodotEnhancedInput/issues/111)); until then, pass deltas of 0 or more
-when recording.
+Use finite, nonnegative deltas when ticking a manual host that you intend to
+record and replay.
 
 ## What is not guaranteed
 

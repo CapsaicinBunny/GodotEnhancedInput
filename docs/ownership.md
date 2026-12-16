@@ -6,12 +6,13 @@ resource that is in use is edited.
 
 ## The rule
 
-**An edit to a resource in use takes effect at the next tick, exactly as if the resource had been built that way.**
+**The user applies supported resource edits as input evaluation continues.**
 
-You do not need to tell anything about the edit. Set a property, replace a list, or add to a list in place; the next
-tick reads the new value. On that first tick the edit may raise its own transition. An action whose new settings no
-longer actuate it completes (`InputEndReason.BindingChanged`). One whose value changed meaning (a new pointer space,
-say) starts again. From the tick after that, input reads exactly as it would on a freshly built resource.
+The table below identifies edits that take effect automatically and edits that
+need a binding refresh. On the first evaluation with the new value, the edit
+may raise its own transition. An action whose new settings no longer actuate
+it completes (`InputEndReason.BindingChanged`). An action whose value changes
+meaning, such as from a new pointer space, starts again.
 
 An edit does not disturb what it did not touch. Editing one binding leaves every other held action held, with no
 event.
@@ -28,7 +29,7 @@ thread.
 | `ActionBinding` | the contexts and layouts it is in | no | every property, including `Modifiers` and `Triggers` replaced or edited in place, `Groups` and `Controllers` |
 | `InputSource` | the bindings that use it | no | every field, including keys moved in place (what it reads and what a higher context consumes), and a composite's `Parts` edited in place |
 | `InputModifier`, `InputTrigger` (built-in) | the bindings and actions that list them | no: their memory is per user and binding (`Memory`, `GetCustom<T>`) | every saved property |
-| `InputCondition`, `InputSequence`, a `TriggerGroup`'s `Triggers`, a `Curve` | the stages that use them | no | **not yet checked**: call `user.RefreshBindings()` after editing one in place |
+| `InputCondition`, `InputSequence`, a `TriggerGroup`'s `Triggers`, a `Curve` | the stages that use them | no | Requires a refresh. Call `user.RefreshBindings()` after editing one in place. |
 
 A stage's memory belongs to the user, not to the resource. When you change a setting that its memory depends on, the
 memory gathered so far is kept and read with the new setting. A shake trigger's window, for example, also applies to the

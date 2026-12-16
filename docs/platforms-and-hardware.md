@@ -11,15 +11,15 @@ devices exist, which sensors and lights it can reach, how touch and gestures arr
 | Windows | Supported | CI (headless) | Joypads through SDL; rumble, light and motion sensors where the pad and driver expose them. |
 | Linux | Supported | CI (headless) | As Windows. Some pads need udev permissions for motion sensors and lights. |
 | macOS | Supported | CI (headless) | Trackpad pinch and two-finger scroll arrive as magnify and pan gestures (`gesture:pinch`, `mouse:wheel`). |
-| Android | Expected to work | None | Multi-touch, gestures, safe area, handheld motion sensors (`device:gyroscope`), `VibrateHandheld`. Check on a device. |
-| iOS | Expected to work | None | As Android. C# on iOS depends on your Godot version's support for it. |
+| Android | Exports unverified | None | Check multi-touch, gestures, safe area, handheld motion sensors and vibration on your target device. |
+| iOS | Exports unverified | None | Check your Godot version's .NET export support and test on the target device. |
 | Web | Depends on Godot | None | Only if your Godot version can export C# projects to the web. Pads use the browser's gamepad API (no rumble, sensors or GUIDs in most browsers). |
 | Consoles | Through a porting partner | None | Nothing platform-specific in the plugin; device identity, rumble and lights depend on the port's input layer. |
 | XR | Supported (backend) | Unit tests with simulated trackers | `XRInputBackend` turns controller, head, hand and face trackers into device controls (poses as tracked values). |
 | Desktop eye trackers | Through an adapter | Unit tests with a fake tracker | `EyeTrackerBackend` over an `IEyeTracker` you write around the vendor SDK. |
 | MIDI | Supported (backend) | Unit tests with simulated MIDI events | `MidiInputBackend` turns Godot's MIDI events into `@midi:` controls (notes, controllers, pitch bend, pressure). Check with your device. |
 
-The full list of features, with what is tested and what needs hardware, is in [supported features](features.md).
+See [supported features](features.md) for guides to the add-on's capabilities.
 
 "Automated tests" means the full suite runs on that OS against a real headless Godot (see
 `.github/workflows/tests.yml`). Headless runs cannot see real devices; the checklist below covers
@@ -40,7 +40,7 @@ to see what the user receives.
 - [ ] **Generic / older pad**: unknown GUID falls back to a sensible layout; raw button and axis indices (`pad:button12`, `pad:axis7+`) bind and prompt by number.
 - [ ] **Rumble**: weak/strong motors, duration, stop, and the `vibration_strength` setting scaling it down to zero.
 - [ ] **Hot-plug**: unplug and replug during play — the same player gets the pad back (serial number, else model), also under another index; a *different* pad on the same index does not inherit the assignment; held buttons end canceled (not released) when the pad disappears.
-- [ ] **Two or more pads**: join flow, each player hears only its own pad, reassigning a pad mid-hold releases for the old owner.
+- [ ] **Two or more pads**: try the join flow and verify each user receives their own pad. Reassign a pad mid-hold and check that the previous user's action is canceled with `DeviceReassigned`.
 - [ ] **Steam Input / remappers**: with Steam Input on, the pad may appear as a virtual Xbox pad; check prompts and GUIDs with it on and off.
 
 ### Structured values
@@ -117,11 +117,12 @@ to see what the user receives.
 
 - [ ] Hold-to-toggle per action; relaxed timing preset (longer taps, shorter holds); vibration off; sensitivity and inversion settings saved in the profile and restored on load.
 
-## Known limits
+## Device capabilities
 
 - Godot exposes no device events for keyboards and mice beyond "keyboard and mouse", so several
   keyboards or mice act as one device.
 - Motion sensors, lights and rumble exist only where Godot's joypad layer reports them for that pad
   and platform.
-- Sensor fusion (combining gyroscope and accelerometer into an orientation) is not included; the
-  gyroscope calibration modifier removes drift, and fusion can be added as a custom modifier.
+- [Fused orientation](sources-and-devices.md#fused-orientation) uses gyroscope
+  and gravity readings when available. Recenter heading when needed, since
+  gravity only corrects tilt.

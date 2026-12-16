@@ -98,4 +98,4 @@ The autoload exposes `create_user(route, options)` and route helpers such as `wi
 
 ## 7. Migration from the player API
 
-The public player type, default player, player-index methods, the old standalone player helper, action-resource shortcuts, and host GDScript action readers were removed in Phase 3. Use an explicit user, its frame, or an adapter. Generated convenience methods take an `InputUser`. See the [migration table](users-migration.md) for replacements.
+The public player type, default player, player-index methods, the old standalone player helper, action-resource shortcuts, and host GDScript action readers were removed in Phase 3. Use an explicit user, its frame, or an adapter. Generated convenience methods take an `InputUser`. See [Getting started with InputUser](users-getting-started.md).

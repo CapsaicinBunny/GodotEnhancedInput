@@ -65,7 +65,6 @@ Create a fresh user when a closed session resumes.
 | Read action values, edges and trigger events | [Action reads and signals](users-actions.md) |
 | Choose a tick mode or integrate with Godot's InputMap | [Godot integration](godot-integration.md) |
 | Assign devices, handle joins and follow reconnects | [User routing](users-routing.md) |
-| Update callers for the user API | [Migration guide](users-migration.md) |
 
 The reference below is generated from the assembly used to build the site. It
 lists members available in that build.

@@ -9,9 +9,9 @@ per loop. The host reads no actions and takes no player index. An action or a co
 id or its name (an id first, then a name; a name two of them share is an error). Every method takes all its
 arguments, `null` for "none": GDScript gets no default arguments from C#.
 
-The generated methods are checked against the supported scripting surface, member by member. That surface does not yet
-cover everything C# can do: `TouchLayoutRoot` cannot apply or capture a touch layout from GDScript (#163), and a value
-of the wrong type passed to a typed method is converted by Godot rather than refused (#105).
+Pass arguments of the declared types. Godot can coerce arguments before a
+typed binding receives them. See [touch layouts](players-and-touch.md#touch-layouts)
+for the C# layout capture and apply workflow.
 
 [!include[Read Move and Jump in C# and GDScript](includes/read-move-and-jump.md)]
 Create a user for the current window and include all joypads through a device filter.

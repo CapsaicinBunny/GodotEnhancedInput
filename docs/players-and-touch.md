@@ -212,9 +212,8 @@ Put on-screen controls under a `TouchLayoutRoot` to let players move, resize and
 
 Assign a saved layout to the `TouchLayoutRoot` and apply it. In the C# JSON workflow, `TouchLayout.LoadJson` reads a file, with `Capture()` as a fallback when no layout exists (or the file is no layout this version reads: not JSON, or of another format number). Enable `EditMode` for drag editing, then disable it and save the new snapshot using `Capture().SaveJson(path)`.
 
-GDScript cannot do this yet: `TouchLayoutRoot`'s `Apply`, `Capture`, `Controls` and `HandleEditEvent` have no script
-form in this version, so a GDScript game cannot apply or capture an edited layout (#163). Which of them become script
-API is decided before the Beta 1 API freeze.
+The capture and apply workflow uses the C# API. GDScript projects can set up
+the layout and on-screen controls in the Inspector.
 
 A `TouchLayout` stores each control's rect by node name as fractions of the screen, so it survives
 resolution and orientation changes, plus a `Scale` for every control (bigger buttons) and an

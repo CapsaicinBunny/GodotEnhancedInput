@@ -22,8 +22,9 @@ values, phases and events only when the replaying user starts from the same cond
   Godot's InputMap state is neither recorded nor polled during a replay;
 - the same external conditions the game's own code depends on (its callbacks run again, with whatever they read).
 
-Known limit: an injection into an action that is in no active context is not replayed (#156). Restoring the input
-evaluator itself to an earlier tick (rollback) is not part of 1.0 ([rollback note](rollback-integration.md)).
+For reproducible injection, keep the action in an active context during
+recording and replay. See [rollback integration](rollback-integration.md) for
+using recordings alongside saved gameplay state.
 
 Both versions record the same scenario, save it to the same path, and replay that file. C# exposes the recording object. GDScript's recording facade saves and loads the file directly.
 
@@ -657,7 +658,7 @@ Run the dock's **Problems** validation on the Gameplay and Menu resources and fi
   removed from an active context, and any edit to an action, binding, source or built-in modifier or trigger
   in use, made in place or by replacing it (see [ownership and live edits](ownership.md)). After editing a
   condition, a macro's steps or a trigger group's list in place, call `user.RefreshBindings()`.
-- **Selective evaluation.** An event evaluates actions that read its channels and their dependents. Timers, custom extensions and mutable resource stages continue to run when needed. Settled actions can skip evaluation until affected input or policy changes wake them. Each tick processes up to 128 queued event steps before the final sample. Remaining changes stay queued. See the [runtime architecture](architecture.md#6-verification-and-performance) for benchmark results.
+- **Selective evaluation.** An event evaluates actions that read its channels and their dependents. Timers, custom extensions and mutable resource stages continue to run when needed. Settled actions can skip evaluation until affected input or policy changes wake them. See [workload limits](limits.md#input) for the queued event budget.
 - **Profiling and diagnostics are opt-in.** Without a profiler or hardware monitor attached the pipeline
   does no tracing work and allocates nothing for it (checked by the allocation benchmark above and
   `ProfilerTests.Profiling_Disabled_AddsNoAllocationsToATick`).
