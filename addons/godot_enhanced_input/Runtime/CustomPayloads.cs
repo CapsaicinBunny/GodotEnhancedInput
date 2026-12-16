@@ -74,13 +74,62 @@ public static class CustomPayloads
     //  Payloads in JSON (recordings, profiler)
     // ------------------------------------------------------------------
 
-    /// <summary>A value's payload as JSON: a skeleton or a custom record (null when there is none or it cannot be written).</summary>
+    /// <summary>
+    /// A value's payload as JSON: a skeleton or a custom record (null when there is none or it cannot be written). What a
+    /// custom payload's own <see cref="ICustomInputPayload.TypeId"/> or <see cref="ICustomInputPayload.ToJson"/> throws
+    /// goes through unchanged, and is noted so a save can tell it from any other failure (<see cref="PayloadFailed"/>).
+    /// </summary>
     internal static JsonNode Write(object payload) => payload switch
     {
         InputSkeleton skeleton => new JsonObject { ["skeleton"] = skeleton.ToJson() },
-        ICustomInputPayload custom => new JsonObject { ["type"] = custom.TypeId, ["data"] = custom.ToJson() },
+        ICustomInputPayload custom => WriteCustom(custom),
         _ => null,
     };
+
+    // The last failure of a payload's own code while it was written as JSON, on this thread, and the payload's type.
+    [ThreadStatic] private static Exception _payloadFailure;
+    [ThreadStatic] private static string _failedPayload;
+
+    private static JsonNode WriteCustom(ICustomInputPayload custom)
+    {
+        string type;
+        JsonNode data;
+        try
+        {
+            type = custom.TypeId;
+            data = custom.ToJson();
+        }
+        catch (Exception e) when (NotePayloadFailure(custom, e)) { throw; }   // never caught: the filter only notes it
+        return new JsonObject { ["type"] = type, ["data"] = data };
+    }
+
+    private static bool NotePayloadFailure(ICustomInputPayload custom, Exception e)
+    {
+        _payloadFailure = e;
+        _failedPayload = custom.GetType().FullName;
+        return false;
+    }
+
+    /// <summary>
+    /// Whether an exception out of writing a recording or a trace is a custom payload's own failure to write itself (what
+    /// <see cref="Write"/> noted), and which payload type failed. A save that gets one refuses to write (owner decision D3
+    /// of the Step 7 closure, #148).
+    /// </summary>
+    internal static bool PayloadFailed(Exception e, out string payloadType)
+    {
+        payloadType = null;
+        if (e == null || !ReferenceEquals(e, _payloadFailure)) return false;
+        payloadType = _failedPayload;
+        _payloadFailure = null;
+        _failedPayload = null;
+        return FaultRuns.Recoverable(e);
+    }
+
+    /// <summary>
+    /// The message a save refused for a custom payload that could not write itself gives, after where it was saving.
+    /// </summary>
+    internal static string RefusedSave(string payloadType, Exception e)
+        => $"the custom payload {payloadType} could not be written as JSON ({e.GetType().Name}: {e.Message}); nothing was written, and the file there is unchanged.";
 
     /// <summary>A payload written by <see cref="Write"/>; <paramref name="known"/> is false when it was written but cannot be read here.</summary>
     internal static object Read(JsonNode node, out bool known)

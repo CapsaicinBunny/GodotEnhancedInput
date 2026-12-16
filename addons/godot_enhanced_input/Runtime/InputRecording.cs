@@ -315,13 +315,20 @@ public sealed class InputRecording
 
     /// <summary>
     /// Saves the recording as JSON (e.g. under user://). <see cref="Error.InvalidData"/>, with an error, when it holds
-    /// a number JSON cannot write (NaN or infinity: a device event that carried one, or an entry made in code). Values
-    /// given to the user from code are refused before they are recorded.
+    /// a number JSON cannot write (NaN or infinity: a device event that carried one, or an entry made in code), or a
+    /// custom payload whose <see cref="ICustomInputPayload.ToJson"/> throws (the error names its type): nothing is written
+    /// then, and a file already there is left as it was. Values given to the user from code are refused before they are
+    /// recorded.
     /// </summary>
     public Error Save(string path)
     {
         string json;
         try { json = ToJson(); }
+        catch (Exception e) when (CustomPayloads.PayloadFailed(e, out var payload))   // a custom payload's own ToJson
+        {
+            GD.PushError($"[GodotEnhancedInput] The recording could not be saved to {path}: {CustomPayloads.RefusedSave(payload, e)}\n{e}");
+            return Error.InvalidData;
+        }
         catch (ArgumentException e)   // System.Text.Json refuses NaN and infinity
         {
             GD.PushError($"[GodotEnhancedInput] The recording could not be saved to {path}: {e.Message}");

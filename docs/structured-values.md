@@ -235,6 +235,10 @@ Implement `ICustomInputPayload` in the C# backend, register its JSON reader unde
 - A value without `Present` (or `ClearCustom`) ends the action canceled.
 - Recordings write the record with `ToJson()` and read it back with the reader registered for its `TypeId`;
   an unregistered type is skipped with a warning (the rest of the recording still loads).
+- When `ToJson()` throws, saving a recording or a profiler trace is refused (`ERR_INVALID_DATA`, with an error naming
+  the payload's type): nothing is written and a file already there is left as it was; the recording or trace stays in
+  memory and saves once the payload writes itself again. When `ToVariant()` throws, a script's `get_custom` is refused
+  as any refused call is (an error, and `null`). Your own C# calls of `ToJson()` get the exception.
 
 ## Enum options
 

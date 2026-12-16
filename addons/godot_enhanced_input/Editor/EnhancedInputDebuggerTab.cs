@@ -170,6 +170,11 @@ public partial class EnhancedInputDebuggerTab : VBoxContainer
     {
         string json;
         try { json = Profiler.ToJson(); }
+        catch (Exception e) when (CustomPayloads.PayloadFailed(e, out var payload))   // a custom payload's own ToJson
+        {
+            _status.Text = $"Could not write {path}: {CustomPayloads.RefusedSave(payload, e)}";
+            return;
+        }
         catch (ArgumentException e)   // a NaN or infinity the game sent: System.Text.Json refuses them
         {
             _status.Text = $"Could not write {path}: {e.Message}";

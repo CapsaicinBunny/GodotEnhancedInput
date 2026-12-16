@@ -116,6 +116,11 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
         if (string.IsNullOrEmpty(path)) return Error.Ok;
         string json;
         try { json = profiler.ToJson(); }
+        catch (System.Exception e) when (CustomPayloads.PayloadFailed(e, out var payload))   // a custom payload's own ToJson
+        {
+            _a.Error(method, $"the trace could not be written: {CustomPayloads.RefusedSave(payload, e)}");
+            return Error.InvalidData;
+        }
         catch (System.ArgumentException e)   // a NaN or infinity it kept: System.Text.Json refuses them
         {
             _a.Error(method, $"the trace could not be written: {e.Message}");

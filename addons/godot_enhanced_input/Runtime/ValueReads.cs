@@ -344,9 +344,25 @@ internal static class ScriptValues
     {
         var data = Common(value);
         var payload = value.AsCustom<ICustomInputPayload>();
-        data["type"] = payload?.TypeId ?? string.Empty;
+        string type = string.Empty;
+        Variant converted = default;
+        if (payload != null)
+        {
+            // The payload's own code, for a script: its failure refuses the script's call (the script-call convention,
+            // IScriptCalls: an error and the call's neutral answer), never a value made up for it (D3 of the Step 7 closure).
+            try
+            {
+                type = payload.TypeId ?? string.Empty;
+                converted = payload.ToVariant();
+            }
+            catch (System.Exception e) when (FaultRuns.Recoverable(e))
+            {
+                throw new System.InvalidOperationException($"the custom payload {payload.GetType().FullName} could not be given to GDScript ({e.GetType().Name}: {e.Message}).", e);
+            }
+        }
+        data["type"] = type;
         data["lanes"] = new Godot.Collections.Array { value.Raw, value.Lane1, value.Lane2, value.Lane3 };
-        data["payload"] = payload != null ? payload.ToVariant() : default;
+        data["payload"] = converted;
         return data;
     }
 

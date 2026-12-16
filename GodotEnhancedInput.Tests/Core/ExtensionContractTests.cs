@@ -408,15 +408,15 @@ public sealed class ExtensionContractTests
         public Variant ToVariant() => throw new HostileExtensionException(nameof(ToVariant));
     }
 
-    // NOT DECIDED (reported to the owner, Step 7): a payload whose ToJson or ToVariant throws is not isolated. The throw
-    // reaches whoever writes the payload (a recording or profiler save, a script reading the value's custom data). The
-    // reader side is isolated already (a reader that throws skips the entry). These asserts pin today's behaviour so a
-    // change to it is a visible decision, not a side effect.
+    // A payload whose ToJson or ToVariant throws (D3 of the Step 7 closure, #148): writing it directly throws its own
+    // exception, a save of a recording or a trace is refused with nothing written (PayloadSaveIntegrityTests), and a
+    // script reading the value's custom data is refused through the script-call convention (an InvalidOperationException
+    // the generated form reports). A reader that throws while loading skips the entry.
     private static void PayloadScenario()
     {
         Assert.Throws<HostileExtensionException>(() => CustomPayloads.Write(new HostilePayload()));
         var value = ActionValue.FromCustom(new HostilePayload(), ActionValueFlags.None);
-        Assert.Throws<HostileExtensionException>(() => ScriptValues.CustomData(value));
+        Assert.IsType<HostileExtensionException>(Assert.Throws<System.InvalidOperationException>(() => ScriptValues.CustomData(value)).InnerException);
         CustomPayloads.Register("ext.hostile/v1", _ => throw new HostileExtensionException("reader"));
         try { Assert.Null(CustomPayloads.Read("ext.hostile/v1", new JsonObject())); }
         finally { CustomPayloads.Unregister("ext.hostile/v1"); }
