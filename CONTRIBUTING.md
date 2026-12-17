@@ -99,6 +99,12 @@ dotnet format whitespace --folder --verify-no-changes --exclude .godot bin obj
 Docs are built with DocFX ([docs/docfx-setup.md](docs/docfx-setup.md)). After adding a reference page, regenerate
 `toc.yml` as above. XML doc links (`cref`) must resolve to one member: name the overload when there are several.
 
+Some code comments cite sections of design documents that are no longer part of the manual. The current contracts
+are the manual's pages (timing, ownership, limits, backends, the support policy); the cited documents are kept as they
+were when retired: [api-proposal.md](https://github.com/CapsaicinBunny/GodotEnhancedInput/blob/51ec6a3d/docs/api-proposal.md),
+[architecture.md](https://github.com/CapsaicinBunny/GodotEnhancedInput/blob/51ec6a3d/docs/architecture.md) and
+[design.md](https://github.com/CapsaicinBunny/GodotEnhancedInput/blob/51ec6a3d/docs/design.md).
+
 ## Reporting bugs
 
 - Open an issue with:
