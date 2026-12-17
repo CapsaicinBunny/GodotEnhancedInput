@@ -160,6 +160,31 @@ public sealed class EditorResourceSaveTests
         Assert.Empty(Files(folder));
     });
 
+    [Fact]
+    public void A_blocked_restore_reports_the_backup_and_keeps_its_bytes() => InFolder(folder =>
+    {
+        string path = System.IO.Path.Combine(folder, "action.tres");
+        var before = SaveValid(path, "old");
+        var log = new EngineErrorLog();
+        OS.AddLogger(log);
+        try
+        {
+            var error = SafeResourceSave.Save(Action("new"), path, () =>
+            {
+                System.IO.File.Delete(path);
+                System.IO.Directory.CreateDirectory(path);
+                return Error.FileCantWrite;
+            });
+
+            Assert.Equal(Error.FileCantWrite, error);
+            string backup = Assert.Single(System.IO.Directory.GetFiles(folder, "*.gei-save-backup"));
+            Assert.Equal(before, System.IO.File.ReadAllBytes(backup));
+            Assert.Contains(log.Entries, e => e.OnMainThread && e.Message.Contains(
+                $"its previous content is in {backup}", StringComparison.Ordinal));
+        }
+        finally { OS.RemoveLogger(log); }
+    });
+
     [Theory]
     [MemberData(nameof(Formats))]
     public void A_save_that_works_replaces_the_file_and_leaves_no_copy(string format) => InFolder(folder =>

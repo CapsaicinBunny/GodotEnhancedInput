@@ -49,11 +49,11 @@ func capture(id: String) -> void:
 
 
 func slot_text(id: String) -> String:
-	var running := user.rebinding.get_current_capture()
+	var running = user.rebinding.get_current_capture()
 	if running != null and running.get_id() == id:
 		return "press a key… (Esc cancels)"
 	# A slot has no text of its own: find its binding among the action's keyboard prompts.
-	var slot := user.rebinding.get_slot(id)
+	var slot = user.rebinding.get_slot(id)
 	for prompt: Dictionary in user.prompts.list(slot["action"], KEYBOARD_MOUSE):
 		if prompt["binding"].RebindId == id:
 			return prompt["text"]

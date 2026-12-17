@@ -54,12 +54,12 @@ file behind. What this does not promise:
 
 The editor dock's saves of Godot resources (`.tres`, `.res`: actions, mapping contexts, configurations, device
 profiles, exported layouts) use Godot's own saver, which writes over its target. So the dock first copies the existing
-file beside it (a save that cannot even make that copy is refused and changes nothing), saves in place, and checks the
-file by loading it back and comparing every stored property with what was saved. If the save failed, the copy is
-renamed back, so the file is byte for byte what it was, and the failure is reported (the dock's status and an editor
-error in the Output panel); a failed new file is removed.
-The same limits apply: no flush to the disk device, and a crash during the save leaves the copy
-(`<file>.<8 hex digits>.gei-save-backup`) beside the file rather than putting it back.
+file beside it and verifies the copy before overwriting. If making the copy fails, the dock refuses the save. The dock
+saves in place and reloads the result to compare its stored properties. A failed save returns an error and attempts
+to restore the original bytes or remove an incomplete new file. If restoration fails, the editor Output names the
+retained `<file>.<8 hex digits>.gei-save-backup` so the user can recover it. Output also reports failed cleanup.
+Power-loss durability is deferred. The dock does not flush saves to the disk device, and a crash can leave the backup
+beside the resource for manual recovery.
 
 A file the current version cannot read (written by a newer version, or damaged) is never saved over unseen: before a
 profile, recording, touch layout or profiler trace replaces it, it is kept, byte for byte, as `<file>.format<N>.bak`

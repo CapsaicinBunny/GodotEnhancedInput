@@ -49,4 +49,3 @@ The [`InputUserNodeRoute`](xref:GodotEnhancedInput.InputUserNodeRoute) preset
 chooses where a scene-owned user's input comes from.
 [`TouchControlVisibility`](xref:GodotEnhancedInput.TouchControlVisibility)
 controls when virtual controls appear.
-

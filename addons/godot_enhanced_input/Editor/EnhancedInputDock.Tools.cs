@@ -361,7 +361,7 @@ public partial class EnhancedInputDock
             var twice = DoubleCalibrations(result);
             string note = (replaced ? " It replaced the axes' earlier calibration." : "")
                 + (twice.Count > 0 ? $" Warning: {twice.Count} mapping(s) also calibrate these axes with a CalibrationModifier ({string.Join("; ", twice)}) — the calibration would apply twice; remove one." : "");
-            SetStatus(error == Error.Ok ? $"Calibration written to {path}.{note}" : $"Could not save {path}: {error}. {SafeResourceSave.KeptNote}");
+            SetStatus(error == Error.Ok ? $"Calibration written to {path}.{note}" : $"Could not save {path}: {error}. {SafeResourceSave.FailureNote}");
         }
     }
 

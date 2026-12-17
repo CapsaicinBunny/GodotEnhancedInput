@@ -5,7 +5,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// How the dock saves a Godot resource (<c>.tres</c>, <c>.res</c>) without ever losing the file that was there (#120).
+/// How the dock saves a Godot resource (<c>.tres</c>, <c>.res</c>) with a verified backup of any file that was there (#120).
 /// <see cref="ResourceSaver.Save(Resource, string, ResourceSaver.SaverFlags)"/> writes over its target, and on a full
 /// disk it can leave the target empty while reporting success. So the dock's saves go through <see cref="Save"/>:
 /// <list type="number">
@@ -25,8 +25,8 @@ namespace GodotEnhancedInput;
 /// </summary>
 internal static class SafeResourceSave
 {
-    /// <summary>What the dock adds to a failed save's status: the file on disk was not damaged.</summary>
-    internal const string KeptNote = "The file on disk was left as it was.";
+    /// <summary>Where to find recovery details after a failed save.</summary>
+    internal const string FailureNote = "See the editor Output for details.";
 
     /// <summary>Saves <paramref name="resource"/> to <paramref name="path"/> with Godot's saver, keeping the previous file on any failure.</summary>
     internal static Error Save(Resource resource, string path)
@@ -41,7 +41,7 @@ internal static class SafeResourceSave
     internal static Error Save(Resource resource, string path, Func<Error> save)
     {
         var error = Attempt(resource, path, save);
-        if (error != Error.Ok) GD.PushError($"[GodotEnhancedInput] Could not save {path}: {error}. {KeptNote}");
+        if (error != Error.Ok) GD.PushError($"[GodotEnhancedInput] Could not save {path}: {error}.");
         return error;
     }
 
@@ -156,8 +156,8 @@ internal static class SafeResourceSave
             if (DirAccess.RenameAbsolute(ProjectSettings.GlobalizePath(backup), target) != Error.Ok)
                 GD.PushError($"[GodotEnhancedInput] {path} could not be put back after a failed save; its previous content is in {backup}.");
         }
-        else if (FileAccess.FileExists(path))
-            DirAccess.RemoveAbsolute(target);
+        else if (FileAccess.FileExists(path) && DirAccess.RemoveAbsolute(target) != Error.Ok)
+            GD.PushError($"[GodotEnhancedInput] The incomplete resource at {path} could not be removed after a failed save.");
         if (Engine.IsEditorHint())
             EditorInterface.Singleton.GetResourceFilesystem().UpdateFile(path);
     }

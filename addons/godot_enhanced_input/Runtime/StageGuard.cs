@@ -33,7 +33,7 @@ internal static class StageGuard
     /// Test-only: when set, a project's stage that throws is not refused but its exception reaches the caller (so a test
     /// can see where it came from). Never set by the plugin itself.
     /// </summary>
-    [ThreadStatic] internal static bool RethrowForTests;
+    [field: ThreadStatic] internal static bool RethrowForTests { get; set; }
 
     /// <summary>
     /// Whose code a stage's type is, kept on the stage once asked (null until then). A class, not a number, so Godot does
