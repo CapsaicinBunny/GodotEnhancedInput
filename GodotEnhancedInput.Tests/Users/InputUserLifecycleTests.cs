@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Godot;
 
 namespace GodotEnhancedInput.Tests.Users;
@@ -54,6 +55,170 @@ public sealed class InputUserLifecycleTests
             Assert.Contains("User p2", host.DescribeState());
         }
         finally { host.Free(); }
+    }
+
+    [Fact]
+    public void HostUserSignals_ReleaseTheirNativeReferenceBeforeReturning()
+    {
+        var (host, _) = Host();
+        try
+        {
+            InputUser payload = null;
+            host.UserCreated += user => payload = user;
+            host.UserClosed += user => payload = user;
+
+            // A pending GC must not make the old, finalizer-owned argument pass this test.
+            Assert.True(GC.TryStartNoGCRegion(16 * 1024 * 1024));
+            try
+            {
+                var user = host.CreateUser(InputRoute.Manual());
+                Assert.Same(user, payload);
+                Assert.Equal(1, user.GetReferenceCount());
+
+                payload = null;
+                user.Close();
+                Assert.Same(user, payload);
+                Assert.Equal(1, user.GetReferenceCount());
+            }
+            finally { GC.EndNoGCRegion(); }
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void LiveAndRecreatedHandles_DeliverTheSameOrderedActionSignalsToBothListeners()
+    {
+        var (host, jump) = Host();
+        try
+        {
+            var retired = host.CreateUser(InputRoute.Manual());
+            var id = retired.Id;
+            int retiredCallbacks = 0;
+            retired.ActionStarted += _ => retiredCallbacks++;
+            retired.Dispose();
+            var user = host.GetUser(id);
+            Assert.NotSame(retired, user);
+            Assert.Same(user, host.GetUser(id));
+
+            var other = host.CreateUser(InputRoute.Manual());
+            var charge = Make.Action("charge");
+            using var userContext = user.PushContext(Make.Context("charge", Make.Bind(charge, Key.C,
+                new HoldTrigger { HoldSeconds = 0.05f })));
+            using var otherContext = other.PushContext(Make.Context("jump", Make.Bind(jump, Key.Space)));
+            var expected = new List<(ActionEvents, EnhancedInputAction)>();
+            var userSignals = new ActionSignalLog(user);
+            var otherSignals = new ActionSignalLog(other);
+            user.State.Runtime.ActionEventRaised += e => expected.Add((e.Event, e.Action));
+
+            user.Feed(Rig.KeyEvent(Key.C, true));
+            host.Tick(0.01);
+            host.Tick(0.02);
+            host.Tick(0.05);
+            user.Feed(Rig.KeyEvent(Key.C, false));
+            host.Tick(0.01);
+
+            // A close requested by a typed handler ends this action and leaves the other user's dispatch live.
+            user.ActionOngoing += _ => user.Close();
+            user.Feed(Rig.KeyEvent(Key.C, true));
+            other.Feed(Rig.KeyEvent(Key.Space, true));
+            host.Tick(0.01);
+            host.Tick(0.02);
+
+            Assert.False(user.IsOpen);
+            Assert.Equal(0, retiredCallbacks);
+            Assert.Contains((ActionEvents.Started, charge), expected);
+            Assert.Contains((ActionEvents.Ongoing, charge), expected);
+            Assert.Contains((ActionEvents.Triggered, charge), expected);
+            Assert.Contains((ActionEvents.Completed, charge), expected);
+            Assert.Contains((ActionEvents.Canceled, charge), expected);
+            Assert.Equal((ActionEvents.Canceled, charge), expected[^1]);
+            Assert.Equal(expected, userSignals.Typed);
+            Assert.Equal(expected, userSignals.Direct);
+            int closedCount = expected.Count;
+
+            var previouslyOpen = ReleaseApplicationHandle(host);
+            LifecycleBoundsTests.Collect();
+            CloseRetainedView(host, previouslyOpen);
+            LifecycleBoundsTests.Collect();
+            Assert.False(previouslyOpen.Handle.IsAlive);
+            other.Feed(Rig.KeyEvent(Key.Space, false));
+            host.Tick(Rig.Dt);
+            Assert.Contains((ActionEvents.Started, jump), otherSignals.Typed);
+            Assert.Contains((ActionEvents.Completed, jump), otherSignals.Typed);
+            Assert.Equal(otherSignals.Direct, otherSignals.Typed);
+            Assert.Equal(closedCount, userSignals.Typed.Count);
+            Assert.Equal(closedCount, userSignals.Direct.Count);
+        }
+        finally { host.Free(); }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (InputUserId Id, WeakReference Handle) ReleaseApplicationHandle(EnhancedInput host)
+    {
+        var user = host.CreateUser(InputRoute.Manual());
+        return (user.Id, new WeakReference(user));
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void CloseRetainedView(EnhancedInput host, (InputUserId Id, WeakReference Handle) prior)
+    {
+        var current = host.GetUser(prior.Id);
+        Assert.NotNull(current);
+        Assert.Same(prior.Handle.Target, current);
+        current.Close();
+    }
+
+    [Fact]
+    public void DeviceAndContextNotifications_ReachBothListenersOnALiveHandle()
+    {
+        var (host, jump) = Host();
+        try
+        {
+            host.NotifyJoypadConnection(1, true, "signal-pad", "signal-serial", "Signal Pad");
+            var pad = host.GetJoypadDevice(1);
+            var user = host.CreateUser(InputRoute.ForDevices(pad));
+            var typed = new List<(string Name, object Argument)>();
+            var direct = new List<(string Name, object Argument)>();
+            user.ContextsChanged += () => typed.Add(("context", null));
+            user.DeviceLost += d => typed.Add(("lost", d));
+            user.DeviceRegained += d => typed.Add(("regained", d));
+            user.DevicesAvailableChanged += available => typed.Add(("available", available));
+            user.Connect(InputUser.SignalName.ContextsChanged, Callable.From(() => direct.Add(("context", null))));
+            user.Connect(InputUser.SignalName.DeviceLost, Callable.From<InputDeviceInfo>(d => direct.Add(("lost", d))));
+            user.Connect(InputUser.SignalName.DeviceRegained, Callable.From<InputDeviceInfo>(d => direct.Add(("regained", d))));
+            user.Connect(InputUser.SignalName.DevicesAvailableChanged, Callable.From<bool>(available => direct.Add(("available", available))));
+
+            using var context = user.PushContext(Make.Context("game", Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A))));
+            host.NotifyJoypadConnection(1, false);
+            host.NotifyJoypadConnection(2, true, "signal-pad", "signal-serial", "Signal Pad");
+
+            Assert.Equal(new (string, object)[] { ("context", null), ("lost", pad), ("available", false), ("regained", pad), ("available", true) }, typed);
+            Assert.Equal(typed, direct);
+        }
+        finally { host.Free(); }
+    }
+
+    private sealed class ActionSignalLog
+    {
+        public List<(ActionEvents, EnhancedInputAction)> Typed { get; } = new();
+        public List<(ActionEvents, EnhancedInputAction)> Direct { get; } = new();
+
+        public ActionSignalLog(InputUser user)
+        {
+            user.ActionStarted += a => Typed.Add((ActionEvents.Started, a));
+            user.ActionOngoing += a => Typed.Add((ActionEvents.Ongoing, a));
+            user.ActionTriggered += a => Typed.Add((ActionEvents.Triggered, a));
+            user.ActionCompleted += a => Typed.Add((ActionEvents.Completed, a));
+            user.ActionCanceled += a => Typed.Add((ActionEvents.Canceled, a));
+            Connect(InputUser.SignalName.ActionStarted, ActionEvents.Started);
+            Connect(InputUser.SignalName.ActionOngoing, ActionEvents.Ongoing);
+            Connect(InputUser.SignalName.ActionTriggered, ActionEvents.Triggered);
+            Connect(InputUser.SignalName.ActionCompleted, ActionEvents.Completed);
+            Connect(InputUser.SignalName.ActionCanceled, ActionEvents.Canceled);
+
+            void Connect(StringName signal, ActionEvents flag)
+                => user.Connect(signal, Callable.From<EnhancedInputAction>(a => Direct.Add((flag, a))));
+        }
     }
 
     [Fact]

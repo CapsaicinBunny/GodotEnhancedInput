@@ -264,7 +264,8 @@ public partial class InputUserNode : Node
             if (context != null) user.PushContext(context);
         // Through the user's events, not its handle's signals: a disposed handle does not end the forwarding.
         user.ActionEvent += Forward;
-        EmitSignal(SignalName.UserCreated, user);
+        using var arg = Variant.From(user);
+        EmitSignal(SignalName.UserCreated, arg);
     }
 
     /// <inheritdoc/>
