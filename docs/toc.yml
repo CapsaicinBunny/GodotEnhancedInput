@@ -18,10 +18,10 @@
           href: users-routing.md
         - name: Reading actions in C# and GDScript
           href: users-actions.md
+        - name: GDScript API
+          href: gdscript.md
         - name: Rebinding, profiles and diagnostics
           href: users-features.md
-        - name: Migrating from the player API
-          href: users-migration.md
     - name: Actions and bindings
       href: manual.md#actions-and-bindings
       items:
@@ -78,9 +78,5 @@
 - name: API reference
   href: api-guide.md
   items:
-    - name: Public input API design
-      href: api-proposal.md
     - name: API compatibility tiers
       href: api-tiers.md
-    - name: Runtime architecture
-      href: architecture.md

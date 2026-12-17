@@ -94,8 +94,9 @@ foreach (var progress in user.GetTriggerProgress(heavyAttack))
 # [GDScript](#tab/gdscript)
 
 ```gdscript
+const HoldTriggerScript = preload("res://addons/godot_enhanced_input/Triggers/HoldTrigger.cs")
 for progress in user.get_trigger_progress(heavy_attack):
-    if progress["trigger"] is HoldTrigger:
+    if progress["trigger"] is HoldTriggerScript:
         charge_ring.value = progress["fraction"]
 ```
 

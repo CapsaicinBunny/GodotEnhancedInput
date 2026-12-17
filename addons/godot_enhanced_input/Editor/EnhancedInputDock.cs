@@ -214,7 +214,7 @@ public partial class EnhancedInputDock : VBoxContainer
         var row = _ui.Row(8);
         panel.AddChild(row);
 
-        var logo = AssetIcon("res://addons/godot_enhanced_input/icon.svg", "InputEventAction");
+        var logo = AssetIcon("res://addons/godot_enhanced_input/project-icon.png", "InputEventAction");
         if (logo != null)
             row.AddChild(new TextureRect { Texture = logo, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, CustomMinimumSize = new Vector2(_ui.Px(18), _ui.Px(18)) });
         var brand = new Label { Text = "Enhanced Input" };

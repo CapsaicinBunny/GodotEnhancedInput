@@ -33,3 +33,12 @@ Apply these resources on the individual binding or the combined action. The pare
 - [SwizzleModifier](SwizzleModifier.md)
 - [ViewRelativeModifier](ViewRelativeModifier.md)
 - [WorldAxesModifier](WorldAxesModifier.md)
+
+| Inspector choices | API |
+|---|---|
+| Mix branch outputs and choose their weights | [BranchMix](xref:GodotEnhancedInput.BranchMix), [BranchWeight](xref:GodotEnhancedInput.BranchWeight) |
+| Combine another action's value with this value | [CombineOperation](xref:GodotEnhancedInput.CombineOperation) |
+| Shape a response curve or normalize its length | [CurveShape](xref:GodotEnhancedInput.CurveShape), [NormalizeMode](xref:GodotEnhancedInput.NormalizeMode) |
+| Select gyro aim coordinates or world axes | [GyroAimSpace](xref:GodotEnhancedInput.GyroAimSpace), [WorldPlane](xref:GodotEnhancedInput.WorldPlane) |
+| Keep a latched value, smooth changes, or quantize movement | [LatchMode](xref:GodotEnhancedInput.LatchMode), [SmoothingMode](xref:GodotEnhancedInput.SmoothingMode), [QuantizeMode](xref:GodotEnhancedInput.QuantizeMode) |
+| Translate rotations or reorder input components | [RotationConversion](xref:GodotEnhancedInput.RotationConversion), [SwizzleOrder](xref:GodotEnhancedInput.SwizzleOrder) |

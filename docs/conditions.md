@@ -101,7 +101,8 @@ A rule that doesn't parse never holds, and the validator reports it as `invalid-
 once, but every step runs Godot's expression interpreter, so a rule is slower than the other conditions and
 allocates a little. Use the other conditions for checks that sit on many bindings.
 
-From GDScript:
+Create a predicate that permits the action only while the character is on the floor.
+Assign the condition to the same binding in either language.
 
 # [C#](#tab/csharp)
 

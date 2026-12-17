@@ -14,3 +14,4 @@ Resolve effective bindings through layouts, configuration, profiles and prompt s
 - [InputUserRebinding](InputUserRebinding.md)
 - [InputUserSettings](InputUserSettings.md)
 - [PromptIconSet](PromptIconSet.md)
+- [RebindCapture](RebindCapture.md)

@@ -22,8 +22,9 @@ values, phases and events only when the replaying user starts from the same cond
   Godot's InputMap state is neither recorded nor polled during a replay;
 - the same external conditions the game's own code depends on (its callbacks run again, with whatever they read).
 
-Known limit: an injection into an action that is in no active context is not replayed (#156). Restoring the input
-evaluator itself to an earlier tick (rollback) is not part of 1.0 ([rollback note](rollback-integration.md)).
+For reproducible injection, keep the action in an active context during
+recording and replay. See [rollback integration](rollback-integration.md) for
+using recordings alongside saved gameplay state.
 
 Both versions record the same scenario, save it to the same path, and replay that file. C# exposes the recording object. GDScript's recording facade saves and loads the file directly.
 
@@ -88,12 +89,16 @@ the steps ticked, so the same calls give the same actions, event timestamps and 
 host is not the main host, so nothing it does reaches Godot's InputMap (an action's `MirrorToInputMap` is ignored),
 and several testers run side by side without touching each other or the game's own host.
 
+For the example, load a config with a startup context that binds **C** to
+`charge_attack` through a 0.5-second one-shot Hold trigger. Check the recent
+trigger after 0.6 seconds, when the one-shot phase may already have ended.
+
 # [C#](#tab/csharp)
 
 ```csharp
 using var tester = new InputTester(config);   // the configuration's startup contexts are active
 tester.Press(Key.C).TickFor(0.6);
-Assert.True(tester.User.IsTriggered(chargeAttack));
+Assert.True(tester.User.HasBufferedTrigger(chargeAttack, 0.2));
 tester.Release(Key.C).Tap(Key.Space);
 
 var wheel = tester.AddDevice("wheel", "Test Wheel");
@@ -107,7 +112,13 @@ var tester := InputTester.new()
 tester.load_configuration(config)
 tester.press_key(KEY_C)
 tester.tick_for(0.6)
-assert(tester.get_user().is_triggered(&"charge_attack"))
+assert(tester.get_user().has_buffered_trigger(&"charge_attack", 0.2))
+tester.release_key(KEY_C)
+tester.tap_key(KEY_SPACE)
+
+var wheel: InputDeviceInfo = tester.add_device("wheel", "Test Wheel", "")
+tester.set_control(wheel, "steering", -0.5)
+tester.tick(1)
 tester.close()
 ```
 
@@ -154,9 +165,12 @@ state, and replays input (a recording) to reach the same actions again.
 
 ## Inspecting and replaying captured sessions
 
-`RecordingInspector` reads a recording without playing it:
-
-Use the **Recordings** tab to inspect, slice or trim a captured session. In C#, `RecordingInspector.Summarize` reports duration, event counts, devices and delta range, `ToText` prints the ordered input, `Slice` keeps an interval such as ticks 120–240, and `Trim` removes leading and trailing idle ticks with an optional margin.
+`RecordingInspector` reads a recording without playing it. In C#,
+`Summarize` reports duration, event counts, devices and delta range. `ToText`
+prints the ordered input, `Slice` keeps an interval such as ticks 120–240, and
+`Trim` removes leading and trailing idle ticks with an optional margin.
+The [Recordings workspace](reference/editor/recordings.md) shows a summary
+and lets you replay the file through selected contexts.
 
 Cut where nothing is held: input held before the first kept tick is not in a slice.
 
@@ -183,19 +197,33 @@ The profiler records a user's **whole pipeline**, tick by tick, not just the raw
 - the action's own modifiers and triggers, whether it consumes its input, injected input, the final value,
   phase, the events raised, and the end reason of input that was cut off.
 
+Start the profiler before reproducing the issue and stop it afterward. Both examples
+retain up to 600 ticks and print whether profiling is active after it stops.
+
+# [C#](#tab/csharp)
+
 ```csharp
-InputProfiler profiler = user.Diagnostics.StartProfiling(600);   // keeps the last 600 ticks
-profiler.Actions = new HashSet<string> { "move", "jump" };        // optional: only these
-// … play …
-ProfiledFrame tick = profiler.Latest;
-ProfiledAction move = tick.Final("move");
-foreach (var binding in move.Bindings)
-    GD.Print(binding.Source, " raw ", binding.RawValue, " → ", string.Join(" → ", binding.Modifiers.Select(m => m.Output)));
-List<ProfilerSample> timeline = profiler.GetTimeline("jump");     // input, value and phase over input time
-GD.Print(profiler.ToText("jump"));                                // readable, one tick after another
-string trace = profiler.ToJson();                                 // a shareable trace (InputProfiler.FromJson reads it; a trace of another format is null)
-user.Diagnostics.StopProfiling();
+user.Diagnostics.StartProfiling(600);
+// Reproduce the issue before stopping.
+var trace = user.Diagnostics.StopProfiling();
+GD.Print(user.Diagnostics.IsProfiling);
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+user.diagnostics.start_profiling(600)
+# Reproduce the issue before stopping.
+user.diagnostics.stop_profiling("")
+print(user.diagnostics.is_profiling())
+```
+
+---
+
+C# gets the profiler object back. Use `Latest.Final("move")` to inspect the
+final step for Move, `GetTimeline("jump")` for Jump over time, or `ToJson()`
+to serialize the trace. Pass a file path to GDScript's `stop_profiling(path)`
+to save the trace and receive a Godot error code. An empty path discards it.
 
 Each profiled tick names its user (`ProfiledFrame.User`, the id, and `UserName`). An `InputProfilerView` shows a
 profiler; set its `User` to profile a user and show it.
@@ -341,6 +369,9 @@ accelerometer or magnetometer gets a `RemapModifier` applying the offset and sca
 the sensor's unit (m/s² stays m/s²) and not limiting readings beyond the range turned through
 (`SensorCorrection()`); a pen a `CalibrationModifier` plus a `DeadzoneModifier` at its activation point.
 
+C# tools can drive the session directly. To calibrate without code, open
+[Calibration](reference/editor/calibration.md) in the Enhanced Input dock.
+
 ```csharp
 var session = new CalibrationSession(CalibrationTarget.Pedal, device: 0, axes: 2);
 session.Start();
@@ -408,7 +439,9 @@ correcting twice — else Godot's `Input`).
 
 ## Output testing
 
-`OutputTester` exercises a device's outputs and logs every command it sends:
+`OutputTester` exercises a device's outputs and logs every command it sends.
+The [Devices workspace](reference/editor/devices.md) provides output testing
+in the editor. C# tools can also call the tester directly.
 
 ```csharp
 var tester = new OutputTester();                         // to Godot's Input (or any IHapticsOutput)
@@ -625,7 +658,7 @@ Run the dock's **Problems** validation on the Gameplay and Menu resources and fi
   removed from an active context, and any edit to an action, binding, source or built-in modifier or trigger
   in use, made in place or by replacing it (see [ownership and live edits](ownership.md)). After editing a
   condition, a macro's steps or a trigger group's list in place, call `user.RefreshBindings()`.
-- **Selective evaluation.** An event evaluates actions that read its channels and their dependents. Timers, custom extensions and mutable resource stages continue to run when needed. Settled actions can skip evaluation until affected input or policy changes wake them. Each tick processes up to 128 queued event steps before the final sample. Remaining changes stay queued. See the [runtime architecture](architecture.md#6-verification-and-performance) for benchmark results.
+- **Selective evaluation.** An event evaluates actions that read its channels and their dependents. Timers, custom extensions and mutable resource stages continue to run when needed. Settled actions can skip evaluation until affected input or policy changes wake them. See [workload limits](limits.md#input) for the queued event budget.
 - **Profiling and diagnostics are opt-in.** Without a profiler or hardware monitor attached the pipeline
   does no tracing work and allocates nothing for it (checked by the allocation benchmark above and
   `ProfilerTests.Profiling_Disabled_AddsNoAllocationsToATick`).

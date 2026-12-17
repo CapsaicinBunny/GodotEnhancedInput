@@ -28,9 +28,9 @@ vstest.console) does not work with 2dog on .NET 10. Filter with xUnit's options 
 | `Demo/` | the demo's saved resources and scene (pause menu, rebinding ids, joining) |
 | `Api/` | the public API as checked-in listings, one per compatibility tier (`PublicApi.Gameplay.txt`, `.Extension`, `.Tooling`, `.Unsupported`; see docs/api-tiers.md; rewrite with `GEI_WRITE_API=1` when a change is intended), and GDScript parity: a GDScript compiled at run time reads the same frames as the C# API, and the documented GDScript methods match the ones Godot exposes |
 | `Spikes/` | engine facts a design rests on, pinned so an upgrade that changes them fails first: how Godot keeps and releases a C# `RefCounted` handle that C# and GDScript share, counted per object (api-proposal §2.3, §8) |
-| `Harness/` | the trace harness (docs/architecture.md §7): trace format and builder, scenarios, the runner and step recorder, the comparer, golden traces (`Golden/`), seeded property traces with shrinking, and pinned regression traces (`Regressions/`) |
+| `Harness/` | trace format and builder, scenarios, the runner and step recorder, the comparer, golden traces (`Golden/`), seeded property traces with shrinking, and pinned regression traces (`Regressions/`) |
 
-Each test class names the requirement IDs from [docs/design.md](../docs/design.md) it covers.
+Older test classes cite requirement IDs from the [historical design](https://github.com/CapsaicinBunny/GodotEnhancedInput/blob/c25dbf88/docs/design.md).
 
 ## Opt-in tests
 

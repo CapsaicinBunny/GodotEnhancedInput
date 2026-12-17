@@ -247,6 +247,9 @@ instead (logged once per type). `TryGetProgress` is the exception: what it throw
 Triggers have the same typed state: `context.Memory.GetCustom<MyState>()` and `TryGetCustom` on a `TriggerMemory`,
 dropped when the memory resets.
 
+This example implements the custom stage in C#. Once it is added to a binding
+or action, both C# and GDScript read the processed action through the user.
+
 ```csharp
 [Tool]
 public partial class PeakHoldModifier : InputModifier

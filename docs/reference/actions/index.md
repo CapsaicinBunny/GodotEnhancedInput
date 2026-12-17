@@ -8,3 +8,8 @@ Build reusable action, context, binding, and configuration resources.
 - [EnhancedInputMappingContext](EnhancedInputMappingContext.md)
 - [EnhancedInputSettings](EnhancedInputSettings.md)
 - [InputCodeGenerator](InputCodeGenerator.md)
+- [InputUserOwnership](InputUserOwnership.md)
+
+An action's [`ValueAccumulation`](xref:GodotEnhancedInput.ValueAccumulation)
+sets how its binding values combine. [`EnhancedInputResource`](xref:GodotEnhancedInput.EnhancedInputResource)
+is the shared resource base for authored input resources.

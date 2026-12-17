@@ -6,6 +6,8 @@ Turns a gyroscope's angular velocity (a 3D value in the device's axes, radians p
 
 ## Inspector settings
 
+![Gyro Space Modifier settings in the Godot Inspector](../../assets/editor/GyroSpaceModifier.png)
+
 - **Space**. **Local**: the pad's own axes. **Player**: yaw about gravity's up within the pad's up–forward plane (a tilted pad still yaws as the body turns; leaning it sideways changes nothing). **World**: yaw about the world's up, pitch about the pad's right axis laid level.
 - **Gravity**. World and Player: an action giving the device's gravity (pointing down, in the gyroscope's axes).
 - **UpAxis**. The device's up axis when held normally, in the gyroscope's axes.

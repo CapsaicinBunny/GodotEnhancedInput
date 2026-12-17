@@ -17,3 +17,9 @@ Choose the node that represents each graph step. Each page explains what the ste
 - [StartNode](StartNode.md)
 - [TriggerNode](TriggerNode.md)
 - [WaitNode](WaitNode.md)
+
+For motion steps, [`MotionKind`](xref:GodotEnhancedInput.MotionKind) selects
+the kind of movement and [`TurnSense`](xref:GodotEnhancedInput.TurnSense)
+selects the accepted direction of turns. A
+[`RecordedPress`](xref:GodotEnhancedInput.RecordedPress) is an intermediate
+press from macro recording that the builder turns into a step.

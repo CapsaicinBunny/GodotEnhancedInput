@@ -47,7 +47,7 @@ double sensitivity = user.Settings.GetValue("mouse_sensitivity", 1.0);
 ```gdscript
 user.settings.set_value("mouse_sensitivity", 1.4)
 user.settings.set_flag("invert_look_y", true)
-var sensitivity := user.settings.get_value("mouse_sensitivity", 1.0)
+var sensitivity: float = user.settings.get_value("mouse_sensitivity", 1.0)
 ```
 
 ---
@@ -73,7 +73,8 @@ Built-in pieces that read settings:
 - **Remapping everything**, including composite parts and modifier keys ([rebinding](rebinding.md)).
 - **Bigger, movable, fainter touch controls**: [touch layouts](players-and-touch.md#touch-layouts).
 
-Ready-made presets to apply to a profile:
+[`AccessibilityPresets`](xref:GodotEnhancedInput.AccessibilityPresets)
+provides ready-made presets for a profile.
 
 Apply the relevant accessibility preset to the profile. `RelaxedTiming` doubles tap windows, halves hold durations and slows repeats. `NoVibration` turns off vibration, and `HoldToToggle` selects the actions that switch to toggle behavior. These C# factories produce profile data. A settings UI can also call `user.settings.set_hold_to_toggle(action, true)` to select a single action.
 

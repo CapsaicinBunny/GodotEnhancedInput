@@ -90,7 +90,7 @@ menuHandle.Release();
 
 ```gdscript
 user.push_context_at(gameplay, 0, null)
-var menu_handle := user.push_context_at(menu, 100, {
+var menu_handle: ContextHandle = user.push_context_at(menu, 100, {
     "ignore_held_sources_until_released": true,
 })
 # When the menu closes:
@@ -297,10 +297,10 @@ user.ActionTriggered.connect(func(action):
     if action == jump:
         do_jump()
 )
-var direction := user.get_vector2(move)
-var sprinting := user.is_triggered(sprint)
-var charging := user.was_started(charge)
-var finished := user.was_completed(fire)
+var direction: Vector2 = user.get_vector2(move)
+var sprinting: bool = user.is_triggered(sprint)
+var charging: bool = user.was_started(charge)
+var finished: bool = user.was_completed(fire)
 ```
 
 ---

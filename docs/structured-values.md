@@ -31,10 +31,10 @@ string selected = user.Read<string>(gear);
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-var pose := user.get_pose(hand)
-var ray := user.get_ray(point)
-var touch := user.get_touch(finger)
-var selected := user.get_option_id(gear)
+var pose: Dictionary = user.get_pose(hand)
+var ray: Dictionary = user.get_ray(point)
+var touch: Dictionary = user.get_touch(finger)
+var selected: String = user.get_option_id(gear)
 ```
 
 ---

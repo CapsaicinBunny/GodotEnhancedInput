@@ -23,4 +23,13 @@ Use these resources on a binding, on an action, or in a Trigger sequence step. T
 - [TapTrigger](TapTrigger.md)
 - [ThresholdTrigger](ThresholdTrigger.md)
 - [ToggleTrigger](ToggleTrigger.md)
+- [TriggerGroup](TriggerGroup.md)
 - [TriggerProgress](TriggerProgress.md)
+
+Use [`ConditionTriggerMode`](xref:GodotEnhancedInput.ConditionTriggerMode)
+for the role of a condition on an action and
+[`ConditionCheck`](xref:GodotEnhancedInput.ConditionCheck) for when it is
+checked. [`TriggerGroupMode`](xref:GodotEnhancedInput.TriggerGroupMode)
+chooses whether the group's explicit triggers all need to fire. A
+[`VelocityMeasure`](xref:GodotEnhancedInput.VelocityMeasure) selects which
+velocity the trigger compares with its threshold.

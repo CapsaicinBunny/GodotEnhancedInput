@@ -8,49 +8,10 @@
 2. Add an `InputUserNode` to your scene. Leave its **Route** on **Single Player** to
    receive keyboard, mouse and touch from the main window, and any gamepad. Assign Gameplay under
    **Contexts**, or assign a configuration that already lists it as a startup context.
-3. Give your gameplay script a reference to the node. Assign the Move and Jump action
-   resources to the exported fields.
+3. Attach the gameplay script to a Node2D with a visible child so you can see its position
+   change. Assign the user node and both actions to the exported fields.
 
-# [C#](#tab/csharp)
-
-```csharp
-using Godot;
-using GodotEnhancedInput;
-
-public partial class CharacterInput : Node
-{
-    [Export] public InputUserNode Input { get; set; }
-    [Export] public EnhancedInputAction Move { get; set; }
-    [Export] public EnhancedInputAction Jump { get; set; }
-
-    public override void _PhysicsProcess(double delta)
-    {
-        var frame = Input.User.Physics;
-        Vector2 direction = frame.Read<Vector2>(Move);
-        bool jump = frame.WasTriggered(Jump);   // honours Jump's triggers (a Hold, a Tap…)
-        // Pass direction and jump to your character controller.
-    }
-}
-```
-
-# [GDScript](#tab/gdscript)
-
-```gdscript
-extends Node
-
-@export var input: InputUserNode
-@export var move: EnhancedInputAction
-@export var jump: EnhancedInputAction
-
-func _physics_process(_delta: float) -> void:
-    var user: InputUser = input.get_user()
-    var direction := user.physics.get_vector2(move)
-    var jump_triggered := user.physics.was_triggered(jump)  # honours Jump's triggers
-    # Pass direction and jump_triggered to your character controller.
-```
-
----
-
+[!include[Read Move and Jump in C# and GDScript](includes/read-move-and-jump.md)]
 The node creates the user as it enters the tree and closes it on exit. A window route
 alone covers keyboard, mouse and touch. To include a gamepad, add it to the user's route
 or give the pad its own user. See [device routing](users-routing.md).
@@ -75,7 +36,7 @@ public override void _Ready()
 
 ```gdscript
 func _ready() -> void:
-    var scope := user.create_scope(self)
+    var scope: InputScope = user.create_scope(self)
     scope.on_triggered(jump, _jump)
     scope.push_context(on_foot)
 ```
@@ -99,7 +60,7 @@ menu.Dispose();
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-var menu := user.push_context_at(menu_context, 100, {
+var menu: ContextHandle = user.push_context_at(menu_context, 100, {
     "ignore_held_sources_until_released": true,
 })
 # When the menu closes:

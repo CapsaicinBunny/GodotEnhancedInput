@@ -9,11 +9,11 @@ what changing it means.
 | **Gameplay** | The host, users, frames, actions, contexts, routes, resources, built-in modifiers, triggers, conditions and sequence nodes, scene nodes | Stable from v1.0: a breaking change waits for a major version |
 | **Extension** | What custom code builds on: `InputModifier`, `InputTrigger`, `InputCondition`, `SequenceNode` and their contexts and memories, `InputBackend` and `BackendAttachment`, the haptics output interfaces, custom payloads | Stable from v1.0, like gameplay |
 | **Tooling** | Editor integration, validation, code generation, import, diagnostics and profiling | May change in a minor version |
-| **Unsupported** | The demo and anything public only for Godot | No promise |
+| **Unsupported** | Sample game code and anything public only for Godot | No promise |
 
 `ApiTiers.Of(type)` answers for any public type; a member is in its type's tier unless it says otherwise (below). Every tier is a list the
 assembly states: Gameplay in `Runtime/ApiTier.Gameplay.cs`, Extension and Tooling in `Runtime/ApiTier.cs`; scripts
-under `addons/godot_enhanced_input/Editor/` are Tooling and the demo is Unsupported. A public type that no list names is
+under `addons/godot_enhanced_input/Editor/` are Tooling and sample code is Unsupported. A public type that no list names is
 **Unsupported**, so a type made public by accident carries no promise until someone decides its tier (a test fails
 until they do). A nested type is in its outer type's tier.
 

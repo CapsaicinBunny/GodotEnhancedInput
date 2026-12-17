@@ -36,7 +36,11 @@ Posting is open only while the backend is attached: from `AddBackend` (`Attached
 Each attachment is an object of its own, `Attachment` (a `BackendAttachment`). When the backend is removed, that
 attachment ends before `Detached` is called: its `Token` is canceled, and every post through it is refused, even if
 the backend is added again at once. What is still waiting is dropped. A thread the backend starts takes the attachment
-along, posts through it and stops when its token is canceled, so it can never write into a later attachment:
+along, posts through it and stops when its token is canceled, so it can never write into a later attachment.
+The backend extension type is C#. In this example the driver's blocking read
+accepts the cancellation token and throws when that token cancels. Its
+timestamps are unsigned microseconds, and each scalar reading goes in X of
+the vector passed to `SetControl`.
 
 ```csharp
 public override void Attached()
@@ -48,12 +52,19 @@ public override void Attached()
 
 private void ReadLoop(BackendAttachment attachment)
 {
-    while (!attachment.Token.IsCancellationRequested)
+    try
     {
-        var report = _driver.Read();
-        attachment.PostLatest("steering", () => SetControl("wheel", 0, "steering", report.Steering, report.TimestampUsec));
-        if (report.ButtonChanged) attachment.Post(() => SetControl("wheel", 0, "horn", report.Horn ? 1f : 0f, report.TimestampUsec));
+        while (!attachment.Token.IsCancellationRequested)
+        {
+            var report = _driver.Read(attachment.Token);
+            attachment.PostLatest("steering", () =>
+                SetControl("wheel", 0, "steering", new Vector4(report.Steering, 0, 0, 0), report.TimestampUsec));
+            if (report.ButtonChanged)
+                attachment.Post(() =>
+                    SetControl("wheel", 0, "horn", new Vector4(report.Horn ? 1f : 0f, 0, 0, 0), report.TimestampUsec));
+        }
     }
+    catch (OperationCanceledException) when (attachment.Token.IsCancellationRequested) { }
 }
 
 public override void Detached() => _reader.Join();   // the token is already canceled
@@ -139,8 +150,8 @@ what the controls are in `DescribeDevice` (below): each `InputControlDescriptor`
 
 A sample that is not finite (NaN or infinite, in any component) is dropped where it arrives, and the control keeps
 its last valid value. This holds for Godot's own events, backend controls, poses and sensors; virtual controls and
-injections refuse such a value with an error instead. Skeleton joints and custom value lanes are not checked yet
-([#113](https://github.com/CapsaicinBunny/GodotEnhancedInput/issues/113)).
+injections refuse such a value with an error instead. Validate skeleton joints
+and custom payload lanes in the backend before submitting them.
 
 The host never guesses that a device has failed: it has no timeout and no count of bad samples, because a quiet
 device and a broken one look the same from here, and noise must not become presses and releases. So a device that
@@ -153,9 +164,7 @@ backend that can tell its device has failed must say so with what it already has
 | The device is gone or unusable | `RemoveDevice` | end canceled with `InputEndReason.DeviceDisconnected` |
 | Only some controls are unreliable | their resting value (`SetControl(..., 0)` for a button) | release as usual |
 
-Each case keeps its own reason, so a game can tell lost tracking from a disconnect. Whether the host should cut a
-device after a run of invalid samples is an open question
-([#114](https://github.com/CapsaicinBunny/GodotEnhancedInput/issues/114)), to be decided with real hardware.
+Each case keeps its own reason, so a game can tell lost tracking from a disconnect.
 
 ## Identity
 

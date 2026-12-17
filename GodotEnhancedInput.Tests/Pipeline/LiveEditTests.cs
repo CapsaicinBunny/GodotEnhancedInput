@@ -625,7 +625,7 @@ public class LiveEditTests
                 if (types.Contains(name) || name == "Memory" || name == "GetCustom" || name.StartsWith("user", System.StringComparison.Ordinal)) continue;
                 if (!resolved.Any(t => t.GetProperty(name) != null)) wrong.Add($"the row for {string.Join(", ", types)} names {name}, which none of them has");
             }
-            bool live = !cells[^2].Contains("not yet checked", System.StringComparison.Ordinal);
+            bool live = !cells[^2].TrimStart().StartsWith("Requires a refresh.", System.StringComparison.Ordinal);
             foreach (var type in resolved)
             {
                 if (!live) continue;

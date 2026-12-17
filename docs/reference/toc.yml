@@ -111,6 +111,8 @@
     href: triggers/ThresholdTrigger.md
   - name: ToggleTrigger
     href: triggers/ToggleTrigger.md
+  - name: TriggerGroup
+    href: triggers/TriggerGroup.md
   - name: TriggerProgress
     href: triggers/TriggerProgress.md
 - name: Conditions
@@ -286,6 +288,8 @@
     href: events/InputUserNode.ActionTriggeredEventHandler.md
   - name: InputUserNode.UserCreated
     href: events/InputUserNode.UserCreatedEventHandler.md
+  - name: InputUserPrompts.Changed
+    href: events/InputUserPrompts.ChangedEventHandler.md
   - name: InputUserPrompts.InputDeviceChanged
     href: events/InputUserPrompts.InputDeviceChangedEventHandler.md
   - name: InputUserRebinding.BindingsChanged
@@ -310,6 +314,10 @@
     href: events/pressed.md
   - name: Raised
     href: events/raised.md
+  - name: RebindCapture.Canceled
+    href: events/RebindCapture.CanceledEventHandler.md
+  - name: RebindCapture.Completed
+    href: events/RebindCapture.CompletedEventHandler.md
   - name: Released input edge
     href: events/released.md
   - name: SequenceEventArgs
@@ -419,6 +427,8 @@
   items:
   - name: ContextHandle
     href: runtime/ContextHandle.md
+  - name: InjectionHandle
+    href: runtime/InjectionHandle.md
   - name: InputFrame
     href: runtime/InputFrame.md
   - name: InputFrameSnapshot
@@ -433,6 +443,8 @@
     href: runtime/InputUser.md
   - name: InputUserOptions
     href: runtime/InputUserOptions.md
+  - name: VirtualControlHandle
+    href: runtime/VirtualControlHandle.md
 - name: Devices and sources
   href: devices/index.md
   items:
@@ -504,6 +516,8 @@
     href: customization/InputUserSettings.md
   - name: PromptIconSet
     href: customization/PromptIconSet.md
+  - name: RebindCapture
+    href: customization/RebindCapture.md
 - name: Diagnostics and tools
   href: tools/index.md
   items:

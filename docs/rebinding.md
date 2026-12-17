@@ -15,9 +15,9 @@ Give a binding a **rebind id** (Inspector: *Rebinding* group on the `ActionBindi
 | `RebindCategory` | Group, e.g. *Keyboard*, *Gamepad*, *Combat*. |
 | `RebindFormerIds` | Ids this binding used to have, so old saved profiles still apply after a rename. |
 
-Bindings that share an id are rebound together — across contexts too. In the demo, Jump and Dash
-both use Space and share `jump_key`; Pause (gameplay context) and Resume (menu context) share
-`pause_key`.
+Bindings that share an id are rebound together, including bindings in separate contexts.
+For example, give the Pause binding in Gameplay and the Resume binding in Pause Menu
+the same `pause_key` ID to change both through one settings entry.
 
 Set the Space binding's rebind ID to `jump_key` and the gamepad A binding's to `jump_pad`. Use Jump as both display names, with Keyboard and Gamepad as their respective categories. Apply a Pressed trigger to each binding. In C#, `ActionBinding.Rebindable(id, displayName, category)` sets those slot fields.
 
@@ -25,6 +25,9 @@ For a "secondary key" slot, add a second binding whose source has kind *None*: i
 the player binds it.
 
 ## 2. List the slots
+
+A [`RebindSlot`](xref:GodotEnhancedInput.RebindSlot) supplies the slot ID,
+display information, and the default and current sources for a controls menu.
 
 Use the `Rebinding` feature on the user whose bindings you want to edit.
 
@@ -39,7 +42,7 @@ var slots = user.Rebinding.GetSlots();
 
 ```gdscript
 user.rebinding.register_context(gameplay)
-var slots := user.rebinding.get_slots()
+var slots: Array = user.rebinding.get_slots()
 ```
 
 ---
@@ -65,7 +68,7 @@ user.Rebinding.ResetAll();
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-var result := user.rebinding.rebind("jump_key", "key:j", GEI.ConflictPolicy.SWAP, GEI.ConflictScope.SAME_CONTEXT)
+var result: Dictionary = user.rebinding.rebind("jump_key", "key:j", GEI.ConflictPolicy.SWAP, GEI.ConflictScope.SAME_CONTEXT)
 user.rebinding.clear("jump_pad")
 user.rebinding.reset("jump_key")
 user.rebinding.reset_all()
@@ -79,6 +82,9 @@ smoothing on that binding start over. Assigning the default source removes the o
 only store what differs.
 
 ### Conflicts
+
+A [`RebindConflict`](xref:GodotEnhancedInput.RebindConflict) identifies the
+binding and context that already use the requested source.
 
 Before changing anything, `Rebind` (and `RebindPart`, and a capture) looks for other bindings whose current
 source conflicts with the new one (`user.Rebinding.FindConflicts` does the same without changing anything). Two
@@ -335,7 +341,7 @@ var capture = user.Rebinding.BeginCapture("move", part: 2);
 
 ```gdscript
 user.rebinding.rebind_part("move", 0, "key:i", GEI.ConflictPolicy.ALLOW, GEI.ConflictScope.SAME_CONTEXT)
-var capture := user.rebinding.begin_capture("move", null, 2)
+var capture: RebindCapture = user.rebinding.begin_capture("move", null, 2)
 ```
 
 ---
@@ -366,7 +372,7 @@ user.Profiles.ApplyPreset("res://input/presets/southpaw.json", replace: false);
 
 ```gdscript
 user.profiles.save_as("left-handed")
-var names := user.profiles.list()
+var names: PackedStringArray = user.profiles.list()
 user.profiles.load_named("left-handed")
 user.profiles.delete("couch")
 user.profiles.save("user://shared/my_layout.json")     # share or back up

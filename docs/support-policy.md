@@ -75,7 +75,7 @@ touch layouts 4 MiB, recordings and profiler traces 32 MiB.
 - **Reading**: a larger file is refused (a warning, or `ProfileLoadStatus.Unreadable` for profiles) before it is parsed.
   At most the budget and one more byte are read from the file, whatever length the system reports, so a file that grows
   while it is read is refused too. A file within the budget is still parsed whole: a 32 MiB recording or trace can take
-  about 1 GB of memory while it is read (about 30 times its size, measured). Streaming reads are planned for beta 1.
+  about 1 GB of memory while it is read (about 30 times its size, measured).
 - **Saving**: a save larger than the budget is refused with `Error.ParameterRangeError` and an error, and the file at
   the path stays as it was, so the plugin never writes a file it would not read back. A file at the path that is itself
   over the budget is not saved over either (it is too large to keep a backup of; move it away to save there).

@@ -1,6 +1,6 @@
 # ActionEventRecord
 
-One dispatched event of an action, as an `ActionSnapshot.EventLog` keeps it (api-proposal.md §2.9).
+One dispatched event of an action, as an `ActionSnapshot.EventLog` keeps it.
 
 [Generated API reference](xref:GodotEnhancedInput.ActionEventRecord).
 
