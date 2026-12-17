@@ -5,6 +5,12 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 
 ## [1.0.0-alpha.6] — Alpha 5 API review
 
+Alpha 6 is a pre-release. The API can still change before stabilization.
+
+- Generated GDScript bindings reduce drift from C#. Strict surface checks and independent behavioral parity tests cover the supported members. Wrong-type GDScript values (#105) and the `TouchLayoutRoot` scripting gap (#163) remain open.
+- The [controlled Step 7 comparison](https://github.com/CapsaicinBunny/GodotEnhancedInput/actions/runs/49725471835) measured about 6–9% additional multi-user workload cost on Ubuntu and Windows and 3–14% on macOS, with noisier macOS results and no corresponding allocation increase. Live-edit detection, consumption and recording-accounting costs are separate Beta 1 optimization work.
+- Known defects deferred to Beta 1 include replay of injections outside any context (#156), a missed polled InputMap press on failover (#157), and buffered presses that can outlive their window by up to a frame (#159).
+
 One more alpha of breaking API changes before beta, from a review of the alpha 5 API: one way to do each thing,
 conversions that follow an action's kind, explicit API tiers down to members, results that say what happened, and
 backend threads that cannot outlive their attachment. Files saved by alpha 5 and earlier pre-releases are not

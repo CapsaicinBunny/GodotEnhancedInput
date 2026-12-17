@@ -422,6 +422,8 @@
     href: actions/EnhancedInputSettings.md
   - name: InputCodeGenerator
     href: actions/InputCodeGenerator.md
+  - name: InputUserOwnership
+    href: actions/InputUserOwnership.md
 - name: Runtime and routing
   href: runtime/index.md
   items:
@@ -435,6 +437,8 @@
     href: runtime/InputFrameSnapshot.md
   - name: InputRoute
     href: runtime/InputRoute.md
+  - name: InputRouteConflict
+    href: runtime/InputRouteConflict.md
   - name: InputScope
     href: runtime/InputScope.md
   - name: InputTester
@@ -443,6 +447,8 @@
     href: runtime/InputUser.md
   - name: InputUserOptions
     href: runtime/InputUserOptions.md
+  - name: InputUserView
+    href: runtime/InputUserView.md
   - name: VirtualControlHandle
     href: runtime/VirtualControlHandle.md
 - name: Devices and sources
@@ -466,6 +472,10 @@
     href: devices/InputSource.md
   - name: InputSourcePath
     href: devices/InputSourcePath.md
+  - name: InputUserHaptics
+    href: devices/InputUserHaptics.md
+  - name: InputUserSensors
+    href: devices/InputUserSensors.md
   - name: MidiInputBackend
     href: devices/MidiInputBackend.md
   - name: XRInputBackend
@@ -552,6 +562,8 @@
     href: editor/actions-layouts.md
   - name: Calibration
     href: editor/calibration.md
+  - name: Debugger
+    href: editor/debugger.md
   - name: Devices
     href: editor/devices.md
   - name: Graph
