@@ -369,19 +369,35 @@ public sealed class InputRecording
     /// <summary>The most a tick adds to the saved text besides its entries: <c>{"dt":…,"in":[]},</c> with any number.</summary>
     internal const int TickBytesBound = 48;
 
+    // An entry sits 4 levels down in the saved text (the root, "ticks", a tick, "in"), and the text may nest 64 levels
+    // (System.Text.Json's limit, which the reader keeps too): an entry is measured with the 60 it may have.
+    private static readonly JsonSerializerOptions EntryMeasure = new() { WriteIndented = false, NewLine = "\n", MaxDepth = 60 };
+
     /// <summary>
     /// The most <paramref name="input"/> can add to the saved text, measured with the writer itself (the entry as written
     /// now, plus the most its place in the tick can add when the tick closes). An entry the writer cannot write (a NaN)
     /// counts as 64 bytes; the save refuses it anyway.
     /// </summary>
-    internal static long EntryBytesBound(RecordedInput input)
+    internal static long EntryBytesBound(RecordedInput input) => EntryBytesBound(input, out _);
+
+    /// <summary>
+    /// As <see cref="EntryBytesBound(RecordedInput)"/>, without throwing: it runs on the live input path. When the entry
+    /// cannot be written (its custom payload's TypeId or ToJson throws, or the payload's node or the entry cannot be
+    /// written as JSON where a recording puts it), <paramref name="failure"/> is what was thrown and the size is 0: the
+    /// recording cannot keep the entry. A NaN outside a payload keeps its 64 bytes, as it always did.
+    /// </summary>
+    internal static long EntryBytesBound(RecordedInput input, out Exception failure)
     {
+        failure = null;
         try
         {
             var node = WriteInputCore(input);
-            return node == null ? 0 : System.Text.Encoding.UTF8.GetByteCount(node.ToJsonString(JsonIO.Compact)) + EntryExtraBytes;
+            return node == null ? 0 : System.Text.Encoding.UTF8.GetByteCount(node.ToJsonString(EntryMeasure)) + EntryExtraBytes;
         }
+        catch (Exception e) when (CustomPayloads.PayloadFailed(e, out _)) { failure = e; }
         catch (ArgumentException) { return 64; }
+        catch (Exception e) when (FaultRuns.Recoverable(e)) { failure = e; }
+        return 0;
     }
 
     /// <summary>The saved size of everything but the ticks (format, notes, controllers), with room for 4 KiB more controllers.</summary>

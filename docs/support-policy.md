@@ -84,9 +84,18 @@ touch layouts 4 MiB, recordings and profiler traces 32 MiB.
   the path stays as it was, so the plugin never writes a file it would not read back. A file at the path that is itself
   over the budget is not saved over either (it is too large to keep a backup of; move it away to save there).
 - **Recordings** stop growing at their budget. The size counted is an upper bound of the saved text, measured with the
-  writer's own encoding of each entry as it is recorded, so a full recording always saves and reads back. It keeps the
-  whole ticks recorded until then (never part of a tick), records nothing more until it is stopped, and warns once.
-  Notes set after recording started are not counted until the save.
+  writer's own encoding of each entry as it is recorded. It keeps the whole ticks recorded until then (never part of a
+  tick), records nothing more until it is stopped, and warns once. A recording also stops, the same way, at an entry
+  it cannot write: a custom payload whose `TypeId` or `ToJson()` throws, or whose JSON cannot be written. The tick
+  being recorded is dropped whole, the ticks before it are kept, an error naming the payload's type says why once,
+  and input goes on as without a recording.
+  The entries are written again when the recording is saved. So the count bounds the save only when each custom
+  payload writes the same record then as when it was recorded (make payloads immutable). A payload that grew or
+  changed since is saved as it writes itself now, and a save it makes too large is refused as above. A payload
+  that can no longer write itself is refused with `Error.InvalidData`
+  ([custom values](structured-values.md#custom-values)). Notes set after recording started are not counted until
+  the save. Filesystem failures (a folder that cannot be written, a full disk) are reported by the save and are not
+  covered by the count.
 - **Profiler traces** write every traced action every frame: about 240 bytes per action per frame (measured), so 32 MiB
   holds the editor's 3,000 frames for about 45 actions, or the default 600 frames for about 230. A larger trace is
   refused when saved; profile fewer frames (a smaller capacity) to save it.

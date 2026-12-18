@@ -13,17 +13,24 @@ internal partial class InputPlayer
     private List<RecordedInput> PendingRecordingInputs => (_recordingPending ??= new()).Inputs;   // added to only through AddRecorded
 
     // The recording's size budget (SavedJsonFormats.Recording.MaxBytes, Step 6 D9): an upper bound of what the ticks
-    // recorded so far and the tick being recorded add to the saved text, from the writer's own encoding of each entry.
-    // Once the next entry or tick would not fit, the recording keeps the whole ticks it has, records nothing more until
-    // it is stopped, and warns once: it can always be saved and read back.
+    // recorded so far and the tick being recorded add to the saved text, from the writer's own encoding of each entry as
+    // it is recorded. Once the next entry or tick would not fit, or an entry cannot be written at all (a custom payload
+    // that cannot write itself), the recording keeps the whole ticks it has, records nothing more until it is stopped,
+    // and says why once. The bound holds for the save when every entry writes itself then as it did when recorded.
     [IgnoreMember]
     private long _recordedBytes, _pendingRecordedBytes;
     [IgnoreMember]
     private bool _recordingFull;
+    [IgnoreMember]
+    private string _recordingStoppedBy;
 
-    /// <summary>Whether the recording being made reached its size budget and stopped growing (tests, diagnostics).</summary>
+    /// <summary>Whether the recording being made stopped growing: it reached its size budget or an entry could not be written (tests, diagnostics).</summary>
     [IgnoreMember]
     internal bool RecordingFull => _recordingFull;
+
+    /// <summary>Why the recording being made stopped growing, as logged; null while it grows (tests, diagnostics).</summary>
+    [IgnoreMember]
+    internal string RecordingStoppedBy => _recordingStoppedBy;
 
     /// <summary>The upper bound of the saved size of the recording being made, as counted against its budget (tests).</summary>
     [IgnoreMember]
@@ -34,7 +41,14 @@ internal partial class InputPlayer
     private void AddRecorded(RecordedInput input)
     {
         if (_recordingFull) return;
-        long size = InputRecording.EntryBytesBound(input);
+        // Measuring the entry runs a custom payload's own TypeId and ToJson: their failure stops the recording, never the
+        // input (the caller applies it as with no recording).
+        long size = InputRecording.EntryBytesBound(input, out var failure);
+        if (failure != null)
+        {
+            StopRecordingUnwritable(input, failure);
+            return;
+        }
         if (_recordedBytes + _pendingRecordedBytes + size + InputRecording.TickBytesBound > SavedJsonFormats.Recording.MaxBytes)
         {
             StopGrowingRecording();
@@ -47,10 +61,29 @@ internal partial class InputPlayer
     [IgnoreMember]
     private void StopGrowingRecording()
     {
+        EndRecordingGrowth($"The recording reached {SavedJsonFormats.Recording.MaxSize}, the most a recording may be");
+        GD.PushWarning($"[GodotEnhancedInput] {_recordingStoppedBy}: it keeps the {_recording.Ticks.Count} ticks recorded so far and records nothing more until it is stopped.");
+    }
+
+    // An entry the recording cannot write: kept out, with the rest of its tick, and nothing more is recorded. The recording
+    // never holds an entry it could not write, nor a tick without one of its entries.
+    [IgnoreMember]
+    private void StopRecordingUnwritable(RecordedInput input, System.Exception failure)
+    {
+        string what = input.Payload is ICustomInputPayload payload
+            ? $"the custom payload {payload.GetType().FullName} of a recorded {input.Kind} entry could not be written as JSON"
+            : $"a recorded {input.Kind} entry could not be written as JSON";
+        EndRecordingGrowth($"The recording stopped: {what} ({failure.GetType().Name}: {failure.Message})");
+        GD.PushError($"[GodotEnhancedInput] {Who()}: {_recordingStoppedBy}. It keeps the {_recording.Ticks.Count} whole ticks recorded before this one and records nothing more until it is stopped; input goes on as without a recording.\n{failure}");
+    }
+
+    [IgnoreMember]
+    private void EndRecordingGrowth(string why)
+    {
         _recordingFull = true;
+        _recordingStoppedBy = why;
         _recordingPending = null;   // a tick is kept whole or not at all
         _pendingRecordedBytes = 0;
-        GD.PushWarning($"[GodotEnhancedInput] The recording reached {SavedJsonFormats.Recording.MaxSize}, the most a recording may be: it keeps the {_recording.Ticks.Count} ticks recorded so far and records nothing more until it is stopped.");
     }
     private InputRecording _replay;
     [IgnoreMember]
@@ -118,6 +151,7 @@ internal partial class InputPlayer
         _recording = new InputRecording { Notes = notes ?? string.Empty };
         _recordingPending = null;
         _recordingFull = false;
+        _recordingStoppedBy = null;
         _pendingRecordedBytes = 0;
         NoteRecordedPads();
         _recordedBytes = _recording.HeaderBytesBound();

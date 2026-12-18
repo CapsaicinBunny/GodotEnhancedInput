@@ -9,8 +9,8 @@ namespace GodotEnhancedInput.Tests.Core;
 /// <summary>
 /// Step 6 D9 (#121): every saved format the plugin reads back has a size budget (profiles and touch layouts 4 MiB,
 /// recordings and profiler traces 32 MiB). Readers refuse more without reading it into memory, saves refuse to write more
-/// and leave the file there as it was, and a recording stops growing at its budget with whole ticks, so it can always
-/// be saved and read back.
+/// and leave the file there as it was, and a recording stops growing at its budget with whole ticks, so it can be saved
+/// and read back (when its custom payloads, if any, write themselves at the save as they did when recorded).
 /// </summary>
 [Collection("Godot")]
 public sealed class PersistenceBudgetTests : System.IDisposable

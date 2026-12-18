@@ -75,8 +75,9 @@ user.recording.replay_file(PATH)
   replay.
 - `recording.ReplayInto(player)` plays a whole recording at once (tests).
 - `StopReplay()` ends early. `IsRecording`, `IsReplaying` and `ReplayPosition` report progress.
-- A recording stops growing at 32 MiB (it keeps its whole ticks, warns once and stays the recording until stopped), so
-  it can always be saved and read back. See [size budgets](support-policy.md#size-budgets).
+- A recording stops growing at 32 MiB, or at a custom payload it cannot write. It keeps its whole ticks, says why
+  once and stays the recording until stopped. Its count bounds the saved size when its custom payloads write
+  themselves at the save as they did when recorded. See [size budgets](support-policy.md#size-budgets).
 
 The file is compact JSON: one entry per tick with its time step and inputs.
 
