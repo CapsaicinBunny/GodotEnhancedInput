@@ -92,6 +92,18 @@ public static class CustomPayloads
         _ => null,
     };
 
+    /// <summary>
+    /// The payload's type for display (ActionValue.ToString, the profiler's text, the debugger): a custom payload's
+    /// TypeId, or, when its TypeId throws, its class name and what was thrown, so showing a value never throws. Another
+    /// payload object's class name, or "-" for none.
+    /// </summary>
+    internal static string DisplayType(object payload)
+    {
+        if (payload is not ICustomInputPayload custom) return payload?.GetType().Name ?? "-";
+        try { return custom.TypeId ?? custom.GetType().Name; }
+        catch (Exception e) when (FaultRuns.Recoverable(e)) { return $"{custom.GetType().Name} (its TypeId threw {e.GetType().Name})"; }
+    }
+
     // The last failure of a payload's own code while it was written as JSON, on this thread, and the payload's type.
     [ThreadStatic] private static Exception _payloadFailure;
     [ThreadStatic] private static string _failedPayload;

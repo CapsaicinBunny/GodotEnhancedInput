@@ -558,7 +558,7 @@ public sealed class InputProfiler
         }
         if (value.Kind == ActionValueKind.Enum) text.Append("option=").Append(value.AsOptionIndex());
         if (value.Kind == ActionValueKind.Custom)
-            text.Append(" type=").Append((value.Payload as ICustomInputPayload)?.TypeId ?? value.Payload?.GetType().Name ?? "-");
+            text.Append(" type=").Append(CustomPayloads.DisplayType(value.Payload));
         text.Append(" [").Append(value.Flags.ToString()).Append(']');
         if (value.Phase != ContactPhase.None) text.Append(' ').Append(value.Phase);
         if (value.Sample.TimestampUsec != 0 || value.Sample.Sequence != 0)

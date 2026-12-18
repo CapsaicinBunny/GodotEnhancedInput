@@ -757,7 +757,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
         ActionValueKind.TouchContact => IsPresent ? AsTouch().ToString() : "no contact",
         ActionValueKind.PenSample => IsPresent ? AsPen().ToString() : "no pen",
         ActionValueKind.Skeleton => AsSkeleton()?.ToString() ?? "no skeleton",
-        ActionValueKind.Custom => IsPresent ? string.Create(CultureInfo.InvariantCulture, $"custom {(Payload as ICustomInputPayload)?.TypeId ?? Payload?.GetType().Name ?? "-"} ({Raw.X:0.###}, {Raw.Y:0.###}, {Raw.Z:0.###}, {Raw.W:0.###})") : "no reading",
+        ActionValueKind.Custom => IsPresent ? string.Create(CultureInfo.InvariantCulture, $"custom {CustomPayloads.DisplayType(Payload)} ({Raw.X:0.###}, {Raw.Y:0.###}, {Raw.Z:0.###}, {Raw.W:0.###})") : "no reading",
         _ => string.Create(CultureInfo.InvariantCulture, $"({Raw.X:0.###}, {Raw.Y:0.###}, {Raw.Z:0.###}, {Raw.W:0.###})"),
     };
 }
