@@ -175,7 +175,8 @@ public partial class EnhancedInputDebuggerTab : VBoxContainer
             _status.Text = $"Could not write {path}: {CustomPayloads.RefusedSave(payload, e)}";
             return;
         }
-        catch (ArgumentException e)   // a NaN or infinity the game sent: System.Text.Json refuses them
+        // What the writer cannot write: a NaN or infinity the game sent (ArgumentException), more nesting than a file may have.
+        catch (Exception e) when (FaultRuns.Recoverable(e))
         {
             _status.Text = $"Could not write {path}: {e.Message}";
             return;

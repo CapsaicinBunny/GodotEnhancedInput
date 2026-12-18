@@ -81,8 +81,9 @@ public static class CustomPayloads
     /// A value's payload as JSON: a skeleton or a custom record (null when there is none or it cannot be written). What a
     /// custom payload's own <see cref="ICustomInputPayload.TypeId"/> or <see cref="ICustomInputPayload.ToJson"/> throws
     /// goes through unchanged, and is noted so a save can tell it from any other failure (<see cref="PayloadFailed"/>).
-    /// The node ToJson returns is copied, never adopted: a payload may return the same node every time, or a node of a
-    /// JSON tree of its own, and that node is left as it was.
+    /// The node ToJson returns is copied through its text, never adopted: a payload may return the same node every time,
+    /// or a node of a JSON tree of its own, and that node is left as it was; a node that cannot be written as JSON is the
+    /// payload's failure, noted as a throwing ToJson is.
     /// </summary>
     internal static JsonNode Write(object payload) => payload switch
     {
@@ -102,9 +103,13 @@ public static class CustomPayloads
         try
         {
             type = custom.TypeId;
-            // Adopting the node would give it a parent: the next write of a cached node would throw, and a node of the
-            // payload's own tree cannot be adopted at all.
-            data = custom.ToJson()?.DeepClone();
+            // Copied through its text, never adopted: adopting the node would give it a parent (the next write of a
+            // cached node would throw, and a node of the payload's own tree cannot be adopted at all). Writing it here
+            // also makes a node that cannot be written as JSON (a value System.Text.Json does not support, a NaN, more
+            // nesting than a saved file may have) the payload's failure now, not an exception from wherever the whole
+            // is written later.
+            var node = custom.ToJson();
+            data = node == null ? null : JsonNode.Parse(node.ToJsonString(JsonIO.Compact));
         }
         catch (Exception e) when (NotePayloadFailure(custom, e)) { throw; }   // never caught: the filter only notes it
         return new JsonObject { ["type"] = type, ["data"] = data };

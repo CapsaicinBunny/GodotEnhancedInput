@@ -329,9 +329,10 @@ public sealed class InputRecording
             GD.PushError($"[GodotEnhancedInput] The recording could not be saved to {path}: {CustomPayloads.RefusedSave(payload, e)}\n{e}");
             return Error.InvalidData;
         }
-        catch (ArgumentException e)   // System.Text.Json refuses NaN and infinity
+        // What the writer cannot write: a NaN or infinity (ArgumentException), more nesting than a saved file may have.
+        catch (Exception e) when (FaultRuns.Recoverable(e))
         {
-            GD.PushError($"[GodotEnhancedInput] The recording could not be saved to {path}: {e.Message}");
+            GD.PushError($"[GodotEnhancedInput] The recording could not be saved to {path}: it cannot be written as JSON ({e.GetType().Name}: {e.Message}); nothing was written, and the file there is unchanged.");
             return Error.InvalidData;
         }
         // A file there that this version cannot read (a newer format, a damaged file) is kept first (SavedFileBackups).

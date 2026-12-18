@@ -40,6 +40,7 @@ public partial class EnhancedInput
     [IgnoreMember]
     internal readonly FaultRuns StreamFaults = new();
     private const string StreamFrameOperation = "writing a profiled frame for the debugger";
+    private const string StreamMessageOperation = "writing a profiler message for the debugger";
 
     /// <summary>Most ticks sent in one message; older queued ticks are dropped when the editor falls behind.</summary>
     internal const int MaxFramesPerMessage = 120;
@@ -173,7 +174,21 @@ public partial class EnhancedInput
                 foreach (var stats in profiler.Arrivals.Values)
                     arrivals.Add(new JsonObject { ["user"] = player.OwningUser?.Name ?? string.Empty, ["device"] = stats.Device, ["count"] = stats.Count, ["rate"] = System.Math.Round(stats.AverageRate, 2) });
         message["arrivals"] = arrivals;
+        string text;
+        try
+        {
+            text = message.ToJsonString();
+            StreamFaults.Succeeded(this, StreamMessageOperation);
+        }
+        catch (System.Exception e) when (FaultRuns.Recoverable(e))
+        {
+            // What the writer cannot write in the message as a whole (more nesting than it may have): the message is not
+            // sent, its frames count as dropped in the next one, and the host's processing goes on.
+            _streamDropped += frames.Count;
+            StreamFaults.Failed(this, StreamMessageOperation, e);
+            return;
+        }
         _streamDropped = 0;
-        EngineDebugger.SendMessage($"{DebuggerCapture}:frames", new Godot.Collections.Array { message.ToJsonString() });
+        EngineDebugger.SendMessage($"{DebuggerCapture}:frames", new Godot.Collections.Array { text });
     }
 }

@@ -121,7 +121,8 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
             _a.Error(method, $"the trace could not be written: {CustomPayloads.RefusedSave(payload, e)}");
             return Error.InvalidData;
         }
-        catch (System.ArgumentException e)   // a NaN or infinity it kept: System.Text.Json refuses them
+        // What the writer cannot write: a NaN or infinity it kept (ArgumentException), more nesting than a saved file may have.
+        catch (System.Exception e) when (FaultRuns.Recoverable(e))
         {
             _a.Error(method, $"the trace could not be written: {e.Message}");
             return Error.InvalidData;
