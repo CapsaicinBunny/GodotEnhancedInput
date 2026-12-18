@@ -29,24 +29,25 @@ public partial class EnhancedInputPlugin : EditorPlugin
     private static EnhancedInputPlugin _built;
 
     /// <inheritdoc/>
-    public override void _EnterTree()
-    {
-        // First in every frame, so that after a C# reload the parts are replaced before they process.
-        ProcessPriority = int.MinValue;
-        Build();
-    }
+    public override void _EnterTree() => Build();
 
     /// <summary>
-    /// Rebuilds the dock, the inspector plugin and the debugger tab after the editor reloads the C# assembly (a
-    /// rebuild). The reload keeps the plugin and its parts without entering the tree again, but the parts come back
-    /// without their C# state, and their signal connections made with C# delegates come back broken. Taking them
-    /// down and building them again is what disabling and enabling the plugin does.
+    /// Called by the dock each frame. Rebuilds the dock, the inspector plugin and the debugger tab after the editor
+    /// reloads the C# assembly (a rebuild): the reload keeps the plugin and its parts without entering the tree
+    /// again, but the parts come back without their C# state, and their signal connections made with C# delegates
+    /// come back broken. Taking them down and building them again is what disabling and enabling the plugin does.
+    /// Returns whether it rebuilt them.
     /// </summary>
-    public override void _Process(double delta)
+    internal bool EnsureBuilt()
     {
-        if (_built == this) return;
+        if (_built == this)
+        {
+            EnsureInspector();
+            return false;
+        }
         TearDown();
         Build();
+        return true;
     }
 
     private void Build()
