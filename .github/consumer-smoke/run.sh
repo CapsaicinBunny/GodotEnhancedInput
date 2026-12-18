@@ -64,12 +64,12 @@ mkdir -p "$project/export"
 # A .NET export publishes the project through its solution, which a project made in the editor has.
 dotnet new sln --name ConsumerSmoke --output "$project" --format sln > /dev/null
 dotnet sln "$project/ConsumerSmoke.sln" add "$project/ConsumerSmoke.csproj" > /dev/null
-timeout 600 "$godot" --headless --path "$project" --export-release "Linux" "$project/export/smoke.x86_64" > "$project/export.log" 2>&1 || true
-if [[ ! -x "$project/export/smoke.x86_64" ]] || grep -q "^ERROR:" "$project/export.log"; then
-  cat "$project/export.log"
-  echo "::error::The clean project did not export cleanly (log above)."
-  exit 1
-fi
+# The export must exit with status 0, leave the binary and log no ERROR line (export-gate.sh); its negative control first
+# shows that a failing exporter cannot pass.
+source "$here/export-gate.sh"
+export_gate_negative_control "$project/export-control"
+export_game "$project/export.log" "$project/export/smoke.x86_64" \
+  timeout 600 "$godot" --headless --path "$project" --export-release "Linux" "$project/export/smoke.x86_64" || exit 1
 status=0
 timeout 120 "$project/export/smoke.x86_64" --headless > "$project/exported.log" 2>&1 || status=$?
 cat "$project/exported.log"
