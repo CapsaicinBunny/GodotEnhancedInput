@@ -222,7 +222,9 @@ jobs:
         # already attached are compared, never replaced, so re-running is safe.
         run: |
           zip="godot_enhanced_input-${VERSION}.zip"
-          remote=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha 2>/dev/null || true)
+          # The commit the tag points to on GitHub, or empty when the tag does not exist (a 404). A failed lookup (network,
+          # rate limit, server error) fails this step instead of skipping the check.
+          remote=$(bash .github/scripts/remote-tag-commit.sh "$GH_REPO" "$TAG") || exit 1
           if [[ -n "$remote" && "$remote" != "$COMMIT" ]]; then
             echo "::error::Tag ${TAG} points to ${remote}, not the verified commit ${COMMIT}: it moved after the version check."; exit 1
           fi

@@ -64,6 +64,57 @@ try {
     MustFail 'missed same-tick input' { & $compare -Directory $bench -CandidateOnly -IsolatedLatency }
     ($original -replace '1.00 µs per tick', 'NaN µs per tick') | Set-Content -LiteralPath $file
     MustFail 'invalid benchmark metric' { & $compare -Directory $bench -CandidateOnly -IsolatedLatency }
+
+    # The release's "tag moved after verification" lookup (remote-tag-commit.sh), against a stand-in gh that answers
+    # as GitHub does: only a 404 means the tag is absent; any other failure must stop the release.
+    # On Windows, Git's bash (the one the workflows' `shell: bash` uses there), not WSL's.
+    $bash = 'bash'
+    if ($IsWindows) {
+        $dir = Split-Path (Get-Command git).Source
+        while ($dir -and !(Test-Path (Join-Path $dir 'bin/bash.exe'))) { $dir = Split-Path $dir }
+        if (!$dir) { throw "Git's bash.exe was not found." }
+        $bash = Join-Path $dir 'bin/bash.exe'
+    }
+    $stub = Join-Path $root 'stub-gh'
+    New-Item -ItemType Directory -Path $stub | Out-Null
+    $commit = 'a' * 40
+    $tagObject = 'b' * 40
+    @'
+#!/usr/bin/env bash
+case "$GEI_STUB:$*" in
+  present:*git/ref/tags/*) printf 'HTTP/2.0 200 OK\n\ncommit %s\n' "$GEI_COMMIT" ;;
+  annotated:*git/ref/tags/*) printf 'HTTP/2.0 200 OK\n\ntag %s\n' "$GEI_TAG_OBJECT" ;;
+  annotated:*git/tags/*) printf 'commit %s\n' "$GEI_COMMIT" ;;
+  absent:*) printf 'HTTP/2.0 404 Not Found\n\n{"message":"Not Found","status":"404"}\n'; exit 1 ;;
+  server-error:*) printf 'HTTP/2.0 502 Bad Gateway\n\n{"message":"Server Error"}\n'; exit 1 ;;
+  rate-limited:*) printf 'HTTP/2.0 403 Forbidden\n\n{"message":"API rate limit exceeded"}\n'; exit 1 ;;
+  network:*) echo 'Get "https://api.github.com/...": dial tcp: lookup api.github.com: no such host' >&2; exit 1 ;;
+  garbage:*) printf 'HTTP/2.0 200 OK\n\nnull null\n' ;;
+  *) echo "unexpected stub call: $GEI_STUB $*" >&2; exit 1 ;;
+esac
+'@ -replace "`r", '' | Set-Content -LiteralPath (Join-Path $stub 'gh') -NoNewline
+    if (!$IsWindows) { chmod +x (Join-Path $stub 'gh') }
+    $tagScript = Join-Path $PSScriptRoot 'remote-tag-commit.sh'
+    function Get-RemoteTag([string] $Mode) {
+        $saved = $env:PATH
+        try {
+            $env:PATH = $stub + [IO.Path]::PathSeparator + $env:PATH
+            $env:GEI_STUB = $Mode; $env:GEI_COMMIT = $commit; $env:GEI_TAG_OBJECT = $tagObject
+            $out = & $bash $tagScript 'owner/repo' 'v1.2.3' 2>$null
+            if ($LASTEXITCODE -ne 0) { throw "remote-tag-commit.sh exited $LASTEXITCODE for $Mode" }
+            "$out".Trim()
+        } finally {
+            $env:PATH = $saved
+            Remove-Item Env:GEI_STUB, Env:GEI_COMMIT, Env:GEI_TAG_OBJECT -ErrorAction SilentlyContinue
+        }
+    }
+    if ((Get-RemoteTag 'present') -ne $commit) { throw 'Positive control failed: a lightweight tag did not resolve to its commit.' }
+    if ((Get-RemoteTag 'annotated') -ne $commit) { throw 'Positive control failed: an annotated tag did not resolve to its commit.' }
+    if ((Get-RemoteTag 'absent') -ne '') { throw 'Positive control failed: an absent tag (404) did not resolve to nothing.' }
+    Write-Output 'Accepted: tag present, annotated tag, tag absent (404)'
+    foreach ($mode in 'server-error', 'rate-limited', 'network', 'garbage') {
+        MustFail "tag lookup that failed ($mode)" { Get-RemoteTag $mode }
+    }
     Write-Output 'CI evidence negative controls passed.'
 } finally {
     Remove-Item -LiteralPath $root -Recurse -Force
