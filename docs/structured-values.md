@@ -240,6 +240,8 @@ Implement `ICustomInputPayload` in the C# backend, register its JSON reader unde
   memory and saves once the payload writes itself again. When `ToVariant()` throws, a script's `get_custom` is refused
   as any refused call is (an error, and `null`), on a user and on a frame alike. Your own C# calls of `ToJson()` get
   the exception.
+- The node `ToJson()` returns is copied, never changed: a payload may return the same node every time, or a node of a
+  JSON document of its own.
 
 ## Enum options
 
