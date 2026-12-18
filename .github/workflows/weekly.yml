@@ -37,6 +37,10 @@ jobs:
     name: Fuzz traces (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    # bash on every platform: in Windows' default pwsh "$TEST_PROJECT" was empty and `dotnet build ""` built the solution.
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:

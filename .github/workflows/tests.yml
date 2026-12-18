@@ -43,6 +43,11 @@ jobs:
     name: Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
+    # Every step without its own `shell:` runs in bash on every platform. Windows otherwise runs it in pwsh, where
+    # "$TEST_PROJECT" is an undefined PowerShell variable: `dotnet restore ""` then quietly restored the solution instead.
+    defaults:
+      run:
+        shell: bash
     strategy:
       # One failing platform should not hide the result of the others.
       fail-fast: false

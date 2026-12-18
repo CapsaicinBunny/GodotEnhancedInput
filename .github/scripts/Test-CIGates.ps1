@@ -115,6 +115,29 @@ esac
     foreach ($mode in 'server-error', 'rate-limited', 'network', 'garbage') {
         MustFail "tag lookup that failed ($mode)" { Get-RemoteTag $mode }
     }
+    # A job that may run on Windows must not leave a step's shell to the platform: there the default is pwsh, where
+    # "$TEST_PROJECT" is an undefined PowerShell variable, not the environment variable (it expanded to "").
+    function Get-ShelllessMatrixSteps([string] $Text, [string] $File) {
+        $jobs = [regex]::Split(($Text -replace "`r", ''), '(?m)^(?=  [A-Za-z0-9_-]+:\s*$)')
+        foreach ($job in $jobs | Where-Object { $_ -match '(?m)^    runs-on: .*matrix' }) {
+            if ($job -match '(?m)^    defaults:\s*\n      run:\s*\n        shell: ') { continue }
+            foreach ($step in [regex]::Split($job, '(?m)^(?=      - )')) {
+                if ($step -match '(?m)^      (- |  )run:' -and $step -notmatch '(?m)^        shell: ') {
+                    "${File}: $((($step -split "`n")[0]).Trim())"
+                }
+            }
+        }
+    }
+    $workflows = Join-Path $PSScriptRoot '../workflows'
+    $shellless = @(foreach ($wf in Get-ChildItem -LiteralPath $workflows -Filter '*.yml') {
+        Get-ShelllessMatrixSteps (Get-Content -LiteralPath $wf.FullName -Raw) $wf.Name
+    })
+    if ($shellless) { throw "Matrix job steps without a shell (pwsh on Windows): $($shellless -join '; ')" }
+    $tests = Get-Content -LiteralPath (Join-Path $workflows 'tests.yml') -Raw
+    $broken = $tests -replace '(?m)^    defaults:\s*\n      run:\s*\n        shell: bash\s*\n', ''
+    MustFail 'matrix step without a shell (the Restore step before the fix)' {
+        if (@(Get-ShelllessMatrixSteps $broken 'tests.yml').Count) { throw 'found' }
+    }
     Write-Output 'CI evidence negative controls passed.'
 } finally {
     Remove-Item -LiteralPath $root -Recurse -Force
