@@ -12,32 +12,58 @@ try {
     $reports = Join-Path $root 'reports'
     New-Item -ItemType Directory -Path $reports | Out-Null
     $validator = Join-Path $PSScriptRoot 'Test-TestReports.ps1'
-    function Write-Report([string]$Suite, [string]$Name) {
-        @{
-            results = @{
-                summary = @{ tests = 1; passed = 1; failed = 0 }
-                tests = @(@{ name = $Name; status = 'passed' })
-            }
-        } | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $reports "$Suite.json")
-        '<testsuites><testsuite tests="1" failures="0"><testcase name="test"/></testsuite></testsuites>' |
-            Set-Content (Join-Path $reports "$Suite.xml")
+    # A report pair as the runner writes it, tests given as name=status (passed when left out); a test not run points at
+    # line 1 of a source file under $sources, declared explicit when its name starts with Explicit.
+    $sources = Join-Path $root 'sources'
+    New-Item -ItemType Directory -Path (Join-Path $sources 'GodotEnhancedInput.Tests') | Out-Null
+    '    [Fact(Explicit = true)]' | Set-Content (Join-Path $sources 'GodotEnhancedInput.Tests/ExplicitTests.cs')
+    '    [Fact]' | Set-Content (Join-Path $sources 'GodotEnhancedInput.Tests/PlainTests.cs')
+    function Write-Report([string]$Suite, [string[]]$Tests, [string[]]$JUnitNames, [hashtable]$Summary) {
+        $entries = @(foreach ($test in $Tests) {
+            $name, $status = $test -split '='
+            if (!$status) { $status = 'passed' }
+            $file = if ($name -like 'Explicit*') { 'ExplicitTests.cs' } else { 'PlainTests.cs' }
+            @{ name = $name; status = $status; filePath = "/home/runner/work/r/r/GodotEnhancedInput.Tests/$file"; line = 1 }
+        })
+        $counts = @{ tests = $entries.Count; passed = 0; failed = 0; pending = 0; skipped = 0; other = 0 }
+        foreach ($e in $entries) { $counts[$e.status]++ }
+        if ($Summary) { foreach ($k in $Summary.Keys) { $counts[$k] = $Summary[$k] } }
+        @{ results = @{ summary = $counts; tests = $entries } } | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $reports "$Suite.json")
+        if (!$JUnitNames) { $JUnitNames = @($entries | ForEach-Object { $_.name }) }
+        $cases = ($JUnitNames | ForEach-Object { "<testcase name=`"$_`"/>" }) -join ''
+        "<testsuites><testsuite>$cases</testsuite></testsuites>" | Set-Content (Join-Path $reports "$Suite.xml")
     }
-    Write-Report 'tests' 'UnitTest'
+    $validate = { & $validator -Directory $reports -MinimumPassed 2 -SourceRoot $sources }
     Write-Report 'differential' 'ComparePreCutoverCorpus'
-    & $validator -Directory $reports -MinimumPassed 1
+    Write-Report 'tests' 'A', 'B', 'ExplicitOne=pending'
+    & $validate
+    Write-Output 'Accepted: complete reports, with an explicit test not run'
     MustFail 'missing JUnit report' {
         Remove-Item (Join-Path $reports 'tests.xml')
-        & $validator -Directory $reports -MinimumPassed 1
+        & $validate
     }
-    Write-Report 'tests' 'UnitTest'
-    MustFail 'incomplete test count' { & $validator -Directory $reports -MinimumPassed 2 }
+    Write-Report 'tests' 'A', 'ExplicitOne=pending'
+    MustFail 'fewer tests passed than the floor' { & $validate }
+    Write-Report 'tests' 'A', 'B', 'ExplicitOne=pending'
+    MustFail "the default floor (the suite's size) against a two-test report" { & $validator -Directory $reports -SourceRoot $sources }
+    Write-Report 'tests' 'A', 'B', 'C=skipped'
+    MustFail 'a skipped test' { & $validate }
+    Write-Report 'tests' 'A', 'B', 'PlainNotRun=pending'
+    MustFail 'a test not run that is not declared explicit' { & $validate }
+    Write-Report 'tests' 'A', 'B', 'ExplicitOne=pending' -JUnitNames 'A', 'B'
+    MustFail 'a test CTRF lists and JUnit does not' { & $validate }
+    Write-Report 'tests' 'A', 'B', 'ExplicitOne=pending' -Summary @{ other = 1; tests = 4 }
+    MustFail 'an unclassified result' { & $validate }
+    Write-Report 'tests' 'A', 'B', 'ExplicitOne=pending'
     Write-Report 'differential' 'UnrelatedTest'
-    MustFail 'wrong differential test' { & $validator -Directory $reports -MinimumPassed 1 }
+    MustFail 'wrong differential test' { & $validate }
+    Write-Report 'differential' 'ComparePreCutoverCorpus', 'Another'
+    MustFail 'a differential run of more than the corpus' { & $validate }
     Write-Report 'differential' 'ComparePreCutoverCorpus'
-    '{"results":{"summary":{"tests":1,"passed":1,"failed":0},"tests":[]}}' | Set-Content (Join-Path $reports 'tests.json')
-    MustFail 'summary without test evidence' { & $validator -Directory $reports -MinimumPassed 1 }
+    '{"results":{"summary":{"tests":3,"passed":2,"failed":0,"pending":1},"tests":[]}}' | Set-Content (Join-Path $reports 'tests.json')
+    MustFail 'summary without test evidence' { & $validate }
     '{broken' | Set-Content (Join-Path $reports 'tests.json')
-    MustFail 'malformed CTRF' { & $validator -Directory $reports -MinimumPassed 1 }
+    MustFail 'malformed CTRF' { & $validate }
 
     $bench = Join-Path $root 'benchmark'
     New-Item -ItemType Directory -Path $bench | Out-Null

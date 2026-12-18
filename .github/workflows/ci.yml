@@ -92,7 +92,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: .github/scripts
+          # The test sources too: the report check confirms that every test not run is declared Explicit.
+          sparse-checkout: |
+            .github/scripts
+            GodotEnhancedInput.Tests
 
       - name: Download every platform's test reports
         if: needs.tests.result != 'skipped'
@@ -113,7 +116,7 @@ jobs:
           PLATFORMS: ${{ needs.changes.outputs.platforms }}
         run: |
           foreach ($os in ($env:PLATFORMS | ConvertFrom-Json)) {
-            ./.github/scripts/Test-TestReports.ps1 -Directory "test-results/test-results-$os"
+            ./.github/scripts/Test-TestReports.ps1 -Directory "test-results/test-results-$os" -SourceRoot $env:GITHUB_WORKSPACE
           }
 
       - name: Every check passed
