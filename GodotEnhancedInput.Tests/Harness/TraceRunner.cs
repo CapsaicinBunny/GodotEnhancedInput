@@ -5,7 +5,8 @@ namespace GodotEnhancedInput.Tests.Harness;
 /// <summary>
 /// Plays a trace through the host and user APIs and records every evaluation step. User 0 claims the trace window and
 /// pad 0; the other users claim their own pads. The host stays outside the scene tree and uses the supplied trace clock.
-/// The internal runtime is used only to install the clock and observe evaluation steps.
+/// The internal runtime is used only to install the clock and observe evaluation steps. Every run also checks that the
+/// users' listeners got every callback (<see cref="CallbackAudit"/>): a lost one throws <see cref="CallbackLossException"/>.
 /// </summary>
 public static class TraceRunner
 {
@@ -20,7 +21,9 @@ public static class TraceRunner
     {
         scenario = TraceScenarios.Build(trace.Scenario);
         using var session = new Session(trace, scenario);
-        return session.Play();
+        var log = session.Play();
+        session.VerifyCallbacks();
+        return log;
     }
 
     /// <summary>
@@ -38,9 +41,11 @@ public static class TraceRunner
             session.StartRecording();
             live = session.Play();
             recordings = session.StopRecording();
+            session.VerifyCallbacks();
         }
         using var replay = new Session(trace.Where((_, _) => false), TraceScenarios.Build(trace.Scenario));
         for (int u = 0; u < recordings.Count; u++) replay.Replay(u, recordings[u]);
+        replay.VerifyCallbacks();
         return (live, replay.Log);
     }
 
@@ -53,6 +58,7 @@ public static class TraceRunner
         private readonly List<InputUser> _users = new();
         private readonly List<StepRecorder> _recorders = new();
         private readonly TraceLog _log = new();
+        private readonly CallbackAudit _audit = new();
         private ulong _now = StartUsec;
 
         public Session(InputTrace trace, TraceScenario scenario)
@@ -82,6 +88,7 @@ public static class TraceRunner
                 user.State.Runtime.Clock = () => _now;
                 foreach (var (context, priority) in scenario.Startup) user.PushContext(scenario.Contexts[context], priority);
                 _users.Add(user);
+                _audit.Listen(user, u, scenario.Actions);
             }
             // A first tick at the start of the clock, unrecorded: every frame window of the trace then starts where the
             // previous tick ended.
@@ -103,6 +110,8 @@ public static class TraceRunner
         }
 
         public TraceLog Log => _log;
+
+        public void VerifyCallbacks() => _audit.Verify();
 
         public void StartRecording()
         {
@@ -203,6 +212,7 @@ public static class TraceRunner
             foreach (var recorder in _recorders) recorder.Detach();
             if (GodotObject.IsInstanceValid(_host)) _host.Free();
             if (GodotObject.IsInstanceValid(_window)) _window.Free();
+            _audit.Dispose();
         }
     }
 }

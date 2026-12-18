@@ -59,6 +59,13 @@ public sealed class PropertyTraceTests
 
     internal static void Check(InputTrace trace, string name, Func<InputTrace, PropertyFailure> check, bool shrink = true)
     {
+        // A lost callback is a race, not a property of the trace: it fails the test as it is, unshrunk, with its name.
+        try { CheckProperties(trace, name, check, shrink); }
+        catch (CallbackLossException lost) { Assert.Fail($"{name}: {lost.Message}"); }
+    }
+
+    private static void CheckProperties(InputTrace trace, string name, Func<InputTrace, PropertyFailure> check, bool shrink)
+    {
         var failure = check(trace);
         if (failure == null) return;
         var minimal = shrink ? TraceShrinker.Shrink(trace, check, failure) : trace;
@@ -166,6 +173,24 @@ public sealed class PropertyTraceTests
         Assert.Collection(minimal.Ops,
             op => { Assert.Equal(nameof(Key.T), op.Name); Assert.Equal(tapStamp, op.At); },
             op => { Assert.Equal(endStamp, op.At); Assert.Equal(0.03, op.Delta, 9); });
+    }
+
+    [Fact]
+    public void ALostCallback_FailsTheRun_ThoughEveryPropertyHolds()
+    {
+        // #169: the state is right when a typed C# callback is skipped, so the properties alone pass such a run.
+        var trace = new TraceBuilder("standard").At(1).Press(Key.Space).Tick().At(1).Release(Key.Space).Tick().Tick().Trace;
+        Assert.Null(TraceProperties.CheckAll(trace));
+        CallbackAudit.DropTypedForTest = 1;   // user 0's first typed callback goes unrecorded, as a lost one would
+        try
+        {
+            var lost = Assert.Throws<CallbackLossException>(() => TraceRunner.Run(trace));
+            Assert.Contains("user 0: typed C# events got", lost.Message);
+            Assert.Contains("first different at 0", lost.Message);
+            var failed = Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Check(trace, "dropped", TraceProperties.CheckAll));
+            Assert.StartsWith("dropped: callback delivery: user 0: typed C# events", failed.Message);
+        }
+        finally { CallbackAudit.DropTypedForTest = 0; }
     }
 
     [Fact]
