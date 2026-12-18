@@ -75,10 +75,19 @@ jobs:
           export GEI_FUZZ_START="$start"
           echo "Seeds $start to $(( start + GEI_FUZZ_RUNS - 1 ))" | tee -a "$GITHUB_STEP_SUMMARY"
           runner=()
+          set -o pipefail
           if [[ "$RUNNER_OS" == "Linux" ]]; then runner=(xvfb-run --auto-servernum); fi
           "${runner[@]}" dotnet run --project "$TEST_PROJECT" --configuration Debug --no-build -- \
-            --explicit only --filter-method '*RotatingSeeds_KeepEveryProperty' --minimum-expected-tests 1
+            --explicit only --filter-method '*RotatingSeeds_KeepEveryProperty' --minimum-expected-tests 1 \
+            2>&1 | tee fuzz.log
           echo "Reproduce locally: GEI_FUZZ_START=$start GEI_FUZZ_RUNS=$GEI_FUZZ_RUNS dotnet run --project $TEST_PROJECT -- --explicit only --filter-method '*RotatingSeeds_KeepEveryProperty'" >> "$GITHUB_STEP_SUMMARY"
+
+      # The fuzz test passed at 24d21a7b while Godot logged "Handle is not initialized" (1, 6 and 28 times on Linux,
+      # Windows and macOS) and "nonexistent connection" errors: they now fail the job unless a test provokes them on
+      # purpose (.github/scripts/engine-log-allowlist.txt).
+      - name: Check the fuzz output for unexpected engine errors
+        shell: pwsh
+        run: ./.github/scripts/Test-EngineLog.ps1 -Path fuzz.log -SourceRoot $env:GITHUB_WORKSPACE
 
   package:
     name: Package main and test it in a clean project

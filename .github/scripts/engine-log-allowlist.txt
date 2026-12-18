@@ -1,0 +1,45 @@
+# Engine and managed-bridge errors the test suite provokes on purpose (read by Test-EngineLog.ps1).
+#
+# Every ERROR:/SCRIPT ERROR:/USER ERROR:/FATAL line in a test run's output, and every line that says "Handle is not
+# initialized", "nonexistent connection" or "Program crashed", must match one of these patterns or the run fails. The
+# add-on's own "ERROR: [GodotEnhancedInput] ..." diagnostics are not engine errors and need no entry.
+#
+# How a test declares an error it provokes: add one line here, in the same change as the test,
+#   <the test class, namespace included> | <.NET regular expression matched against the whole log line>
+# The class must exist in GodotEnhancedInput.Tests (checked). Make the pattern as narrow as the error allows: anchor it
+# with ^, and include what only this test's error has, such as the temporary folder it uses, the function it calls or
+# the message its fault throws. Never add an error the test does not mean to cause: that is a defect to fix (or, with
+# the owner's approval, a known defect below, with its issue).
+
+# Behaviour parity: rows check that a C# member is not reachable from GDScript, so the engine reports the call.
+GodotEnhancedInput.Tests.Api.Behavior.BehaviorParityTests | ^SCRIPT ERROR: Invalid call\. Nonexistent function '[^']+' in base '(Resource \(PredicateCondition\.cs\)|Node \(EnhancedInput\.cs\)|Control \(TouchLayoutRoot\)|RefCounted \((InputUser|InputUserDiagnostics|InputUserHaptics|InputUserProfiles|RebindCapture)\))'\.$
+# A scripted stage that calls a method of nothing.
+GodotEnhancedInput.Tests.Core.ScriptedStageSafetyTests | ^SCRIPT ERROR: Invalid call\. Nonexistent function 'no_such_method' in base 'Nil'\.$
+# The profiler stream with no debugger attached.
+GodotEnhancedInput.Tests.Diagnostics.DebuggerStreamFaultTests | ^ERROR: Can't send message\. No active debugger$
+# A pad axis outside JoyAxis's range.
+GodotEnhancedInput.Tests.HostileInputTests | ^ERROR: Condition "p_axis < JoyAxis::INVALID \|\| p_axis > JoyAxis::MAX" is true\.$
+# A prompt handler that throws, caught and logged by the bridge.
+GodotEnhancedInput.Tests.Prompts.PromptChangeTests | ^ERROR: System\.InvalidOperationException: a failing prompt handler$
+# Saves into, and loads from, damaged files in the test's own temporary folders (gei-resource-save-*).
+GodotEnhancedInput.Tests.EditorResourceSaveTests | ^ERROR: .*gei-resource-save-[^\\/]+[\\/]action\.t?res\b
+GodotEnhancedInput.Tests.EditorResourceSaveTests | ^ERROR: Invalid string length, corrupt binary resource\.$
+
+# Known defects: none approved. Errors seen at 186a65de that no test means to cause (each fails the check until fixed or
+# approved here with its issue):
+# - GdscriptUserParityTests.NewForms_OnAClosedUser_ReportAndReturnTheNeutralValue passes a mapping context where
+#   switch_context_at takes a ContextHandle: "ERROR: System.InvalidCastException: Unable to cast object of type
+#   'GodotEnhancedInput.EnhancedInputMappingContext' to type 'GodotEnhancedInput.ContextHandle'." The bridge returns
+#   null, which the test expects for a closed user, so the closed-user path is never reached.
+# - InputMapImportCoverageTests.CommandOrControl_BecomesThePlatformsKey_WithANote sets MetaPressed after
+#   CommandOrControlAutoremap: "ERROR: Command or Control autoremapping is enabled, cannot set Meta directly!" Meta is
+#   never pressed, so "Meta is never held twice" checks nothing.
+# - InputUIAdapterTests frees a menu inside the signal InputUIAdapter.Activate emits: "ERROR: Object '<Object#...>' was
+#   freed or unreferenced while a signal is being emitted from it."
+# - A TouchLayoutRoot outside the tree with no size (a C#-only behaviour row): Capture reads GetViewportRect():
+#   "ERROR: Condition "!is_inside_tree()" is true. Returning: Rect2()".
+# - At exit: "ERROR: Leaked unsafe reference to object: user ..." (5) and "ERROR: 1 resources still in use at exit",
+#   which EngineFixture.ReleaseUndisposedObjects is meant to prevent.
+# - Now and then (finalizer timing): "ERROR: Attempt to disconnect a nonexistent connection from '<RefCounted#...>'.
+#   Signal: '...', callable: 'RefCounted(InputUser*.cs)::EventSignalMiddleman::...'" from GodotObject.Finalize, the
+#   bridge-lifetime class of #169.

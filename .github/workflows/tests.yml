@@ -93,25 +93,39 @@ jobs:
       - name: Test
         shell: bash
         run: |
+          set -o pipefail
+          mkdir -p "$GITHUB_WORKSPACE/test-output"
           runner=()
           if [[ "$RUNNER_OS" == "Linux" ]]; then runner=(xvfb-run --auto-servernum); fi
           "${runner[@]}" dotnet run --project "$TEST_PROJECT" --configuration Debug --no-build -- \
             --minimum-expected-tests "$MIN_TESTS" --results-directory "$GITHUB_WORKSPACE/test-results" \
-            --report-ctrf --report-ctrf-filename tests.json --report-junit --report-junit-filename tests.xml
+            --report-ctrf --report-ctrf-filename tests.json --report-junit --report-junit-filename tests.xml \
+            2>&1 | tee "$GITHUB_WORKSPACE/test-output/tests.log"
 
       - name: Compare the full differential baseline
         shell: bash
         run: |
+          set -o pipefail
           runner=()
           if [[ "$RUNNER_OS" == "Linux" ]]; then runner=(xvfb-run --auto-servernum); fi
           "${runner[@]}" dotnet run --project "$TEST_PROJECT" --configuration Debug --no-build -- \
             --explicit only --filter-method '*ComparePreCutoverCorpus' --minimum-expected-tests 1 \
             --results-directory "$GITHUB_WORKSPACE/test-results" \
-            --report-ctrf --report-ctrf-filename differential.json --report-junit --report-junit-filename differential.xml
+            --report-ctrf --report-ctrf-filename differential.json --report-junit --report-junit-filename differential.xml \
+            2>&1 | tee "$GITHUB_WORKSPACE/test-output/differential.log"
 
       - name: Verify required test reports
         shell: pwsh
         run: ./.github/scripts/Test-TestReports.ps1 -Directory test-results -SourceRoot $env:GITHUB_WORKSPACE
+
+      # A run can pass while Godot logs errors beside it (a managed exception the bridge caught, a signal disconnected
+      # from a finalizer). Every engine or bridge error line in the output must be one a test provokes on purpose, listed
+      # in .github/scripts/engine-log-allowlist.txt.
+      - name: Check the test output for unexpected engine errors
+        shell: pwsh
+        run: |
+          ./.github/scripts/Test-EngineLog.ps1 -SourceRoot $env:GITHUB_WORKSPACE `
+            -Path test-output/tests.log, test-output/differential.log
 
       - name: Summary
         if: always()

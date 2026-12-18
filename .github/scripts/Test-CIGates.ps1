@@ -219,6 +219,43 @@ esac
     MustFail '"CI passed" counting a skipped Tests job as a pass' { Assert-TestsRunOnDocs $acceptSkip }
     $noTests = $ci -replace "platforms='\[`"ubuntu-latest`"\]'", "platforms='[]'"
     MustFail 'a docs-only change tested on no platform' { Assert-TestsRunOnDocs $noTests }
+
+    # Engine and bridge errors in test output (Test-EngineLog.ps1 with the real allow-list and test sources).
+    $engineLog = Join-Path $PSScriptRoot 'Test-EngineLog.ps1'
+    $checkout = Join-Path $PSScriptRoot '../..'
+    $logDir = Join-Path $root 'logs'
+    New-Item -ItemType Directory -Path $logDir | Out-Null
+    function Write-Log([string] $Name, [string[]] $Lines) {
+        $file = Join-Path $logDir "$Name.log"
+        @('Test run summary: Passed!', '  total: 2') + $Lines | Set-Content -LiteralPath $file
+        $file
+    }
+    $provoked = Write-Log 'provoked' @(
+        "SCRIPT ERROR: Invalid call. Nonexistent function 'set_callable' in base 'Resource (PredicateCondition.cs)'.",
+        '   at: GDScript::callp (modules/gdscript/gdscript.cpp:1)',
+        'ERROR: System.InvalidOperationException: a failing prompt handler',
+        "ERROR: Failed loading resource: /tmp/gei-resource-save-1-ab12/action.tres.",
+        "$([char]27)[31mERROR: Can't send message. No active debugger$([char]27)[0m",
+        'ERROR: [GodotEnhancedInput] on: no action "jmup".')
+    & $engineLog -Path $provoked -SourceRoot $checkout
+    $cases = [ordered]@{
+        'a bridge exception (Handle is not initialized)' = 'ERROR: System.InvalidOperationException: Handle is not initialized.'
+        'a disconnect from a finalizer' = "ERROR: Attempt to disconnect a nonexistent connection from '<RefCounted#-1>'. Signal: 'ActionStarted', callable: 'RefCounted(InputUser.cs)::EventSignalMiddleman::ActionStarted'."
+        "a bridge error inside the add-on's own diagnostic" = 'ERROR: [GodotEnhancedInput] PadSink: releasing an output failed: System.InvalidOperationException: Handle is not initialized.'
+        'an engine error no test provokes' = 'ERROR: Leaked unsafe reference to object: user 0.1@1 (user 0.1@1)'
+        'an allowed message from another folder' = 'ERROR: Failed loading resource: /tmp/some-other-test/action.tres.'
+        'a script error on a type outside the parity list' = "SCRIPT ERROR: Invalid call. Nonexistent function 'jump' in base 'Node (Player.gd)'."
+        'a colored engine error' = "$([char]27)[1;31mERROR: Condition `"!is_inside_tree()`" is true. Returning: Rect2()$([char]27)[0m"
+        'a crash' = 'handle_crash: Program crashed with signal 11'
+    }
+    foreach ($case in $cases.Keys) {
+        $file = Write-Log 'bad' @("$($cases[$case])")
+        MustFail $case { & $engineLog -Path $file -SourceRoot $checkout }
+    }
+    MustFail 'a missing test output' { & $engineLog -Path (Join-Path $logDir 'absent.log') }
+    $stale = Join-Path $root 'stale-allowlist.txt'
+    'GodotEnhancedInput.Tests.NoSuchTests | ^ERROR: anything$' | Set-Content -LiteralPath $stale
+    MustFail 'an allow-list entry naming a test class that does not exist' { & $engineLog -Path $provoked -AllowList $stale -SourceRoot $checkout }
     Write-Output 'CI evidence negative controls passed.'
 } finally {
     Remove-Item -LiteralPath $root -Recurse -Force
