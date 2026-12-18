@@ -164,6 +164,61 @@ esac
     MustFail 'matrix step without a shell (the Restore step before the fix)' {
         if (@(Get-ShelllessMatrixSteps $broken 'tests.yml').Count) { throw 'found' }
     }
+
+    # Documentation-only pull requests: tests read docs/*.md and every Markdown file, so CI must still run them. The
+    # "What to run" decision of ci.yml runs as written, in a scratch repository, for a docs-only change and a code change;
+    # the Tests job must have no condition, and "CI passed" must not count a skipped Tests job as a pass.
+    $ci = (Get-Content -LiteralPath (Join-Path $workflows 'ci.yml') -Raw) -replace "`r", ''
+    function Get-Decision([string] $Workflow, [string[]] $Files) {
+        $lines = $Workflow -split "`n"
+        $at = [array]::IndexOf($lines, '        id: decide')
+        while ($at -ge 0 -and $at -lt $lines.Count -and $lines[$at] -ne '        run: |') { $at++ }
+        if ($at -lt 0 -or $at -ge $lines.Count) { throw 'No decide step in ci.yml' }
+        $body = @(foreach ($line in $lines[($at + 1)..($lines.Count - 1)]) {
+            if ($line.Trim() -and !$line.StartsWith(' ' * 10)) { break }
+            if ($line.Length -ge 10) { $line.Substring(10) } else { '' }
+        }) -join "`n"
+        $repo = Join-Path $root ("decide-" + [guid]::NewGuid())
+        New-Item -ItemType Directory -Path $repo | Out-Null
+        Push-Location $repo
+        try {
+            git init -q; git config user.email ci@example.invalid; git config user.name ci
+            'x' | Set-Content seed; git add -A; git commit -qm base
+            $base = git rev-parse HEAD
+            foreach ($f in $Files) { New-Item -ItemType Directory -Force (Split-Path -Parent "./$f") | Out-Null; 'changed' | Set-Content $f }
+            git add -A; git commit -qm head
+            $head = git rev-parse HEAD
+            $body | Set-Content decide.sh -NoNewline
+            $env:EVENT = 'pull_request'; $env:DRAFT = 'false'; $env:BASE = $base; $env:HEAD = $head
+            $env:GITHUB_OUTPUT = Join-Path $repo 'output.txt'; $env:GITHUB_STEP_SUMMARY = Join-Path $repo 'summary.md'
+            & $bash -e decide.sh | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "decide step exited $LASTEXITCODE" }
+            $out = @{}; foreach ($line in Get-Content output.txt) { $k, $v = $line -split '=', 2; $out[$k] = $v }
+            $out
+        } finally {
+            Pop-Location
+            Remove-Item Env:EVENT, Env:DRAFT, Env:BASE, Env:HEAD, Env:GITHUB_OUTPUT, Env:GITHUB_STEP_SUMMARY -ErrorAction SilentlyContinue
+        }
+    }
+    function Assert-TestsRunOnDocs([string] $Workflow) {
+        $docs = Get-Decision $Workflow 'docs/limits.md', 'README.md'
+        if (@($docs.platforms | ConvertFrom-Json).Count -lt 1) { throw "A docs-only change tests on no platform: $($docs.platforms)" }
+        $code = Get-Decision $Workflow 'addons/godot_enhanced_input/Runtime/X.cs', 'docs/limits.md'
+        if ($code.code -ne 'true' -or @($code.platforms | ConvertFrom-Json).Count -ne 3) { throw "A code change does not test everywhere: $($code.platforms)" }
+        if ($Workflow -match '(?m)^  tests:\n(?:^    .*\n)*?^    if:') { throw 'The Tests job has a condition: it can be skipped.' }
+        if ($Workflow -match '(?m)TESTS" == skipped') { throw '"CI passed" accepts a skipped Tests job.' }
+    }
+    Assert-TestsRunOnDocs $ci
+    Write-Output 'Accepted: a docs-only change runs the tests on Linux; a code change on every platform'
+    # The two halves of the skip ci.yml had at 186a65de.
+    $skipJob = $ci -replace "(?m)^(  tests:\n    name: Tests\n    needs: changes\n)", "`$1    if: needs.changes.outputs.code == 'true'`n"
+    if ($skipJob -eq $ci) { throw 'Could not build the skipped-Tests control.' }
+    MustFail 'a Tests job skipped for documentation' { Assert-TestsRunOnDocs $skipJob }
+    $acceptSkip = $ci -replace '(?m)^(          if \[\[ "\$CHANGES" != success)', "          if [[ `"`$TESTS`" == skipped && `"`$CODE`" == false ]]; then TESTS=success; fi`n`$1"
+    if ($acceptSkip -eq $ci) { throw 'Could not build the accepted-skip control.' }
+    MustFail '"CI passed" counting a skipped Tests job as a pass' { Assert-TestsRunOnDocs $acceptSkip }
+    $noTests = $ci -replace "platforms='\[`"ubuntu-latest`"\]'", "platforms='[]'"
+    MustFail 'a docs-only change tested on no platform' { Assert-TestsRunOnDocs $noTests }
     Write-Output 'CI evidence negative controls passed.'
 } finally {
     Remove-Item -LiteralPath $root -Recurse -Force

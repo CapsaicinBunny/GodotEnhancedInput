@@ -6,8 +6,10 @@ name: CI
 # status check to require on main (.github/rulesets/main.json), so a cancelled or failed check never counts as a pass.
 #
 # To save runner time without losing coverage where it matters:
-# - Docs-only pull requests (every changed file under docs/ or a Markdown file, except docs/gdscript.md, which a test
-#   reads) skip Tests; "CI passed" accepts that skip. Lint always runs.
+# - Docs-only pull requests (every changed file under docs/ or a Markdown file) run Tests on Linux only. They are not
+#   skipped: tests read the documentation (limits, timing, support policy, path grammar, schemas, every *.md file's
+#   input paths), so a documentation change can break them, and the full suite is the list of those tests that cannot
+#   go stale. Lint always runs; Tests is never skipped, so "CI passed" requires it.
 # - macOS runs on every push to a pull request that is ready for review, and on main, the merge queue and by hand;
 #   drafts test on Linux and Windows only. (Pushes after a pull request was marked ready used to skip macOS too, so
 #   the head that merged had never run there: three macOS-only failures reached main that way.)
@@ -55,12 +57,13 @@ jobs:
           platforms='["ubuntu-latest", "windows-latest", "macos-latest"]'
           if [[ "$EVENT" == pull_request ]]; then
             changed=$(git diff --name-only "$BASE...$HEAD")
-            # Code is anything but documentation; docs/gdscript.md counts as code because a test reads it.
-            if [[ -n "$changed" ]] && ! grep -vE '^docs/|\.md$' <<< "$changed" | grep -q . &&
-               ! grep -qxF 'docs/gdscript.md' <<< "$changed"; then
+            # Code is anything but documentation. Documentation alone still runs the tests that read it, on Linux.
+            if [[ -n "$changed" ]] && ! grep -vE '^docs/|\.md$' <<< "$changed" | grep -q .; then
               code=false
             fi
-            if [[ "$DRAFT" == true ]]; then
+            if [[ "$code" == false ]]; then
+              platforms='["ubuntu-latest"]'
+            elif [[ "$DRAFT" == true ]]; then
               platforms='["ubuntu-latest", "windows-latest"]'
             fi
             echo "Changed files:"
@@ -68,7 +71,7 @@ jobs:
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "platforms=$platforms" >> "$GITHUB_OUTPUT"
-          echo "Run tests: $code, on $platforms" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Code changed: $code. Tests on $platforms" | tee -a "$GITHUB_STEP_SUMMARY"
 
   lint:
     name: Lint
@@ -77,7 +80,6 @@ jobs:
   tests:
     name: Tests
     needs: changes
-    if: needs.changes.outputs.code == 'true'
     uses: ./.github/workflows/tests.yml
     with:
       platforms: ${{ needs.changes.outputs.platforms }}
@@ -127,11 +129,6 @@ jobs:
           TESTS: ${{ needs.tests.result }}
         run: |
           echo "What to run: $CHANGES (code changed: $CODE) · Lint: $LINT · Tests: $TESTS"
-          # Tests may be skipped only because the change is documentation alone.
-          if [[ "$TESTS" == skipped && "$CHANGES" == success && "$CODE" == false ]]; then
-            echo "Tests skipped: documentation-only change." | tee -a "$GITHUB_STEP_SUMMARY"
-            TESTS=success
-          fi
           if [[ "$CHANGES" != success || "$LINT" != success || "$TESTS" != success ]]; then
             echo "::error::Not every check passed (Lint: $LINT, Tests: $TESTS)."
             exit 1
