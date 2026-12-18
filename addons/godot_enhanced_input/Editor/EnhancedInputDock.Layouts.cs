@@ -660,7 +660,7 @@ public partial class EnhancedInputDock
     {
         var config = ConfigOfLayout(layout);
         if (config == null || binding == null) return;
-        _plugin.GetUndoRedo().Commit(label, undo => undo.SetProperty(binding, property, value), this, MethodName.SaveLayouts, config);
+        Commit(label, undo => undo.SetProperty(binding, property, value), MethodName.SaveLayouts, config);
         SetStatus(label);
     }
 
@@ -868,8 +868,8 @@ public partial class EnhancedInputDock
         var after = LayoutSnapshot.Capture(config);
         var undo = _plugin.GetUndoRedo();
         undo.CreateAction(label);
-        undo.AddDoMethod(this, MethodName.RestoreLayouts, config, after);
-        undo.AddUndoMethod(this, MethodName.RestoreLayouts, config, before);
+        AddDo(undo, MethodName.RestoreLayouts, config, after);
+        AddUndo(undo, MethodName.RestoreLayouts, config, before);
         undo.CommitAction(false);
         SaveLayouts(config);
         SetStatus(label);
@@ -1278,14 +1278,14 @@ public partial class EnhancedInputDock
         var layoutsAfter = LayoutSnapshot.Capture(config);
         var undo = _plugin.GetUndoRedo();
         undo.CreateAction("Separate shared binding ids");
-        undo.AddDoMethod(this, MethodName.RestoreBindingIds, config, bindings, idsAfter, layoutsAfter);
-        undo.AddUndoMethod(this, MethodName.RestoreBindingIds, config, bindings, idsBefore, layoutsBefore);
+        AddDo(undo, MethodName.RestoreBindingIds, config, bindings, idsAfter, layoutsAfter);
+        AddUndo(undo, MethodName.RestoreBindingIds, config, bindings, idsBefore, layoutsBefore);
         for (int i = 0; i < others.Count; i++)
         {
             var after = LayoutSnapshot.Capture(others[i]);
             if (after.RecursiveEqual(othersBefore[i])) continue;
-            undo.AddDoMethod(this, MethodName.RestoreLayouts, others[i], after);
-            undo.AddUndoMethod(this, MethodName.RestoreLayouts, others[i], othersBefore[i]);
+            AddDo(undo, MethodName.RestoreLayouts, others[i], after);
+            AddUndo(undo, MethodName.RestoreLayouts, others[i], othersBefore[i]);
             SaveLayouts(others[i]);
         }
         undo.CommitAction(false);

@@ -51,7 +51,7 @@ public partial class EnhancedInputDock : ISequenceHost
     void ISequenceHost.EditLayout(string label, Action<EditorUndoRedoManager> fill)
     {
         if (EditingLayout is not { } layout || ConfigOfLayout(layout) is not { } config) return;
-        _plugin.GetUndoRedo().Commit(label, fill, this, MethodName.SaveLayouts, config);
+        Commit(label, fill, MethodName.SaveLayouts, config);
     }
 
     void ISequenceHost.RemoveInLayout(string path, IReadOnlyList<ActionBinding> bindings)
@@ -79,12 +79,12 @@ public partial class EnhancedInputDock : ISequenceHost
     }
 
     void ISequenceHost.EditContext(string path, string label, Action<EditorUndoRedoManager> fill)
-        => _plugin.GetUndoRedo().Commit(label, fill, this, MethodName.SaveContext, path);
+        => Commit(label, fill, MethodName.SaveContext, path);
 
     void ISequenceHost.EditAction(EnhancedInputAction action, string label, Action<EditorUndoRedoManager> fill)
     {
         if (action == null) return;
-        _plugin.GetUndoRedo().Commit(label, fill, this, MethodName.SaveAction, action);
+        Commit(label, fill, MethodName.SaveAction, action);
     }
 
     /// <summary>Shows an action's graph with a mapping, modifier or trigger selected (instead of the Inspector).</summary>

@@ -77,6 +77,18 @@ public partial class EnhancedInputPlugin : EditorPlugin
         AddInspectorPlugin(_inspector);
     }
 
+    // The dock's undo steps call the dock through this (EnhancedInputDock.Commit): the plugin outlives a C# rebuild, the
+    // dock does not, and Godot's UndoRedo skips a method of an object that is gone. A rebuild the plugin has not caught
+    // up with yet (its dock closed, so not processing) is caught up with first.
+    private void RunOnDock(StringName method, Godot.Collections.Array args)
+    {
+        EnsureBuilt();
+        if (_content != null && IsInstanceValid(_content)) _content.RunUndoStep(method, args);
+    }
+
+    // The same for the inspector plugin's undo steps, which every rebuild replaces too.
+    private void NotifyResourceChanged(GodotObject target) => EnhancedInputInspector.NotifyChanged(target);
+
     /// <summary>Double-clicking an action, mapping context, config or mapping shows it in the dock.</summary>
     public override bool _Handles(GodotObject @object)
         => @object is EnhancedInputAction or EnhancedInputMappingContext or EnhancedInputConfig or ActionBinding;

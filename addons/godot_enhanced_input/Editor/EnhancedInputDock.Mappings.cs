@@ -660,11 +660,11 @@ public partial class EnhancedInputDock
             // The old id stays findable: saved settings, recordings and configurations made with it still load.
             var former = (context.FormerIds ?? System.Array.Empty<string>()).Where(f => f != now).ToList();
             if (!former.Contains(old)) former.Add(old);
-            _plugin.GetUndoRedo().Commit("Set context id", undo =>
+            Commit("Set context id", undo =>
             {
                 undo.SetProperty(context, EnhancedInputMappingContext.PropertyName.Id, now);
                 undo.SetProperty(context, EnhancedInputMappingContext.PropertyName.FormerIds, former.ToArray());
-            }, this, MethodName.SaveContext, _selectedPath);
+            }, MethodName.SaveContext, _selectedPath);
         }
         id.TextSubmitted += _ => CommitId();
         id.FocusExited += CommitId;
@@ -887,7 +887,7 @@ public partial class EnhancedInputDock
     {
         if (binding == null) return;
         string old = BindingEditing.PathOf(binding.Source);
-        _plugin.GetUndoRedo().Commit(stack ? "Clear input, triggers and modifiers" : "Clear input", undo =>
+        Commit(stack ? "Clear input, triggers and modifiers" : "Clear input", undo =>
         {
             undo.SetProperty(binding, ActionBinding.PropertyName.Source, InputSource.Nothing(), binding.Source);
             if (stack)
@@ -895,7 +895,7 @@ public partial class EnhancedInputDock
                 undo.SetProperty(binding, ActionBinding.PropertyName.Triggers, new Godot.Collections.Array<InputTrigger>(), binding.Triggers);
                 undo.SetProperty(binding, ActionBinding.PropertyName.Modifiers, new Godot.Collections.Array<InputModifier>(), binding.Modifiers);
             }
-        }, this, MethodName.SaveContext, _selectedPath);
+        }, MethodName.SaveContext, _selectedPath);
         SetStatus($"{binding.Action?.Name ?? "binding"}  ←  none{(stack ? ", no triggers or modifiers" : "")}  ·  Ctrl+Z brings back {old}");
     }
 }

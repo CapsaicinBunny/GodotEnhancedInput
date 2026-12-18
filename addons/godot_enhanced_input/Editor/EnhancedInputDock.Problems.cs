@@ -225,8 +225,8 @@ public partial class EnhancedInputDock
         {
             var entry = _contexts.FirstOrDefault(c => c.Context == issue.Context);
             if (entry.Context == null) return;
-            _plugin.GetUndoRedo().Commit(label, undo => undo.SetProperty(issue.Context, EnhancedInputMappingContext.PropertyName.IntentionalIssues, updated, marks),
-                this, MethodName.SaveContext, entry.Path);
+            Commit(label, undo => undo.SetProperty(issue.Context, EnhancedInputMappingContext.PropertyName.IntentionalIssues, updated, marks),
+                MethodName.SaveContext, entry.Path);
         }
         else ChangeAction(label, issue.Action, EnhancedInputAction.PropertyName.IntentionalIssues, updated);
     }

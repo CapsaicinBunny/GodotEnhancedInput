@@ -523,4 +523,43 @@ public sealed class EditorResourceSaveTests
         Assert.False(ran);
         Assert.Empty(Files(folder));
     });
+
+    /// <summary>
+    /// The dock's and the inspector's undo steps run their save through the plugin, never on the dock or the inspector
+    /// plugin itself: every C# rebuild frees those and builds new ones (#172), and Godot's UndoRedo skips a method of an
+    /// object that is gone, so undoing or redoing an edit made before a rebuild set the value back and saved nothing.
+    /// The editor cannot run here, so this reads the add-on's source: every method an undo step runs has the plugin as
+    /// its target (the generic helper in UndoRedoExtensions passes on what its callers give it, and they give it the
+    /// plugin). The rebuild itself is the editor procedure in the handover.
+    /// </summary>
+    [Fact]
+    public void Editor_undo_steps_run_their_save_on_the_plugin_which_outlives_a_rebuild()
+    {
+        var dir = new System.IO.DirectoryInfo(System.AppContext.BaseDirectory);
+        while (dir != null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "docs", "toc.yml"))) dir = dir.Parent;
+        string addon = System.IO.Path.Combine(dir?.FullName ?? throw new InvalidOperationException("repository root not found"), "addons", "godot_enhanced_input");
+        var raw = new System.Text.RegularExpressions.Regex(@"\b(?:AddDoMethod|AddUndoMethod)\(\s*([\w\.]+)\s*,");
+        var helper = new System.Text.RegularExpressions.Regex(@"\.(?:Commit|CallAfter)\((?:[^;]*?,)?\s*([\w\.]+)\s*,\s*(?:\w+\.)?MethodName\.\w+", System.Text.RegularExpressions.RegexOptions.Singleline);
+        var wrong = new List<string>();
+        int checkedSteps = 0;
+        foreach (var file in System.IO.Directory.EnumerateFiles(addon, "*.cs", System.IO.SearchOption.AllDirectories))
+        {
+            string name = System.IO.Path.GetRelativePath(addon, file).Replace('\\', '/');
+            string text = System.IO.File.ReadAllText(file);
+            foreach (System.Text.RegularExpressions.Match m in raw.Matches(text))
+            {
+                checkedSteps++;
+                string target = m.Groups[1].Value;
+                if (target != "_plugin" && !(name == "Editor/Ui/UndoRedoExtensions.cs" && target == "target")) wrong.Add($"{name}: {m.Value}");
+            }
+            foreach (System.Text.RegularExpressions.Match m in helper.Matches(text))
+            {
+                checkedSteps++;
+                if (m.Groups[1].Value != "_plugin") wrong.Add($"{name}: {m.Value.Split('\n')[^1].Trim()}");
+            }
+        }
+        // An undo step whose target the next C# rebuild frees is skipped, and its save never runs.
+        Assert.Empty(wrong);
+        Assert.True(checkedSteps > 3, $"the scan found {checkedSteps} undo steps in the add-on");
+    }
 }

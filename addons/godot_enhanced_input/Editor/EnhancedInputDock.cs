@@ -537,7 +537,46 @@ public partial class EnhancedInputDock : VBoxContainer
     // ------------------------------------------------------------------
 
     private void Change(string label, GodotObject target, StringName property, Variant value)
-        => _plugin.GetUndoRedo().Commit(label, undo => undo.SetProperty(target, property, value), this, MethodName.SaveContext, _selectedPath);
+        => Commit(label, undo => undo.SetProperty(target, property, value), MethodName.SaveContext, _selectedPath);
+
+    // An undo step runs the dock's method (a save) through the plugin, never on this dock: every C# rebuild frees the
+    // dock and the plugin builds another (#172), and Godot's UndoRedo skips a method of an object that is gone, so
+    // undoing or redoing an edit made before a rebuild set the value back but saved nothing.
+    // EnhancedInputPlugin.RunOnDock passes the call to whichever dock is current when the step runs.
+
+    /// <summary>One undo step named <paramref name="label"/>: <paramref name="fill"/> adds its changes, then this dock's
+    /// <paramref name="method"/> runs after doing and after undoing it.</summary>
+    private void Commit(string label, Action<EditorUndoRedoManager> fill, StringName method, params Variant[] args)
+    {
+        var undo = _plugin.GetUndoRedo();
+        undo.CreateAction(label);
+        fill(undo);
+        CallAfter(undo, method, args);
+        undo.CommitAction();
+    }
+
+    private void CallAfter(EditorUndoRedoManager undo, StringName method, params Variant[] args)
+    {
+        AddDo(undo, method, args);
+        AddUndo(undo, method, args);
+    }
+
+    private void AddDo(EditorUndoRedoManager undo, StringName method, params Variant[] args)
+        => undo.AddDoMethod(_plugin, EnhancedInputPlugin.MethodName.RunOnDock, method, new Godot.Collections.Array(args));
+
+    private void AddUndo(EditorUndoRedoManager undo, StringName method, params Variant[] args)
+        => undo.AddUndoMethod(_plugin, EnhancedInputPlugin.MethodName.RunOnDock, method, new Godot.Collections.Array(args));
+
+    /// <summary>
+    /// Runs the dock <paramref name="method"/> of an undo step (see <see cref="Commit"/>). A dock the plugin has just
+    /// built outside the tree (a closed dock) has not read the project yet; it reads it first.
+    /// </summary>
+    internal void RunUndoStep(StringName method, Godot.Collections.Array args)
+    {
+        if (Stale) return;
+        if (!IsNodeReady()) Refresh();
+        Callv(method, args);
+    }
 
     private void OnActionPicked(long index)
     {
@@ -837,8 +876,8 @@ public partial class EnhancedInputDock : VBoxContainer
             foreach (var m in moving)
                 if (m != null && m.Action != targetAction)
                     undo.SetProperty(m, ActionBinding.PropertyName.Action, targetAction, m.Action);
-        if (from != to) undo.CallAfter(this, MethodName.SaveContext, toPath);
-        undo.CallAfter(this, MethodName.SaveContext, fromPath);
+        if (from != to) CallAfter(undo, MethodName.SaveContext, toPath);
+        CallAfter(undo, MethodName.SaveContext, fromPath);
 
         _selectedPath = toPath;
         _groupSelected = !joinGroup;

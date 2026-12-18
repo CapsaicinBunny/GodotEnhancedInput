@@ -381,12 +381,12 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
             NotifyChanged(edited);
             return;
         }
-        undo.Commit(label, u => u.SetProperty(target, property, value), this, MethodName.NotifyChanged, edited);
+        undo.Commit(label, u => u.SetProperty(target, property, value), _plugin, EnhancedInputPlugin.MethodName.NotifyResourceChanged, edited);
     }
 
     private void Change(GodotObject target, string property, Variant value, string label) => ChangeNested(target, target, property, value, label);
 
-    private void NotifyChanged(GodotObject target)
+    internal static void NotifyChanged(GodotObject target)
     {
         if (target is EnhancedInputMappingContext context) context.NotifyBindingsChanged();
         target.NotifyPropertyListChanged();
