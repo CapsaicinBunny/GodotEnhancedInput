@@ -76,6 +76,8 @@ public partial class EnhancedInputDock : VBoxContainer
         Name = "Enhanced Input";
         CustomMinimumSize = new Vector2(0, 260);
         _theme = EditorInterface.Singleton.GetEditorTheme();
+        // First in every frame, so that after a C# reload the plugin replaces the dock before other parts process.
+        ProcessPriority = int.MinValue;
         BuildUi();
     }
 
@@ -1077,8 +1079,8 @@ public partial class EnhancedInputDock : VBoxContainer
     /// <inheritdoc/>
     public override void _Process(double delta)
     {
-        if (Stale) return;
-        (_plugin as EnhancedInputPlugin)?.EnsureInspector();
+        // After a C# reload the plugin replaces this dock here (#172).
+        if ((_plugin as EnhancedInputPlugin)?.EnsureBuilt() == true || Stale) return;
         ProcessTools(delta);
     }
 
