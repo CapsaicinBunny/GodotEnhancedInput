@@ -82,13 +82,13 @@ public partial class EnhancedInputDock : VBoxContainer
     /// <inheritdoc/>
     public override void _Ready()
     {
-        Input.Singleton.JoyConnectionChanged += OnJoyConnectionChanged;
-        EditorInterface.Singleton.GetResourceFilesystem().FilesystemChanged += OnFilesystemChanged;
-        EditorInterface.Singleton.GetInspector().PropertyEdited += OnInspectorPropertyEdited;
-        if (_plugin != null) _plugin.ResourceSaved += OnResourceSaved;
+        Listen(Input.Singleton, Input.SignalName.JoyConnectionChanged, MethodName.OnJoyConnectionChanged);
+        Listen(EditorInterface.Singleton.GetResourceFilesystem(), EditorFileSystem.SignalName.FilesystemChanged, MethodName.OnFilesystemChanged);
+        Listen(EditorInterface.Singleton.GetInspector(), EditorInspector.SignalName.PropertyEdited, MethodName.OnInspectorPropertyEdited);
+        Listen(_plugin, EditorPlugin.SignalName.ResourceSaved, MethodName.OnResourceSaved);
         // Long tooltips break into lines: the ones built already, and those of every control added later.
         DockUi.WrapTooltips(this);
-        GetTree().NodeAdded += OnNodeAdded;
+        Listen(GetTree(), SceneTree.SignalName.NodeAdded, MethodName.OnNodeAdded);
         Refresh();
     }
 
@@ -102,15 +102,32 @@ public partial class EnhancedInputDock : VBoxContainer
     /// <inheritdoc/>
     public override void _ExitTree()
     {
-        Input.Singleton.JoyConnectionChanged -= OnJoyConnectionChanged;
-        if (IsInsideTree()) GetTree().NodeAdded -= OnNodeAdded;
-        var fs = EditorInterface.Singleton.GetResourceFilesystem();
-        if (fs != null) fs.FilesystemChanged -= OnFilesystemChanged;
-        var inspector = EditorInterface.Singleton.GetInspector();
-        if (inspector != null) inspector.PropertyEdited -= OnInspectorPropertyEdited;
-        if (_plugin != null && IsInstanceValid(_plugin)) _plugin.ResourceSaved -= OnResourceSaved;
+        Unlisten(Input.Singleton, Input.SignalName.JoyConnectionChanged, MethodName.OnJoyConnectionChanged);
+        if (IsInsideTree()) Unlisten(GetTree(), SceneTree.SignalName.NodeAdded, MethodName.OnNodeAdded);
+        Unlisten(EditorInterface.Singleton.GetResourceFilesystem(), EditorFileSystem.SignalName.FilesystemChanged, MethodName.OnFilesystemChanged);
+        Unlisten(EditorInterface.Singleton.GetInspector(), EditorInspector.SignalName.PropertyEdited, MethodName.OnInspectorPropertyEdited);
+        Unlisten(_plugin, EditorPlugin.SignalName.ResourceSaved, MethodName.OnResourceSaved);
         ExitTools();
     }
+
+    // The dock listens to editor-wide signals by method name, not with C# delegates: when the editor reloads the C#
+    // assembly (a rebuild) it keeps this dock until the plugin replaces it, and a delegate connection would come
+    // back broken, failing on every emission and on disconnect, where a connection by name keeps working (#172).
+    private void Listen(GodotObject source, StringName signal, StringName method)
+    {
+        var callable = new Callable(this, method);
+        if (source != null && !source.IsConnected(signal, callable)) source.Connect(signal, callable);
+    }
+
+    private void Unlisten(GodotObject source, StringName signal, StringName method)
+    {
+        var callable = new Callable(this, method);
+        if (source != null && IsInstanceValid(source) && source.IsConnected(signal, callable)) source.Disconnect(signal, callable);
+    }
+
+    // After a C# reload the editor keeps this dock without its C# state until the plugin replaces it on its next
+    // frame (#172); signals, deferred calls and input that reach it before then are ignored.
+    private bool Stale => _ui == null;
 
     private static bool IsOurs(GodotObject o)
         => o is EnhancedInputAction or EnhancedInputMappingContext or EnhancedInputConfig or ActionBinding or InputSource or InputModifier or InputTrigger
@@ -119,6 +136,7 @@ public partial class EnhancedInputDock : VBoxContainer
     // Edits made in the Inspector show up here at once.
     private void OnInspectorPropertyEdited(string property)
     {
+        if (Stale) return;
         var edited = EditorInterface.Singleton.GetInspector().GetEditedObject();
         if (ConfigOwningLayoutPart(edited) is { } config)
         {
@@ -131,6 +149,7 @@ public partial class EnhancedInputDock : VBoxContainer
 
     private void OnResourceSaved(Resource resource)
     {
+        if (Stale) return;
         if (resource is EnhancedInputAction action && _actionFiles.All(a => a.Action != action)
             || resource is EnhancedInputMappingContext context && _contexts.All(c => c.Context != context)
             || resource is EnhancedInputConfig config && _configs.All(c => c.Config != config))
@@ -147,12 +166,14 @@ public partial class EnhancedInputDock : VBoxContainer
 
     private void DeferredRevalidate()
     {
+        if (Stale) return;
         _revalidateQueued = false;
         Revalidate();
     }
 
     private void OnJoyConnectionChanged(long device, bool connected)
     {
+        if (Stale) return;
         RefreshPads();
         if (GlyphChoice == GlyphsAuto) RebuildBindings();   // the glyphs follow the connected pad
     }
@@ -168,6 +189,7 @@ public partial class EnhancedInputDock : VBoxContainer
 
     private void DeferredRefresh()
     {
+        if (Stale) return;
         _refreshQueued = false;
         Refresh();
     }
@@ -1009,6 +1031,7 @@ public partial class EnhancedInputDock : VBoxContainer
     /// <inheritdoc/>
     public override void _Input(InputEvent @event)
     {
+        if (Stale) return;
         ObserveForDiagnostics(@event);
         FeedLiveProfiler(@event);
         if (_compoundNeeded > 0)
@@ -1054,6 +1077,7 @@ public partial class EnhancedInputDock : VBoxContainer
     /// <inheritdoc/>
     public override void _Process(double delta)
     {
+        if (Stale) return;
         (_plugin as EnhancedInputPlugin)?.EnsureInspector();
         ProcessTools(delta);
     }

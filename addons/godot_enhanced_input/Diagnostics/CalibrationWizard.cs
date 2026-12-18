@@ -687,7 +687,11 @@ public partial class CalibrationWizard : PanelContainer
     /// <inheritdoc/>
     public override void _EnterTree()
     {
-        Input.Singleton.JoyConnectionChanged += OnJoyConnectionChanged;
+        // Connected and disconnected in one form, checked first: after an assembly reload the connection made by the
+        // old assembly is broken and matches nothing, so it is not disconnected; Godot drops it with this node (#172).
+        var listener = Callable.From<long, bool>(OnJoyConnectionChanged);
+        if (!Input.Singleton.IsConnected(Input.SignalName.JoyConnectionChanged, listener))
+            Input.Singleton.Connect(Input.SignalName.JoyConnectionChanged, listener);
         if (EnsureLayout()) return;
         RefreshDevices();
     }
@@ -707,7 +711,12 @@ public partial class CalibrationWizard : PanelContainer
     }
 
     /// <inheritdoc/>
-    public override void _ExitTree() => Input.Singleton.JoyConnectionChanged -= OnJoyConnectionChanged;
+    public override void _ExitTree()
+    {
+        var listener = Callable.From<long, bool>(OnJoyConnectionChanged);
+        if (Input.Singleton.IsConnected(Input.SignalName.JoyConnectionChanged, listener))
+            Input.Singleton.Disconnect(Input.SignalName.JoyConnectionChanged, listener);
+    }
 
     [IgnoreMember]
     private static int[] ParseAxes(string text)
