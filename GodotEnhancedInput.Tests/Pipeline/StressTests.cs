@@ -167,13 +167,96 @@ public class StressTests
         finally { system.Free(); }
     }
 
+    /// <summary>
+    /// 20 contexts × 50 bindings = 1000 bindings over 500 actions, a few of them held, warmed up. The workload is checked
+    /// here, the same on every machine: the bindings compile once, and steady-state ticks allocate nothing (the zero
+    /// allocations docs/recording-and-tools.md cites). How long a tick takes is measured, and held to its budget, by the
+    /// opt-in <see cref="ManyActionsAndContexts_WallClock"/> benchmark, which Runtime benchmarks runs in its own process.
+    /// </summary>
     [Fact]
     public void ManyActionsAndContexts_TickQuickly_WithoutGarbage()
     {
-        // 20 contexts × 50 bindings = 1000 bindings over 500 actions, a few of them held.
+        using var rig = ManyActionsRig();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var watch = Stopwatch.StartNew();
+        const int ticks = 200;
+        rig.Tick(ticks);
+        watch.Stop();
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // Printed for the record only: on a shared CI runner, in a process running other tests, it is not a measurement
+        // (the same commit measured from 0.5 to 1.8 ms on hosted runners).
+        Console.WriteLine($"1000 bindings / 500 actions: {watch.Elapsed.TotalMilliseconds / ticks:F3} ms per tick, {allocated / ticks} bytes per tick");
+        rig.Player.PlanCompileCount.Should().Be(1);
+        (allocated / ticks).Should().BeLessThan(256, "steady-state ticks do not allocate");
+    }
+
+    /// <summary>
+    /// The same 1000 bindings; every frame 16 keys go down and up (32 events, each evaluated on its own) while mouse
+    /// motion and a held key keep the frame step busy. Checked here, the same on every machine: every event is a step of
+    /// its own (33 a frame), a burst of events changes no plan (no recompile per event), and a warm frame allocates
+    /// nothing. How long a frame takes is measured, and held to its budget, by the opt-in
+    /// <see cref="WorstCase_ManyEventsInOneFrame_WallClock"/> benchmark.
+    /// </summary>
+    [Fact]
+    public void WorstCase_ManyEventsInOneFrame_StaysCheap()
+    {
+        using var rig = WorstCaseRig(out var frame);
+        for (int i = 0; i < 20; i++) frame();   // warm up
+        int compiles = rig.Player.PlanCompileCount;
+
+        const int frames = 100;
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var watch = Stopwatch.StartNew();
+        for (int i = 0; i < frames; i++) frame();
+        watch.Stop();
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        // Printed for the record only (see ManyActionsAndContexts_TickQuickly_WithoutGarbage).
+        Console.WriteLine($"worst case, 33 events per frame over 1000 bindings: {watch.Elapsed.TotalMilliseconds / frames:F3} ms per frame, {allocated / frames} bytes per frame, {rig.Player.LastTickSteps} steps");
+        rig.Player.LastTickSteps.Should().Be(WorstCaseEvents + 1, "each of the frame's events is evaluated on its own");
+        rig.Player.PlanCompileCount.Should().Be(compiles, "a burst of events changes no plan");
+        (allocated / frames).Should().BeLessThan(256, "a frame of events allocates nothing once warm");
+    }
+
+    /// <summary>
+    /// Opt-in benchmark (Runtime benchmarks runs it in its own process): the median time of a tick of
+    /// <see cref="ManyActionsAndContexts_TickQuickly_WithoutGarbage"/>'s workload over several runs, held to the
+    /// 5 ms budget that test used to assert in the shared test process. Run with
+    /// <c>-- --explicit only --filter-method "*ManyActionsAndContexts_WallClock"</c>.
+    /// </summary>
+    [Fact(Explicit = true)]
+    public void ManyActionsAndContexts_WallClock()
+    {
+        using var rig = ManyActionsRig();
+        var result = MedianOfRuns(() => rig.Player.Tick(Rig.Dt), ticks: 200);
+        ReportBenchmark("stress: 1000 bindings over 500 actions, held keys", result);
+        (result.Us / 1000.0).Should().BeLessThan(5.0, "the budget of a tick of 1000 bindings");
+        result.Bytes.Should().BeLessThan(256, "steady-state ticks do not allocate");
+    }
+
+    /// <summary>
+    /// Opt-in benchmark (Runtime benchmarks runs it in its own process): the median time of a frame of
+    /// <see cref="WorstCase_ManyEventsInOneFrame_StaysCheap"/>'s workload (33 events, each evaluated on its own) over
+    /// several runs, held to a 60 Hz frame (16 ms), the budget that test used to assert in the shared test process.
+    /// Run with <c>-- --explicit only --filter-method "*WorstCase_ManyEventsInOneFrame_WallClock"</c>.
+    /// </summary>
+    [Fact(Explicit = true)]
+    public void WorstCase_ManyEventsInOneFrame_WallClock()
+    {
+        using var rig = WorstCaseRig(out var frame);
+        var result = MedianOfRuns(frame, ticks: 100);
+        ReportBenchmark("stress: 33 events per frame over 1000 bindings", result);
+        rig.Player.LastTickSteps.Should().Be(WorstCaseEvents + 1);
+        (result.Us / 1000.0).Should().BeLessThan(16.0, "a frame at 60 Hz");
+    }
+
+    private const int WorstCaseEvents = 32;
+
+    private static Rig ManyActionsRig()
+    {
         var actions = new EnhancedInputAction[500];
         for (int i = 0; i < actions.Length; i++) actions[i] = Make.Action($"a{i}", i % 3 == 0 ? ActionValueKind.Axis2D : ActionValueKind.Digital);
-        using var rig = new Rig();
+        var rig = new Rig();
         var keys = new[] { Key.A, Key.B, Key.C, Key.D, Key.E, Key.F, Key.G, Key.H };
         for (int c = 0; c < 20; c++)
         {
@@ -188,29 +271,14 @@ public class StressTests
             rig.Add(context, c);
         }
         rig.Press(Key.A).Press(Key.E).Tick(30);   // warm up
-
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        var watch = Stopwatch.StartNew();
-        const int ticks = 200;
-        rig.Tick(ticks);
-        watch.Stop();
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-
-        double msPerTick = watch.Elapsed.TotalMilliseconds / ticks;
-        Console.WriteLine($"1000 bindings / 500 actions: {msPerTick:F3} ms per tick, {allocated / ticks} bytes per tick");
-        rig.Player.PlanCompileCount.Should().Be(1);
-        msPerTick.Should().BeLessThan(5.0, "a generous ceiling for slow CI machines");
-        (allocated / ticks).Should().BeLessThan(256, "steady-state ticks do not allocate");
+        return rig;
     }
 
-    [Fact]
-    public void WorstCase_ManyEventsInOneFrame_StaysCheap()
+    private static Rig WorstCaseRig(out Action frame)
     {
-        // The same 1000 bindings; every frame 16 keys go down and up (32 events, each evaluated on its own)
-        // while mouse motion and a held key keep the frame step busy.
         var actions = new EnhancedInputAction[500];
         for (int i = 0; i < actions.Length; i++) actions[i] = Make.Action($"a{i}");
-        using var rig = new Rig();
+        var rig = new Rig();
         var keys = new[] { Key.A, Key.B, Key.C, Key.D, Key.E, Key.F, Key.G, Key.H, Key.I, Key.J, Key.K, Key.L, Key.M, Key.N, Key.O, Key.P };
         for (int c = 0; c < 20; c++)
         {
@@ -230,30 +298,46 @@ public class StressTests
             events[k * 2 + 1] = Rig.KeyEvent(keys[k], false);
         }
         var motion = new InputEventMouseMotion { Relative = new Vector2(3, 1) };
-        void Frame()
+        var player = rig.Player;
+        frame = () =>
         {
-            foreach (var e in events) rig.Player.FeedEvent(e);
-            rig.Player.FeedEvent(motion);
-            rig.Player.Tick(Rig.Dt);
-        }
-        for (int i = 0; i < 20; i++) Frame();   // warm up
+            foreach (var e in events) player.FeedEvent(e);
+            player.FeedEvent(motion);
+            player.Tick(Rig.Dt);
+        };
+        return rig;
+    }
 
-        const int frames = 100;
-        var intake = new Stopwatch();
-        var watch = Stopwatch.StartNew();
-        for (int i = 0; i < frames; i++)
+    private const int BenchmarkRuns = 5;
+
+    /// <summary>The median µs per call of <paramref name="step"/> over <see cref="BenchmarkRuns"/> timed runs of
+    /// <paramref name="ticks"/> calls, after one untimed run; and the most bytes a call allocated in any run.</summary>
+    private static (double Us, long Bytes, int Ticks) MedianOfRuns(Action step, int ticks)
+    {
+        for (int t = 0; t < ticks; t++) step();
+        var times = new double[BenchmarkRuns];
+        long worstBytes = 0;
+        for (int run = 0; run < BenchmarkRuns; run++)
         {
-            intake.Start();
-            foreach (var e in events) rig.Player.FeedEvent(e);
-            rig.Player.FeedEvent(motion);
-            intake.Stop();
-            rig.Player.Tick(Rig.Dt);
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            var watch = Stopwatch.StartNew();
+            for (int t = 0; t < ticks; t++) step();
+            watch.Stop();
+            worstBytes = Math.Max(worstBytes, (GC.GetAllocatedBytesForCurrentThread() - before) / ticks);
+            times[run] = watch.Elapsed.TotalMilliseconds * 1000.0 / ticks;
         }
-        watch.Stop();
-        double msPerFrame = watch.Elapsed.TotalMilliseconds / frames;
-        double usPerEvent = intake.Elapsed.TotalMilliseconds * 1000.0 / (frames * (events.Length + 1));
-        Console.WriteLine($"worst case, 33 events per frame over 1000 bindings: {msPerFrame:F3} ms per frame, intake {usPerEvent:F2} us per event, {rig.Player.LastTickSteps} steps");
-        rig.Player.LastTickSteps.Should().Be(events.Length + 1);
-        msPerFrame.Should().BeLessThan(16.0, "a generous ceiling for slow CI machines");
+        Array.Sort(times);
+        return (times[BenchmarkRuns / 2], worstBytes, ticks);
+    }
+
+    /// <summary>One line in the shape Compare-RuntimeBenchmarks.ps1 reads, to the console and to GEI_BENCH_OUT.</summary>
+    private static void ReportBenchmark(string name, (double Us, long Bytes, int Ticks) result)
+    {
+        string line = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"{name}: {result.Us:F2} µs per tick (median of {BenchmarkRuns}×{result.Ticks}), {result.Bytes} bytes per tick");
+        Console.WriteLine(line);
+        TestContext.Current.TestOutputHelper?.WriteLine(line);
+        var file = System.Environment.GetEnvironmentVariable("GEI_BENCH_OUT");
+        if (!string.IsNullOrEmpty(file)) File.AppendAllText(file, line + System.Environment.NewLine);
     }
 }

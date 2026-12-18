@@ -289,6 +289,15 @@ jobs:
                 Structured_Steady XR_PosesAt1kHz Skeletons_TwoHandsAndABodyAt90Hz; do
               measure "$run" "$fixture" "$runs_dir/shared"
             done
+            # The wall-clock budgets of the stress workloads (a tick of 1000 bindings within 5 ms, a frame of 33 events within
+            # 16 ms), moved here from the shared test process; older revisions measured by hand do not have them.
+            for fixture in ManyActionsAndContexts_WallClock WorstCase_ManyEventsInOneFrame_WallClock; do
+              if grep -q "void $fixture()" "$TARGET_DIR/GodotEnhancedInput.Tests/Pipeline/StressTests.cs" 2> /dev/null; then
+                measure "$run" "$fixture" "$runs_dir/shared"
+              else
+                echo "::notice::$fixture is not in the measured revision."
+              fi
+            done
           done
           # Each latency workload in a fresh process under default JIT settings.
           for run in candidate-1 candidate-2; do
