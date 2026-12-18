@@ -972,12 +972,13 @@ public partial class EnhancedInputDock : VBoxContainer
             });
 
     /// <summary>
-    /// Saves the project's Input Map as action files and one mapping context in a folder. Every path is checked before
+    /// Saves the project's Input Map as action files and one mapping context in a folder. Every file is planned before
     /// anything is written (<see cref="InputMapImportFiles"/>): an action file already there that holds the action of
-    /// the same name is used as it is, never overwritten; anything else at a path the import needs (another action, a
-    /// resource of another kind, a file that does not load, a folder), or two actions that would share a file, stops
-    /// the import with nothing written. A save that fails part way stops it there: the files it created are kept and
-    /// named, and no file that was there before is changed or removed. Returns what happened.
+    /// exactly the same name is used as it is, never written; every other action gets a file name nothing in the folder
+    /// and no other action has (<c>jump.tres</c>, else <c>jump_2.tres</c>…), so no action is merged with another and no
+    /// file that is there is overwritten. Only an action found in more than one file stops the import, with nothing
+    /// written. A save that fails part way stops it there: the files it created are kept and named, and no file that was
+    /// there before is changed or removed; importing again uses them. Returns what happened.
     /// </summary>
     internal static string SaveImportedInputMap(string dir) => SaveImportedInputMap(dir, SafeResourceSave.Save);
 
@@ -1002,18 +1003,21 @@ public partial class EnhancedInputDock : VBoxContainer
             entries = folder.GetFiles().Concat(folder.GetDirectories()).ToArray();
         }
         var plan = InputMapImportFiles.Make(imported.Actions.Select(a => a.Name).ToList(), entries, file => InputMapImportFiles.At(dir.PathJoin(file)));
-        if (plan.Problems.Count > 0)
-            return $"Nothing was imported into {dir}: {string.Join("; ", plan.Problems)}. Rename the actions in Project Settings → Input Map, move those files, or pick another folder.";
+        if (plan.Ambiguities.Count > 0)
+            return $"Nothing was imported into {dir}: {string.Join("; ", plan.Ambiguities)}. Each action is used from one file: "
+                + "delete or move the extra files, or rename the action they hold, and import again.";
 
         var saved = new Dictionary<EnhancedInputAction, EnhancedInputAction>();
         var created = new List<string>();
         int reused = 0;
-        string Stopped(string failure, int unsaved)
+        string Stopped(string failure, int from)
         {
+            int unsaved = Enumerable.Range(from, imported.Actions.Count - from).Count(n => plan.Reused[n] == null);
             var text = $"{failure} The import stopped there. "
                 + (created.Count == 0 ? "No file was created" : $"Created and kept: {string.Join(", ", created)}")
                 + (reused > 0 ? $"; {reused} existing action file(s) used as they were" : "")
-                + $". Not saved: {(unsaved > 0 ? $"{unsaved} action(s) and " : "")}the mapping context. No file that was there before was changed or removed.";
+                + $". Not saved: {(unsaved > 0 ? $"{unsaved} action(s) and " : "")}the mapping context. No file that was there before was changed or removed; "
+                + "importing again uses the files created.";
             GD.PushError($"[GodotEnhancedInput] Import InputMap: {text}");
             return text;
         }
@@ -1027,22 +1031,27 @@ public partial class EnhancedInputDock : VBoxContainer
                 continue;
             }
             var path = dir.PathJoin(plan.Files[i]);
-            if (InputMapImportFiles.Exists(path)) return Stopped($"{path} appeared during the import and was left as it is.", imported.Actions.Count - i);
+            if (InputMapImportFiles.Exists(path)) return Stopped($"{path} appeared during the import and was left as it is.", i);
             var error = save(action, path);
-            if (error != Error.Ok) return Stopped(SafeResourceSave.Failure(path, error, edit: false), imported.Actions.Count - i);
+            if (error != Error.Ok) return Stopped(SafeResourceSave.Failure(path, error, edit: false), i);
             created.Add(path);
             // The editor may still hold another resource for a path whose file was deleted: then the mappings cannot
             // point at the new file, so the import stops (a cast here threw before, part way through).
             if (ResourceLoader.Load(path) is not EnhancedInputAction loaded)
-                return Stopped($"{path} was saved, but the editor holds another resource for that path.", imported.Actions.Count - i - 1);
+                return Stopped($"{path} was saved, but the editor holds another resource for that path.", i + 1);
             saved[action] = loaded;
         }
         foreach (var binding in imported.Context.Bindings) binding.Action = saved[binding.Action];
         var contextPath = dir.PathJoin(plan.ContextFile);
-        if (InputMapImportFiles.Exists(contextPath)) return Stopped($"{contextPath} appeared during the import and was left as it is.", 0);
+        if (InputMapImportFiles.Exists(contextPath)) return Stopped($"{contextPath} appeared during the import and was left as it is.", imported.Actions.Count);
         var contextError = save(imported.Context, contextPath);
-        if (contextError != Error.Ok) return Stopped(SafeResourceSave.Failure(contextPath, contextError, edit: false), 0);
+        if (contextError != Error.Ok) return Stopped(SafeResourceSave.Failure(contextPath, contextError, edit: false), imported.Actions.Count);
         var report = $"Imported {imported.Actions.Count} action(s) ({created.Count} new, {reused} existing) and {imported.Context.Bindings.Count} mapping(s) into {contextPath}.";
+        if (plan.Resolved.Count > 0)
+            report += $" {plan.Resolved.Count} file name conflict(s) resolved: {string.Join("; ", plan.Resolved.Select(r => $"\"{r.Action}\" → {r.File}"))}.";
+        if (plan.Preserved.Count > 0)
+            report += $" {plan.Preserved.Count} file(s) at those names kept as they are: "
+                + (plan.Preserved.Count <= 5 ? string.Join("; ", plan.Preserved) : string.Join("; ", plan.Preserved.Take(5)) + $"; and {plan.Preserved.Count - 5} more") + ".";
         if (imported.Skipped.Count > 0) report += $" Skipped {imported.Skipped.Count} event(s) without an equivalent: {string.Join("; ", imported.Skipped)}.";
         if (imported.Approximated.Count > 0) report += $" Approximated {imported.Approximated.Count}: {string.Join("; ", imported.Approximated)}.";
         return report;
@@ -1171,35 +1180,45 @@ public partial class EnhancedInputDock : VBoxContainer
 }
 
 /// <summary>
-/// Which files the dock's <i>Import InputMap</i> writes, decided before it writes one. Each Godot action goes to
-/// <c>&lt;name&gt;.tres</c> in the chosen folder, with every character other than a letter, a digit, <c>_</c> or <c>-</c>
-/// turned into <c>_</c>; the mapping context goes to the first free name of <c>input_map.tres</c>,
-/// <c>input_map_2.tres</c>…
+/// Which files the dock's <i>Import InputMap</i> writes, decided before it writes one. An action's identity is its Godot
+/// name, kept exactly as it is (<see cref="EnhancedInputAction.Name"/>); its file name is only where it is kept.
 /// <para>
-/// Two file names are taken for one file when they differ only by case (compared after Unicode normalization to form
-/// C). Windows and macOS keep such names as one file, and a project is often made on one system and opened on another,
-/// so the import decides the same way on every file system: what is in the folder is matched by that comparison too, so
-/// a <c>Jump.tres</c> there is the file of an action <c>jump</c> on Linux as well.
+/// <b>File names.</b> An action's file names are <c>&lt;base&gt;.tres</c>, <c>&lt;base&gt;_2.tres</c>,
+/// <c>&lt;base&gt;_3.tres</c>…, where the base is the action's name with every character other than a letter, a digit,
+/// <c>_</c> or <c>-</c> turned into <c>_</c>, cut to <see cref="MaxBaseBytes"/> bytes of UTF-8, <c>action</c> when empty,
+/// and with <c>_</c> added to a name Windows reserves for a device (<c>CON</c>, <c>NUL</c>, <c>COM1</c>…). Two names are
+/// one file when they differ only by case (compared after Unicode normalization to form C): Windows and macOS keep them
+/// as one file and a project moves between systems, so the plan is the same on every file system.
 /// </para>
-/// <list type="bullet">
-/// <item>Two actions whose files would be one (<c>move left</c> and <c>move_left</c>, or <c>Jump</c> and <c>jump</c>) are
-/// refused: Godot keeps them as different actions, and one file would merge them.</item>
-/// <item>A file there that loads as an <see cref="EnhancedInputAction"/> whose <see cref="EnhancedInputAction.Name"/> is
-/// exactly the Godot action's name is used as it is: the documented reuse of an earlier import.</item>
-/// <item>Anything else there is refused and left untouched: an action of another name, another kind of resource, a file
-/// that does not load, a folder, or (on a case-sensitive file system) two entries for what is one file elsewhere.</item>
-/// </list>
-/// The dock writes nothing while any action is refused.
+/// <para>
+/// <b>Reuse.</b> A file among an action's names (under any case) that loads as an <see cref="EnhancedInputAction"/> whose
+/// name is exactly the Godot action's is that action, from an earlier import: it is used as it is, so what the user
+/// changed in it stays. An action found in more than one such file is an ambiguity the import does not decide: nothing
+/// is written, and each file is named.
+/// </para>
+/// <para>
+/// <b>New files.</b> Every other action gets its first name that nothing in the folder has (a file of any kind, loading
+/// or not, or a folder) and that no other action of the import takes. Whatever is at an action's names and is not used is
+/// left as it is and reported. Names are given in a fixed order, whatever order the Input Map lists the actions in:
+/// first every action that can have its unsuffixed name takes it, then the rest take suffixed names; within each round,
+/// actions whose name is already a file name go first, then the rest, each by ordinal name. So <c>move_left</c> gets
+/// <c>move_left.tres</c>, an action <c>move_left_2</c> keeps <c>move_left_2.tres</c>, and <c>move left</c> gets
+/// <c>move_left_3.tres</c>. The mapping context then gets the first of <c>input_map.tres</c>, <c>input_map_2.tres</c>…
+/// that nothing has.
+/// </para>
 /// </summary>
 internal static class InputMapImportFiles
 {
+    /// <summary>The longest file name base, in UTF-8 bytes: with a suffix and <c>.tres</c>, well inside the 255 every system allows.</summary>
+    internal const int MaxBaseBytes = 96;
+
     /// <summary>What is at a path: a folder, or a file and the resource it loads as (null when it does not load).</summary>
     internal readonly record struct Found(bool IsFolder, Resource Resource);
 
     /// <summary>The files of one import, or why it cannot be done.</summary>
     internal sealed class Plan
     {
-        /// <summary>Each action's file name, in the order of the actions.</summary>
+        /// <summary>Each action's file name, in the order of the actions (null for an ambiguous action).</summary>
         internal List<string> Files { get; } = new();
 
         /// <summary>Each action's existing action to use as it is, or null when its file is to be created.</summary>
@@ -1208,18 +1227,43 @@ internal static class InputMapImportFiles
         /// <summary>The mapping context's file name: one that is not in the folder and that no action uses.</summary>
         internal string ContextFile { get; set; }
 
-        /// <summary>What stops the import, one entry per refused file; empty when it can go ahead.</summary>
-        internal List<string> Problems { get; } = new();
+        /// <summary>The actions given a file other than their first name, with that file, in the order names were given.</summary>
+        internal List<(string Action, string File)> Resolved { get; } = new();
+
+        /// <summary>What is at the names passed over, kept as it is (file name and what it holds), by ordinal name.</summary>
+        internal List<string> Preserved { get; } = new();
+
+        /// <summary>Each action found in more than one file, with the files; the import writes nothing while there is one.</summary>
+        internal List<string> Ambiguities { get; } = new();
     }
 
-    /// <summary>The file name (without <c>.tres</c>) of a Godot action of that name.</summary>
+    private static readonly HashSet<string> Reserved = new(StringComparer.Ordinal)
+    {
+        "CON", "PRN", "AUX", "NUL",
+        "COM0", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT0", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    };
+
+    /// <summary>The base of the file names (without suffix or <c>.tres</c>) of a Godot action of that name.</summary>
     internal static string FileNameFor(string name)
     {
-        var chars = (name ?? "action").ToCharArray();
+        var chars = (name ?? string.Empty).ToCharArray();
         for (int i = 0; i < chars.Length; i++)
-            if (!char.IsLetterOrDigit(chars[i]) && chars[i] != '_' && chars[i] != '-') chars[i] = '_';
-        return chars.Length == 0 ? "action" : new string(chars);
+            if (!char.IsLetterOrDigit(chars[i]) && chars[i] != '_' && chars[i] != '-') chars[i] = '_';   // surrogates too: no pair is split
+        var text = new System.Text.StringBuilder(chars.Length);
+        int bytes = 0;
+        foreach (var c in chars)
+        {
+            bytes += System.Text.Encoding.UTF8.GetByteCount(new[] { c });
+            if (bytes > MaxBaseBytes) break;
+            text.Append(c);
+        }
+        var fileBase = text.Length == 0 ? "action" : text.ToString();
+        return Reserved.Contains(fileBase.ToUpperInvariant()) ? fileBase + "_" : fileBase;
     }
+
+    /// <summary>The <paramref name="n"/>th file name for a base: <c>base.tres</c>, then <c>base_2.tres</c>…</summary>
+    internal static string Candidate(string fileBase, int n) => n == 1 ? fileBase + ".tres" : $"{fileBase}_{n}.tres";
 
     /// <summary>The same for two file names that are one file on Windows or macOS.</summary>
     internal static string Key(string file) => file.Normalize(System.Text.NormalizationForm.FormC).ToUpperInvariant();
@@ -1236,61 +1280,119 @@ internal static class InputMapImportFiles
     }
 
     /// <summary>
-    /// The files for <paramref name="actions"/> (the Godot action names, in order), given the names in the folder
-    /// (<paramref name="entries"/>, files and folders as the file system spells them) and <paramref name="at"/>, which
-    /// says what is at a name in the folder. Writes nothing.
+    /// The files for <paramref name="actions"/> (the Godot action names, in the Input Map's order), given the names in
+    /// the folder (<paramref name="entries"/>, files and folders as the file system spells them) and
+    /// <paramref name="at"/>, which says what is at a name in the folder. Writes nothing.
     /// </summary>
     internal static Plan Make(IReadOnlyList<string> actions, IReadOnlyCollection<string> entries, Func<string, Found?> at)
     {
         var plan = new Plan();
+        var seen = new Dictionary<string, Found?>(StringComparer.Ordinal);
+        Found? Look(string name) => seen.TryGetValue(name, out var found) ? found : seen[name] = at(name);
         var onDisk = entries.GroupBy(Key).ToDictionary(g => g.Key, g => g.Order(StringComparer.Ordinal).ToList());
-        var files = actions.Select(a => FileNameFor(a) + ".tres").ToList();
-        var sharing = Enumerable.Range(0, files.Count).GroupBy(i => Key(files[i])).Where(g => g.Count() > 1).ToDictionary(g => g.Key, g => g.ToList());
-        var reported = new HashSet<string>();
+        var bases = actions.Select(FileNameFor).ToList();
+        foreach (var _ in actions)
+        {
+            plan.Files.Add(null);
+            plan.Reused.Add(null);
+        }
+
+        // Reuse: the files among an action's names that hold exactly that action.
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        var ambiguous = new List<(string Action, List<string> Files)>();
         for (int i = 0; i < actions.Count; i++)
         {
-            var file = files[i];
-            var key = Key(file);
-            plan.Files.Add(file);
-            plan.Reused.Add(null);
-            if (sharing.TryGetValue(key, out var group))
+            var family = Key(bases[i]);
+            var matches = entries.Where(e => InFamily(Key(e), family))
+                .Where(e => Look(e) is { IsFolder: false, Resource: EnhancedInputAction a } && a.Name == actions[i])
+                .Order(StringComparer.Ordinal).ToList();
+            if (matches.Count > 1) ambiguous.Add((actions[i], matches));
+            else if (matches.Count == 1)
             {
-                if (reported.Add(key)) plan.Problems.Add(Shared(group.Select(n => actions[n]), group.Select(n => files[n])));
-                continue;
+                plan.Files[i] = matches[0];
+                plan.Reused[i] = (EnhancedInputAction)Look(matches[0])!.Value.Resource;
+                used.Add(matches[0]);
             }
-            var there = onDisk.TryGetValue(key, out var names) ? names : at(file) != null ? new List<string> { file } : new List<string>();
-            if (there.Count == 0) continue;
-            if (there.Count > 1)
-            {
-                plan.Problems.Add($"{string.Join(" and ", there)} are both in the folder, and are one file on Windows and macOS");
-                continue;
-            }
-            var found = at(there[0]);
-            if (found is { IsFolder: false, Resource: EnhancedInputAction existing } && existing.Name == actions[i])
-                plan.Reused[i] = existing;
-            else
-                plan.Problems.Add(found switch
-                {
-                    null => $"{there[0]} is in the folder but could not be read",
-                    { IsFolder: true } => $"{there[0]} is a folder",
-                    { Resource: null } => $"{there[0]} is there but does not load as a resource",
-                    { Resource: EnhancedInputAction other } => $"{there[0]} holds the action \"{other.Name}\", not \"{actions[i]}\"",
-                    { Resource: var resource } => $"{there[0]} holds a {TypeName(resource)}, not the action \"{actions[i]}\"",
-                });
         }
-        var taken = new HashSet<string>(onDisk.Keys.Concat(files.Select(Key)));
-        var context = "input_map.tres";
-        for (int n = 2; taken.Contains(Key(context)) || at(context) != null; n++) context = $"input_map_{n}.tres";
-        plan.ContextFile = context;
+        foreach (var (action, files) in ambiguous.OrderBy(a => a.Action, StringComparer.Ordinal))
+            plan.Ambiguities.Add($"the action \"{action}\" is in {Listed(files)}");
+
+        // New files: in a fixed order, each action's first name that nothing has.
+        var taken = new HashSet<string>(StringComparer.Ordinal);
+        var passed = new SortedSet<string>(StringComparer.Ordinal);
+        bool Free(string file)
+        {
+            var key = Key(file);
+            if (taken.Contains(key)) return false;
+            if (onDisk.TryGetValue(key, out var there))
+            {
+                foreach (var e in there) passed.Add(e);
+                return false;
+            }
+            if (Look(file) != null)   // not in the listing, but there
+            {
+                passed.Add(file);
+                return false;
+            }
+            return true;
+        }
+        var order = Enumerable.Range(0, actions.Count)
+            .Where(i => plan.Reused[i] == null && !ambiguous.Any(a => a.Action == actions[i]))
+            .OrderBy(i => bases[i] == actions[i] ? 0 : 1).ThenBy(i => actions[i], StringComparer.Ordinal).ToList();
+        // First every action that can have its own first name takes it, so that an action named move_left_2 is not
+        // pushed aside by move_left's second name; then the rest take suffixed names, in the same order.
+        foreach (var i in order)
+            if (Free(Candidate(bases[i], 1)))
+            {
+                plan.Files[i] = Candidate(bases[i], 1);
+                taken.Add(Key(plan.Files[i]));
+            }
+        foreach (var i in order.Where(i => plan.Files[i] == null))
+        {
+            int n = 2;
+            while (!Free(Candidate(bases[i], n))) n++;
+            plan.Files[i] = Candidate(bases[i], n);
+            taken.Add(Key(plan.Files[i]));
+            plan.Resolved.Add((actions[i], plan.Files[i]));
+        }
+        // Kept as they are: whatever is at an action's names (or was passed over) and is not used.
+        foreach (var family in bases.Select(Key).Distinct())
+            foreach (var e in entries.Where(e => InFamily(Key(e), family))) passed.Add(e);
+        foreach (var e in passed)
+            if (!used.Contains(e)) plan.Preserved.Add($"{e} ({Holds(Look(e))})");
+
+        int c = 1;
+        while (!FreeForContext(Candidate("input_map", c))) c++;
+        plan.ContextFile = Candidate("input_map", c);
         return plan;
+
+        bool FreeForContext(string file) => !taken.Contains(Key(file)) && !onDisk.ContainsKey(Key(file)) && Look(file) == null;
     }
 
-    private static string Shared(IEnumerable<string> actions, IEnumerable<string> files)
+    // A file name key that is the family's base, or the base with a suffix the import gives (_2, _3…).
+    private static bool InFamily(string key, string family)
     {
-        var spelled = files.Distinct(StringComparer.Ordinal).ToList();
-        return $"the actions {string.Join(" and ", actions.Select(a => $"\"{a}\""))} would share the file {string.Join(" / ", spelled)}"
-            + (spelled.Count > 1 ? " (names that differ only by case are one file on Windows and macOS)" : "");
+        const string Extension = ".TRES";
+        if (!key.EndsWith(Extension, StringComparison.Ordinal) || !key.StartsWith(family, StringComparison.Ordinal)) return false;
+        var rest = key.AsSpan(family.Length, key.Length - family.Length - Extension.Length);
+        if (rest.IsEmpty) return true;
+        if (rest.Length < 2 || rest[0] != '_' || rest[1] == '0') return false;
+        foreach (var ch in rest[1..]) if (ch is < '0' or > '9') return false;
+        return int.TryParse(rest[1..], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) && n >= 2;
     }
+
+    // "a", "a and b", "a, b and c".
+    private static string Listed(List<string> items)
+        => items.Count == 1 ? items[0] : string.Join(", ", items.Take(items.Count - 1)) + " and " + items[^1];
+
+    private static string Holds(Found? found) => found switch
+    {
+        null => "could not be read",
+        { IsFolder: true } => "a folder",
+        { Resource: null } => "does not load as a resource",
+        { Resource: EnhancedInputAction other } => $"holds the action \"{other.Name}\"",
+        { Resource: var resource } => $"holds a {TypeName(resource)}",
+    };
 
     private static string TypeName(Resource resource) => resource.GetType() == typeof(Resource) ? resource.GetClass() : resource.GetType().Name;
 }

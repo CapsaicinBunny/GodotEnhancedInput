@@ -86,6 +86,7 @@ destination as it was, and a file over the budget already at the destination is 
 | `CaptureChannel.GapHistory` | 2,048 | Arrival gaps an input capture keeps for its gap statistics (`Gaps`, `GapCount`). Older gaps are forgotten. |
 | `EnhancedInput.MaxFramesPerMessage` | 120 | Profiled frames the editor debugger receives per message. Older frames are dropped and counted. |
 | `InputGlyphs.MaxCachedStrips` | 2048 | Cached prompt glyph strips. When full the cache starts over. |
+| `InputMapImportFiles.MaxBaseBytes` | 96 | The longest file name, in UTF-8 bytes before its suffix and `.tres`, that the dock's *Import InputMap* gives an action, so the file fits every file system. A longer action name is cut for its file name only (the action keeps its Godot name), and names that come out the same get the next free suffix (see [Godot's InputMap](godot-integration.md#godots-inputmap)). |
 
 ## Supported workload
 

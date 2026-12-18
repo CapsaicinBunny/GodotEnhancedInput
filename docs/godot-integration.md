@@ -290,14 +290,21 @@ nodes may hold the same context; it stays until the last one lets go.
 **Importing.** *Import InputMap* in the Enhanced Input dock turns the project's input actions (Project
 Settings → Input Map) into action files and one `input_map.tres` mapping context in a folder you pick:
 keys (with Ctrl/Shift/Alt/Meta), mouse buttons, joypad buttons and axis directions, with each action's
-deadzone. Godot's built-in `ui_*` actions are left out. Each action is saved as `<name>.tres`, with characters a file
-name cannot hold turned into `_`. An action file already there that holds the action of the same name (from an earlier
-import) is used as it is, not overwritten. Anything else at an action's path (another action, another kind of
-resource, a file that does not load, a folder) is left alone, and two actions that would share a file (`move left` and
-`move_left`, or `Jump` and `jump`: names that differ only by case are one file on Windows and macOS, so they are
-refused on every system) are never merged: either stops the import before anything is written, and the report names
-each conflict. If a save fails part way (a full disk), the import stops and names the files it created, which are kept;
-no file that was there before is changed or removed. Mouse buttons keep their modifier keys too. The report lists what was skipped and what was
+deadzone. Godot's built-in `ui_*` actions are left out. Each action keeps its Godot name exactly; its file is named
+after it, with characters a file name cannot hold turned into `_` (an empty name becomes `action`, a name Windows
+reserves for a device such as `CON` gets a trailing `_`, and a very long name is cut). When that name is taken, the
+action gets the next free one: `move left` and `move_left` become `move_left.tres` and `move_left_2.tres`, and `Jump`
+and `jump` become `Jump.tres` and `jump_2.tres` on every system, since names that differ only by case are one file on
+Windows and macOS. Which action gets which name does not depend on the order of the Input Map. An action file already
+there under one of the action's names (`jump.tres`, `jump_2.tres`…) that holds the action of exactly the same name, from
+an earlier import, is used as it is, with the changes made to it since; importing again creates no duplicates. Nothing
+else is overwritten or merged: another action (one renamed since an earlier import, say), another kind of resource, a
+file that does not load or a folder keeps its name, and the action goes beside it. The mapping context gets the first
+free name of `input_map.tres`, `input_map_2.tres`… The report counts the actions created and reused and lists the
+renamed files and the files left as they were. An action held by more than one of its files stops the import before
+anything is written, and the report names every such file. If a save fails part way (a full disk), the import stops and
+names the files it created, which are kept; no file that was there before is changed or removed, and importing again
+uses them. Mouse buttons keep their modifier keys too. The report lists what was skipped and what was
 approximated: modifier keys are matched as held keys (other modifiers held as well do not stop the
 mapping), and Command-or-Control becomes the key of the platform importing it. Only Godot's own `ui_*`
 actions are left out; a project's action that happens to start with `ui_` is imported. From code:

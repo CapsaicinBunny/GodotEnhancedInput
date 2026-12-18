@@ -6,9 +6,10 @@ namespace GodotEnhancedInput.Tests;
 /// <summary>
 /// The dock's <i>Import InputMap</i> (<c>EnhancedInputDock.SaveImportedInputMap</c>) saves one action file per Godot
 /// action and one mapping context in a folder. It must never write over a file that is not the matching action, never
-/// merge two Godot actions because their file names come out the same, still use an earlier import's action files, and,
-/// when a save fails part way, say which files it created and kept. These tests import real Project Settings actions
-/// into a temporary folder; a full disk is the save step failing the way <see cref="EditorResourceSaveTests"/> shows.
+/// merge two Godot actions because their file names come out the same (the second gets a suffixed name), use an earlier
+/// import's action files as they are, and, when a save fails part way, say which files it created and kept, so that
+/// importing again finishes the job. These tests import real Project Settings actions into a temporary folder; a full
+/// disk is the save step failing the way <see cref="EditorResourceSaveTests"/> shows.
 /// </summary>
 [Collection("Godot")]
 public sealed class EditorInputMapImportTests
@@ -76,233 +77,384 @@ public sealed class EditorInputMapImportTests
             ? SafeResourceSave.Save(resource, path, () => { System.IO.File.WriteAllBytes(path, []); return Error.Ok; })
             : SafeResourceSave.Save(resource, path);
 
+    // The key each action of Import(…, actions) is given.
+    private static string KeyOf(string[] actions, string action)
+        => InputSourcePath.Format(InputMapImporter.ToSource(new InputEventKey { PhysicalKeycode = (Key)((long)Key.A + Array.IndexOf(actions, action)) }));
+
+    /// <summary>
+    /// The saved context maps every Godot action, by its own key, to the action file planned for it, and that file holds
+    /// the action under its exact Godot name.
+    /// </summary>
+    private static void AssertContext(string folder, string contextFile, string[] actions, Dictionary<string, string> fileOf)
+    {
+        var context = Load<EnhancedInputMappingContext>(folder + "/" + contextFile);
+        context.Should().NotBeNull(contextFile);
+        context.Bindings.Should().HaveCount(actions.Length);
+        foreach (var binding in context.Bindings)
+        {
+            var name = binding.Action.Name;
+            actions.Should().Contain(name);
+            binding.Action.ResourcePath.Should().Be(folder + "/" + fileOf[name], name);
+            InputSourcePath.Format(binding.Source).Should().Be(KeyOf(actions, name), name);
+            Load<EnhancedInputAction>(folder + "/" + fileOf[name]).Name.Should().Be(name);
+        }
+        context.Bindings.Select(b => b.Action.Name).Should().BeEquivalentTo(actions, "every Godot action is mapped once");
+    }
+
     // ------------------------------------------------------------------
     //  Two Godot actions, one file name
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// <c>move left</c> and <c>move_left</c> are two Godot actions, but both make <c>move_left.tres</c>. Merging them
-    /// (the second one "existing", both keys driving one action) is refused, before anything is written.
+    /// <c>move left</c> and <c>move_left</c> are two Godot actions whose names make the same file name. They stay two
+    /// actions with their own names: <c>move_left</c> (whose name is a file name already) keeps <c>move_left.tres</c>,
+    /// <c>move left</c> gets <c>move_left_2.tres</c>, and the report says so.
     /// </summary>
     [Fact]
-    public void Two_actions_whose_names_make_the_same_file_name_are_refused_and_nothing_is_written() => InFolder(folder =>
+    public void Two_actions_whose_names_make_the_same_file_name_get_their_own_files() => InFolder(folder =>
     {
-        var status = Import(folder, ["move left", "move_left", "jump"]);
+        string[] actions = ["move left", "move_left", "jump"];
+        var status = Import(folder, actions);
 
-        status.Should().StartWith($"Nothing was imported into {folder}: ")
-            .And.Contain("the actions \"move left\" and \"move_left\" would share the file move_left.tres");
-        Files(folder).Should().BeEmpty("nothing is written while an action is refused");
+        status.Should().Be($"Imported 3 action(s) (3 new, 0 existing) and 3 mapping(s) into {folder}/input_map.tres. "
+            + "1 file name conflict(s) resolved: \"move left\" → move_left_2.tres.");
+        Files(folder).Should().Equal("input_map.tres", "jump.tres", "move_left.tres", "move_left_2.tres");
+        AssertContext(folder, "input_map.tres", actions, new() { ["move left"] = "move_left_2.tres", ["move_left"] = "move_left.tres", ["jump"] = "jump.tres" });
     });
 
     /// <summary>
-    /// <c>Jump</c> and <c>jump</c> are two Godot actions. <c>Jump.tres</c> and <c>jump.tres</c> are one file on Windows
-    /// and macOS and two on Linux; the import refuses them on every file system, so a project behaves the same wherever
-    /// it is imported or opened (the comparison does not ask the file system, so this holds on the test machine's too).
+    /// <c>Jump</c> and <c>jump</c>: <c>Jump.tres</c> and <c>jump.tres</c> are one file on Windows and macOS and two on
+    /// Linux. They are taken as one name on every file system (the plan does not ask the file system), so <c>jump</c> gets
+    /// <c>jump_2.tres</c> wherever the import runs.
     /// </summary>
     [Fact]
-    public void Two_actions_that_differ_only_by_case_are_refused_on_every_file_system() => InFolder(folder =>
+    public void Two_actions_that_differ_only_by_case_get_their_own_files_on_every_file_system() => InFolder(folder =>
     {
-        var status = Import(folder, ["Jump", "jump"]);
+        string[] actions = ["jump", "Jump"];
+        var status = Import(folder, actions);
 
-        status.Should().StartWith("Nothing was imported").And.Contain("the actions \"Jump\" and \"jump\" would share the file Jump.tres / jump.tres")
-            .And.Contain("one file on Windows and macOS");
-        Files(folder).Should().BeEmpty();
+        status.Should().Be($"Imported 2 action(s) (2 new, 0 existing) and 2 mapping(s) into {folder}/input_map.tres. "
+            + "1 file name conflict(s) resolved: \"jump\" → jump_2.tres.");
+        Files(folder).Should().Equal("Jump.tres", "input_map.tres", "jump_2.tres");
+        AssertContext(folder, "input_map.tres", actions, new() { ["Jump"] = "Jump.tres", ["jump"] = "jump_2.tres" });
     });
 
-    // ------------------------------------------------------------------
-    //  Something else already at an action's path
-    // ------------------------------------------------------------------
-
-    public static TheoryData<string> Unrelated() => new() { "context", "curve", "other action" };
-
-    /// <summary>
-    /// A file at an action's path that is not that action (a mapping context, a Godot resource, the action of another
-    /// Godot name) is the user's, not an earlier import's: it is neither overwritten nor used, and nothing is written.
-    /// SafeResourceSave removes its backup after a save that works, so an overwrite here would have lost the file.
-    /// </summary>
-    [Theory]
-    [MemberData(nameof(Unrelated))]
-    public void An_unrelated_resource_at_an_action_path_is_never_overwritten_or_used(string kind) => InFolder(folder =>
+    /// <summary>The Input Map's order does not change which action gets which file.</summary>
+    [Fact]
+    public void The_files_do_not_depend_on_the_order_of_the_input_map() => InFolder(folder =>
     {
-        string path = folder + "/move_left.tres";
-        Resource resource = kind switch
+        string[] one = ["move left", "move_left", "Jump", "jump", "move_left_2"];
+        string[] other = ["move_left_2", "jump", "move left", "Jump", "move_left"];
+        Import(folder + "/a", one).Should().StartWith("Imported 5 action(s) (5 new, 0 existing)");
+        Import(folder + "/b", other).Should().StartWith("Imported 5 action(s) (5 new, 0 existing)");
+
+        var expected = new Dictionary<string, string>
         {
-            "context" => EnhancedInputMappingContext.Create("level"),
-            "curve" => new Curve(),
-            _ => EnhancedInputAction.Create("move left", ActionValueKind.Digital),   // an earlier import's "move left"
+            ["Jump"] = "Jump.tres", ["jump"] = "jump_2.tres",
+            ["move_left"] = "move_left.tres", ["move_left_2"] = "move_left_2.tres", ["move left"] = "move_left_3.tres",
         };
-        ResourceSaver.Save(resource, path).Should().Be(Error.Ok);
-        var before = Snapshot(folder);
-
-        var status = Import(folder, ["move_left", "jump"]);
-
-        status.Should().StartWith("Nothing was imported").And.Contain(kind switch
-        {
-            "context" => "move_left.tres holds a EnhancedInputMappingContext, not the action \"move_left\"",
-            "curve" => "move_left.tres holds a Curve, not the action \"move_left\"",
-            _ => "move_left.tres holds the action \"move left\", not \"move_left\"",
-        });
-        AssertUnchanged(before, folder);
+        AssertContext(folder + "/a", "input_map.tres", one, expected);
+        AssertContext(folder + "/b", "input_map.tres", other, expected);
+        Files(folder + "/a").Should().Equal(Files(folder + "/b"));
     });
 
-    public static TheoryData<string, string> Malformed() => new()
+    // ------------------------------------------------------------------
+    //  Something else already at an action's file name
+    // ------------------------------------------------------------------
+
+    public static TheoryData<string, string> Occupants() => new()
     {
-        { "empty", "" },   // what the full disk of #120 left behind
-        { "not a resource", "this is not a Godot resource\n" },
-        { "broken header", "[gd_resource type=\"Resource\" format=3\n[resource]\nname = \"jump\"\n" },
+        { "context", "move_left.tres (holds a EnhancedInputMappingContext)" },
+        { "curve", "move_left.tres (holds a Curve)" },
+        { "renamed action", "move_left.tres (holds the action \"walk\")" },
+        { "empty", "move_left.tres (does not load as a resource)" },   // what the full disk of #120 left behind
+        { "not a resource", "move_left.tres (does not load as a resource)" },
+        { "broken header", "move_left.tres (does not load as a resource)" },
+        { "folder", "move_left.tres (a folder)" },
     };
 
-    /// <summary>An existing <c>jump.tres</c> that does not load is kept byte for byte, and nothing is written.</summary>
+    /// <summary>
+    /// Whatever is at an action's file name and is not that action (an unrelated or incompatible resource, a previously
+    /// imported action the user renamed, a file that does not load, a folder) is kept byte for byte and reported, and the
+    /// action goes to the next name. SafeResourceSave removes its backup after a save that works, so an overwrite here
+    /// would have lost the file.
+    /// </summary>
     [Theory]
-    [MemberData(nameof(Malformed))]
-    public void A_malformed_or_unloadable_file_at_an_action_path_is_kept(string kind, string text) => InFolder(folder =>
+    [MemberData(nameof(Occupants))]
+    public void Anything_else_at_an_action_file_name_is_kept_and_the_action_goes_beside_it(string kind, string reported) => InFolder(folder =>
     {
-        _ = kind;
-        System.IO.File.WriteAllText(folder + "/jump.tres", text);
+        string path = folder + "/move_left.tres";
+        switch (kind)
+        {
+            case "context": ResourceSaver.Save(EnhancedInputMappingContext.Create("level"), path).Should().Be(Error.Ok); break;
+            case "curve": ResourceSaver.Save(new Curve(), path).Should().Be(Error.Ok); break;
+            case "renamed action": SaveAction(path, "walk", "imported as move_left, renamed by the user"); break;
+            case "empty": System.IO.File.WriteAllText(path, ""); break;
+            case "not a resource": System.IO.File.WriteAllText(path, "this is not a Godot resource\n"); break;
+            case "broken header": System.IO.File.WriteAllText(path, "[gd_resource type=\"Resource\" format=3\n[resource]\nname = \"move_left\"\n"); break;
+            default: System.IO.Directory.CreateDirectory(path); break;
+        }
         var before = Snapshot(folder);
+        string[] actions = ["move_left", "jump"];
 
-        var status = Import(folder, ["crouch", "jump"]);
+        var status = Import(folder, actions);
 
-        status.Should().StartWith("Nothing was imported").And.Contain("jump.tres is there but does not load as a resource");
-        AssertUnchanged(before, folder);
-    });
-
-    /// <summary>A folder at an action's path is reported, not taken for a file.</summary>
-    [Fact]
-    public void A_folder_at_an_action_path_is_refused() => InFolder(folder =>
-    {
-        System.IO.Directory.CreateDirectory(folder + "/jump.tres");
-        var before = Snapshot(folder);
-
-        Import(folder, ["jump"]).Should().StartWith("Nothing was imported").And.Contain("jump.tres is a folder");
-        AssertUnchanged(before, folder);
+        status.Should().Be($"Imported 2 action(s) (2 new, 0 existing) and 2 mapping(s) into {folder}/input_map.tres. "
+            + $"1 file name conflict(s) resolved: \"move_left\" → move_left_2.tres. 1 file(s) at those names kept as they are: {reported}.");
+        var after = Snapshot(folder);
+        foreach (var (name, bytes) in before) after[name].Should().Equal(bytes, name);
+        AssertContext(folder, "input_map.tres", actions, new() { ["move_left"] = "move_left_2.tres", ["jump"] = "jump.tres" });
     });
 
     /// <summary>
-    /// An existing <c>Jump.tres</c> holding the action <c>Jump</c> is the file an action <c>jump</c> would write on
-    /// Windows and macOS, and the file it would sit beside on Linux. Either way it is a different Godot action: refused,
-    /// unchanged, on every file system (what is in the folder is matched without case, not by asking for the path).
+    /// The renamed-by-the-user case end to end: <c>move_left.tres</c> now holds <c>walk</c>. The first import creates
+    /// <c>move_left_2.tres</c>; the next one uses it, and writes no third file.
     /// </summary>
     [Fact]
-    public void A_file_differing_only_by_case_holding_another_action_is_refused_on_every_file_system() => InFolder(folder =>
+    public void An_action_renamed_by_the_user_is_kept_and_a_repeat_import_uses_the_suffixed_file() => InFolder(folder =>
+    {
+        SaveAction(folder + "/move_left.tres", "walk", "renamed by the user");
+        var walk = System.IO.File.ReadAllBytes(folder + "/move_left.tres");
+        string[] actions = ["move_left"];
+
+        Import(folder, actions).Should().StartWith("Imported 1 action(s) (1 new, 0 existing)");
+        var second = Import(folder, actions);
+
+        second.Should().Be($"Imported 1 action(s) (0 new, 1 existing) and 1 mapping(s) into {folder}/input_map_2.tres. "
+            + "1 file(s) at those names kept as they are: move_left.tres (holds the action \"walk\").");
+        Files(folder).Should().Equal("input_map.tres", "input_map_2.tres", "move_left.tres", "move_left_2.tres");
+        System.IO.File.ReadAllBytes(folder + "/move_left.tres").Should().Equal(walk);
+        AssertContext(folder, "input_map_2.tres", actions, new() { ["move_left"] = "move_left_2.tres" });
+    });
+
+    /// <summary>A file under another case holding another action is passed over on every file system.</summary>
+    [Fact]
+    public void A_file_differing_only_by_case_holding_another_action_is_kept_on_every_file_system() => InFolder(folder =>
     {
         SaveAction(folder + "/Jump.tres", "Jump", "mine");
         var before = Snapshot(folder);
+        string[] actions = ["jump"];
 
-        Import(folder, ["jump"]).Should().StartWith("Nothing was imported").And.Contain("Jump.tres holds the action \"Jump\", not \"jump\"");
-        AssertUnchanged(before, folder);
+        Import(folder, actions).Should().Be($"Imported 1 action(s) (1 new, 0 existing) and 1 mapping(s) into {folder}/input_map.tres. "
+            + "1 file name conflict(s) resolved: \"jump\" → jump_2.tres. 1 file(s) at those names kept as they are: Jump.tres (holds the action \"Jump\").");
+        foreach (var (name, bytes) in before) System.IO.File.ReadAllBytes(folder + "/" + name).Should().Equal(bytes, name);
+        AssertContext(folder, "input_map.tres", actions, new() { ["jump"] = "jump_2.tres" });
+    });
+
+    /// <summary>
+    /// A name Windows keeps for a device (<c>CON</c>, <c>nul</c>, <c>Com1</c>…, in any case) cannot be a file there, so it
+    /// gets a trailing <c>_</c> on every system; the Godot name is kept.
+    /// </summary>
+    [Fact]
+    public void Names_windows_reserves_for_devices_are_saved_under_a_safe_name() => InFolder(folder =>
+    {
+        string[] actions = ["CON", "nul", "Com1", "lpt9", "console"];
+
+        Import(folder, actions).Should().StartWith("Imported 5 action(s) (5 new, 0 existing)");
+
+        Files(folder).Should().Equal("CON_.tres", "Com1_.tres", "console.tres", "input_map.tres", "lpt9_.tres", "nul_.tres");
+        AssertContext(folder, "input_map.tres", actions, new() { ["CON"] = "CON_.tres", ["nul"] = "nul_.tres", ["Com1"] = "Com1_.tres", ["lpt9"] = "lpt9_.tres", ["console"] = "console.tres" });
+    });
+
+    /// <summary>An over-long name is cut to a file name every system takes; two that share the cut part get suffixes.</summary>
+    [Fact]
+    public void Over_long_names_are_cut_and_kept_apart() => InFolder(folder =>
+    {
+        string common = new('a', 200);
+        string[] actions = [common + "x", common + "y"];
+
+        Import(folder, actions).Should().StartWith("Imported 2 action(s) (2 new, 0 existing)");
+
+        string cut = new('a', InputMapImportFiles.MaxBaseBytes);
+        Files(folder).Should().Equal(cut + ".tres", cut + "_2.tres", "input_map.tres");
+        AssertContext(folder, "input_map.tres", actions, new() { [actions[0]] = cut + ".tres", [actions[1]] = cut + "_2.tres" });
     });
 
     // ------------------------------------------------------------------
-    //  Reuse of an earlier import (the documented contract)
+    //  Reuse of an earlier import
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// "An action file already there that holds the action of the same name (from an earlier import) is used as it is"
-    /// (docs/godot-integration.md): an earlier import's <c>jump.tres</c>, edited since, is used unchanged, and the new
-    /// context's mapping points at it.
+    /// An earlier import's <c>jump.tres</c>, customised since (its description), is used as it is: its bytes do not change,
+    /// and the new context's mapping points at it.
     /// </summary>
     [Fact]
     public void An_existing_action_file_of_the_same_action_is_used_as_it_is() => InFolder(folder =>
     {
         SaveAction(folder + "/jump.tres", "jump", "edited by the user");
         var jumpBefore = System.IO.File.ReadAllBytes(folder + "/jump.tres");
+        string[] actions = ["jump", "crouch"];
 
-        var status = Import(folder, ["jump", "crouch"]);
+        var status = Import(folder, actions);
 
         status.Should().Be($"Imported 2 action(s) (1 new, 1 existing) and 2 mapping(s) into {folder}/input_map.tres.");
         System.IO.File.ReadAllBytes(folder + "/jump.tres").Should().Equal(jumpBefore);
+        Load<EnhancedInputAction>(folder + "/jump.tres").Description.Should().Be("edited by the user");
         Files(folder).Should().Equal("crouch.tres", "input_map.tres", "jump.tres");
-        var context = Load<EnhancedInputMappingContext>(folder + "/input_map.tres");
-        context.Bindings.Select(b => b.Action.ResourcePath).Should().Equal(folder + "/jump.tres", folder + "/crouch.tres");
+        AssertContext(folder, "input_map.tres", actions, new() { ["jump"] = "jump.tres", ["crouch"] = "crouch.tres" });
     });
 
-    /// <summary>
-    /// An earlier import's file under another case (<c>Jump.tres</c>, holding the action <c>jump</c>) is that action's
-    /// file on every file system, and is used, by its own path, rather than written beside on Linux.
-    /// </summary>
+    /// <summary>An earlier import's file under another case is that action's file on every file system, used by its own path.</summary>
     [Fact]
     public void An_existing_action_file_differing_only_by_case_is_used_on_every_file_system() => InFolder(folder =>
     {
         SaveAction(folder + "/Jump.tres", "jump", "mine");
         var before = System.IO.File.ReadAllBytes(folder + "/Jump.tres");
+        string[] actions = ["jump"];
 
-        var status = Import(folder, ["jump"]);
-
-        status.Should().Be($"Imported 1 action(s) (0 new, 1 existing) and 1 mapping(s) into {folder}/input_map.tres.");
+        Import(folder, actions).Should().Be($"Imported 1 action(s) (0 new, 1 existing) and 1 mapping(s) into {folder}/input_map.tres.");
         System.IO.File.ReadAllBytes(folder + "/Jump.tres").Should().Equal(before);
         Files(folder).Should().Equal("Jump.tres", "input_map.tres");
-        Load<EnhancedInputMappingContext>(folder + "/input_map.tres").Bindings.Single().Action.ResourcePath.Should().Be(folder + "/Jump.tres");
-    });
-
-    /// <summary>A second import beside the first uses its actions and writes the next free context name.</summary>
-    [Fact]
-    public void A_second_import_uses_the_first_ones_actions_and_a_new_context() => InFolder(folder =>
-    {
-        Import(folder, ["jump", "crouch"]).Should().StartWith("Imported 2 action(s) (2 new, 0 existing)");
-        var first = Snapshot(folder);
-
-        Import(folder, ["jump", "crouch"]).Should().Be($"Imported 2 action(s) (0 new, 2 existing) and 2 mapping(s) into {folder}/input_map_2.tres.");
-        foreach (var (name, bytes) in first) System.IO.File.ReadAllBytes(folder + "/" + name).Should().Equal(bytes, name);
+        AssertContext(folder, "input_map.tres", actions, new() { ["jump"] = "Jump.tres" });
     });
 
     /// <summary>
-    /// The context never takes an action's file (an action <c>input_map</c>) or a name in the folder under another case.
+    /// A repeat import over suffixed files, in another Input Map order, uses every one of them: no new action file, a
+    /// customised file unchanged; only the new context is written.
     /// </summary>
     [Fact]
-    public void The_mapping_context_takes_a_name_no_action_and_no_file_has() => InFolder(folder =>
+    public void A_repeat_import_uses_the_suffixed_files_and_creates_no_duplicates() => InFolder(folder =>
     {
-        System.IO.File.WriteAllText(folder + "/Input_Map_2.tres", "the user's");
+        string[] actions = ["move left", "move_left", "Jump", "jump"];
+        Import(folder, actions).Should().StartWith("Imported 4 action(s) (4 new, 0 existing)");
+        SaveAction(folder + "/move_left_2.tres", "move left", "customised by the user");
+        var first = Snapshot(folder);
+        string[] reordered = ["jump", "move_left", "Jump", "move left"];
 
-        var status = Import(folder, ["input_map"]);
+        var status = Import(folder, reordered);
 
-        status.Should().Be($"Imported 1 action(s) (1 new, 0 existing) and 1 mapping(s) into {folder}/input_map_3.tres.");
-        System.IO.File.ReadAllText(folder + "/Input_Map_2.tres").Should().Be("the user's");
-        Load<EnhancedInputAction>(folder + "/input_map.tres").Name.Should().Be("input_map");
+        status.Should().Be($"Imported 4 action(s) (0 new, 4 existing) and 4 mapping(s) into {folder}/input_map_2.tres.");
+        foreach (var (name, bytes) in first) System.IO.File.ReadAllBytes(folder + "/" + name).Should().Equal(bytes, name);
+        Load<EnhancedInputAction>(folder + "/move_left_2.tres").Description.Should().Be("customised by the user");
+        Files(folder).Should().Equal("Jump.tres", "input_map.tres", "input_map_2.tres", "jump_2.tres", "move_left.tres", "move_left_2.tres");
+        AssertContext(folder, "input_map_2.tres", reordered,
+            new() { ["move left"] = "move_left_2.tres", ["move_left"] = "move_left.tres", ["Jump"] = "Jump.tres", ["jump"] = "jump_2.tres" });
+    });
+
+    /// <summary>
+    /// An action held by more than one file among its names is not decided by the import: nothing is written, and every
+    /// candidate of every such action is named, not only the first conflict.
+    /// </summary>
+    [Fact]
+    public void Actions_in_more_than_one_of_their_files_are_ambiguities_and_nothing_is_written() => InFolder(folder =>
+    {
+        SaveAction(folder + "/jump.tres", "jump", "one");
+        SaveAction(folder + "/jump_3.tres", "jump", "two");
+        SaveAction(folder + "/move_left_2.tres", "move left", "one");
+        SaveAction(folder + "/move_left_4.tres", "move left", "two");
+        SaveAction(folder + "/move_left_7.tres", "move left", "three");
+        SaveAction(folder + "/crouch.tres", "crouch", "a fine reuse");
+        var before = Snapshot(folder);
+
+        var status = Import(folder, ["move left", "jump", "crouch", "walk"]);
+
+        status.Should().Be($"Nothing was imported into {folder}: the action \"jump\" is in jump.tres and jump_3.tres; "
+            + "the action \"move left\" is in move_left_2.tres, move_left_4.tres and move_left_7.tres. Each action is used from one file: "
+            + "delete or move the extra files, or rename the action they hold, and import again.");
+        AssertUnchanged(before, folder);
+    });
+
+    // ------------------------------------------------------------------
+    //  The mapping context
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// An action named <c>input_map</c> keeps <c>input_map.tres</c>; the context goes to the next free name. A repeat import
+    /// uses the action, passes over the first context, and saves its context beside both.
+    /// </summary>
+    [Fact]
+    public void An_action_named_input_map_and_the_context_get_separate_files() => InFolder(folder =>
+    {
+        string[] actions = ["input_map", "jump"];
+
+        Import(folder, actions).Should().Be($"Imported 2 action(s) (2 new, 0 existing) and 2 mapping(s) into {folder}/input_map_2.tres.");
+        AssertContext(folder, "input_map_2.tres", actions, new() { ["input_map"] = "input_map.tres", ["jump"] = "jump.tres" });
+
+        Import(folder, actions).Should().Be($"Imported 2 action(s) (0 new, 2 existing) and 2 mapping(s) into {folder}/input_map_3.tres. "
+            + "1 file(s) at those names kept as they are: input_map_2.tres (holds a EnhancedInputMappingContext).");
+        Files(folder).Should().Equal("input_map.tres", "input_map_2.tres", "input_map_3.tres", "jump.tres");
+        AssertContext(folder, "input_map_3.tres", actions, new() { ["input_map"] = "input_map.tres", ["jump"] = "jump.tres" });
+    });
+
+    /// <summary>
+    /// An action named <c>input_map</c> meeting an earlier import's context at <c>input_map.tres</c>: the context is kept,
+    /// the action goes beside it, and the new context takes a name neither has, under any case.
+    /// </summary>
+    [Fact]
+    public void An_action_named_input_map_never_takes_an_earlier_context() => InFolder(folder =>
+    {
+        ResourceSaver.Save(EnhancedInputMappingContext.Create("input_map"), folder + "/input_map.tres").Should().Be(Error.Ok);
+        System.IO.File.WriteAllText(folder + "/Input_Map_3.tres", "the user's");
+        var before = Snapshot(folder);
+        string[] actions = ["input_map"];
+
+        Import(folder, actions).Should().Be($"Imported 1 action(s) (1 new, 0 existing) and 1 mapping(s) into {folder}/input_map_4.tres. "
+            + "1 file name conflict(s) resolved: \"input_map\" → input_map_2.tres. 2 file(s) at those names kept as they are: "
+            + "Input_Map_3.tres (does not load as a resource); input_map.tres (holds a EnhancedInputMappingContext).");
+        foreach (var (name, bytes) in before) System.IO.File.ReadAllBytes(folder + "/" + name).Should().Equal(bytes, name);
+        AssertContext(folder, "input_map_4.tres", actions, new() { ["input_map"] = "input_map_2.tres" });
     });
 
     /// <summary>The dock passes a Godot path (<c>res://</c>); a <c>user://</c> folder that does not exist yet goes the same way.</summary>
     [Fact]
-    public void An_import_into_a_godot_path_makes_the_folder_and_checks_it_the_same_way()
+    public void An_import_into_a_godot_path_makes_the_folder_and_plans_it_the_same_way()
     {
         string dir = $"user://gei-inputmap-import-{Guid.NewGuid():N}/nested";
         string disk = ProjectSettings.GlobalizePath(dir);
         try
         {
             Import(dir, ["jump"]).Should().Be($"Imported 1 action(s) (1 new, 0 existing) and 1 mapping(s) into {dir}/input_map.tres.");
-            var before = Snapshot(disk);
-            Import(dir, ["Jump", "jump"]).Should().StartWith($"Nothing was imported into {dir}: the actions \"Jump\" and \"jump\" would share the file");
-            AssertUnchanged(before, disk);
+            Import(dir, ["Jump", "jump"]).Should().Be($"Imported 2 action(s) (1 new, 1 existing) and 2 mapping(s) into {dir}/input_map_2.tres. "
+                + "1 file name conflict(s) resolved: \"Jump\" → Jump_2.tres.");
+            Files(disk).Should().Equal("Jump_2.tres", "input_map.tres", "input_map_2.tres", "jump.tres");
         }
         finally { System.IO.Directory.Delete(System.IO.Path.GetDirectoryName(disk)!, recursive: true); }
     }
 
     // ------------------------------------------------------------------
-    //  Failures part way
+    //  Failures part way, and the retry
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// The disk fills while the third action is saved. The import stops there and says so: the two files it created are
-    /// kept and named, the existing action it used and the user's other files are unchanged, the failed file is not
-    /// left behind, and neither the rest nor the mapping context is saved.
+    /// The disk fills while the third new action is saved. The import stops there and says so: the files it created are
+    /// kept and named, the existing action it used and the user's other files are unchanged, the failed file is not left
+    /// behind, and neither the rest nor the mapping context is saved. Importing again, with room, uses the files the
+    /// first run created and creates only the rest: no duplicates, and the context maps every action.
     /// </summary>
     [Fact]
-    public void A_full_disk_after_earlier_files_were_created_names_the_files_created_and_kept() => InFolder(folder =>
+    public void A_full_disk_part_way_names_what_was_kept_and_a_retry_finishes_without_duplicates() => InFolder(folder =>
     {
         SaveAction(folder + "/keep.tres", "keep", "the user's");
         System.IO.File.WriteAllText(folder + "/notes.txt", "the user's");
         var before = Snapshot(folder);
+        string[] actions = ["keep", "a", "b", "c", "d"];
 
-        var status = Import(folder, ["keep", "a", "b", "c", "d"], FullDiskAt("c.tres"));
+        var status = Import(folder, actions, FullDiskAt("c.tres"));
 
-        status.Should().StartWith($"Could not save {folder}/c.tres: the file on disk did not match the resource after saving (FileCorrupt).")
-            .And.Contain($"The import stopped there. Created and kept: {folder}/a.tres, {folder}/b.tres; 1 existing action file(s) used as they were.")
-            .And.Contain("Not saved: 2 action(s) and the mapping context.")
-            .And.Contain("No file that was there before was changed or removed.");
+        status.Should().Be($"Could not save {folder}/c.tres: the file on disk did not match the resource after saving (FileCorrupt). See the editor Output for details. "
+            + $"The import stopped there. Created and kept: {folder}/a.tres, {folder}/b.tres; 1 existing action file(s) used as they were. "
+            + "Not saved: 2 action(s) and the mapping context. No file that was there before was changed or removed; importing again uses the files created.");
         Files(folder).Should().Equal("a.tres", "b.tres", "keep.tres", "notes.txt");
-        Load<EnhancedInputAction>(folder + "/a.tres").Name.Should().Be("a");
-        Load<EnhancedInputAction>(folder + "/b.tres").Name.Should().Be("b");
         foreach (var (name, bytes) in before) System.IO.File.ReadAllBytes(folder + "/" + name).Should().Equal(bytes, name);
+        var kept = Snapshot(folder);
+
+        Import(folder, actions).Should().Be($"Imported 5 action(s) (2 new, 3 existing) and 5 mapping(s) into {folder}/input_map.tres.");
+        Files(folder).Should().Equal("a.tres", "b.tres", "c.tres", "d.tres", "input_map.tres", "keep.tres", "notes.txt");
+        foreach (var (name, bytes) in kept) System.IO.File.ReadAllBytes(folder + "/" + name).Should().Equal(bytes, name);
+        AssertContext(folder, "input_map.tres", actions, actions.ToDictionary(a => a, a => a + ".tres"));
+    });
+
+    /// <summary>A failure with suffixed names: the retry finds the suffixed files the first run created, and adds no more.</summary>
+    [Fact]
+    public void A_retry_after_a_failure_reuses_the_suffixed_files_created() => InFolder(folder =>
+    {
+        string[] actions = ["move left", "move_left", "move-left", "zzz"];
+        Import(folder, actions, FullDiskAt("zzz.tres")).Should().Contain(
+            $"Created and kept: {folder}/move_left_2.tres, {folder}/move_left.tres, {folder}/move-left.tres. Not saved: 1 action(s) and the mapping context.");
+
+        Import(folder, actions).Should().Be($"Imported 4 action(s) (1 new, 3 existing) and 4 mapping(s) into {folder}/input_map.tres.");
+        Files(folder).Should().Equal("input_map.tres", "move-left.tres", "move_left.tres", "move_left_2.tres", "zzz.tres");
+        AssertContext(folder, "input_map.tres", actions, new() { ["move left"] = "move_left_2.tres", ["move_left"] = "move_left.tres", ["move-left"] = "move-left.tres", ["zzz"] = "zzz.tres" });
     });
 
     /// <summary>The disk is full from the first file: nothing was created, and the report says so.</summary>
@@ -315,20 +467,24 @@ public sealed class EditorInputMapImportTests
         Files(folder).Should().BeEmpty();
     });
 
-    /// <summary>Every action is saved and the context is not: the actions are kept and named, the context is not left.</summary>
+    /// <summary>Every action is saved and the context is not: the actions are kept and named, the context is not left; a retry saves it.</summary>
     [Fact]
     public void A_full_disk_at_the_mapping_context_names_the_actions_created_and_kept() => InFolder(folder =>
     {
-        var status = Import(folder, ["a", "b"], FullDiskAt("input_map.tres"));
+        string[] actions = ["a", "b"];
+        var status = Import(folder, actions, FullDiskAt("input_map.tres"));
 
         status.Should().StartWith($"Could not save {folder}/input_map.tres:")
             .And.Contain($"Created and kept: {folder}/a.tres, {folder}/b.tres. Not saved: the mapping context.");
         Files(folder).Should().Equal("a.tres", "b.tres");
+
+        Import(folder, actions).Should().Be($"Imported 2 action(s) (0 new, 2 existing) and 2 mapping(s) into {folder}/input_map.tres.");
+        AssertContext(folder, "input_map.tres", actions, new() { ["a"] = "a.tres", ["b"] = "b.tres" });
     });
 
     /// <summary>
-    /// A file that appears at a path after the check (another program, a version-control update) is not written over:
-    /// the import stops before that file, keeps what it created, and says so.
+    /// A file that appears at a planned name after the plan (another program, a version-control update) is not written
+    /// over: the import stops before that file, keeps what it created, and says so.
     /// </summary>
     [Fact]
     public void A_file_that_appears_during_the_import_is_not_overwritten() => InFolder(folder =>
@@ -360,22 +516,21 @@ public sealed class EditorInputMapImportTests
         var status = Import(folder, ["a", "b"]);
 
         status.Should().Be($"{folder}/a.tres was saved, but the editor holds another resource for that path. The import stopped there. "
-            + $"Created and kept: {folder}/a.tres. Not saved: 1 action(s) and the mapping context. No file that was there before was changed or removed.");
+            + $"Created and kept: {folder}/a.tres. Not saved: 1 action(s) and the mapping context. No file that was there before was changed or removed; importing again uses the files created.");
         Files(folder).Should().Equal("a.tres");
         GC.KeepAlive(stale);
     });
 }
 
 /// <summary>
-/// <c>InputMapImportFiles.Make</c>, the import's decision before it writes, given a folder's names as a case-sensitive
-/// file system (Linux) or a case-insensitive one (Windows, macOS) shows them. Run on any machine, these cover both kinds:
-/// the same Godot actions and files give the same decision on both.
+/// <c>InputMapImportFiles.Make</c>, the import's plan before it writes, given a folder's names as a case-sensitive file
+/// system (Linux) or a case-insensitive one (Windows, macOS) shows them. Run on any machine, these cover both kinds: the
+/// same Godot actions and files give the same plan on both, in any order of the actions.
 /// </summary>
 [Collection("Godot")]
 public sealed class InputMapImportFilesTests
 {
-    private readonly EnhancedInputAction _jumpUpper = EnhancedInputAction.Create("Jump", ActionValueKind.Digital);
-    private readonly EnhancedInputAction _jumpLower = EnhancedInputAction.Create("jump", ActionValueKind.Digital);
+    private static EnhancedInputAction Action(string name) => EnhancedInputAction.Create(name, ActionValueKind.Digital);
 
     // A folder as a case-sensitive file system answers: only the exact spelling is found.
     private static Func<string, InputMapImportFiles.Found?> CaseSensitive(Dictionary<string, Resource> files)
@@ -389,85 +544,184 @@ public sealed class InputMapImportFilesTests
     private static InputMapImportFiles.Plan[] OnBoth(string[] actions, Dictionary<string, Resource> files)
         => [InputMapImportFiles.Make(actions, files.Keys, CaseSensitive(files)), InputMapImportFiles.Make(actions, files.Keys, CaseInsensitive(files))];
 
+    private static Dictionary<string, string> Assigned(string[] actions, InputMapImportFiles.Plan plan)
+        => Enumerable.Range(0, actions.Length).ToDictionary(i => actions[i], i => plan.Files[i]);
+
     [Fact]
-    public void Names_that_differ_only_by_case_or_by_unicode_normalization_are_one_file()
+    public void File_names_are_safe_and_names_that_differ_only_by_case_or_unicode_form_are_one_file()
     {
         InputMapImportFiles.Key("Jump.tres").Should().Be(InputMapImportFiles.Key("jump.tres"));
         InputMapImportFiles.Key("caf\u00e9.tres").Should().Be(InputMapImportFiles.Key("cafe\u0301.tres"), "macOS stores both spellings of é as one name");
         InputMapImportFiles.Key("move_left.tres").Should().NotBe(InputMapImportFiles.Key("move-left.tres"));
         InputMapImportFiles.FileNameFor("move left").Should().Be("move_left");
-        InputMapImportFiles.FileNameFor("move.left").Should().Be("move_left");
+        InputMapImportFiles.FileNameFor("move.left/right:up").Should().Be("move_left_right_up");
         InputMapImportFiles.FileNameFor("").Should().Be("action");
+        InputMapImportFiles.FileNameFor("cafe\u0301").Should().Be("cafe_", "a combining mark is not a letter");
+        InputMapImportFiles.FileNameFor("\U0001F600").Should().Be("__", "no surrogate pair is split or kept");
+        foreach (var reserved in new[] { "CON", "con", "Prn", "aux", "NUL", "COM1", "com9", "LPT1", "lpt0", "COM0" })
+            InputMapImportFiles.FileNameFor(reserved).Should().Be(reserved + "_");
+        foreach (var fine in new[] { "CONSOLE", "COM10", "NULL", "auxiliary", "con_" })
+            InputMapImportFiles.FileNameFor(fine).Should().Be(fine);
+        InputMapImportFiles.FileNameFor(new string('\u00e9', 100)).Should().Be(new string('\u00e9', InputMapImportFiles.MaxBaseBytes / 2), "cut by UTF-8 bytes");
+        InputMapImportFiles.Candidate("jump", 1).Should().Be("jump.tres");
+        InputMapImportFiles.Candidate("jump", 3).Should().Be("jump_3.tres");
     }
 
     [Fact]
-    public void Actions_that_would_share_a_file_are_refused_on_both_kinds_of_file_system()
+    public void Actions_whose_names_make_one_file_name_get_suffixes_on_both_kinds_of_file_system()
     {
-        foreach (var plan in OnBoth(["Jump", "jump", "move left", "move_left", "move-left"], new()))
+        string[] actions = ["Jump", "jump", "move left", "move_left", "move-left"];
+        foreach (var plan in OnBoth(actions, new()))
         {
-            plan.Problems.Should().Equal(
-                "the actions \"Jump\" and \"jump\" would share the file Jump.tres / jump.tres (names that differ only by case are one file on Windows and macOS)",
-                "the actions \"move left\" and \"move_left\" would share the file move_left.tres");
-            plan.Files.Should().Equal("Jump.tres", "jump.tres", "move_left.tres", "move_left.tres", "move-left.tres");
+            plan.Ambiguities.Should().BeEmpty();
+            Assigned(actions, plan).Should().Equal(new Dictionary<string, string>
+            {
+                ["Jump"] = "Jump.tres", ["jump"] = "jump_2.tres", ["move left"] = "move_left_2.tres", ["move_left"] = "move_left.tres", ["move-left"] = "move-left.tres",
+            });
+            plan.Resolved.Should().Equal(("jump", "jump_2.tres"), ("move left", "move_left_2.tres"));
+            plan.Reused.Should().OnlyContain(r => r == null);
+            plan.ContextFile.Should().Be("input_map.tres");
         }
     }
 
+    /// <summary>Every order of the same actions and files gives the same plan.</summary>
+    [Fact]
+    public void The_plan_does_not_depend_on_the_order_of_the_actions()
+    {
+        string[] actions = ["move left", "move_left", "move_left_2", "Jump", "jump", "input_map", "walk"];
+        var files = new Dictionary<string, Resource> { ["move_left.tres"] = Action("walk"), ["jump_2.tres"] = Action("jump"), ["input_map.tres"] = null };
+        Dictionary<string, string> first = null;
+        var random = new System.Random(1234);
+        for (int round = 0; round < 50; round++)
+        {
+            var order = actions.OrderBy(_ => random.Next()).ToArray();
+            foreach (var plan in OnBoth(order, files))
+            {
+                var assigned = Assigned(order, plan);
+                first ??= assigned;
+                assigned.Should().Equal(first, string.Join(", ", order));
+                plan.ContextFile.Should().Be("input_map_3.tres");
+                plan.Preserved.Should().Equal("input_map.tres (does not load as a resource)", "move_left.tres (holds the action \"walk\")");
+            }
+        }
+        first.Should().Equal(new Dictionary<string, string>
+        {
+            ["Jump"] = "Jump.tres", ["jump"] = "jump_2.tres", ["input_map"] = "input_map_2.tres", ["walk"] = "walk.tres",
+            ["move_left_2"] = "move_left_2.tres", ["move_left"] = "move_left_3.tres", ["move left"] = "move_left_4.tres",
+        });
+    }
+
     /// <summary>
-    /// A name in the folder spelled in another Unicode form (macOS's HFS+ lists <c>é</c> decomposed) is the same file as
-    /// the action's composed name. (A Godot action's own decomposed name cannot meet it: the combining mark is not a
-    /// letter, so it becomes <c>_</c> in the file name.)
+    /// Candidates of different actions overlap (<c>move_left_2</c> is a candidate of <c>move_left</c>): exact names keep
+    /// them straight. Here <c>move_left_2.tres</c> holds <c>move_left</c> from an earlier import (its first name was taken).
     /// </summary>
     [Fact]
-    public void A_file_listed_in_another_unicode_form_is_found()
+    public void Overlapping_candidates_are_kept_straight_by_exact_names()
     {
-        var cafe = EnhancedInputAction.Create("caf\u00e9", ActionValueKind.Digital);
-        var files = new Dictionary<string, Resource> { ["cafe\u0301.tres"] = cafe };
-        var plan = InputMapImportFiles.Make(["caf\u00e9"], files.Keys, CaseSensitive(files));
-        plan.Problems.Should().BeEmpty();
-        plan.Reused.Should().Equal(cafe);
-        InputMapImportFiles.FileNameFor("cafe\u0301").Should().Be("cafe_");
+        var earlier = Action("move_left");
+        string[] actions = ["move_left", "move_left_2"];
+        foreach (var plan in OnBoth(actions, new() { ["move_left.tres"] = Action("walk"), ["move_left_2.tres"] = earlier }))
+        {
+            plan.Reused.Should().Equal(earlier, null);
+            Assigned(actions, plan).Should().Equal(new Dictionary<string, string> { ["move_left"] = "move_left_2.tres", ["move_left_2"] = "move_left_2_2.tres" });
+            plan.Resolved.Should().Equal(("move_left_2", "move_left_2_2.tres"));
+        }
     }
 
     [Fact]
     public void A_file_under_another_case_is_found_on_both_kinds_of_file_system()
     {
-        foreach (var plan in OnBoth(["jump"], new() { ["Jump.tres"] = _jumpUpper }))
-            plan.Problems.Should().Equal("Jump.tres holds the action \"Jump\", not \"jump\"");
-
-        foreach (var plan in OnBoth(["jump"], new() { ["Jump.tres"] = _jumpLower }))
+        var upper = Action("Jump");
+        foreach (var plan in OnBoth(["jump"], new() { ["Jump.tres"] = upper }))
         {
-            plan.Problems.Should().BeEmpty();
-            plan.Reused.Should().Equal(_jumpLower);
+            plan.Reused.Should().Equal((EnhancedInputAction)null);
+            plan.Files.Should().Equal("jump_2.tres");
+            plan.Preserved.Should().Equal("Jump.tres (holds the action \"Jump\")");
+        }
+
+        var lower = Action("jump");
+        foreach (var plan in OnBoth(["jump"], new() { ["Jump.tres"] = lower }))
+        {
+            plan.Reused.Should().Equal(lower);
+            plan.Files.Should().Equal("Jump.tres");
         }
     }
 
-    /// <summary>Only a case-sensitive file system can hold both; they would be one file elsewhere, so neither is used.</summary>
+    /// <summary>
+    /// Only a case-sensitive file system can hold <c>Jump.tres</c> and <c>jump.tres</c> both. When both hold the action,
+    /// that is an ambiguity; when only one does, that one is used.
+    /// </summary>
     [Fact]
-    public void Two_files_that_differ_only_by_case_on_a_case_sensitive_file_system_are_refused()
+    public void Two_case_variant_files_on_a_case_sensitive_file_system()
     {
-        var files = new Dictionary<string, Resource> { ["Jump.tres"] = _jumpUpper, ["jump.tres"] = _jumpLower };
-        var plan = InputMapImportFiles.Make(["jump"], files.Keys, CaseSensitive(files));
-        plan.Problems.Should().Equal("Jump.tres and jump.tres are both in the folder, and are one file on Windows and macOS");
-        plan.Reused.Should().Equal((EnhancedInputAction)null);
+        var both = new Dictionary<string, Resource> { ["Jump.tres"] = Action("jump"), ["jump.tres"] = Action("jump") };
+        var plan = InputMapImportFiles.Make(["jump"], both.Keys, CaseSensitive(both));
+        plan.Ambiguities.Should().Equal("the action \"jump\" is in Jump.tres and jump.tres");
+
+        var lower = Action("jump");
+        var one = new Dictionary<string, Resource> { ["Jump.tres"] = Action("Jump"), ["jump.tres"] = lower };
+        plan = InputMapImportFiles.Make(["jump"], one.Keys, CaseSensitive(one));
+        plan.Ambiguities.Should().BeEmpty();
+        plan.Reused.Should().Equal(lower);
     }
 
-    /// <summary>A file the folder listing does not show (hidden) is still found at its exact path.</summary>
+    /// <summary>Every candidate of every ambiguous action is named, in a fixed order, whatever the order of the actions.</summary>
+    [Fact]
+    public void Every_candidate_of_every_ambiguous_action_is_named()
+    {
+        var files = new Dictionary<string, Resource>
+        {
+            ["jump.tres"] = Action("jump"), ["jump_3.tres"] = Action("jump"), ["jump_03.tres"] = Action("jump"),
+            ["Fire.tres"] = Action("fire"), ["fire_2.tres"] = Action("fire"), ["fire_9.tres"] = Action("fire"), ["crouch.tres"] = Action("crouch"),
+        };
+        foreach (var actions in new[] { new[] { "jump", "fire", "crouch" }, new[] { "crouch", "fire", "jump" } })
+            foreach (var plan in OnBoth(actions, files))
+                plan.Ambiguities.Should().Equal(
+                    "the action \"fire\" is in Fire.tres, fire_2.tres and fire_9.tres",
+                    "the action \"jump\" is in jump.tres and jump_3.tres");   // jump_03 is not a name the import gives
+    }
+
+    /// <summary>A file the folder listing does not show (hidden) is still found at its exact path, and passed over.</summary>
     [Fact]
     public void A_file_missing_from_the_listing_is_still_found()
     {
         var hidden = new Dictionary<string, Resource> { ["jump.tres"] = null };
-        InputMapImportFiles.Make(["jump"], [], CaseSensitive(hidden)).Problems.Should().Equal("jump.tres is there but does not load as a resource");
+        var plan = InputMapImportFiles.Make(["jump"], [], CaseSensitive(hidden));
+        plan.Files.Should().Equal("jump_2.tres");
+        plan.Preserved.Should().Equal("jump.tres (does not load as a resource)");
+    }
+
+    /// <summary>A name in the folder listing is taken whatever it is: one that no longer answers (deleted, unreadable) is passed over too.</summary>
+    [Fact]
+    public void A_listed_name_that_cannot_be_read_is_passed_over()
+    {
+        var plan = InputMapImportFiles.Make(["jump"], ["jump.tres"], _ => null);
+        plan.Files.Should().Equal("jump_2.tres");
+        plan.Preserved.Should().Equal("jump.tres (could not be read)");
+    }
+
+    /// <summary>A name in the folder spelled in another Unicode form (macOS's HFS+ lists <c>é</c> decomposed) is the same file.</summary>
+    [Fact]
+    public void A_file_listed_in_another_unicode_form_is_found()
+    {
+        var cafe = Action("caf\u00e9");
+        var files = new Dictionary<string, Resource> { ["cafe\u0301.tres"] = cafe };
+        var plan = InputMapImportFiles.Make(["caf\u00e9"], files.Keys, CaseSensitive(files));
+        plan.Reused.Should().Equal(cafe);
+        plan.Files.Should().Equal("cafe\u0301.tres");
     }
 
     [Fact]
     public void The_context_file_skips_action_files_and_names_in_the_folder_under_any_case()
     {
-        foreach (var plan in OnBoth(["input_map", "jump"], new() { ["INPUT_MAP_2.tres"] = null, ["jump.tres"] = _jumpLower }))
+        var jump = Action("jump");
+        foreach (var plan in OnBoth(["input_map", "jump"], new() { ["INPUT_MAP_2.tres"] = null, ["jump.tres"] = jump }))
         {
-            plan.Problems.Should().BeEmpty("a file that no action needs is not looked at");
+            plan.Ambiguities.Should().BeEmpty();
             plan.Files.Should().Equal("input_map.tres", "jump.tres");
-            plan.Reused.Should().Equal(null, _jumpLower);
+            plan.Reused.Should().Equal(null, jump);
             plan.ContextFile.Should().Be("input_map_3.tres");
+            plan.Preserved.Should().Equal("INPUT_MAP_2.tres (does not load as a resource)");
         }
     }
 }
