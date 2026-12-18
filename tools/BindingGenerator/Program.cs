@@ -5,6 +5,7 @@ namespace BindingGenerator;
 
 /// <summary>
 /// dotnet run --project tools/BindingGenerator -- [--check | --write | --annotate] [--report FILE] [--strict] [--target NAME] [--root DIR]
+/// dotnet run --project tools/BindingGenerator -- --check-built [BIN] [--root DIR]
 ///   --check   (default) fail when the source breaks a binding rule or a generated file is missing, stale or extra.
 ///   --write   rewrite every generated file (and delete stale ones); refuses while the source breaks a rule.
 ///   --report  also write a Markdown report: every member's classification, every hand-written method and how close the
@@ -14,6 +15,9 @@ namespace BindingGenerator;
 ///   --annotate maintenance, not generation: mark [IgnoreMember] what Godot would register for scripts beside the
 ///             generated API (SB052, SB053), the one edit outside the generated files; then run --check. --check and
 ///             --write never edit the C# source.
+///   --check-built the compiled plugin of every build configuration (BIN/Debug, BIN/ExportDebug, BIN/ExportRelease, each
+///             GodotEnhancedInput.dll; BIN defaults to .godot/mono/temp/bin): what Godot's generators really registered
+///             for scripts there, against SB052 and the approved list (SB055). Build the three configurations first.
 /// </summary>
 internal static class Program
 {
@@ -21,8 +25,8 @@ internal static class Program
 
     public static int Main(string[] args)
     {
-        bool write = false, strict = false, annotate = false;
-        string? report = null, root = null, targetName = null;
+        bool write = false, strict = false, annotate = false, checkBuilt = false;
+        string? report = null, root = null, targetName = null, bin = null;
         for (int i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -31,11 +35,16 @@ internal static class Program
                 case "--write": write = true; break;
                 case "--strict": strict = true; break;
                 case "--annotate": annotate = true; break;
+                case "--check-built":
+                    checkBuilt = true;
+                    if (i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal)) bin = args[++i];
+                    break;
                 case "--report" when i + 1 < args.Length: report = args[++i]; break;
                 case "--root" when i + 1 < args.Length: root = args[++i]; break;
                 case "--target" when i + 1 < args.Length: targetName = args[++i]; break;
                 case "-h" or "--help":
                     Console.WriteLine("usage: BindingGenerator [--check | --write | --annotate] [--report FILE] [--strict] [--target gdscript] [--root DIR]");
+                    Console.WriteLine("       BindingGenerator --check-built [BIN] [--root DIR]");
                     return 0;
                 default:
                     Console.Error.WriteLine($"Unknown argument {args[i]} (see --help).");
@@ -49,6 +58,7 @@ internal static class Program
             Console.Error.WriteLine("No repository root (a folder with GodotEnhancedInput.csproj) above the current folder; pass --root.");
             return 2;
         }
+        if (checkBuilt) return CheckBuilt(root, bin ?? Path.Combine(root, ".godot", "mono", "temp", "bin"));
         var targets = AllTargets.Where(t => targetName == null || t.Name == targetName).ToList();
         if (targets.Count == 0)
         {
@@ -102,6 +112,65 @@ internal static class Program
         }
         Console.WriteLine("Binding check passed.");
         return 0;
+    }
+
+    // --check-built: each configuration's compiled assembly, read from its metadata (BuiltSurface).
+    private static int CheckBuilt(string root, string bin)
+    {
+        var approved = Approvals.Load(root);
+        var addon = Path.Combine(root, Generator.AddonRelative);
+        var newest = Directory.EnumerateFiles(addon, "*.cs", SearchOption.AllDirectories).Max(File.GetLastWriteTimeUtc);
+        int errors = 0;
+        var images = new Dictionary<BuildConfiguration, (byte[] Image, string Shown)>();
+        foreach (var configuration in BuildConfiguration.All)
+        {
+            var dll = Path.Combine(bin, configuration.Name, "GodotEnhancedInput.dll");
+            var shown = Path.GetRelativePath(root, dll).Replace('\\', '/');
+            if (!File.Exists(dll))
+                Error($"no {configuration.Name} build at {shown}: build the configuration first (dotnet build GodotEnhancedInput.csproj -c {configuration.Name}).");
+            else if (File.GetLastWriteTimeUtc(dll) < newest)
+                Error($"{shown} is older than the plugin's source: rebuild the {configuration.Name} configuration.");
+            else images[configuration] = (File.ReadAllBytes(dll), shown);
+        }
+        // SB052 covers the classes games ship, as in the source check: those the ExportRelease build has.
+        if (!images.TryGetValue(BuildConfiguration.ExportRelease, out var release)) return Failed();
+        var shipped = BuiltSurface.Types(release.Image);
+        foreach (var (configuration, (image, shown)) in images)
+        {
+            List<BuiltSurface.Reached> reached;
+            try { reached = BuiltSurface.Plugin(BuiltSurface.Read(image)); }
+            catch (InvalidDataException e)
+            {
+                Error($"{shown}: the script surface cannot be read: {e.Message}");
+                continue;
+            }
+            var problems = BuiltSurface.Check(reached, approved, configuration.Name, shown, shipped);
+            foreach (var p in problems) Console.WriteLine(p);
+            errors += problems.Count(p => p.Severity == Severity.Error);
+            var nonPublic = reached.Where(r => r.NonPublic).ToList();
+            var groups = nonPublic.GroupBy(r => r.Rule ?? (r.Decision != null ? "[ScriptReachable]" : shipped.Contains(r.DeclaringType) ? "unclassified" : "editor-only class"))
+                .OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Count()}: {g.Key}");
+            var decided = reached.Where(r => r.Decision != null).Select(r => $"{r.DeclaringType}.{r.Name}").ToList();
+            Console.WriteLine($"{configuration.Name} ({shown}): {reached.Count} member(s) of the plugin's classes registered for scripts, {nonPublic.Count} nonpublic " +
+                              $"({string.Join(", ", groups)}); kept by [ScriptReachable]: {(decided.Count > 0 ? string.Join("; ", decided) : "none")}.");
+        }
+        return errors > 0 ? Failed() : Passed();
+
+        void Error(string message)
+        {
+            Console.WriteLine("error SB056: " + message);
+            errors++;
+        }
+        int Failed()
+        {
+            Console.Error.WriteLine($"Built script surface check failed: {errors} error(s).");
+            return 1;
+        }
+        static int Passed()
+        {
+            Console.WriteLine("Built script surface check passed.");
+            return 0;
+        }
     }
 
     private static string? FindRoot(string from)

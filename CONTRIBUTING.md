@@ -83,7 +83,8 @@ A nonpublic member Godot registers is `[IgnoreMember]` (SB052). The one exceptio
 name, such as a signal callback that has to survive the editor reloading the C# assembly: `[ScriptReachable("why")]` on
 that member itself, never on its class. Each such member needs the project owner's approval. The approved ones are
 listed in `tools/BindingGenerator/script-reachable-approved.json`, each with its declaring type, signature and build
-configurations; the binding generator (`--check --strict`) and `ScriptBindingManifestTests` fail on any other.
+configurations; the binding generator (`--check --strict`, and `--check-built` on the compiled Debug, ExportDebug and
+ExportRelease assemblies) and `ScriptBindingManifestTests` fail on any other.
 
 ## Generated and authored files
 

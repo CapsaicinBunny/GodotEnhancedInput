@@ -1,5 +1,5 @@
 {
-  "about": "The only members that may stay registered for scripts by a [ScriptReachable] decision (SB052's and SB053's exceptions), each with its declaring type, complete signature and the build configurations it is approved for (Debug is the editor build, with TOOLS). The binding generator (each configuration's source) and the engine test ScriptBindingManifestTests read this file; any other such member fails them (SB055). Only the project owner adds or changes an entry. See tools/BindingGenerator/README.md.",
+  "about": "The only members that may stay registered for scripts by a [ScriptReachable] decision (SB052's and SB053's exceptions), each with its declaring type, complete signature and the build configurations it is approved for (Debug is the editor build, with TOOLS). The binding generator (each configuration's source, and --check-built on each compiled assembly) and the engine test ScriptBindingManifestTests read this file; any other such member fails them (SB055). Only the project owner adds or changes an entry. See tools/BindingGenerator/README.md.",
   "approved": [
     {
       "declaringType": "GodotEnhancedInput.CalibrationWizard",

@@ -12,6 +12,7 @@ dotnet run --project tools/BindingGenerator -- --check    # what CI runs (lint.y
 dotnet run --project tools/BindingGenerator -- --write    # rewrite the generated files (and only those)
 dotnet run --project tools/BindingGenerator -- --annotate # maintenance: mark [IgnoreMember] what SB052/SB053 report
 dotnet run --project tools/BindingGenerator -- --check --report report.md   # every member, every script method, and its state
+dotnet run --project tools/BindingGenerator -- --check-built # after building Debug, ExportDebug and ExportRelease: what the DLLs register
 dotnet run --project tools/BindingGenerator.Tests         # the generator's own tests
 ```
 
@@ -103,6 +104,14 @@ configuration, every class included (editor-only ones too), each member a decisi
 that configuration, and each entry approved for a configuration must be there (`SB055`). An overload, the same member
 on a nested class, a member under `#if !TOOLS` or a changed accessor is another entry, which only the owner adds. The
 engine test `ScriptBindingManifestTests` checks the running editor build against the same file.
+
+`--check-built` checks what the compiled assemblies really register, not the source: it reads
+`.godot/mono/temp/bin/{Debug,ExportDebug,ExportRelease}/GodotEnhancedInput.dll` with System.Reflection.Metadata (nothing
+is loaded or run). Godot's generators give each script class a `GodotInternal` class with one trampoline per method,
+property and field scripts reach; the check reads which member each trampoline's IL calls or accesses, requires them to
+agree with the `MethodName` and `PropertyName` tables, and applies SB052 (classes the ExportRelease build has) and SB055
+(every class of the plugin's folder) to each configuration. A trampoline it cannot resolve, a missing configuration or a
+DLL older than the source fails it (`SB056`). Lint builds the three configurations and runs it.
 
 On every shipped class Godot also registers the public C# members under their C# names, a second surface beside the
 generated snake_case API (D12, extended to every shipped class in U-A): each must be `[IgnoreMember]` too (`SB053`; `--annotate` adds the mark), but for what

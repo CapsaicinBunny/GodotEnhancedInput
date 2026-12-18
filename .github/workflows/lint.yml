@@ -8,7 +8,8 @@ name: Lint
 #   once per platform, not twice.
 # - Export builds: the plugin in ExportDebug and ExportRelease, the configurations an exported game builds; the tests
 #   only build Debug, where the editor-only (TOOLS) code is compiled in.
-# - Script bindings: the binding generator's check (--check --strict) and its own tests.
+# - Script bindings: the binding generator's check (--check --strict), its own tests, and --check-built: what Godot
+#   registered for scripts in the compiled Debug, ExportDebug and ExportRelease assemblies.
 # - Workflows: actionlint (syntax, expressions, and shellcheck on every run script) and zizmor (Actions security:
 #   template injection, credential persistence, excessive permissions, unpinned actions).
 #
@@ -74,6 +75,15 @@ jobs:
             dotnet build GodotEnhancedInput.csproj -c "$configuration" \
               -p:TreatWarningsAsErrors=true "-p:WarningsNotAsErrors=${PHASE_IN//;/%3B}"
           done
+
+      # What Godot's generators really registered for scripts in each compiled configuration (the editor build, Debug
+      # with TOOLS, and the two export builds), read from the DLLs' metadata: SB052, and every [ScriptReachable] member
+      # approved for that configuration in tools/BindingGenerator/script-reachable-approved.json (SB055).
+      - name: Built script surface (Debug, ExportDebug, ExportRelease)
+        run: |
+          dotnet build GodotEnhancedInput.csproj -c Debug \
+            -p:TreatWarningsAsErrors=true "-p:WarningsNotAsErrors=${PHASE_IN//;/%3B}"
+          dotnet run --project tools/BindingGenerator -c Release -- --check-built
 
   workflows:
     name: Workflow files (actionlint, zizmor)

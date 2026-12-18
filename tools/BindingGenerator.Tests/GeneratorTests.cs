@@ -712,14 +712,37 @@ public sealed class GeneratorTests
                 approved ?? Approved).ToList();
         });
 
+    // The same rules on the assembly each configuration compiles to (--check-built): the source with Godot's generators,
+    // emitted, then read back from its metadata and IL alone.
+    private static Dictionary<string, List<Diagnostic>> BuiltErrors(string source, IReadOnlyList<ApprovedMember>? approved = null)
+    {
+        var images = BuildConfiguration.All.ToDictionary(c => c, c => Compile(source, c));
+        var shipped = BuiltSurface.Types(images[BuildConfiguration.ExportRelease]);
+        return images.ToDictionary(i => i.Key.Name, i => BuiltSurface.Check(BuiltSurface.Read(i.Value), approved ?? Approved, i.Key.Name, "test.dll", shipped));
+    }
+
+    private static byte[] Compile(string source, BuildConfiguration configuration)
+    {
+        var (built, _, godot) = Sources(source, configuration).AsBuilt(Array.Empty<(string, string)>());
+        Assert.Empty(SourceSet.ErrorsOf(built, godot));
+        using var image = new MemoryStream();
+        var emitted = built.Emit(image);
+        Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics));
+        return image.ToArray();
+    }
+
     private static string Summary(Dictionary<string, List<Diagnostic>> errors)
         => string.Join(" | ", errors.Select(e => $"{e.Key}: {string.Join(" ", e.Value.Select(d => d.Code))}"));
 
     [Fact]
-    public void TheApprovedException_PassesInItsConfiguration()
+    public void TheApprovedException_PassesInItsConfiguration_InTheSourceAndTheBuiltAssembly()
     {
         var source = Approvable.Replace("PROBE", "");
         Assert.Equal("Debug:  | ExportDebug:  | ExportRelease: ", Summary(ApprovalErrors(source)));
+        Assert.Equal("Debug:  | ExportDebug:  | ExportRelease: ", Summary(BuiltErrors(source)));
+        var debug = BuiltSurface.Read(Compile(source, BuildConfiguration.Editor));
+        Assert.Contains(debug, r => r.Name == "OnSignal" && r.Decision != null && r.Signature == "private System.Void OnSignal(System.Int64)");
+        Assert.DoesNotContain(BuiltSurface.Read(Compile(source, BuildConfiguration.ExportRelease)), r => r.Name == "OnSignal");
     }
 
     // The bypass the review reproduced: a [ScriptReachable] member only the export builds compile. The editor build (and the
@@ -728,7 +751,7 @@ public sealed class GeneratorTests
     public void AnExportOnlyDecision_FailsTheExportBuilds()
     {
         var source = Approvable.Replace("PROBE", "#if !TOOLS\n    [ScriptReachable(\"probe\")] private void ReviewProbe(long a) { }\n#endif");
-        foreach (var errors in new[] { ApprovalErrors(source) })
+        foreach (var errors in new[] { ApprovalErrors(source), BuiltErrors(source) })
         {
             Assert.Equal("Debug:  | ExportDebug: SB055 | ExportRelease: SB055", Summary(errors));
             Assert.Contains("GodotEnhancedInput.Thing.ReviewProbe (method private System.Void ReviewProbe(System.Int64))", errors["ExportRelease"].Single().Message);
@@ -741,7 +764,7 @@ public sealed class GeneratorTests
     public void AnEditorOnlyApproval_FailsWhereverElseTheMemberIsCompiled()
     {
         var source = Approvable.Replace("#if TOOLS\n", "").Replace("#endif\n", "").Replace("PROBE", "");
-        foreach (var errors in new[] { ApprovalErrors(source) })
+        foreach (var errors in new[] { ApprovalErrors(source), BuiltErrors(source) })
         {
             Assert.Equal("Debug:  | ExportDebug: SB055 | ExportRelease: SB055", Summary(errors));
             Assert.Contains("approves it only for Debug", errors["ExportDebug"].Single().Message);
@@ -753,7 +776,7 @@ public sealed class GeneratorTests
     public void AnEditorOnlyDecision_FailsTheEditorBuild()
     {
         var source = Approvable.Replace("PROBE", "#if TOOLS\n    [ScriptReachable(\"probe\")] private void Later(long a) { }\n#endif");
-        foreach (var errors in new[] { ApprovalErrors(source) })
+        foreach (var errors in new[] { ApprovalErrors(source), BuiltErrors(source) })
         {
             Assert.Equal("Debug: SB055 | ExportDebug:  | ExportRelease: ", Summary(errors));
             Assert.Contains("GodotEnhancedInput.Thing.Later (method private System.Void Later(System.Int64))", errors["Debug"].Single().Message);
@@ -765,7 +788,7 @@ public sealed class GeneratorTests
     public void AnOverloadOfTheApprovedMember_IsNotApproved()
     {
         var source = Approvable.Replace("PROBE", "#if TOOLS\n    [ScriptReachable(\"probe\")] private void OnSignal(long device, bool connected) { }\n#endif");
-        foreach (var errors in new[] { ApprovalErrors(source) })
+        foreach (var errors in new[] { ApprovalErrors(source), BuiltErrors(source) })
         {
             Assert.Equal("Debug: SB055 | ExportDebug:  | ExportRelease: ", Summary(errors));
             Assert.Contains("approves another signature: private System.Void OnSignal(System.Int64)", errors["Debug"].Single().Message);
@@ -775,6 +798,7 @@ public sealed class GeneratorTests
         {
             var other = Approvable.Replace("private void OnSignal(long device)", changed).Replace("PROBE", "");
             Assert.Equal("Debug: SB055 SB055 | ExportDebug:  | ExportRelease: ", Summary(ApprovalErrors(other)));
+            Assert.Equal("Debug: SB055 SB055 | ExportDebug:  | ExportRelease: ", Summary(BuiltErrors(other)));
         }
     }
 
@@ -783,7 +807,7 @@ public sealed class GeneratorTests
     public void TheApprovedMember_OnANestedType_IsNotApproved()
     {
         var source = Approvable.Replace("PROBE", "    public partial class Inner : RefCounted { [ScriptReachable(\"probe\")] private void OnSignal(long device) { } }");
-        foreach (var errors in new[] { ApprovalErrors(source) })
+        foreach (var errors in new[] { ApprovalErrors(source), BuiltErrors(source) })
         {
             Assert.Equal("Debug: SB055 | ExportDebug: SB055 | ExportRelease: SB055", Summary(errors));
             Assert.Contains("GodotEnhancedInput.Thing+Inner.OnSignal", errors["ExportRelease"].Single().Message);
@@ -796,11 +820,14 @@ public sealed class GeneratorTests
     public void AClassLevelDecision_KeepsNothingTheListDoesNotApprove()
     {
         var source = Approvable.Replace("PROBE", "") + "\n[ScriptReachable(\"probe\")]\ninternal partial class Whole : RefCounted { public void Open(long a) { } [IgnoreMember] private void Hidden() { } }\n";
-        foreach (var errors in new[] { ApprovalErrors(source) })
+        foreach (var errors in new[] { ApprovalErrors(source), BuiltErrors(source) })
         {
             Assert.Equal("Debug: SB055 | ExportDebug: SB055 | ExportRelease: SB055", Summary(errors));
             Assert.Contains("GodotEnhancedInput.Whole.Open (method public System.Void Open(System.Int64))", errors["ExportRelease"].Single().Message);
         }
+        // Its nonpublic member is SB052's to hide, as always: the built check finds it on the shipped class.
+        Assert.Contains(BuiltErrors(source.Replace("[IgnoreMember] private void Hidden", "private void Hidden"))["ExportRelease"],
+            d => d.Code == "SB052" && d.Message.Contains("Whole.Hidden", StringComparison.Ordinal));
     }
 
     // A property's accessors are part of its signature: a nonpublic setter beside a public getter is what scripts write
@@ -809,7 +836,7 @@ public sealed class GeneratorTests
     public void APropertysAccessors_ArePartOfItsApproval()
     {
         var source = Approvable.Replace("PROBE", "    [ScriptReachable(\"probe\")] public int Size { get; private set; }");
-        foreach (var errors in new[] { ApprovalErrors(source) })
+        foreach (var errors in new[] { ApprovalErrors(source), BuiltErrors(source) })
         {
             Assert.Equal("Debug: SB055 | ExportDebug: SB055 | ExportRelease: SB055", Summary(errors));
             Assert.Contains("(property System.Int32 Size { public get; private set; })", errors["ExportRelease"].Single().Message);
@@ -820,11 +847,14 @@ public sealed class GeneratorTests
                    "reason": "test", "approval": "test" } ] }
             """));
         Assert.Equal(2, approvedOther.Count);
-        foreach (var errors in new[] { ApprovalErrors(source, approvedOther) })
+        foreach (var errors in new[] { ApprovalErrors(source, approvedOther), BuiltErrors(source, approvedOther) })
         {
             Assert.Equal("Debug: SB055 SB055 | ExportDebug: SB055 SB055 | ExportRelease: SB055 SB055", Summary(errors));
             Assert.Contains(errors["ExportRelease"], d => d.Message.Contains("approves another signature: System.Int32 Size { public get; public set; }", StringComparison.Ordinal));
         }
+        // A nonpublic setter scripts reach on a property no rule keeps is SB052's to hide in the built check too.
+        var bare = Approvable.Replace("PROBE", "    public int Size { get; private set; }");
+        Assert.Contains(BuiltErrors(bare)["ExportRelease"], d => d.Code == "SB052" && d.Message.Contains("Thing.Size", StringComparison.Ordinal));
     }
 
     // An entry approved for a configuration whose member is gone fails too: the list stays what the code does.
@@ -832,7 +862,7 @@ public sealed class GeneratorTests
     public void AnApprovedMemberThatIsGone_FailsItsConfiguration()
     {
         var source = Approvable.Replace("[ScriptReachable(\"the engine calls it by name\")] private", "[IgnoreMember] private").Replace("PROBE", "");
-        foreach (var errors in new[] { ApprovalErrors(source) })
+        foreach (var errors in new[] { ApprovalErrors(source), BuiltErrors(source) })
         {
             Assert.Equal("Debug: SB055 | ExportDebug:  | ExportRelease: ", Summary(errors));
             Assert.Contains("is approved for this configuration", errors["Debug"].Single().Message);

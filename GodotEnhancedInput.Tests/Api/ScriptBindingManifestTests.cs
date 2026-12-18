@@ -190,8 +190,8 @@ public sealed class ScriptBindingManifestTests
     /// SB052's exception (and SB053's), a member kept registered for scripts by a <c>[ScriptReachable]</c> decision, is the
     /// project owner's decision each time (#172). The approved ones are the single list
     /// tools/BindingGenerator/script-reachable-approved.json, each with its declaring type, complete signature and the
-    /// build configurations it is approved for; the binding generator checks every configuration's source against
-    /// it. This checks the running editor build (Debug, TOOLS): every member of every class of the
+    /// build configurations it is approved for; the binding generator checks every configuration's source and compiled
+    /// assembly against it. This checks the running editor build (Debug, TOOLS): every member of every class of the
     /// assembly, editor-only ones included, that carries the attribute (or, for its public members, whose class does) and
     /// is not [IgnoreMember] must be an entry approved for Debug, with the same signature, and every entry approved for
     /// Debug must be there.

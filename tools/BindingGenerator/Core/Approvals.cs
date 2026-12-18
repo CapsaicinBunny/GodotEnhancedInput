@@ -25,8 +25,8 @@ internal sealed record DecidedMember(string DeclaringType, string Kind, string N
 /// <see cref="RelativePath"/>. A member that stays registered for scripts because of <c>[ScriptReachable]</c> (on the
 /// member, or on its class for its public members) must be an entry here, with the same declaring type, signature and
 /// a configuration it is approved for; anything else fails (SB055). The generator checks each configuration's source as
-/// Godot's generators register it, and the engine test checks the running editor build: both read this file. Only the
-/// project owner adds an entry.
+/// Godot's generators register it, <c>--check-built</c> checks each configuration's compiled assembly, and the engine
+/// test checks the running editor build: all three read this file. Only the project owner adds an entry.
 /// </summary>
 internal static class Approvals
 {
@@ -88,8 +88,8 @@ internal static class Approvals
 }
 
 /// <summary>
-/// The member signatures the approved list records, the same text from Roslyn symbols (the generator) and from
-/// reflection (the engine test): types by their metadata names (<c>System.Int64</c>,
+/// The member signatures the approved list records, the same text from Roslyn symbols (the generator), from metadata
+/// (<see cref="BuiltSurface"/>) and from reflection (the engine test): types by their metadata names (<c>System.Int64</c>,
 /// nested <c>Outer+Inner</c>, generic <c>List`1[System.Int32]</c>, <c>T[]</c>, by reference <c>T&amp;</c>), and the
 /// C# access of the member or of each property accessor.
 /// <list type="bullet">
