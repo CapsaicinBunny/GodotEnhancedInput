@@ -15,7 +15,7 @@ namespace GodotEnhancedInput;
 /// using var driving = input.Vehicle.Push(user);
 /// </code>
 /// Every member that reads or holds takes the user explicitly: nothing in generated code defaults to a user
-/// (api-proposal.md §6).
+///.
 /// The class has one property per action and one nested class per mapping context (with that context's
 /// actions). Members are resolved by stable id when the class is created, so renaming a display name does
 /// not break code; renaming an id keeps working through its former ids. Regenerate after adding, removing
@@ -96,7 +96,9 @@ public static class InputCodeGenerator
         foreach (var context in contexts)
         {
             var property = top.Take(Identifier(context.Name));
-            var type = top.Take(property + "Context");
+            // A context's type never takes a name the generated code uses for one of the plugin's own types.
+            var wanted = property + "Context";
+            var type = top.Take(wanted == nameof(EnhancedInputMappingContext) ? wanted + "Type" : wanted);
             contextNames.Add((property, type));
         }
         // Typed readers come after every other name, so adding them never renames a property.
@@ -153,7 +155,7 @@ public static class InputCodeGenerator
         foreach (var action in actions) WriteReaders(w, action, actionNames[action], readerNames[action], tryReaderNames[action]);
         w.Line();
         w.Line("/// <summary>Loads the config from <see cref=\"ConfigPath\"/>.</summary>");
-        w.Line($"public {className}() : this(ResourceLoader.Load<EnhancedInputConfig>(ConfigPath)) {{ }}");
+        w.Line($"public {className}() : this(global::Godot.ResourceLoader.Load<EnhancedInputConfig>(ConfigPath)) {{ }}");
         w.Line();
         w.Line("/// <summary>Resolves the members from a loaded config (one with the same ids, e.g. a modded copy).</summary>");
         w.Line($"public {className}(EnhancedInputConfig config)");
@@ -166,17 +168,17 @@ public static class InputCodeGenerator
         w.Line("private static EnhancedInputAction Resolve(EnhancedInputConfig config, string id)");
         w.Open();
         w.Line("var action = config?.FindAction(id);");
-        w.Line($"if (action == null) GD.PushError($\"{className}: no action '{{id}}' in {{config?.ResourcePath ?? \"the config\"}}; regenerate the class.\");");
+        w.Line($"if (action == null) global::Godot.GD.PushError($\"{className}: no action '{{id}}' in {{config?.ResourcePath ?? \"the config\"}}; regenerate the class.\");");
         w.Line("return action;");
         w.Close();
         w.Line();
-        w.Line("private static InputUser Required(InputUser user) => user ?? throw new System.ArgumentNullException(nameof(user));");
-        w.Line("private static InputFrame Required(InputFrame frame) => frame ?? throw new System.ArgumentNullException(nameof(frame));");
+        w.Line("private static InputUser Required(InputUser user) => user ?? throw new global::System.ArgumentNullException(nameof(user));");
+        w.Line("private static InputFrame Required(InputFrame frame) => frame ?? throw new global::System.ArgumentNullException(nameof(frame));");
         w.Line();
         w.Line("private static EnhancedInputMappingContext ResolveContext(EnhancedInputConfig config, string id)");
         w.Open();
         w.Line("var context = config?.FindContext(id);");
-        w.Line($"if (context == null) GD.PushError($\"{className}: no mapping context '{{id}}' in {{config?.ResourcePath ?? \"the config\"}}; regenerate the class.\");");
+        w.Line($"if (context == null) global::Godot.GD.PushError($\"{className}: no mapping context '{{id}}' in {{config?.ResourcePath ?? \"the config\"}}; regenerate the class.\");");
         w.Line("return context;");
         w.Close();
         WriteUserView(w, className, forName, boundType, findName, findContextName, ownedName, actions, actionNames, contexts, contextNames);
@@ -250,10 +252,10 @@ public static class InputCodeGenerator
         foreach (var (_, name) in names) tryReaders.Add(inner.Take("TryRead" + name));
         var pushes = new List<string>();
         foreach (var (property, _) in contextNames) pushes.Add(inner.Take("Push" + property));
-        string noUser = $"throw new System.InvalidOperationException(\"This {boundType} has no user: get one from {className}.{forName}(user).\");";
+        string noUser = $"throw new global::System.InvalidOperationException(\"This {boundType} has no user: get one from {className}.{forName}(user).\");";
 
         w.Line();
-        w.Line("private static readonly System.Collections.Generic.HashSet<string> _missingWarned = new();");
+        w.Line("private static readonly global::System.Collections.Generic.HashSet<string> _missingWarned = new();");
         w.Line();
         w.Line("// The user's own action with this stable id (its id or a former one, never a name). This class's own when the user is");
         w.Line("// closed, or has no configuration of its own; when its configuration lacks the id, this class's own too, with a");
@@ -264,13 +266,13 @@ public static class InputCodeGenerator
         w.Line("if (!user.IsOpen) return own;");
         w.Line("EnhancedInputAction found = null;");
         w.Line("try { found = user.FindAction(id); }");
-        w.Line("catch (System.ArgumentException) { }   // the id is not there, and the lookup went on to a name several actions have");
-        w.Line("if (found != null && (found.Id == id || System.Array.IndexOf(found.FormerIds, id) >= 0)) return found;");
+        w.Line("catch (global::System.ArgumentException) { }   // the id is not there, and the lookup went on to a name several actions have");
+        w.Line("if (found != null && (found.Id == id || global::System.Array.IndexOf(found.FormerIds, id) >= 0)) return found;");
         w.Line("if (user.Configuration != null)");
         w.Open();
         w.Line("lock (_missingWarned)");
         w.Line("    if (_missingWarned.Add(id))");
-        w.Line($"        GD.PushWarning($\"{className}: the user's configuration has no action '{{id}}'; its reads through {forName}(user) are idle. Regenerate the class, or keep the id among the action's former ids.\");");
+        w.Line($"        global::Godot.GD.PushWarning($\"{className}: the user's configuration has no action '{{id}}'; its reads through {forName}(user) are idle. Regenerate the class, or keep the id among the action's former ids.\");");
         w.Close();
         w.Line("return own;");
         w.Close();
@@ -283,10 +285,10 @@ public static class InputCodeGenerator
         w.Line("if (!user.IsOpen) return own;");
         w.Line("EnhancedInputMappingContext found = null;");
         w.Line("try { found = user.FindContext(id); }");
-        w.Line("catch (System.ArgumentException) { }");
-        w.Line("if (found != null && (found.Id == id || System.Array.IndexOf(found.FormerIds, id) >= 0)) return found;");
+        w.Line("catch (global::System.ArgumentException) { }");
+        w.Line("if (found != null && (found.Id == id || global::System.Array.IndexOf(found.FormerIds, id) >= 0)) return found;");
         w.Line("if (user.Configuration == null) return own;");
-        w.Line($"throw new System.InvalidOperationException($\"{className}: the user's configuration has no mapping context '{{id}}'. Regenerate the class, or keep the id among the context's former ids.\");");
+        w.Line($"throw new global::System.InvalidOperationException($\"{className}: the user's configuration has no mapping context '{{id}}'. Regenerate the class, or keep the id among the context's former ids.\");");
         w.Close();
         w.Line();
         w.Line("// A frame of the view's own user (it reads idle once the user is closed); another user's is an error, also once the");
@@ -296,7 +298,7 @@ public static class InputCodeGenerator
         w.Line($"if (user == null) {noUser}");
         w.Line("Required(frame);");
         w.Line("if (frame.User is { } owner && !owner.Id.Equals(user.Id))");
-        w.Line($"    throw new System.ArgumentException(\"The frame is another user's: read it through that user's {forName}(user).\", nameof(frame));");
+        w.Line($"    throw new global::System.ArgumentException(\"The frame is another user's: read it through that user's {forName}(user).\", nameof(frame));");
         w.Line("return frame;");
         w.Close();
         w.Line();
@@ -393,7 +395,7 @@ public static class InputCodeGenerator
         w.Line($"var exists = {target}.TryRead({property}, out InputSample sample, out status);");
         w.Line("value = sample.Value;");
         w.Line("if (!exists || value.IsPresent) return exists;");
-        w.Line("status = ReadStatus.Absent;");
+        w.Line("status = global::GodotEnhancedInput.ReadStatus.Absent;");
         w.Line("return false;");
         w.Close();
     }

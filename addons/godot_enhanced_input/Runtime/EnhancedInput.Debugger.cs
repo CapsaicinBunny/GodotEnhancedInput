@@ -13,9 +13,11 @@ namespace GodotEnhancedInput;
 public partial class EnhancedInput
 {
     /// <summary>The debugger message prefix shared with the editor plugin.</summary>
-    public const string DebuggerCapture = "enhanced_input";
+    internal const string DebuggerCapture = "enhanced_input";
 
+    [IgnoreMember]
     private bool _debuggerRegistered, _streamingProfile;
+    [IgnoreMember]
     private int _streamCapacity = 600;
     private HashSet<string> _streamActions;
     private readonly List<ProfiledFrame> _streamQueue = new();
@@ -29,12 +31,20 @@ public partial class EnhancedInput
         public bool WasEnabled;
         public HashSet<string> Actions;
     }
+    [IgnoreMember]
     private double _sinceStream;
+    [IgnoreMember]
     private int _streamDropped;
 
-    /// <summary>Most ticks sent in one message; older queued ticks are dropped when the editor falls behind.</summary>
-    public const int MaxFramesPerMessage = 120;
+    // A streamed frame that could not be written (a custom payload's ToJson threw), logged once per run.
+    [IgnoreMember]
+    internal readonly FaultRuns StreamFaults = new();
+    private const string StreamFrameOperation = "writing a profiled frame for the debugger";
 
+    /// <summary>Most ticks sent in one message; older queued ticks are dropped when the editor falls behind.</summary>
+    internal const int MaxFramesPerMessage = 120;
+
+    [IgnoreMember]
     private void RegisterDebuggerCapture()
     {
         if (_debuggerRegistered || Engine.IsEditorHint() || !EngineDebugger.IsActive()) return;
@@ -43,6 +53,7 @@ public partial class EnhancedInput
         _debuggerRegistered = true;
     }
 
+    [IgnoreMember]
     private void UnregisterDebuggerCapture()
     {
         StopStreamingProfile();
@@ -51,6 +62,7 @@ public partial class EnhancedInput
         _debuggerRegistered = false;
     }
 
+    [IgnoreMember]
     internal bool OnDebuggerMessage(string message, Godot.Collections.Array data)
     {
         switch (message)
@@ -72,6 +84,7 @@ public partial class EnhancedInput
         return false;
     }
 
+    [IgnoreMember]
     internal void StopStreamingProfile()
     {
         _streamingProfile = false;
@@ -95,6 +108,7 @@ public partial class EnhancedInput
 
     private readonly List<InputPlayer> _streamTargets = new(), _streamGone = new();
 
+    [IgnoreMember]
     internal void StreamProfilerFrames(double delta)
     {
         if (!_streamingProfile) return;
@@ -136,7 +150,21 @@ public partial class EnhancedInput
         int start = System.Math.Max(0, _streamQueue.Count - MaxFramesPerMessage);
         _streamDropped += start;
         var frames = new JsonArray();
-        for (int i = start; i < _streamQueue.Count; i++) frames.Add(InputProfiler.FrameToJson(_streamQueue[i]));
+        for (int i = start; i < _streamQueue.Count; i++)
+        {
+            // A frame whose custom payload cannot write itself is refused, logged once per run of failures, and counted
+            // as dropped; the other frames are sent (#158, Step 7 decision 3).
+            try
+            {
+                frames.Add(InputProfiler.FrameToJson(_streamQueue[i]));
+                StreamFaults.Succeeded(this, StreamFrameOperation);
+            }
+            catch (System.Exception e) when (CustomPayloads.PayloadFailed(e, out _))
+            {
+                _streamDropped++;
+                StreamFaults.Failed(this, StreamFrameOperation, e);
+            }
+        }
         _streamQueue.Clear();
         var message = new JsonObject { ["frames"] = frames, ["dropped"] = _streamDropped };
         var arrivals = new JsonArray();

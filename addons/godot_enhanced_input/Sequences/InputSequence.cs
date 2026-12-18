@@ -6,11 +6,11 @@ using Godot.Collections;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// A macro: a graph of steps a player performs in order — presses, chords, stick motions, waits, conditions — with
+/// A macro: a graph of steps a user performs in order — presses, chords, stick motions, waits, conditions — with
 /// markers on the way that raise events, fire actions or play haptics. It starts at its <see cref="StartNode"/>; after
 /// each node come the nodes it links to, and when several follow one, the first to be done wins (alternatives). Reaching
 /// an <see cref="EndNode"/> completes it. A <see cref="SequenceTrigger"/> on a mapping (usually one with no input) fires
-/// its action then. Each player's progress is its own; the resource is shared.
+/// its action then. Each user's progress is its own; the resource is shared.
 /// </summary>
 [Tool]
 [Icon("res://addons/godot_enhanced_input/Icons/InputTrigger.svg")]
@@ -87,7 +87,7 @@ public partial class InputSequence : Resource
     [Export] public bool RestartWithLatePress { get; set; }
 
     /// <summary>Called after each step a user takes in this sequence, with the user (null for a run made by a tool).</summary>
-    public event Action<InputUser, SequenceRun> Stepped;
+    internal event Action<InputUser, SequenceRun> Stepped;
 
     // The same, with the runtime: the editor's test view runs a sequence on a runtime of its own.
     internal event Action<InputPlayer, SequenceRun> SteppedOnRuntime;
@@ -102,6 +102,7 @@ public partial class InputSequence : Resource
     private bool _indexed;
 
     /// <summary>A sequence: start, the steps in order, end.</summary>
+    [IgnoreMember]
     public static InputSequence Chain(params SequenceNode[] steps)
     {
         var sequence = new InputSequence();
@@ -129,6 +130,7 @@ public partial class InputSequence : Resource
     }
 
     /// <summary>Links two nodes by id (once).</summary>
+    [IgnoreMember]
     public void Link(int from, int to)
     {
         foreach (var link in Links)
@@ -138,6 +140,7 @@ public partial class InputSequence : Resource
     }
 
     /// <summary>Wires a modifier node into a step's value, or into another modifier node (once; one wire into each).</summary>
+    [IgnoreMember]
     public void LinkValue(int modifier, int to)
     {
         for (int i = ValueLinks.Count - 1; i >= 0; i--)
@@ -147,6 +150,7 @@ public partial class InputSequence : Resource
     }
 
     /// <summary>The modifier nodes wired into a node's value, in the order they run (the furthest first).</summary>
+    [ApiTier(ApiTier.Tooling)]
     public List<ModifierNode> ModifiersOf(int id)
     {
         var chain = new List<ModifierNode>();
@@ -165,6 +169,8 @@ public partial class InputSequence : Resource
     }
 
     /// <summary>An id no node has.</summary>
+    [IgnoreMember]
+    [ApiTier(ApiTier.Tooling)]
     public int NextId()
     {
         int max = 0;
@@ -174,6 +180,7 @@ public partial class InputSequence : Resource
     }
 
     /// <summary>The node with an id, or null.</summary>
+    [IgnoreMember]
     public SequenceNode Find(int id)
     {
         foreach (var node in Nodes)
@@ -193,6 +200,7 @@ public partial class InputSequence : Resource
     }
 
     /// <summary>The ids of the nodes that follow a node.</summary>
+    [ApiTier(ApiTier.Tooling)]
     public List<int> NextIds(int id)
     {
         var ids = new List<int>();
@@ -207,6 +215,7 @@ public partial class InputSequence : Resource
     /// nodes, each chain in a row ending under the step it feeds, chains that would touch in rows of their own.
     /// <paramref name="sizeOf"/> gives each node's size (an editor passes the drawn sizes; null: an estimate).
     /// </summary>
+    [ApiTier(ApiTier.Tooling)]
     public void LayOut(Func<SequenceNode, Vector2> sizeOf = null, float gapX = 80f, float gapY = 40f)
     {
         Vector2 Size(SequenceNode node)
@@ -272,7 +281,7 @@ public partial class InputSequence : Resource
         foreach (var (_, steps) in columns)
             foreach (var step in steps)
             {
-                if (!step.TakesValue) continue;
+                if (!step.Takes()) continue;
                 var chain = ModifiersOf(step.Id);
                 if (chain.Count == 0) continue;
                 foreach (var modifier in chain) inChain.Add(modifier.Id);
@@ -325,9 +334,11 @@ public partial class InputSequence : Resource
     }
 
     /// <summary>Forgets the indexed graph (after editing nodes or links in place).</summary>
+    [IgnoreMember]
     public void Invalidate() => _indexed = false;
 
     // Checked each step without allocating: nodes or links added, removed or replaced (in place: Invalidate).
+    [IgnoreMember]
     private void EnsureIndexed()
     {
         if (_indexed && _nodes.Count == _nodeCount && _links.Count == _linkCount && _valueLinks.Count == _valueLinkCount) return;
@@ -357,7 +368,7 @@ public partial class InputSequence : Resource
         _reach = null;   // worked out when Strict Order with a tolerance first asks
         _chains = new ModifierNode[_nodeCount][];
         for (int i = 0; i < _nodeCount; i++)
-            _chains[i] = _nodeList[i] is { TakesValue: true } step ? ModifiersOf(step.Id).ToArray() : System.Array.Empty<ModifierNode>();
+            _chains[i] = _nodeList[i] is { } step && step.Takes() ? ModifiersOf(step.Id).ToArray() : System.Array.Empty<ModifierNode>();
     }
 
     /// <summary>True when a node of the sequence reads other actions (or raw inputs, which every sequence does).</summary>
@@ -365,28 +376,34 @@ public partial class InputSequence : Resource
     {
         get
         {
-            if (CancelWhen != null && CancelWhen.ReadsOtherActions) return true;
+            if (CancelWhen != null && CancelWhen.ReadsActions()) return true;
             foreach (var node in Nodes)
-                if (node != null && node.ReadsOtherActions) return true;
+                if (node != null && node.ReadsActions()) return true;
             return false;
         }
     }
 
     /// <summary>The actions the sequence reads.</summary>
+    [ApiTier(ApiTier.Tooling)]
     public void CollectActions(List<EnhancedInputAction> into)
     {
-        CancelWhen?.CollectActions(into);
-        foreach (var node in Nodes) node?.CollectActions(into);
+        CancelWhen?.GatherActions(into);
+        foreach (var node in Nodes) node?.GatherActions(into);
     }
 
     /// <summary>
     /// When the sequence contains itself — a Trigger step holding a Sequence trigger whose sequence leads back to it,
     /// directly or through others — the sequences on the way, from this one to the repeated one; null when it does not.
-    /// The nested copy never fires (a player refuses to step a sequence inside itself) and the validator reports it
+    /// The nested copy never fires (a user refuses to step a sequence inside itself) and the validator reports it
     /// (<c>sequence-nested-cycle</c>). A sequence that loops back to an earlier step in its own graph is not this: that
     /// waits for new input.
     /// </summary>
+    [ApiTier(ApiTier.Tooling)]
     public List<InputSequence> FindNestedCycle() => ResourceGraph.FindCycle(this, Nested);
+
+    /// <summary>Whether macros nest inside this one more than <see cref="ReentryGuard.MaxDepth"/> deep (deeper ones never run).</summary>
+    [IgnoreMember]
+    internal bool NestsTooDeep() => ResourceGraph.ExceedsDepth(this, Nested, ReentryGuard.MaxDepth);
 
     // The sequences a sequence holds directly: those of the Sequence triggers on its Trigger steps, in order.
     private static IEnumerable<InputSequence> Nested(InputSequence sequence)
@@ -398,6 +415,7 @@ public partial class InputSequence : Resource
     }
 
     /// <summary>The raw inputs the sequence's steps read (keys, buttons, sticks), those of macros nested in it included.</summary>
+    [ApiTier(ApiTier.Tooling)]
     public void CollectInputs(List<InputSource> into) => CollectInputs(into, new HashSet<InputSequence>());
 
     internal void CollectInputs(List<InputSource> into, HashSet<InputSequence> visiting)
@@ -407,11 +425,11 @@ public partial class InputSequence : Resource
     }
 
     /// <summary>
-    /// One step of a player's run: the nodes waited for are updated, the first one done moves the run on (passing
-    /// markers, which are queued on the player), and reaching the end completes it. Returns Triggered on the step it
+    /// One step of a user's run: the nodes waited for are updated, the first one done moves the run on (passing
+    /// markers, which are queued on the user), and reaching the end completes it. Returns Triggered on the step it
     /// completes, Ongoing while partway, Idle before the first input.
     /// </summary>
-    public TriggerPhase Step(SequenceRun run, in SequenceContext context)
+    internal TriggerPhase Step(SequenceRun run, in SequenceContext context)
     {
         EnsureIndexed();
         var phase = StepCore(run, context);
@@ -443,7 +461,7 @@ public partial class InputSequence : Resource
         else run.Watched = false;
         // Cancel When ends a run under way, and keeps one from starting while it holds (the steps still watch their
         // inputs, so a press made meanwhile is not taken as fresh later).
-        bool canceled = CancelWhen != null && CancelWhen.Evaluate(conditions);
+        bool canceled = CancelWhen != null && CancelWhen.Check(conditions);
         if (tolerant && !canceled) RememberEarlyEvents(run, conditions);
         else run.AgesKept = false;   // re-open with an empty buffer, even if there was no active run to break
         if (canceled && run.Started)
@@ -459,15 +477,15 @@ public partial class InputSequence : Resource
             var node = _nodeList[index];
             var progress = run.NodeAt(index, node.Parts);
             progress.Elapsed += context.Delta;
-            if (run.Started && node.HasWindow && node.MaxSeconds > 0f && progress.Elapsed > node.MaxSeconds + Epsilon)
+            if (run.Started && node.Windowed() && node.MaxSeconds > 0f && progress.Elapsed > node.MaxSeconds + Epsilon)
             {
                 timedOut = node.Id;
                 run.Frontier.RemoveAt(i--);
                 continue;
             }
-            bool allowed = node.Only == null || node.Only.Evaluate(conditions);
-            var result = node.Update(context, progress);   // always updated, so a press is fresh when the guard opens
-            bool inWindow = !run.Started || !node.HasWindow || progress.Elapsed + Epsilon >= node.MinSeconds;
+            bool allowed = node.Only == null || node.Only.Check(conditions);
+            var result = node.Step(context, progress);   // always updated, so a press is fresh when the guard opens
+            bool inWindow = !run.Started || !node.Windowed() || progress.Elapsed + Epsilon >= node.MinSeconds;
             if (result == NodeResult.Done && allowed && inWindow && done < 0) done = index;
         }
 
@@ -502,7 +520,7 @@ public partial class InputSequence : Resource
         {
             int index = run.Frontier[i];
             if (!run.Happened[index]) continue;
-            if (_nodeList[index].Only is { } only && !only.Evaluate(conditions)) continue;
+            if (_nodeList[index].Only is { } only && !only.Check(conditions)) continue;
             run.Started = true;
             RunMarkers(run, index, context);
             return Pass(run, index, context, conditions, early) ? TriggerPhase.Triggered : TriggerPhase.Ongoing;
@@ -582,7 +600,7 @@ public partial class InputSequence : Resource
         for (int i = 0; i < _nodeCount; i++)
         {
             run.Ages[i] += conditions.Delta;
-            if (run.Happened[i] && _nodeList[i] is { MinSeconds: <= 0f } step && (step.Only?.Evaluate(conditions) ?? true))
+            if (run.Happened[i] && _nodeList[i] is { MinSeconds: <= 0f } step && (step.Only?.Check(conditions) ?? true))
                 run.Ages[i] = 0.0;
         }
     }
@@ -605,7 +623,7 @@ public partial class InputSequence : Resource
             int index = run.Frontier[i];
             if (_nodeList[index] is not PressNode { IsEventStep: true } step || step.MinSeconds > 0f) continue;
             if (run.Ages[index] > ToleranceSeconds + Epsilon) continue;
-            if (step.Only != null && !step.Only.Evaluate(conditions)) continue;
+            if (step.Only != null && !step.Only.Check(conditions)) continue;
             return index;
         }
         return -1;
@@ -625,7 +643,7 @@ public partial class InputSequence : Resource
             {
                 // Only now, when something happened out of turn: what the nodes waited for read.
                 run.WaitedActions.Clear();
-                for (int f = 0; f < run.Frontier.Count; f++) _nodeList[run.Frontier[f]].CollectActions(run.WaitedActions);
+                for (int f = 0; f < run.Frontier.Count; f++) _nodeList[run.Frontier[f]].GatherActions(run.WaitedActions);
                 gathered = true;
             }
             if (run.WaitedActions.Contains(((PressNode)_nodeList[i]).Action)) continue;
@@ -722,7 +740,7 @@ public partial class InputSequence : Resource
                     for (int m = 0; m < progress.Memories.Length; m++) progress.Memories[m] ??= new ModifierMemory();
                 }
                 for (int m = 0; m < progress.Chain.Length; m++) progress.Memories[m].Reset();
-                node.Enter(context, progress);
+                node.Reach(context, progress);
                 run.Frontier.Add(index);
                 run.FrontierEntry.Add(p);
             }

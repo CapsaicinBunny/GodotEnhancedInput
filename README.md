@@ -1,6 +1,6 @@
 # Godot Enhanced Input
 
-<img src="docs/assets/project-icon-transparent.png" alt="Godot Enhanced Input icon" width="96" height="96">
+<img src="addons/godot_enhanced_input/project-icon.png" alt="Godot Enhanced Input icon" width="96" height="96">
 
 An action-based input add-on for Godot. Define actions like Move, Jump, and Interact, then use
 mapping contexts to change their bindings for gameplay, vehicles, or menus. Configure input in
@@ -13,7 +13,7 @@ the Godot Inspector and read actions from GDScript or C#.
 
 ## Install
 
-Requires **Godot 4.8 or later (.NET edition)** and the .NET SDK required by your Godot version.
+Requires **Godot 4.8 or later (.NET edition)** and the .NET 10 SDK; 4.8 stays the minimum for every 1.x release. See the [support and compatibility policy](docs/support-policy.md) for what is tested, what saving promises, and what later releases promise about saved files.
 The .NET edition is required even when your gameplay scripts use GDScript.
 
 1. Copy `addons/godot_enhanced_input` into your project, from this repository or from the zip on the
@@ -28,6 +28,7 @@ The .NET edition is required even when your gameplay scripts use GDScript.
 - The [documentation site](https://capsaicinbunny.github.io/GodotEnhancedInput/) has the manual and
   API reference for each release; pick a version from its version menu.
 - [Build and preview the docs locally](docs/docfx-setup.md).
+- [Contributing](CONTRIBUTING.md): building, testing, the binding generator and the rules for changes.
 
 ## Credits
 Input prompt icons by [Kenney](https://kenney-assets.itch.io/input-prompts).

@@ -19,6 +19,7 @@ public partial class PromptIconSet : Resource
     [Export] public PromptIconSet Fallback { get; set; }
 
     /// <summary>The icon for a key in a style, or null. A <see cref="Fallback"/> chain that loops back is followed once.</summary>
+    [IgnoreMember]
     public Texture2D GetIcon(string iconKey, JoypadStyle style = JoypadStyle.Generic)
     {
         if (string.IsNullOrEmpty(iconKey)) return null;
@@ -40,8 +41,9 @@ public partial class PromptIconSet : Resource
     /// The icon for a prompt, or null. A binding's own glyph for the prompt's family
     /// (<see cref="ActionBinding.PromptGlyphFor"/>: its family override, else <see cref="ActionBinding.PromptGlyph"/>)
     /// wins while the binding is not rebound (a rebound source gets the icon of what it was rebound to). The family is the
-    /// one of the controllers the player's layout limits the binding to (<see cref="ActionPrompt.Controllers"/>).
+    /// one of the controllers the user's layout limits the binding to (<see cref="ActionPrompt.Controllers"/>).
     /// </summary>
+    [IgnoreMember]
     public Texture2D GetIcon(ActionPrompt prompt)
     {
         if (prompt.LayoutSetsGlyph) return prompt.LayoutGlyph ?? GetIcon(prompt.IconKey, prompt.Style);
@@ -72,5 +74,6 @@ public partial class PromptIconSet : Resource
     }
 
     /// <summary>Plain text in BBCode: square brackets are escaped.</summary>
-    public static string Escape(string text) => (text ?? string.Empty).Replace("[", "[lb]");
+    [IgnoreMember]
+    internal static string Escape(string text) => (text ?? string.Empty).Replace("[", "[lb]");
 }

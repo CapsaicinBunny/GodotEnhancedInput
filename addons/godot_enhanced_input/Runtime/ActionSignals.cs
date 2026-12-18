@@ -4,7 +4,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// The action signals (<c>ActionStarted</c>, <c>ActionOngoing</c>, <c>ActionTriggered</c>, <c>ActionCompleted</c>,
-/// <c>ActionCanceled</c>), declared under the same names by the player, the user and the user node.
+/// <c>ActionCanceled</c>), declared under the same names by the user and the user node.
 /// </summary>
 internal static class ActionSignals
 {

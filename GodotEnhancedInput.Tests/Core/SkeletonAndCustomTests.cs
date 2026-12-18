@@ -102,7 +102,7 @@ public class SkeletonAndCustomTests
             skeleton.Distance("ring_finger_tip", "wrist").Should().Be(-1f, "an untracked joint has no distance");
 
             var value = player.GetValue(hand);
-            value.AsVector3().Should().Be(new Vector3(0, 1, 0), "the root's position is the value's position field");
+            new Vector3(value.Raw.X, value.Raw.Y, value.Raw.Z).Should().Be(new Vector3(0, 1, 0), "the root's position is the value's position field");
             value.Invoking(v => v.AsPose()).Should().Throw<System.InvalidOperationException>("a skeleton's pose is one of its joints, picked explicitly");
             value.Sample.SourceId.Should().Be(1);
             value.Sample.Sequence.Should().NotBe(0u);
@@ -147,7 +147,7 @@ public class SkeletonAndCustomTests
             var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C",
                 Make.Bind(any, InputSourcePath.Parse("skeleton(@glove:hand)")),
-                Make.Bind(right, InputSourcePath.Parse("@glove1:hand"))));
+                Make.Bind(right, InputSourcePath.Parse("@glove[1]:hand"))));
             system.AddBackend(backend);
             var left = Hand(new Vector3(-0.3f, 1, 0));
             var rightHand = Hand(new Vector3(0.3f, 1, 0));
@@ -401,7 +401,7 @@ public class SkeletonAndCustomTests
     [Fact]
     public void SkeletonPath_IsTheBackendControl()
     {
-        var source = InputSourcePath.Parse("skeleton(@xr1:hand)");
+        var source = InputSourcePath.Parse("skeleton(@xr[1]:hand)");
         source.Kind.Should().Be(SourceKind.DeviceControl);
         source.DeviceType.Should().Be("xr");
         source.ControlName.Should().Be("hand");

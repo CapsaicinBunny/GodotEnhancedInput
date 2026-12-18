@@ -1,7 +1,8 @@
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, unlink, writeFile } from 'node:fs/promises';
 
 const docs = new URL('./', import.meta.url);
 const api = new URL('api/', docs);
+const siteApi = new URL('_site/api/', docs);
 const manual = new URL('reference/', docs);
 const screenshots = new Set(await readdir(new URL('assets/editor/', docs)));
 const workspaceScreenshots = new Map([
@@ -41,9 +42,9 @@ const categories = [
   ['conditions', /^(ActionStatus|ValueComparison)$/],
   ['events', /EventHandler$|^InputProvenance$/],
   ['actions', /^(AnalogSampling|BindingOwnership|BindingAddress|ExplicitOwner(?:Kind)?|EnhancedInputHints|InputUserOwnership)$/],
-  ['values', /^(ContactPhase|ContactSelection|InputEnumOption|EnumSelection|InputJoint|IntegerRounding|InvalidOption|StructuredReadMemory|ReadStatus)$/],
+  ['values', /^(ContactPhase|ContactSelection|InputEnumOption|EnumSelection|InputJoint|IntegerRounding|InvalidOption|ReadStatus)$/],
   ['conditions', /^TimeMeasure$/],
-  ['modifiers', /^(LatchMode|RelativeTo|IChannelMask|GyroAimSpace)$/],
+  ['modifiers', /^(LatchMode|RelativeTo|GyroAimSpace)$/],
   ['triggers', /^(CrossingDirection|VelocityMeasure|MissedPulses)$/],
   ['sequences', /^(PressMoment|TurnSense|RecordedPress)$/],
   ['runtime', /^(JoinMode|RawInputState|RawKind|ReconnectPolicy|InjectionHandle|VirtualControlHandle|InputTester)$/],
@@ -57,7 +58,7 @@ const categories = [
   ['nodes', /Node$|Adapter$|^(Virtual|TouchLayout|TouchControl|TouchZone)/],
   ['runtime', /^(EnhancedInput$|InputUser|InputRoute|UserRef|InputJoin|InputScope|InputFrame|InputLoop|TickMode|IntakeStage|GuiPolicy|ContextHandle|ContextOptions|DeviceFilter)/],
   ['values', /Value|Sample|Snapshot|Tracking|Skeleton|Pose|InputRay|Payload|ActionState|TouchContact/],
-  ['customization', /Rebind|CaptureOptions|Profile|Preset|Prompt|Glyph|InputMode|Layout|Accessibility|Conflict/],
+  ['customization', /Rebind|CaptureOptions|Profile|Preset|Prompt|Glyph|InputControlScheme|Layout|Accessibility|Conflict/],
   ['devices', /Device|Backend|Joy|Midi|XR|Haptic|Sensor|Source|Composite|ForceFeedback/],
   ['tools', /Diagnostic|Calibration|Visualizer|Record|Profiler|Profiled|Monitor|Overlay|InputCapture|OutputTester|HistoryPlot|CurveView|HelpBar|BindingIssue|BindingValidator/],
   ['actions', /Action|Binding|Mapping|Config|InputMap|InputResource|InputCodeGenerator/],
@@ -80,6 +81,35 @@ for (const match of generated.matchAll(/^\s*- uid: (GodotEnhancedInput\.[^\r\n]+
   types.set(match[1], { uid: match[1], name: match[2], kind: match[3] });
 }
 if (types.size === 0) throw new Error('No API types found. Run DocFX metadata first.');
+
+for (const [name, { category, file }] of manualTypes) {
+  if (!types.has(`GodotEnhancedInput.${name}`)) {
+    throw new Error(`Manual page reference/${category}/${file} has no type in the current API metadata.`);
+  }
+}
+
+// Metadata can leave YAML from a previous assembly in its destination. DocFX
+// would publish those files even though they are absent from the current TOC.
+const metadata = JSON.parse(await readFile(new URL('.manifest', api), 'utf8'));
+const metadataFiles = new Set(Object.values(metadata));
+const typePages = new Set([...metadataFiles].map(file => file.replace(/\.yml$/, '.html')));
+await pruneRetiredFiles(api, /^GodotEnhancedInput(?:\.[\w]+)*\.yml$/, metadataFiles);
+await pruneRetiredFiles(siteApi, /^GodotEnhancedInput(?:\.[\w]+)*\.html$/, typePages);
+
+async function pruneRetiredFiles(directory, pattern, current) {
+  let files;
+  try {
+    files = await readdir(directory, { withFileTypes: true });
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    return;
+  }
+  for (const file of files) {
+    if (file.isFile() && pattern.test(file.name) && !current.has(file.name)) {
+      await unlink(new URL(file.name, directory));
+    }
+  }
+}
 
 const entries = new Map([...groups.keys()].map(key => [key, []]));
 const overwrites = [];

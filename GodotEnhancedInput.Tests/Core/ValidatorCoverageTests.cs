@@ -130,13 +130,13 @@ public class ValidatorCoverageTests
     {
         var jump = Make.Action("jump");
         var keyBinding = Make.Bind(jump, Key.Space);
-        keyBinding.Controllers = ControllerTypes.Xbox360;
+        keyBinding.Controllers = ControllerFamilies.Xbox360;
         var issue = Single(IssueRules.ControllersWithoutPad, Make.Context("C", keyBinding));
         issue.Severity.Should().Be(IssueSeverity.Info);
         issue.Message.Should().StartWith("key:space reads no pad or XR controller: limiting it to ").And.EndWith(" changes nothing.");
 
         var padBinding = Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A));
-        padBinding.Controllers = ControllerTypes.Xbox360;
+        padBinding.Controllers = ControllerFamilies.Xbox360;
         Of(IssueRules.ControllersWithoutPad, Make.Context("C", padBinding)).Should().BeEmpty();
         Of(IssueRules.ControllersWithoutPad, Make.Context("C", Make.Bind(jump, Key.Space))).Should().BeEmpty("an unlimited mapping");
     }
@@ -202,9 +202,9 @@ public class ValidatorCoverageTests
             .Should().BeEmpty("an action-level trigger counts too");
 
         var xbox = Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A));
-        xbox.Controllers = ControllerTypes.Xbox360;
+        xbox.Controllers = ControllerFamilies.Xbox360;
         var ps = Make.Bind(fire, InputSource.ForJoyButton(JoyButton.A));
-        ps.Controllers = ControllerTypes.DualShock3;
+        ps.Controllers = ControllerFamilies.PlayStation3;
         Of(IssueRules.InputDrivesTwoActions, Make.Context("C", xbox, ps)).Should().BeEmpty("controller limits that never overlap");
 
         Of(IssueRules.InputDrivesTwoActions, Make.Context("A", Make.Bind(jump, Key.Space)), Make.Context("B", Make.Bind(fire, Key.Space)))
@@ -214,6 +214,20 @@ public class ValidatorCoverageTests
                 Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A, 0)),
                 Make.Bind(fire, InputSource.ForJoyButton(JoyButton.A, 1))))
             .Should().BeEmpty("one button on two different pads");
+    }
+
+    [Fact]
+    public void Chords_DriveTwoActions_AsRebindConflictsDo()
+    {
+        var crouch = Make.Action("crouch");
+        var save = Make.Action("save");
+        var ctrlS = InputSource.WithModifiers(Key.S, Key.Ctrl);
+        Of(IssueRules.InputDrivesTwoActions, Make.Context("C", Make.Bind(crouch, Key.Ctrl), Make.Bind(save, ctrlS)))
+            .Should().BeEmpty("Ctrl is only the chord's modifier: pressing Ctrl does not save");
+        Of(IssueRules.InputDrivesTwoActions, Make.Context("C", Make.Bind(crouch, InputSource.WithModifiers(Key.S, Key.Shift)), Make.Bind(save, ctrlS)))
+            .Should().BeEmpty("modifiers that differ");
+        Of(IssueRules.InputDrivesTwoActions, Make.Context("C", Make.Bind(crouch, Key.S), Make.Bind(save, ctrlS)))
+            .Should().ContainSingle("Ctrl + S fires S too");
     }
 
     [Fact]

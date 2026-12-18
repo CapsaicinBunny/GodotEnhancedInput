@@ -9,7 +9,7 @@ public enum ProfileLoadStatus
     Loaded = 1,
     /// <summary>No file at the path (a first run, say): the current profile was kept.</summary>
     Missing = 2,
-    /// <summary>The file could not be opened: the current profile was kept.</summary>
+    /// <summary>The file could not be opened, or is larger than a profile may be (4 MiB): the current profile was kept.</summary>
     Unreadable = 3,
     /// <summary>The file is not a profile (not JSON, or no format number): the current profile was kept.</summary>
     NotAProfile = 4,

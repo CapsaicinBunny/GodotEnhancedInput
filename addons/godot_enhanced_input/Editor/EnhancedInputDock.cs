@@ -76,19 +76,21 @@ public partial class EnhancedInputDock : VBoxContainer
         Name = "Enhanced Input";
         CustomMinimumSize = new Vector2(0, 260);
         _theme = EditorInterface.Singleton.GetEditorTheme();
+        // First in every frame, so that after a C# reload the plugin replaces the dock before other parts process.
+        ProcessPriority = int.MinValue;
         BuildUi();
     }
 
     /// <inheritdoc/>
     public override void _Ready()
     {
-        Input.Singleton.JoyConnectionChanged += OnJoyConnectionChanged;
-        EditorInterface.Singleton.GetResourceFilesystem().FilesystemChanged += OnFilesystemChanged;
-        EditorInterface.Singleton.GetInspector().PropertyEdited += OnInspectorPropertyEdited;
-        if (_plugin != null) _plugin.ResourceSaved += OnResourceSaved;
+        Listen(Input.Singleton, Input.SignalName.JoyConnectionChanged, MethodName.OnJoyConnectionChanged);
+        Listen(EditorInterface.Singleton.GetResourceFilesystem(), EditorFileSystem.SignalName.FilesystemChanged, MethodName.OnFilesystemChanged);
+        Listen(EditorInterface.Singleton.GetInspector(), EditorInspector.SignalName.PropertyEdited, MethodName.OnInspectorPropertyEdited);
+        Listen(_plugin, EditorPlugin.SignalName.ResourceSaved, MethodName.OnResourceSaved);
         // Long tooltips break into lines: the ones built already, and those of every control added later.
         DockUi.WrapTooltips(this);
-        GetTree().NodeAdded += OnNodeAdded;
+        Listen(GetTree(), SceneTree.SignalName.NodeAdded, MethodName.OnNodeAdded);
         Refresh();
     }
 
@@ -102,15 +104,32 @@ public partial class EnhancedInputDock : VBoxContainer
     /// <inheritdoc/>
     public override void _ExitTree()
     {
-        Input.Singleton.JoyConnectionChanged -= OnJoyConnectionChanged;
-        if (IsInsideTree()) GetTree().NodeAdded -= OnNodeAdded;
-        var fs = EditorInterface.Singleton.GetResourceFilesystem();
-        if (fs != null) fs.FilesystemChanged -= OnFilesystemChanged;
-        var inspector = EditorInterface.Singleton.GetInspector();
-        if (inspector != null) inspector.PropertyEdited -= OnInspectorPropertyEdited;
-        if (_plugin != null && IsInstanceValid(_plugin)) _plugin.ResourceSaved -= OnResourceSaved;
+        Unlisten(Input.Singleton, Input.SignalName.JoyConnectionChanged, MethodName.OnJoyConnectionChanged);
+        if (IsInsideTree()) Unlisten(GetTree(), SceneTree.SignalName.NodeAdded, MethodName.OnNodeAdded);
+        Unlisten(EditorInterface.Singleton.GetResourceFilesystem(), EditorFileSystem.SignalName.FilesystemChanged, MethodName.OnFilesystemChanged);
+        Unlisten(EditorInterface.Singleton.GetInspector(), EditorInspector.SignalName.PropertyEdited, MethodName.OnInspectorPropertyEdited);
+        Unlisten(_plugin, EditorPlugin.SignalName.ResourceSaved, MethodName.OnResourceSaved);
         ExitTools();
     }
+
+    // The dock listens to editor-wide signals by method name, not with C# delegates: when the editor reloads the C#
+    // assembly (a rebuild) it keeps this dock until the plugin replaces it, and a delegate connection would come
+    // back broken, failing on every emission and on disconnect, where a connection by name keeps working (#172).
+    private void Listen(GodotObject source, StringName signal, StringName method)
+    {
+        var callable = new Callable(this, method);
+        if (source != null && !source.IsConnected(signal, callable)) source.Connect(signal, callable);
+    }
+
+    private void Unlisten(GodotObject source, StringName signal, StringName method)
+    {
+        var callable = new Callable(this, method);
+        if (source != null && IsInstanceValid(source) && source.IsConnected(signal, callable)) source.Disconnect(signal, callable);
+    }
+
+    // After a C# reload the editor keeps this dock without its C# state until the plugin replaces it on its next
+    // frame (#172); signals, deferred calls and input that reach it before then are ignored.
+    private bool Stale => _ui == null;
 
     private static bool IsOurs(GodotObject o)
         => o is EnhancedInputAction or EnhancedInputMappingContext or EnhancedInputConfig or ActionBinding or InputSource or InputModifier or InputTrigger
@@ -119,6 +138,7 @@ public partial class EnhancedInputDock : VBoxContainer
     // Edits made in the Inspector show up here at once.
     private void OnInspectorPropertyEdited(string property)
     {
+        if (Stale) return;
         var edited = EditorInterface.Singleton.GetInspector().GetEditedObject();
         if (ConfigOwningLayoutPart(edited) is { } config)
         {
@@ -131,6 +151,7 @@ public partial class EnhancedInputDock : VBoxContainer
 
     private void OnResourceSaved(Resource resource)
     {
+        if (Stale) return;
         if (resource is EnhancedInputAction action && _actionFiles.All(a => a.Action != action)
             || resource is EnhancedInputMappingContext context && _contexts.All(c => c.Context != context)
             || resource is EnhancedInputConfig config && _configs.All(c => c.Config != config))
@@ -147,12 +168,14 @@ public partial class EnhancedInputDock : VBoxContainer
 
     private void DeferredRevalidate()
     {
+        if (Stale) return;
         _revalidateQueued = false;
         Revalidate();
     }
 
     private void OnJoyConnectionChanged(long device, bool connected)
     {
+        if (Stale) return;
         RefreshPads();
         if (GlyphChoice == GlyphsAuto) RebuildBindings();   // the glyphs follow the connected pad
     }
@@ -168,6 +191,7 @@ public partial class EnhancedInputDock : VBoxContainer
 
     private void DeferredRefresh()
     {
+        if (Stale) return;
         _refreshQueued = false;
         Refresh();
     }
@@ -214,7 +238,7 @@ public partial class EnhancedInputDock : VBoxContainer
         var row = _ui.Row(8);
         panel.AddChild(row);
 
-        var logo = AssetIcon("res://addons/godot_enhanced_input/icon.svg", "InputEventAction");
+        var logo = AssetIcon("res://addons/godot_enhanced_input/project-icon.png", "InputEventAction");
         if (logo != null)
             row.AddChild(new TextureRect { Texture = logo, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, CustomMinimumSize = new Vector2(_ui.Px(18), _ui.Px(18)) });
         var brand = new Label { Text = "Enhanced Input" };
@@ -534,8 +558,8 @@ public partial class EnhancedInputDock : VBoxContainer
         var folder = _selectedPath.GetBaseDir();
         var path = $"{folder}/{name.ToLowerInvariant().Replace(' ', '_')}.tres";
         if (FileAccess.FileExists(path)) { SetStatus($"{path} already exists."); return; }
-        var error = ResourceSaver.Save(action, path);
-        if (error != Error.Ok) { SetStatus($"Could not save {path}: {error}"); return; }
+        var error = SafeResourceSave.Save(action, path);
+        if (error != Error.Ok) { SetStatus(SafeResourceSave.Failure(path, error, edit: false)); return; }
         var saved = ResourceLoader.Load<EnhancedInputAction>(path);
         _newActionName.Text = string.Empty;
         Change("Create action", binding, ActionBinding.PropertyName.Action, saved);
@@ -891,8 +915,8 @@ public partial class EnhancedInputDock : VBoxContainer
             new[] { ("*.tres", "Input mapping context") }, path =>
             {
                 var context = EnhancedInputMappingContext.Create(path.GetFile().GetBaseName());
-                var error = ResourceSaver.Save(context, path);
-                SetStatus(error == Error.Ok ? $"Created {path}" : $"Could not save {path}: {error}");
+                var error = SafeResourceSave.Save(context, path);
+                SetStatus(error == Error.Ok ? $"Created {path}" : SafeResourceSave.Failure(path, error, edit: false));
                 EditorInterface.Singleton.GetResourceFilesystem().UpdateFile(path);
                 _selectedPath = path;
                 _selectedIndex = -1;
@@ -928,16 +952,16 @@ public partial class EnhancedInputDock : VBoxContainer
                 reused++;
                 continue;
             }
-            var error = ResourceSaver.Save(action, path);
-            if (error != Error.Ok) return $"Could not save {path}: {error}";
+            var error = SafeResourceSave.Save(action, path);
+            if (error != Error.Ok) return SafeResourceSave.Failure(path, error, edit: false);
             saved[action] = ResourceLoader.Load<EnhancedInputAction>(path);
             created++;
         }
         foreach (var binding in imported.Context.Bindings) binding.Action = saved[binding.Action];
         var contextPath = dir.PathJoin("input_map.tres");
         for (int n = 2; FileAccess.FileExists(contextPath); n++) contextPath = dir.PathJoin($"input_map_{n}.tres");
-        var contextError = ResourceSaver.Save(imported.Context, contextPath);
-        if (contextError != Error.Ok) return $"Could not save {contextPath}: {contextError}";
+        var contextError = SafeResourceSave.Save(imported.Context, contextPath);
+        if (contextError != Error.Ok) return SafeResourceSave.Failure(contextPath, contextError, edit: false);
         var text = $"Imported {imported.Actions.Count} action(s) ({created} new, {reused} existing) and {imported.Context.Bindings.Count} mapping(s) into {contextPath}.";
         if (imported.Skipped.Count > 0) text += $" Skipped {imported.Skipped.Count} event(s) without an equivalent: {string.Join("; ", imported.Skipped)}.";
         if (imported.Approximated.Count > 0) text += $" Approximated {imported.Approximated.Count}: {string.Join("; ", imported.Approximated)}.";
@@ -957,8 +981,8 @@ public partial class EnhancedInputDock : VBoxContainer
             new[] { ("*.tres", "Input action") }, path =>
             {
                 var action = EnhancedInputAction.Create(path.GetFile().GetBaseName(), ActionValueKind.Digital);
-                var error = ResourceSaver.Save(action, path);
-                SetStatus(error == Error.Ok ? $"Created {path}. Drag it from the Actions tab onto a mapping context." : $"Could not save {path}: {error}");
+                var error = SafeResourceSave.Save(action, path);
+                SetStatus(error == Error.Ok ? $"Created {path}. Drag it from the Actions tab onto a mapping context." : SafeResourceSave.Failure(path, error, edit: false));
                 EditorInterface.Singleton.GetResourceFilesystem().UpdateFile(path);
                 Refresh();
                 if (error == Error.Ok && ResourceLoader.Load(path) is EnhancedInputAction saved)
@@ -974,8 +998,8 @@ public partial class EnhancedInputDock : VBoxContainer
         var entry = _contexts.FirstOrDefault(c => c.Path == path);
         if (entry.Context == null) return;
         entry.Context.NotifyBindingsChanged();
-        var error = ResourceSaver.Save(entry.Context, path);
-        if (error != Error.Ok) SetStatus($"Could not save {path}: {error}");
+        var error = SafeResourceSave.Save(entry.Context, path);
+        if (error != Error.Ok) SetStatus(SafeResourceSave.Failure(path, error, edit: true));
         Revalidate();
     }
 
@@ -1009,6 +1033,7 @@ public partial class EnhancedInputDock : VBoxContainer
     /// <inheritdoc/>
     public override void _Input(InputEvent @event)
     {
+        if (Stale) return;
         ObserveForDiagnostics(@event);
         FeedLiveProfiler(@event);
         if (_compoundNeeded > 0)
@@ -1054,7 +1079,8 @@ public partial class EnhancedInputDock : VBoxContainer
     /// <inheritdoc/>
     public override void _Process(double delta)
     {
-        (_plugin as EnhancedInputPlugin)?.EnsureInspector();
+        // After a C# reload the plugin replaces this dock here (#172).
+        if ((_plugin as EnhancedInputPlugin)?.EnsureBuilt() == true || Stale) return;
         ProcessTools(delta);
     }
 

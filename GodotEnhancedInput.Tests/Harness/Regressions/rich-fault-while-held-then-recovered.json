@@ -1,0 +1,68 @@
+{
+  "Version": 1,
+  "Scenario": "rich",
+  "Users": 2,
+  "Note": "Step 7 refusal: user 0\u0027s aim (G) held when its stage starts failing ends Canceled (BindingChanged), never released, and comes back held all along when the fault ends; user 1, served by the same resource, is untouched.",
+  "Ops": [
+    {
+      "At": 1001000,
+      "Name": "G",
+      "Pressed": true
+    },
+    {
+      "Kind": "Tick",
+      "At": 1016667,
+      "Delta": 0.016666666666666666
+    },
+    {
+      "Kind": "Fault",
+      "At": 1016667,
+      "Name": "aim",
+      "Pressed": true
+    },
+    {
+      "Kind": "Tick",
+      "At": 1033334,
+      "Delta": 0.016666666666666666
+    },
+    {
+      "Kind": "Tick",
+      "At": 1050001,
+      "Delta": 0.016666666666666666
+    },
+    {
+      "Kind": "Fault",
+      "At": 1050001,
+      "Name": "aim"
+    },
+    {
+      "Kind": "Tick",
+      "At": 1066668,
+      "Delta": 0.016666666666666666
+    },
+    {
+      "Kind": "Tick",
+      "At": 1083335,
+      "Delta": 0.016666666666666666
+    },
+    {
+      "At": 1084335,
+      "Name": "G"
+    },
+    {
+      "Kind": "Tick",
+      "At": 1100002,
+      "Delta": 0.016666666666666666
+    },
+    {
+      "Kind": "Tick",
+      "At": 1116669,
+      "Delta": 0.016666666666666666
+    },
+    {
+      "Kind": "Tick",
+      "At": 1133336,
+      "Delta": 0.016666666666666666
+    }
+  ]
+}

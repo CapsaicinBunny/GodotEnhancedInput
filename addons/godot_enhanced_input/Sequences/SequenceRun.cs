@@ -2,7 +2,7 @@ using System;
 
 namespace GodotEnhancedInput;
 
-/// <summary>One node's progress while it is waited for, per player (sequence resources are shared).</summary>
+/// <summary>One node's progress while it is waited for, per user (sequence resources are shared).</summary>
 public sealed class NodeRun
 {
     /// <summary>Seconds since the node was reached.</summary>
@@ -12,46 +12,55 @@ public sealed class NodeRun
     public double Timer;
 
     /// <summary>The angle swept so far, in degrees (motions).</summary>
-    public double Swept;
+    internal double Swept;
 
     /// <summary>The furthest a turn got so far, in degrees (motions: how far it may go back is measured from here).</summary>
-    public double Peak;
+    internal double Peak;
 
     /// <summary>The last angle read, in radians (motions).</summary>
-    public double LastAngle;
+    internal double LastAngle;
 
     /// <summary>Whether <see cref="LastAngle"/> is set.</summary>
-    public bool HasLast;
+    internal bool HasLast;
 
     /// <summary>Whether the input was down at the last step (a press needs a fresh press).</summary>
-    public bool WasDown;
+    internal bool WasDown;
 
-    /// <summary>A general flag for custom steps (set by <see cref="Fresh"/> on a run's first step).</summary>
+    /// <summary>A general flag for custom steps (set on a run's first step).</summary>
     public bool Armed;
 
     // A Flick step's recognizer state (see FlickRecognizer).
     internal int Flick;
 
+    // A custom node's own state (GetCustom): dropped when the run starts over.
+    internal object Custom;
+
+    /// <summary>The custom node's own state for this run: created the first time, dropped when the run starts over.</summary>
+    public T GetCustom<T>() where T : class, new() => CustomSlot.Get<T>(ref Custom);
+
+    /// <summary>This run's custom state if it is a <typeparamref name="T"/> (false before the first <see cref="GetCustom{T}"/> and after a reset).</summary>
+    public bool TryGetCustom<T>(out T state) where T : class => CustomSlot.TryGet(Custom, out state);
+
     /// <summary>The modifier nodes wired into the node's value, in the order they run.</summary>
-    public ModifierNode[] Chain = Array.Empty<ModifierNode>();
+    internal ModifierNode[] Chain = Array.Empty<ModifierNode>();
 
     /// <summary>
     /// The markers (by node index) on the way to this node that wait for it: on an alternative, they run only if this node
     /// is the one done first.
     /// </summary>
-    public readonly System.Collections.Generic.List<int> Markers = new();
+    internal readonly System.Collections.Generic.List<int> Markers = new();
 
     /// <summary>Each of those modifiers' memory.</summary>
-    public ModifierMemory[] Memories = Array.Empty<ModifierMemory>();
+    internal ModifierMemory[] Memories = Array.Empty<ModifierMemory>();
 
     /// <summary>The memories of a trigger step's triggers.</summary>
-    public TriggerMemory[] TriggerMemories = Array.Empty<TriggerMemory>();
+    internal TriggerMemory[] TriggerMemories = Array.Empty<TriggerMemory>();
 
     /// <summary>When each part of a chord was pressed (seconds since the node was reached; negative: not yet).</summary>
-    public double[] PartTimes = Array.Empty<double>();
+    internal double[] PartTimes = Array.Empty<double>();
 
     /// <summary>Treats inputs held now as just pressed (for a run's very first step).</summary>
-    public void Fresh()
+    internal void Fresh()
     {
         WasDown = false;
         Armed = true;
@@ -60,7 +69,7 @@ public sealed class NodeRun
     }
 
     /// <summary>Starts over.</summary>
-    public void Reset(int parts)
+    internal void Reset(int parts)
     {
         Elapsed = 0;
         Timer = 0;
@@ -71,6 +80,7 @@ public sealed class NodeRun
         WasDown = false;
         Armed = false;
         Flick = 0;
+        Custom = null;
         Markers.Clear();
         if (PartTimes.Length < parts) PartTimes = new double[parts];
         for (int i = 0; i < PartTimes.Length; i++) PartTimes[i] = -1;
@@ -90,8 +100,8 @@ public enum SequenceBreak
     OutOfTurn,
 }
 
-/// <summary>A sequence's progress for one player (kept in the trigger's memory).</summary>
-public sealed class SequenceRun
+/// <summary>A sequence's progress for one user (kept in the trigger's memory).</summary>
+internal sealed class SequenceRun
 {
     /// <summary>The nodes being waited for, by index into the sequence's nodes.</summary>
     public readonly System.Collections.Generic.List<int> Frontier = new();

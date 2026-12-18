@@ -6,7 +6,8 @@ name: Weekly verification
 #   seed range on each platform and each week (the range is in the job summary; rerun one locally with GEI_FUZZ_START
 #   and GEI_FUZZ_RUNS).
 # - Package: main's add-on zipped as a release would be, installed in a fresh Godot project, C# and GDScript smoke tests
-#   (.github/consumer-smoke/run.sh), so a packaging problem shows before release day.
+#   in the editor and in the project exported as a Linux release game (.github/consumer-smoke/run.sh), so a packaging
+#   or export problem shows before release day.
 # - Benchmark baselines: if main or the latest release tag has no stored benchmark results on some platform, or they
 #   expire within 14 days, starts Runtime benchmarks for it, so pull requests always have a baseline to compare with.
 #   Nothing is measured when the stored results are current.
@@ -78,7 +79,7 @@ jobs:
   package:
     name: Package main and test it in a clean project
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -93,10 +94,15 @@ jobs:
         id: godot
         uses: ./.github/actions/setup-godot
 
-      - name: Install the package in a clean project and run the C# and GDScript smoke tests
+      - name: Set up the Godot .NET Linux export templates (cached, SHA-512 checked)
+        id: templates
+        uses: ./.github/actions/setup-godot-templates
+
+      - name: Install the package in a clean project, run the C# and GDScript smoke tests, export it and run them in the exported game
         env:
           GODOT: ${{ steps.godot.outputs.godot }}
-        run: bash .github/consumer-smoke/run.sh godot_enhanced_input-main.zip "$GODOT"
+          TEMPLATES: ${{ steps.templates.outputs.templates }}
+        run: bash .github/consumer-smoke/run.sh godot_enhanced_input-main.zip "$GODOT" "$TEMPLATES"
 
   benchmark-baselines:
     name: Keep benchmark baselines stored

@@ -14,7 +14,7 @@
 [ext_resource type="Resource" path="res://samples/platformer_gd/input/pause_menu.tres" id="12"]
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Devices/HapticEffect.cs" id="13"]
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputBindingLayout.cs" id="14"]
-[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputMode.cs" id="15"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputControlScheme.cs" id="15"]
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Touch/TouchLayout.cs" id="16"]
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputConfig.cs" id="17"]
 
@@ -26,7 +26,7 @@ Layouts = Array[ExtResource("14")]([])
 TouchLayouts = Array[ExtResource("16")]([])
 HapticEffects = Array[ExtResource("13")]([])
 DefaultSettings = Dictionary[String, float]({})
-Modes = Array[ExtResource("15")]([])
+ControlSchemes = Array[ExtResource("15")]([])
 StartupContexts = Array[ExtResource("10")]([ExtResource("11")])
 Contexts = Array[ExtResource("10")]([ExtResource("11"), ExtResource("12")])
 Actions = Array[ExtResource("1")]([ExtResource("2"), ExtResource("3"), ExtResource("4"), ExtResource("5"), ExtResource("6"), ExtResource("7"), ExtResource("8"), ExtResource("9")])

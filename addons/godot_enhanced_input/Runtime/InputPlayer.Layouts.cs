@@ -9,13 +9,16 @@ internal partial class InputPlayer
     /// <summary>Emitted when the player switches layouts (the new layout's id; empty for the base bindings).</summary>
     [Signal] public delegate void LayoutChangedEventHandler(string layoutId);
 
+    [IgnoreMember]
     private InputBindingLayout _layout;
+    [IgnoreMember]
     private long _layoutSignature;
 
     /// <summary>
     /// The binding layout the player uses, or null for the base bindings (the default layout). Setting it is
     /// <see cref="SetLayout(InputBindingLayout)"/>.
     /// </summary>
+    [IgnoreMember]
     public InputBindingLayout Layout
     {
         get => _layout;
@@ -23,12 +26,14 @@ internal partial class InputPlayer
     }
 
     /// <summary>The id of the layout the player uses (empty: the base bindings).</summary>
+    [IgnoreMember]
     public string LayoutId => _layout?.Id ?? string.Empty;
 
     /// <summary>
     /// Switches to a layout of the loaded configuration by id or display name (empty or null: the base
     /// bindings). False, and nothing changes, when the configuration has no such layout.
     /// </summary>
+    [IgnoreMember]
     public bool SetLayout(string idOrName)
     {
         if (string.IsNullOrEmpty(idOrName))
@@ -48,6 +53,7 @@ internal partial class InputPlayer
     /// keeps its state (a hold under way goes on); one that changed starts afresh, ending as
     /// <see cref="InputEndReason.LayoutChanged"/>. The player's own rebinds still apply on top of the layout.
     /// </summary>
+    [IgnoreMember]
     public void SetLayout(InputBindingLayout layout)
     {
         if (ReferenceEquals(_layout, layout)) return;
@@ -67,6 +73,7 @@ internal partial class InputPlayer
     }
 
     // The layout the profile names, once the configuration has it (a profile set before the config waits for it).
+    [IgnoreMember]
     private void ApplyProfileLayout()
     {
         var id = _profile?.Layout;
@@ -76,6 +83,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Goes back to the base bindings (the default layout).</summary>
+    [IgnoreMember]
     public void ResetLayout() => SetLayout((InputBindingLayout)null);
 
     /// <summary>The layouts the player can switch to: the loaded configuration's.</summary>
@@ -92,14 +100,16 @@ internal partial class InputPlayer
     /// A binding as the player's layout resolves it (what it reads before the player's own rebinds, its modifiers,
     /// triggers, whether it is used, its glyph) in <paramref name="context"/>: only the layout's overrides for that
     /// context apply. A null context means the first of the player's known contexts (<see cref="GetKnownContexts"/>)
-    /// that holds the binding; when none does, the binding resolves as it is authored.
+    /// that holds the binding; when none does, the binding resolves as it is authored. The lists are the authored ones,
+    /// for the runtime: a public read hands out <see cref="ResolvedBinding.Snapshot"/>.
     /// </summary>
     public ResolvedBinding ResolveBinding(ActionBinding binding, EnhancedInputMappingContext context = null)
-        => InputBindingLayout.Resolve(_layout, context ?? ContextOf(binding), binding);
+        => InputBindingLayout.ResolveLive(_layout, context ?? ContextOf(binding), binding);
 
     // The context a binding is read in when a caller names none: the first known context (active ones by priority,
     // then registered ones) that holds it in the player's layout. Null without a layout (nothing to resolve) or when
     // no known context holds it.
+    [IgnoreMember]
     private EnhancedInputMappingContext ContextOf(ActionBinding binding)
     {
         if (binding == null || _layout == null) return null;
@@ -135,18 +145,22 @@ internal partial class InputPlayer
     }
 
     /// <summary>The triggers a binding has in the player's layout. <paramref name="context"/> is the context the binding is read in; only the layout's overrides for that context apply. A null context means the first of the player's known contexts (<see cref="GetKnownContexts"/>) that holds the binding.</summary>
+    [IgnoreMember]
     public Godot.Collections.Array<InputTrigger> GetEffectiveTriggers(ActionBinding binding, EnhancedInputMappingContext context = null)
-        => _layout == null || binding == null ? binding?.Triggers : ResolveBinding(binding, context).Triggers;
+        => _layout == null || binding == null ? binding?.Triggers : ResolveBinding(binding, context).TriggerList;
 
     /// <summary>The glyph a binding's prompts show in the player's layout (null: automatic). <paramref name="context"/> is the context the binding is read in; only the layout's overrides for that context apply. A null context means the first of the player's known contexts (<see cref="GetKnownContexts"/>) that holds the binding.</summary>
+    [IgnoreMember]
     public Texture2D GetEffectivePromptGlyph(ActionBinding binding, EnhancedInputMappingContext context = null)
         => _layout == null || binding == null ? binding?.PromptGlyph : ResolveBinding(binding, context).PromptGlyph;
 
     /// <summary>What a binding reads in the player's layout, in a context, before the player's own rebinds.</summary>
+    [IgnoreMember]
     private InputSource LayoutSource(ActionBinding binding, EnhancedInputMappingContext context)
         => _layout == null || binding == null ? binding?.Source : ResolveBinding(binding, context).Source;
 
     // Whether the layout (or one it inherits from) changed since the bindings were compiled.
+    [IgnoreMember]
     private bool LayoutIsStale() => _layout != null && _layout.Signature != _layoutSignature;
 
     // ------------------------------------------------------------------
@@ -154,35 +168,41 @@ internal partial class InputPlayer
     // ------------------------------------------------------------------
 
     /// <summary>The slot a binding is rebound by in the player's layout (empty: not rebindable there). <paramref name="context"/> is the context the binding is read in; only the layout's overrides for that context apply. A null context means the first of the player's known contexts (<see cref="GetKnownContexts"/>) that holds the binding.</summary>
+    [IgnoreMember]
     public string GetEffectiveRebindId(ActionBinding binding, EnhancedInputMappingContext context = null)
         => binding == null ? string.Empty : _layout == null ? binding.RebindId ?? string.Empty : ResolveBinding(binding, context).RebindId;
 
     /// <summary>The input modes a binding belongs to in the player's layout (empty: every mode). <paramref name="context"/> is the context the binding is read in; only the layout's overrides for that context apply. A null context means the first of the player's known contexts (<see cref="GetKnownContexts"/>) that holds the binding.</summary>
+    [IgnoreMember]
     public string[] GetEffectiveGroups(ActionBinding binding, EnhancedInputMappingContext context = null)
-        => binding == null ? System.Array.Empty<string>() : _layout == null ? binding.Groups : ResolveBinding(binding, context).Groups;
+        => binding == null ? System.Array.Empty<string>() : _layout == null ? binding.Groups : ResolveBinding(binding, context).GroupList;
 
     /// <summary>The controllers a binding works on in the player's layout (none: every controller). <paramref name="context"/> is the context the binding is read in; only the layout's overrides for that context apply. A null context means the first of the player's known contexts (<see cref="GetKnownContexts"/>) that holds the binding.</summary>
-    public ControllerTypes GetEffectiveControllers(ActionBinding binding, EnhancedInputMappingContext context = null)
-        => binding == null ? ControllerTypes.None : _layout == null ? binding.Controllers : ResolveBinding(binding, context).Controllers;
+    [IgnoreMember]
+    public ControllerFamilies GetEffectiveControllers(ActionBinding binding, EnhancedInputMappingContext context = null)
+        => binding == null ? ControllerFamilies.None : _layout == null ? binding.Controllers : ResolveBinding(binding, context).Controllers;
 
     // An action's own settings as the player's layout has them, resolved once per plan (cleared when it compiles).
     private readonly Dictionary<EnhancedInputAction, ResolvedAction> _actionSettings = new();
 
-    /// <summary>An action's own modifiers, triggers, events and accumulation as the player's layout has them.</summary>
+    /// <summary>An action's own modifiers, triggers, events and accumulation as the player's layout has them: the authored lists, for the runtime (a public read hands out <see cref="ResolvedAction.Snapshot"/>).</summary>
     public ResolvedAction GetEffectiveActionSettings(EnhancedInputAction action)
     {
         if (action == null) return default;
-        if (_layout == null) return InputBindingLayout.ResolveAction(null, action);
-        if (!_actionSettings.TryGetValue(action, out var settings)) _actionSettings[action] = settings = InputBindingLayout.ResolveAction(_layout, action);
+        if (_layout == null) return InputBindingLayout.ResolveActionLive(null, action);
+        if (!_actionSettings.TryGetValue(action, out var settings)) _actionSettings[action] = settings = InputBindingLayout.ResolveActionLive(_layout, action);
         return settings;
     }
 
     // The action's own lists and accumulation in the layout (the action's own when no layout is used: no lookup).
-    private Godot.Collections.Array<InputModifier> ActionModifiers(EnhancedInputAction action) => _layout == null ? action.Stages.Modifiers : GetEffectiveActionSettings(action).Modifiers;
+    [IgnoreMember]
+    private Godot.Collections.Array<InputModifier> ActionModifiers(EnhancedInputAction action) => _layout == null ? action.Stages.Modifiers : GetEffectiveActionSettings(action).ModifierList;
 
-    private Godot.Collections.Array<InputTrigger> ActionTriggers(EnhancedInputAction action) => _layout == null ? action.Stages.Triggers : GetEffectiveActionSettings(action).Triggers;
+    [IgnoreMember]
+    private Godot.Collections.Array<InputTrigger> ActionTriggers(EnhancedInputAction action) => _layout == null ? action.Stages.Triggers : GetEffectiveActionSettings(action).TriggerList;
 
-    private Godot.Collections.Array<ActionEvent> ActionEventsOf(EnhancedInputAction action) => _layout == null ? action.Events : GetEffectiveActionSettings(action).Events;
+    [IgnoreMember]
+    private Godot.Collections.Array<ActionEventEffect> ActionEventsOf(EnhancedInputAction action) => _layout == null ? action.Events : GetEffectiveActionSettings(action).EventList;
 
     /// <summary>
     /// The memories of an action's own modifiers and triggers follow their resources: when the lists are swapped (a
@@ -237,5 +257,6 @@ internal partial class InputPlayer
         memories = kept;
     }
 
+    [IgnoreMember]
     private ValueAccumulation ActionAccumulation(EnhancedInputAction action) => _layout == null ? action.Accumulation : GetEffectiveActionSettings(action).Accumulation;
 }

@@ -15,8 +15,8 @@ internal partial class InputPlayer
     /// </summary>
     [Signal] public delegate void RebindCapturedEventHandler(string rebindId, InputSource source);
 
-    /// <summary>Raised when a capture was canceled.</summary>
-    [Signal] public delegate void RebindCaptureCanceledEventHandler(string rebindId);
+    /// <summary>Raised when a capture ended without a press, with the status it ended with (the capture's handle already reads it).</summary>
+    [Signal] public delegate void RebindCaptureCanceledEventHandler(string rebindId, RebindCaptureStatus reason);
 
     /// <summary>Raised after every rebind (by code or by capture) with its full result.</summary>
     public event Action<RebindResult> RebindCompleted;
@@ -24,10 +24,12 @@ internal partial class InputPlayer
     private InputProfile _profile;
     private Action _profileChanged;
     private readonly List<EnhancedInputMappingContext> _rebindContexts = new();
+    [IgnoreMember]
     private string _captureId;
     private CaptureOptions _captureOptions;
     // The controllers the slot's mappings are limited to (none: any): a capture takes only their pads' input.
-    private ControllerTypes _captureControllers;
+    [IgnoreMember]
+    private ControllerFamilies _captureControllers;
 
     /// <summary>The player's rebinding choices. Never null; assigning one applies it from the next tick.</summary>
     public InputProfile Profile
@@ -43,7 +45,7 @@ internal partial class InputPlayer
         }
         set
         {
-            if (_profile != null) _profile.Changed -= _profileChanged;
+            DetachProfile();
             var replaced = _profile;
             AttachProfile(value ?? new InputProfile());
             if (replaced != null && !ReferenceEquals(replaced, _profile)) ProfileReplaced?.Invoke();
@@ -59,18 +61,29 @@ internal partial class InputPlayer
     private void AttachProfile(InputProfile profile)
     {
         _profile = profile;
-        // Profiles can outlive the Godot node and be shared by several runtimes.
+        // Profiles can outlive the Godot node and be shared by several runtimes. The runtime listens among the plugin's
+        // own listeners (ChangedFirst), ahead of the game's Changed handlers, so one of those that throws does not keep
+        // it from rebuilding its bindings.
         var owner = new WeakReference<InputPlayer>(this);
         Action changed = null;
         changed = () =>
         {
             if (owner.TryGetTarget(out var player) && IsInstanceValid(player)) player.OnProfileChanged();
-            else profile.Changed -= changed;
+            else profile.ChangedFirst -= changed;
         };
         _profileChanged = changed;
-        profile.Changed += changed;
+        profile.ChangedFirst += changed;
     }
 
+    // Stops listening to the profile: when another takes its place, and when the runtime is freed (a closed user).
+    [IgnoreMember]
+    private void DetachProfile()
+    {
+        if (_profile != null && _profileChanged != null) _profile.ChangedFirst -= _profileChanged;
+        _profileChanged = null;
+    }
+
+    [IgnoreMember]
     private void OnProfileChanged()
     {
         _planDirty = true;
@@ -81,14 +94,17 @@ internal partial class InputPlayer
     }
 
     /// <summary>The default file for this player's profile.</summary>
+    [IgnoreMember]
     public string DefaultProfilePath => $"user://input/{ProfileId}.json";
 
+    [IgnoreMember]
     private string _profileId;
 
     /// <summary>
     /// A stable id for this player's saved profile (default <c>player_&lt;n&gt;</c>, given when the player
     /// is created and never changed by re-indexing). Set it to tie a profile to a user or save slot.
     /// </summary>
+    [IgnoreMember]
     public string ProfileId
     {
         get => string.IsNullOrEmpty(_profileId) ? $"player_{PlayerIndex}" : _profileId;
@@ -96,16 +112,20 @@ internal partial class InputPlayer
     }
 
     /// <summary>The profile id was made from the user's slot (none was given): it is not the same from one run to the next.</summary>
+    [IgnoreMember]
     internal bool ProfileIdGenerated { get; set; }
 
+    [IgnoreMember]
     private bool _warnedGeneratedProfileId;
 
     /// <summary>How the last load went, and what it warned about (entries skipped, why nothing loaded).</summary>
+    [IgnoreMember]
     internal ProfileLoadStatus LastProfileLoadStatus { get; private set; }
 
     internal IReadOnlyList<string> LastProfileLoadWarnings { get; private set; } = System.Array.Empty<string>();
 
     /// <summary>Saves the profile (to <see cref="DefaultProfilePath"/> when no path is given).</summary>
+    [IgnoreMember]
     public Error SaveProfile(string path = null)
     {
         if (path == null) WarnIfProfileIdGenerated();
@@ -113,6 +133,7 @@ internal partial class InputPlayer
     }
 
     // Saving under a made-up id stores rebinds a later run will not find: said once per user.
+    [IgnoreMember]
     private void WarnIfProfileIdGenerated()
     {
         if (!ProfileIdGenerated || _warnedGeneratedProfileId) return;
@@ -127,6 +148,7 @@ internal partial class InputPlayer
     /// keeps the current one; a blank path (empty or only white space) is <see cref="ProfileLoadStatus.InvalidName"/>, as
     /// saving to one is <see cref="Error.InvalidParameter"/>.
     /// </summary>
+    [IgnoreMember]
     public ProfileLoadStatus LoadProfile(string path = null)
     {
         var warnings = new List<string>();
@@ -150,6 +172,7 @@ internal partial class InputPlayer
     /// object itself, so it never leaves the runtime as it is. A public read goes through
     /// <see cref="GetEffectiveSource(ActionBinding, EnhancedInputMappingContext, out bool)"/> and <see cref="HandOut"/>.
     /// </remarks>
+    [IgnoreMember]
     public InputSource GetEffectiveSource(ActionBinding binding, EnhancedInputMappingContext context = null)
         => GetEffectiveSource(binding, context, out _);
 
@@ -157,6 +180,7 @@ internal partial class InputPlayer
     /// <see cref="GetEffectiveSource(ActionBinding, EnhancedInputMappingContext)"/>, saying whether the source is the
     /// profile's override (<paramref name="fromProfile"/>; then the binding is rebound, and a null source is a cleared slot).
     /// </summary>
+    [IgnoreMember]
     internal InputSource GetEffectiveSource(ActionBinding binding, EnhancedInputMappingContext context, out bool fromProfile)
     {
         fromProfile = false;
@@ -183,7 +207,7 @@ internal partial class InputPlayer
         var resolved = ResolveBinding(binding, context);
         if (binding == null) return resolved;
         var source = EffectiveSource(resolved, out bool rebound);
-        return rebound ? resolved with { Source = HandOut(source, true), PromptGlyph = null, IsRebound = true } : resolved;
+        return rebound ? resolved with { Source = HandOut(source, true), AuthoredSource = resolved.Source, PromptGlyph = null, IsRebound = true } : resolved;
     }
 
     /// <summary>
@@ -191,10 +215,11 @@ internal partial class InputPlayer
     /// source or binding): a profile's override is handed out as a deep copy, so game code changes it only through the
     /// profile (or a rebind), which raises <see cref="InputProfile.Changed"/> and rebuilds the bindings. A source the game
     /// authored (a binding's, a layout's) is its own resource and is handed out as it is: game code already holds it,
-    /// edits it in place by design (then <see cref="InputUser.RefreshBindings"/>), and prompts recognise it by reference
+    /// edits it in place by design (seen at the next tick), and prompts recognise it by reference
     /// (<see cref="PromptIconSet.GetIcon(ActionPrompt)"/>). Only a profile's source is copied, so a read that finds no
     /// rebind allocates nothing.
     /// </summary>
+    [IgnoreMember]
     internal static InputSource HandOut(InputSource source, bool fromProfile)
         => fromProfile && source != null ? (InputSource)source.Duplicate(true) : source;
 
@@ -247,6 +272,7 @@ internal partial class InputPlayer
     /// Makes a context's rebindable bindings appear in <see cref="GetRebindSlots"/> even while it is not
     /// active (e.g. gameplay bindings listed in a menu).
     /// </summary>
+    [IgnoreMember]
     public void RegisterRebindContext(EnhancedInputMappingContext context)
     {
         if (context == null || _rebindContexts.Contains(context)) return;
@@ -255,6 +281,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Stops listing a context registered with <see cref="RegisterRebindContext"/>.</summary>
+    [IgnoreMember]
     public void UnregisterRebindContext(EnhancedInputMappingContext context) => _rebindContexts.Remove(context);
 
     /// <summary>The active contexts (by priority) followed by the registered ones, without duplicates.</summary>
@@ -317,8 +344,11 @@ internal partial class InputPlayer
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// Bindings, other than those of slot <paramref name="id"/>, whose current source reads any input
-    /// <paramref name="source"/> reads. Rebindable bindings are reported once per id.
+    /// Bindings, other than those of slot <paramref name="id"/>, whose current source conflicts with
+    /// <paramref name="source"/>: the same input, or one press that fires both. A chord's main input is its last part:
+    /// S and Ctrl + S conflict (pressing Ctrl + S fires S too), and so do Ctrl + S and Ctrl + Shift + S; Ctrl alone and
+    /// Ctrl + S do not (Ctrl is only the chord's modifier), nor do Ctrl + S and Shift + S. Rebindable bindings are
+    /// reported once per id.
     /// </summary>
     public List<RebindConflict> FindConflicts(string id, InputSource source, ConflictScope scope = ConflictScope.SameContext)
     {
@@ -341,7 +371,7 @@ internal partial class InputPlayer
             bool rebindable = !string.IsNullOrEmpty(rebindId);
             if (rebindable && (rebindId == id || reportedIds.Contains(rebindId))) continue;
             var current = GetEffectiveSource(binding, context, out bool fromProfile);
-            if (current == null || !current.Overlaps(source)) continue;
+            if (!InputSource.Conflicts(current, source)) continue;
             if (rebindable) reportedIds.Add(rebindId);
             // A conflict leaves the runtime (FindConflicts, RebindResult.Conflicts): a profile's override as a copy.
             conflicts.Add(new RebindConflict(context, binding, HandOut(current, fromProfile), rebindId));
@@ -356,6 +386,12 @@ internal partial class InputPlayer
     /// If a source cannot be stored, returns a failed result before changing any slot. Takes effect from the next tick.
     /// </summary>
     public RebindResult Rebind(string id, InputSource source, RebindConflictPolicy policy = RebindConflictPolicy.Allow, ConflictScope scope = ConflictScope.SameContext)
+        => Rebind(id, source, policy, scope, partBefore: null, partAfter: null);
+
+    // A whole rebind (no part), or one part's (partBefore and partAfter: the part the slot had and gets). A part rebind
+    // is judged by the part it changes: its conflicts are the new part's, not those the slot's other parts already
+    // had, and a swap gives the other slot the old part, not the whole old source.
+    private RebindResult Rebind(string id, InputSource source, RebindConflictPolicy policy, ConflictScope scope, InputSource partBefore, InputSource partAfter)
     {
         var result = new RebindResult(id) { Source = source };
         var slot = GetRebindSlot(id);
@@ -366,18 +402,25 @@ internal partial class InputPlayer
         if (InputSource.WhyUnsaveable(source) is { } reason)
             return FailRebind(result, $"cannot rebind '{id}': {reason}");
 
-        result.Conflicts.AddRange(FindConflicts(id, source, scope));
+        bool isPart = partAfter != null;
+        var taken = isPart ? partAfter : source;
+        result.Conflicts.AddRange(FindConflicts(id, taken, scope));
 
         if (policy == RebindConflictPolicy.Reject && result.Conflicts.Count > 0)
             return FailRebind(result, "the input is already used");
 
         RebindSlot swapTarget = null;
+        InputSource swapped = null;
         if (policy == RebindConflictPolicy.Swap)
         {
             var conflict = result.Conflicts.Find(candidate => candidate.RebindId != null);
             if (conflict.RebindId != null) swapTarget = GetRebindSlot(conflict.RebindId);
-            if (swapTarget != null && InputSource.WhyUnsaveable(result.PreviousSource) is { } swapReason)
-                return FailRebind(result, $"cannot move the old input to '{swapTarget.Id}': {swapReason}");
+            if (swapTarget != null)
+            {
+                swapped = SwappedInto(swapTarget.CurrentSource, taken, isPart ? partBefore : result.PreviousSource);
+                if (InputSource.WhyUnsaveable(swapped) is { } swapReason)
+                    return FailRebind(result, $"cannot move the old input to '{swapTarget.Id}': {swapReason}");
+            }
         }
 
         Profile.Batch(() =>
@@ -385,7 +428,7 @@ internal partial class InputPlayer
             SetSlotSource(slot, source);
             if (swapTarget != null)
             {
-                SetSlotSource(swapTarget, result.PreviousSource);
+                SetSlotSource(swapTarget, swapped);
                 result.ChangedSlots.Add(swapTarget.Id);
             }
             if (policy == RebindConflictPolicy.ClearOthers)
@@ -402,6 +445,21 @@ internal partial class InputPlayer
         return result;
     }
 
+    // What a swap leaves the other slot: the input given back in place of the part of its source that the new input
+    // takes (a four-key composite keeps its other keys), or in place of its whole source when that has no parts, no
+    // part conflicts with it, or what is given back has parts of its own.
+    [IgnoreMember]
+    private static InputSource SwappedInto(InputSource target, InputSource taken, InputSource givenBack)
+    {
+        if (target == null || target.Kind is not (SourceKind.KeyAxis1D or SourceKind.KeyAxis2D or SourceKind.Composite)
+            || givenBack == null || givenBack.GetParts().Count != 1 || !ReferenceEquals(givenBack.GetParts()[0], givenBack))
+            return givenBack;
+        var parts = target.GetParts();
+        for (int i = 0; i < parts.Count; i++)
+            if (InputSource.Conflicts(parts[i], taken)) return target.WithPart(i, givenBack);
+        return givenBack;
+    }
+
     private RebindResult FailRebind(RebindResult result, string reason)
     {
         result.FailureReason = reason;
@@ -410,19 +468,21 @@ internal partial class InputPlayer
     }
 
     // The capture whose rebind is running: reported as captured once the rebind is made (or refused), before it
-    // completes, so a RebindCaptured handler reads the slot as it is now and an open session already has the step.
-    private (string Id, InputSource Source)? _capturedPending;
+    // completes, so a RebindCaptured handler reads the slot as it is now, the handle its result, and an open session
+    // already has the step.
+    private (string Id, InputSource Source, RebindCapture Handle)? _capturedPending;
 
     private void RaiseRebindCompleted(RebindResult result)
     {
-        RaiseCapturedPending();
+        RaiseCapturedPending(result);
         RebindCompleted?.Invoke(result);
     }
 
-    private void RaiseCapturedPending()
+    private void RaiseCapturedPending(RebindResult result)
     {
         if (_capturedPending is not { } captured) return;
         _capturedPending = null;
+        captured.Handle?.SetResult(result);
         EmitSignal(SignalName.RebindCaptured, captured.Id, captured.Source);
     }
 
@@ -440,13 +500,14 @@ internal partial class InputPlayer
             RaiseRebindCompleted(failed);
             return failed;
         }
-        return Rebind(id, current.WithPart(part, source), policy, scope);
+        return Rebind(id, current.WithPart(part, source), policy, scope, current.GetParts()[part], source ?? InputSource.Nothing());
     }
 
     /// <summary>Leaves a slot with no source.</summary>
     public RebindResult ClearRebind(string id) => Rebind(id, null);
 
     /// <summary>Returns a slot to its default source.</summary>
+    [IgnoreMember]
     public bool ResetRebind(string id)
     {
         if (string.IsNullOrEmpty(id)) return false;
@@ -473,6 +534,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Returns every slot to its default source.</summary>
+    [IgnoreMember]
     public void ResetAllRebinds() => Profile.Clear();
 
     private void SetSlotSource(RebindSlot slot, InputSource source)
@@ -489,6 +551,7 @@ internal partial class InputPlayer
     // ------------------------------------------------------------------
 
     /// <summary>The folder for this player's named profiles: <c>user://input/&lt;ProfileId&gt;</c>.</summary>
+    [IgnoreMember]
     public string ProfileFolder => $"user://input/{ProfileId}";
 
     /// <summary>The names of this player's saved named profiles.</summary>
@@ -511,6 +574,7 @@ internal partial class InputPlayer
     /// so every name <see cref="ListProfiles"/> gives ("my.backup") loads and deletes. Saving, loading and deleting by
     /// name all check it.
     /// </summary>
+    [IgnoreMember]
     internal static bool IsValidProfileName(string name)
         => !string.IsNullOrWhiteSpace(name) && name.IndexOfAny(NotInProfileNames) < 0;
 
@@ -518,6 +582,7 @@ internal partial class InputPlayer
     /// Saves the current profile under a name (e.g. "default", "left-handed", "couch"). The profile takes the name only
     /// when the save succeeds. <see cref="Error.InvalidParameter"/> for a name <see cref="IsValidProfileName"/> refuses.
     /// </summary>
+    [IgnoreMember]
     public Error SaveProfileAs(string name)
     {
         if (!IsValidProfileName(name)) return Error.InvalidParameter;
@@ -533,6 +598,7 @@ internal partial class InputPlayer
     /// Loads a named profile. Anything but <see cref="ProfileLoadStatus.Loaded"/> keeps the current one; a name no profile
     /// can have is <see cref="ProfileLoadStatus.InvalidName"/>.
     /// </summary>
+    [IgnoreMember]
     public ProfileLoadStatus LoadProfileNamed(string name)
     {
         if (IsValidProfileName(name)) return LoadProfile($"{ProfileFolder}/{name}.json");
@@ -545,6 +611,7 @@ internal partial class InputPlayer
     /// Deletes a named profile file: <see cref="Error.Ok"/>, <see cref="Error.FileNotFound"/> when there is none,
     /// <see cref="Error.InvalidParameter"/> for a name no profile can have, or the file system's error.
     /// </summary>
+    [IgnoreMember]
     public Error DeleteProfile(string name)
     {
         if (!IsValidProfileName(name)) return Error.InvalidParameter;
@@ -557,6 +624,7 @@ internal partial class InputPlayer
     /// changes nothing; a blank path (empty or only white space) is <see cref="ProfileLoadStatus.InvalidName"/>, as for
     /// <see cref="ApplyPreset"/> and a named profile.
     /// </summary>
+    [IgnoreMember]
     public ProfileLoadStatus ImportPreset(string path, bool replace = false)
     {
         if (string.IsNullOrWhiteSpace(path)) return ProfileLoadStatus.InvalidName;   // no file can have it: nothing to look for
@@ -583,6 +651,7 @@ internal partial class InputPlayer
     /// of the current profile or replacing it. <see cref="ProfileLoadStatus.Missing"/> when there is no such preset,
     /// <see cref="ProfileLoadStatus.InvalidName"/> for a blank one (empty or only white space); anything but Loaded changes nothing.
     /// </summary>
+    [IgnoreMember]
     public ProfileLoadStatus ApplyPreset(string nameOrPath, bool replace = false)
     {
         if (string.IsNullOrWhiteSpace(nameOrPath)) return ProfileLoadStatus.InvalidName;
@@ -594,6 +663,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Writes the current profile to any path, to share as a preset.</summary>
+    [IgnoreMember]
     public Error ExportProfile(string path) => Profile.Save(path);
 
     // ------------------------------------------------------------------
@@ -601,25 +671,34 @@ internal partial class InputPlayer
     // ------------------------------------------------------------------
 
     /// <summary>Whether a capture is waiting for a press.</summary>
+    [IgnoreMember]
     public bool IsCapturing => _captureId != null;
 
     /// <summary>The slot being captured, or null.</summary>
+    [IgnoreMember]
     public string CaptureId => _captureId;
 
     /// <summary>The part being captured (see <see cref="RebindPart"/>), or −1 for the whole slot.</summary>
+    [IgnoreMember]
     public int CapturePart => _capturePart;
 
     /// <summary>Whether the last capture ended because its time ran out.</summary>
+    [IgnoreMember]
     public bool LastCaptureTimedOut { get; private set; }
 
+    [IgnoreMember]
     private int _capturePart = -1;
+    [IgnoreMember]
     private double _captureElapsed;
+    [IgnoreMember]
     private RebindCapture _captureHandle;
 
     /// <summary>The handle of the running capture (null when none is running).</summary>
+    [IgnoreMember]
     internal RebindCapture RunningCapture => _captureId != null ? _captureHandle : null;
 
     /// <summary>Seconds of input time the running capture has waited.</summary>
+    [IgnoreMember]
     internal double CaptureElapsed => _captureElapsed;
     private readonly HashSet<SourceKey> _captureHeld = new();
     private readonly List<Key> _captureModifiers = new();
@@ -638,7 +717,8 @@ internal partial class InputPlayer
     {
         var slot = GetRebindSlot(id);
         if (slot == null) return null;
-        if (part < -1 || part >= 0 && part >= (slot.CurrentSource ?? slot.DefaultSource)?.GetParts().Count) return null;
+        // A slot with no source has no parts (a lifted comparison with null would let any part through).
+        if (part < -1 || part >= 0 && part >= ((slot.CurrentSource ?? slot.DefaultSource)?.GetParts().Count ?? 0)) return null;
         if (_captureId != null) CancelCapture(RebindCaptureStatus.Replaced);
         _captureId = id;
         _capturePart = part;
@@ -659,33 +739,41 @@ internal partial class InputPlayer
     }
 
     /// <summary>The controllers a slot's mappings are limited to together (none when one of them takes any controller).</summary>
-    private ControllerTypes ControllersOf(RebindSlot slot)
+    private ControllerFamilies ControllersOf(RebindSlot slot)
     {
-        var set = ControllerTypes.None;
+        var set = ControllerFamilies.None;
         foreach (var (context, binding) in slot.Bindings)
         {
             if (binding == null) continue;
             var controllers = GetEffectiveControllers(binding, context);
-            if (controllers == ControllerTypes.None) return ControllerTypes.None;
+            if (controllers == ControllerFamilies.None) return ControllerFamilies.None;
             set |= controllers;
         }
         return set;
     }
 
-    /// <summary>Ends a capture without changing anything.</summary>
-    public void CancelCapture() => CancelCapture(RebindCaptureStatus.Canceled);
-
-    private void CancelCapture(RebindCaptureStatus reason)
+    /// <summary>
+    /// Ends a capture without changing anything. Everything a listener reads is final before the signals: the capture
+    /// is over (<see cref="IsCapturing"/> false), its handle's status says how it ended; then
+    /// <see cref="RebindCaptureCanceled"/>, then the handle's <see cref="RebindCapture.Canceled"/>, both with the status
+    /// it ended with (<see cref="RebindCaptureStatus.Canceled"/>, <see cref="RebindCaptureStatus.TimedOut"/> or
+    /// <see cref="RebindCaptureStatus.Replaced"/>).
+    /// </summary>
+    [IgnoreMember]
+    public void CancelCapture(RebindCaptureStatus reason = RebindCaptureStatus.Canceled)
     {
         if (_captureId == null) return;
         var id = _captureId;
         var handle = _captureHandle;
         double elapsed = _captureElapsed;
+        LastCaptureTimedOut = reason == RebindCaptureStatus.TimedOut;
         EndCapture();
-        EmitSignal(SignalName.RebindCaptureCanceled, id);
-        handle?.End(reason, elapsed);
+        bool ended = handle?.End(reason, elapsed) ?? false;
+        EmitSignal(SignalName.RebindCaptureCanceled, id, (int)reason);
+        if (ended) handle.RaiseCanceled(reason);
     }
 
+    [IgnoreMember]
     private void EndCapture()
     {
         _captureId = null;
@@ -697,17 +785,17 @@ internal partial class InputPlayer
     }
 
     /// <summary>Called at the start of every tick: ends a capture whose time ran out.</summary>
+    [IgnoreMember]
     private void UpdateCapture(double delta)
     {
         // Not "<= 0": a NaN timeout would otherwise end the capture on the first tick. NaN means no limit, like 0.
         if (_captureId == null || _captureOptions == null || !(_captureOptions.TimeoutSeconds > 0)) return;
         _captureElapsed += delta;
         if (_captureElapsed < _captureOptions.TimeoutSeconds) return;
-        // Set before canceling, so RebindCaptureCanceled handlers can tell a timeout from a cancel.
-        LastCaptureTimedOut = true;
         CancelCapture(RebindCaptureStatus.TimedOut);
     }
 
+    [IgnoreMember]
     private static bool IsModifierKey(Key key) => key is Key.Shift or Key.Ctrl or Key.Alt or Key.Meta;
 
     /// <summary>The raw channel an event belongs to (for "held when the capture started").</summary>
@@ -722,6 +810,7 @@ internal partial class InputPlayer
     };
 
     /// <summary>Offers an event to a running capture. Returns true when the capture took it.</summary>
+    [IgnoreMember]
     private bool TryCapture(InputEvent @event, IntakeStage stage)
     {
         if (_captureId == null || stage == IntakeStage.Unhandled) return false;
@@ -736,8 +825,8 @@ internal partial class InputPlayer
         };
         if (!allowedDevice) return false;
         // A slot for some controllers only: another kind of pad's input is not for it.
-        if (_captureControllers != ControllerTypes.None && @event is InputEventJoypadButton or InputEventJoypadMotion
-            && !ControllerTypeSets.Allows(_captureControllers, PadFamily(@event.Device)))
+        if (_captureControllers != ControllerFamilies.None && @event is InputEventJoypadButton or InputEventJoypadMotion
+            && !ControllerSets.Allows(_captureControllers, PadFamily(@event.Device)))
             return false;
 
         // Inputs held when the capture started (the key that opened the menu, a stick resting off-centre)
@@ -763,43 +852,57 @@ internal partial class InputPlayer
             || @event is InputEventJoypadButton { Pressed: true } button
             && Array.IndexOf(options.CancelJoyButtons ?? Array.Empty<JoyButton>(), button.ButtonIndex) >= 0)
         {
-            CancelCapture();
+            CancelCapture(RebindCaptureStatus.Canceled);
             return true;
         }
 
-        // Chords: modifier keys wait for the key they go with; released alone, they bind themselves.
-        if (options.AllowChords && @event is InputEventKey { Echo: false } chordKey)
+        // Chords. Modifier keys (Ctrl, Shift, Alt, Meta) wait for the input they go with. The first key or mouse button
+        // pressed with modifiers held binds the chord: the modifiers held then, in the order pressed, and the press.
+        // The first modifier released before any such press binds every modifier held then, the released one included:
+        // one alone binds itself, several bind a modifiers-only chord in the order pressed (Ctrl, Shift held, either
+        // released: "Ctrl + Shift"). Excluded modifiers are left out of it; a chord the filter refuses lets the released
+        // modifier go and the capture goes on.
+        if (options.AllowChords && @event is InputEventKey { Echo: false } chordKey
+            && (chordKey.PhysicalKeycode != Key.None ? chordKey.PhysicalKeycode : chordKey.Keycode) is var code && IsModifierKey(code))
         {
-            var code = chordKey.PhysicalKeycode != Key.None ? chordKey.PhysicalKeycode : chordKey.Keycode;
-            if (IsModifierKey(code))
+            if (chordKey.Pressed)
             {
-                if (chordKey.Pressed)
-                {
-                    if (!_captureModifiers.Contains(code)) _captureModifiers.Add(code);
-                    return true;
-                }
-                if (_captureModifiers.Contains(code))
-                {
-                    // Released alone: the modifier binds itself, unless it is excluded or filtered out.
-                    var alone = InputSource.ForKey(code, options.KeyMatch);
-                    if (!Accepted(alone, options)) { _captureModifiers.Remove(code); return true; }
-                    return Finish(alone);
-                }
-                return false;
+                if (!_captureModifiers.Contains(code)) _captureModifiers.Add(code);
+                return true;
             }
-            if (chordKey.Pressed && _captureModifiers.Count > 0)
+            if (!_captureModifiers.Contains(code)) return false;
+            var stillHeld = new List<InputSource>();
+            foreach (var modifier in _captureModifiers)
             {
-                var chord = InputSource.FromEvent(@event, options.KeyMatch);
-                if (chord == null) return false;
-                // An excluded key is not captured with modifiers held either.
-                if (IsExcluded(chord, options)) return true;
-                var parts = new InputSource[_captureModifiers.Count + 1];
-                for (int i = 0; i < _captureModifiers.Count; i++) parts[i] = InputSource.ForKey(_captureModifiers[i], options.KeyMatch);
-                parts[^1] = chord;
-                var combined = InputSource.Composite(CompositeMode.WithModifiers, parts);
-                if (options.Filter != null && !options.Filter(combined)) return true;
-                return Finish(combined);
+                var alone = InputSource.ForKey(modifier, options.KeyMatch);
+                if (!IsExcluded(alone, options)) stillHeld.Add(alone);
             }
+            var modifiers = stillHeld.Count switch
+            {
+                0 => null,
+                1 => stillHeld[0],
+                _ => InputSource.Composite(CompositeMode.WithModifiers, stillHeld.ToArray()),
+            };
+            if (modifiers == null || options.Filter != null && !options.Filter(modifiers))
+            {
+                _captureModifiers.Remove(code);
+                return true;
+            }
+            return Finish(modifiers);
+        }
+        if (options.AllowChords && _captureModifiers.Count > 0
+            && @event is InputEventKey { Pressed: true, Echo: false } or InputEventMouseButton { Pressed: true })
+        {
+            var chord = InputSource.FromEvent(@event, options.KeyMatch);
+            if (chord == null) return false;
+            // An excluded key is not captured with modifiers held either.
+            if (IsExcluded(chord, options)) return true;
+            var parts = new InputSource[_captureModifiers.Count + 1];
+            for (int i = 0; i < _captureModifiers.Count; i++) parts[i] = InputSource.ForKey(_captureModifiers[i], options.KeyMatch);
+            parts[^1] = chord;
+            var combined = InputSource.Composite(CompositeMode.WithModifiers, parts);
+            if (options.Filter != null && !options.Filter(combined)) return true;
+            return Finish(combined);
         }
 
         var source = InputSource.FromEvent(@event, options.KeyMatch, options.AxisThreshold, options.AnyJoypad);
@@ -818,6 +921,7 @@ internal partial class InputPlayer
         return false;
     }
 
+    [IgnoreMember]
     private bool Finish(InputSource source)
     {
         var id = _captureId;
@@ -826,16 +930,16 @@ internal partial class InputPlayer
         var handle = _captureHandle;
         handle?.Capture(source, _captureElapsed);
         EndCapture();
-        _capturedPending = (id, source);   // raised by the rebind, between its change and RebindCompleted
-        RebindResult result;
+        _capturedPending = (id, source, handle);   // raised by the rebind, between its change and RebindCompleted
+        RebindResult result = null;
         try
         {
             result = part >= 0
                 ? RebindPart(id, part, source, options.ConflictPolicy, options.ConflictScope)
                 : Rebind(id, source, options.ConflictPolicy, options.ConflictScope);
         }
-        finally { RaiseCapturedPending(); }
-        handle?.Complete(result);
+        finally { RaiseCapturedPending(result); }
+        handle?.RaiseCompleted();
         return true;
     }
 }

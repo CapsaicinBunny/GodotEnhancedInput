@@ -13,5 +13,6 @@ public partial class SequenceLink : Resource
     [Export] public int To { get; set; }
 
     /// <summary>A link between two nodes.</summary>
+    [IgnoreMember]
     public static SequenceLink Create(int from, int to) => new() { From = from, To = to };
 }

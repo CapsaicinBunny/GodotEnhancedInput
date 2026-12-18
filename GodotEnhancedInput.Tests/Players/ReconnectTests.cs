@@ -211,17 +211,17 @@ public class ReconnectTests
         s.System.NotifyJoypadConnection(0, true, DualSenseUsb, "SN-9", "DualSense");
         var pad = s.System.GetJoypadDevice(0);
         var u1 = s.Claim(0, "one");
-        u1.Modes.OwnedDeviceIds.Should().Equal(pad.Id);
+        u1.ControlSchemes.OwnedDeviceIds.Should().Equal(pad.Id);
 
         s.System.NotifyJoypadConnection(0, false);
-        u1.Modes.OwnedDeviceIds.Should().Equal(new[] { pad.Id }, "a missing pad stays its user's");
+        u1.ControlSchemes.OwnedDeviceIds.Should().Equal(new[] { pad.Id }, "a missing pad stays its user's");
 
         s.System.NotifyJoypadConnection(7, true, DualSenseBluetooth, "SN-9", "DualSense");
-        u1.Modes.OwnedDeviceIds.Should().Equal(pad.Id);
+        u1.ControlSchemes.OwnedDeviceIds.Should().Equal(pad.Id);
         u1.Sensors.MayUseJoypad(7).Should().BeTrue("the index is only how its input is routed now");
 
         u1.SetRoute(u1.Route.WithoutDevices(pad));
-        u1.Modes.OwnedDeviceIds.Should().BeEmpty();
+        u1.ControlSchemes.OwnedDeviceIds.Should().BeEmpty();
     }
 
     [Fact]

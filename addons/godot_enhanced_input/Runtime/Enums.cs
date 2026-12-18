@@ -228,9 +228,9 @@ public enum MotionSensor
     /// <summary>Magnetic field (handheld only).</summary>
     Magnetometer,
     /// <summary>
-    /// Orientation as a quaternion, fused by the player from the gyroscope and the accelerometer (pads) or
+    /// Orientation as a quaternion, fused by the user from the gyroscope and the accelerometer (pads) or
     /// gravity sensor (handheld): the gyroscope turns it, gravity keeps its tilt from drifting. Heading
-    /// (yaw) has no reference and drifts slowly; <see cref="InputPlayer.ResetOrientation"/> recentres it.
+    /// (yaw) has no reference and drifts slowly; <see cref="InputUserSensors.ResetOrientation"/> recentres it.
     /// </summary>
     Orientation,
 }
@@ -273,7 +273,7 @@ public enum CompositeMode
     Pose2D,
     /// <summary>
     /// A ray from parts read on one device: origin and direction (a quaternion part points along its −Z), or a
-    /// single pointer position projected through the player's view camera.
+    /// single pointer position projected through the user's view camera.
     /// </summary>
     Ray,
     /// <summary>
@@ -331,7 +331,7 @@ public enum JoinMode
     OnButtonPress,
 }
 
-/// <summary>A family of input devices, for prompts and "last used device" tracking.</summary>
+/// <summary>A kind of input device, for prompts and "last used device" tracking. <see cref="DeviceKinds"/> is a set of them.</summary>
 public enum InputDeviceKind
 {
     /// <summary>Not known yet, or not tied to a device (InputMap actions).</summary>
@@ -348,7 +348,7 @@ public enum InputDeviceKind
     Custom,
 }
 
-/// <summary>A set of device families (for <see cref="InputMode"/>).</summary>
+/// <summary>A set of <see cref="InputDeviceKind"/> values (for <see cref="InputControlScheme"/>). <see cref="InputDeviceKind.Other"/> has no flag: a set never holds an unknown device.</summary>
 [Flags]
 public enum DeviceKinds
 {
@@ -369,7 +369,7 @@ public enum DeviceKinds
 /// <summary>Conversions between <see cref="InputDeviceKind"/> and <see cref="DeviceKinds"/>.</summary>
 public static class DeviceKindsExtensions
 {
-    /// <summary>The flag of one device family (none for <see cref="InputDeviceKind.Other"/>).</summary>
+    /// <summary>The flag of one device kind (none for <see cref="InputDeviceKind.Other"/>).</summary>
     public static DeviceKinds ToFlag(this InputDeviceKind kind) => kind switch
     {
         InputDeviceKind.KeyboardMouse => DeviceKinds.KeyboardMouse,
@@ -380,7 +380,7 @@ public static class DeviceKindsExtensions
         _ => DeviceKinds.None,
     };
 
-    /// <summary>Whether the set contains a family.</summary>
+    /// <summary>Whether the set contains a kind.</summary>
     public static bool Has(this DeviceKinds set, InputDeviceKind kind) => kind != InputDeviceKind.Other && (set & kind.ToFlag()) != 0;
 }
 
@@ -457,7 +457,7 @@ public enum ConflictScope
 {
     /// <summary>Only in contexts that contain the slot being rebound.</summary>
     SameContext,
-    /// <summary>In every context the player knows (active or registered for rebinding).</summary>
+    /// <summary>In every context the user knows (active or registered for rebinding).</summary>
     AllContexts,
 }
 
@@ -476,7 +476,7 @@ public enum TickMode
     Process,
     /// <summary>In <c>_PhysicsProcess</c>.</summary>
     Physics,
-    /// <summary>Only when code calls <see cref="EnhancedInput.Tick"/> or <see cref="InputPlayer.Tick"/>.</summary>
+    /// <summary>Only when code calls <see cref="EnhancedInput.Tick"/> or <see cref="EnhancedInput.Tick"/>.</summary>
     Manual,
 }
 
@@ -507,14 +507,14 @@ public enum IntakeStage
 public enum ReconnectPolicy
 {
     /// <summary>
-    /// Give it back: to the only player who lost a pad of that model, or — when several did — to the
+    /// Give it back: to the only user who lost a pad of that model, or — when several did — to the
     /// one who lost theirs first. <see cref="EnhancedInput.JoypadReconnectAmbiguous"/> fires in the
     /// second case so the game can correct it with <see cref="EnhancedInput.ResolveJoypadReconnect"/>.
     /// </summary>
     Automatic,
 
     /// <summary>
-    /// Never guess for pads without a serial number: such a pad that could be a player's missing pad
+    /// Never guess for pads without a serial number: such a pad that could be a user's missing pad
     /// stays unassigned and its input reaches nobody until the game calls
     /// <see cref="EnhancedInput.ResolveJoypadReconnect"/> (for example after "Player 2, press a button").
     /// Pads with serial numbers still return on their own.
@@ -551,7 +551,7 @@ public enum AnalogSampling
     All,
 }
 
-/// <summary>Why held input ended without being released by the player.</summary>
+/// <summary>Why held input ended without being released by the user.</summary>
 public enum InputEndReason
 {
     /// <summary>A genuine release (or the action simply stopped firing).</summary>
@@ -564,17 +564,23 @@ public enum InputEndReason
     ApplicationSuspended,
     /// <summary>The context that bound the input was removed.</summary>
     ContextRemoved,
-    /// <summary>The device went to another player.</summary>
+    /// <summary>The device went to another user.</summary>
     DeviceReassigned,
-    /// <summary>The binding was rebound or its modifiers or triggers changed.</summary>
+    /// <summary>
+    /// The binding was rebound or its modifiers or triggers changed, or it was refused for an evaluation: it nests deeper
+    /// or takes more work than a player evaluates (see the workload limits), or one of the project's own stages on it (a
+    /// modifier, trigger, condition or sequence node) threw or gave a value it may not give (not finite, an undefined
+    /// phase). The action ends as when the binding is taken away; once the binding evaluates again, input still held
+    /// starts it as held all along, with no new press.
+    /// </summary>
     BindingChanged,
-    /// <summary>The player's input mode changed and the binding's group is no longer active.</summary>
-    ModeChanged,
+    /// <summary>The user's control scheme changed and the binding's group is no longer active.</summary>
+    ControlSchemeChanged,
     /// <summary>Blocked by a higher context, consumed, or ignored until released.</summary>
     Blocked,
     /// <summary>The scene tree was paused and the action does not run while paused.</summary>
     Paused,
-    /// <summary>Raw input was cleared by code (<see cref="InputPlayer.ClearRawInput"/>).</summary>
+    /// <summary>Raw input was cleared by code (<see cref="InputUser.ClearInput"/>).</summary>
     Cleared,
     /// <summary>A replay started or stopped.</summary>
     Replay,
@@ -584,7 +590,7 @@ public enum InputEndReason
     SystemCanceled,
     /// <summary>A newer input took over (a touch contact with <see cref="ContactSelection.Latest"/> moving to a newer finger).</summary>
     TakenOver,
-    /// <summary>The player switched binding layouts and the binding changed in the new one (<see cref="InputPlayer.SetLayout(string)"/>).</summary>
+    /// <summary>The user switched binding layouts and the binding changed or is disabled in the new one (<see cref="InputUserLayouts.Set(string)"/>).</summary>
     LayoutChanged,
 }
 
@@ -687,7 +693,7 @@ public enum ValueField
 public enum BindingOwnership
 {
     /// <summary>
-    /// The kind's own default (<see cref="EnhancedInputAction.DefaultOwnershipFor"/>): <see cref="WhilePresent"/> for
+    /// The kind's own default: <see cref="WhilePresent"/> for
     /// poses, touch contacts, pens, skeletons and custom values; <see cref="WhileActuated"/> for rays.
     /// </summary>
     Default,
@@ -718,8 +724,8 @@ public enum BindingOwnership
     /// </summary>
     Latest,
     /// <summary>
-    /// The binding set with <see cref="InputPlayer.SetBindingOwner"/>, whatever its value, or the injected input
-    /// (<see cref="InputPlayer.SetInjectedInputOwner"/>). With none set, or a binding that is not in an active
+    /// The binding set with <see cref="InputUserOwnership.SelectBinding"/>, whatever its value, or the injected input
+    /// (<see cref="InputUserOwnership.SelectInjection"/>). With none set, or a binding that is not in an active
     /// context, nothing gives the action a value — injected input neither.
     /// </summary>
     Explicit,

@@ -221,4 +221,52 @@ public class CalibrationTests
         }
         finally { wizard.Free(); }
     }
+
+    private static IEnumerable<Node> Descendants(Node node)
+    {
+        foreach (var child in node.GetChildren())
+        {
+            yield return child;
+            foreach (var below in Descendants(child)) yield return below;
+        }
+    }
+
+    /// <summary>
+    /// #175: the wizard connects its controls to its own methods (a delegate whose target is the wizard node), which
+    /// Godot restores when the editor reloads the C# assembly and keeps a [Tool] wizard open in a scene, never to an
+    /// object Godot cannot restore, such as a closure that captures a delegate (the deadzone sliders did). Both sliders
+    /// still set their deadzone.
+    /// </summary>
+    [Fact]
+    public void Wizard_ConnectsItsControlsToItsOwnMethods_SoAnEditorReloadKeepsThem()
+    {
+        var wizard = new CalibrationWizard { ReadDevice = false };
+        try
+        {
+            var notRestorable = new List<string>();
+            var sliderTargets = new List<object>();
+            foreach (var node in Descendants(wizard))
+                foreach (var signal in node.GetSignalList())
+                {
+                    var name = signal["name"].AsStringName();
+                    foreach (var connection in node.GetSignalConnectionList(name))
+                    {
+                        if (connection["callable"].AsCallable().Delegate is not { } handler) continue;
+                        if (node is HSlider && name == Godot.Range.SignalName.ValueChanged) sliderTargets.Add(handler.Target);
+                        if (handler.Target is not GodotObject)
+                            notRestorable.Add($"{node.GetType().Name} {name} -> {handler.Method.DeclaringType?.Name}.{handler.Method.Name}");
+                    }
+                }
+
+            notRestorable.Should().BeEmpty();
+            sliderTargets.Should().HaveCount(2).And.OnlyContain(t => ReferenceEquals(t, wizard));
+            ((SceneTree)Engine.GetMainLoop()).Root.AddChild(wizard);   // a Range emits value_changed only in the tree
+            var sliders = Descendants(wizard).OfType<HSlider>().ToList();
+            sliders[0].Value = 0.2;
+            sliders[1].Value = 0.8;
+            wizard.InnerDeadzone.Should().BeApproximately(0.2f, 1e-6f);
+            wizard.OuterDeadzone.Should().BeApproximately(0.8f, 1e-6f);
+        }
+        finally { wizard.Free(); }
+    }
 }

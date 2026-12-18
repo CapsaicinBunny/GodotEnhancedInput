@@ -82,10 +82,12 @@ public class AuditRegressionTests
         context.Add(jump, InputSource.ForKey(Key.Space)).Rebindable("jump_key");
         using var rig = new Rig().Add(context);
         bool? timedOutInHandler = null;
-        rig.Player.RebindCaptureCanceled += _ => timedOutInHandler = rig.Player.LastCaptureTimedOut;
+        RebindCaptureStatus? reason = null;
+        rig.Player.RebindCaptureCanceled += (_, why) => (timedOutInHandler, reason) = (rig.Player.LastCaptureTimedOut, why);
         rig.Player.StartCapture("jump_key", new CaptureOptions { TimeoutSeconds = 0.05 });
         rig.Tick(6);
         timedOutInHandler.Should().BeTrue();
+        reason.Should().Be(RebindCaptureStatus.TimedOut);
     }
 
     [Fact]
@@ -102,15 +104,15 @@ public class AuditRegressionTests
     [Fact]
     public void SourcePath_DeviceIndexTooBig_IsAFormatError()
     {
-        InputSourcePath.TryParse("pad99999999999:a").Should().BeNull();
-        FluentActions.Invoking(() => InputSourcePath.Parse("pad99999999999:a")).Should().Throw<System.FormatException>();
-        InputSourcePath.Parse("pad1:a").Device.Should().Be(1);
+        InputSourcePath.ParseOrNull("pad[99999999999]:a").Should().BeNull();
+        FluentActions.Invoking(() => InputSourcePath.Parse("pad[99999999999]:a")).Should().Throw<System.FormatException>();
+        InputSourcePath.Parse("pad[1]:a").Device.Should().Be(1);
     }
 
     [Fact]
     public void TouchLayout_BadValues_AreSkippedOrClamped()
     {
-        var layout = TouchLayout.FromJson("""{"scale":-4,"opacity":"x","rects":{"jump":[0.1,"a",0.2,0.2],"fire":[0.5,0.5,null,0.1],"ok":[0.1,0.2,0.3,0.4]}}""");
+        var layout = TouchLayout.FromJson("""{"format":1,"scale":-4,"opacity":"x","rects":{"jump":[0.1,"a",0.2,0.2],"fire":[0.5,0.5,null,0.1],"ok":[0.1,0.2,0.3,0.4]}}""");
         layout.Should().NotBeNull();
         layout.Scale.Should().Be(0.5f);
         layout.Opacity.Should().Be(1f);
@@ -315,17 +317,17 @@ public class AuditRegressionTests
     public void GDScript_SetSetting_RefusesANonFiniteValue_AndNamesTheMethod()
     {
         using var rig = new UserRig();
-        rig.User.Modes.SetSetting("sensitivity", 2.0);
+        rig.User.Settings.SetValue("sensitivity", 2.0);
         var log = new EngineErrorLog();
         OS.AddLogger(log);
         try
         {
-            rig.User.Modes.set_setting("sensitivity", double.NaN).Should().BeFalse();
-            rig.User.Modes.set_setting("sensitivity", double.PositiveInfinity).Should().BeFalse();
+            rig.User.Settings.set_value("sensitivity", double.NaN).Should().BeFalse();
+            rig.User.Settings.set_value("sensitivity", double.PositiveInfinity).Should().BeFalse();
         }
         finally { OS.RemoveLogger(log); }
-        rig.User.Modes.GetSetting("sensitivity").Should().Be(2.0);
-        log.Entries.Should().HaveCount(2).And.OnlyContain(e => e.Message.Contains("[GodotEnhancedInput] modes.set_setting:"));
+        rig.User.Settings.GetValue("sensitivity").Should().Be(2.0);
+        log.Entries.Should().HaveCount(2).And.OnlyContain(e => e.Message.Contains("[GodotEnhancedInput] settings.set_value:"));
     }
 
     // ------------------------------------------------------------------
@@ -406,7 +408,7 @@ public class AuditRegressionTests
     public void Validator_ReportsASetVariableEffect_WithANonFiniteValue()
     {
         var action = Make.Action("a");
-        action.Events.Add(new ActionEvent { Kind = SequenceEventKind.SetVariable, Variable = "speed", Value = float.NaN, When = ActionEventMoment.Triggered });
+        action.Events.Add(new ActionEventEffect { Kind = SequenceEventKind.SetVariable, Variable = "speed", Value = float.NaN, When = ActionEventMoment.Triggered });
         BindingValidator.Validate(new[] { Make.Context("C", Make.Bind(action, Key.A)) })
             .Should().Contain(i => i.Rule == IssueRules.SettingOutOfRange && i.Action == action);
 
@@ -549,7 +551,7 @@ public class AuditRegressionTests
             host.AddBackend(backend);
             var glove = host.Devices.Single(d => d.Backend == backend);
             var user = host.CreateUser(InputRoute.ForDevices(glove));
-            user.Haptics.Rumble(5f, float.NaN, 1f, glove).Should().NotBeNull();
+            user.Haptics.Rumble(glove, 5f, float.NaN, 1f).Should().NotBeNull();
             host.Tick(Rig.Dt);
             backend.Weak.Should().Be(1f);
             backend.Strong.Should().Be(0f);

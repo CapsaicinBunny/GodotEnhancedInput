@@ -134,7 +134,7 @@ public sealed class OutputTester
         Write($"stop pad {device}");
     }
 
-    /// <summary>Plays an effect straight to the output (no player): call <see cref="Update"/> every frame.</summary>
+    /// <summary>Plays an effect straight to the output (no user): call <see cref="Update"/> every frame.</summary>
     public void PlayDirect(HapticEffect effect, int device)
     {
         _effect = effect;
@@ -160,7 +160,7 @@ public sealed class OutputTester
     {
         if (user == null || !GodotObject.IsInstanceValid(user) || !user.IsOpen || effect == null || device == null) return null;
         Write($"play through {user.Name} on {device.Name}");
-        return user.Haptics.Play(effect, device);
+        return user.Haptics.Play(device, effect);
     }
 
     /// <summary>Advances a direct effect and the light cycle.</summary>

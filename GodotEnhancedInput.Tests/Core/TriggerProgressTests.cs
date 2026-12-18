@@ -82,7 +82,7 @@ public sealed class TriggerProgressTests
     public void Hold_DurationFollowsTheUsersHoldTimeScale()
     {
         using var s = new Setup("progress_hold_scaled", new HoldTrigger { HoldSeconds = 0.5f });
-        s.User.Modes.SetSetting(InputTrigger.HoldTimeScaleSetting, 2.0);
+        s.User.Settings.SetValue(InputTrigger.HoldTimeScaleSetting, 2.0);
         s.Only().Duration.Should().BeApproximately(1.0, 1e-6);
     }
 

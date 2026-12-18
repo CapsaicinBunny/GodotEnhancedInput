@@ -32,7 +32,7 @@ public class ReplayTests
         foreach (var action in game.All)
         {
             var state = player.GetState(action);
-            parts.Add($"{action.Name}:{state.Value.AsVector3()}:{state.Phase}:{state.Events}:{state.TriggeredSeconds:F4}");
+            parts.Add($"{action.Name}:{state.Value.Raw}:{state.Phase}:{state.Events}:{state.TriggeredSeconds:F4}");
         }
         return string.Join("|", parts);
     }

@@ -33,9 +33,22 @@ public partial class EnhancedInputDebuggerPlugin : EditorDebuggerPlugin
         tab.Setup(this, sessionId);
         _tabs[sessionId] = tab;
         var session = GetSession(sessionId);
-        session.Started += tab.OnSessionStarted;
-        session.Stopped += tab.OnSessionStopped;
+        // Connected by method name, not with C# delegates: a delegate connection comes back broken after the editor
+        // reloads the C# assembly (a rebuild), failing when the game starts or stops and when the tab is freed (#172).
+        session.Connect(EditorDebuggerSession.SignalName.Started, new Callable(tab, EnhancedInputDebuggerTab.MethodName.OnSessionStarted));
+        session.Connect(EditorDebuggerSession.SignalName.Stopped, new Callable(tab, EnhancedInputDebuggerTab.MethodName.OnSessionStopped));
         session.AddSessionTab(tab);
+    }
+
+    /// <summary>
+    /// Gives the tabs another name before the plugin is removed. Godot frees a removed tab at the end of the frame,
+    /// and the tab of a plugin added in the same frame (after a C# rebuild, #172) would otherwise find its name
+    /// taken and get a generated one.
+    /// </summary>
+    internal void RenameTabsForRemoval()
+    {
+        foreach (var tab in _tabs.Values)
+            if (IsInstanceValid(tab)) tab.Name = "Enhanced Input (closing)";
     }
 }
 #endif

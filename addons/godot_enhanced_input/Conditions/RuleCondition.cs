@@ -13,11 +13,11 @@ namespace GodotEnhancedInput;
 /// <para>A rule that does not parse never holds (the validator reports it). Rules are parsed once, but each step runs
 /// Godot's expression interpreter, which is slower than the other conditions and allocates a little: prefer those
 /// for conditions checked on many bindings.</para>
-/// <para>Actions are named by literal strings (<c>held("aim")</c>), so the player can evaluate the actions a rule reads
+/// <para>Actions are named by literal strings (<c>held("aim")</c>), so the user can evaluate the actions a rule reads
 /// before it. A name built while the rule runs (<c>held("a" + x)</c>) reads nothing, and the validator says so.</para>
 /// <para>Asking a rule is re-entrant: a rule reads another action, whose trigger may ask the same (shared) rule for
 /// that action before the first answer is in. Each nesting level has its own parsed expression and scope, made once
-/// and kept, so no level overwrites another's player.</para>
+/// and kept, so no level overwrites another's.</para>
 /// </summary>
 [Tool]
 [BuiltInStage]
@@ -32,7 +32,7 @@ public partial class RuleCondition : InputCondition
     private static readonly Godot.Collections.Array NoInputs = new();
 
     /// <summary>How deeply a rule may be asked inside itself (through other actions) before it answers false.</summary>
-    public const int MaxNesting = 8;
+    internal const int MaxNesting = 8;
 
     private string _rule = "held(\"aim\")";
     private Expression _expression;
@@ -60,6 +60,7 @@ public partial class RuleCondition : InputCondition
     }
 
     /// <summary>A condition from a rule.</summary>
+    [IgnoreMember]
     public static RuleCondition Of(string rule) => new() { Rule = rule };
 
     /// <summary>Why the rule does not parse, or null when it does.</summary>
@@ -73,6 +74,7 @@ public partial class RuleCondition : InputCondition
     }
 
     /// <summary>The action ids or names the rule asks about (for ordering and the validator).</summary>
+    [ApiTier(ApiTier.Tooling)]
     public IReadOnlyList<string> ActionNames
     {
         get
@@ -88,8 +90,10 @@ public partial class RuleCondition : InputCondition
     }
 
     /// <summary>Whether the rule names an action other than by a literal string (such a call reads nothing).</summary>
+    [ApiTier(ApiTier.Tooling)]
     public bool HasDynamicActionNames => DynamicCall.IsMatch(_rule);
 
+    [IgnoreMember]
     private void Parse()
     {
         if (_expression != null || _error != null) return;

@@ -17,8 +17,8 @@ public enum HapticBlend
 /// <summary>
 /// A vibration pattern: motor strengths, a length, an attack and release, an optional intensity
 /// <see cref="Envelope"/>, repeats, a frequency for XR controllers, trigger motors for outputs that
-/// drive them, and a buzz on phones. Play it with <see cref="InputPlayer.PlayHaptic"/>; several
-/// effects playing at once mix (the strongest wins per motor), scaled by the player's vibration
+/// drive them, and a buzz on phones. Play it with <see cref="InputUserHaptics.Play(HapticEffect, float, bool)"/>; several
+/// effects playing at once mix (the strongest wins per motor), scaled by the user's vibration
 /// strength setting. Ready-made patterns: <see cref="Tap"/>, <see cref="Click"/>, <see cref="Bump"/>,
 /// <see cref="Thud"/>, <see cref="Heartbeat"/>, <see cref="Explosion"/>, <see cref="Engine"/>,
 /// <see cref="Constant"/>.
@@ -59,7 +59,7 @@ public partial class HapticEffect : Resource
     /// <inheritdoc cref="TriggerLeft"/>
     [Export(PropertyHint.Range, "0,1,0.01")] public float TriggerRight { get; set; }
 
-    /// <summary>Also buzz the phone or tablet itself (when the player uses the touchscreen).</summary>
+    /// <summary>Also buzz the phone or tablet itself (when the user uses the touchscreen).</summary>
     [Export] public bool Handheld { get; set; } = true;
 
     /// <summary>Repeat forever until stopped (ignores <see cref="Repeats"/>).</summary>
@@ -76,6 +76,7 @@ public partial class HapticEffect : Resource
     internal bool HasFiniteDurations => float.IsFinite(Duration) && float.IsFinite(Attack) && float.IsFinite(Release) && float.IsFinite(Gap);
 
     /// <summary>Throws <see cref="ArgumentOutOfRangeException"/> for an effect whose durations are not all finite.</summary>
+    [IgnoreMember]
     internal void ThrowIfDurationsNotFinite(string paramName)
     {
         if (!HasFiniteDurations)
@@ -84,6 +85,7 @@ public partial class HapticEffect : Resource
     }
 
     /// <summary>A rumble's length: finite seconds, a negative one as 0 (until stopped). NaN and ±∞ throw <see cref="ArgumentOutOfRangeException"/>.</summary>
+    [IgnoreMember]
     internal static float RumbleSeconds(float seconds, string paramName)
         => float.IsFinite(seconds) ? Mathf.Max(0f, seconds)
             : throw new ArgumentOutOfRangeException(paramName, seconds, "A rumble lasts finite seconds (0: until stopped); NaN and infinity are not lengths.");
@@ -95,10 +97,10 @@ public partial class HapticEffect : Resource
     /// The intensity (0…1) at <paramref name="time"/> seconds after the start; <paramref name="done"/>
     /// becomes true once the effect is over.
     /// </summary>
-    public float Sample(double time, out bool done) => Sample(time, Loop, out done);
+    internal float Sample(double time, out bool done) => Sample(time, Loop, out done);
 
     /// <summary>The intensity at a time, looping when <paramref name="loop"/> is set.</summary>
-    public float Sample(double time, bool loop, out bool done)
+    internal float Sample(double time, bool loop, out bool done)
     {
         done = false;
         if (time < 0) return 0f;
@@ -134,26 +136,34 @@ public partial class HapticEffect : Resource
     // ------------------------------------------------------------------
 
     /// <summary>A very light, very short tick (menu navigation).</summary>
+    [IgnoreMember]
     public static HapticEffect Tap() => new() { Weak = 0.25f, Strong = 0f, Duration = 0.03f, Handheld = false };
 
     /// <summary>A crisp click (confirm, pick up).</summary>
+    [IgnoreMember]
     public static HapticEffect Click() => new() { Weak = 0.6f, Strong = 0.1f, Duration = 0.05f };
 
     /// <summary>A soft bump (landing, light hit).</summary>
+    [IgnoreMember]
     public static HapticEffect Bump() => new() { Weak = 0.3f, Strong = 0.5f, Duration = 0.12f, Release = 0.06f };
 
     /// <summary>A heavy thud (big hit, door slam).</summary>
+    [IgnoreMember]
     public static HapticEffect Thud() => new() { Weak = 0.4f, Strong = 1f, Duration = 0.25f, Release = 0.15f };
 
     /// <summary>Two beats, like a heartbeat (low health).</summary>
+    [IgnoreMember]
     public static HapticEffect Heartbeat() => new() { Weak = 0.1f, Strong = 0.7f, Duration = 0.1f, Release = 0.05f, Repeats = 1, Gap = 0.12f };
 
     /// <summary>A strong hit that fades out (explosion).</summary>
+    [IgnoreMember]
     public static HapticEffect Explosion() => new() { Weak = 0.8f, Strong = 1f, Duration = 0.8f, Release = 0.7f };
 
     /// <summary>A continuous rumble until stopped (engine, drill), with a short fade in.</summary>
+    [IgnoreMember]
     public static HapticEffect Engine(float strength = 0.4f) => new() { Weak = strength * 0.6f, Strong = strength, Duration = 0f, Attack = 0.1f, Handheld = false };
 
     /// <summary>Constant motor strengths for a time (0: until stopped).</summary>
+    [IgnoreMember]
     public static HapticEffect Constant(float weak, float strong, float seconds) => new() { Weak = weak, Strong = strong, Duration = seconds, Handheld = false };
 }

@@ -27,6 +27,7 @@ internal partial class InputPlayer : IChannelMask
     /// goes idle and its own memories are reset.</item>
     /// </list>
     /// </summary>
+    [IgnoreMember]
     private void Resolve(EnhancedInputAction action)
     {
         if (_programs.TryGetValue(action, out var program))
@@ -40,6 +41,7 @@ internal partial class InputPlayer : IChannelMask
     private ActionState StateOf(ActionProgram program)
         => program.State ?? GetOrCreateState(program.Action);
 
+    [IgnoreMember]
     private void Resolve(ActionProgram program) => Resolve(StateOf(program), program);
 
     private void ResolveFinal(ActionProgram program)
@@ -54,6 +56,7 @@ internal partial class InputPlayer : IChannelMask
         Resolve(state, program);
     }
 
+    [IgnoreMember]
     private void Resolve(ActionState state, ActionProgram program = null, bool scheduled = false)
     {
         if (state.ResolvedTick == _step || state.Resolving) return;
@@ -85,6 +88,8 @@ internal partial class InputPlayer : IChannelMask
         var outerReadControllers = _readControllers;
         var outerReadKeys = _readKeys;
         var outerActionKeys = _actionKeys;
+        bool nested = ReentryGuard.InWork;
+        int refusalsBefore = ReentryGuard.DepthRefusals;
         try
         {
             var kind = action.ValueKind;
@@ -96,6 +101,8 @@ internal partial class InputPlayer : IChannelMask
             var input = Vector4.Zero;
             var bindingPhase = TriggerPhase.Idle;
             bool triggerlessNonZero = false;
+            bool resumedHeld = false;   // a binding shown again with its input held (held all along: see PrimeResumed)
+            bool pressedNow = false;    // a binding whose input went down at this evaluation, not shown again held
             bool anyEvaluated = false;
             bool allEvaluated = true, allNeutral = true;
             InputEndReason? cut = null;
@@ -133,7 +140,31 @@ internal partial class InputPlayer : IChannelMask
                         cut ??= reason;
                     }
 
-                    if (silenced || entry.Rank > _blockRank || IsFullySuppressed(compiled))
+                    // Hidden: blocked, paused, or its input in use claimed by a context above (or ignored until released),
+                    // all of it or what it needs (a chord whose key is claimed reads nothing through its mask).
+                    bool hidden = silenced || entry.Rank > _blockRank;
+                    var value = Vector4.Zero;
+                    bool read = false;
+                    if (!hidden && MaskedAbove(compiled))
+                    {
+                        int use = ChannelUse(compiled, memory);
+                        if ((use & HiddenInUse) != 0)
+                        {
+                            if ((use & VisibleInUse) == 0) hidden = true;
+                            else
+                            {
+                                BeginBindingRead(compiled);
+                                value = ModifierMath.Finite(source?.Read(this) ?? Vector4.Zero);
+                                read = true;
+                                hidden = value == Vector4.Zero;
+                            }
+                            // What it had was let go, and the rest of its input in use never was its own: a release,
+                            // evaluated as one until the action is at rest (then it is hidden, with nothing to cut).
+                            if (hidden && (use & HiddenTaken) == 0 && !memory.Suppressed && (memory.Held || state.Phase != TriggerPhase.Idle)) hidden = false;
+                        }
+                    }
+                    else memory.HadTracked = false;
+                    if (hidden)
                     {
                         allEvaluated = false;
                         // Hidden while it gave the action input: taken away, never a release — also when another of the
@@ -143,6 +174,7 @@ internal partial class InputPlayer : IChannelMask
                         memory.Held = false;
                         memory.Reset();
                         memory.Suppressed = true;
+                        memory.HeldClaims?.Clear();   // hidden: a failing binding keeps no claim (KeepOnlyHeldClaims)
                         if (trace != null && _profiler.IncludeSuppressedBindings) trace.Bindings.Add(SuppressedTrace(compiled, disabled, silenced));
                         continue;
                     }
@@ -153,7 +185,10 @@ internal partial class InputPlayer : IChannelMask
                     // The binding reads through its context's mask (consumption, ignore-until-release, its
                     // controllers) — its source, and the raw inputs its triggers read (macro steps) as well.
                     BeginBindingRead(compiled);
-                    var value = source?.Read(this) ?? Vector4.Zero;
+                    // Broken device samples (NaN, an infinity) are dropped where they come in (RawInputState.ApplyEvent,
+                    // InputPlayer.Receive*), so a reading here is finite; a non-finite number a source works out from
+                    // finite readings still never reaches modifiers, triggers or the action's value.
+                    if (!read) value = ModifierMath.Finite(source?.Read(this) ?? Vector4.Zero);
                     ProfiledBinding bindingTrace = null;
                     if (trace != null)
                     {
@@ -161,7 +196,13 @@ internal partial class InputPlayer : IChannelMask
                         bindingTrace.RawValue = value;
                         trace.Bindings.Add(bindingTrace);
                     }
-                    if (memory.Suppressed) memory.Resume(held: value != Vector4.Zero);
+                    // Shown again (hidden at its last evaluation): input down now was held all along, unless it went
+                    // down in this very step (a press made after it was shown again). Its triggers are primed once its
+                    // modifiers ran (PrimeResumed).
+                    // The same after a cut for its nesting (CutForNesting): mending the graph is not a press.
+                    bool resumed = (memory.Suppressed || memory.CutForNesting) && HeldBeforeThisStep(source, kind);
+                    memory.Suppressed = false;
+                    memory.CutForNesting = false;
                     bool bindingTracked = false;
                     for (int k = 0; k < compiled.Keys.Length && !bindingTracked; k++)
                         bindingTracked = Raw.IsTracked(compiled.Keys[k]);
@@ -172,33 +213,75 @@ internal partial class InputPlayer : IChannelMask
                     var shaped = ActionValue.Shape(kind, value);
                     input = Accumulate(kind, input, shaped, mode);
                     if (kind != ActionValueKind.Euler) value = shaped;
-                    value = ApplyModifiers(compiled.Modifiers, memory.Modifiers, value, kind, source?.Nature ?? ValueNature.State,
-                        bindingTrace != null && compiled.Modifiers.Length != 0 ? bindingTrace.Modifiers : null);
-                    if (kind == ActionValueKind.Euler) value = ActionValue.Shape(kind, value);
-                    raw = Accumulate(kind, raw, value, mode);
-                    memory.Held = !ActionValue.IsZeroOf(kind, value);   // after its modifiers: a stick inside its deadzone gives nothing
-                    allNeutral &= !memory.Held;
-
-                    bool fires;
-                    if (compiled.HasTriggers && HasEnabledTriggers(compiled.Triggers))
+                    var outerWork = ReentryGuard.BeginWork();   // the binding's stages share one work budget
+                    int depthRefusals = ReentryGuard.DepthRefusals;
+                    bool evaluatesTriggers;
+                    bool fires = false;
+                    var phase = TriggerPhase.Idle;
+                    try
                     {
-                        var phases = bindingTrace == null ? null : TracePhases(compiled.Triggers.Length);
-                        var phase = TriggerSet.Evaluate(compiled.Triggers, memory.Triggers, value, kind, _delta, this, action, phases, compiled.PairedTapDistance);
-                        if (phase > bindingPhase) bindingPhase = phase;
-                        fires = phase == TriggerPhase.Triggered;
-                        if (fires) firing = Accumulate(kind, firing, value, mode);
-                        if (bindingTrace != null)
+                        value = ApplyModifiers(compiled.Modifiers, memory.Modifiers, value, kind, source?.Nature ?? ValueNature.State,
+                            bindingTrace != null && compiled.Modifiers.Length != 0 ? bindingTrace.Modifiers : null);
+                        if (kind == ActionValueKind.Euler) value = ActionValue.Shape(kind, value);
+                        evaluatesTriggers = compiled.HasTriggers && HasEnabledTriggers(compiled.Triggers);
+                        if (resumed && compiled.HasTriggers && ReentryGuard.DepthRefusals == depthRefusals)
                         {
-                            CopyTriggerPhases(compiled.Triggers, bindingTrace.Triggers);
-                            bindingTrace.Phase = phase;
+                            var primeWork = ReentryGuard.BeginWork();   // priming walks the graph too: a budget of its own
+                            try { PrimeResumed(compiled.Triggers, memory.Triggers, kind, value); }
+                            finally { ReentryGuard.EndWork(primeWork); }
                         }
+                        if (ReentryGuard.DepthRefusals != depthRefusals) { }   // cut below: its triggers are not run
+                        else if (evaluatesTriggers)
+                        {
+                            var phases = bindingTrace == null ? null : TracePhases(compiled.Triggers.Length);
+                            phase = TriggerSet.Evaluate(compiled.Triggers, memory.Triggers, value, kind, _delta, this, action, phases, compiled.PairedTapDistance);
+                            fires = phase == TriggerPhase.Triggered;
+                            if (bindingTrace != null) CopyTriggerPhases(compiled.Triggers, bindingTrace.Triggers);
+                        }
+                        else
+                        {
+                            if (compiled.HasTriggers) ClearDisabled(compiled.Triggers, memory.Triggers);
+                            // A tracked pose is input even at the origin or the identity rotation.
+                            fires = bindingTracked || !ActionValue.IsZeroOf(kind, value);
+                        }
+                    }
+                    finally
+                    {
+                        // Also when an exception that is not refused leaves a stage: the window closes, and an evaluation
+                        // this one interrupted goes on with its own (a direct call afterwards is outside any evaluation).
+                        ReentryGuard.EndWork(outerWork);
+                    }
+                    if (ReentryGuard.DepthRefusals != depthRefusals)
+                    {
+                        // Refused: nested too deep, past the work budget, or a stage of the project's failed (StageGuard).
+                        // The binding gives nothing, and what the refused evaluation changed in its memories is dropped.
+                        // Input it gave is taken away, never let go, as a hidden binding's is: the action ends canceled
+                        // (BindingChanged) unless another binding still gives it input. An activation its triggers kept
+                        // after the input was let go (a buffered press, a pulse) is taken away as well, never completed.
+                        bool heldIt = state.Phase != TriggerPhase.Idle && (memory.Held || KeptActivation(memory));
+                        value = RefuseEvaluation(action, compiled, heldIt);
+                        phase = TriggerPhase.Idle;
+                        fires = false;
+                        if (heldIt) hiddenCut ??= InputEndReason.BindingChanged;
+                        memory.Reset();
+                        memory.CutForNesting = true;
+                    }
+                    else if (_failingStages != 0) StageEvaluated(action, compiled);
+                    raw = Accumulate(kind, raw, value, mode);
+                    bool wasHeld = memory.Held;
+                    memory.Held = !ActionValue.IsZeroOf(kind, value);   // after its modifiers: a stick inside its deadzone gives nothing
+                    resumedHeld |= resumed && memory.Held;
+                    pressedNow |= !resumed && !wasHeld && memory.Held;
+                    allNeutral &= !memory.Held;
+                    if (evaluatesTriggers)
+                    {
+                        if (phase > bindingPhase) bindingPhase = phase;
+                        if (fires) firing = Accumulate(kind, firing, value, mode);
+                        if (bindingTrace != null) bindingTrace.Phase = phase;
                     }
                     else
                     {
-                        if (compiled.HasTriggers) ClearDisabled(compiled.Triggers, memory.Triggers);
                         firing = Accumulate(kind, firing, value, mode);
-                        // A tracked pose is input even at the origin or the identity rotation.
-                        fires = bindingTracked || !ActionValue.IsZeroOf(kind, value);
                         if (fires) triggerlessNonZero = true;
                         if (bindingTrace != null) bindingTrace.Phase = fires ? TriggerPhase.Triggered : TriggerPhase.Idle;
                     }
@@ -226,7 +309,7 @@ internal partial class InputPlayer : IChannelMask
             }
             EndBindingRead();   // the action's own modifiers and triggers belong to no context
 
-            bool injectedNow = false;
+            bool injectedNow = false, injectedGives = false;
             if (!silenced && _injections.TryGetValue(action, out var injection) && injection.TryRead(out var injected))
             {
                 anyEvaluated = injectedNow = true;   // injected values give no nature: the bindings' decides
@@ -235,11 +318,14 @@ internal partial class InputPlayer : IChannelMask
                 firing = Accumulate(kind, firing, injectedRaw, mode);
                 raw = Accumulate(kind, raw, injectedRaw, mode);
                 input = Accumulate(kind, input, injectedRaw, mode);
-                if (!ActionValue.IsZeroOf(kind, injectedRaw)) triggerlessNonZero = true;
+                if (!ActionValue.IsZeroOf(kind, injectedRaw)) triggerlessNonZero = injectedGives = true;
             }
             // Input taken away by hiding a binding cuts the action only when nothing else still gives it input: an action
             // still held through another binding goes on without a cut.
             if (hiddenCut.HasValue && ActionValue.IsZeroOf(kind, firing)) cut ??= hiddenCut;
+            // The same for a binding that giving it input left with the control scheme.
+            if (_planCuts.Count > 0 && _planCuts.Remove(action, out var planCut) && ActionValue.IsZeroOf(kind, firing)
+                && state.Phase != TriggerPhase.Idle) cut ??= planCut;
 
             // The action's own modifiers and triggers as the layout has them (memories start afresh when it swaps them).
             var actionModifiers = ActionModifiers(action);
@@ -249,8 +335,11 @@ internal partial class InputPlayer : IChannelMask
             EnsureArray(ref state.TriggerMemories, actionTriggers?.Count ?? 0);
 
             // Where the input came from: the strongest binding giving one. With none (a release), the binding it last came
-            // from while that one is still bound, so an end names the input that was let go (API-4).
-            var origin = strongest ?? (strongestAnyMagnitude > 0f ? strongestAny : StillBound(list, state.SourceBinding) ?? strongestAny);
+            // from while that one is still bound, so an end names the input that was let go (API-4). Input injected from code
+            // has no binding: while it alone gives the action input, and when it is let go, no idle binding stands in for it.
+            var origin = strongest ?? (strongestAnyMagnitude > 0f ? strongestAny
+                : injectedGives ? null
+                : StillBound(list, state.SourceBinding) ?? (state.Injected ? null : strongestAny));
             state.SourceBinding = origin?.Binding;
             state.SourceContext = origin?.Entry?.Context;
             state.SourceKeys = origin?.Keys;
@@ -273,27 +362,67 @@ internal partial class InputPlayer : IChannelMask
                 // What the combined value is: the nature of the bindings that gave it (an idle alternate binding does
                 // not turn motion into held state), else of every binding evaluated. Mixed natures count as held state.
                 if (trace != null) trace.Combined = firing;
-                var value = Trim(kind, ApplyModifiers(actionModifiers, state.ModifierMemories, firing, kind, firingNature ?? nature ?? ValueNature.State,
-                    trace != null && (actionModifiers?.Count ?? 0) != 0 ? trace.Modifiers : null));
-                // Whole numbers are rounded (and limited) after the action's modifiers, the way the action says.
-                if (kind == ActionValueKind.Integer) value = new Vector4(action.ToInteger(value.X), 0f, 0f, 0f);
-                TriggerPhase finalPhase;
-                if (HasEnabledTriggers(actionTriggers))
+                var outerWork = ReentryGuard.BeginWork();   // the action's own stages share one work budget
+                int actionDepthRefusals = ReentryGuard.DepthRefusals;
+                Vector4 value;
+                TriggerPhase finalPhase = TriggerPhase.Idle;
+                try
                 {
-                    var phases = trace == null ? null : TracePhases(actionTriggers.Count);
-                    finalPhase = TriggerSet.Evaluate(actionTriggers, state.TriggerMemories, value, kind, _delta, this, action, phases);
-                    if (trace != null) CopyTriggerPhases(actionTriggers, trace.Triggers);
-                    if (finalPhase == TriggerPhase.Idle && bindingPhase == TriggerPhase.Ongoing) finalPhase = TriggerPhase.Ongoing;
+                    value = Trim(kind, ApplyModifiers(actionModifiers, state.ModifierMemories, firing, kind, firingNature ?? nature ?? ValueNature.State,
+                        trace != null && (actionModifiers?.Count ?? 0) != 0 ? trace.Modifiers : null));
+                    // Whole numbers are rounded (and limited) after the action's modifiers, the way the action says.
+                    if (kind == ActionValueKind.Integer) value = new Vector4(action.ToInteger(value.X), 0f, 0f, 0f);
+                    if (state.TriggersHidden)
+                    {
+                        // Only input that was hidden counts as held all along: a press injected now is a press.
+                        state.TriggersHidden = false;
+                        if (resumedHeld)
+                        {
+                            var primeWork = ReentryGuard.BeginWork();   // a budget of its own, apart from the action's evaluation
+                            try { PrimeResumed(actionTriggers, state.TriggerMemories, kind, value); }
+                            finally { ReentryGuard.EndWork(primeWork); }
+                        }
+                    }
+                    if (state.StagesCut && ReentryGuard.DepthRefusals == actionDepthRefusals)
+                    {
+                        // Its own stages run again after a cut: input held now was held all along.
+                        state.StagesCut = false;
+                        var primeWork = ReentryGuard.BeginWork();
+                        try { PrimeResumed(actionTriggers, state.TriggerMemories, kind, value); }
+                        finally { ReentryGuard.EndWork(primeWork); }
+                    }
+                    if (ReentryGuard.DepthRefusals != actionDepthRefusals) { }   // cut below
+                    else if (HasEnabledTriggers(actionTriggers))
+                    {
+                        var phases = trace == null ? null : TracePhases(actionTriggers.Count);
+                        finalPhase = TriggerSet.Evaluate(actionTriggers, state.TriggerMemories, value, kind, _delta, this, action, phases);
+                        if (trace != null) CopyTriggerPhases(actionTriggers, trace.Triggers);
+                        if (finalPhase == TriggerPhase.Idle && bindingPhase == TriggerPhase.Ongoing) finalPhase = TriggerPhase.Ongoing;
+                    }
+                    else
+                    {
+                        ClearDisabled(actionTriggers, state.TriggerMemories);
+                        finalPhase = bindingPhase;
+                        if (triggerlessNonZero) finalPhase = TriggerPhase.Triggered;
+                    }
                 }
-                else
+                finally { ReentryGuard.EndWork(outerWork); }   // closed also when an exception that is not refused leaves a stage
+                bool actionCut = ReentryGuard.DepthRefusals != actionDepthRefusals;
+                if (!actionCut && _failingStages != 0) StageEvaluated(action, null);
+                if (actionCut)
                 {
-                    ClearDisabled(actionTriggers, state.TriggerMemories);
-                    finalPhase = bindingPhase;
-                    if (triggerlessNonZero) finalPhase = TriggerPhase.Triggered;
+                    // The action's own stages cut (refused as a binding's are): it gives nothing, its own memories start
+                    // over, and an activation ends as cut off, never as a release (a toggle switched on by it is off).
+                    value = RefuseEvaluation(action, null, state.Phase != TriggerPhase.Idle);
+                    finalPhase = TriggerPhase.Idle;
+                    state.ResetMemories();
+                    state.StagesCut = true;
+                    state.ToggleOn = false;
+                    if (state.Phase != TriggerPhase.Idle) cut ??= InputEndReason.BindingChanged;
                 }
                 // A tracked action is triggered exactly while tracked, whatever the value.
-                if (action.Evaluation == ActionEvaluation.Tracked) finalPhase = tracked ? TriggerPhase.Triggered : TriggerPhase.Idle;
-                if (IsHoldToToggle(action))
+                else if (action.Evaluation == ActionEvaluation.Tracked) finalPhase = tracked ? TriggerPhase.Triggered : TriggerPhase.Idle;
+                if (IsHoldToToggle(action) && !actionCut)
                 {
                     // Accessibility: each press flips the action instead of having to hold it.
                     bool pressed = finalPhase == TriggerPhase.Triggered;
@@ -306,10 +435,11 @@ internal partial class InputPlayer : IChannelMask
                     finalPhase = state.ToggleOn ? TriggerPhase.Triggered : TriggerPhase.Idle;
                     value = state.ToggleOn ? state.ToggleValue : Vector4.Zero;
                 }
-                bool latched = LatchToFrameEnd(state, ref finalPhase, cut, evaluatedThisFrame);
+                bool latched = LatchToFrameEnd(state, list, ref finalPhase, cut, evaluatedThisFrame);
                 if (latched) value = state.ValueRaw;
                 state.SetInputRaw(Trim(kind, input));
                 if (state.ValueRaw != value) state.LastChangeTime = StepClock;
+                state.ResumedHeld = resumedHeld && !pressedNow;   // given back held all along: not a press (InputEdges)
                 state.Advance(finalPhase, kind, value, _delta, Trim(kind, raw), _tick, cut);
                 AfterAdvance(action, state, latched, cut);
             }
@@ -330,19 +460,25 @@ internal partial class InputPlayer : IChannelMask
                 SleepFinalProgram(program, state);
             }
             else if (_finalStep && _canSleep && program != null && !anyEvaluated && cut == null &&
-                _limitedConsumption.Count == 0 && state.InputCut == InputEndReason.Blocked &&
+                !_controllerClaims && !_frameClaims && state.InputCut == InputEndReason.Blocked &&
                 state.PreviousPhase == TriggerPhase.Idle && state.Events == ActionEvents.None &&
                 state.InputEdges == InputEdges.None && !action.KeepBufferedWhenCanceled)
             {
                 // The stacks do not run while every binding is hidden by stable masks. A mask,
                 // enable or source-kind change wakes the action even while the input stays held.
+                // Masks that change at the frame without an event (a claim reading mouse motion or a
+                // controller's input) are not stable: such an action never sleeps hidden. One asleep as
+                // settled idle has no hidden input in use (IsNeutralBinding), so no claim changes it.
                 program.SettledSuppressed = true;
                 SleepFinalProgram(program, state, neutralChecked: true);
             }
             if (trace != null) EndActionTrace(trace, state, cut);
         }
+        catch (Exception e) when (StageGuard.MarkInternal(e)) { throw; }   // read from a project's stage: the plugin's own failure
         finally
         {
+            // Evaluated inside another's evaluation (one of its stages read this action): this one's refusals are its own.
+            if (nested) ReentryGuard.RestoreRefusals(refusalsBefore);
             if (_captureFrameChanges && state.LastTick == _tick && (state.Events != ActionEvents.None || state.InputEdges != InputEdges.None))
                 MarkFrameChange(state);
             state.Resolving = false;
@@ -393,9 +529,9 @@ internal partial class InputPlayer : IChannelMask
         {
             var key = binding.Keys[0];
             return SourceKey.ForKey(source.Key, source.KeyMatch, source.KeySide) == key &&
-                Raw.IsIdleDigitalChannel(key) && (entry.Rank == 0 || ConsumingRank(entry, key.WithoutSide()) < 0);
+                Raw.IsIdleDigitalChannel(key);   // a key at rest is nobody's: no claim hides it
         }
-        if (IsFullySuppressed(binding)) return false;
+        if (MaskedAbove(binding) && (ChannelUse(binding, null) & HiddenInUse) != 0) return false;
         foreach (var key in binding.Keys)
             if (Raw.IsTracked(key)) return false;
 
@@ -431,10 +567,11 @@ internal partial class InputPlayer : IChannelMask
     }
 
     /// <summary>Reads that follow are unmasked (the action's own stage, which belongs to no context).</summary>
+    [IgnoreMember]
     private void EndBindingRead()
     {
         _readEntry = null;
-        _readControllers = ControllerTypes.None;
+        _readControllers = ControllerFamilies.None;
         _readKeys = null;
     }
 
@@ -444,6 +581,7 @@ internal partial class InputPlayer : IChannelMask
     /// the binding its input came from; the mouse for everything else — a mouse button, and an input without a pointer of
     /// its own (a key or pad button).
     /// </summary>
+    [IgnoreMember]
     internal Vector2 PressPosition()
     {
         var keys = _readKeys ?? _actionKeys;
@@ -487,12 +625,15 @@ internal partial class InputPlayer : IChannelMask
     /// </summary>
     private void FinishWithoutInput(EnhancedInputAction action, ActionState state, List<CompiledBinding> list, bool disabled, bool silenced, InputEndReason? cut, in ActionValue none)
     {
+        state.Rearmed = false;
         state.ResetMemories();
         state.InputValue = none;
         InputEndReason? why = cut ?? (disabled ? InputEndReason.Blocked : silenced ? InputEndReason.Paused
             : list != null && list.Count > 0 ? InputEndReason.Blocked
             : state.HadBindings ? _planChangeReason
             : null);   // only injected input drove it: its end is a genuine release
+        // Bindings there but hidden (or the action off): the input may be held all along, as for a hidden binding.
+        state.TriggersHidden = disabled || silenced || (list != null && list.Count > 0);
         state.HadBindings = false;
         if (!state.ValueContentEquals(none)) state.LastChangeTime = StepClock;
         state.Advance(TriggerPhase.Idle, none, _delta, none, _tick, why);
@@ -503,27 +644,67 @@ internal partial class InputPlayer : IChannelMask
 
     /// <summary>
     /// A one-shot that fired at an input event this frame (pressed, released, tap, macro…) stays triggered until the
-    /// frame ends, as frame-based code expects; it ends on the next frame. True when the phase is carried over (the
-    /// caller keeps the value it fired with).
+    /// frame ends, as frame-based code expects; it ends on the next frame. That holds at the frame's final step, and at a
+    /// later input event of the frame that does not change the action's own input (an unrelated key that evaluates it
+    /// again, an action it reads): only its own input, let go within the frame, ends it there. True when the phase is
+    /// carried over (the caller keeps the value it fired with). Held over, its triggers firing again later in the frame
+    /// (a macro performed a second time) are a new activation (<see cref="AfterAdvance"/>).
     /// </summary>
-    private bool LatchToFrameEnd(ActionState state, ref TriggerPhase phase, InputEndReason? cut, bool evaluatedThisFrame)
+    private bool LatchToFrameEnd(ActionState state, List<CompiledBinding> list, ref TriggerPhase phase, InputEndReason? cut, bool evaluatedThisFrame)
     {
-        if (!_finalStep || !evaluatedThisFrame || state.Phase != TriggerPhase.Triggered || phase == TriggerPhase.Triggered || cut.HasValue) return false;
+        if (!evaluatedThisFrame || state.Phase != TriggerPhase.Triggered || phase == TriggerPhase.Triggered || cut.HasValue) return false;
+        if (!_finalStep && (state.TriggeredTick != _tick || TouchesOwnInput(list))) return false;
         phase = TriggerPhase.Triggered;
+        state.HeldOverTick = _tick;
         return true;
     }
 
-    /// <summary>After the transition: a carried-over phase raises nothing new; a cut-off forgets a buffered press; a new activation is counted.</summary>
+    // Whether the event being evaluated changed a channel one of the action's bindings reads.
+    private bool TouchesOwnInput(List<CompiledBinding> list)
+    {
+        if (list == null) return false;
+        for (int i = 0; i < list.Count; i++)
+            if (TouchesStep(list[i].Keys)) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// After the transition: a carried-over phase raises nothing new; a cut-off forgets a buffered press; a new activation
+    /// is counted. Triggers that let go of a held-over one-shot and fire again in the same frame are a new activation: it
+    /// is counted and its Triggered raised at once, while the action stays triggered to the frame end.
+    /// </summary>
     private void AfterAdvance(EnhancedInputAction action, ActionState state, bool latched, InputEndReason? cut)
     {
+        bool reactivated = !latched && !cut.HasValue && state.HeldOverTick == _tick
+            && state.Phase == TriggerPhase.Triggered && state.PreviousPhase == TriggerPhase.Triggered;
+        if (reactivated)
+        {
+            state.HeldOverTick = 0;
+            state.StepReactivated = true;
+        }
         if (latched) state.HoldOver();
         else if (cut.HasValue && state.Phase == TriggerPhase.Idle && !action.KeepBufferedWhenCanceled)
             state.ConsumedActivation = state.TriggerCount;
-        else if (state.Phase == TriggerPhase.Triggered && state.PreviousPhase != TriggerPhase.Triggered)
+        else if (state.Phase == TriggerPhase.Triggered && (state.PreviousPhase != TriggerPhase.Triggered || state.Rearmed || reactivated))
         {
+            // Entered Triggered, or a new press taken while it stays triggered (a BufferTrigger's window restarted):
+            // a new activation, which input buffering can use once.
             state.TriggerCount++;
             state.LastTriggeredTime = StepInputTime;
+            state.TriggeredTick = _tick;
         }
+        state.Rearmed = false;
+    }
+
+    /// <summary>
+    /// A trigger of <paramref name="action"/> took a new press while the action may stay triggered (a
+    /// <see cref="BufferTrigger"/> restarting its window): if it is triggered after this evaluation, that is a new
+    /// activation (<see cref="ActionState.TriggerCount"/>), not the old one going on.
+    /// </summary>
+    [IgnoreMember]
+    internal void Rearm(EnhancedInputAction action)
+    {
+        if (action != null && TryPeekState(action, out var state)) state.Rearmed = true;
     }
 
     /// <summary>Whether one of these channels changed in the event being evaluated.</summary>
@@ -540,6 +721,37 @@ internal partial class InputPlayer : IChannelMask
         }
         return false;
     }
+
+    /// <summary>
+    /// Triggers evaluated again after their binding (or every binding of their action) was hidden, their memories reset:
+    /// the input held now was held all along, so each starts as actuated where the value it sees now actuates it, by its
+    /// own threshold. A held key does not look freshly pressed (closing a menu with Esc does not also press "pause"), and
+    /// a value resting below a trigger's threshold is not taken for a release.
+    /// </summary>
+    // Whether a binding shown again had its input down before this step's change (the step's event, if any): then it was
+    // held all along, through the time it was hidden. One that is down only with the step's change was pressed now.
+    // Read with the binding's controllers but not what hid it (a claim above, input ignored); an analog input off rest
+    // before the step counts as held (its modifiers, which may have memory, are not run twice).
+    [IgnoreMember]
+    private bool HeldBeforeThisStep(InputSource source, ActionValueKind kind)
+    {
+        if (source == null) return false;
+        long view = Raw.PeekBefore();   // also from a step already read as before its event (BeforeEvent)
+        _readHeldThrough = true;
+        try { return !ActionValue.IsZeroOf(kind, ActionValue.Shape(kind, ModifierMath.Finite(source.Read(this)))); }
+        finally
+        {
+            _readHeldThrough = false;
+            Raw.EndPeekBefore(view);
+        }
+    }
+
+    private static void PrimeResumed(IList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, ActionValueKind kind, Vector4 value)
+        => TriggerSet.Prime(triggers, memories, value, ActionValue.MagnitudeOf(kind, value), null);
+
+    /// <summary>As <see cref="PrimeResumed(IList{InputTrigger}, IReadOnlyList{TriggerMemory}, ActionValueKind, Vector4)"/> for a structured sample, actuated by its flags.</summary>
+    private static void PrimeResumed(IList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, bool actuated)
+        => TriggerSet.Prime(triggers, memories, Vector4.Zero, 0f, actuated);
 
     private static bool HasTriggers(IList<InputTrigger> triggers)
     {
@@ -585,69 +797,17 @@ internal partial class InputPlayer : IChannelMask
         return false;
     }
 
-    /// <summary>Whether every channel a source reads is consumed above this context or ignored in it.</summary>
-    private bool IsFullySuppressed(CompiledBinding binding)
-    {
-        var entry = binding.Entry;
-        if (HasNoChannelMask(entry) || binding.Source == null || binding.Source.Kind == SourceKind.None || binding.Keys.Length == 0)
-            return false;
-
-        // Controller-specific masks depend on live device families. All other masks depend on
-        // the compiled context order, the ignored-until-release set, and the raw key aliases.
-        if (_limitedConsumption.Count != 0) return AllChannelsHidden(binding);
-        int physicalKeys = Raw.PhysicalKeyVersion;
-        if (binding.MaskVersion != _maskVersion || binding.MaskPhysicalKeyVersion != physicalKeys)
-        {
-            binding.FullySuppressed = AllChannelsHidden(binding);
-            binding.MaskVersion = _maskVersion;
-            binding.MaskPhysicalKeyVersion = physicalKeys;
-        }
-        return binding.FullySuppressed;
-    }
-
-    private bool HasNoChannelMask(ContextEntry entry)
-        => entry.Ignored.Count == 0 && (entry.Rank == 0 || (_consumedBy.Count == 0 && _limitedConsumption.Count == 0));
-
-    private bool AllChannelsHidden(CompiledBinding binding)
-    {
-        foreach (var key in binding.Keys)
-            if (!ChannelHidden(binding.Entry, Raw.PhysicalOf(key))) return false;
-        return true;
-    }
+    private static bool HasNoChannelMask(ContextEntry entry) => entry.Ignored.Count == 0 && !entry.ClaimsAbove;
 
     /// <summary>
-    /// Whether a channel is hidden from a context: consumed by a higher-priority context or ignored
-    /// until released. A consumption on "any device" hides the channel on every device; a consumption
-    /// on one device (or finger) hides only that one — so for an any-device channel only an any-device
-    /// consumption hides it entirely.
+    /// Whether a channel (physical, exact) is hidden from a context: claimed now by a consuming binding in a context
+    /// above it (InputPlayer.Consumption.cs), or ignored in it until released.
     /// </summary>
     private bool ChannelHidden(ContextEntry entry, in SourceKey key)
     {
-        if (ConsumingRank(entry, key) >= 0) return true;
+        if (entry.ClaimsAbove && ClaimedAbove(entry.Rank, key)) return true;
         if (entry.Ignored.Count > 0 && (entry.Ignored.Contains(key) || entry.Ignored.Contains(key with { Device = SourceKey.AnyDevice }))) return true;
         return false;
-    }
-
-    /// <summary>
-    /// The rank of a higher-priority context that consumes a channel from this one, or −1. A consumption by a
-    /// mapping limited to some controllers (<see cref="ActionBinding.Controllers"/>) counts only on an exact pad or
-    /// XR controller of those kinds: it never hides the channel from "any device" as a whole, so the other
-    /// controllers still reach lower contexts.
-    /// </summary>
-    private int ConsumingRank(ContextEntry entry, in SourceKey key)
-    {
-        if (entry.Rank == 0) return -1;
-        if (_consumedBy.TryGetValue(key, out var rank) && rank < entry.Rank) return rank;
-        if (key.Device == SourceKey.AnyDevice) return -1;
-        var wildcard = key with { Device = SourceKey.AnyDevice };
-        if (_consumedBy.TryGetValue(wildcard, out rank) && rank < entry.Rank) return rank;
-        for (int i = 0; i < _limitedConsumption.Count; i++)
-        {
-            var limited = _limitedConsumption[i];
-            if (limited.Rank >= entry.Rank || (limited.Key != key && limited.Key != wildcard)) continue;
-            if (ControllerTypeSets.Allows(limited.Controllers, ControllerFamilyOf(key))) return limited.Rank;
-        }
-        return -1;
     }
 
     /// <summary>A pad's or an XR controller's channel (the kinds a mapping's <see cref="ActionBinding.Controllers"/> limit).</summary>
@@ -655,8 +815,21 @@ internal partial class InputPlayer : IChannelMask
 
     private ControllerFamily ControllerFamilyOf(in SourceKey key) => key.IsJoypad ? PadFamily(key.Device) : XRFamily(key.Device);
 
-    /// <summary>A channel consumed by a mapping limited to some controllers.</summary>
-    private readonly record struct LimitedConsumption(SourceKey Key, int Rank, ControllerTypes Controllers);
+    // A binding (or an action's own stages) whose graph nests deeper than ReentryGuard.MaxDepth, or enters more than
+    // ReentryGuard.MaxEntries stages, was evaluated only part-way: it gives nothing, rather than a value or phase a part of
+    // the graph made.
+    [IgnoreMember]
+    private Vector4 CutTooDeep(EnhancedInputAction action)
+    {
+        if (_warnedTooDeep.Add(action))
+            GD.PushWarning(ReentryGuard.LastRefusalWasWork
+                ? $"[GodotEnhancedInput] The stages of {action} take more than {ReentryGuard.MaxEntries} nested evaluations at once (trigger groups, branches or macros reached many ways, or macros nested in macros): its binding gives nothing."
+                : $"[GodotEnhancedInput] The stages of {action} nest more than {ReentryGuard.MaxDepth} deep (trigger groups, branches or macros): its binding gives nothing.");
+        return Vector4.Zero;
+    }
+
+    [IgnoreMember]
+    private readonly HashSet<EnhancedInputAction> _warnedTooDeep = new();
 
     /// <summary>
     /// Runs a modifier chain on a numeric value, in order, skipping the modifiers that do not support the action's kind
@@ -670,7 +843,7 @@ internal partial class InputPlayer : IChannelMask
         {
             var modifier = modifiers[i];
             if (modifier == null) continue;
-            if (!modifier.SupportsValueKind(kind))
+            if (!modifier.SupportsKind(kind))
             {
                 TraceModifier(stages, modifier, value, skipped: true);
                 continue;
@@ -697,6 +870,7 @@ internal partial class InputPlayer : IChannelMask
     /// Combines the values of several bindings. Vectors: the strongest per component, or the sum.
     /// Rotations (quaternions): the largest rotation, or all rotations composed in order.
     /// </summary>
+    [IgnoreMember]
     internal static Vector4 Accumulate(ActionValueKind kind, Vector4 accumulated, Vector4 value, ValueAccumulation mode)
     {
         if (kind == ActionValueKind.Quaternion)
@@ -711,6 +885,7 @@ internal partial class InputPlayer : IChannelMask
         return ActionValue.StrongerPerComponent(accumulated, value);
     }
 
+    [IgnoreMember]
     private static Vector4 Trim(ActionValueKind kind, Vector4 value) => kind switch
     {
         ActionValueKind.Digital or ActionValueKind.Axis1D or ActionValueKind.Integer => new Vector4(value.X, 0f, 0f, 0f),
@@ -721,7 +896,11 @@ internal partial class InputPlayer : IChannelMask
     };
 
     bool IChannelMask.IsMasked(in SourceKey exactKey)
-        => _readEntry != null && ((!HasNoChannelMask(_readEntry) && ChannelHidden(_readEntry, Raw.PhysicalOf(exactKey))) || OtherController(exactKey));
+        => _readEntry != null && ((!_readHeldThrough && !HasNoChannelMask(_readEntry) && ChannelHidden(_readEntry, Raw.PhysicalOf(exactKey))) || OtherController(exactKey));
+
+    // While asking whether a binding shown again was held through the time it was hidden (HeldBeforeThisStep): what was
+    // claimed above or ignored is read as it is, as only its controllers limit it.
+    [IgnoreMember] private bool _readHeldThrough;
 
     /// <summary>
     /// A pad's or XR controller's channel while reading a mapping limited to other kinds of controller
@@ -729,9 +908,9 @@ internal partial class InputPlayer : IChannelMask
     /// </summary>
     private bool OtherController(in SourceKey key)
     {
-        if (_readControllers == ControllerTypes.None || key.Device < 0) return false;
-        if (key.IsJoypad) return !ControllerTypeSets.Allows(_readControllers, PadFamily(key.Device));
-        if (IsXRKey(key)) return !ControllerTypeSets.Allows(_readControllers, XRFamily(key.Device));
+        if (_readControllers == ControllerFamilies.None || key.Device < 0) return false;
+        if (key.IsJoypad) return !ControllerSets.Allows(_readControllers, PadFamily(key.Device));
+        if (IsXRKey(key)) return !ControllerSets.Allows(_readControllers, XRFamily(key.Device));
         return false;
     }
 
@@ -739,6 +918,10 @@ internal partial class InputPlayer : IChannelMask
         => key.Kind == RawKind.DeviceControl && key.Name != null && key.Name.StartsWith(XRInputBackend.DeviceType + "/", System.StringComparison.Ordinal);
 
     Vector4 ISourceReader.Read(in SourceKey key) => ReadRaw(key, _readEntry != null ? this : null);
+
+    int ISourceReader.SelectedDevice(in SourceKey key) => Raw.SelectedDevice(key, _readEntry != null ? this : null);
+
+    int ISourceReader.SelectedStick(JoyAxis x, JoyAxis y) => Raw.SelectedStick(x, y, _readEntry != null ? this : null);
 
     ulong ISourceReader.PressOrder(in SourceKey key) => Raw.PressOrder(key);
 
@@ -763,10 +946,14 @@ internal partial class InputPlayer : IChannelMask
 
     Vector2 ISourceReader.ReadStick(JoyAxis x, JoyAxis y, int device) => Raw.ReadStick(x, y, device, _readEntry != null ? this : null);
 
+    // An InputMap action read from Godot's Input as it is now (PollInputMap, live input): no earlier view of it is kept.
+    [IgnoreMember]
+    private bool PolledLive(in SourceKey key) => key.Kind == RawKind.InputMapAction && PollInputMap && _replay == null && !string.IsNullOrEmpty(key.Name);
+
     private Vector4 ReadRaw(in SourceKey key, IChannelMask mask)
     {
         var value = Raw.Read(key, mask);
-        if (key.Kind == RawKind.InputMapAction && PollInputMap && _replay == null && !string.IsNullOrEmpty(key.Name) && (mask == null || !mask.IsMasked(key)))
+        if (PolledLive(key) && (mask == null || !mask.IsMasked(key)))
         {
             if (!_inputMapNames.TryGetValue(key.Name, out var name))
                 _inputMapNames[key.Name] = name = new StringName(key.Name);

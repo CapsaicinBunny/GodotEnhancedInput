@@ -5,7 +5,7 @@
 A modifier changes a value. Put modifiers on an `ActionBinding` to change one source's value
 before that binding's triggers, or on an `EnhancedInputAction` to change the combined value before the
 action's triggers. They run in list order; a disabled modifier (`Enabled` off) passes values
-through. Modifiers that remember earlier ticks keep that memory per binding and per player, so
+through, and its memory is cleared while it is off, so it starts afresh when switched back on. Modifiers that remember earlier ticks keep that memory per binding and per player, so
 one modifier resource can be shared.
 
 | Modifier | What it does | Settings |
@@ -39,7 +39,7 @@ one modifier resource can be shared.
 | Modifier | What it does | Settings |
 |---|---|---|
 | `CombineModifier` | Combines the value with another action's: **Multiply** by its strength (an analog sprint, aiming slowing the look), **Add** it (an offset), **Blend** towards it by `Weight`, the **Strongest** per component, **Gate** (only while it is triggered) or **Block** (zero while it is triggered). | `Action`, `Operation`, `Weight` |
-| `BranchModifier` | Runs one of two modifier chains, `Then` or `Else`, as a condition holds: another action triggered, an Enum action on an option, a player setting on, an input mode active, or any [`InputCondition`](conditions.md) (`Condition` **Condition**, `When`: "Aim held and a gamepad in use"). **OptionCases** runs one chain per option of an Enum action (`Cases`: each an option id and its modifiers; `Else` when none is for it) — a switch over a fire mode, a gear, a stance. Or **Blend**s `Then` and `Else` by a weight from `WeightFrom`: another action's strength, a fixed `Weight`, or a player setting (0…1, a slider). An empty chain passes the value through. | `Condition`, `Action`, `Option`, `Setting`, `InputMode`, `When`, `Mix`, `WeightFrom`, `Weight`, `Then`, `Cases`, `Else` |
+| `BranchModifier` | Runs one of two modifier chains, `Then` or `Else`, as a condition holds: another action triggered, an Enum action on an option, a player setting on, a control scheme active, or any [`InputCondition`](conditions.md) (`Condition` **Condition**, `When`: "Aim held and a gamepad in use"). **OptionCases** runs one chain per option of an Enum action (`Cases`: each an option id and its modifiers; `Else` when none is for it) — a switch over a fire mode, a gear, a stance. Or **Blend**s `Then` and `Else` by a weight from `WeightFrom`: another action's strength, a fixed `Weight`, or a player setting (0…1, a slider). An empty chain passes the value through. A chain chosen again after another one ran starts from a fresh memory (a smoothing in it follows the value from where it is now). | `Condition`, `Action`, `Option`, `Setting`, `ControlScheme`, `When`, `Mix`, `WeightFrom`, `Weight`, `Then`, `Cases`, `Else` |
 | `LatchModifier` | Keeps a value: **LastNonZero** (a facing direction that stays after the stick is let go, optionally forgotten after `ForgetAfter`), **Peak** (the strongest recent value, held `HoldSeconds`, then falling at `DecayRate`), **Sample** (while `Action` is triggered, the value it began with). | `Mode`, `ForgetAfter`, `HoldSeconds`, `DecayRate`, `Action` |
 
 A modifier that reads another action (`ReadsOtherActions`) makes its action be evaluated at the steps of a tick
@@ -185,9 +185,11 @@ contract: the samples and previous values the built-in modifiers keep are intern
 once (every step of a tick); `context.IsFrameSample` is true on the tick's last.
 
 The memory starts over by itself (everything forgotten, the custom state dropped) when the binding's input is cut off
-rather than released (a device lost), while the binding is hidden (a blocking context, a pause, a disabled mapping)
-and, for an action's own modifiers, when the action is cut off with no input left or all its bindings are hidden. A
-binding whose source or modifier list changes gets a new memory. An ordinary release does not reset it. A state that is
+rather than released (a device lost), while the binding is hidden (a blocking context, a pause, a disabled action, a
+binding the layout disables or the control scheme leaves out), while the modifier itself is disabled (`Enabled` off),
+for a chain of a `BranchModifier` when it is chosen again after another chain ran, and, for an action's own modifiers,
+when the action is cut off with no input left or all its bindings are hidden. A context removed and added again, and a
+binding whose source or modifier list changes, get a new memory. An ordinary release does not reset it. A state that is
 dropped or replaced is not disposed, so keep nothing in it that needs releasing.
 
 Diagnostics hand out copies of a memory (`InputUser.Diagnostics.GetModifierMemory`); the plug-in never runs a modifier
@@ -195,8 +197,58 @@ on a copy. A copy holds the same custom state object as the live memory, unless 
 which case the copy holds its `Clone()`. That is only as deep as your `Clone` makes it: clone the lists and objects the
 state changes too.
 
+### When a stage of your own fails
+
+A modifier, trigger, condition (`PredicateCondition` included) or sequence node of your project can fail while a binding
+is evaluated: it throws, a modifier gives a component that is not finite (`NaN`, ±infinity) from a finite value, or a
+trigger or node gives a phase or result that is not one of its enum's values. The player then **refuses the binding for
+that evaluation**, as it does a binding that nests too deep ([limits](limits.md#nested-graphs)):
+
+- The binding gives nothing: its later stages do not run, and no part of the failed value reaches the action. Zero is a
+  valid value, not a failure. Hardware input is never refused: only what your stage gave.
+- **Its memory starts over**: every modifier, trigger and sequence memory of that binding, with the custom state of each
+  (`GetCustom` gives a new one). When the failing stage is one of the action's own modifiers or triggers, only the
+  action's own memories start over; its bindings keep theirs. Other bindings, actions and users are not touched.
+- An action that this binding was carrying, with no other binding giving it input, ends **canceled** with
+  `InputEndReason.BindingChanged`, never released or completed. An action that was not active raises nothing. An action
+  another binding still carries goes on. A structured action does the same; a touch contact ends with a canceled sample.
+- Input that the binding consumed before it failed stays consumed while it is held, so a lower context's action does
+  not start because the binding above failed. It is let go when that input is released, loses tracking or disconnects,
+  or when the binding's context goes away. A failing binding consumes nothing new: a key pressed (or pressed again), a
+  pad, finger or controller that comes in while it fails goes to the contexts below it.
+- Once the binding evaluates normally again it consumes as any binding does, input already held included: an action
+  below that has it is taken away (`Blocked`), not released.
+- Once the binding evaluates normally again, input that is still held starts the action **as held all along**: there is
+  no new press (`WasPressed` stays false), a one-shot trigger does not fire again, and a hold or tap starts timing over.
+  Nothing is buffered while the binding fails.
+- The failure is **logged once** when the binding starts failing and once when it evaluates normally again. The same
+  failure coming back after that is logged once more, and then no longer; a different failure is logged as new. This
+  is remembered for as long as the binding stays in its context: a rebuild of the bindings (a rebind, a layout or
+  control scheme change) keeps it, so a failure that goes on is not logged again. A context removed and added back
+  starts afresh, so its failing binding is logged once more.
+
+What your stage did outside its memory before it failed (a sound it played, a counter in another object, a message it
+sent) is yours to undo: the plugin resets only the memory it keeps for the stage. A failure the runtime cannot go on
+from (out of memory, out of stack) is not refused. A failure of the plugin's own code is not refused either: it reaches
+the caller of the tick (the host still ticks its other users, then throws the first such exception). Such a failure is
+not rolled back: what the failed tick changed before it stays as it is, and an event that tick did not raise is not
+raised later (an action can already be started without its `Started` having been raised). The next tick goes on from
+there without raising anything twice.
+
+The same goes for the properties the player reads when it compiles the bindings (`Role`, `ReadsOtherActions`,
+`CollectActions`, `CollectConditions`, `SupportedFieldsFor` and the like): if one throws, that binding is left out of the
+plan (logged once), with nothing guessed for it, and the other bindings compile. It is tried again whenever the player
+compiles its bindings: a context added, removed or edited, a rebind, a layout or control scheme change, an edit to the
+binding's lists, or `InputUser.RefreshBindings()`. The [validator](recording-and-tools.md#validation) reports such a binding as an
+error with the rule `stage-threw`, and goes on checking the others. A `Describe` that throws shows the stage's type name
+instead (logged once per type). `TryGetProgress` is the exception: what it throws reaches the caller of
+`GetTriggerProgress`, as documented there.
+
 Triggers have the same typed state: `context.Memory.GetCustom<MyState>()` and `TryGetCustom` on a `TriggerMemory`,
 dropped when the memory resets.
+
+This example implements the custom stage in C#. Once it is added to a binding
+or action, both C# and GDScript read the processed action through the user.
 
 ```csharp
 [Tool]

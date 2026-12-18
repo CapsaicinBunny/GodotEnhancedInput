@@ -4,10 +4,10 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// Per binding, per player memory of a structured reading: the device or finger it follows, whether that
+/// Per binding, per user memory of a structured reading: the device or finger it follows, whether that
 /// finger was down at the previous reading, and the part keys it resolved. Sources hold no state; this does.
 /// </summary>
-public sealed class StructuredReadMemory
+internal sealed class StructuredReadMemory
 {
     /// <summary>The device index or finger the reading follows (−1: none yet).</summary>
     internal int Locked = -1;
@@ -67,14 +67,16 @@ public partial class InputSource
     /// Which finger a <see cref="TouchChannel.Contact"/> source on any finger follows. The default keeps the
     /// first finger down until it is lifted, so a drag never changes hands half-way.
     /// </summary>
-    [Export] public ContactSelection ContactSelection { get; set; } = ContactSelection.LockedUntilRelease;
+    [Export] public ContactSelection ContactSelection { get => _contactSelection; set => Edit(ref _contactSelection, value); }
+    private ContactSelection _contactSelection = ContactSelection.LockedUntilRelease;
 
     /// <summary>
     /// For <see cref="TouchChannel.Contact"/> sources: a lifted finger's Ended sample keeps its last velocity (for flicks,
     /// throws and momentum) if the finger last moved at most this many seconds before it was lifted; one held still
     /// longer ends with zero velocity. A Canceled contact always ends with zero velocity and delta.
     /// </summary>
-    [Export(PropertyHint.Range, "0,1,0.01,suffix:s")] public float ReleaseVelocityWindow { get; set; } = 0.1f;
+    [Export(PropertyHint.Range, "0,1,0.01,suffix:s")] public float ReleaseVelocityWindow { get => _releaseVelocityWindow; set => Edit(ref _releaseVelocityWindow, value); }
+    private float _releaseVelocityWindow = 0.1f;
 
     /// <summary>
     /// For <see cref="CompositeMode.Pose"/>, <see cref="CompositeMode.Pose2D"/> and <see cref="CompositeMode.Ray"/>
@@ -83,7 +85,8 @@ public partial class InputSource
     /// device), and their sequences are not compared. Off by default: every part is read from one device, resolved
     /// once per reading, and parts naming different devices make the reading invalid.
     /// </summary>
-    [Export] public bool AllowMixedDevices { get; set; }
+    [Export] public bool AllowMixedDevices { get => _allowMixedDevices; set => Edit(ref _allowMixedDevices, value); }
+    private bool _allowMixedDevices;
 
     /// <summary>True for the composites that build structured samples (poses, rays).</summary>
     public bool IsSampleComposite => Kind == SourceKind.Composite && CompositeMode is CompositeMode.Pose or CompositeMode.Pose2D or CompositeMode.Ray;
@@ -92,20 +95,25 @@ public partial class InputSource
     public bool IsPointerPosition => Kind == SourceKind.MousePosition || (Kind == SourceKind.Touch && TouchChannel == TouchChannel.Position);
 
     /// <summary>A 3D pose from parts read on one device: position, orientation, linear and angular velocity (later parts optional).</summary>
+    [IgnoreMember]
     public static InputSource Pose(params InputSource[] parts) => Composite(CompositeMode.Pose, parts);
 
     /// <summary>A 3D pose of a backend device: "&lt;pose&gt;/position", "/orientation", "/linear_velocity", "/angular_velocity".</summary>
+    [IgnoreMember]
     public static InputSource Pose(string deviceType, string poseName, int device = SourceKey.AnyDevice)
         => Pose(ForDeviceControl(deviceType, poseName + "/position", device), ForDeviceControl(deviceType, poseName + "/orientation", device),
             ForDeviceControl(deviceType, poseName + "/linear_velocity", device), ForDeviceControl(deviceType, poseName + "/angular_velocity", device));
 
     /// <summary>A 2D pose from parts read on one device: position (X, Y) and heading (radians, in X), then optional velocity and angular velocity.</summary>
+    [IgnoreMember]
     public static InputSource Pose2D(params InputSource[] parts) => Composite(CompositeMode.Pose2D, parts);
 
     /// <summary>A ray from an origin and a direction (or an orientation, pointing along its −Z); or one pointer position projected through the view camera.</summary>
+    [IgnoreMember]
     public static InputSource Ray(params InputSource[] parts) => Composite(CompositeMode.Ray, parts);
 
     /// <summary>A ray along a backend pose: its position and orientation.</summary>
+    [IgnoreMember]
     public static InputSource Ray(string deviceType, string poseName, int device = SourceKey.AnyDevice)
         => Ray(ForDeviceControl(deviceType, poseName + "/position", device), ForDeviceControl(deviceType, poseName + "/orientation", device));
 
@@ -115,7 +123,7 @@ public partial class InputSource
     /// result carries its fields, flags (presence, validity, actuation, tracking, coherence), contact phase and
     /// sample information; <paramref name="memory"/> keeps the device or finger followed between readings.
     /// </summary>
-    public ActionValue ReadSample(ISourceReader reader, ActionValueKind kind, StructuredReadMemory memory)
+    internal ActionValue ReadSample(ISourceReader reader, ActionValueKind kind, StructuredReadMemory memory)
     {
         memory ??= new StructuredReadMemory();
         switch (kind)
@@ -217,6 +225,16 @@ public partial class InputSource
     /// </summary>
     private int ResolveDevice(ISourceReader reader, StructuredReadMemory memory, out bool mixed)
     {
+        int device = PeekDevice(reader, memory, out mixed, out bool follow);
+        if (follow) memory.Locked = device >= 0 ? device : -1;
+        return device;
+    }
+
+    // ResolveDevice without changing what the reading follows (follow: whether it would): consumption asks it what a
+    // binding's reading takes (ReadingDevice).
+    private int PeekDevice(ISourceReader reader, StructuredReadMemory memory, out bool mixed, out bool follow)
+    {
+        follow = false;
         mixed = false;
         int explicitDevice = int.MinValue;
         int primary = -1;
@@ -234,19 +252,23 @@ public partial class InputSource
 
         // A device with the first part (a pose's position) is kept, else the first one that has it.
         if (memory.Locked >= 0 && reader.IsPresent(memory.PartKeys[primary] with { Device = memory.Locked })) return memory.Locked;
+        follow = true;
         int found = FirstDeviceWith(reader, memory.PartKeys[primary]);
-        if (found >= 0) return memory.Locked = found;
+        if (found >= 0) return found;
         // No device has it: a partial tracker (rotation only, say) is followed while any of its parts is present.
         if (memory.Locked >= 0)
             for (int p = primary + 1; p < memory.PartKeys.Length; p++)
-                if (IsDevicePart(memory, p) && reader.IsPresent(memory.PartKeys[p] with { Device = memory.Locked })) return memory.Locked;
+                if (IsDevicePart(memory, p) && reader.IsPresent(memory.PartKeys[p] with { Device = memory.Locked }))
+                {
+                    follow = false;
+                    return memory.Locked;
+                }
         for (int p = primary + 1; p < memory.PartKeys.Length; p++)
         {
             if (!IsDevicePart(memory, p)) continue;
             found = FirstDeviceWith(reader, memory.PartKeys[p]);
-            if (found >= 0) return memory.Locked = found;
+            if (found >= 0) return found;
         }
-        memory.Locked = -1;
         return SourceKey.AnyDevice;
     }
 
@@ -389,7 +411,7 @@ public partial class InputSource
         return ActionValue.FromRay(new Vector3(origin.Value.X, origin.Value.Y, origin.Value.Z), direction, info, coherent, hasOrigin: origin.Present);
     }
 
-    /// <summary>The pointer's ray through the view camera, as the player wrote it this tick (mouse: code 0, touch: code 1).</summary>
+    /// <summary>The pointer's ray through the view camera, as the user wrote it this tick (mouse: code 0, touch: code 1).</summary>
     private ActionValue ReadPointerRay(ISourceReader reader)
     {
         long code = Kind == SourceKind.Touch ? 1 : 0;
@@ -428,7 +450,8 @@ public partial class InputSource
 
     private bool Down(ISourceReader reader, int finger) => reader.Read(SourceKey.ForTouch(TouchChannel.Pressed, finger)) != Vector4.Zero;
 
-    private int ChooseFinger(ISourceReader reader, StructuredReadMemory memory)
+    // follow false: only which finger, without marking a hand-over (consumption asks it: ReadingDevice).
+    private int ChooseFinger(ISourceReader reader, StructuredReadMemory memory, bool follow = true)
     {
         if (TouchIndex >= 0) return TouchIndex;
         // The finger followed so far stays until its final sample was given (Ended or Canceled).
@@ -438,7 +461,7 @@ public partial class InputSource
             if (!stillDown || ContactSelection != ContactSelection.Latest) return memory.LastFinger;
             // Latest: a newer finger takes over, but the followed contact first gets its final sample (Canceled:
             // it was not lifted); the newer one begins in the next frame.
-            if (PickFinger(reader) != memory.LastFinger) memory.HandOver = true;
+            if (follow && PickFinger(reader) != memory.LastFinger) memory.HandOver = true;
             return memory.LastFinger;
         }
         return PickFinger(reader);

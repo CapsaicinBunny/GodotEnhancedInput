@@ -8,7 +8,7 @@ belongs to the user whose bindings, settings and devices it operates on.
 1. Mark the relevant bindings rebindable and give each setting a stable rebind ID.
 2. List `user.Rebinding.GetSlots()` and show the current binding or
    `user.Prompts.Text(action)` alongside the action name.
-3. Call `user.Rebinding.StartCapture(slotId)` and show the waiting state. Handle
+3. Call `user.Rebinding.BeginCapture(slotId)`, keep the `RebindCapture` it returns and show the waiting state. Handle
    capture completion, cancellation and conflicts so the user can retry. For a
    direct assignment, call `Rebind` with your chosen conflict policy and scope.
 4. Save the user's profile after confirming changes. Set a stable `ProfileId` when
@@ -32,19 +32,17 @@ Error saveResult = user.Profiles.Save();
 
 ```gdscript
 user.profiles.load("")
-var slots := user.rebinding.get_slots()
-var jump_prompt := user.prompts.text(jump)
+var slots: Array = user.rebinding.get_slots()
+var jump_prompt: String = user.prompts.text(jump)
 # After confirming a successful edit:
-var save_result := user.profiles.save("")
+var save_result: Error = user.profiles.save("")
 ```
 
 ---
 
 Layout overrides apply to a context and binding together. Pass both to
-`user.Layouts.ResolveEffectiveBinding(binding, context)` (the binding as the user
-reads it, rebind applied) or `user.Rebinding.GetEffectiveSource(binding, context)`
-when showing effective bindings; `user.Layouts.ResolveBinding(binding, context)`
-is the layout's binding before the user's rebinds. Use a shared rebind ID when the same setting should change bindings in
+`user.Layouts.Resolve(context, binding)` when showing the binding as the user reads it
+(rebind applied: its `Source`; `LayoutSource` is the layout's, before the user's rebinds). Use a shared rebind ID when the same setting should change bindings in
 several contexts. See [binding layouts](layouts.md) for the resource model.
 
 ## Choose the feature for the job
@@ -52,14 +50,15 @@ several contexts. See [binding layouts](layouts.md) for the resource model.
 | Task | User API |
 |---|---|
 | Choose a binding layout | `user.Layouts.Set(idOrName)`, `user.Layouts.UseBase()` |
-| Set a user preference or accessibility option | `user.Modes.SetSetting(name, value)`, `user.Modes.SetHoldToToggle(action, enabled)` |
+| Set a user preference or accessibility option | `user.Settings.SetValue(name, value)`, `user.Settings.SetHoldToToggle(action, enabled)` |
 | Show device-aware text and glyphs | `user.Prompts.Text(action)`, `user.Prompts.Icon(action)` |
-| Save, load and export profiles | `user.Profiles.Save()`, `user.Profiles.Load()`, `user.Profiles.Export(path)` |
+| Save, load and export profiles | `user.Profiles.Save()`, `user.Profiles.Load()`, `user.Profiles.Save(path)` |
 | Inspect live action state | `user.GetAllStates()`, `user.Diagnostics.DescribeState()` |
 | Profile a problem | `user.Diagnostics.StartProfiling()`, `user.Diagnostics.StopProfiling()` |
 | Record and replay input | `user.Recording.Start()`, `user.Recording.Stop()`, `user.Recording.StartReplay(recording)` |
 
 GDScript exposes the same feature objects as snake_case properties and methods.
 For example, `user.prompts.text(jump)` returns prompt text and
-`user.profiles.save("")` saves to the default path. The demo's F3 overlay is still
-part of the migration. Use the user diagnostics methods in new tools.
+`user.profiles.save("")` saves to the default path. Add an
+`InputDebugOverlay` to show one user or every user of its host. See
+[Debug overlay](prompts-and-debugging.md#overlay) for how to select the target.

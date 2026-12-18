@@ -38,8 +38,9 @@ public class WorkspaceTests
         capture.Observe(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true }, 2000);
         capture.Observe(new InputEventJoypadButton { ButtonIndex = JoyButton.B, Pressed = false }, 3000);
         capture.ReleaseHeld(4000).Should().Be(2, "only what was held");
-        foreach (var c in capture.Channels())
-            if (c.IsOnOff) c.Last.X.Should().Be(0f);
+        var buttons = capture.Channels().Where(c => c.IsOnOff).ToList();
+        buttons.Should().HaveCount(3, "W, A and B");
+        buttons.Should().OnlyContain(c => c.Last.X == 0f);
     }
 
     [Fact]

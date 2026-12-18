@@ -4,8 +4,8 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// The one way a user's feature object reaches the user (api-proposal.md §2.3, "One lifecycle contract for every
-/// feature object"). Each feature holds one, and none implements its own lookup, lifetime checks or error handling:
+/// The one way a user's feature object reaches the user: one lifecycle contract for every
+/// feature object. Each feature holds one, and none implements its own lookup, lifetime checks or error handling:
 /// <list type="bullet">
 /// <item>A feature is a handle over the user's state, never over the runtime: keeping one past close keeps nothing
 /// alive and never reaches a later user of the same slot.</item>
@@ -16,7 +16,7 @@ namespace GodotEnhancedInput;
 /// <item>GDScript forms never let an exception reach the script: an argument is checked with the helpers below
 /// (<see cref="Action"/>, <see cref="Context"/>, <see cref="Binding"/>, <see cref="Named"/>, <see cref="Present"/>,
 /// <see cref="Defined{TEnum}"/>, <see cref="Options"/>), and a refusal is reported by <see cref="Error"/> under the
-/// feature's script name ("modes.set_flag: …") and answered with the neutral value.</item>
+/// feature's script name ("settings.set_flag: …") and answered with the neutral value.</item>
 /// </list>
 /// Internal composition, not a base class, so none of it is public API.
 /// </summary>
@@ -35,13 +35,20 @@ internal sealed class FeatureAccess
         _script = ScriptNameOf(name);
     }
 
-    // The name GDScript reaches the feature by: InputUserModes is user.modes.
+    // The name GDScript reaches the feature by: InputUserControlSchemes is user.control_schemes.
     private static string ScriptNameOf(string name)
-        => name.StartsWith(nameof(InputUser), StringComparison.Ordinal) && name.Length > nameof(InputUser).Length
-            ? char.ToLowerInvariant(name[nameof(InputUser).Length]) + name[(nameof(InputUser).Length + 1)..]
-            : name;
+    {
+        if (!name.StartsWith(nameof(InputUser), StringComparison.Ordinal) || name.Length <= nameof(InputUser).Length) return name;
+        var script = new System.Text.StringBuilder();
+        foreach (char c in name.AsSpan(nameof(InputUser).Length))
+        {
+            if (char.IsUpper(c) && script.Length > 0) script.Append('_');
+            script.Append(char.ToLowerInvariant(c));
+        }
+        return script.ToString();   // InputUserControlSchemes is user.control_schemes
+    }
 
-    /// <summary>The name GDScript reaches the feature by ("modes"), which its errors start with.</summary>
+    /// <summary>The name GDScript reaches the feature by ("settings"), which its errors start with.</summary>
     public string ScriptName => _script;
 
     /// <summary>The user's state, without the handle check (the host's own bookkeeping).</summary>
@@ -66,7 +73,7 @@ internal sealed class FeatureAccess
         return state.Runtime;
     }
 
-    /// <summary>GDScript: reports a refused call as "[GodotEnhancedInput] modes.set_flag: reason".</summary>
+    /// <summary>GDScript: reports a refused call as "[GodotEnhancedInput] settings.set_flag: reason".</summary>
     public void Error(string method, string reason) => GD.PushError($"[GodotEnhancedInput] {_script}.{method}: {reason}");
 
     /// <summary>GDScript: whether a change may go ahead; an error when the user is not open.</summary>
@@ -230,18 +237,42 @@ internal sealed class FeatureAccess
 }
 
 /// <summary>What the host needs of every feature object: its state and the signals whose connections end at close.</summary>
-internal interface IUserFeature
+internal interface IUserFeature : IScriptCalls
 {
     FeatureAccess Access { get; }
+
+    /// <summary>A generated script binding's action argument: the resource, its id or its name, looked up as the user looks it up.</summary>
+    EnhancedInputAction ScriptAction(Variant action, string method) => Access.Action(action, method);
+
+    /// <summary>A generated script binding's context argument: the resource, its id or its name, looked up among the user's contexts.</summary>
+    EnhancedInputMappingContext ScriptContext(Variant context, string method) => Access.Context(context, method);
+
+    /// <summary>
+    /// A generated script binding's refusal, under the feature's script name ("settings.set_flag: …"). A disposed handle's
+    /// exception is let through: it throws on every member.
+    /// </summary>
+    bool IScriptCalls.ScriptRefused(string method, Exception error)
+    {
+        if (!GodotObject.IsInstanceValid(this as GodotObject)) return false;
+        Access.Error(method, error.Message);
+        return true;
+    }
+
+    /// <summary>A generated change: refused, with the feature's error, once the user is not open.</summary>
+    bool IScriptCalls.ScriptOpen(string method) => Access.Open(method);
 
     /// <summary>The signals this feature declares; their connections end when the user closes.</summary>
     StringName[] Signals { get; }
 }
 
 /// <summary>Marks a feature member that reads (it answers idle or absent on a closed user).</summary>
-[AttributeUsage(AttributeTargets.Method)]
+[AttributeUsage(AttributeTargets.Method | AttributeTargets.Property)]
 internal sealed class UserReadAttribute : Attribute { }
 
-/// <summary>Marks a feature member that changes the user (C#: throws on a closed user; GDScript: an error and false or null).</summary>
-[AttributeUsage(AttributeTargets.Method)]
+/// <summary>
+/// Marks a member of a user, its feature objects or its tester that changes the user (C#: throws on a closed user;
+/// GDScript: an error and false or null). Its generated script binding answers whether it ran when it returns nothing
+/// (a property: its setter's), and reports a refusal instead of throwing it (IScriptCalls).
+/// </summary>
+[AttributeUsage(AttributeTargets.Method | AttributeTargets.Property)]
 internal sealed class UserChangeAttribute : Attribute { }

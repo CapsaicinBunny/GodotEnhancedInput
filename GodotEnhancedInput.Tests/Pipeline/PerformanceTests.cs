@@ -35,6 +35,10 @@ public class PerformanceTests
         actions = new EnhancedInputAction[200];
         for (int i = 0; i < actions.Length; i++)
             actions[i] = Make.Action($"n{i}", i % 4 == 0 ? ActionValueKind.Axis2D : ActionValueKind.Digital);
+        // GEI_BENCH_NOCONSUME=1: the same work with consumption off (every action ConsumeInput = false), the baseline that
+        // consumption's own cost is measured against.
+        if (System.Environment.GetEnvironmentVariable("GEI_BENCH_NOCONSUME") == "1")
+            foreach (var action in actions) action.ConsumeInput = false;
         var contexts = new EnhancedInputMappingContext[8];
         for (int c = 0; c < 8; c++)
         {
@@ -163,6 +167,26 @@ public class PerformanceTests
             for (int k = 0; k < Keys.Length; k++) rig.Player.FeedEvent(KeyEvent(Keys[k], false));
         });
         Report("numeric event bursts", result);
+    }
+
+    /// <summary>
+    /// A context switch every tick (a ninth context, highest priority, with 75 bindings of the same keys, added on even
+    /// ticks and removed on odd ones) with a key pressed and released in each: the plan, and what consumption makes of
+    /// it, is worked out again at every tick.
+    /// </summary>
+    [Fact(Explicit = true)]
+    public void Numeric_ContextSwitch()
+    {
+        using var rig = NumericRig(out var actions);
+        var extra = EnhancedInputMappingContext.Create("switched");
+        for (int b = 0; b < 75; b++) extra.Add(actions[(b * 7) % actions.Length], InputSource.ForKey(Keys[b % Keys.Length]));
+        var result = Measure(rig, t =>
+        {
+            if ((t & 1) == 0) rig.Player.AddContext(extra, 20);
+            else rig.Player.ForceRemoveContext(extra);
+            rig.Player.FeedEvent(KeyEvent(Keys[t % Keys.Length], (t & 2) == 0));
+        });
+        Report("numeric context switch", result);
     }
 
     /// <summary>

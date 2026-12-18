@@ -24,8 +24,33 @@ public partial class EnhancedInputPlugin : EditorPlugin
     private EnhancedInputInspector _inspector;
     private EnhancedInputDebuggerPlugin _debugger;
 
+    // Static fields start empty in each newly loaded assembly, so a plugin that is not this one after a C# reload
+    // knows its parts must be built again.
+    private static EnhancedInputPlugin _built;
+
     /// <inheritdoc/>
-    public override void _EnterTree()
+    public override void _EnterTree() => Build();
+
+    /// <summary>
+    /// Called by the dock each frame. Rebuilds the dock, the inspector plugin and the debugger tab after the editor
+    /// reloads the C# assembly (a rebuild): the reload keeps the plugin and its parts without entering the tree
+    /// again, but the parts come back without their C# state, and their signal connections made with C# delegates
+    /// come back broken. Taking them down and building them again is what disabling and enabling the plugin does.
+    /// Returns whether it rebuilt them.
+    /// </summary>
+    internal bool EnsureBuilt()
+    {
+        if (_built == this)
+        {
+            EnsureInspector();
+            return false;
+        }
+        TearDown();
+        Build();
+        return true;
+    }
+
+    private void Build()
     {
         _content = new EnhancedInputDock();
         _content.Setup(this);
@@ -36,6 +61,7 @@ public partial class EnhancedInputPlugin : EditorPlugin
         AddDebuggerPlugin(_debugger);
         EnsureInspector();
         EnhancedInputSettings.Register();
+        _built = this;
     }
 
     /// <summary>
@@ -65,10 +91,14 @@ public partial class EnhancedInputPlugin : EditorPlugin
     }
 
     /// <inheritdoc/>
-    public override void _ExitTree()
+    public override void _ExitTree() => TearDown();
+
+    private void TearDown()
     {
+        if (_built == this) _built = null;
         if (_debugger != null)
         {
+            if (IsInstanceValid(_debugger)) _debugger.RenameTabsForRemoval();
             RemoveDebuggerPlugin(_debugger);
             _debugger = null;
         }

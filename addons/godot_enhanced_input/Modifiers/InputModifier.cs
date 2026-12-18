@@ -12,11 +12,14 @@ namespace GodotEnhancedInput;
 /// <see cref="GetCustom{T}"/> (or <see cref="TryGetCustom{T}"/>). The scratch storage the built-in modifiers use is
 /// internal: it can change between versions without breaking a custom modifier.
 /// <para>
-/// The memory is reset (<see cref="Reset"/>: everything forgotten, <see cref="Custom"/> dropped) when its binding's
+/// The memory is reset (<see cref="Reset"/>: everything forgotten, its custom state dropped) when its binding's
 /// input is cut off rather than released (a device lost, for one), while the binding is hidden (a blocking context, a
-/// pause, a disabled mapping) and, for an action's own modifiers, when the action is cut off with no input left or all
-/// its bindings are hidden. A binding whose source or stages change gets a new memory. A modifier never needs to clear
-/// it itself on those occasions; it starts again from a fresh memory. An ordinary release does not reset it:
+/// pause, a disabled action, a binding the layout disables or the control scheme leaves out), while the modifier itself
+/// is disabled (<see cref="InputModifier.Enabled"/>), for a <see cref="BranchModifier"/> chain when it is chosen again
+/// after another chain ran, and, for an action's own modifiers, when the action is cut off with no input left or all
+/// its bindings are hidden. A context removed and added again, and a binding whose source or stages change, get a new
+/// memory. A modifier never needs to clear it itself on those occasions; it starts again from a fresh memory. State
+/// seeded into a memory (<see cref="CalibrationSession"/>) is dropped by these resets too. An ordinary release does not reset it:
 /// smoothing, for one, follows the value back to zero.
 /// </para>
 /// </remarks>
@@ -51,7 +54,7 @@ public sealed class ModifierMemory
     /// <see cref="Reset"/>, which drops it). Keep a modifier's own state in one class and read it with this.
     /// </summary>
     /// <remarks>
-    /// A <see cref="Custom"/> of another type is replaced: one modifier owns its memory. A dropped or replaced state is
+    /// Custom state of another type is replaced: one modifier owns its memory. A dropped or replaced state is
     /// not disposed; hold nothing in it that needs releasing.
     /// </remarks>
     public T GetCustom<T>() where T : class, new() => CustomSlot.Get<T>(ref Custom);
@@ -60,7 +63,7 @@ public sealed class ModifierMemory
     public bool TryGetCustom<T>(out T state) where T : class => CustomSlot.TryGet(Custom, out state);
 
     /// <summary>
-    /// A copy: its arrays are copied too. <see cref="Custom"/> is cloned when it implements <see cref="ICloneable"/>,
+    /// A copy: its arrays are copied too. Its custom state is cloned when it implements <see cref="ICloneable"/>,
     /// otherwise the copy holds the same object, and a change through either one shows in both.
     /// </summary>
     /// <remarks>
@@ -68,7 +71,7 @@ public sealed class ModifierMemory
     /// list, an array or another object it changes should clone those too. The plugin copies memory only to hand it to
     /// diagnostics (<see cref="InputUserDiagnostics.GetModifierMemory"/>); it never evaluates a modifier on a copy.
     /// </remarks>
-    public ModifierMemory Copy()
+    internal ModifierMemory Copy()
     {
         var copy = (ModifierMemory)MemberwiseClone();
         copy.Samples = (Vector3[])Samples?.Clone();
@@ -175,7 +178,7 @@ public readonly struct ModifierContext
     /// <exception cref="ArgumentNullException">No action.</exception>
     public bool IsInputDown(EnhancedInputAction action) => StepReads.InputDown(Player, action);
 
-    /// <summary>One of the user's settings (<see cref="InputUserModes.SetSetting"/>), or <paramref name="fallback"/>.</summary>
+    /// <summary>One of the user's settings (<see cref="InputUserSettings.SetValue"/>), or <paramref name="fallback"/>.</summary>
     public double GetSetting(string name, double fallback = 0) => StepReads.Setting(Player, name, fallback);
 
 }
@@ -188,7 +191,12 @@ public readonly struct ModifierContext
 [Icon("res://addons/godot_enhanced_input/Icons/InputModifier.svg")]
 public abstract partial class InputModifier : Resource
 {
-    /// <summary>A disabled modifier passes values through unchanged.</summary>
+    /// <summary>
+    /// A disabled modifier passes values through unchanged. Its memory is cleared while it is disabled, so it starts
+    /// afresh when enabled again: a smoothing switched back on follows the value from where it is now, not from where it
+    /// was when it was switched off. It is a setting of the modifier resource, so it applies to every binding and user
+    /// that share the resource.
+    /// </summary>
     [Export] public bool Enabled { get; set; } = true;
 
     /// <summary>
@@ -214,6 +222,7 @@ public abstract partial class InputModifier : Resource
     /// kind, whether it names at least one field the kind has. The runtime skips a modifier on a kind it does not
     /// support, and <see cref="BindingValidator"/> reports it.
     /// </summary>
+    [IgnoreMember]
     public bool SupportsValueKind(ActionValueKind kind)
         => ValueFields.IsStructured(kind) ? (ValueFields.ResolveSet(kind, SupportedFieldsFor(kind)) & ValueFields.Of(kind)) != ValueField.None
             : (SupportedFieldsFor(kind) & ValueField.Primary) != ValueField.None;
@@ -223,6 +232,7 @@ public abstract partial class InputModifier : Resource
     /// A numeric kind has only the whole value: <see cref="ValueField.Primary"/> or <see cref="ValueField.None"/>, as
     /// <see cref="SupportsValueKind"/> says.
     /// </summary>
+    [IgnoreMember]
     public bool Supports(ActionValueKind kind, ValueField field)
     {
         if (!ValueFields.IsStructured(kind))
@@ -249,11 +259,12 @@ public abstract partial class InputModifier : Resource
     /// field is handed over as one (<see cref="TreatsAsRotation"/>), else the axis kind of the field's size. The runtime
     /// and <see cref="BindingValidator"/> both read it, so they agree on what a Branch's chains receive.
     /// </summary>
+    [IgnoreMember]
     internal ActionValueKind ContextKindFor(ActionValueKind kind, ValueField field)
     {
         if (!ValueFields.IsStructured(kind)) return kind;
         field = ValueFields.Resolve(kind, field);
-        if (TreatsAsRotation(field)) return ActionValueKind.Quaternion;
+        if (RotationIn(field)) return ActionValueKind.Quaternion;
         int count = ValueFields.Slot(kind, field).Count;
         return count == 0 ? ActionValueKind.Axis3D : ValueKinds.AxisKind(count);   // a field the kind lacks: three axes
     }
@@ -266,6 +277,24 @@ public abstract partial class InputModifier : Resource
     /// override it to return false when the modifier reads only its own value.
     /// </summary>
     public virtual bool ReadsOtherActions => BuiltInTypes.MayReadOtherActions(this);
+
+    // The plugin reads this modifier's overridable members through these: a project's that throws there is put down to
+    // it (StageGuard.Read), refusing the evaluation, or the binding while the plan is compiled or validated.
+    [IgnoreMember]
+    internal bool ReadsActions() => StageGuard.Read(this, ref _origin, nameof(ReadsOtherActions), static s => ((InputModifier)s).ReadsOtherActions, true);
+
+    [IgnoreMember]
+    internal bool SupportsKind(ActionValueKind kind) => StageGuard.Read(this, ref _origin, nameof(SupportedFieldsFor), kind, static (s, k) => ((InputModifier)s).SupportsValueKind(k), false);
+
+    [IgnoreMember]
+    internal bool SupportsField(ActionValueKind kind, ValueField field)
+        => StageGuard.Read(this, ref _origin, nameof(SupportedFieldsFor), (kind, field), static (s, a) => ((InputModifier)s).Supports(a.kind, a.field), false);
+
+    [IgnoreMember]
+    internal ValueField FieldsFor(ActionValueKind kind) => StageGuard.Read(this, ref _origin, nameof(SupportedFieldsFor), kind, static (s, k) => ((InputModifier)s).SupportedFieldsFor(k), ValueField.None);
+
+    [IgnoreMember]
+    internal bool RotationIn(ValueField field) => StageGuard.Read(this, ref _origin, nameof(TreatsAsRotation), field, static (s, f) => ((InputModifier)s).TreatsAsRotation(f), false);
 
     /// <summary>The structured fields this modifier type can ever change (used to show <see cref="Field"/> in the Inspector).</summary>
     protected virtual ValueField StructuredFields => ValueField.None;
@@ -301,17 +330,75 @@ public abstract partial class InputModifier : Resource
     }
 
     /// <summary>
-    /// Applies this modifier if it is <see cref="Enabled"/> (otherwise the value as it is). Call this, not Apply, to run a
-    /// modifier from code — another modifier's chain, a tool, a test; override Apply, not this, to write one.
+    /// Applies this modifier if it is <see cref="Enabled"/>; otherwise returns the value as it is and clears the
+    /// context's memory (<see cref="ModifierMemory.Reset"/>), so the modifier starts afresh when enabled again. Call this,
+    /// not Apply, to run a modifier from code — another modifier's chain, a tool, a test; override Apply, not this, to
+    /// write one.
     /// </summary>
-    public Vector4 Run(Vector4 value, in ModifierContext context) => Enabled ? Apply(value, context) : value;
+    /// <remarks>
+    /// While an action is evaluated, a modifier of your own that throws, or returns a value that is not a finite number
+    /// in every component, refuses the evaluation of the binding (or action) it belongs to: the binding gives no input
+    /// that step, the modifiers after it do not run, its stage memories start over (custom state from
+    /// <see cref="ModifierMemory.GetCustom{T}"/> too), and an action it was holding ends canceled
+    /// (<see cref="InputEndReason.BindingChanged"/>), never released. Called from code outside an evaluation, it returns
+    /// what <see cref="Apply"/> returns and an exception reaches the caller.
+    /// </remarks>
+    public Vector4 Run(Vector4 value, in ModifierContext context)
+    {
+        if (!Enabled)
+        {
+            context.Memory.Reset();
+            return value;
+        }
+        return StageGuard.Evaluating ? RunEvaluating(value, context) : Apply(value, context);
+    }
 
-    /// <summary>Applies this modifier to a three-component value if it is enabled (W is zero going in and dropped coming out).</summary>
+    /// <summary>Applies this modifier to a three-component value if it is enabled (W is zero going in and dropped coming out); as <see cref="Run(Vector4, in ModifierContext)"/> otherwise.</summary>
     public Vector3 Run(Vector3 value, in ModifierContext context)
     {
-        if (!Enabled) return value;
-        var result = Apply(new Vector4(value.X, value.Y, value.Z, 0f), context);
+        if (!Enabled)
+        {
+            context.Memory.Reset();
+            return value;
+        }
+        var input = new Vector4(value.X, value.Y, value.Z, 0f);
+        var result = StageGuard.Evaluating ? RunEvaluating(input, context) : Apply(input, context);
         return new Vector3(result.X, result.Y, result.Z);
+    }
+
+    // Whether this modifier's type is the plugin's or a project's (null until first asked).
+    private StageGuard.Origin _origin;
+
+    // Inside an evaluation: a refused evaluation runs no further modifier; a project's modifier is guarded; every
+    // result is checked: one that is not finite where the value given was refuses the evaluation before anything after
+    // it sees it (a value not finite already, which the intake does not let through, is passed on as before).
+    private Vector4 RunEvaluating(Vector4 value, in ModifierContext context)
+    {
+        if (StageGuard.Refused) return value;
+        Vector4 result;
+        if (StageGuard.IsProjects(this, ref _origin))
+        {
+            StageGuard.Enter();
+            try { result = Apply(value, context); }
+            catch (Exception e) when (StageGuard.Refusable(e))
+            {
+                StageGuard.Refuse(this, nameof(Apply), e);
+                return value;
+            }
+            finally { StageGuard.Leave(); }
+        }
+        else if (StageGuard.InProjectCode)
+        {
+            try { result = Apply(value, context); }
+            catch (Exception e) when (StageGuard.MarkInternal(e)) { throw; }
+        }
+        else result = Apply(value, context);
+        if (!StageGuard.IsFinite(result) && StageGuard.IsFinite(value))
+        {
+            StageGuard.RefuseResult(this, nameof(Apply), StageGuard.NotFinite(result));
+            return value;
+        }
+        return result;
     }
 }
 

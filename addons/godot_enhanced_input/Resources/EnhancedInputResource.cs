@@ -22,6 +22,7 @@ public abstract partial class EnhancedInputResource : Resource
     /// What an action's or a context's name reads when none is set: the resource name, else the file name without
     /// extension, else empty. (A config's name does not fall back.)
     /// </summary>
+    [IgnoreMember]
     protected string FallbackName()
     {
         if (!string.IsNullOrEmpty(ResourceName)) return ResourceName;
@@ -30,6 +31,7 @@ public abstract partial class EnhancedInputResource : Resource
     }
 
     /// <summary>Whether a text is a resource's <paramref name="id"/>, its <paramref name="name"/> or one of <paramref name="formerIds"/>.</summary>
+    [IgnoreMember]
     protected static bool MatchesIdentity(string idOrName, string id, string name, string[] formerIds)
     {
         if (string.IsNullOrEmpty(idOrName)) return false;

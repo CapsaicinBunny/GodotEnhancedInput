@@ -275,7 +275,9 @@ public sealed class ProfileCoverageTests
             { "id": "bad_kind", "source": { "kind": "Laser" } },
             { "id": "missing_key", "source": { "kind": "Key" } },
             { "id": "cleared", "source": { "kind": "None" } },
-            { "id": "numeric_key", "source": { "kind": "Key", "key": 32 } }
+            { "id": "numeric_key", "source": { "kind": "Key", "key": 32 } },
+            { "id": "unknown_key_name", "source": { "kind": "Key", "key": "NotAKey" } },
+            { "id": "from_a_future_context", "source": { "kind": "MouseButton", "mouseButton": "Right" } }
           ],
           "settings": { "a": 0.5, "b": true, "c": false, "d": "1", "e": null, "f": [1], "g": -3 }
         }
@@ -285,7 +287,7 @@ public sealed class ProfileCoverageTests
         status.Should().Be(ProfileLoadStatus.Loaded);
         profile.Name.Should().Be("default", "a name that is not text is ignored");
         profile.Layout.Should().BeNull();
-        profile.OverriddenIds.Should().BeEquivalentTo(new[] { "ok", "cleared" });
+        profile.OverriddenIds.Should().BeEquivalentTo(new[] { "ok", "cleared", "from_a_future_context" }, "an id no context has yet is kept");
         profile.TryGetOverride("ok", out var ok).Should().BeTrue();
         ok.Key.Should().Be(Key.K, "a repeated id: the last one counts");
         profile.TryGetOverride("cleared", out var cleared).Should().BeTrue();
@@ -296,7 +298,9 @@ public sealed class ProfileCoverageTests
         profile.GetSetting("g").Should().Be(-3);
         profile.SettingNames.Should().BeEquivalentTo(new[] { "a", "b", "c", "g" });
 
-        warnings.Should().HaveCount(11);
+        warnings.Should().HaveCount(13);   // the repeated id (S5-7) and the unknown key name each add one
+        warnings.Should().Contain("'ok' is repeated; its last entry is used", "a repeated id is said (owner decision S5-7)");
+        warnings.Should().ContainSingle(w => w.StartsWith("skipped 'unknown_key_name':"));
         warnings.Count(w => w == "skipped an entry without an id").Should().Be(4);
         warnings.Should().Contain("skipped 'no_source': not an object");
         warnings.Should().Contain("skipped 'bad_kind': unknown kind 'Laser'");
@@ -520,10 +524,10 @@ public sealed class ProfileCoverageTests
             s.Profiles.ApplyPreset(null).Should().Be(ProfileLoadStatus.InvalidName);
             s.Profiles.ApplyPreset("").Should().Be(ProfileLoadStatus.InvalidName);
             s.Profiles.ApplyPreset("right-handed").Should().NotBe(ProfileLoadStatus.Loaded, "no such preset or file");
-            s.Profiles.ImportPreset(s.PathOf("missing.json")).Should().Be(ProfileLoadStatus.Missing);
-            s.Profiles.ImportPreset(s.Write("bad.json", "nope"), replace: true).Should().Be(ProfileLoadStatus.NotAProfile);
-            s.Profiles.ImportPreset(null).Should().Be(ProfileLoadStatus.InvalidName, "a blank path, as ApplyPreset(null) and GDScript's import_preset(\"\")");
-            s.Profiles.ImportPreset("").Should().Be(ProfileLoadStatus.InvalidName);
+            s.Profiles.ApplyPreset(s.PathOf("missing.json")).Should().Be(ProfileLoadStatus.Missing);
+            s.Profiles.ApplyPreset(s.Write("bad.json", "nope"), replace: true).Should().Be(ProfileLoadStatus.NotAProfile);
+            s.Profiles.ApplyPreset(null).Should().Be(ProfileLoadStatus.InvalidName, "a blank path, as ApplyPreset(null) and GDScript's apply_preset(\"\")");
+            s.Profiles.ApplyPreset("").Should().Be(ProfileLoadStatus.InvalidName);
             s.Bound("jump_key").Should().Be(Key.Kp0, "a preset that does not load changes nothing, even with replace");
             s.Changes.Should().Be(0);
             s.Profiles.LastLoadStatus.Should().Be(ProfileLoadStatus.None, "presets are not loads of the user's profile");
@@ -545,7 +549,7 @@ public sealed class ProfileCoverageTests
         using var s = new UserSetup();
         s.User.Rebinding.Clear("fire_key");
         var path = s.PathOf("sub/dir/export.json");
-        s.Profiles.Export(path).Should().Be(Error.Ok, "missing folders are made");
+        s.Profiles.Save(path).Should().Be(Error.Ok, "missing folders are made");
         File.Exists(path).Should().BeTrue();
 
         var other = s.Host.CreateUser(InputRoute.Manual());
@@ -569,24 +573,24 @@ public sealed class ProfileCoverageTests
         p.save("").Should().Be((int)Error.Ok);
         File.Exists(ProjectSettings.GlobalizePath(p.DefaultPath)).Should().BeTrue("\"\" is the default path");
         s.User.Rebinding.ResetAll();
-        p.load("").Should().Be((int)ProfileLoadStatus.Loaded);
+        p.load("").Should().Be(ProfileLoadStatus.Loaded);
         s.Bound("jump_key").Should().Be(Key.Y);
 
-        p.save_as("../out").Should().Be((int)Error.InvalidParameter);
-        p.save_as("slot1").Should().Be((int)Error.Ok);
+        p.save_as("../out").Should().Be(Error.InvalidParameter);
+        p.save_as("slot1").Should().Be(Error.Ok);
         p.list().Should().Equal("slot1");
-        p.load_named("slot1").Should().Be((int)ProfileLoadStatus.Loaded);
-        p.load_named("a:b").Should().Be((int)ProfileLoadStatus.InvalidName);
-        p.get_last_load_status().Should().Be((int)ProfileLoadStatus.InvalidName);
-        p.delete("slot1").Should().Be((int)Error.Ok);
-        p.delete("slot1").Should().Be((int)Error.FileNotFound, "gone already");
+        p.load_named("slot1").Should().Be(ProfileLoadStatus.Loaded);
+        p.load_named("a:b").Should().Be(ProfileLoadStatus.InvalidName);
+        p.get_last_load_status().Should().Be(ProfileLoadStatus.InvalidName);
+        p.delete("slot1").Should().Be(Error.Ok);
+        p.delete("slot1").Should().Be(Error.FileNotFound, "gone already");
         p.list().Should().BeEmpty();
 
         var exported = s.PathOf("exp.json");
-        p.export(exported).Should().Be((int)Error.Ok);
-        p.import_preset(exported, true).Should().Be((int)ProfileLoadStatus.Loaded);
-        p.apply_preset("nothing-like-it", false).Should().NotBe((int)ProfileLoadStatus.Loaded);
-        p.import_preset(s.PathOf("none.json"), false).Should().Be((int)ProfileLoadStatus.Missing);
+        p.save(exported).Should().Be(Error.Ok);
+        p.apply_preset(exported, true).Should().Be(ProfileLoadStatus.Loaded);
+        p.apply_preset("nothing-like-it", false).Should().NotBe(ProfileLoadStatus.Loaded);
+        p.apply_preset(s.PathOf("none.json"), false).Should().Be(ProfileLoadStatus.Missing);
     }
 
     [Fact]
@@ -611,20 +615,69 @@ public sealed class ProfileCoverageTests
         Assert.Throws<ObjectDisposedException>(() => p.SaveAs("x"));
         Assert.Throws<ObjectDisposedException>(() => p.LoadNamed("x"));
         Assert.Throws<ObjectDisposedException>(() => p.Delete("x"));
-        Assert.Throws<ObjectDisposedException>(() => p.ImportPreset("x"));
         Assert.Throws<ObjectDisposedException>(() => p.ApplyPreset("x"));
-        Assert.Throws<ObjectDisposedException>(() => p.Export("x"));
+        Assert.Throws<ObjectDisposedException>(() => p.ApplyPreset("x"));
+        Assert.Throws<ObjectDisposedException>(() => p.Save("x"));
         Assert.Throws<ObjectDisposedException>(() => p.Current = new InputProfile());
 
-        p.save("").Should().Be((int)Error.Unavailable);
-        p.save_as("x").Should().Be((int)Error.Unavailable);
-        p.export("x").Should().Be((int)Error.Unavailable);
-        p.load("").Should().Be((int)ProfileLoadStatus.None);
-        p.load_named("x").Should().Be((int)ProfileLoadStatus.None);
-        p.delete("x").Should().Be((int)Error.Unavailable);
-        p.import_preset("x", false).Should().Be((int)ProfileLoadStatus.None);
+        p.save("").Should().Be(Error.Unavailable);
+        p.save_as("x").Should().Be(Error.Unavailable);
+        p.save("x").Should().Be(Error.Unavailable);
+        p.load("").Should().Be(ProfileLoadStatus.None);
+        p.load_named("x").Should().Be(ProfileLoadStatus.None);
+        p.delete("x").Should().Be(Error.Unavailable);
+        p.apply_preset("x", false).Should().Be((int)ProfileLoadStatus.None);
         p.apply_preset("x", false).Should().Be((int)ProfileLoadStatus.None);
         p.get_id().Should().BeEmpty();
         p.list().Should().BeEmpty();
+    }
+
+    // ------------------------------------------------------------------
+    //  Hand-edited and damaged files
+    // ------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("{\"format\": 1, \"format\": 1}")]
+    [InlineData("{\"format\": 1, \"settings\": {\"look\": 1, \"look\": 2}}")]
+    [InlineData("{\"format\": 1, \"overrides\": [{\"id\": \"jump\", \"id\": \"jump\", \"source\": {\"kind\": \"Key\", \"key\": \"J\"}}]}")]
+    public void ADuplicateKey_IsReported_NotThrown(string text)
+    {
+        var warnings = new List<string>();
+        var act = () => InputProfile.FromJson(text, warnings, out _);
+        act.Should().NotThrow("a hand-edited file with a repeated key is a damaged file, not a crash");
+        warnings.Should().NotBeEmpty();
+    }
+
+    [Fact]
+    public void ADuplicateKey_InTheRoot_IsNotAProfile()
+    {
+        InputProfile.FromJson("{\"format\": 1, \"format\": 1}", new List<string>(), out var status).Should().BeNull();
+        status.Should().Be(ProfileLoadStatus.NotAProfile);
+    }
+
+    [Fact]
+    public void ADuplicateKey_InOneEntry_SkipsThatEntryOnly()
+    {
+        var warnings = new List<string>();
+        var profile = InputProfile.FromJson(
+            "{\"format\": 1, \"overrides\": [{\"id\": \"a\", \"id\": \"a\"}, {\"id\": \"b\", \"source\": {\"kind\": \"Key\", \"key\": \"B\"}}],"
+            + " \"settings\": {\"look\": 2}}", warnings, out var status);
+        status.Should().Be(ProfileLoadStatus.Loaded);
+        profile.HasOverride("a").Should().BeFalse();
+        profile.HasOverride("b").Should().BeTrue();
+        profile.GetSetting("look").Should().Be(2);
+        warnings.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void ASettingTooLargeForADouble_IsSkipped_SoTheProfileStillSaves()
+    {
+        var warnings = new List<string>();
+        var profile = InputProfile.FromJson("{\"format\": 1, \"settings\": {\"look\": 1e400, \"aim\": 0.5}}", warnings, out var status);
+        status.Should().Be(ProfileLoadStatus.Loaded);
+        profile.HasSetting("look").Should().BeFalse("JSON has no infinity: the value could never be saved again");
+        profile.GetSetting("aim").Should().Be(0.5);
+        warnings.Should().ContainSingle(w => w.Contains("look"));
+        profile.Invoking(p => p.ToJson()).Should().NotThrow();
     }
 }

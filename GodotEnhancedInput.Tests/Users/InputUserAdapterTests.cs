@@ -195,6 +195,19 @@ public sealed class InputUserAdapterTests(EngineFixture fixture)
     }
 
     [Fact]
+    public void ANewFilterOnASinglePlayerRoute_DoesNotYield()
+    {
+        var single = InputRoute.ForWindow(fixture.Tree.Root).WithDevices(DeviceFilter.AnyJoypad).WithYieldingFilter();
+        Assert.Contains("yields", single.ToString());
+        var xr = single.WithDevices(DeviceFilter.AnyXR);   // "in place of any filter it had": the preset's yield was the old filter's
+        Assert.Equal(DeviceFilter.AnyXR, xr.Filter);
+        Assert.False(xr.FilterYields);
+        Assert.DoesNotContain("yields", xr.ToString());
+        Assert.True(single.WithDevices(DeviceFilter.AnyJoypad).FilterYields, "the same filter again changes nothing");
+        Assert.True(single.Shared().FilterYields);
+    }
+
+    [Fact]
     public void AUserNode_UsesTheMainHost_WithItsRoute()
     {
         var instance = EnhancedInput.Instance;
@@ -403,6 +416,8 @@ public sealed class InputUserAdapterTests(EngineFixture fixture)
             var first = player.User;
             Assert.Contains(menu, first.Contexts);
             Assert.Same(first, node.TargetUser);
+            Assert.Null(node.get_user());                  // GDScript get_user() is User (set in code): unset
+            Assert.Same(first, node.get_target_user());    // get_target_user() is TargetUser: the user node's
 
             fixture.Tree.Root.RemoveChild(scene);
             Assert.False(first.IsOpen);
@@ -439,6 +454,8 @@ public sealed class InputUserAdapterTests(EngineFixture fixture)
 
             button.UserNode = button.GetPathTo(player);
             Assert.Same(player.User, button.TargetUser);
+            Assert.Null(button.get_user());                     // GDScript get_user() is User (set in code): unset
+            Assert.Same(player.User, button.get_target_user()); // get_target_user() is TargetUser
             button.HandlePointerEvent(new InputEventScreenTouch { Index = 0, Pressed = true, Position = new Vector2(50, 50) });
             player.Host.Tick(Rig.Dt);
             Assert.True(player.User.IsTriggered(jump));

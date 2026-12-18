@@ -11,6 +11,7 @@ internal partial class InputPlayer
     /// True on the tick the action's input went down, whatever its triggers do (see <see cref="InputEdges"/>). For the
     /// triggers' lifecycle read <see cref="WasStarted"/>.
     /// </summary>
+    [IgnoreMember]
     public bool WasPressed(EnhancedInputAction action) => (GetInputEdges(action) & InputEdges.Pressed) != 0;
 
     /// <summary>
@@ -18,30 +19,38 @@ internal partial class InputPlayer
     /// context removed, a device lost) is not a release. A Pressed trigger completes while the key is still held: read
     /// <see cref="WasCompleted"/> for the triggers' lifecycle.
     /// </summary>
+    [IgnoreMember]
     public bool WasReleased(EnhancedInputAction action) => (GetInputEdges(action) & InputEdges.Released) != 0;
 
     /// <summary>The value as on/off.</summary>
+    [IgnoreMember]
     public bool ReadBool(EnhancedInputAction action) => GetValue(action).AsBool();
 
     /// <summary>The value's first axis.</summary>
+    [IgnoreMember]
     public float ReadFloat(EnhancedInputAction action) => GetValue(action).AsFloat();
 
     /// <summary>The value's first two axes.</summary>
+    [IgnoreMember]
     public Vector2 ReadVector2(EnhancedInputAction action) => GetValue(action).AsVector2();
 
     /// <summary>The value's first three axes.</summary>
+    [IgnoreMember]
     public Vector3 ReadVector3(EnhancedInputAction action) => GetValue(action).AsVector3();
 
     /// <summary>
     /// The value as a rotation (identity for no action). An action of a kind that holds no rotation throws
     /// <see cref="InvalidOperationException"/> (see <see cref="ActionValue.AsQuaternion"/>).
     /// </summary>
+    [IgnoreMember]
     public Quaternion ReadRotation(EnhancedInputAction action) => ValueAs(action, ActionValueKind.Quaternion).AsQuaternion();
 
     /// <summary>The action's value as a whole number.</summary>
+    [IgnoreMember]
     public int ReadInt(EnhancedInputAction action) => GetValue(action).AsInt();
 
     /// <summary>An Enum action's option index: the selected or kept option, else its default (−1 without options).</summary>
+    [IgnoreMember]
     public int ReadOption(EnhancedInputAction action)
     {
         if (action == null) return -1;
@@ -50,6 +59,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>An Enum action's option id (empty without options).</summary>
+    [IgnoreMember]
     public string ReadOptionId(EnhancedInputAction action) => action?.GetOption(ReadOption(action))?.Id ?? string.Empty;
 
     // The typed readers below: no action reads as nothing of the kind asked for; an action of a kind that does not hold
@@ -94,9 +104,10 @@ internal partial class InputPlayer
     /// action is unaffected. With a <see cref="BufferTrigger"/> on the binding, the action itself stays
     /// triggered for the buffer window and the window can be left at 0.
     /// <para>The buffer holds the <b>latest</b> activation only (several presses before it is consumed count
-    /// once), which suits jump and attack buffering; it is not a queue. A cut-off (the context removed, the
+    /// once), which suits jump and attack buffering; it is not a queue. A cut-off (the last active context binding it removed, the
     /// action disabled, focus lost…) forgets it unless <see cref="EnhancedInputAction.KeepBufferedWhenCanceled"/>.</para>
     /// </summary>
+    [IgnoreMember]
     public bool TryConsumeBufferedTrigger(EnhancedInputAction action, double withinSeconds = 0.0)
     {
         if (!HasBufferedTrigger(action, withinSeconds)) return false;
@@ -106,6 +117,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>A cut-off: a buffered activation of the action is not used later (unless the action keeps it).</summary>
+    [IgnoreMember]
     private void ForgetBuffered(EnhancedInputAction action)
     {
         if (action == null || action.KeepBufferedWhenCanceled || !TryPeekState(action, out var state)) return;
@@ -116,6 +128,7 @@ internal partial class InputPlayer
     /// Whether the action became triggered within the last <paramref name="withinSeconds"/> of input time,
     /// or is triggered now, and that activation was not consumed by <see cref="TryConsumeBufferedTrigger"/>.
     /// </summary>
+    [IgnoreMember]
     public bool HasBufferedTrigger(EnhancedInputAction action, double withinSeconds)
     {
         if (action == null) return false;
@@ -164,6 +177,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Changes an active context's priority (every holder's); false when it is not active.</summary>
+    [IgnoreMember]
     internal bool SetContextPriority(EnhancedInputMappingContext context, int priority)
     {
         var entry = FindEntry(context);
@@ -207,6 +221,7 @@ internal partial class InputPlayer
     /// input.PushContext(onFoot);
     /// </code>
     /// </summary>
+    [IgnoreMember]
     public InputScope CreateScope(Node owner = null) => new(this, owner);
 
     // ------------------------------------------------------------------
@@ -219,6 +234,7 @@ internal partial class InputPlayer
     /// Turns one action off or on without touching contexts. A disabled action receives no input: held
     /// input ends canceled (reason <see cref="InputEndReason.Blocked"/>), and it stays idle until enabled.
     /// </summary>
+    [IgnoreMember]
     public void SetActionEnabled(EnhancedInputAction action, bool enabled)
     {
         if (action == null) return;
@@ -234,7 +250,9 @@ internal partial class InputPlayer
     }
 
     /// <summary>Whether an action is enabled (see <see cref="SetActionEnabled"/>).</summary>
+    [IgnoreMember]
     public bool IsActionEnabled(EnhancedInputAction action) => action != null && !_disabled.Contains(action);
 
+    [IgnoreMember]
     private bool IsDisabled(EnhancedInputAction action) => _disabled.Count > 0 && _disabled.Contains(action);
 }

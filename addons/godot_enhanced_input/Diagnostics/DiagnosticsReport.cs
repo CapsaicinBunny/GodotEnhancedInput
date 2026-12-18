@@ -65,7 +65,7 @@ public sealed class UserReportEntry
     public string Route { get; set; } = string.Empty;
     /// <summary>Active contexts with their priorities, highest first.</summary>
     public List<(string Context, int Priority)> Contexts { get; } = new();
-    /// <summary>The active input mode, if any.</summary>
+    /// <summary>The active control scheme, if any.</summary>
     public string Mode { get; set; } = string.Empty;
     /// <summary>The kind of device used last.</summary>
     public InputDeviceKind LastDeviceKind { get; set; }
@@ -210,7 +210,7 @@ public sealed class DiagnosticsReport
     {
         var route = user.Route?.ToString() ?? string.Empty;
         if (includeSerials) return route;
-        foreach (var device in user.Modes.GetOwnedDevices())
+        foreach (var device in user.ControlSchemes.GetOwnedDevices())
             if (!string.IsNullOrEmpty(device.Serial)) route = route.Replace(device.Serial, "<serial>", StringComparison.Ordinal);
         if (user.Route != null)
             foreach (var device in user.Route.Devices)
@@ -230,7 +230,7 @@ public sealed class DiagnosticsReport
     public static UserReportEntry FromUser(InputUser user, bool includeSerials = false)
     {
         ArgumentNullException.ThrowIfNull(user);
-        var mode = user.Modes.Active;
+        var mode = user.ControlSchemes.Active;
         var entry = new UserReportEntry
         {
             Id = user.Id.ToString(),
@@ -240,7 +240,7 @@ public sealed class DiagnosticsReport
             LastDeviceKind = user.Prompts.LastDeviceKind,
         };
         foreach (var context in user.Contexts) entry.Contexts.Add((context.ToString(), user.GetContextPriority(context) ?? 0));
-        foreach (var device in user.Modes.GetOwnedDevices()) entry.Devices.Add(ReportedId(device, includeSerials));
+        foreach (var device in user.ControlSchemes.GetOwnedDevices()) entry.Devices.Add(ReportedId(device, includeSerials));
         return entry;
     }
 

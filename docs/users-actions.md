@@ -74,7 +74,7 @@ scope.OnTriggered(jump, OnJump);
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-var scope := user.create_scope(self)
+var scope: InputScope = user.create_scope(self)
 scope.on_triggered(jump, _on_jump)
 ```
 
@@ -87,7 +87,7 @@ and dispose it when the listener leaves. In GDScript, connect the `ActionTrigger
 forwarded by `InputUserNode` and filter on the action resource. If connecting to `InputUser`
 directly, call `set_emit_action_signals(true)` to enable its action signals.
 
-Release a subscription to end that callback. `user.UnbindAll(action)` ends all
+Release a subscription to end that callback. `user.ForceUnbindAll(action)` ends all
 subscriptions for that action on the user, including subscriptions held by other scopes.
 Release a context handle to end its individual hold. `user.ForceRemoveContext(context)`
 ends every hold for that context, and `user.ClearAllContexts()` ends every active context
@@ -113,23 +113,49 @@ on the user. Use the handle or scope when cleanup should affect only your own wo
 ## Feed input and inject values
 
 Use `user.Feed(event)` to exercise device events and bindings. Use `user.Inject(action, value)`
-to supply an action value for one tick. For a continuous synthetic action, pair
-`StartInjecting(action, value)` with `StopInjecting(action)`. Keep test ticking on the host
+to supply an action value for one tick. For a continuous synthetic action, hold an injection handle:
+`BeginInjection(action, value)` (below). Keep test ticking on the host
 when you need to control which publication observes an event. In C#, build structured samples with
 `ActionValue.FromPose`, `FromPose2D`, `FromRay`, `FromTouch`, `FromPen`, `FromSkeleton` or `FromCustom`. In GDScript,
-`inject` and `start_injecting` take a pose, 2D pose, ray, touch contact or pen sample as a Dictionary with the keys its
+`inject` and `begin_injection` take a pose, 2D pose, ray, touch contact or pen sample as a Dictionary with the keys its
 getter returns (`get_pose`, `get_ray`…), so a value read can be injected back as it is.
 
-### Injection that several systems share
+Values given from code must be finite numbers. A NaN or an infinity given to `Inject`, `BeginInjection`, a handle's
+`Update` or `SetValue`, `SetVirtualControl`, `AddToVirtualControl` or `HoldVirtualControl` is refused with an error
+and nothing changes: no exception in C# (a handle comes back inactive, `Update` and `SetValue` return `false`), and in
+GDScript an error with `false` or `null`. A device sample that is not finite (a broken axis
+reading, a backend's sample, a sensor or touch reading) is dropped where it comes in, without an error: a control or
+axis keeps its last valid value, a movement (mouse, wheel, drag) adds nothing, and a control whose first sample is
+broken has no input until a valid one arrives. So a broken sample is never a release: a held action stays held and no
+release, tap or press fires for it. A real release (a reading of 0), a disconnect and lost tracking end input as
+before.
 
-`StartInjecting` keeps one continuous value per action, and one `StopInjecting` ends it for everyone. When more than
-one system feeds an action (an assist and a cutscene, say), give each its own handle:
+### Continuous injection
+
+Each system that feeds an action holds its own handle. Here, `throttle` is an Axis1D action.
+Both examples start at full throttle, reduce it, then release it.
+
+# [C#](#tab/csharp)
 
 ```csharp
-using var boost = user.BeginInjection(throttle, 1f);   // held until released or disposed
-boost.Update(0.6f);                                     // false once the handle has ended
-boost.Release();                                        // let go; Cancel(reason) cuts it off instead
+using var boost = user.BeginInjection(throttle, 1f);
+// On a later tick:
+boost.Update(0.6f);
+// When the boost ends:
+boost.Release();
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+var boost: InjectionHandle = user.begin_injection(throttle, 1.0)
+# On a later tick:
+boost.update(0.6)
+# When the boost ends:
+boost.release()
+```
+
+---
 
 Each handle is a contributor of its own: the action gets the strongest numeric value (for a structured kind, the actuated
 sample updated most recently, whichever contributor began first), and one handle ending leaves the others' input alone.
@@ -137,8 +163,7 @@ The action ends only when the contributors gave input and give none any more: as
 the reason (`Cancel`). Canceling a handle that gave nothing changes nothing. After a handle's cancel, input injected
 before the next tick starts a new activation on the tick after the canceled one ends, as with raw input. A handle
 begun, changed or ended while a tick runs (from a callback or a trigger) counts from the next tick, even when the
-callback also changes contexts; `ClearInput` is the exception and cuts every handle's input at once. `StartInjecting` counts as one more
-contributor and `StopInjecting` stops only that one. `ClearInput` and closing the user end every handle; an
+callback also changes contexts; `ClearInput` is the exception and cuts every handle's input at once. `ClearInput` and closing the user end every handle; an
 `InputScope` can keep handles so they are released with it, and `scope.BeginInjection` and `scope.HoldVirtualControl`
 make one kept in the scope. While a replay plays, live input is ignored and
 `BeginInjection` returns an inactive handle. A recording keeps what the contributors gave together, and their cut-offs.

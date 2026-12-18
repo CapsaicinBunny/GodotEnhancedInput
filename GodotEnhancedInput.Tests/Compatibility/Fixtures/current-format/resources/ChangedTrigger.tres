@@ -1,0 +1,11 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Triggers/ChangedTrigger.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+Tolerance = 0.25
+Field = 3
+ReleaseThreshold = 0.25
+ActuationThreshold = 0.75
+Enabled = false

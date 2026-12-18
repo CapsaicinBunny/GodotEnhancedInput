@@ -48,7 +48,7 @@ public sealed class InputControlDescriptor
     /// <summary>The largest value per component.</summary>
     public float Maximum { get; }
 
-    /// <summary>Whether players should be offered it when rebinding.</summary>
+    /// <summary>Whether users should be offered it when rebinding.</summary>
     public bool IsRebindable { get; }
 
     /// <summary>Whether it moves on its own (sticks at rest, sensors): capture should ignore small changes.</summary>
@@ -89,11 +89,19 @@ public sealed class InputDeviceLayout
     /// <summary>Its controls.</summary>
     public IReadOnlyList<InputControlDescriptor> Controls => _controls;
 
-    /// <summary>A control by name or path, or null.</summary>
+    /// <summary>
+    /// A control by name (any case) or path (any spelling of it: "pad:lt" finds "pad:trigger_left"; a backend's device
+    /// type and control names keep their case), or null.
+    /// </summary>
     public InputControlDescriptor FindControl(string nameOrPath)
     {
         foreach (var c in _controls)
-            if (string.Equals(c.Name, nameOrPath, StringComparison.OrdinalIgnoreCase) || string.Equals(c.Path, nameOrPath, StringComparison.OrdinalIgnoreCase)) return c;
+            if (string.Equals(c.Name, nameOrPath, StringComparison.OrdinalIgnoreCase) || string.Equals(c.Path, nameOrPath, StringComparison.Ordinal)) return c;
+        var source = nameOrPath != null && nameOrPath.Contains(':') ? InputSourcePath.ParseOrNull(nameOrPath) : null;
+        if (source == null) return null;
+        string canonical = InputSourcePath.Format(source);
+        foreach (var c in _controls)
+            if (string.Equals(c.Path, canonical, StringComparison.Ordinal)) return c;
         return null;
     }
 
@@ -114,8 +122,8 @@ public sealed class InputDeviceLayout
         {
             new("pad:left_stick", "left_stick", "Left Stick", ActionValueKind.Axis2D, ValueNature.State, -1f, 1f, isNoisy: true),
             new("pad:right_stick", "right_stick", "Right Stick", ActionValueKind.Axis2D, ValueNature.State, -1f, 1f, isNoisy: true),
-            new("pad:lt", "left_trigger", InputPrompts.JoyAxisName(JoyAxis.TriggerLeft, style: style), ActionValueKind.Axis1D, ValueNature.State, 0f, 1f),
-            new("pad:rt", "right_trigger", InputPrompts.JoyAxisName(JoyAxis.TriggerRight, style: style), ActionValueKind.Axis1D, ValueNature.State, 0f, 1f),
+            new("pad:trigger_left", "left_trigger", InputPrompts.JoyAxisName(JoyAxis.TriggerLeft, style: style), ActionValueKind.Axis1D, ValueNature.State, 0f, 1f),
+            new("pad:trigger_right", "right_trigger", InputPrompts.JoyAxisName(JoyAxis.TriggerRight, style: style), ActionValueKind.Axis1D, ValueNature.State, 0f, 1f),
         };
         foreach (var button in new[]
         {
@@ -126,7 +134,7 @@ public sealed class InputDeviceLayout
             controls.Add(Button(InputSourcePath.Format(InputSource.ForJoyButton(button)), NameStyle.SnakeSeparateNumbers(button.ToString()), InputPrompts.JoyButtonName(button, style)));
         if ((features & ControllerFeatures.BackButtons) != 0)
             foreach (var paddle in new[] { JoyButton.Paddle1, JoyButton.Paddle2, JoyButton.Paddle3, JoyButton.Paddle4 })
-                controls.Add(Button($"pad:{NameStyle.SnakeSeparateNumbers(paddle.ToString())}", NameStyle.SnakeSeparateNumbers(paddle.ToString()), InputPrompts.JoyButtonName(paddle, style)));
+                controls.Add(Button(InputSourcePath.Format(InputSource.ForJoyButton(paddle)), NameStyle.SnakeSeparateNumbers(paddle.ToString()), InputPrompts.JoyButtonName(paddle, style)));
         if ((features & (ControllerFeatures.Touchpad | ControllerFeatures.Trackpads)) != 0)
             controls.Add(Button("pad:touchpad", "touchpad", InputPrompts.JoyButtonName(JoyButton.Touchpad, style)));
         if ((features & ControllerFeatures.Touchpad) != 0)
@@ -169,7 +177,7 @@ public sealed class InputDeviceLayout
         {
             if (key == Key.None || key == Key.Unknown || key == Key.Special) continue;
             string name = NameStyle.SnakeSeparateNumbers(key.ToString());
-            controls.Add(Button($"key:{name}", name, OS.GetKeycodeString(key)));
+            controls.Add(Button(InputSourcePath.Format(InputSource.ForKey(key)), name, OS.GetKeycodeString(key)));
         }
         return new InputDeviceLayout("Keyboard and mouse", controls);
     }

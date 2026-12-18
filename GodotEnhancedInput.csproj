@@ -7,12 +7,13 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 
-  <!-- The test project builds separately and references this one. -->
+  <!-- The test project builds separately and references this one; tools/ holds development tools (the script binding
+       generator) that build on their own and are no part of the plugin. -->
   <ItemGroup>
-    <Compile Remove="GodotEnhancedInput.Tests\**" />
-    <Content Remove="GodotEnhancedInput.Tests\**" />
-    <EmbeddedResource Remove="GodotEnhancedInput.Tests\**" />
-    <None Remove="GodotEnhancedInput.Tests\**" />
+    <Compile Remove="GodotEnhancedInput.Tests\**;tools\**" />
+    <Content Remove="GodotEnhancedInput.Tests\**;tools\**" />
+    <EmbeddedResource Remove="GodotEnhancedInput.Tests\**;tools\**" />
+    <None Remove="GodotEnhancedInput.Tests\**;tools\**" />
   </ItemGroup>
 
   <ItemGroup>

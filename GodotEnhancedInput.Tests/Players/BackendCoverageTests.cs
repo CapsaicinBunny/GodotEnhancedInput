@@ -59,26 +59,26 @@ public class BackendCoverageTests
             host.AddBackend(box);
             host.AddBackend(box);
             host.Backends.Should().Equal(box);
-            box.System.Should().BeSameAs(host);
+            box.Host.Should().BeSameAs(host);
 
             var act = () => other.AddBackend(box);
             act.Should().Throw<System.InvalidOperationException>().WithMessage("*already attached*");
             other.Backends.Should().BeEmpty();
-            box.System.Should().BeSameAs(host, "the refused add changes nothing");
+            box.Host.Should().BeSameAs(host, "the refused add changes nothing");
 
             other.RemoveBackend(box);
-            box.System.Should().BeSameAs(host, "removing from a host it is not in does nothing");
+            box.Host.Should().BeSameAs(host, "removing from a host it is not in does nothing");
             host.RemoveBackend(null);
 
             host.RemoveBackend(box);
-            box.System.Should().BeNull();
+            box.Host.Should().BeNull();
             box.Detaches.Should().Be(1);
             box.Device.IsDeviceConnected.Should().BeFalse();
             host.RemoveBackend(box);
             box.Detaches.Should().Be(1, "removed once");
 
             other.AddBackend(box);
-            box.System.Should().BeSameAs(other, "a removed backend can join another host");
+            box.Host.Should().BeSameAs(other, "a removed backend can join another host");
             other.RemoveBackend(box);
         }
         finally
@@ -98,7 +98,7 @@ public class BackendCoverageTests
             var act = () => host.AddBackend(box);
             act.Should().Throw<System.InvalidOperationException>().WithMessage("no driver");
             host.Backends.Should().BeEmpty();
-            box.System.Should().BeNull();
+            box.Host.Should().BeNull();
             box.Detaches.Should().Be(1, "cleaned up like a removal");
             box.Device.IsDeviceConnected.Should().BeFalse();
             box.Device.Backend.Should().BeNull();

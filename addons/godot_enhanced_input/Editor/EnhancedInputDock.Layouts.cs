@@ -119,7 +119,7 @@ public partial class EnhancedInputDock
                         if (added != null && In(added)) return config;
                 }
                 foreach (var a in layout.Actions)
-                    if (a != null && (a == part || a.Modifiers.Contains(part as InputModifier) || a.Triggers.Contains(part as InputTrigger) || a.Events.Contains(part as ActionEvent)))
+                    if (a != null && (a == part || a.Modifiers.Contains(part as InputModifier) || a.Triggers.Contains(part as InputTrigger) || a.Events.Contains(part as ActionEventEffect)))
                         return config;
             }
         return null;
@@ -576,7 +576,7 @@ public partial class EnhancedInputDock
 
         // Input modes.
         var groups = resolved.Groups ?? System.Array.Empty<string>();
-        grid.AddChild(Key("Modes", BindingOverrideFields.Groups));
+        grid.AddChild(Key("ControlSchemes", BindingOverrideFields.Groups));
         grid.AddChild(Edit(string.Join(", ", groups), "every mode", $"The input modes {name} belongs to in {layout.Name}, comma separated (empty: every mode).", text =>
         {
             var parsed = BindingEditing.ParseGroups(text);
@@ -590,15 +590,15 @@ public partial class EnhancedInputDock
         grid.AddChild(Key("Controllers", BindingOverrideFields.Controllers));
         var controllers = new MenuButton
         {
-            Text = resolved.Controllers == ControllerTypes.None ? "Any controller" : ControllerTypeSets.Describe(resolved.Controllers),
+            Text = resolved.Controllers == ControllerFamilies.None ? "Any controller" : ControllerSets.Describe(resolved.Controllers),
             Flat = false, ClipText = true, SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = HorizontalAlignment.Left,
             TooltipText = $"The controllers {name} works on in {layout.Name} (any controller: not limited).",
         };
         var popup = controllers.GetPopup();
         popup.HideOnCheckableItemSelection = false;
         popup.AddRadioCheckItem("Any controller", 0);
-        popup.SetItemChecked(0, resolved.Controllers == ControllerTypes.None);
-        var families = ControllerTypeSets.Families;
+        popup.SetItemChecked(0, resolved.Controllers == ControllerFamilies.None);
+        var families = ControllerSets.Sets;
         for (int f = 0; f < families.Count; f++)
         {
             popup.AddCheckItem(families[f].Name, f + 1);
@@ -606,7 +606,7 @@ public partial class EnhancedInputDock
         }
         popup.IdPressed += id =>
         {
-            var set = id == 0 ? ControllerTypes.None
+            var set = id == 0 ? ControllerFamilies.None
                 : (resolved.Controllers & families[(int)id - 1].Set) != 0 ? resolved.Controllers & ~families[(int)id - 1].Set
                 : resolved.Controllers | families[(int)id - 1].Set;
             if (set == resolved.Controllers) return;
@@ -829,7 +829,7 @@ public partial class EnhancedInputDock
     /// Gives a binding an id of its own before a layout overrides it, and saves its context so the id is in the file
     /// (an override saved without it would point at nothing after a reload). Never an id another binding of its context
     /// goes by (two actions on one rebind slot stay apart); when that means a new id, every layout of every config keeps
-    /// doing to it what it did by the id it shared (<see cref="InputBindingLayout.PinId"/>), and those configs are saved.
+    /// doing to it what it did by the id it shared (<see cref="InputBindingLayout.PinId(EnhancedInputMappingContext, ActionBinding, System.Collections.Generic.IEnumerable{InputBindingLayout})"/>), and those configs are saved.
     /// </summary>
     private void PinBindingId(ActionBinding binding)
     {
@@ -912,8 +912,8 @@ public partial class EnhancedInputDock
         var path = ConfigPathOf(config);
         if (!string.IsNullOrEmpty(path))
         {
-            var error = ResourceSaver.Save(config, path);
-            if (error != Error.Ok) SetStatus($"Could not save {path}: {error}");
+            var error = SafeResourceSave.Save(config, path);
+            if (error != Error.Ok) SetStatus(SafeResourceSave.Failure(path, error, edit: true));
         }
         RebuildActions();
         RebuildBindings();
@@ -1236,8 +1236,8 @@ public partial class EnhancedInputDock
         BindingOverrideFields.Triggers => Names(binding.Triggers),
         BindingOverrideFields.Enabled => binding.Enabled ? "on" : "off",
         BindingOverrideFields.Glyph => binding.PromptGlyph == null ? "automatic" : binding.PromptGlyph.ResourcePath.GetFile() is { Length: > 0 } file ? file : "a texture",
-        BindingOverrideFields.Groups => binding.Groups is { Length: > 0 } groups ? string.Join(", ", groups) : "every mode",
-        BindingOverrideFields.Controllers => binding.Controllers == ControllerTypes.None ? "any controller" : ControllerTypeSets.Describe(binding.Controllers),
+        BindingOverrideFields.Groups => binding.Groups is { Count: > 0 } groups ? string.Join(", ", groups) : "every scheme",
+        BindingOverrideFields.Controllers => binding.Controllers == ControllerFamilies.None ? "any controller" : ControllerSets.Describe(binding.Controllers),
         BindingOverrideFields.RebindId => binding.IsRebindable ? binding.RebindId : "not rebindable",
         _ => string.Empty,
     };
@@ -1340,8 +1340,8 @@ public partial class EnhancedInputDock
                 var copy = layout.DuplicateLayout(layout.Id, layout.DisplayName);
                 copy.Parent = null;
                 copy.SetMeta("parent_id", layout.Parent?.Id ?? string.Empty);
-                var error = ResourceSaver.Save(copy, path);
-                SetStatus(error == Error.Ok ? $"Exported {layout.Name} to {path}." : $"Could not save {path}: {error}");
+                var error = SafeResourceSave.Save(copy, path);
+                SetStatus(error == Error.Ok ? $"Exported {layout.Name} to {path}." : SafeResourceSave.Failure(path, error, edit: false));
             },
             size: new Vector2I(_ui.Px(800), _ui.Px(500)));
 

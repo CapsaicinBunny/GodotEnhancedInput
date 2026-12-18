@@ -203,7 +203,7 @@ public partial class CurveView : Control
             var p = curve.GetPointPosition(shown);
             var font = GetThemeDefaultFont();
             int size = Mathf.Max(9, GetThemeDefaultFontSize() - 3);
-            DrawString(font, plot.Position + new Vector2(4, size + 2), $"x {p.X:0.00}   y {p.Y:0.00}", HorizontalAlignment.Left, -1, size, new Color(1, 1, 1, 0.75f));
+            DrawString(font, plot.Position + new Vector2(4, size + 2), $"x {Fmt.Num(p.X, Fmt.Fixed2)}   y {Fmt.Num(p.Y, Fmt.Fixed2)}", HorizontalAlignment.Left, -1, size, new Color(1, 1, 1, 0.75f));
         }
     }
 

@@ -32,7 +32,7 @@ public enum SmoothingMode
 /// a high-pass (the drift taken out), or an adaptive follow. Rotations (quaternion actions, a pose's rotation, a ray's
 /// direction, a 2D pose's heading) are followed along the shortest arc: at <see cref="Rate"/> per second, or turning at
 /// most <see cref="MaxRate"/> radians per second in RateLimit mode. <see cref="Predict"/> looks ahead by the output's
-/// estimated velocity, making up for the lag smoothing adds (values, not rotations). Memory is kept per binding and player.
+/// estimated velocity, making up for the lag smoothing adds (values, not rotations). Memory is kept per binding and user.
 /// </summary>
 [Tool]
 [BuiltInStage]
@@ -201,6 +201,7 @@ public partial class SmoothingModifier : InputModifier
         return memory.Previous;
     }
 
+    [IgnoreMember]
     private static float Alpha(float cutoff, float dt) => 1f / (1f + 1f / (Mathf.Tau * cutoff * dt));
 
     /// <inheritdoc/>
@@ -241,6 +242,7 @@ public partial class SmoothingModifier : InputModifier
 
     // RateLimit: towards the target at MaxRate, or at ReturnRate while heading back to the centre (crossing it: back to the
     // centre first, then out on the other side with the time left).
+    [IgnoreMember]
     private Vector3 Slew(Vector3 current, Vector3 target, float dt)
     {
         float rise = Mathf.Max(0f, MaxRate);

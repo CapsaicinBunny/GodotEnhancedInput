@@ -25,10 +25,12 @@ public partial class InputEnumOption : Resource
     [Export] public string DisplayName { get; set; } = string.Empty;
 
     /// <summary>Creates an option in code.</summary>
+    [IgnoreMember]
     public static InputEnumOption Create(string id, string displayName = null)
         => new() { Id = id, DisplayName = string.IsNullOrEmpty(displayName) ? id : displayName };
 
     /// <summary>The display name, or the id when there is none.</summary>
+    [IgnoreMember]
     public string GetDisplayName() => string.IsNullOrEmpty(DisplayName) ? Id : DisplayName;
 
     /// <inheritdoc/>

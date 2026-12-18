@@ -70,7 +70,7 @@ public readonly struct ConditionContext
     /// <exception cref="ArgumentNullException">No action.</exception>
     public bool IsInputDown(EnhancedInputAction action) => StepReads.InputDown(Player, action);
 
-    /// <summary>One of the user's settings (<see cref="InputUserModes.SetSetting"/>), or <paramref name="fallback"/>.</summary>
+    /// <summary>One of the user's settings (<see cref="InputUserSettings.SetValue"/>), or <paramref name="fallback"/>.</summary>
     public double GetSetting(string name, double fallback = 0) => StepReads.Setting(Player, name, fallback);
 }
 
@@ -99,7 +99,7 @@ public enum TimeMeasure
 }
 
 /// <summary>
-/// A question about the player's input that is true or false right now: is Aim held, is a gamepad in use, is the
+/// A question about the user's input that is true or false right now: is Aim held, is a gamepad in use, is the
 /// vehicle context active, has Sprint been held for half a second. Conditions are their own resources, separate from
 /// modifiers and triggers, so one condition can be shared: by a <see cref="ConditionTrigger"/> (a chord, a blocker),
 /// by a <see cref="BranchModifier"/> (a different response while aiming), and later by contexts and layers.
@@ -117,10 +117,42 @@ public abstract partial class InputCondition : Resource
     /// tick. Conditions that read the user are false when it is null or closed.
     /// </summary>
     /// <exception cref="ObjectDisposedException">The user's handle was disposed.</exception>
+    [IgnoreMember]
     public bool Evaluate(InputUser user, EnhancedInputAction action = null)
         => Evaluate(new ConditionContext(InputUser.OpenRuntime(user), action));
 
+    [IgnoreMember]
     internal bool Evaluate(InputPlayer player, EnhancedInputAction action = null) => Evaluate(new ConditionContext(player, action));
+
+    /// <summary>
+    /// Asks the condition from inside the pipeline (a trigger, a modifier, a sequence step asking it): during an evaluation a
+    /// refused evaluation asks nothing more, and a condition of your own that throws refuses the evaluation of the
+    /// binding (or action) asking it, as a throwing stage does (false is returned). Outside one, as
+    /// <see cref="Evaluate(in ConditionContext)"/>.
+    /// </summary>
+    [IgnoreMember]
+    internal bool Check(in ConditionContext context)
+    {
+        if (!StageGuard.Evaluating) return Evaluate(context);
+        if (StageGuard.Refused) return false;
+        if (StageGuard.IsProjects(this, ref _origin))
+        {
+            StageGuard.Enter();
+            try { return Evaluate(context); }
+            catch (Exception e) when (StageGuard.Refusable(e))
+            {
+                StageGuard.Refuse(this, nameof(Evaluate), e);
+                return false;
+            }
+            finally { StageGuard.Leave(); }
+        }
+        if (!StageGuard.InProjectCode) return Evaluate(context);
+        try { return Evaluate(context); }
+        catch (Exception e) when (StageGuard.MarkInternal(e)) { throw; }
+    }
+
+    // Whether this condition's type is the plugin's or a project's (null until first asked).
+    private StageGuard.Origin _origin;
 
     /// <summary>
     /// True for conditions that read other actions: whoever holds them (a trigger, a modifier) is evaluated at the steps
@@ -143,9 +175,26 @@ public abstract partial class InputCondition : Resource
     /// <summary>The condition in words ("Aim held", "Gamepad in use", "All of (…)").</summary>
     public abstract string Describe();
 
+    // The plugin reads this condition's overridable members through these: a project's that throws there is put down to
+    // it (StageGuard.Read), refusing the evaluation, or the binding while the plan is compiled or validated.
+    [IgnoreMember]
+    internal bool ReadsActions() => StageGuard.Read(this, ref _origin, nameof(ReadsOtherActions), static s => ((InputCondition)s).ReadsOtherActions, true);
+
+    [IgnoreMember]
+    internal void GatherActions(List<EnhancedInputAction> into)
+        => StageGuard.Collect(this, ref _origin, nameof(CollectActions), into, static (s, list) => ((InputCondition)s).CollectActions(list));
+
+    [IgnoreMember]
+    internal void GatherConditions(List<InputCondition> into)
+        => StageGuard.Collect(this, ref _origin, nameof(CollectConditions), into, static (s, list) => ((InputCondition)s).CollectConditions(list));
+
+    [IgnoreMember]
+    internal string DescribeSafely() => StageGuard.Describe(this, ref _origin, static s => ((InputCondition)s).Describe());
+
     /// <inheritdoc/>
     public override string ToString() => Describe();
 
     /// <summary>The name of an action for <see cref="Describe"/>.</summary>
+    [IgnoreMember]
     protected static string NameOf(EnhancedInputAction action) => action == null ? "(no action)" : action.GetDisplayName();
 }

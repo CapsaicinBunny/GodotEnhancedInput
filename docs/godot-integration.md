@@ -12,6 +12,22 @@ Enabling the plugin adds the `EnhancedInput` autoload. It processes while the tr
 | `Physics` | in every `_PhysicsProcess` step |
 | `Manual` | only when you call `EnhancedInput.Tick(delta)` (then publish the frames with `PublishFrames`, if the host is out of the tree) |
 
+### Project settings
+
+Enable the plugin to register **Project Settings → Enhanced Input**. The
+main autoload reads these settings as it enters the running scene tree.
+
+| Setting under `enhanced_input/` | Default | Effect |
+|---|---|---|
+| `general/config` | Empty | The default `EnhancedInputConfig` resource for new users. A configuration set directly on the host takes precedence. |
+| `general/tick_mode` | Auto | Selects when the host evaluates input. |
+| `general/gui_policy` | RespectGui | Accepts presses through unhandled input and reads releases early. ReadEverything reads both in early input, including while UI has focus. |
+| `general/reset_input_on_focus_loss` | On | Cuts off held input on focus loss or suspension. |
+| `input_map/mirror_actions` | On | Enables the output bridge. A main-host user and its action must also opt in to mirroring. |
+
+Configuration changes on the host apply to subsequently created users. Set an
+individual user's configuration through its node or creation options.
+
 ### Event times
 
 Godot does not give input events timestamps, so a user's runtime stamps each change when it reaches it
@@ -46,14 +62,16 @@ Two independent paths connect Godot's own action system:
    active context injects input into that game action while pressed. Tests and tools can press
    game actions without knowing their keys:
 
-Send a Godot action event and read the result after the host ticks in either language. A headless test can feed a manual-route user and tick its host.
+Given a manual host, its manual-route user, and a Pressed Jump action named
+`jump` in an active context, feed a Godot action event directly to the user.
+Both examples tick the host before reading the result.
 
 # [C#](#tab/csharp)
 
 ```csharp
 user.Feed(new InputEventAction { Action = "jump", Pressed = true, Strength = 1f });
 host.Tick(1.0 / 60.0);
-Assert.True(user.WasTriggered(jump));
+GD.Print(user.WasTriggered(jump));
 ```
 
 # [GDScript](#tab/gdscript)
@@ -63,12 +81,14 @@ var event := InputEventAction.new()
 event.action = &"jump"
 event.pressed = true
 event.strength = 1.0
-Input.parse_input_event(event)
+user.feed(event)
+host.tick(1.0 / 60.0)
+print(user.was_triggered(jump))
 ```
 
 ---
 
-No press is lost between ticks. Polling reads Godot's global input state, which ignores device
+Below the [input limits](limits.md#input), no press is lost between ticks. Polling reads Godot's global input state, which ignores device
 filters and what the GUI accepted; a route without `WithInputMap()` uses only the events its user receives.
 
 ## Focus loss
@@ -91,11 +111,10 @@ build events by hand, set `PhysicalKeycode`.
 
 ## GUI focus
 
-The system never calls `SetInputAsHandled`, so everything else still receives every event — with
-two exceptions: a press taken by a running [rebind capture](rebinding.md#4-capture-the-next-press)
-(so the focused button does not also react to it), and touches or clicks used by an
-[on-screen control](players-and-touch.md#on-screen-controls) you placed in the scene. With
-`GuiPolicy.RespectGui` (default):
+Ordinary action evaluation leaves the Godot event available to the scene.
+A [rebind capture](rebinding.md#4-capture-the-next-press) marks the captured press
+as handled. [On-screen controls](players-and-touch.md#on-screen-controls) also
+handle touches and clicks they use. With `GuiPolicy.RespectGui` (default):
 
 - **presses** and movement away from zero are read in `_UnhandledInput` — when a focused `LineEdit`
   or button accepts a key, gameplay does not see it;
@@ -105,6 +124,12 @@ two exceptions: a press taken by a running [rebind capture](rebinding.md#4-captu
   not counted as look input.
 
 `GuiPolicy.ReadEverything` reads everything in `_Input`, even while a control has focus.
+
+When forwarding events from a Godot callback, pass the matching
+[`IntakeStage`](xref:GodotEnhancedInput.IntakeStage). Use `Early` for `_Input`,
+`Unhandled` for `_UnhandledInput`, and `Direct` for synthetic events that
+should apply in full. In GDScript, use `feed_at_stage(event, stage)` with a
+`GEI.IntakeStage` value.
 
 ## Menus driven by one user
 
@@ -228,7 +253,7 @@ Both callbacks use the Jump action resource.
 ```csharp
 public override void _PhysicsProcess(double delta)
 {
-    if (user.Physics.WasTriggered(jump)) Jump();
+    if (user.Physics.WasTriggered(jumpAction)) Jump();
 }
 ```
 

@@ -1,0 +1,113 @@
+using BindingGenerator.Core;
+using BindingGenerator.Targets;
+
+namespace BindingGenerator;
+
+/// <summary>
+/// dotnet run --project tools/BindingGenerator -- [--check | --write | --annotate] [--report FILE] [--strict] [--target NAME] [--root DIR]
+///   --check   (default) fail when the source breaks a binding rule or a generated file is missing, stale or extra.
+///   --write   rewrite every generated file (and delete stale ones); refuses while the source breaks a rule.
+///   --report  also write a Markdown report: every member's classification, every hand-written method and how close the
+///             generator's version of it is.
+///   --strict  a public script method written by hand is an error (SB054, D16), unless it is an allow-listed exception
+///             ([ScriptManual] with a Reason and a Plan), and so is a nonpublic member Godot registers for scripts.
+///   --annotate maintenance, not generation: mark [IgnoreMember] what Godot would register for scripts beside the
+///             generated API (SB052, SB053), the one edit outside the generated files; then run --check. --check and
+///             --write never edit the C# source.
+/// </summary>
+internal static class Program
+{
+    private static readonly IScriptTarget[] AllTargets = { new GDScriptTarget() };
+
+    public static int Main(string[] args)
+    {
+        bool write = false, strict = false, annotate = false;
+        string? report = null, root = null, targetName = null;
+        for (int i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--check": break;
+                case "--write": write = true; break;
+                case "--strict": strict = true; break;
+                case "--annotate": annotate = true; break;
+                case "--report" when i + 1 < args.Length: report = args[++i]; break;
+                case "--root" when i + 1 < args.Length: root = args[++i]; break;
+                case "--target" when i + 1 < args.Length: targetName = args[++i]; break;
+                case "-h" or "--help":
+                    Console.WriteLine("usage: BindingGenerator [--check | --write | --annotate] [--report FILE] [--strict] [--target gdscript] [--root DIR]");
+                    return 0;
+                default:
+                    Console.Error.WriteLine($"Unknown argument {args[i]} (see --help).");
+                    return 2;
+            }
+        }
+
+        root ??= FindRoot(Directory.GetCurrentDirectory());
+        if (root == null)
+        {
+            Console.Error.WriteLine("No repository root (a folder with GodotEnhancedInput.csproj) above the current folder; pass --root.");
+            return 2;
+        }
+        var targets = AllTargets.Where(t => targetName == null || t.Name == targetName).ToList();
+        if (targets.Count == 0)
+        {
+            Console.Error.WriteLine($"No target {targetName}; known: {string.Join(", ", AllTargets.Select(t => t.Name))}.");
+            return 2;
+        }
+
+        var result = Generator.Run(root, new AnalyzerOptions { Strict = strict }, targets);
+        foreach (var d in result.Diagnostics.OrderBy(d => d.Severity).ThenBy(d => d.Location, StringComparer.Ordinal)) Console.WriteLine(d);
+        Console.WriteLine(Report.Summary(result.Model));
+        if (Report.Kept(result.Kept) is { Length: > 0 } kept) Console.WriteLine(kept);
+        if (report != null)
+        {
+            File.WriteAllText(report, Report.Markdown(result.Model, result.Diagnostics, result.Kept));
+            Console.WriteLine($"Report: {report}");
+        }
+
+        int errors = result.Diagnostics.Count(d => d.Severity == Severity.Error);
+        if (annotate)
+        {
+            // SB052 and SB053 are what --annotate fixes, so they do not block it.
+            if (result.Diagnostics.Count(d => d.Severity == Severity.Error && d.Code is not ("SB052" or "SB053")) is var blocking && blocking > 0)
+            {
+                Console.Error.WriteLine($"{blocking} error(s): nothing changed. Fix the source first.");
+                return 1;
+            }
+            var marked = Annotations.HideRegistered(root, result);
+            Console.WriteLine(marked.Count == 0 ? "Nothing to mark." : string.Join("\n", marked));
+            Console.WriteLine("Now run: dotnet run --project tools/BindingGenerator -- --check");
+            return 0;
+        }
+        if (write)
+        {
+            // What Godot registers (SB052, SB053) is checked, never written: it does not change a generated file.
+            if (result.Diagnostics.Count(d => d.Severity == Severity.Error && d.Code is not ("SB052" or "SB053")) > 0)
+            {
+                Console.Error.WriteLine($"{errors} error(s): nothing written. Fix the source first.");
+                return 1;
+            }
+            var changes = Generator.Write(root, result);
+            Console.WriteLine(changes.Count == 0 ? "Generated files are current." : string.Join("\n", changes));
+            return 0;
+        }
+
+        var stale = Generator.Compare(root, result);
+        foreach (var s in stale) Console.WriteLine($"error SB100: {s} (run: {CSharpBindingEmitter.Command})");
+        if (errors + stale.Count > 0)
+        {
+            Console.Error.WriteLine($"Binding check failed: {errors} error(s), {stale.Count} generated file(s) out of date.");
+            return 1;
+        }
+        Console.WriteLine("Binding check passed.");
+        return 0;
+    }
+
+    private static string? FindRoot(string from)
+    {
+        for (var dir = new DirectoryInfo(from); dir != null; dir = dir.Parent)
+            if (File.Exists(Path.Combine(dir.FullName, "GodotEnhancedInput.csproj"))) return dir.FullName;
+        return null;
+    }
+}

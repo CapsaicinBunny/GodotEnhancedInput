@@ -1,4 +1,5 @@
 using Godot;
+using System.Globalization;
 
 namespace GodotEnhancedInput;
 
@@ -27,7 +28,7 @@ public enum ActionStepMoment
 {
     /// <summary>The action's input goes down (before its triggers: a fresh press).</summary>
     InputPressed,
-    /// <summary>The action's input is genuinely let go (not taken away by a context, a device or a mode change).</summary>
+    /// <summary>The action's input is genuinely let go (not taken away by a context, a device or a control scheme change).</summary>
     InputReleased,
     /// <summary>The action's input is held for <see cref="PressNode.HoldSeconds"/>.</summary>
     InputHeld,
@@ -50,9 +51,10 @@ public enum ActionStepMoment
 /// Waits for an input: a key, a button or an axis pushed past half (<see cref="StepSource.Input"/>) — pressed, let go,
 /// or held — or another action (<see cref="StepSource.Action"/>): its input pressed, let go or held, or one of its
 /// trigger events (started, triggered, completed, canceled). A release counts only when the input is let go: one taken
-/// away (its context removed, its device lost, the mode changed) is not a release.
+/// away (its context removed, its device lost, the control scheme changed) is not a release.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class PressNode : InputStepNode
 {
     /// <summary>What is read.</summary>
@@ -68,13 +70,16 @@ public partial class PressNode : InputStepNode
     [Export] public EnhancedInputAction Action { get; set; }
 
     /// <inheritdoc/>
-    protected override StepSource GetSource() => Source;
+    [IgnoreMember]
+    private protected override StepSource GetSource() => Source;
 
     /// <inheritdoc/>
-    protected override InputSource GetInput() => Input;
+    [IgnoreMember]
+    private protected override InputSource GetInput() => Input;
 
     /// <inheritdoc/>
-    protected override EnhancedInputAction GetAction() => Action;
+    [IgnoreMember]
+    private protected override EnhancedInputAction GetAction() => Action;
 
     /// <summary>Which moment of the input counts (<see cref="StepSource.Input"/>).</summary>
     [Help("Press: it goes down. Release: it is let go. Hold: it is held for Hold Seconds.")]
@@ -97,9 +102,11 @@ public partial class PressNode : InputStepNode
     public ActionEvents AnyOfEvents { get; set; } = ActionEvents.Triggered;
 
     /// <summary>A press of an input.</summary>
+    [IgnoreMember]
     public static PressNode Of(InputSource input, PressMoment moment = PressMoment.Press) => new() { Input = input, Moment = moment };
 
     /// <summary>A moment of an action (by default: it becomes triggered).</summary>
+    [IgnoreMember]
     public static PressNode Of(EnhancedInputAction action, ActionStepMoment moment = ActionStepMoment.Triggered)
         => new() { Source = StepSource.Action, Action = action, ActionMoment = moment };
 
@@ -107,7 +114,7 @@ public partial class PressNode : InputStepNode
     /// The action's events this step waits for: one for the event moments (Started, Triggered, Completed, Canceled),
     /// <see cref="AnyOfEvents"/> for Any Of; none for a step on an input or on an action's input.
     /// </summary>
-    public ActionEvents WaitsForEvents => Source != StepSource.Action ? ActionEvents.None : ActionMoment switch
+    internal ActionEvents WaitsForEvents => Source != StepSource.Action ? ActionEvents.None : ActionMoment switch
     {
         ActionStepMoment.Started => ActionEvents.Started,
         ActionStepMoment.Triggered => ActionEvents.Triggered,
@@ -125,13 +132,15 @@ public partial class PressNode : InputStepNode
         && ActionMoment is ActionStepMoment.Started or ActionStepMoment.Triggered or ActionStepMoment.Completed or ActionStepMoment.Canceled or ActionStepMoment.AnyOf;
 
     /// <summary>Whether one of the events this step waits for happened in the step being evaluated (whether it is waited for or not).</summary>
+    [IgnoreMember]
     internal bool EventThisStep(InputPlayer player)
         => IsEventStep && (player.GetEventsThisTick(Action) & WaitsForEvents) != 0;
 
     /// <inheritdoc/>
-    public override bool ReadsUnsupportedValue => Source == StepSource.Input && IsStructured(Input);
+    internal override bool ReadsUnsupportedValue => Source == StepSource.Input && IsStructured(Input);
 
     /// <inheritdoc/>
+    [ApiTier(ApiTier.Extension)]
     public override ActionValueKind? StepValueKind => Source == StepSource.Input && Input != null ? KindOf(Input) : null;
 
     /// <inheritdoc/>
@@ -210,7 +219,7 @@ public partial class PressNode : InputStepNode
             {
                 ActionStepMoment.InputPressed => $"Press {name}",
                 ActionStepMoment.InputReleased => $"Release {name}",
-                ActionStepMoment.InputHeld => $"Hold {name} {HoldSeconds:0.##} s",
+                ActionStepMoment.InputHeld => string.Create(CultureInfo.InvariantCulture, $"Hold {name} {HoldSeconds:0.##} s"),
                 ActionStepMoment.Started => $"{name} started",
                 ActionStepMoment.Completed => $"{name} completed",
                 ActionStepMoment.Canceled => $"{name} canceled",
@@ -222,12 +231,13 @@ public partial class PressNode : InputStepNode
         return Moment switch
         {
             PressMoment.Release => $"Release {what}",
-            PressMoment.Hold => $"Hold {what} {HoldSeconds:0.##} s",
+            PressMoment.Hold => string.Create(CultureInfo.InvariantCulture, $"Hold {what} {HoldSeconds:0.##} s"),
             _ => $"Press {what}",
         };
     }
 
     // "started or completed", in the events' order.
+    [IgnoreMember]
     private static string EventWords(ActionEvents events)
     {
         var words = new System.Collections.Generic.List<string>(5);

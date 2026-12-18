@@ -14,6 +14,7 @@ public partial class AllOfCondition : InputCondition
     [Export] public Array<InputCondition> Conditions { get; set; } = new();
 
     /// <summary>A condition that needs all of these.</summary>
+    [IgnoreMember]
     public static AllOfCondition Of(params InputCondition[] conditions)
     {
         var all = new AllOfCondition();
@@ -63,7 +64,7 @@ internal static class CompositeConditions
     private static bool Any(Array<InputCondition> conditions, in ConditionContext context)
     {
         for (int i = 0; i < conditions.Count; i++)
-            if (conditions[i] != null && conditions[i].Evaluate(context)) return true;
+            if (conditions[i] != null && conditions[i].Check(context)) return true;
         return false;
     }
 
@@ -74,7 +75,7 @@ internal static class CompositeConditions
         {
             var condition = conditions[i];
             if (condition == null) continue;
-            if (!condition.Evaluate(context)) return false;
+            if (!condition.Check(context)) return false;
             any = true;
         }
         return any;
@@ -88,7 +89,7 @@ internal static class CompositeConditions
         try
         {
             foreach (var c in conditions)
-                if (c != null && c.ReadsOtherActions) return true;
+                if (c != null && c.ReadsActions()) return true;
             return false;
         }
         finally
@@ -102,7 +103,7 @@ internal static class CompositeConditions
         if (conditions == null || !ConditionGuard.Enter(self, into)) return;
         try
         {
-            foreach (var c in conditions) c?.CollectActions(into);
+            foreach (var c in conditions) c?.GatherActions(into);
         }
         finally
         {
@@ -124,7 +125,7 @@ internal static class CompositeConditions
             var parts = new List<string>();
             if (conditions != null)
                 foreach (var c in conditions)
-                    if (c != null) parts.Add(c.Describe());
+                    if (c != null) parts.Add(c.DescribeSafely());
             return $"{word} ({string.Join(", ", parts)})";
         }
         finally

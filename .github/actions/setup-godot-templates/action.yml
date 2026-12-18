@@ -1,0 +1,58 @@
+name: Set up the Godot .NET Linux export templates
+description: >-
+  Downloads Godot's .NET export templates once per version (cached), verifies them against a pinned SHA-512, keeps
+  only what a Linux x86_64 release export needs (version.txt and linux_release.x86_64, about 76 MB of the 1.2 GB
+  archive), and outputs that folder (templates), for .github/consumer-smoke/run.sh to export the clean project.
+  Change both defaults with setup-godot's: the hash is the line for Godot_v<version>_mono_export_templates.tpz in that
+  release's SHA512-SUMS.txt.
+
+inputs:
+  version:
+    description: Godot release tag, e.g. 4.8-stable
+    default: 4.8-stable
+  sha512:
+    description: SHA-512 of Godot_v<version>_mono_export_templates.tpz
+    default: 50110c0834c8a5bd183aba85842d6836798084f22f25874d8289f2a4605e2192b732aba35d9298deb46314765f36f8461526fa655f0660fc58495535b130992c
+
+outputs:
+  templates:
+    description: Folder holding version.txt and linux_release.x86_64
+    value: ${{ steps.path.outputs.templates }}
+
+runs:
+  using: composite
+  steps:
+    - name: Restore the export templates from the cache
+      id: cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/gei-godot-templates/${{ inputs.version }}
+        key: godot-mono-templates-linux-x86_64-${{ inputs.version }}-${{ inputs.sha512 }}
+
+    - name: Download and verify the export templates
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        SHA512: ${{ inputs.sha512 }}
+      run: |
+        dir="$HOME/.cache/gei-godot-templates/$VERSION"
+        mkdir -p "$dir"
+        curl -fsSL --retry 3 -o "$RUNNER_TEMP/templates.tpz" \
+          "https://github.com/godotengine/godot/releases/download/${VERSION}/Godot_v${VERSION}_mono_export_templates.tpz"
+        if ! echo "$SHA512  $RUNNER_TEMP/templates.tpz" | sha512sum --check --strict -; then
+          echo "::error::The export templates download does not match the pinned SHA-512 for $VERSION."
+          exit 1
+        fi
+        unzip -q -j "$RUNNER_TEMP/templates.tpz" templates/version.txt templates/linux_release.x86_64 -d "$dir"
+        rm "$RUNNER_TEMP/templates.tpz"
+
+    - name: Output the folder
+      id: path
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        dir="$HOME/.cache/gei-godot-templates/$VERSION"
+        test -f "$dir/version.txt" && test -f "$dir/linux_release.x86_64"
+        echo "templates=$dir" >> "$GITHUB_OUTPUT"

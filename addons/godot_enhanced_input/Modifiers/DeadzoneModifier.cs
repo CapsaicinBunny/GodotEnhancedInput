@@ -20,7 +20,7 @@ public enum DeadzoneShape
 /// <para>
 /// <see cref="Adaptive"/> makes it a radial deadzone that adapts to the stick: it learns where a drifting stick rests and
 /// how much it jitters there, and centres the deadzone on that rest point with a radius just above the jitter — so a worn
-/// pad stops creeping without every player raising a fixed deadzone. It learns only while the stick rests: near the
+/// pad stops creeping without every user raising a fixed deadzone. It learns only while the stick rests: near the
 /// centre (within <see cref="LearnRadius"/>) and still (moving less than <see cref="StillThreshold"/> per tick) for
 /// <see cref="RestSeconds"/>, so a stick held a little off-centre on purpose is not mistaken for drift once it moves; the
 /// learned centre never goes further than <see cref="MaxCenterOffset"/>, and <see cref="FreezeLearning"/> stops learning.
@@ -54,7 +54,7 @@ public partial class DeadzoneModifier : InputModifier
     /// <summary>Above this the output is full, or capped at this value when radial rescaling is off.</summary>
     [Export(PropertyHint.Range, "0,1,0.01")] public float Upper { get; set; } = 1f;
 
-    /// <summary>Optional player setting that replaces <see cref="Lower"/> (e.g. "stick_deadzone"), so players can tune it.</summary>
+    /// <summary>Optional user setting that replaces <see cref="Lower"/> (e.g. "stick_deadzone"), so users can tune it.</summary>
     [Export] public string LowerSetting { get; set; } = string.Empty;
 
     /// <summary>Learn the stick's rest point and jitter, and centre a radial deadzone on them (see the class summary).</summary>
@@ -93,12 +93,15 @@ public partial class DeadzoneModifier : InputModifier
     [Export] public bool FreezeLearning { get; set; }
 
     /// <summary>Forgets what an adaptive deadzone learned for a memory (a "recalibrate" button).</summary>
+    [ApiTier(ApiTier.Tooling)]
     public static void Reset(ModifierMemory memory) => memory?.Reset();
 
     /// <summary>The rest point an adaptive deadzone learned so far for a memory (for debugging and calibration screens).</summary>
+    [ApiTier(ApiTier.Tooling)]
     public static Vector2 LearnedCenter(ModifierMemory memory) => memory == null ? Vector2.Zero : new Vector2(memory.Previous4.X, memory.Previous4.Y);
 
     /// <summary>The radius an adaptive deadzone uses for a memory.</summary>
+    [ApiTier(ApiTier.Tooling)]
     public float CurrentDeadzone(ModifierMemory memory)
         => Mathf.Clamp((memory?.Previous4.Z ?? 0f) * Margin, MinDeadzone, Mathf.Max(MinDeadzone, MaxDeadzone));
 
@@ -119,6 +122,7 @@ public partial class DeadzoneModifier : InputModifier
     }
 
     // The fixed (not adaptive) deadzone, axial or radial, on all four components (W stays zero for fewer).
+    [IgnoreMember]
     private Vector4 ApplyFixed(Vector4 value, float lower)
     {
         if (Shape == DeadzoneShape.Axial)
@@ -131,6 +135,7 @@ public partial class DeadzoneModifier : InputModifier
     private float LowerOf(in ModifierContext context)
         => !string.IsNullOrEmpty(LowerSetting) && context.Player != null ? (float)context.Player.GetSetting(LowerSetting, Lower) : Lower;
 
+    [IgnoreMember]
     private float Remap(float v, float lower)
     {
         float magnitude = Mathf.Abs(v);

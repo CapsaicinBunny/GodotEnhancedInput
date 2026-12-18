@@ -117,6 +117,11 @@ public class RawInputTests
             rig.Player.FeedEvent(Rig.KeyEvent(Key.Space, true, echo: true));
             rig.Tick();
             rig.Player.IsTriggered(action).Should().BeFalse();
+
+            // The binding itself works: the same key, pressed for real, is read.
+            rig.Player.FeedEvent(Rig.KeyEvent(Key.Space, true));
+            rig.Tick();
+            rig.Player.IsTriggered(action).Should().BeTrue("a real press is not an echo");
         }
     }
 
@@ -302,7 +307,7 @@ public class RawInputTests
     {
         var keys = new List<SourceKey>();
         InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D).CollectKeys(keys);
-        keys.Should().HaveCount(4);
+        keys.Should().HaveCount(4).And.BeEquivalentTo(new[] { SourceKey.ForKey(Key.W), SourceKey.ForKey(Key.S), SourceKey.ForKey(Key.A), SourceKey.ForKey(Key.D) });
         keys.Clear();
         InputSource.ForJoyStick(JoyStickSide.Right).CollectKeys(keys);
         keys.Should().BeEquivalentTo(new[] { SourceKey.ForJoyAxis(JoyAxis.RightX), SourceKey.ForJoyAxis(JoyAxis.RightY) });

@@ -4,7 +4,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// An optional adapter (api-proposal.md §6): joining as a game policy. While it is in the tree it listens to its host's
+/// An optional adapter: joining as a game policy. While it is in the tree it listens to its host's
 /// <see cref="EnhancedInput.UnclaimedDeviceUsed"/>, and a button pressed on a joypad that no route claims or selects
 /// creates a user for that joypad (<c>InputRoute.ForDevices(device)</c>), up to <see cref="MaxUsers"/> of its users
 /// open at once. The joining press reaches no user (§2.2 rule 6), unless <see cref="ConsumeJoinPress"/> is off: then
@@ -17,6 +17,7 @@ public partial class InputJoinAdapter : Node
 {
     // By host and id, never by handle: a disposed handle does not free a place while its user is open.
     private readonly List<UserRef> _users = new();
+    [IgnoreMember]
     private EnhancedInput _connected;
 
     /// <summary>Whether a press joins (<see cref="JoinMode.OnButtonPress"/>, default) or the adapter only listens (<see cref="JoinMode.Manual"/>).</summary>
@@ -32,6 +33,8 @@ public partial class InputJoinAdapter : Node
     [Signal] public delegate void UserJoinedEventHandler(InputUser user, InputDeviceInfo device);
 
     /// <summary>The host to listen to (null: <see cref="EnhancedInput.Instance"/>, as the node enters the tree).</summary>
+    [IgnoreMember]
+    [ScriptBind("get_host", Via = nameof(ScriptGetHost))]
     public EnhancedInput Host { get; set; }
 
     /// <summary>The users the adapter created that are still open, in joining order.</summary>
@@ -67,8 +70,10 @@ public partial class InputJoinAdapter : Node
         _connected = null;
     }
 
+    [IgnoreMember]
     private void Prune() => _users.RemoveAll(u => u.Get() == null);
 
+    [IgnoreMember]
     private void OnUnclaimedDeviceUsed(InputDeviceInfo device, InputEvent @event)
     {
         if (JoinMode != JoinMode.OnButtonPress || device == null || !device.IsJoypad) return;
@@ -87,19 +92,13 @@ public partial class InputJoinAdapter : Node
         }
         _users.Add(UserRef.Of(user));
         if (!ConsumeJoinPress) user.Feed(@event);
-        EmitSignal(SignalName.UserJoined, user, device);
+        using var userArg = Variant.From(user);
+        using var deviceArg = Variant.From(device);
+        EmitSignal(SignalName.UserJoined, userArg, deviceArg);
     }
 
-    // ------------------------------------------------------------------
-    //  GDScript
-    // ------------------------------------------------------------------
-
-    /// <summary>GDScript: the users the adapter created that are still open.</summary>
-    public Godot.Collections.Array<InputUser> get_users() => new(Users);
-
-    /// <summary>GDScript: the host to listen to (set it before the node enters the tree; null: the autoload).</summary>
-    public void set_host(EnhancedInput host) => Host = host;
-
-    /// <summary>GDScript: the host it listens to, or null.</summary>
-    public EnhancedInput get_host() => _connected ?? Host;
+    // get_host: the host it listens to (the one it connected to, else Host), or null. A recorded discrepancy: C#'s Host
+    // reads only what was assigned.
+    [IgnoreMember]
+    private EnhancedInput ScriptGetHost(string method) => _connected ?? Host;
 }

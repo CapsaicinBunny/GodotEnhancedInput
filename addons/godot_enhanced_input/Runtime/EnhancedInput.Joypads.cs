@@ -5,15 +5,16 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// Joypads: connection and reconnection, and identity. A pad is recognised by its serial number or its model; a user
-/// whose route claims a pad keeps it while it is missing and gets it back wherever it reconnects (api-proposal.md §2.1,
-/// §2.2 rule 5). A serial-less pad that could be the missing pad of several users is a question the game can answer.
+/// whose route claims a pad keeps it while it is missing and gets it back wherever it reconnects. A serial-less pad that could be the missing pad of several users is a question the game can answer.
 /// </summary>
 public partial class EnhancedInput
 {
     /// <summary>A connected joypad's identity, or null (never asks Godot about a device that is not connected).</summary>
+    [IgnoreMember]
     private static string GuidOf(int device)
         => JoypadFacts.IsConnected(device) ? Input.GetJoyGuid(device) : null;
 
+    [IgnoreMember]
     private void OnJoyConnectionChanged(long device, bool connected)
     {
         if (connected) _godotJoypads.Add((int)device);
@@ -29,6 +30,8 @@ public partial class EnhancedInput
     /// Handles a joypad connecting or disconnecting (called from Godot's signal; public for tests and custom
     /// backends).
     /// </summary>
+    [IgnoreMember]
+    [ApiTier(ApiTier.Extension)]
     public void NotifyJoypadConnection(int device, bool connected, string guid = null) => NotifyJoypadConnection(device, connected, guid, null, null);
 
     /// <summary>
@@ -37,6 +40,9 @@ public partial class EnhancedInput
     /// under whatever index; one that could be several users' missing pads raises
     /// <see cref="JoypadReconnectAmbiguous"/>.
     /// </summary>
+    [IgnoreMember]
+    [ApiTier(ApiTier.Extension)]
+    [ScriptBind("notify_joypad_connection", Via = nameof(ScriptNotifyJoypadConnection))]
     public void NotifyJoypadConnection(int device, bool connected, string guid, string serial, string name)
     {
         _connectedJoypadsValid = false;
@@ -69,11 +75,16 @@ public partial class EnhancedInput
         if (a.Pending != null && !HasReconnectListener())
             GD.PushWarning($"[GodotEnhancedInput] A pad ({info.Name}, index {device}) waits for ResolveJoypadReconnect (ReconnectPolicy.Ask), "
                            + "but nothing listens to JoypadReconnectAmbiguous: its input reaches no user until the game resolves it.");
-        EmitSignal(SignalName.JoypadReconnectAmbiguous, info, Views(a, device), chosen?.View());
+        using var deviceArg = Variant.From(info);
+        using var candidates = (Godot.Collections.Array)Views(a, device);
+        using var candidatesArg = Variant.From(candidates);
+        using var chosenArg = Variant.From(chosen?.View());
+        EmitSignal(SignalName.JoypadReconnectAmbiguous, deviceArg, candidatesArg, chosenArg);
     }
 
     // Whether anything listens to JoypadReconnectAmbiguous: a C# handler, or a script connection (the entry whose
     // target is the host itself is the bridge to C# handlers, not a listener).
+    [IgnoreMember]
     internal bool HasReconnectListener()
     {
         if (backing_JoypadReconnectAmbiguous != null) return true;
@@ -116,6 +127,7 @@ public partial class EnhancedInput
     // FindReturningJoypad.
     private readonly List<(InputDeviceInfo Identity, UserState Claimer, int OldIndex)> _claimed = new();
 
+    [IgnoreMember]
     private long _lostCounter;
 
     /// <summary>
@@ -151,6 +163,7 @@ public partial class EnhancedInput
     /// True while a pad waits for <see cref="ResolveJoypadReconnect"/> (<see cref="ReconnectPolicy.Ask"/>): its input
     /// reaches nobody until then.
     /// </summary>
+    [IgnoreMember]
     public bool IsJoypadReconnectPending(InputDeviceInfo device)
         => device != null && AmbiguityOf(device) is { Pending: { } pending } && pending == device && pending.IsDeviceConnected;
 
@@ -159,17 +172,19 @@ public partial class EnhancedInput
     /// still be given to another candidate with <see cref="ResolveJoypadReconnect"/>: until it is, once, or until the pad
     /// disconnects.
     /// </summary>
+    [IgnoreMember]
     public bool IsJoypadReconnectCorrectable(InputDeviceInfo device)
         => device != null && AmbiguityOf(device) is { Pending: null } a
            && LiveEntries(a, device.Index).Exists(e => e.Identity != device);   // another candidate's pad, not where it went
 
     /// <summary>
     /// Answers the question about a doubtful reconnection (see <see cref="JoypadReconnectAmbiguous"/>), in either of its
-    /// two cases: it resolves a pad that waits (<see cref="IsJoypadReconnectPending"/>), or corrects where a pad went on
+    /// two cases: it resolves a pad that waits (<see cref="IsJoypadReconnectPending(InputDeviceInfo)"/>), or corrects where a pad went on
     /// its own (<see cref="IsJoypadReconnectCorrectable"/>). The pad becomes the missing pad the user's route claims now,
     /// and goes back to it; a user it had gone to has it missing again (a physical loss for that user). The question is
     /// then closed. False when the user is not a candidate now (closed, or its route no longer claims such a pad).
     /// </summary>
+    [IgnoreMember]
     public bool ResolveJoypadReconnect(InputDeviceInfo device, InputUser user)
     {
         if (device == null || user == null || !IsInstanceValid(user) || !user.IsOpen || AmbiguityOf(device) is not { } a) return false;
@@ -214,6 +229,7 @@ public partial class EnhancedInput
     }
 
     /// <summary>Internal: whether the pad at a Godot index waits for <see cref="ResolveJoypadReconnect"/>.</summary>
+    [IgnoreMember]
     internal bool IsJoypadReconnectPending(int index)
         => _ambiguous.TryGetValue(index, out var a) && a.Pending != null && a.Pending.IsDeviceConnected;
 
@@ -248,6 +264,7 @@ public partial class EnhancedInput
         return null;
     }
 
+    [IgnoreMember]
     private InputDeviceInfo ConnectedJoypadAt(int index)
     {
         foreach (var d in _devices)
@@ -382,6 +399,7 @@ public partial class EnhancedInput
     }
 
     /// <summary>Marks the pad at an index disconnected. Returns its record.</summary>
+    [IgnoreMember]
     private InputDeviceInfo DisconnectJoypadRecord(int index)
     {
         var gone = ConnectedJoypadAt(index);
@@ -393,6 +411,7 @@ public partial class EnhancedInput
         return gone;
     }
 
+    [IgnoreMember]
     private string NewJoypadId(int index, string guid, string serial)
     {
         if (string.IsNullOrEmpty(guid)) return $"joypad:index{index}";
@@ -409,8 +428,10 @@ public partial class EnhancedInput
     /// <see cref="DeviceCheckSeconds"/>) is gentler: it disconnects only pads Godot itself had reported, so a pad a
     /// test or a backend connected stays until the game reports it gone.
     /// </summary>
+    [IgnoreMember]
     public void VerifyConnectedDevices() => VerifyConnectedDevices(onlyEngineReported: false);
 
+    [IgnoreMember]
     private void VerifyConnectedDevices(bool onlyEngineReported)
     {
         EnsureBuiltinDevices();

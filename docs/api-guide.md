@@ -8,6 +8,8 @@ Expand **C# declaration** for the generated type or member signature. Example
 tabs show how to call the documented feature in C# and GDScript. Use the
 GDScript spelling shown in the example, such as
 [`ContextCondition.Describe()`](xref:GodotEnhancedInput.ContextCondition.Describe).
+The [GDScript API guide](gdscript.md) lists the generated methods, signals and
+dictionary fields.
 
 | API section | Entry point | Manual |
 |---|---|---|
@@ -24,4 +26,6 @@ GDScript spelling shown in the example, such as
 | [Rebinding, profiles and prompts](api/categories/customization.md) | [InputProfile](xref:GodotEnhancedInput.InputProfile) | [Layouts, profiles and prompts](reference/customization/index.md) |
 | [Diagnostics and editor tools](api/categories/tools.md) | [InputProfiler](xref:GodotEnhancedInput.InputProfiler) | [Diagnostics and tools](reference/tools/index.md) |
 
-See [Getting started with InputUser](users-getting-started.md) for setup examples and the [public input API design](api-proposal.md) for user lifetime, routing, and frame semantics.
+See [Getting started with InputUser](users-getting-started.md) for setup examples,
+[user routes and lifetime](users-routing.md) for device assignment, and
+[action reads](users-actions.md) for frame semantics.

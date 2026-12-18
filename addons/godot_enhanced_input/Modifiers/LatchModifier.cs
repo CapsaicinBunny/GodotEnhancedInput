@@ -24,7 +24,7 @@ public enum LatchMode
 
 /// <summary>
 /// Keeps a value: the last one that was not zero, the strongest recent one (held, then decaying), or the one the input
-/// had when another action began (held while it is triggered). Memory is kept per binding and player.
+/// had when another action began (held while it is triggered). Memory is kept per binding and user.
 /// </summary>
 [Tool]
 [BuiltInStage]
@@ -114,6 +114,7 @@ public partial class LatchModifier : InputModifier
         }
     }
 
+    [IgnoreMember]
     private static Vector4 MoveToward(Vector4 from, Vector4 to, float step)
     {
         var gap = to - from;

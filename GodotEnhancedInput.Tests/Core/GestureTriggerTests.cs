@@ -29,7 +29,7 @@ public class GestureTriggerTests
     [Fact]
     public void Direction_Once_FiresOnEntering()
     {
-        var right = new DirectionTrigger { Direction = Vector2.Right, SectorDegrees = 45, Once = true };
+        var right = new DirectionTrigger { Direction = Vector2.Right, SectorDegrees = 45, OneShot = true };
         Run(right, new Vector2(1, 0), new Vector2(1, 0.1f), new Vector2(0, 1), new Vector2(1, 0))
             .Should().Equal(Triggered, Ongoing, Idle, Triggered);
     }

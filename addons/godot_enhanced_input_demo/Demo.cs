@@ -49,6 +49,7 @@ public partial class Demo : Node2D
     private InputUser _player;
     private DemoInput _input;
     private ContextHandle _menuActivation;
+    private RebindCapture _capture;
     private readonly List<Avatar> _avatars = new();
     private EnhancedInputAction[] _actions;
     private readonly List<string> _log = new();
@@ -200,7 +201,8 @@ public partial class Demo : Node2D
 
     private void CloseMenu()
     {
-        _player.Rebinding.CancelCapture();
+        _capture?.Cancel();
+        _capture = null;
         _menuActivation?.Release();
         _menuActivation = null;
         _menu.Visible = false;
@@ -217,7 +219,7 @@ public partial class Demo : Node2D
         UpdateHelp();
     }
 
-    private void OnCaptureCanceled(string id) => RefreshMenu();
+    private void OnCaptureCanceled(string id, RebindCaptureStatus reason) => RefreshMenu();
 
     private void RefreshMenu()
     {
@@ -230,7 +232,7 @@ public partial class Demo : Node2D
             var id = slot.Id;
             var button = new Button
             {
-                Text = _player.Rebinding.CaptureId == id ? "press an input…  (Esc cancels)" : (slot.CurrentSource?.Describe() ?? "—") + (slot.IsOverridden ? "  *" : ""),
+                Text = _player.Rebinding.CurrentCapture?.Id == id ? "press an input…  (Esc cancels)" : (slot.CurrentSource?.Describe() ?? "—") + (slot.IsOverridden ? "  *" : ""),
                 CustomMinimumSize = new Vector2(240, 0),
             };
             button.Pressed += () => StartRebind(id);
@@ -241,7 +243,7 @@ public partial class Demo : Node2D
     private void StartRebind(string id)
     {
         // Swap: if the new input is already used by another slot, that slot takes this one's old input.
-        _player.Rebinding.StartCapture(id, new CaptureOptions { ConflictPolicy = RebindConflictPolicy.Swap });
+        _capture = _player.Rebinding.BeginCapture(id, new CaptureOptions { ConflictPolicy = RebindConflictPolicy.Swap });
         RefreshMenu();
     }
 
@@ -271,8 +273,8 @@ public partial class Demo : Node2D
             float progress = 0f;
             if (charge.Phase == TriggerPhase.Ongoing && charge.Provenance.Binding != null)
             {
-                var hold = input.Layouts.GetEffectiveTriggers(charge.Provenance.Binding, charge.Provenance.Context)?.OfType<HoldTrigger>().FirstOrDefault();
-                double duration = (hold?.HoldSeconds ?? 0f) * input.Modes.GetSetting(InputTrigger.HoldTimeScaleSetting, 1.0);
+                var hold = input.Layouts.Resolve(charge.Provenance.Context, charge.Provenance.Binding).Triggers?.OfType<HoldTrigger>().FirstOrDefault();
+                double duration = (hold?.HoldSeconds ?? 0f) * input.Settings.GetValue(InputTrigger.HoldTimeScaleSetting, 1.0);
                 if (duration > 0) progress = Mathf.Clamp((float)(charge.ElapsedSeconds / duration), 0f, 1f);
             }
             avatar.ChargeBar.Size = new Vector2(progress * 60f, 6f);

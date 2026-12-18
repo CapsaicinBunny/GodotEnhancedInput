@@ -4,7 +4,7 @@ using Godot;
 namespace GodotEnhancedInput.Tests.Testing;
 
 /// <summary>
-/// #47: the public test helper (<see cref="InputTester"/>) and whole-frame captures (<see cref="InputFrameCapture"/>).
+/// #47: the public test helper (<see cref="InputTester"/>) and whole-frame captures (<see cref="InputFrameSnapshot"/>).
 /// </summary>
 [Collection("Godot")]
 public sealed class InputTesterTests
@@ -157,8 +157,8 @@ public sealed class InputTesterTests
         {
             tester.CaptureEveryTick = true;
             tester.Press(Key.Space).Tick();
-            (tester.Captures as List<InputFrameCapture>).Should().BeNull();
-            Assert.Throws<NotSupportedException>(() => ((IList<InputFrameCapture>)tester.Captures).Clear());
+            (tester.Captures as List<InputFrameSnapshot>).Should().BeNull();
+            Assert.Throws<NotSupportedException>(() => ((IList<InputFrameSnapshot>)tester.Captures).Clear());
             var capture = tester.Captures[0];
             (capture.Actions as List<ActionSnapshot>).Should().BeNull();
             Assert.Throws<NotSupportedException>(() => ((IList<ActionSnapshot>)capture.Actions).Clear());
@@ -167,7 +167,7 @@ public sealed class InputTesterTests
     }
 
     [Fact]
-    public void CaptureFrame_FromACallbackDuringATick_IsRefused()
+    public void CaptureTick_FromACallbackDuringATick_IsRefused()
     {
         var (tester, jump, _) = Platformer();
         using (tester)
@@ -176,13 +176,13 @@ public sealed class InputTesterTests
             Variant fromScript = default;
             tester.User.On(jump, ActionEvents.Triggered, _ =>
             {
-                refused = Record.Exception(() => tester.User.CaptureFrame());
-                fromScript = tester.User.Call("capture_frame");
+                refused = Record.Exception(() => tester.User.CaptureTick());
+                fromScript = tester.User.Call("capture_tick");
             });
             tester.Press(Key.Space).Tick();
             refused.Should().BeOfType<InvalidOperationException>();
             fromScript.Obj.Should().BeNull();
-            tester.User.CaptureFrame().GetState(jump).Events.HasFlag(ActionEvents.Triggered).Should().BeTrue("between ticks it works");
+            tester.User.CaptureTick().GetState(jump).Events.HasFlag(ActionEvents.Triggered).Should().BeTrue("between ticks it works");
         }
     }
 
@@ -263,21 +263,21 @@ public sealed class InputTesterTests
     }
 
     [Fact]
-    public void CaptureFrame_OnAnyUser_AndEmptyOnceClosed()
+    public void CaptureTick_OnAnyUser_AndEmptyOnceClosed()
     {
         using var rig = new UserRig();
         var jump = Make.Action("capture_jump");
         rig.Add(Make.Context("capture", Make.Bind(jump, Key.Space)));
         rig.User.Feed(Rig.KeyEvent(Key.Space, true));
         rig.Tick();
-        var capture = rig.User.CaptureFrame();
+        var capture = rig.User.CaptureTick();
         capture.User.Should().BeSameAs(rig.User);
         capture.GetState(jump).IsInputDown.Should().BeTrue();
         capture.Actions.Should().Contain(s => s.Action == jump);
         Assert.Throws<ArgumentNullException>(() => capture.GetState(null));
 
         rig.User.Close();
-        var closed = rig.User.CaptureFrame();
+        var closed = rig.User.CaptureTick();
         closed.Actions.Should().BeEmpty();
         closed.Tick.Should().Be(0UL);
         capture.GetState(jump).IsInputDown.Should().BeTrue("a capture outlives its user");
@@ -309,7 +309,7 @@ public sealed class InputTesterTests
             published.GetState(jump).PressCount.Should().Be(1);
             physics.Capture().GetState(jump).IsInputDown.Should().BeTrue("the frame has not been published again");
 
-            var latest = user.CaptureFrame();
+            var latest = user.CaptureTick();
             latest.IsPublication.Should().BeFalse();
             latest.Tick.Should().Be(2UL);
             latest.GetState(jump).IsInputDown.Should().BeFalse();
@@ -325,7 +325,7 @@ public sealed class InputTesterTests
             script.Call("is_publication").AsBool().Should().BeTrue();
             script.Call("get_loop").AsInt32().Should().Be((int)InputLoop.Physics);
             script.Call("get_epoch").AsInt64().Should().Be((long)next.Epoch);
-            user.CaptureFrame().Call("is_publication").AsBool().Should().BeFalse();
+            user.CaptureTick().Call("is_publication").AsBool().Should().BeFalse();
 
             user.Close();
             physics.Capture().Actions.Should().BeEmpty("a closed user's frame reads as empty");
@@ -376,7 +376,7 @@ public sealed class InputTesterTests
         last.Call("get_delta").AsDouble().Should().BeApproximately(0.1, 1e-9);
         last.Call("get_state", "tester_gd_jump").AsGodotDictionary()["is_input_down"].AsBool().Should().BeTrue();
         last.Call("get_actions").AsGodotArray().Count.Should().BeGreaterThan(0);
-        tester.User.Call("capture_frame").AsGodotObject().Should().BeOfType<InputFrameCapture>();
+        tester.User.Call("capture_tick").AsGodotObject().Should().BeOfType<InputFrameSnapshot>();
         tester.Call("close");
         Assert.Throws<ObjectDisposedException>(() => tester.Host);
     }

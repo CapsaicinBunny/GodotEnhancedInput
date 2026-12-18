@@ -79,6 +79,9 @@ public partial class EnhancedInputDock
     };
 
     /// <summary>The colour glyphs are tinted with when the style is Tinted (a mapping's own tint wins). Default: the accent colour.</summary>
+    // Kept out of Godot's script members: it is a view of the editor settings, not dock state, and the save before a
+    // C# reload would read it on copies of the dock that were never set up, and the restore would write it (#172).
+    [IgnoreMember]
     private Color GlyphTint
     {
         get
@@ -234,7 +237,7 @@ public partial class EnhancedInputDock
 
     /// <summary>The glyph family the selected mapping's input draws in now (its override is kept per family).</summary>
     private string GlyphFamilyOf(ActionBinding binding)
-        => InputGlyphs.FamilyOf(binding?.Source, GlyphStyleFor(binding) ?? JoypadStyle.Generic, binding?.Controllers ?? ControllerTypes.None);
+        => InputGlyphs.FamilyOf(binding?.Source, GlyphStyleFor(binding) ?? JoypadStyle.Generic, binding?.Controllers ?? ControllerFamilies.None);
 
     private bool GlyphScopeIsFamily => _glyphScope == null || _glyphScope.Selected <= 0;
 

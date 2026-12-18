@@ -4,10 +4,10 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// Holds on-screen controls and lets players arrange them. <see cref="Apply"/> places every child
+/// Holds on-screen controls and lets users arrange them. <see cref="Apply"/> places every child
 /// <see cref="TouchControl"/> named in the <see cref="Layout"/>; <see cref="Capture"/> records the current
 /// arrangement. In <see cref="EditMode"/>, controls stop acting and can be dragged with a finger or the
-/// mouse; <see cref="Capture"/> then stores where they ended up. Save the layout per player with
+/// mouse; <see cref="Capture"/> then stores where they ended up. Save the layout per user with
 /// <see cref="TouchLayout.SaveJson"/>.
 /// </summary>
 [Tool]
@@ -58,6 +58,7 @@ public partial class TouchLayoutRoot : Control
     private Vector2 AreaSize => Size.X > 0 && Size.Y > 0 ? Size : GetViewportRect().Size;
 
     /// <summary>Places the controls named in the layout, scales them and sets their opacity.</summary>
+    [IgnoreMember]
     public void Apply()
     {
         if (Layout == null) return;
@@ -77,6 +78,7 @@ public partial class TouchLayoutRoot : Control
     }
 
     /// <summary>Stores the current position and size of every control in the layout (creating one if needed).</summary>
+    [IgnoreMember]
     public TouchLayout Capture()
     {
         Layout ??= new TouchLayout();
@@ -101,9 +103,12 @@ public partial class TouchLayoutRoot : Control
     }
 
     /// <summary>In edit mode, drags controls (public so tests can drive it).</summary>
+    [IgnoreMember]
     public bool HandleEditEvent(InputEvent @event)
     {
         if (!_editMode) return false;
+        // A click emulated from a touch comes just before the touch itself: the finger drags, as for the controls.
+        if (@event is InputEventMouse { Device: (int)InputEvent.DeviceIdEmulation }) return false;
         switch (@event)
         {
             case InputEventScreenTouch { Pressed: true } touch: return BeginDrag(touch.Index, touch.Position);
@@ -116,13 +121,15 @@ public partial class TouchLayoutRoot : Control
         return false;
     }
 
+    [IgnoreMember]
     private bool BeginDrag(int pointer, Vector2 position)
     {
         if (_dragging != null) return false;
         var controls = Controls();
         for (int i = controls.Count - 1; i >= 0; i--)
         {
-            if (!controls[i].GetGlobalRect().HasPoint(position)) continue;
+            // A hidden control (TouchscreenOnly on a desktop, hidden by the game) is not there to pick up.
+            if (!controls[i].IsVisibleInTree() || !controls[i].GetGlobalRect().HasPoint(position)) continue;
             _dragging = controls[i];
             _dragPointer = pointer;
             return true;
@@ -130,6 +137,7 @@ public partial class TouchLayoutRoot : Control
         return false;
     }
 
+    [IgnoreMember]
     private bool MoveDrag(Vector2 relative)
     {
         if (_dragging == null) return false;
@@ -137,6 +145,7 @@ public partial class TouchLayoutRoot : Control
         return true;
     }
 
+    [IgnoreMember]
     private bool EndDrag()
     {
         if (_dragging == null) return false;

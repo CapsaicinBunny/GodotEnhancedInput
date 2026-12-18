@@ -34,8 +34,10 @@ public partial class CooldownTrigger : InputTrigger
 
     /// <summary>Seconds left before the action can fire again for a user (0 when ready, for null or a closed user).</summary>
     /// <exception cref="System.ObjectDisposedException">The user's handle was disposed.</exception>
-    public double Remaining(InputUser user, EnhancedInputAction action) => Remaining(InputUser.OpenRuntime(user), action);
+    [IgnoreMember]
+    internal double Remaining(InputUser user, EnhancedInputAction action) => Remaining(InputUser.OpenRuntime(user), action);
 
+    [IgnoreMember]
     internal double Remaining(InputPlayer player, EnhancedInputAction action)
     {
         if (player == null || action == null) return 0;

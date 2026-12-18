@@ -4,7 +4,7 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-/// <summary>Why a claim cannot be made (api-proposal.md §2.2 rules 1, 2 and 4).</summary>
+/// <summary>Why a claim cannot be made.</summary>
 public enum InputRouteConflictReason
 {
     /// <summary>Another user claims the device or window exclusively.</summary>
@@ -34,21 +34,26 @@ public sealed partial class InputRouteConflict : RefCounted
     }
 
     /// <summary>Why the claim cannot be made.</summary>
+    [IgnoreMember]
     public InputRouteConflictReason Reason { get; }
 
     /// <summary>The user holding the claim.</summary>
+    [IgnoreMember]
     public InputUser Holder { get; }
 
     /// <summary>The device in conflict, or null (a window or a filter).</summary>
+    [IgnoreMember]
     public InputDeviceInfo Device { get; }
 
     /// <summary>The window in conflict, or null.</summary>
+    [IgnoreMember]
     public Window Window { get; }
 
     /// <summary>The holder's filter, for <see cref="InputRouteConflictReason.FiltersOverlap"/>.</summary>
     public DeviceFilter? Filter { get; }
 
     /// <summary>What is in conflict, for messages: a device id, a window name or a filter.</summary>
+    [IgnoreMember]
     public string What => Device != null ? Device.Id
         : Window != null ? (IsInstanceValid(Window) ? $"window {Window.Name}" : "a freed window")
         : Reason == InputRouteConflictReason.InputMapPolled ? "the InputMap"
@@ -62,28 +67,9 @@ public sealed partial class InputRouteConflict : RefCounted
         _ => $"{What} of {Holder} selects the same devices",
     };
 
-    // GDScript (api-proposal.md §5)
-
-    /// <summary>GDScript: why the claim cannot be made (<see cref="InputRouteConflictReason"/>).</summary>
-    public InputRouteConflictReason get_reason() => Reason;
-
-    /// <summary>GDScript: the user holding the claim.</summary>
-    public InputUser get_holder() => Holder;
-
-    /// <summary>GDScript: the device in conflict, or null.</summary>
-    public InputDeviceInfo get_device() => Device;
-
-    /// <summary>GDScript: the window in conflict, or null.</summary>
-    public Window get_window() => Window;
-
-    /// <summary>GDScript: the holder's filter name for an overlap ("any_joypad"…), or "".</summary>
-    public string get_filter() => InputRoute.FilterName(Filter);
-
-    /// <summary>GDScript: what is in conflict, for messages (<see cref="What"/>): a device id, a window name or a filter.</summary>
-    public string get_what() => What;
-
-    /// <summary>GDScript: a sentence saying what conflicts with what.</summary>
-    public string get_message() => ToString();
+    [IgnoreMember]
+    [ScriptEntry("get_message", "GDScript: a sentence saying what conflicts with what (ToString in C#).")]
+    private string ScriptGetMessage(string method) => ToString();
 }
 
 /// <summary>

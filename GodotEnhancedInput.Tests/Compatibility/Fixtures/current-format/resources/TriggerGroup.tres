@@ -1,0 +1,23 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Triggers/InputTrigger.cs" id="1"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Triggers/BufferTrigger.cs" id="2"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Triggers/TriggerGroup.cs" id="3"]
+
+[sub_resource type="Resource" id="Resource_x3q3r"]
+script = ExtResource("2")
+BufferSeconds = 0.15
+Field = 1
+ReleaseThreshold = 0.0
+ActuationThreshold = 0.5
+Enabled = true
+
+[resource]
+script = ExtResource("3")
+GroupRole = 2
+Mode = 1
+Triggers = Array[ExtResource("1")]([SubResource("Resource_x3q3r")])
+Field = 3
+ReleaseThreshold = 0.25
+ActuationThreshold = 0.75
+Enabled = false

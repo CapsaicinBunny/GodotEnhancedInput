@@ -227,6 +227,14 @@ public class ProfilerTests
             copy.Latest.Delta.Should().BeApproximately(Rig.Dt, 1e-9);
             InputProfiler.FromJson("not json").Should().BeNull();
 
+            // A trace a script opened and saved again (Godot's JSON writes every number as 1.0) still loads.
+            var viaGodot = InputProfiler.FromJson(Json.Stringify(Json.ParseString(profiler.ToJson())));
+            viaGodot.Should().NotBeNull("Godot's JSON writes whole numbers as floats");
+            viaGodot.FrameCount.Should().Be(5);
+            viaGodot.Latest.Tick.Should().Be(profiler.Latest.Tick);
+            viaGodot.Latest.Final("move").Bindings[0].ContextPriority.Should().Be(5);
+            viaGodot.Latest.Final("move").Events.Should().Be(original.Events);
+
             var stopped = rig.Player.StopProfiling();
             stopped.Should().BeSameAs(profiler);
             rig.Player.Profiler.Should().BeNull();
@@ -320,5 +328,53 @@ public class ProfilerTests
             }
             finally { view.Free(); }
         }
+    }
+    [Theory]
+    [InlineData("{\"frames\":[],\"frames\":[]}")]
+    [InlineData("{\"frames\":[{\"tick\":1,\"tick\":2}]}")]
+    [InlineData("{\"frames\":[{\"actions\":[{\"a\":\"jump\",\"v\":[null,0,0,0]}]}]}")]
+    [InlineData("{\"frames\":[{\"dt\":1e400}]}")]
+    [InlineData("{\"frames\":[{\"actions\":[{\"a\":\"jump\",\"v\":[1e39,0,0,0]}]}]}")]
+    public void ATraceWithARepeatedKeyOrANullComponent_IsRefused_NotThrown(string text)
+    {
+        var act = () => InputProfiler.FromJson(text);
+        act.Should().NotThrow("a hand-edited trace is a damaged file, not a crash");
+        InputProfiler.FromJson(text).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("{\"frames\":[],\"frames\":[]}")]
+    [InlineData("{\"frames\":[{\"tick\":1,\"tick\":2}]}")]
+    [InlineData("{\"frames\":[{\"actions\":[{\"a\":\"jump\",\"v\":[null,0,0,0]}]}]}")]
+    [InlineData("{\"frames\":[],\"dropped\":\"many\"}")]
+    [InlineData("{\"frames\":[],\"arrivals\":[{\"device\":5}]}")]
+    public void TheDebuggerTab_ReportsAMessageItCannotRead_NotThrows(string text)
+    {
+        var tab = new EnhancedInputDebuggerTab();
+        try
+        {
+            tab.Setup(null, 0);
+            var act = () => tab.Receive(EnhancedInput.DebuggerCapture + ":frames", text);
+            act.Should().NotThrow();
+        }
+        finally { tab.Free(); }
+    }
+    [Fact]
+    public void TheDebuggerTab_SavingATraceOfANaN_SaysItCouldNot_NotThrows()
+    {
+        string path = $"user://gei_tests/trace_{System.Guid.NewGuid():N}.json";
+        var tab = new EnhancedInputDebuggerTab();
+        try
+        {
+            tab.Setup(null, 0);
+            var frame = new ProfiledFrame { Tick = 1, Delta = double.NaN };
+            tab.Profiler.AddFrame(frame);
+            var write = typeof(EnhancedInputDebuggerTab).GetMethod("WriteTrace", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            write.Should().NotBeNull();
+            var act = () => write.Invoke(tab, new object[] { path });
+            act.Should().NotThrow();
+            Godot.FileAccess.FileExists(path).Should().BeFalse();
+        }
+        finally { tab.Free(); }
     }
 }

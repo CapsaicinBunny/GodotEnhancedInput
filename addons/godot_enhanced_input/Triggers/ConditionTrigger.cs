@@ -80,7 +80,7 @@ public partial class ConditionTrigger : InputTrigger
     /// <see cref="ActionTriggeredCondition"/> or <see cref="ActionHeldCondition"/> (prompts show it in front: "Shift + Space").
     /// Null otherwise.
     /// </summary>
-    public EnhancedInputAction RequiredAction => Role != TriggerRole.Implicit ? null : Condition switch
+    internal EnhancedInputAction RequiredAction => Role != TriggerRole.Implicit ? null : Condition switch
     {
         ActionTriggeredCondition triggered => triggered.Action,
         ActionHeldCondition held => held.Action,
@@ -96,7 +96,7 @@ public partial class ConditionTrigger : InputTrigger
     };
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => (Condition?.ReadsOtherActions ?? false) || BuiltInTypes.MayReadOtherActions(this);
+    public override bool ReadsOtherActions => (Condition?.ReadsActions() ?? false) || BuiltInTypes.MayReadOtherActions(this);
 
     /// <inheritdoc/>
     protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
@@ -107,12 +107,12 @@ public partial class ConditionTrigger : InputTrigger
         if (CheckAt == ConditionCheck.AtPress)
         {
             if (!actuated) context.Memory.Flag = false;
-            else if (!wasActuated) context.Memory.Flag = condition.Evaluate(new ConditionContext(context.Player, context.Action, context.Delta));
+            else if (!wasActuated) context.Memory.Flag = condition.Check(new ConditionContext(context.Player, context.Action, context.Delta));
             holds = context.Memory.Flag;
         }
         else
         {
-            holds = condition.Evaluate(new ConditionContext(context.Player, context.Action, context.Delta));
+            holds = condition.Check(new ConditionContext(context.Player, context.Action, context.Delta));
         }
         return holds ? TriggerPhase.Triggered : TriggerPhase.Idle;
     }

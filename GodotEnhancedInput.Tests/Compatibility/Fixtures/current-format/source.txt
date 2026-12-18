@@ -1,0 +1,6 @@
+version: current-format
+ref: 23eb42d6fdddca5b77c326c6ca6a03b10817a2bc
+commit: 23eb42d6fdddca5b77c326c6ca6a03b10817a2bc
+captured: 2026-12-14T18:25:52Z
+capture code: 23eb42d6fdddca5b77c326c6ca6a03b10817a2bc (the version's own SavedSchema.cs, FixtureCapture.cs)
+godot: Godot.NET.Sdk/4.8.0

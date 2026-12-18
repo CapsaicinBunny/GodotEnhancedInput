@@ -111,10 +111,10 @@
     href: triggers/ThresholdTrigger.md
   - name: ToggleTrigger
     href: triggers/ToggleTrigger.md
+  - name: TriggerGroup
+    href: triggers/TriggerGroup.md
   - name: TriggerProgress
     href: triggers/TriggerProgress.md
-  - name: TriggerSet
-    href: triggers/TriggerSet.md
 - name: Conditions
   href: conditions/index.md
   items:
@@ -181,10 +181,6 @@
     href: sequences/SequenceLink.md
   - name: SequenceNode
     href: sequences/SequenceNode.md
-  - name: SequenceRun
-    href: sequences/SequenceRun.md
-  - name: SequenceStages
-    href: sequences/SequenceStages.md
   - name: StartNode
     href: sequences/StartNode.md
   - name: TriggerNode
@@ -194,10 +190,10 @@
 - name: Events and transitions
   href: events/index.md
   items:
-  - name: ActionEvent
-    href: events/ActionEvent.md
   - name: ActionEventArgs
     href: events/ActionEventArgs.md
+  - name: ActionEventEffect
+    href: events/ActionEventEffect.md
   - name: ActionEventMoment
     href: events/ActionEventMoment.md
   - name: ActionEventRecord
@@ -276,10 +272,10 @@
     href: events/InputUser.RouteChangedEventHandler.md
   - name: InputUser.SequenceEvent
     href: events/InputUser.SequenceEventEventHandler.md
+  - name: InputUserControlSchemes.ControlSchemeChanged
+    href: events/InputUserControlSchemes.ControlSchemeChangedEventHandler.md
   - name: InputUserLayouts.LayoutChanged
     href: events/InputUserLayouts.LayoutChangedEventHandler.md
-  - name: InputUserModes.ModeChanged
-    href: events/InputUserModes.ModeChangedEventHandler.md
   - name: InputUserNode.ActionCanceled
     href: events/InputUserNode.ActionCanceledEventHandler.md
   - name: InputUserNode.ActionCompleted
@@ -292,6 +288,8 @@
     href: events/InputUserNode.ActionTriggeredEventHandler.md
   - name: InputUserNode.UserCreated
     href: events/InputUserNode.UserCreatedEventHandler.md
+  - name: InputUserPrompts.Changed
+    href: events/InputUserPrompts.ChangedEventHandler.md
   - name: InputUserPrompts.InputDeviceChanged
     href: events/InputUserPrompts.InputDeviceChangedEventHandler.md
   - name: InputUserRebinding.BindingsChanged
@@ -316,6 +314,10 @@
     href: events/pressed.md
   - name: Raised
     href: events/raised.md
+  - name: RebindCapture.Canceled
+    href: events/RebindCapture.CanceledEventHandler.md
+  - name: RebindCapture.Completed
+    href: events/RebindCapture.CompletedEventHandler.md
   - name: Released input edge
     href: events/released.md
   - name: SequenceEventArgs
@@ -420,17 +422,23 @@
     href: actions/EnhancedInputSettings.md
   - name: InputCodeGenerator
     href: actions/InputCodeGenerator.md
+  - name: InputUserOwnership
+    href: actions/InputUserOwnership.md
 - name: Runtime and routing
   href: runtime/index.md
   items:
   - name: ContextHandle
     href: runtime/ContextHandle.md
+  - name: InjectionHandle
+    href: runtime/InjectionHandle.md
   - name: InputFrame
     href: runtime/InputFrame.md
-  - name: InputFrameCapture
-    href: runtime/InputFrameCapture.md
+  - name: InputFrameSnapshot
+    href: runtime/InputFrameSnapshot.md
   - name: InputRoute
     href: runtime/InputRoute.md
+  - name: InputRouteConflict
+    href: runtime/InputRouteConflict.md
   - name: InputScope
     href: runtime/InputScope.md
   - name: InputTester
@@ -439,9 +447,15 @@
     href: runtime/InputUser.md
   - name: InputUserOptions
     href: runtime/InputUserOptions.md
+  - name: InputUserView
+    href: runtime/InputUserView.md
+  - name: VirtualControlHandle
+    href: runtime/VirtualControlHandle.md
 - name: Devices and sources
   href: devices/index.md
   items:
+  - name: BackendAttachment
+    href: devices/BackendAttachment.md
   - name: DeviceProfile
     href: devices/DeviceProfile.md
   - name: EyeTrackerBackend
@@ -458,6 +472,10 @@
     href: devices/InputSource.md
   - name: InputSourcePath
     href: devices/InputSourcePath.md
+  - name: InputUserHaptics
+    href: devices/InputUserHaptics.md
+  - name: InputUserSensors
+    href: devices/InputUserSensors.md
   - name: MidiInputBackend
     href: devices/MidiInputBackend.md
   - name: XRInputBackend
@@ -486,26 +504,30 @@
   items:
   - name: InputBindingLayout
     href: customization/InputBindingLayout.md
+  - name: InputControlScheme
+    href: customization/InputControlScheme.md
   - name: InputGlyphs
     href: customization/InputGlyphs.md
-  - name: InputMode
-    href: customization/InputMode.md
   - name: InputProfile
     href: customization/InputProfile.md
   - name: InputRebindSession
     href: customization/InputRebindSession.md
+  - name: InputUserControlSchemes
+    href: customization/InputUserControlSchemes.md
   - name: InputUserLayouts
     href: customization/InputUserLayouts.md
-  - name: InputUserModes
-    href: customization/InputUserModes.md
   - name: InputUserProfiles
     href: customization/InputUserProfiles.md
   - name: InputUserPrompts
     href: customization/InputUserPrompts.md
   - name: InputUserRebinding
     href: customization/InputUserRebinding.md
+  - name: InputUserSettings
+    href: customization/InputUserSettings.md
   - name: PromptIconSet
     href: customization/PromptIconSet.md
+  - name: RebindCapture
+    href: customization/RebindCapture.md
 - name: Diagnostics and tools
   href: tools/index.md
   items:
@@ -540,6 +562,8 @@
     href: editor/actions-layouts.md
   - name: Calibration
     href: editor/calibration.md
+  - name: Debugger
+    href: editor/debugger.md
   - name: Devices
     href: editor/devices.md
   - name: Graph

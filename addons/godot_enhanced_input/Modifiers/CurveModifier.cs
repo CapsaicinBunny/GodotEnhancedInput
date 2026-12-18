@@ -84,8 +84,10 @@ public partial class CurveModifier : InputModifier
             : new Vector3(Map(CurveX, v.X), Map(CurveY, v.Y), Map(CurveZ, v.Z));
     }
 
+    [IgnoreMember]
     private float ShapeLength(float length) => _shape == CurveShape.Exponent ? Bend(length, Exponent.X) : CurveX == null ? length : CurveX.Sample(length);
 
+    [IgnoreMember]
     private float Map(Curve curve, float v)
     {
         if (curve == null) return v;
@@ -94,6 +96,7 @@ public partial class CurveModifier : InputModifier
         return Mathf.Sign(v) * curve.Sample(Mathf.Abs(v));
     }
 
+    [IgnoreMember]
     private static float Bend(float v, float exponent) => v == 0f ? 0f : Mathf.Sign(v) * Mathf.Pow(Mathf.Abs(v), exponent);
 
     /// <inheritdoc/>

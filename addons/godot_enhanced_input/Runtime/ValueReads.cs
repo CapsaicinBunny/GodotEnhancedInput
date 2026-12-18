@@ -5,8 +5,8 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// The one conversion behind <c>Read&lt;T&gt;</c> and <c>TryRead&lt;T&gt;</c> (api-proposal.md §2.4), for the user, its
-/// frames and the GDScript getters alike. Strict: an action reads as <typeparamref name="T"/> only when its kind holds
+/// The one conversion behind <c>Read&lt;T&gt;</c> and <c>TryRead&lt;T&gt;</c>, for the user, its
+/// frames and the GDScript getters alike. Strict: an action reads as <c>T</c> only when its kind holds
 /// that meaning. No allocation for the value types it reads.
 /// </summary>
 internal static class ValueReads
@@ -344,15 +344,32 @@ internal static class ScriptValues
     {
         var data = Common(value);
         var payload = value.AsCustom<ICustomInputPayload>();
-        data["type"] = payload?.TypeId ?? string.Empty;
+        string type = string.Empty;
+        Variant converted = default;
+        if (payload != null)
+        {
+            // The payload's own code, for a script: its failure refuses the script's call (the script-call convention,
+            // IScriptCalls: an error and the call's neutral answer), never a value made up for it (D3 of the Step 7 closure).
+            try
+            {
+                type = payload.TypeId ?? string.Empty;
+                converted = payload.ToVariant();
+            }
+            catch (System.Exception e) when (FaultRuns.Recoverable(e))
+            {
+                throw new System.InvalidOperationException($"the custom payload {payload.GetType().FullName} could not be given to GDScript ({e.GetType().Name}: {e.Message}).", e);
+            }
+        }
+        data["type"] = type;
         data["lanes"] = new Godot.Collections.Array { value.Raw, value.Lane1, value.Lane2, value.Lane3 };
-        data["payload"] = payload != null ? payload.ToVariant() : default;
+        data["payload"] = converted;
         return data;
     }
 
     /// <summary>A snapshot: phase, value, edges, events, counts and the ordered event log.</summary>
     public static Godot.Collections.Dictionary SnapshotData(ActionSnapshot s)
     {
+        if (s == null) return null;   // no state held for the action (a frame snapshot's get_state)
         var log = new Godot.Collections.Array();
         foreach (var record in s.EventLog)
             log.Add(new Godot.Collections.Dictionary
@@ -392,6 +409,27 @@ internal static class ScriptValues
     }
 
     /// <summary>One trigger's progress, as GDScript reads it.</summary>
+    /// <summary>A user's id in its short form ("user 0.1@1"), as scripts compare it.</summary>
+    public static string IdText(InputUserId id) => id.ToString();
+
+    /// <summary>An optional value: the value, or null.</summary>
+    public static Variant OrNull(int? value) => value is { } v ? Variant.From(v) : default;
+
+    /// <inheritdoc cref="OrNull(int?)"/>
+    public static Variant OrNull(float? value) => value is { } v ? Variant.From(v) : default;
+
+    /// <inheritdoc cref="OrNull(int?)"/>
+    public static Variant OrNull(Vector2? value) => value is { } v ? Variant.From(v) : default;
+
+    /// <inheritdoc cref="OrNull(int?)"/>
+    public static Variant OrNull(Basis? value) => value is { } v ? Variant.From(v) : default;
+
+    /// <inheritdoc cref="OrNull(int?)"/>
+    public static Variant OrNull(Transform2D? value) => value is { } v ? Variant.From(v) : default;
+
+    /// <inheritdoc cref="OrNull(int?)"/>
+    public static Variant OrNull(JoypadStyle? value) => value is { } v ? Variant.From((int)v) : default;
+
     public static Godot.Collections.Dictionary ProgressData(in TriggerProgress p) => new()
     {
         ["trigger"] = p.Trigger,

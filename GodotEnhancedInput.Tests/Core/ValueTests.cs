@@ -49,14 +49,45 @@ public class ValueTests
     }
 
     [Fact]
-    public void Conversions_ReadTheRightComponents()
+    public void TheAsReaders_FollowTheKind_AndRawIsUnchecked()
     {
-        var value = new ActionValue(ActionValueKind.Axis3D, new Vector3(1f, 2f, 3f));
-        value.AsFloat().Should().Be(1f);
-        value.AsVector2().Should().Be(new Vector2(1f, 2f));
-        value.AsVector3().Should().Be(new Vector3(1f, 2f, 3f));
-        ((Vector2)value).Should().Be(new Vector2(1f, 2f));
-        value.Magnitude.Should().BeApproximately(Mathf.Sqrt(14f), 1e-5f);
+        // Every kind (a new one must be classified here): which of AsFloat, AsVector2, AsVector3 and AsVector4 it fits,
+        // what a fitting reader gives, and that the others throw. Raw is the shaped lanes for every kind.
+        var lanes = new Vector4(0.5f, 0.25f, 0.125f, 1f);
+        foreach (ActionValueKind kind in Enum.GetValues<ActionValueKind>())
+        {
+            (bool number, bool v2, bool v3, bool v4) fits = kind switch
+            {
+                ActionValueKind.Digital or ActionValueKind.Integer => (true, false, false, false),
+                ActionValueKind.Axis1D => (true, true, true, true),
+                ActionValueKind.Axis2D => (false, true, true, true),
+                ActionValueKind.Axis3D => (false, false, true, true),
+                ActionValueKind.Axis4D => (false, false, false, true),
+                ActionValueKind.Euler => (false, false, true, false),
+                ActionValueKind.Quaternion or ActionValueKind.Enum or ActionValueKind.Pose2D or ActionValueKind.Pose3D
+                    or ActionValueKind.Ray3D or ActionValueKind.TouchContact or ActionValueKind.PenSample
+                    or ActionValueKind.Skeleton or ActionValueKind.Custom => (false, false, false, false),
+                _ => throw new InvalidOperationException($"classify {kind} here"),
+            };
+            var value = ActionValue.From(kind, lanes);
+            var raw = ActionValue.Shape(kind, lanes);
+            value.Raw.Should().Be(raw, $"{kind}'s Raw");
+            // An integer is a whole number: its float is AsInt's rounding (0.5 rounds away from zero).
+            float number = kind == ActionValueKind.Integer ? MathF.Round(raw.X, MidpointRounding.AwayFromZero) : raw.X;
+            Check(kind, "AsFloat", fits.number, () => value.AsFloat(), number);
+            Check(kind, "AsVector2", fits.v2, () => value.AsVector2(), new Vector2(raw.X, raw.Y));
+            Check(kind, "AsVector3", fits.v3, () => value.AsVector3(), new Vector3(raw.X, raw.Y, raw.Z));
+            Check(kind, "AsVector4", fits.v4, () => value.AsVector4(), raw);
+        }
+
+        new ActionValue(ActionValueKind.Axis3D, new Vector3(1f, 2f, 3f)).Magnitude.Should().BeApproximately(Mathf.Sqrt(14f), 1e-5f);
+
+        static void Check<T>(ActionValueKind kind, string reader, bool fits, Func<T> read, T expected)
+        {
+            if (fits) read().Should().Be(expected, $"{reader} of a {kind} value");
+            else FluentActions.Invoking(read).Should().Throw<InvalidOperationException>($"{reader} of a {kind} value")
+                .WithMessage($"A {kind} value is not *{reader}*");
+        }
     }
 
     [Fact]

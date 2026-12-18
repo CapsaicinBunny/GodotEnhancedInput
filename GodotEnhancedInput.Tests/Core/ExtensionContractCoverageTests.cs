@@ -237,7 +237,7 @@ public sealed class ExtensionContractCoverageTests
     // ------------------------------------------------------------------
 
     [Fact]
-    public void Branch_KeepsEachChainsMemory_AcrossSwitches()
+    public void Branch_StartsAChainChosenAgain_FromAFreshMemory()
     {
         var look = Make.Action("look", ActionValueKind.Axis1D);
         var branch = new BranchModifier { Condition = BranchCondition.Setting, Setting = "alt" };
@@ -256,7 +256,10 @@ public sealed class ExtensionContractCoverageTests
 
         rig.Player.Profile.SetFlag("alt", false);
         rig.Tick();
-        rig.Player.ReadFloat(look).Should().BeGreaterThan(elseFirst, "Else goes on from its own count: the chain not chosen was not reset");
+        float elseAgain = rig.Player.ReadFloat(look);
+        elseAgain.Should().BeLessThanOrEqualTo(elseFirst, "Else chosen again starts from a fresh memory: its count from long ago is gone");
+        rig.Tick();
+        rig.Player.ReadFloat(look).Should().BeGreaterThan(elseAgain, "and counts on while it stays chosen");
     }
 
     [Fact]
@@ -282,7 +285,7 @@ public sealed class ExtensionContractCoverageTests
     }
 
     [Fact]
-    public void Branch_ByActionOptionAndInputMode()
+    public void Branch_ByActionOptionAndControlScheme()
     {
         var stance = EnhancedInputAction.Enum("stance", "stand", "crouch");
         stance.Selection = EnumSelection.Latch;
@@ -290,7 +293,7 @@ public sealed class ExtensionContractCoverageTests
         var aim = Make.Action("aim", ActionValueKind.Axis1D);
         var crouched = new BranchModifier { Condition = BranchCondition.ActionOption, Action = stance, Option = "crouch" };
         crouched.Then.Add(new ScaleModifier { Scale = new Vector3(0.5f, 0.5f, 0.5f) });
-        var onPad = new BranchModifier { Condition = BranchCondition.InputMode, InputMode = "pad" };
+        var onPad = new BranchModifier { Condition = BranchCondition.ControlScheme, ControlScheme = "pad" };
         onPad.Then.Add(new NegateModifier());
         using var rig = new Rig().Add(Make.Context("C",
             Make.Bind(stance, Key.Key1).Selects("stand"),
@@ -306,10 +309,10 @@ public sealed class ExtensionContractCoverageTests
         crouched.ReadsOtherActions.Should().BeTrue();
         onPad.ReadsOtherActions.Should().BeFalse("a mode is not an action");
 
-        rig.Player.ActiveMode = new InputMode { Id = "pad" };
+        rig.Player.ActiveMode = new InputControlScheme { Id = "pad" };
         rig.Tick();
         rig.Player.ReadFloat(aim).Should().Be(-1f, "the pad mode is active: Then");
-        rig.Player.ActiveMode = new InputMode { Id = "keys" };
+        rig.Player.ActiveMode = new InputControlScheme { Id = "keys" };
         rig.Tick();
         rig.Player.ReadFloat(aim).Should().Be(1f);
     }

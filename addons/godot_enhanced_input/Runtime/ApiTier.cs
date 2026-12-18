@@ -3,9 +3,10 @@ using System.Collections.Generic;
 using System.Reflection;
 using Godot;
 
-// The compatibility classification of the public types (docs/api-tiers.md). A public type is Gameplay unless it is
-// named below or its script lives in the editor or the demo. Adding a type to the extension or tooling list is a
-// compatibility decision: review it like an API change.
+// The compatibility classification of the public types (docs/api-tiers.md). Every public type is named in one list
+// below, unless its script lives in the editor (Tooling) or the demo (Unsupported); a type in no list has no promise
+// (Unsupported), and a test fails until it is classified. Adding a type to a list is a compatibility decision: review
+// it like an API change. A member can be in another tier than its type: mark it [ApiTier(tier)].
 [assembly: GodotEnhancedInput.ApiTier(GodotEnhancedInput.ApiTier.Extension,
     // Custom stages: modifiers, triggers, conditions and sequence nodes.
     typeof(GodotEnhancedInput.InputModifier), typeof(GodotEnhancedInput.ModifierContext), typeof(GodotEnhancedInput.ModifierMemory),
@@ -15,19 +16,21 @@ using Godot;
     typeof(GodotEnhancedInput.SequenceNode), typeof(GodotEnhancedInput.SequenceContext), typeof(GodotEnhancedInput.NodeRun),
     typeof(GodotEnhancedInput.NodeResult), typeof(GodotEnhancedInput.IEventEffect),
     // Device backends, sources and outputs.
-    typeof(GodotEnhancedInput.InputBackend), typeof(GodotEnhancedInput.ISourceReader), typeof(GodotEnhancedInput.StructuredReadMemory),
+    typeof(GodotEnhancedInput.InputBackend), typeof(GodotEnhancedInput.BackendAttachment),
     typeof(GodotEnhancedInput.IHapticsOutput), typeof(GodotEnhancedInput.IAdaptiveTriggerOutput),
     typeof(GodotEnhancedInput.IForceFeedbackOutput), typeof(GodotEnhancedInput.GodotHapticsOutput),
     typeof(GodotEnhancedInput.IEyeTracker), typeof(GodotEnhancedInput.ICustomInputPayload), typeof(GodotEnhancedInput.CustomPayloads),
-    typeof(GodotEnhancedInput.IChannelMask), typeof(GodotEnhancedInput.InputControlDescriptor), typeof(GodotEnhancedInput.SourceKey),
-    typeof(GodotEnhancedInput.RawKind))]
+    typeof(GodotEnhancedInput.InputControlDescriptor))]
 [assembly: GodotEnhancedInput.ApiTier(GodotEnhancedInput.ApiTier.Tooling,
     // The classification itself, validation, code generation, import and catalogues for tools.
     typeof(GodotEnhancedInput.ApiTier), typeof(GodotEnhancedInput.ApiTierAttribute), typeof(GodotEnhancedInput.ApiTiers),
+    // Device catalogues for device views, and a recording's entries (read by the recording tools).
+    typeof(GodotEnhancedInput.DeviceModel), typeof(GodotEnhancedInput.DeviceCatalog), typeof(GodotEnhancedInput.DeviceGroup), typeof(GodotEnhancedInput.RecordedInput), typeof(GodotEnhancedInput.RecordedTick), typeof(GodotEnhancedInput.RecordedInputKind),
     typeof(GodotEnhancedInput.BindingValidator), typeof(GodotEnhancedInput.BindingIssue), typeof(GodotEnhancedInput.LayoutIssue),
     typeof(GodotEnhancedInput.IssueSeverity), typeof(GodotEnhancedInput.InputCodeGenerator), typeof(GodotEnhancedInput.InputMapImporter),
     typeof(GodotEnhancedInput.ImportedInputMap), typeof(GodotEnhancedInput.HelpAttribute), typeof(GodotEnhancedInput.StackEntryInfo),
     typeof(GodotEnhancedInput.InputControlCatalog), typeof(GodotEnhancedInput.InputControlEntry), typeof(GodotEnhancedInput.BindingEditing),
+    typeof(GodotEnhancedInput.ConditionGraph),
     // Diagnostics, profiling and their views.
     typeof(GodotEnhancedInput.InputUserDiagnostics), typeof(GodotEnhancedInput.DiagnosticsPalette), typeof(GodotEnhancedInput.DiagnosticsReport),
     typeof(GodotEnhancedInput.DeviceReportEntry), typeof(GodotEnhancedInput.UserReportEntry), typeof(GodotEnhancedInput.BindingTraceStatus),
@@ -63,11 +66,17 @@ public enum ApiTier
     Unsupported,
 }
 
-/// <summary>Puts public types in an <see cref="ApiTier"/> other than <see cref="ApiTier.Gameplay"/>. Read it with <see cref="ApiTiers.Of"/>.</summary>
-[AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
+/// <summary>Puts public types, or one member, in an <see cref="ApiTier"/>. Read it with <see cref="ApiTiers.Of(System.Type)"/>.</summary>
+/// <remarks>
+/// On the assembly it lists types (every tier is such a list, Gameplay included). On a member (a method, property,
+/// field, constructor or event) it puts that member in its <see cref="Tier"/> apart from the rest of its type, for
+/// helpers a tool or an extension needs on a gameplay type.
+/// </remarks>
+[AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Constructor | AttributeTargets.Method | AttributeTargets.Property
+                | AttributeTargets.Field | AttributeTargets.Event, AllowMultiple = true)]
 public sealed class ApiTierAttribute : Attribute
 {
-    /// <summary>Puts <paramref name="types"/> in <paramref name="tier"/>.</summary>
+    /// <summary>Puts <paramref name="types"/> (on the assembly) or the member it marks in <paramref name="tier"/>.</summary>
     public ApiTierAttribute(ApiTier tier, params Type[] types)
     {
         Tier = tier;
@@ -88,8 +97,8 @@ public static class ApiTiers
 
     /// <summary>
     /// The tier of a public type of the plugin: the one the assembly lists it in, else <see cref="ApiTier.Tooling"/>
-    /// for a script under the editor folder, <see cref="ApiTier.Unsupported"/> for the demo, and
-    /// <see cref="ApiTier.Gameplay"/> otherwise. A nested type is in its outermost type's tier.
+    /// for a script under the editor folder, and <see cref="ApiTier.Unsupported"/> for the demo and for a type no list
+    /// names (it carries no promise until it is classified). A nested type is in its outermost type's tier.
     /// </summary>
     /// <exception cref="ArgumentNullException">No type.</exception>
     public static ApiTier Of(Type type)
@@ -108,8 +117,58 @@ public static class ApiTiers
                 return ApiTier.Tooling;
             if (script.Path.Contains("/godot_enhanced_input_demo/", StringComparison.Ordinal)) return ApiTier.Unsupported;
         }
-        return ApiTier.Gameplay;
+        return ApiTier.Unsupported;
     }
+
+    /// <summary>True when a type's tier comes from a list or from where its script lives, not from the unclassified default.</summary>
+    /// <exception cref="ArgumentNullException">No type.</exception>
+    internal static bool IsClassified(Type type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        while (type.DeclaringType != null) type = type.DeclaringType;
+        if (type.IsConstructedGenericType) type = type.GetGenericTypeDefinition();
+        _listed ??= Listed();
+        if (_listed.ContainsKey(type)) return true;
+        if (type.Namespace is { } ns && (ns == "GodotEnhancedInput.Demo" || ns.StartsWith("GodotEnhancedInput.Demo.", StringComparison.Ordinal)))
+            return true;
+        foreach (var script in type.GetCustomAttributes<ScriptPathAttribute>(false))
+            if (script.Path.Contains("/godot_enhanced_input/Editor/", StringComparison.Ordinal)
+                || script.Path.EndsWith("/godot_enhanced_input/EnhancedInputPlugin.cs", StringComparison.Ordinal)
+                || script.Path.Contains("/godot_enhanced_input_demo/", StringComparison.Ordinal))
+                return true;
+        return false;
+    }
+
+    /// <summary>
+    /// The tier of a public member: its own <see cref="ApiTierAttribute"/> when it has one (a property's or event's
+    /// accessors follow it), else its type's (<see cref="Of(Type)"/>).
+    /// </summary>
+    /// <exception cref="ArgumentNullException">No member.</exception>
+    internal static ApiTier Of(MemberInfo member)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+        if (member is Type type) return Of(type);
+        if (member.GetCustomAttribute<ApiTierAttribute>(false) is { } own) return own.Tier;
+        if (member is MethodInfo { IsSpecialName: true } accessor && AccessorOwner(accessor) is { } owner) return Of(owner);
+        return Of(member.DeclaringType);
+    }
+
+    // The property or event a get, set, add or remove method belongs to, or null for any other method.
+    private static MemberInfo AccessorOwner(MethodInfo method)
+    {
+        const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        var declaring = method.DeclaringType;
+        if (declaring == null) return null;
+        foreach (var property in declaring.GetProperties(all))
+            if (Same(property.GetMethod, method) || Same(property.SetMethod, method)) return property;
+        foreach (var @event in declaring.GetEvents(all))
+            if (Same(@event.AddMethod, method) || Same(@event.RemoveMethod, method) || Same(@event.RaiseMethod, method)) return @event;
+        return null;
+    }
+
+    // The same method however it was reflected (through a derived type, its ReflectedType differs).
+    private static bool Same(MethodInfo a, MethodInfo b)
+        => a != null && a.MetadataToken == b.MetadataToken && a.Module == b.Module;
 
     private static Dictionary<Type, ApiTier> Listed()
     {

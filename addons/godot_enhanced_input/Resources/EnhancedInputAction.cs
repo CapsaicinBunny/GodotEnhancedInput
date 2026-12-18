@@ -5,7 +5,7 @@ using Godot.Collections;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// Something a player wants to do — "Jump", "Move", "Look" — with the shape of its value.
+/// Something a user wants to do — "Jump", "Move", "Look" — with the shape of its value.
 /// Gameplay code reads actions, never keys. Actions are compared by resource identity: two
 /// resources with the same name are two different actions.
 /// </summary>
@@ -45,6 +45,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
     [Export] public string[] FormerIds { get; set; } = System.Array.Empty<string>();
 
     /// <summary>Whether a text is this action's id, name or a former id.</summary>
+    [IgnoreMember]
     public bool Matches(string idOrName) => MatchesIdentity(idOrName, Id, Name, FormerIds);
 
     /// <summary>Text for menus and prompts. Falls back to <see cref="Name"/>.</summary>
@@ -52,13 +53,13 @@ public partial class EnhancedInputAction : EnhancedInputResource
 
     /// <summary>
     /// The name of a Godot InputMap action to press while this action is triggered (with its strength), so
-    /// addons and code that read <c>Input.IsActionPressed</c> keep working; empty: none. See <see cref="InputMapBridge"/>.
+    /// addons and code that read <c>Input.IsActionPressed</c> keep working; empty: none.
     /// </summary>
     [Export] public string MirrorToInputMap { get; set; } = string.Empty;
 
     /// <summary>
-    /// Input buffering (<see cref="InputPlayer.TryConsumeBufferedTrigger"/>): keep a buffered press when the action is
-    /// cut off (its context removed, the action disabled, focus lost…). Off by default: a cut-off forgets it.
+    /// Input buffering (<see cref="InputUser.TryConsumeBufferedTrigger"/>): keep a buffered press when the action is
+    /// cut off (the last active context binding it removed, the action disabled, focus lost…). Off by default: a cut-off forgets it.
     /// </summary>
     [Export] public bool KeepBufferedWhenCanceled { get; set; }
 
@@ -90,7 +91,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
 
     /// <summary>
     /// Structured kinds (not enums): which binding gives the value when several have one (<see cref="BindingOwnership"/>).
-    /// <see cref="BindingOwnership.Default"/> follows the kind (<see cref="DefaultOwnershipFor"/>).
+    /// <see cref="BindingOwnership.Default"/> follows the kind.
     /// </summary>
     [Export] public BindingOwnership Ownership { get; set; } = BindingOwnership.Default;
 
@@ -102,7 +103,8 @@ public partial class EnhancedInputAction : EnhancedInputResource
     /// yields to one that aims), <see cref="BindingOwnership.WhilePresent"/> for the others, so a contact, a stroke or a
     /// tracked pose never changes hands half-way.
     /// </summary>
-    public static BindingOwnership DefaultOwnershipFor(ActionValueKind kind)
+    [IgnoreMember]
+    internal static BindingOwnership DefaultOwnershipFor(ActionValueKind kind)
         => kind == ActionValueKind.Ray3D ? BindingOwnership.WhileActuated : BindingOwnership.WhilePresent;
 
     private bool _consumeInput = true;
@@ -112,8 +114,9 @@ public partial class EnhancedInputAction : EnhancedInputResource
     internal static int ConsumptionVersion => System.Threading.Volatile.Read(ref _consumptionVersion);
 
     /// <summary>
-    /// When on, the sources bound to this action in a context are hidden from all lower-priority
-    /// contexts while that context is active.
+    /// When on, a binding of this action takes the input it is using from all lower-priority contexts, while it uses
+    /// it: a key while pressed, a key with modifiers while every key of it is held, an axis or composite part while it
+    /// gives input, on any device the device its reading uses. Input no binding is using reaches the contexts below.
     /// </summary>
     [Export]
     public bool ConsumeInput
@@ -150,9 +153,9 @@ public partial class EnhancedInputAction : EnhancedInputResource
 
     /// <summary>
     /// The action's events, shared by all its bindings: run at its moments (started, triggered…), at its macros' moments
-    /// (a step done, done, failed), or when a macro step raises one by name. See <see cref="ActionEvent"/>.
+    /// (a step done, done, failed), or when a macro step raises one by name. See <see cref="ActionEventEffect"/>.
     /// </summary>
-    [Export] public Array<ActionEvent> Events { get; set; } = new();
+    [Export] public Array<ActionEventEffect> Events { get; set; } = new();
 
     /// <summary>Free-form notes for designers.</summary>
     [Export(PropertyHint.MultilineText)] public string Description { get; set; } = string.Empty;
@@ -162,6 +165,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
     /// <see cref="BindingIssue.Key"/>); see <see cref="EnhancedInputMappingContext.IntentionalIssues"/>.
     /// </summary>
     [ExportGroup("Validation")]
+    [ApiTier(ApiTier.Tooling)]
     [Export] public string[] IntentionalIssues { get; set; } = System.Array.Empty<string>();
 
     // ------------------------------------------------------------------
@@ -214,7 +218,8 @@ public partial class EnhancedInputAction : EnhancedInputResource
     public const int IntegerLimit = 16_777_216;
 
     /// <summary>The index of an option id, or −1.</summary>
-    public int IndexOfOption(string id)
+    [IgnoreMember]
+    internal int IndexOfOption(string id)
     {
         if (string.IsNullOrEmpty(id) || Options == null) return -1;
         for (int i = 0; i < Options.Count; i++)
@@ -223,7 +228,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
     }
 
     /// <summary>The index of the default option (the first when none or an unknown one is set; −1 without options).</summary>
-    public int DefaultOptionIndex
+    internal int DefaultOptionIndex
     {
         get
         {
@@ -233,10 +238,12 @@ public partial class EnhancedInputAction : EnhancedInputResource
     }
 
     /// <summary>The option at an index, or null.</summary>
-    public InputEnumOption GetOption(int index) => Options != null && index >= 0 && index < Options.Count ? Options[index] : null;
+    [IgnoreMember]
+    internal InputEnumOption GetOption(int index) => Options != null && index >= 0 && index < Options.Count ? Options[index] : null;
 
     /// <summary>Rounds and limits a value the way this integer action does.</summary>
-    public float ToInteger(float value)
+    [IgnoreMember]
+    internal float ToInteger(float value)
     {
         if (float.IsNaN(value)) return 0f;
         float whole = IntegerRounding switch
@@ -274,10 +281,12 @@ public partial class EnhancedInputAction : EnhancedInputResource
     }
 
     /// <summary>Creates an action in code.</summary>
+    [IgnoreMember]
     public static EnhancedInputAction Create(string name, ActionValueKind kind = ActionValueKind.Digital)
         => new() { Name = name, ValueKind = kind };
 
     /// <summary>Text for menus and prompts.</summary>
+    [IgnoreMember]
     public string GetDisplayName() => string.IsNullOrEmpty(DisplayName) ? Name : DisplayName;
 
     /// <inheritdoc/>

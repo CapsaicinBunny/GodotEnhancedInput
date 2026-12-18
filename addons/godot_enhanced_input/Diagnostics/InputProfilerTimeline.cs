@@ -66,6 +66,7 @@ public partial class InputProfilerTimeline : Control
     }
 
     /// <summary>Puts the cursor on a sample.</summary>
+    [IgnoreMember]
     public void SetCursor(int index)
     {
         Cursor = _samples.Count == 0 ? -1 : Math.Clamp(index, 0, _samples.Count - 1);
@@ -73,6 +74,7 @@ public partial class InputProfilerTimeline : Control
     }
 
     /// <summary>The index of the last sample at or before a time.</summary>
+    [IgnoreMember]
     public int IndexAt(double time)
     {
         if (_samples.Count == 0) return -1;
@@ -86,8 +88,10 @@ public partial class InputProfilerTimeline : Control
         return found;
     }
 
+    [IgnoreMember]
     private float XOf(double time, float width) => LabelWidth + (float)((time - _start) / (_end - _start)) * (width - LabelWidth - 8f);
 
+    [IgnoreMember]
     private double TimeAt(float x, float width) => _start + (x - LabelWidth) / Math.Max(1f, width - LabelWidth - 8f) * (_end - _start);
 
     /// <inheritdoc/>
@@ -103,6 +107,7 @@ public partial class InputProfilerTimeline : Control
         AcceptEvent();
     }
 
+    [IgnoreMember]
     private static float Signed(Vector4 v)
     {
         float m = v.Length();

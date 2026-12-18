@@ -55,7 +55,7 @@ public class ConditionTests
 
         var scheme = new ControlSchemeCondition { Scheme = "keyboard" };
         scheme.Evaluate(rig.Player).Should().BeFalse("no mode is active");
-        rig.Player.ActiveMode = InputMode.Create("keyboard", DeviceKinds.KeyboardMouse, new[] { "kbm" });
+        rig.Player.ActiveMode = InputControlScheme.Create("keyboard", DeviceKinds.KeyboardMouse, new[] { "kbm" });
         scheme.Evaluate(rig.Player).Should().BeTrue();
 
         var inVehicle = new ContextCondition { Context = vehicle };
@@ -326,7 +326,7 @@ public class ConditionTests
         BindingEditing.ShortName(typeof(ActionHeldCondition)).Should().Be("ActionHeld", "lists show it without the suffix");
         StackEntryInfo.CategoriesFor(typeof(InputCondition)).Should().BeSameAs(StackEntryInfo.ConditionCategories);
         StackEntryInfo.CategoriesFor(typeof(HoldTrigger)).Should().BeSameAs(StackEntryInfo.TriggerCategories);
-        StackEntryInfo.CategoriesFor(typeof(InputMode)).Should().BeNull();
+        StackEntryInfo.CategoriesFor(typeof(InputControlScheme)).Should().BeNull();
     }
 
     [Fact]

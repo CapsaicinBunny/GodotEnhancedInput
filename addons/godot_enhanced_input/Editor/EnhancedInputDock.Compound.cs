@@ -39,9 +39,9 @@ public partial class EnhancedInputDock
         (21, PresetFit.ThreeAxes, "WASD, Ctrl / Space down and up", "axis3d(key:a, key:d, key:ctrl, key:space, key:w, key:s)"),
         (30, PresetFit.Rotation, "Arrows to look, Q / E to lean", "axis3d(key:down, key:up, key:right, key:left, key:e, key:q)"),
         (31, PresetFit.Rotation, "IJKL to look, U / O to lean", "axis3d(key:k, key:i, key:l, key:j, key:o, key:u)"),
-        (40, PresetFit.Pose, "XR aim pose", "pose(@xr:aim)"),
-        (41, PresetFit.Pose, "XR grip pose", "pose(@xr:grip)"),
-        (50, PresetFit.Ray, "XR aim ray", "ray(@xr:aim)"),
+        (40, PresetFit.Pose, "XR aim pose", "pose(@xr:aim/*)"),
+        (41, PresetFit.Pose, "XR grip pose", "pose(@xr:grip/*)"),
+        (50, PresetFit.Ray, "XR aim ray", "ray(@xr:aim/*)"),
         (51, PresetFit.Ray, "Mouse pointer ray", "ray(mouse:position)"),
     };
 
@@ -142,7 +142,7 @@ public partial class EnhancedInputDock
         foreach (var (presetId, _, _, path) in CompoundPresets)
         {
             if (presetId != id) continue;
-            var source = BindingEditing.KeepSettings(InputSourcePath.TryParse(path), binding.Source);
+            var source = BindingEditing.KeepSettings(InputSourcePath.ParseOrNull(path), binding.Source);
             if (source != null) AssignParts("Assign input", binding, layout, source);
         }
     }

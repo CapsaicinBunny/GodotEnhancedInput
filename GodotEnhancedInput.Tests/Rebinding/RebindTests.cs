@@ -53,7 +53,9 @@ public class RebindTests
 
         s.Player.GetRebindSlot("dive_key").Should().BeNull();
         s.Player.RegisterRebindContext(swim);
-        s.Player.GetRebindSlot("dive_key").Should().NotBeNull();
+        var dive = s.Player.GetRebindSlot("dive_key");
+        dive.Should().NotBeNull();
+        (dive.DisplayName, dive.CurrentSource.Key, dive.Action).Should().Be(("Dive", Key.G, s.Fire));
         s.Player.GetRebindSlot("jump_key").Bindings.Should().HaveCount(2);
     }
 
@@ -239,6 +241,86 @@ public class RebindTests
         right.Overlaps(left).Should().BeFalse();
         right.Overlaps(InputSource.ForJoyAxis(JoyAxis.LeftX)).Should().BeTrue();
         right.Overlaps(InputSource.ForJoyStick(JoyStickSide.Left)).Should().BeTrue();
+    }
+
+    // Conflicts between chords: two bindings conflict when they are the same input, or when their main inputs (a chord's
+    // last part) overlap and the modifiers of one are among the other's (one press of the main input with those modifiers
+    // held fires both: in one context every binding whose keys are held fires). A chord's modifier being another
+    // binding's main input is no conflict. Paths: "key:ctrl + key:s" is Ctrl + S.
+    [Theory]
+    [InlineData("key:ctrl", "key:ctrl + key:s", false)]          // Ctrl alone and Ctrl + S: Ctrl is S's modifier
+    [InlineData("key:shift", "key:ctrl + key:shift + key:s", false)]
+    [InlineData("key:ctrl + key:s", "key:shift + key:s", false)]  // modifiers that differ: neither press fires the other
+    [InlineData("key:ctrl + key:s", "key:alt + key:shift + key:s", false)]
+    [InlineData("key:ctrl + key:s", "key:ctrl + key:d", false)]
+    [InlineData("key:ctrl + key:shift", "key:ctrl + key:shift + key:s", false)]
+    [InlineData("key:ctrl + key:s", "key:ctrl + key:s", true)]
+    [InlineData("key:ctrl + key:shift + key:s", "key:shift + key:ctrl + key:s", true)]   // the same chord set
+    [InlineData("key:ctrl + key:shift", "key:shift + key:ctrl", true)]                   // the same modifiers-only chord
+    [InlineData("key:s", "key:ctrl + key:s", true)]               // Ctrl + S also fires S at run time
+    [InlineData("key:ctrl + key:s", "key:ctrl + key:shift + key:s", true)]
+    [InlineData("key:shift", "key:ctrl + key:shift", true)]       // a modifiers-only chord's last key is its main input
+    [InlineData("key:ctrl", "key:ctrl", true)]
+    [InlineData("keys:w/s/a/d", "key:ctrl + key:s", true)]   // Ctrl + S moves back too
+    [InlineData("keys:w/s/a/d", "key:s + key:ctrl", false)]  // S is a modifier there
+    public void Conflict_Chords_AreTheSameInput_OrOnePressFiresBoth(string held, string given, bool conflict)
+    {
+        foreach (var (first, second) in new[] { (held, given), (given, held) })
+        {
+            using var rig = new Rig();
+            var context = Make.Context("chords");
+            context.Add(Make.Action("chord_other"), InputSourcePath.Parse(first)).Rebindable("other_slot");
+            context.Add(Make.Action("chord_mine"), InputSource.ForKey(Key.F12)).Rebindable("my_slot");
+            rig.Add(context);
+
+            rig.Player.FindConflicts("my_slot", InputSourcePath.Parse(second)).Should().HaveCount(conflict ? 1 : 0, $"{second} given, {first} bound");
+            var result = rig.Player.Rebind("my_slot", InputSourcePath.Parse(second), RebindConflictPolicy.Reject);
+            result.Applied.Should().Be(!conflict, $"{second} given, {first} bound");
+        }
+    }
+
+    [Fact]
+    public void Conflict_Chords_RebindPartAndCapture_FollowTheSameRule()
+    {
+        using var rig = new Rig();
+        var context = Make.Context("chords");
+        var crouch = Make.Action("chord_crouch");
+        var save = Make.Action("chord_save");
+        var move = Make.Action("chord_move", ActionValueKind.Axis2D);
+        context.Add(crouch, InputSource.ForKey(Key.Ctrl)).Rebindable("crouch_key");
+        context.Add(save, InputSource.ForKey(Key.F5)).Rebindable("save_key");
+        context.Add(move, InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D)).Rebindable("move_keys");
+        rig.Add(context);
+
+        // A part given a chord whose modifier is another slot's key.
+        rig.Player.RebindPart("move_keys", 0, InputSource.WithModifiers(Key.Up, Key.Ctrl), RebindConflictPolicy.Reject).Applied.Should().BeTrue();
+
+        // A capture of Ctrl + S with the default Reject policy, while Ctrl alone crouches.
+        rig.Player.StartCapture("save_key", new CaptureOptions { AllowChords = true, Keyboard = true });
+        rig.Player.FeedEvent(Rig.KeyEvent(Key.Ctrl, true)).Should().BeTrue();
+        rig.Player.FeedEvent(Rig.KeyEvent(Key.X, true)).Should().BeTrue();
+        InputSourcePath.Format(rig.Player.GetRebindSlot("save_key").CurrentSource).Should().Be("key:ctrl + key:x");
+        rig.Player.FeedEvent(Rig.KeyEvent(Key.X, false));
+        rig.Player.FeedEvent(Rig.KeyEvent(Key.Ctrl, false));
+
+        // And the other way round: Ctrl alone captured while Ctrl + X saves.
+        rig.Player.Rebind("crouch_key", InputSource.ForKey(Key.C));
+        rig.Tick();   // the releases are taken in: nothing is held when the capture starts
+        rig.Player.StartCapture("crouch_key", new CaptureOptions { AllowChords = true });
+        rig.Player.FeedEvent(Rig.KeyEvent(Key.Ctrl, true)).Should().BeTrue();
+        rig.Player.FeedEvent(Rig.KeyEvent(Key.Ctrl, false)).Should().BeTrue();
+        rig.Player.GetRebindSlot("crouch_key").CurrentSource.Key.Should().Be(Key.Ctrl, "Ctrl + Up, Move's up key now, is no conflict either");
+
+        // Both work at run time: Ctrl crouches, Ctrl + X crouches and saves.
+        rig.Tick();
+        rig.Press(Key.Ctrl).Tick();
+        rig.Player.IsTriggered(crouch).Should().BeTrue();
+        rig.Player.IsTriggered(save).Should().BeFalse();
+        rig.Press(Key.X).Tick();
+        rig.Player.IsTriggered(save).Should().BeTrue();
+
+        // What one press would fire twice is still refused: X alone, while Ctrl + X saves.
+        rig.Player.Rebind("crouch_key", InputSource.ForKey(Key.X), RebindConflictPolicy.Reject).Applied.Should().BeFalse("X with Ctrl held would fire both");
     }
 
     [Fact]

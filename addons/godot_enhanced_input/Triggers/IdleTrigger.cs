@@ -8,7 +8,9 @@ namespace GodotEnhancedInput;
 /// input that counts as activity to the action (or put it on the action, which sees them all combined). With
 /// <see cref="OneShot"/> (the default) it fires once per pause, then waits for input; without, it stays triggered while
 /// the pause lasts. Idle while counting, so the action does not look busy; its progress shows the count. Any input
-/// starts it over. The time scales with the player's "hold_time_scale" setting.
+/// starts it over. Its binding hidden for a while (a menu consuming the input, the action disabled, a pause) is no input:
+/// a one-shot that fired stays spent until input comes, and the count starts again when the binding is shown. The time
+/// scales with the user's "hold_time_scale" setting.
 /// </summary>
 [Tool]
 [BuiltInStage]
@@ -32,17 +34,18 @@ public partial class IdleTrigger : InputTrigger
     /// <inheritdoc/>
     protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
     {
-        var m = context.Memory;   // Timer: seconds at rest · Flag: fired in this pause
+        // Timer: seconds at rest · Spent: fired in this pause (kept when the binding is hidden: that is no input)
+        var m = context.Memory;
         if (actuated)
         {
             m.Timer = 0;
-            m.Flag = false;
+            m.Spent = false;
             return TriggerPhase.Idle;
         }
         m.Timer += System.Math.Max(0.0, context.Delta);
         if (m.Timer + TimeEpsilon < Scaled(context, IdleSeconds, HoldTimeScaleSetting)) return TriggerPhase.Idle;
-        if (OneShot && m.Flag) return TriggerPhase.Idle;
-        m.Flag = true;
+        if (OneShot && m.Spent) return TriggerPhase.Idle;
+        m.Spent = true;
         return TriggerPhase.Triggered;
     }
 }

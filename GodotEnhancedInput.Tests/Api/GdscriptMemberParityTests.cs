@@ -16,14 +16,15 @@ public sealed class GdscriptMemberParityTests
 {
     internal static readonly Type[] Types =
     {
-        typeof(EnhancedInput), typeof(InputUser), typeof(InputFrame), typeof(InputFrameCapture), typeof(InputTester),
+        typeof(EnhancedInput), typeof(InputUser), typeof(InputFrame), typeof(InputFrameSnapshot), typeof(InputTester),
         typeof(ContextHandle), typeof(HapticHandle), typeof(InputScope), typeof(ActionSubscription), typeof(InjectionHandle), typeof(VirtualControlHandle),
         typeof(InputRoute), typeof(InputDeviceInfo), typeof(InputRouteConflict),
-        typeof(InputUserLayouts), typeof(InputUserPrompts), typeof(InputUserModes), typeof(InputUserView), typeof(InputUserSensors),
+        typeof(InputUserLayouts), typeof(InputUserPrompts), typeof(InputUserControlSchemes), typeof(InputUserView), typeof(InputUserSensors),
         typeof(InputUserRebinding), typeof(InputRebindSession), typeof(InputUserProfiles), typeof(InputUserOwnership),
         typeof(InputUserHaptics), typeof(InputUserRecording), typeof(InputUserDiagnostics),
         typeof(InputUserNode), typeof(InputJoinAdapter), typeof(InputUIAdapter), typeof(EnhancedInputContextNode),
         typeof(TouchControl), typeof(VirtualButton), typeof(VirtualJoystick), typeof(TouchZone), typeof(InputDebugOverlay),
+        typeof(InputUserOptions), typeof(InputUserSettings), typeof(RebindCapture),
     };
 
     // A C# member whose GDScript form has another name than the rule gives.
@@ -36,11 +37,12 @@ public sealed class GdscriptMemberParityTests
         ["InputDeviceInfo.IsConnected"] = new[] { "is_device_connected" },   // is_connected is Godot's signal query
         ["InputUser.TrySetRoute"] = new[] { "try_set_route" },
         ["InputUser.Id"] = new[] { "get_id" },                      // the id's string form
+        ["RebindCapture.Result"] = new[] { "is_applied" },          // [ScriptBind("is_applied")]: what the rebind did, as GDScript reads it
         ["InputTester.Press"] = new[] { "press_key", "press_mouse", "press_button" },
         ["InputTester.Release"] = new[] { "release_key", "release_mouse", "release_button" },
         ["InputTester.Tap"] = new[] { "tap_key" },
         ["InputScope.Keep"] = new[] { "keep" },
-        ["HapticHandle.Loop"] = new[] { "is_looping" },
+        ["HapticHandle.IsLooping"] = new[] { "is_looping" },
         ["EnhancedInput.GetUser"] = new[] { "get_user" },           // by the id's string form
         ["EnhancedInput.FeedEvent"] = new[] { "feed_event" },
         ["InputRoute.ForDevices"] = new[] { "device_route" },       // on the host: GDScript calls no C# statics
@@ -69,12 +71,10 @@ public sealed class GdscriptMemberParityTests
         ["EnhancedInput.Instance"] = "static; GDScript uses the autoload by name",
         ["EnhancedInput.AddBackend"] = "InputBackend is a plain C# class", ["EnhancedInput.RemoveBackend"] = "InputBackend is a plain C# class",
         ["EnhancedInput.Backends"] = "InputBackend is a plain C# class",
-        ["EnhancedInput.GetDeviceForChannel"] = "SourceKey is a C# struct",
         ["EnhancedInput.SetDeviceSkeleton"] = "skeletons come from C#, as for inject",
         ["EnhancedInput.SetDeviceCustom"] = "custom payloads come from C#, as for inject",
         ["InputDeviceInfo.Backend"] = "InputBackend is a plain C# class",
         ["InputDeviceInfo.Layout"] = "InputDeviceLayout is a plain C# class",
-        ["InputDeviceInfo.GuessJoypadRole"] = "a static name heuristic; get_role() gives the device's answer",
         ["InputUserView.PointerRayProjector"] = "a C# delegate; GDScript sets the camera (set_camera) or the overrides",
         ["InputUserProfiles.Current"] = "InputProfile is a plain C# object; GDScript saves, loads and applies profiles by path or name",
         ["InputUserHaptics.Output"] = "IHapticsOutput is a C# interface (tests and tools capture output in C#)",
@@ -85,8 +85,6 @@ public sealed class GdscriptMemberParityTests
         ["InputUserDiagnostics.ReadRaw"] = "SourceKey is a C# struct",
         ["InputUserPrompts.DeviceSwitched"] = "a C# event; GDScript has the InputDeviceChanged signal",
         ["InputUserRebinding.RebindCompleted"] = "a C# event; GDScript gets each result from its call",
-        ["InputUIAdapter.TargetUser"] = "what get_user() returns", ["EnhancedInputContextNode.TargetUser"] = "what get_user() returns",
-        ["TouchControl.TargetUser"] = "what get_user() returns",
     };
 
     private static string Snake(string pascal)
@@ -158,6 +156,34 @@ public sealed class GdscriptMemberParityTests
             var type = Types.Single(t => t.Name == parts[0]);
             Assert.True(type.GetMember(parts[1], BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static).Length > 0, $"{key} is gone: update the baseline");
         }
+    }
+
+    // Gameplay-tier classes a game never holds, with why (recovered with the test below from archived PR 100, 539edd36).
+    private static readonly Dictionary<Type, string> NotInTypes = new()
+    {
+        [typeof(RuleScope)] = "the scope a rule expression runs in: its snake_case functions are the rule language itself, and a game is never handed one",
+    };
+
+    // Gameplay-tier classes a game holds whose script forms are the owner's to decide (Step 8 report): left out of Types
+    // until then, so that no reason is invented for them here. Any other class still fails the test below.
+    private static readonly Dictionary<Type, string> AwaitingDecision = new()
+    {
+        [typeof(TouchLayoutRoot)] = "Apply, Capture, Controls and HandleEditEvent have no script form ([IgnoreMember]): GDScript cannot capture an edited layout",
+    };
+
+    // Every Gameplay-tier class a game holds at run time is checked here, or is in NotInTypes with why (Step 8: recovered
+    // from archived PR 100; it checks the approved tiers as they are and adds no type).
+    [Fact]
+    public void Types_NameEveryGameplayClassAGameHolds()
+    {
+        var listed = Types.ToHashSet();
+        var missing = typeof(EnhancedInput).Assembly.GetTypes()
+            .Where(t => t.IsPublic && !t.IsAbstract && typeof(GodotObject).IsAssignableFrom(t) && !typeof(Resource).IsAssignableFrom(t))
+            .Where(t => ApiTiers.Of(t) == ApiTier.Gameplay && t.GetCustomAttributes<ScriptPathAttribute>(inherit: false).Any())
+            .Where(t => !listed.Contains(t) && !NotInTypes.ContainsKey(t) && !AwaitingDecision.ContainsKey(t))
+            .Select(t => t.Name).OrderBy(n => n, StringComparer.Ordinal).ToList();
+        Assert.Empty(missing);
+        Assert.Empty(NotInTypes.Keys.Concat(AwaitingDecision.Keys).Where(listed.Contains).Select(t => t.Name));
     }
 
     // GDScript tells overloads apart only by their number of arguments: a snake_case name has one signature.

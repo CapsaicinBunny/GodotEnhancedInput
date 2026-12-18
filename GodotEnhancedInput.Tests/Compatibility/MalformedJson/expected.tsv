@@ -1,0 +1,26 @@
+# Hand-written before the code was run (Step 5, S5-10): file, outcome, a message it must give ("-": none, empty: any).
+# Outcome: "loaded", "refused" (no object), or for a profile "refused:<ProfileLoadStatus>".
+profile.not-json.json	refused:NotAProfile	not JSON
+profile.not-an-object.json	refused:NotAProfile	not an input profile
+profile.repeated-key.json	refused:NotAProfile	a key is repeated
+profile.no-format.json	refused:NotAProfile	no format number
+profile.format-as-text.json	refused:NotAProfile	no format number
+profile.newer-format.json	refused:UnsupportedFormat	profile format 2 is not supported
+profile.older-format.json	refused:UnsupportedFormat	profile format 0 is not supported
+profile.unknown-fields.json	loaded	-
+profile.repeated-override.json	loaded	'jump' is repeated; its last entry is used
+profile.bad-entries.json	loaded	skipped an entry without an id
+profile.repeated-setting.json	loaded	a setting is repeated
+recording.no-ticks.json	refused	no "ticks"
+recording.newer-format.json	refused	newer than the one this version reads
+recording.older-format.json	refused	older than the one this version reads
+recording.repeated-key.json	refused	a key is repeated
+recording.unknown-fields.json	loaded	-
+recording.unknown-entries.json	loaded	
+touch_layout.repeated-key.json	refused	-
+touch_layout.newer-format.json	refused	-
+touch_layout.no-format.json	refused	-
+touch_layout.unknown-fields.json	loaded	-
+profiler_trace.no-frames.json	refused	-
+profiler_trace.older-format.json	refused	-
+profiler_trace.newer-format.json	refused	-

@@ -9,45 +9,59 @@ internal partial class InputPlayer
     [Signal] public delegate void InputDeviceChangedEventHandler(InputDeviceKind kind, int joypad);
 
     /// <summary>Mouse movement (pixels per event) needed to count as using the mouse.</summary>
+    [IgnoreMember]
     public float MouseMotionThreshold { get; set; } = 3f;
 
     /// <summary>Stick or trigger travel needed to count as using a joypad.</summary>
+    [IgnoreMember]
     public float JoyAxisThreshold { get; set; } = 0.5f;
 
     /// <summary>The kind of device the player last gave a deliberate input with.</summary>
+    [IgnoreMember]
     public InputDeviceKind LastDeviceKind { get; private set; }
 
     /// <summary>The joypad last used, or −1.</summary>
+    [IgnoreMember]
     public int LastJoypad { get; private set; } = -1;
 
     /// <summary>The device the player is using now (the one it last gave deliberate input with), when known.</summary>
+    [IgnoreMember]
     public InputDeviceInfo CurrentDevice { get; private set; }
 
     /// <summary>Raised when the player switches to another device (previous, current; either may be null).</summary>
+    /// <remarks>
+    /// A handler that throws is logged and does not keep the input that switched the device from being taken. As for any
+    /// C# event, the handlers added after it are not called for that switch.
+    /// </remarks>
     public event System.Action<InputDeviceInfo, InputDeviceInfo> DeviceSwitched;
 
+    [IgnoreMember]
     private void SetCurrentDevice(InputDeviceInfo device)
     {
         if (device == CurrentDevice) return;
         var previous = CurrentDevice;
         CurrentDevice = device;
         InvalidatePrompts();
-        DeviceSwitched?.Invoke(previous, device);
+        try { DeviceSwitched?.Invoke(previous, device); }
+        catch (System.Exception e) { GD.PushError($"[GodotEnhancedInput] a DeviceSwitched handler failed: {e}"); }
     }
 
     // ------------------------------------------------------------------
     //  Prompt invalidation: one notification for everything a prompt is read from
     // ------------------------------------------------------------------
 
+    [IgnoreMember]
     private ulong _promptChanges, _promptChangesRaised;
 
     // Edits to the resources a chord prompt is read from that rebuild no plan (a condition trigger or a trigger group
     // turned off, its condition or mode, the action a condition requires): counted for every player, compared once
     // per tick.
     private static int _chordEdits;
+    [IgnoreMember]
     private int _chordEditsSeen;
 
     /// <summary>Notes an edit to a resource a chord prompt is read from (every player's prompts are signaled).</summary>
+    [IgnoreMember]
     internal static void ChordResourceEdited() => System.Threading.Interlocked.Increment(ref _chordEdits);   // setters may run on a loader thread
 
     /// <summary>
@@ -55,17 +69,21 @@ internal partial class InputPlayer
     /// layouts, modes and edits arrive through a new plan), the device in use, the joypad style, the icons, or the
     /// devices the player reads. <see cref="PromptsChanged"/> follows once, when the tick ends.
     /// </summary>
+    [IgnoreMember]
     internal void InvalidatePrompts() => _promptChanges++;
 
     /// <summary>How many times <see cref="PromptsChanged"/> was raised.</summary>
+    [IgnoreMember]
     public ulong PromptsVersion { get; private set; }
 
     /// <summary>
     /// Raised at the end of a tick in which anything the player's prompts are read from changed, at most once per tick.
     /// It can be raised when the text of a prompt stays the same.
     /// </summary>
+    /// <remarks>A handler that throws is logged; the handlers added after it are not called for that change.</remarks>
     public event System.Action PromptsChanged;
 
+    [IgnoreMember]
     private void RaisePromptsChanged()
     {
         int chordEdits = System.Threading.Volatile.Read(ref _chordEdits);
@@ -91,12 +109,14 @@ internal partial class InputPlayer
     }
 
     // The kind of device (or the joypad) in use changed.
+    [IgnoreMember]
     private void RaiseInputDeviceChanged(InputDeviceKind kind, int joypad)
     {
         InvalidatePrompts();
         EmitSignal(SignalName.InputDeviceChanged, Variant.From(kind), joypad);
     }
 
+    [IgnoreMember]
     private InputDeviceInfo DeviceFor(InputDeviceKind kind, int joypad)
     {
         if (GetParent() is not EnhancedInput system) return null;
@@ -111,6 +131,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Whether the player owns or reads a connected joypad other than <paramref name="except"/>.</summary>
+    [IgnoreMember]
     public bool HasOtherJoypad(int except)
     {
         foreach (var d in JoypadsToRead(SourceKey.AnyDevice))
@@ -123,6 +144,7 @@ internal partial class InputPlayer
     /// one the player can use (another pad, else the keyboard and mouse, else touch), updating prompts and
     /// the input mode.
     /// </summary>
+    [IgnoreMember]
     internal void OnDeviceLost(InputDeviceInfo device)
     {
         // Joypad indices and backend/XR device indices are separate spaces: only a lost joypad matches a pad index.
@@ -166,6 +188,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>The style of the joypad the player uses: the last one used, else its first owned one, else generic.</summary>
+    [IgnoreMember]
     public JoypadStyle JoypadStyle
     {
         get
@@ -194,6 +217,7 @@ internal partial class InputPlayer
     private JoypadStyle? _joypadStyleOverride;
 
     /// <summary>Records which device an event came from (only deliberate input counts).</summary>
+    [IgnoreMember]
     private void TrackDevice(InputEvent @event)
     {
         InputDeviceKind kind;
@@ -310,30 +334,32 @@ internal partial class InputPlayer
     /// Whether a mapping limited to <paramref name="set"/> is listed: for the style asked for (or forced), for the pad
     /// in use, or — no pad known — always, in the style its controllers share (<paramref name="ownStyle"/>).
     /// </summary>
-    private bool FitsPrompts(ControllerTypes set, JoypadStyle? asked, out JoypadStyle? ownStyle)
+    private bool FitsPrompts(ControllerFamilies set, JoypadStyle? asked, out JoypadStyle? ownStyle)
     {
         ownStyle = null;
-        if (set == ControllerTypes.None) return true;
+        if (set == ControllerFamilies.None) return true;
         var forced = asked ?? JoypadStyleOverride;
         if (forced.HasValue) return HasStyle(set, forced.Value);
         // An XR controller in use: the mappings for it.
         if (CurrentDevice is { DeviceType: XRInputBackend.DeviceType } xr && xr.Family != ControllerFamily.Unknown)
-            return ControllerTypeSets.Allows(set, xr.Family);
+            return ControllerSets.Allows(set, xr.Family);
         int pad = LastJoypad >= 0 ? LastJoypad : JoypadDevices.Count > 0 ? JoypadDevices[0] : -1;
         var family = pad >= 0 ? PadFamily(pad) : ControllerFamily.Unknown;
-        if (family != ControllerFamily.Unknown) return ControllerTypeSets.Allows(set, family);
-        ownStyle = ControllerTypeSets.StyleOf(set);
+        if (family != ControllerFamily.Unknown) return ControllerSets.Allows(set, family);
+        ownStyle = ControllerSets.StyleOf(set);
         return true;
     }
 
-    private static bool HasStyle(ControllerTypes set, JoypadStyle style)
+    [IgnoreMember]
+    private static bool HasStyle(ControllerFamilies set, JoypadStyle style)
     {
-        foreach (var type in ControllerTypeSets.Each(set))
-            if (ControllerDetection.StyleOf(ControllerTypeSets.FamilyOf(type)) == style) return true;
+        foreach (var type in ControllerSets.Each(set))
+            if (ControllerDetection.StyleOf(ControllerSets.FamilyOf(type)) == style) return true;
         return false;
     }
 
     /// <summary>A device profile's name for a numbered joypad control of this player's pad, or null.</summary>
+    [IgnoreMember]
     private string ProfileNameOf(InputSource source)
     {
         if (source.RawIndex < 0 || source.Kind is not (SourceKind.JoyButton or SourceKind.JoyAxis)) return null;
@@ -349,12 +375,14 @@ internal partial class InputPlayer
     public string GetPromptText(EnhancedInputAction action, InputDeviceKind? kind = null, string separator = " / ")
         => string.Join(separator, ReadPrompts(action, kind).ConvertAll(p => p.Text));
 
+    [IgnoreMember]
     private PromptIconSet _promptIcons;
 
     /// <summary>
     /// The icons this player's prompts are drawn with: set here, else the loaded configuration's
     /// (<see cref="EnhancedInputConfig.PromptIcons"/>), else none.
     /// </summary>
+    [IgnoreMember]
     public PromptIconSet PromptIcons
     {
         get => _promptIcons ?? Configuration?.PromptIcons;

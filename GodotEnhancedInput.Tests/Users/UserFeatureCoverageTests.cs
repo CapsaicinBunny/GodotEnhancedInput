@@ -5,8 +5,8 @@ namespace GodotEnhancedInput.Tests.Users;
 
 /// <summary>
 /// What the earlier audit left out of a user's features: <see cref="InputUserNode"/>'s manual route, configuration and
-/// contexts and its own loops; a user's <see cref="InputUserModes"/> (locking, groups, settings in order of precedence,
-/// hold-to-toggle) and <see cref="InputUserView"/> (overrides over a camera); and an <see cref="ActionSnapshot"/> read
+/// contexts and its own loops; a user's <see cref="InputUserControlSchemes"/> (locking, groups, the cut a switch makes, in
+/// C# and GDScript) and <see cref="InputUserSettings"/> (precedence, hold-to-toggle), and <see cref="InputUserView"/> (overrides over a camera); and an <see cref="ActionSnapshot"/> read
 /// directly over a hold's whole life.
 /// </summary>
 [Collection("Godot")]
@@ -78,7 +78,7 @@ public sealed class UserFeatureCoverageTests(EngineFixture fixture)
             node._PhysicsProcess(Rig.Dt);
             user.Physics.Epoch.Should().Be(1UL);
             user.Physics.WasPressed(jump).Should().BeTrue();
-            user.CaptureFrame().Tick.Should().Be(1UL, "the physics callback publishes but does not tick");
+            user.CaptureTick().Tick.Should().Be(1UL, "the physics callback publishes but does not tick");
 
             var id = user.Id;
             user.Dispose();
@@ -96,110 +96,195 @@ public sealed class UserFeatureCoverageTests(EngineFixture fixture)
     }
 
     // ------------------------------------------------------------------
-    //  Modes
+    //  ControlSchemes
     // ------------------------------------------------------------------
 
-    private static (EnhancedInput Host, InputUser User, InputMode Keys, InputMode Pad, ActionBinding KeyBinding, ActionBinding PadBinding, EnhancedInputMappingContext Context) Modes()
+    private static (EnhancedInput Host, InputUser User, InputControlScheme Keys, InputControlScheme Pad, ActionBinding KeyBinding, ActionBinding PadBinding, EnhancedInputMappingContext Context) ControlSchemes()
     {
         var host = Host();
         var jump = Make.Action("jump");
         var context = Make.Context("C");
         var keyBinding = context.Add(jump, InputSource.ForKey(Key.Space)).InGroups("kbm");
         var padBinding = context.Add(jump, InputSource.ForJoyButton(JoyButton.A)).InGroups("pad");
-        var keys = InputMode.Create("Keys", DeviceKinds.KeyboardMouse, new[] { "kbm" }, DeviceKinds.KeyboardMouse);
+        var keys = InputControlScheme.Create("Keys", DeviceKinds.KeyboardMouse, new[] { "kbm" }, DeviceKinds.KeyboardMouse);
         keys.SettingDefaults["sensitivity"] = 2.0;
-        var pad = InputMode.Create("Pad", DeviceKinds.Joypad, new[] { "pad" }, DeviceKinds.Joypad);
+        var pad = InputControlScheme.Create("Pad", DeviceKinds.Joypad, new[] { "pad" }, DeviceKinds.Joypad);
         var config = new EnhancedInputConfig();
         config.Contexts.Add(context);
-        config.Modes.Add(keys);
-        config.Modes.Add(pad);
+        config.ControlSchemes.Add(keys);
+        config.ControlSchemes.Add(pad);
         config.DefaultSettings["sensitivity"] = 1.0;
         config.DefaultSettings["deadzone"] = 0.2;
         var user = host.CreateUser(InputRoute.Manual(), new InputUserOptions { Configuration = config });
         user.PushContext(context);
-        user.Modes.Active.Should().BeSameAs(keys, "loading a configuration with modes activates its first");
-        user.Modes.Active = null;
+        user.ControlSchemes.Active.Should().BeSameAs(keys, "loading a configuration with modes activates its first");
+        user.ControlSchemes.Active = null;
         return (host, user, keys, pad, keyBinding, padBinding, context);
     }
 
     [Fact]
-    public void Modes_LockKeepsAModeUntilUnlocked_AndEachChangeIsOneEvent()
+    public void ControlSchemes_LockKeepsASchemeUntilUnlocked_AndEachChangeIsOneEvent()
     {
-        var (host, user, keys, pad, keyBinding, padBinding, context) = Modes();
+        var (host, user, keys, pad, keyBinding, padBinding, context) = ControlSchemes();
         try
         {
-            user.Modes.Available.Should().Equal(keys, pad);
-            user.Modes.Active.Should().BeNull();
-            user.Modes.IsBindingActive(keyBinding, context).Should().BeTrue("no mode: every group");
-            user.Modes.IsBindingActive(padBinding, context).Should().BeTrue();
-            var changes = new List<InputMode>();
-            user.Modes.ModeChanged += changes.Add;
+            user.ControlSchemes.Available.Should().Equal(keys, pad);
+            user.ControlSchemes.Active.Should().BeNull();
+            user.ControlSchemes.IsBindingActive(context, keyBinding).Should().BeTrue("no mode: every group");
+            user.ControlSchemes.IsBindingActive(context, padBinding).Should().BeTrue();
+            var changes = new List<InputControlScheme>();
+            user.ControlSchemes.ControlSchemeChanged += changes.Add;
 
-            user.Modes.Lock(pad);
-            user.Modes.IsLocked.Should().BeTrue();
-            user.Modes.Active.Should().BeSameAs(pad);
-            user.Modes.IsBindingActive(keyBinding, context).Should().BeFalse();
-            user.Modes.IsBindingActive(padBinding, context).Should().BeTrue();
+            user.ControlSchemes.Lock(pad);
+            user.ControlSchemes.IsLocked.Should().BeTrue();
+            user.ControlSchemes.Active.Should().BeSameAs(pad);
+            user.ControlSchemes.IsBindingActive(context, keyBinding).Should().BeFalse();
+            user.ControlSchemes.IsBindingActive(context, padBinding).Should().BeTrue();
             user.Feed(Rig.KeyEvent(Key.Space, true));
             host.Tick(Rig.Dt);
-            user.Modes.Active.Should().BeSameAs(pad, "locked: a key does not switch it");
+            user.ControlSchemes.Active.Should().BeSameAs(pad, "locked: a key does not switch it");
 
-            user.Modes.Unlock();
-            user.Modes.IsLocked.Should().BeFalse();
-            user.Modes.Active.Should().BeSameAs(pad, "unlocking keeps the mode until a device switches it");
-            user.Modes.Active = keys;
-            user.Modes.Active = keys;
+            user.ControlSchemes.Unlock();
+            user.ControlSchemes.IsLocked.Should().BeFalse();
+            user.ControlSchemes.Active.Should().BeSameAs(pad, "unlocking keeps the mode until a device switches it");
+            user.ControlSchemes.Active = keys;
+            user.ControlSchemes.Active = keys;
             changes.Should().Equal(pad, keys);
 
-            Assert.Throws<ArgumentNullException>(() => user.Modes.IsBindingActive(null, context));
-            Assert.Throws<ArgumentNullException>(() => user.Modes.IsBindingActive(keyBinding, null));
-            Assert.Throws<ArgumentNullException>(() => user.Modes.RequiredDevicesAvailable(null));
+            Assert.Throws<ArgumentNullException>(() => user.ControlSchemes.IsBindingActive(context, null));
+            Assert.Throws<ArgumentNullException>(() => user.ControlSchemes.IsBindingActive(null, keyBinding));
+            Assert.Throws<ArgumentNullException>(() => user.ControlSchemes.RequiredDevicesAvailable(null));
         }
         finally { host.Free(); }
     }
 
-    [Fact]
-    public void Modes_Settings_GoProfileThenModeThenConfigurationThenFallback()
+    private const string SchemeSource = """
+        extends RefCounted
+        var seen := []
+
+        func watch(schemes) -> void:
+            schemes.ControlSchemeChanged.connect(func(scheme): seen.append(scheme))
+
+        func switch_and_read(user, scheme) -> Array:
+            var ok = user.control_schemes.set_active(scheme)
+            return [ok, user.control_schemes.get_active() == scheme]
+
+        func end_reason(user, action) -> String:
+            return user.get_state(action)["end_reason"]
+        """;
+
+    // A user whose jump has one binding, in the keyboard scheme's group: switching to the pad scheme takes it away.
+    internal static (EnhancedInput Host, InputUser User, EnhancedInputAction Jump, InputControlScheme Keys, InputControlScheme Pad) SchemeCut(bool padBindingToo = false)
     {
-        var (host, user, keys, _, _, _, _) = Modes();
+        var host = Host();
+        var jump = Make.Action("cut_jump");
+        var context = Make.Context("cut");
+        context.Add(jump, InputSource.ForKey(Key.Space)).InGroups("kbm");
+        if (padBindingToo) context.Add(jump, InputSource.ForJoyButton(JoyButton.A)).InGroups("pad");
+        var keys = InputControlScheme.Create("Keys", DeviceKinds.KeyboardMouse, new[] { "kbm" });
+        var pad = InputControlScheme.Create("Pad", DeviceKinds.Joypad, new[] { "pad" });
+        var config = new EnhancedInputConfig();
+        config.Contexts.Add(context);
+        config.ControlSchemes.Add(keys);
+        config.ControlSchemes.Add(pad);
+        var user = host.CreateUser(InputRoute.Manual(), new InputUserOptions { Configuration = config });
+        user.PushContext(context);
+        user.ControlSchemes.AutoSwitch = false;
+        return (host, user, jump, keys, pad);
+    }
+
+    [Fact]
+    public void ControlSchemes_ASwitchCutsAHeldBindingOfTheOldScheme_WithTheSameReasonAndSignalInCSharpAndGDScript()
+    {
+        var (host, user, jump, keys, pad) = SchemeCut();
         try
         {
-            user.Modes.GetSetting("sensitivity", 9).Should().Be(1.0, "no mode: the configuration's default");
-            user.Modes.Active = keys;
-            user.Modes.GetSetting("sensitivity", 9).Should().Be(2.0, "the mode's default wins over the configuration's");
-            user.Modes.GetSetting("deadzone", 9).Should().Be(0.2, "the mode has none: the configuration's");
-            user.Modes.GetSetting("nothing", 9).Should().Be(9.0);
-            user.Modes.GetSetting("", 4).Should().Be(4.0);
+            var script = new GDScript { SourceCode = SchemeSource };
+            Assert.Equal(Error.Ok, script.Reload());
+            var runner = new RefCounted();
+            runner.SetScript(script);
+            runner.Call("watch", user.ControlSchemes);
+            var changes = new List<InputControlScheme>();
+            user.ControlSchemes.ControlSchemeChanged += changes.Add;
+            int canceled = 0, completed = 0;
+            using var onCanceled = user.OnCanceled(jump, () => canceled++);    // taken away: canceled, not completed
+            using var onCompleted = user.OnCompleted(jump, () => completed++);
 
-            user.Modes.SetSetting("sensitivity", 3.5);
-            user.Modes.GetSetting("sensitivity").Should().Be(3.5, "the profile's wins over every default");
-            user.Profiles.Current.GetSetting("sensitivity").Should().Be(3.5);
-            user.Modes.RemoveSetting("sensitivity").Should().BeTrue();
-            user.Modes.RemoveSetting("sensitivity").Should().BeFalse("gone already");
-            user.Modes.GetSetting("sensitivity").Should().Be(2.0, "the mode's default applies again");
+            // From C#.
+            user.ControlSchemes.Active.Should().BeSameAs(keys);
+            user.Feed(Rig.KeyEvent(Key.Space, true));
+            host.Tick(Rig.Dt);
+            user.IsTriggered(jump).Should().BeTrue();
+            user.ControlSchemes.Active = pad;
+            host.Tick(Rig.Dt);
+            user.IsTriggered(jump).Should().BeFalse();
+            (canceled, completed).Should().Be((1, 0));
+            user.GetState(jump).EndReason.Should().Be(InputEndReason.ControlSchemeChanged);
+            runner.Call("end_reason", user, jump).AsString().Should().Be("ControlSchemeChanged");
 
-            user.Modes.GetFlag("invert").Should().BeFalse();
-            user.Modes.GetFlag("invert", fallback: true).Should().BeTrue();
-            user.Modes.SetFlag("invert", true);
-            user.Modes.GetFlag("invert").Should().BeTrue();
-            user.Modes.GetSetting("invert").Should().Be(1.0, "a flag is a setting of 1");
+            // From GDScript: the same cut, once the key is pressed again under the keyboard scheme.
+            user.ControlSchemes.Active = keys;
+            user.Feed(Rig.KeyEvent(Key.Space, false));
+            host.Tick(Rig.Dt);
+            user.Feed(Rig.KeyEvent(Key.Space, true));
+            host.Tick(Rig.Dt);
+            user.IsTriggered(jump).Should().BeTrue();
+            var r = runner.Call("switch_and_read", user, pad).AsGodotArray();
+            r[0].AsBool().Should().BeTrue();
+            r[1].AsBool().Should().BeTrue();
+            host.Tick(Rig.Dt);
+            (canceled, completed).Should().Be((2, 0));
+            user.GetState(jump).EndReason.Should().Be(InputEndReason.ControlSchemeChanged);
 
-            Assert.Throws<ArgumentException>(() => user.Modes.SetSetting("", 1));
-            Assert.Throws<ArgumentNullException>(() => user.Modes.SetFlag(null, true));
-            Assert.Throws<ArgumentException>(() => user.Modes.RemoveSetting(""));
-
-            user.Close();
-            user.Modes.GetSetting("sensitivity", 7).Should().Be(7.0, "a closed user reads the fallback");
-            user.Modes.Active.Should().BeNull();
-            user.Modes.Available.Should().BeEmpty();
-            Assert.Throws<ObjectDisposedException>(() => user.Modes.SetSetting("x", 1));
-            Assert.Throws<ObjectDisposedException>(() => user.Modes.Lock(keys));
+            // One signal per change, the same scheme on both sides.
+            changes.Should().Equal(pad, keys, pad);
+            runner.Get("seen").AsGodotArray().Select(v => v.AsGodotObject()).Should().Equal(pad, keys, pad);
         }
         finally { host.Free(); }
     }
 
     [Fact]
-    public void Modes_HoldToToggle_TurnsAHoldIntoAToggleForThatUserOnly()
+    public void Settings_GoProfileThenSchemeThenConfigurationThenFallback()
+    {
+        var (host, user, keys, _, _, _, _) = ControlSchemes();
+        try
+        {
+            user.Settings.GetValue("sensitivity", 9).Should().Be(1.0, "no mode: the configuration's default");
+            user.ControlSchemes.Active = keys;
+            user.Settings.GetValue("sensitivity", 9).Should().Be(2.0, "the mode's default wins over the configuration's");
+            user.Settings.GetValue("deadzone", 9).Should().Be(0.2, "the mode has none: the configuration's");
+            user.Settings.GetValue("nothing", 9).Should().Be(9.0);
+            user.Settings.GetValue("", 4).Should().Be(4.0);
+
+            user.Settings.SetValue("sensitivity", 3.5);
+            user.Settings.GetValue("sensitivity").Should().Be(3.5, "the profile's wins over every default");
+            user.Profiles.Current.GetSetting("sensitivity").Should().Be(3.5);
+            user.Settings.Remove("sensitivity").Should().BeTrue();
+            user.Settings.Remove("sensitivity").Should().BeFalse("gone already");
+            user.Settings.GetValue("sensitivity").Should().Be(2.0, "the mode's default applies again");
+
+            user.Settings.GetFlag("invert").Should().BeFalse();
+            user.Settings.GetFlag("invert", fallback: true).Should().BeTrue();
+            user.Settings.SetFlag("invert", true);
+            user.Settings.GetFlag("invert").Should().BeTrue();
+            user.Settings.GetValue("invert").Should().Be(1.0, "a flag is a setting of 1");
+
+            Assert.Throws<ArgumentException>(() => user.Settings.SetValue("", 1));
+            Assert.Throws<ArgumentNullException>(() => user.Settings.SetFlag(null, true));
+            Assert.Throws<ArgumentException>(() => user.Settings.Remove(""));
+
+            user.Close();
+            user.Settings.GetValue("sensitivity", 7).Should().Be(7.0, "a closed user reads the fallback");
+            user.ControlSchemes.Active.Should().BeNull();
+            user.ControlSchemes.Available.Should().BeEmpty();
+            Assert.Throws<ObjectDisposedException>(() => user.Settings.SetValue("x", 1));
+            Assert.Throws<ObjectDisposedException>(() => user.ControlSchemes.Lock(keys));
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void Settings_HoldToToggle_TurnsAHoldIntoAToggleForThatUserOnly()
     {
         var host = Host();
         try
@@ -210,9 +295,9 @@ public sealed class UserFeatureCoverageTests(EngineFixture fixture)
             var other = host.CreateUser(InputRoute.Manual());
             user.PushContext(context);
             other.PushContext(context);
-            user.Modes.SetHoldToToggle(aim, true);
-            user.Modes.IsHoldToToggle(aim).Should().BeTrue();
-            other.Modes.IsHoldToToggle(aim).Should().BeFalse();
+            user.Settings.SetHoldToToggle(aim, true);
+            user.Settings.IsHoldToToggle(aim).Should().BeTrue();
+            other.Settings.IsHoldToToggle(aim).Should().BeFalse();
 
             foreach (var u in new[] { user, other }) { u.Feed(Rig.KeyEvent(Key.A, true)); u.Feed(Rig.KeyEvent(Key.A, false)); }
             host.Tick(Rig.Dt);
@@ -226,10 +311,10 @@ public sealed class UserFeatureCoverageTests(EngineFixture fixture)
             host.Tick(Rig.Dt);
             user.IsTriggered(aim).Should().BeFalse("a second tap toggles it off");
 
-            user.Modes.SetHoldToToggle(aim, false);
-            user.Modes.IsHoldToToggle(aim).Should().BeFalse();
-            Assert.Throws<ArgumentNullException>(() => user.Modes.SetHoldToToggle(null, true));
-            Assert.Throws<ArgumentNullException>(() => user.Modes.IsHoldToToggle(null));
+            user.Settings.SetHoldToToggle(aim, false);
+            user.Settings.IsHoldToToggle(aim).Should().BeFalse();
+            Assert.Throws<ArgumentNullException>(() => user.Settings.SetHoldToToggle(null, true));
+            Assert.Throws<ArgumentNullException>(() => user.Settings.IsHoldToToggle(null));
         }
         finally { host.Free(); }
     }

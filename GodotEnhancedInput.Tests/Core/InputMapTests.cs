@@ -70,6 +70,11 @@ public class InputMapTests
             Input.ActionPress(MapAction);
             rig.Tick();
             rig.Player.IsTriggered(jump).Should().BeFalse();
+
+            // The binding itself works: with polling on again, the action still pressed is read.
+            rig.Player.PollInputMap = true;
+            rig.Tick();
+            rig.Player.IsTriggered(jump).Should().BeTrue("polling is what was turned off");
         });
     }
 
@@ -115,6 +120,12 @@ public class InputMapTests
         rig.Player.FeedEvent(new InputEventAction { Action = "Jump", Pressed = true, Strength = 1f });
         rig.Tick();
         rig.Player.IsTriggered(jump).Should().BeFalse();
+
+        // The routing itself works: turned on again, the same event reaches the action.
+        rig.Player.RouteGameActionEvents = true;
+        rig.Player.FeedEvent(new InputEventAction { Action = "Jump", Pressed = true, Strength = 1f });
+        rig.Tick();
+        rig.Player.IsTriggered(jump).Should().BeTrue("routing is what was turned off");
     }
 
     [Fact]
@@ -125,5 +136,11 @@ public class InputMapTests
         rig.Player.FeedEvent(new InputEventAction { Action = "Jump", Pressed = true, Strength = 1f });
         rig.Tick();
         rig.Player.IsTriggered(jump).Should().BeFalse();
+
+        // Once the action is in an active context, the same event reaches it.
+        rig.Add(Make.Context("C", Make.Bind(jump, Key.Space)));
+        rig.Player.FeedEvent(new InputEventAction { Action = "Jump", Pressed = true, Strength = 1f });
+        rig.Tick();
+        rig.Player.IsTriggered(jump).Should().BeTrue("the action was ignored only for being in no active context");
     }
 }

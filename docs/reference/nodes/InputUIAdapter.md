@@ -1,6 +1,6 @@
 # InputUIAdapter
 
-An optional adapter (api-proposal.md §6): one user's actions drive one menu. Put it under the `Control` that holds the menu (its focus root). While it is active, `Navigate` moves focus between the root's visible, focusable controls (skipping disabled buttons), `Submit` presses the focused control as a click does, `Cancel` raises `Canceled`, and `Scroll` scrolls the nearest `ScrollContainer` once a frame while it is triggered. Only its user's actions count, so split-screen menus never move each other's focus. Its `Context` is held on the user while the menu is open; `InputUIAdapter.CreateContext` makes one that blocks gameplay, with navigation repeat. With `GrabGuiFocus` off it keeps a focus of its own and moves a `Highlight`, for two users' menus in one viewport.
+An optional adapter: one user's actions drive one menu. Put it under the `Control` that holds the menu (its focus root). While it is active, `Navigate` moves focus between the root's visible, focusable controls (skipping disabled buttons), `Submit` presses the focused control as a click does, `Cancel` raises `Canceled`, and `Scroll` scrolls the nearest `ScrollContainer` once a frame while it is triggered. Only its user's actions count, so split-screen menus never move each other's focus. Its `Context` is held on the user while the menu is open; `InputUIAdapter.CreateContext` makes one that blocks gameplay, with navigation repeat. With `GrabGuiFocus` off it keeps a focus of its own and moves a `Highlight`, for two users' menus in one viewport.
 
 [Generated API reference](xref:GodotEnhancedInput.InputUIAdapter).
 
@@ -18,7 +18,7 @@ An optional adapter (api-proposal.md §6): one user's actions drive one menu. Pu
 
 ## From code
 
-- **User** (GDScript `set_user`). The user whose actions drive the menu; `TargetUser` (GDScript `get_user()`) is the open user it listens to now, from `User` or else `UserNode`.
+- **User** (GDScript `get_user`, `set_user`). The user whose actions drive the menu, set in code; `TargetUser` (GDScript `get_target_user()`) is the open user it listens to now, from `User` or else `UserNode`.
 - **IsListening**. Whether it listens now: in the tree, `Active`, its root visible, with a user. `Refresh()` re-checks this; the adapter calls it itself on every change.
 - **Focused, FocusRoot**. The control it focused and the root focus moves within.
 - **MoveFocus(side)**. Moves focus a step toward a `Side`, as `Navigate` does (with nothing focused, to the first control); false when focus did not move.

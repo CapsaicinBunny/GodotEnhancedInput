@@ -105,9 +105,9 @@ public class ReviewSixTests
             var cross = Make.Action("cross");
             var a = Make.Action("a");
             var high = Make.Bind(cross, InputSource.ForJoyButton(JoyButton.A));
-            high.Controllers = ControllerTypeSets.PlayStation;
+            high.Controllers = ControllerSets.PlayStation;
             var low = Make.Bind(a, InputSource.ForJoyButton(JoyButton.A));
-            low.Controllers = ControllerTypeSets.Xbox;
+            low.Controllers = ControllerSets.Xbox;
             player.AddContext(Make.Context("high", high), 10);
             player.AddContext(Make.Context("low", low), 0);
 
@@ -155,7 +155,7 @@ public class ReviewSixTests
     //  AUD-3: event loops a layout makes
     // ------------------------------------------------------------------
 
-    private static ActionEvent Fires(EnhancedInputAction action, ActionEventMoment when = ActionEventMoment.Triggered)
+    private static ActionEventEffect Fires(EnhancedInputAction action, ActionEventMoment when = ActionEventMoment.Triggered)
         => new() { Name = "fire", When = when, Kind = SequenceEventKind.FireAction, Action = action };
 
     [Fact]

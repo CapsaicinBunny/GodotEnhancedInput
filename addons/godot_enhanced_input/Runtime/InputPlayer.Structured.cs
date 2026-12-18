@@ -24,6 +24,7 @@ internal partial class InputPlayer
         var ownerBinding = policy == BindingOwnership.Explicit ? state.ExplicitOwner : state.Owner;
         bool ownerIsInjection = policy == BindingOwnership.Explicit ? state.ExplicitOwnerIsInjection : state.OwnerIsInjection;
         bool anyEvaluated = false;
+        bool resumedHeld = false;   // a binding shown again with its input actuated (held all along: see PrimeResumed)
 
         // Candidates: the current owner, the actuated one the policy prefers and the first present one. Injected input
         // is one more candidate, after the bound ones in priority order.
@@ -55,7 +56,17 @@ internal partial class InputPlayer
                 // Only the owner's cut-offs end the action's activation: another binding's disconnect is not its business.
                 if (isOwner) ownerCut ??= bindingCut;
 
-                if (silenced || entry.Rank > _blockRank || IsFullySuppressed(compiled))
+                // Hidden: blocked, paused, or every channel of it in use claimed above (or ignored until released). What it
+                // had was let go and the rest never was its own: evaluated (the sample ends) until the action is at rest.
+                bool hidden = silenced || entry.Rank > _blockRank;
+                if (!hidden && MaskedAbove(compiled))
+                {
+                    int use = ChannelUse(compiled, memory);
+                    hidden = (use & HiddenInUse) != 0 && (use & VisibleInUse) == 0 &&
+                        ((use & HiddenTaken) != 0 || memory.Suppressed || (memory.ActuatedSince == 0 && state.Phase == TriggerPhase.Idle));
+                }
+                else memory.HadTracked = false;
+                if (hidden)
                 {
                     // The owner hidden: its activation is taken away, never let go (RTV-8, judged by ownership, not by a
                     // non-zero value). Hiding a binding that does not own the action changes nothing.
@@ -64,6 +75,7 @@ internal partial class InputPlayer
                     memory.Reset();
                     memory.Structured?.Reset();
                     memory.Suppressed = true;
+                    memory.HeldClaims?.Clear();   // hidden: a failing binding keeps no claim (KeepOnlyHeldClaims)
                     memory.ActuatedSince = 0;
                     if (trace != null && _profiler.IncludeSuppressedBindings) trace.Bindings.Add(SuppressedTrace(compiled, disabled, silenced));
                     continue;
@@ -82,27 +94,67 @@ internal partial class InputPlayer
                     bindingTrace.Sample = input;
                     trace.Bindings.Add(bindingTrace);
                 }
-                if (memory.Suppressed) memory.Resume(held: input.IsActuated);
+                int depthRefusals = ReentryGuard.DepthRefusals;   // a cut while priming or evaluating cuts the binding
+                if (memory.Suppressed || memory.CutForNesting)
+                {
+                    // Shown again, or its stages run again after a cut: input held now counts as held all along only if
+                    // it was held before this step (see PrimeResumed), as for numeric bindings; input that went down in
+                    // this very step (a touch right after a blocking menu closed) is a press.
+                    bool resumed = input.IsActuated && SampleHeldBeforeThisStep(compiled.Source, kind);
+                    memory.Suppressed = false;
+                    memory.CutForNesting = false;
+                    resumedHeld |= resumed;
+                    if (resumed && compiled.HasTriggers)
+                    {
+                        var primeWork = ReentryGuard.BeginWork();   // priming walks the graph too: a budget of its own
+                        try { PrimeResumed(compiled.Triggers, memory.Triggers, true); }
+                        finally { ReentryGuard.EndWork(primeWork); }
+                    }
+                }
                 bool bindingTracked = false;
                 for (int k = 0; k < compiled.Keys.Length && !bindingTracked; k++)
                     bindingTracked = Raw.IsTracked(compiled.Keys[k]);
 
-                var value = ApplyFieldModifiers(compiled.Modifiers, memory.Modifiers, input, compiled.Source?.Nature ?? ValueNature.State,
-                    bindingTrace != null && compiled.Modifiers.Length != 0 ? bindingTrace.Modifiers : null);
+                var outerWork = ReentryGuard.BeginWork();   // the binding's stages share one work budget
+                ActionValue value;
                 TriggerPhase phase;
-                if (compiled.HasTriggers && HasEnabledTriggers(compiled.Triggers))
+                try
                 {
-                    var phases = bindingTrace == null ? null : TracePhases(compiled.Triggers.Length);
-                    memory.Box ??= new SampleBox();
-                    memory.Box.Value = value;
-                    phase = TriggerSet.EvaluateStructured(compiled.Triggers, memory.Triggers, memory.Box, _delta, this, action, phases);
-                    if (bindingTrace != null) CopyTriggerPhases(compiled.Triggers, bindingTrace.Triggers);
+                    // Refused while priming: none of its stages run (as on the numeric path, whose priming comes after its modifiers).
+                    value = ReentryGuard.DepthRefusals != depthRefusals ? input
+                        : ApplyFieldModifiers(compiled.Modifiers, memory.Modifiers, input, compiled.Source?.Nature ?? ValueNature.State,
+                            bindingTrace != null && compiled.Modifiers.Length != 0 ? bindingTrace.Modifiers : null);
+                    if (ReentryGuard.DepthRefusals != depthRefusals) phase = TriggerPhase.Idle;   // cut below: its triggers are not run
+                    else if (compiled.HasTriggers && HasEnabledTriggers(compiled.Triggers))
+                    {
+                        var phases = bindingTrace == null ? null : TracePhases(compiled.Triggers.Length);
+                        memory.Box ??= new SampleBox();
+                        memory.Box.Value = value;
+                        phase = TriggerSet.EvaluateStructured(compiled.Triggers, memory.Triggers, memory.Box, _delta, this, action, phases);
+                        if (bindingTrace != null) CopyTriggerPhases(compiled.Triggers, bindingTrace.Triggers);
+                    }
+                    else
+                    {
+                        if (compiled.HasTriggers) ClearDisabled(compiled.Triggers, memory.Triggers);
+                        phase = value.IsActuated ? TriggerPhase.Triggered : TriggerPhase.Idle;
+                    }
                 }
-                else
+                finally { ReentryGuard.EndWork(outerWork); }   // closed also when an exception that is not refused leaves a stage
+                if (ReentryGuard.DepthRefusals != depthRefusals)
                 {
-                    if (compiled.HasTriggers) ClearDisabled(compiled.Triggers, memory.Triggers);
-                    phase = value.IsActuated ? TriggerPhase.Triggered : TriggerPhase.Idle;
+                    // Refused (nested too deep, past the work budget, or a stage of the project's failed): the binding gives
+                    // nothing (as on the numeric path), and what the refused evaluation changed in its memories is dropped.
+                    // Its owner is taken away, never let go, as a hidden owner is: the activation ends as cut off (a contact
+                    // with its Canceled sample), or a pose or a ray hands over to another binding without a break.
+                    RefuseEvaluation(action, compiled, isOwner && state.Phase != TriggerPhase.Idle);
+                    memory.Reset();
+                    memory.Structured?.Reset();   // a contact read again afterwards is a new one (Began), as after hiding
+                    memory.CutForNesting = true;
+                    value = isEnum ? ActionValue.Zero(ActionValueKind.Enum) : ActionValue.Zero(kind);
+                    phase = TriggerPhase.Idle;
+                    if (isOwner && state.Phase != TriggerPhase.Idle) hiddenOwnerCut ??= InputEndReason.BindingChanged;
                 }
+                else if (_failingStages != 0) StageEvaluated(action, compiled);
                 if (bindingTrace != null)
                 {
                     bindingTrace.Value = value.Raw;
@@ -141,6 +193,10 @@ internal partial class InputPlayer
             }
         }
         EndBindingRead();
+        // The owner's binding left the plan while it owned the action (the control scheme leaves it out, the layout
+        // disables it, its context was removed): taken away like a hidden owner, never a release.
+        if (_planCuts.Count > 0 && _planCuts.Remove(action, out var planCut) && !owner.Exists && state.Phase != TriggerPhase.Idle)
+            hiddenOwnerCut ??= planCut;
 
         // Injected input: one more candidate under the same policy, after the bound ones in priority order. Its cut-off
         // (StopInjecting with a reason) ends the activation only when it is the owner.
@@ -254,31 +310,76 @@ internal partial class InputPlayer
             state.HadBindings = list != null && list.Count > 0;
             if (cut.HasValue && !chosenValue.IsActuated) state.ResetMemories();
             if (trace != null) trace.Combined = chosenValue.Raw;
-            // A terminal contact sample is the last value as it was given, the action's modifiers already applied.
-            var value = terminal ?? ApplyFieldModifiers(actionModifiers, state.ModifierMemories, chosenValue, ValueNature.State,
-                trace != null && (actionModifiers?.Count ?? 0) != 0 ? trace.Modifiers : null);
-
+            var outerWork = ReentryGuard.BeginWork();   // the action's own stages share one work budget
+            int actionDepthRefusals = ReentryGuard.DepthRefusals;
+            ActionValue value;
             TriggerPhase finalPhase;
-            if (HasEnabledTriggers(actionTriggers))
+            try
             {
-                var phases = trace == null ? null : TracePhases(actionTriggers.Count);
-                state.Box ??= new SampleBox();
-                state.Box.Value = value;
-                finalPhase = TriggerSet.EvaluateStructured(actionTriggers, state.TriggerMemories, state.Box, _delta, this, action, phases);
-                if (trace != null) CopyTriggerPhases(actionTriggers, trace.Triggers);
-                if (finalPhase == TriggerPhase.Idle && bindingPhase == TriggerPhase.Ongoing) finalPhase = TriggerPhase.Ongoing;
-            }
-            else
-            {
-                ClearDisabled(actionTriggers, state.TriggerMemories);
-                finalPhase = bindingPhase;
-            }
-            if (action.Evaluation == ActionEvaluation.Tracked) finalPhase = tracked ? TriggerPhase.Triggered : TriggerPhase.Idle;
+                // A terminal contact sample is the last value as it was given, the action's modifiers already applied.
+                value = terminal ?? ApplyFieldModifiers(actionModifiers, state.ModifierMemories, chosenValue, ValueNature.State,
+                    trace != null && (actionModifiers?.Count ?? 0) != 0 ? trace.Modifiers : null);
 
-            bool latched = LatchToFrameEnd(state, ref finalPhase, cut, evaluatedThisFrame);
+                if (state.TriggersHidden)
+                {
+                    // Only input that was hidden counts as held all along: a press injected now is a press.
+                    state.TriggersHidden = false;
+                    if (resumedHeld)
+                    {
+                        var primeWork = ReentryGuard.BeginWork();   // a budget of its own, apart from the action's evaluation
+                        try { PrimeResumed(actionTriggers, state.TriggerMemories, value.IsActuated); }
+                        finally { ReentryGuard.EndWork(primeWork); }
+                    }
+                }
+                if (state.StagesCut && ReentryGuard.DepthRefusals == actionDepthRefusals)
+                {
+                    // Its own stages run again after a cut: input held now was held all along.
+                    state.StagesCut = false;
+                    var primeWork = ReentryGuard.BeginWork();
+                    try { PrimeResumed(actionTriggers, state.TriggerMemories, value.IsActuated); }
+                    finally { ReentryGuard.EndWork(primeWork); }
+                }
+                if (ReentryGuard.DepthRefusals != actionDepthRefusals) finalPhase = TriggerPhase.Idle;   // cut below
+                else if (HasEnabledTriggers(actionTriggers))
+                {
+                    var phases = trace == null ? null : TracePhases(actionTriggers.Count);
+                    state.Box ??= new SampleBox();
+                    state.Box.Value = value;
+                    finalPhase = TriggerSet.EvaluateStructured(actionTriggers, state.TriggerMemories, state.Box, _delta, this, action, phases);
+                    if (trace != null) CopyTriggerPhases(actionTriggers, trace.Triggers);
+                    if (finalPhase == TriggerPhase.Idle && bindingPhase == TriggerPhase.Ongoing) finalPhase = TriggerPhase.Ongoing;
+                }
+                else
+                {
+                    ClearDisabled(actionTriggers, state.TriggerMemories);
+                    finalPhase = bindingPhase;
+                }
+            }
+            finally { ReentryGuard.EndWork(outerWork); }   // closed also when an exception that is not refused leaves a stage
+            bool actionCut = ReentryGuard.DepthRefusals != actionDepthRefusals;
+            if (!actionCut && _failingStages != 0) StageEvaluated(action, null);
+            if (actionCut)
+            {
+                // The action's own stages cut (refused as a binding's are): it gives nothing, its own memories start over,
+                // and an activation ends as cut off, never as a release (a contact with its Canceled sample; an option
+                // stays the one it held).
+                RefuseEvaluation(action, null, state.Phase != TriggerPhase.Idle);
+                state.ResetMemories();
+                state.StagesCut = true;
+                finalPhase = TriggerPhase.Idle;
+                value = isEnum ? SelectOption(action, state, default)
+                    : kind == ActionValueKind.TouchContact && state.Value.Kind == kind && state.Value.TryAsTouch(out var held) && held.IsDown
+                        ? ActionValue.FromTouch(held with { Phase = ContactPhase.Canceled, Delta = Vector2.Zero })
+                        : ActionValue.Zero(kind);
+                if (state.Phase != TriggerPhase.Idle) cut ??= InputEndReason.BindingChanged;
+            }
+            if (action.Evaluation == ActionEvaluation.Tracked && !actionCut) finalPhase = tracked ? TriggerPhase.Triggered : TriggerPhase.Idle;
+
+            bool latched = LatchToFrameEnd(state, list, ref finalPhase, cut, evaluatedThisFrame);
             if (latched) value = state.Value;
             state.InputValue = chosenInput;
             if (!state.ValueContentEquals(value)) state.LastChangeTime = StepClock;
+            state.ResumedHeld = resumedHeld;   // given back held all along: not a press (InputEdges)
             state.Advance(finalPhase, value, _delta, chosenValue, _tick, cut);
             AfterAdvance(action, state, latched, cut);
         }
@@ -303,6 +404,7 @@ internal partial class InputPlayer
 
     // Whether an actuated candidate beats the best so far: options by press order; Latest by when it became actuated;
     // Strongest by strength; otherwise the first in priority order. Ties keep the earlier one.
+    [IgnoreMember]
     private static bool Prefer(bool haveBest, bool isEnum, BindingOwnership policy, ulong order, ulong bestOrder, float strength, float bestStrength)
         => !haveBest
            || (isEnum && order > bestOrder)
@@ -312,6 +414,7 @@ internal partial class InputPlayer
     private readonly HashSet<EnhancedInputAction> _warnedInjectedKinds = new();
 
     /// <summary>Warns once per action that an injection of another kind lost its flags, lanes and payload.</summary>
+    [IgnoreMember]
     private void WarnInjectedKind(EnhancedInputAction action, ActionValueKind injected)
     {
         if (!_warnedInjectedKinds.Add(action)) return;
@@ -337,6 +440,23 @@ internal partial class InputPlayer
             return null;
         }
         return new ActionValue(kind, value);
+    }
+
+    // Whether a structured source gave input before the step being evaluated (through what hides it, as
+    // HeldBeforeThisStep): read with a memory of its own, so the binding's selection (the finger or device it follows)
+    // is left as it is.
+    [IgnoreMember]
+    private bool SampleHeldBeforeThisStep(InputSource source, ActionValueKind kind)
+    {
+        if (source == null) return false;
+        long view = Raw.PeekBefore();
+        _readHeldThrough = true;
+        try { return source.ReadSample(this, kind, new StructuredReadMemory()).IsActuated; }
+        finally
+        {
+            _readHeldThrough = false;
+            Raw.EndPeekBefore(view);
+        }
     }
 
     private ActionValue ReadSampleOf(CompiledBinding compiled, BindingMemory memory, ActionValueKind kind)
@@ -426,7 +546,12 @@ internal partial class InputPlayer
         for (int i = 0; i < modifiers.Count; i++)
         {
             var modifier = modifiers[i];
-            if (modifier == null || !modifier.Enabled) continue;
+            if (modifier == null) continue;
+            if (!modifier.Enabled)
+            {
+                memories[i]?.Reset();   // starts afresh when enabled again (InputModifier.Enabled)
+                continue;
+            }
             if (modifier is FieldMaskModifier mask)
             {
                 // Works on the whole value: drops fields and their tracking flags.
@@ -435,7 +560,7 @@ internal partial class InputPlayer
                 continue;
             }
             var field = ValueFields.Resolve(kind, modifier.Field);
-            if (!modifier.Supports(kind, field))
+            if (!modifier.SupportsField(kind, field))
             {
                 // Skipped (BindingValidator reports it); the profiler shows it as skipped rather than leaving it out.
                 TraceModifier(stages, modifier, value.Raw, field, skipped: true);
@@ -452,7 +577,7 @@ internal partial class InputPlayer
     {
         var kind = value.Kind;
         var v = value.GetField(field);
-        if (modifier.TreatsAsRotation(field))
+        if (modifier.RotationIn(field))
         {
             // A rotation lane of all zero is no rotation (not reported), not the identity: rotation modifiers leave it so.
             if ((field == ValueField.Rotation || kind == ActionValueKind.Custom) && v == Vector4.Zero) return value;
@@ -485,6 +610,7 @@ internal partial class InputPlayer
         return value.WithField(field, v);
     }
 
+    [IgnoreMember]
     private static ValueNature NatureOf(ValueField field, ValueNature fallback) => field switch
     {
         ValueField.Delta => ValueNature.Delta,
@@ -493,5 +619,6 @@ internal partial class InputPlayer
         _ => ValueNature.State,
     };
 
+    [IgnoreMember]
     private static Vector4 Vec(Vector3 v) => new(v.X, v.Y, v.Z, 0f);
 }

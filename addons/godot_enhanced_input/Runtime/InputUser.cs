@@ -5,7 +5,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// One independent consumer of input (api-proposal.md §2.3): made by <see cref="EnhancedInput.CreateUser"/>, ended by
+/// One independent consumer of input: made by <see cref="EnhancedInput.CreateUser"/>, ended by
 /// <see cref="Close"/>. This object is a handle: the user's state belongs to its host's world, so disposing the handle
 /// ends that handle only (the user stays open, and the host hands out a fresh handle for it); <see cref="Close"/> is
 /// how a user ends. Three cases: a valid handle of an open user does everything; a valid handle of a closed user is a
@@ -26,6 +26,7 @@ public sealed partial class InputUser : RefCounted
     internal UserState State => _state;
 
     /// <summary>The runtime of an open user for a read on its behalf, null for null or a closed user (a disposed handle throws).</summary>
+    [IgnoreMember]
     internal static InputPlayer OpenRuntime(InputUser user) => user is { IsOpen: true } ? user._state.Runtime : null;
 
     /// <summary>
@@ -46,6 +47,7 @@ public sealed partial class InputUser : RefCounted
     public InputUserId Id => Live?.Id ?? default;
 
     /// <summary>A label for diagnostics and pickers. Settable after <see cref="Close"/> too.</summary>
+    [IgnoreMember]
     public string Name
     {
         get => Live?.Name ?? string.Empty;
@@ -53,12 +55,15 @@ public sealed partial class InputUser : RefCounted
     }
 
     /// <summary>The host the user belongs to; null once the user is closed or the host is gone.</summary>
+    [IgnoreMember]
     public EnhancedInput Host => Live?.Host is { } host && IsInstanceValid(host) ? host : null;
 
     /// <summary>False from the moment <see cref="Close"/> starts.</summary>
+    [IgnoreMember]
     public bool IsOpen => Live?.IsOpen ?? false;
 
     /// <summary>How events reach the user; kept after <see cref="Close"/>.</summary>
+    [IgnoreMember]
     public InputRoute Route => Live?.Route;
 
     /// <summary>Raised when the user's route changed (<see cref="SetRoute"/>, <see cref="EnhancedInput.TransferDevice"/>), after the change.</summary>
@@ -80,22 +85,22 @@ public sealed partial class InputUser : RefCounted
     /// Whether anything gives the user input from Godot: its window, the InputMap, or at least one connected device its
     /// route claims or selects. False for a manual route and for a closed user.
     /// </summary>
+    [IgnoreMember]
     public bool HasDevices => Live is { IsOpen: true } state && state.HasDevices;
 
     /// <summary>
-    /// The devices the user owns now (its route claims them): the same list as <see cref="InputUserModes.GetOwnedDevices"/>,
-    /// here because which devices a user has is about the user, not its input modes. Empty for a closed user.
+    /// The devices the user owns now (its route claims them). Empty for a closed user.
     /// </summary>
-    public IReadOnlyList<InputDeviceInfo> GetOwnedDevices() => Modes?.GetOwnedDevices() ?? Array.Empty<InputDeviceInfo>();
+    public IReadOnlyList<InputDeviceInfo> GetOwnedDevices() => ControlSchemes?.GetOwnedDevices() ?? Array.Empty<InputDeviceInfo>();
 
     /// <summary>
-    /// The connected devices the user may read now (owned, or shared with it): the same list as
-    /// <see cref="InputUserModes.GetUsableDevices"/>. Pass one to haptics, prompts or device-specific reads. Empty for a closed user.
+    /// The connected devices the user may read now (owned, or shared with it): the devices its control schemes'
+    /// required devices are checked against. Pass one to haptics, prompts or device-specific reads. Empty for a closed user.
     /// </summary>
-    public IReadOnlyList<InputDeviceInfo> GetUsableDevices() => Modes?.GetUsableDevices() ?? Array.Empty<InputDeviceInfo>();
+    public IReadOnlyList<InputDeviceInfo> GetUsableDevices() => ControlSchemes?.GetUsableDevices() ?? Array.Empty<InputDeviceInfo>();
 
     /// <summary>
-    /// Takes a new route (api-proposal.md §2.2). Transactional: on a conflict with another user's claims nothing
+    /// Takes a new route. Transactional: on a conflict with another user's claims nothing
     /// changes. What the user no longer receives (a window, a device claimed or selected before) ends as cut off with
     /// <see cref="InputEndReason.DeviceReassigned"/>, never as a release; from the user's own callback, when its tick
     /// ends. Raises <see cref="RouteChanged"/>.
@@ -104,12 +109,15 @@ public sealed partial class InputUser : RefCounted
     /// <exception cref="ArgumentException">An empty route, or a device of another host.</exception>
     /// <exception cref="InputRouteConflictException">Another user claims what the route claims.</exception>
     /// <exception cref="ObjectDisposedException">The user is closing or closed.</exception>
+    [IgnoreMember]
+    [UserChange]
     public void SetRoute(InputRoute route)
     {
         if (!TrySetRoute(route, out var conflicts)) throw new InputRouteConflictException(conflicts);
     }
 
     /// <summary>Like <see cref="SetRoute"/>, but a conflict is returned instead of thrown (empty on success).</summary>
+    [ScriptBind("try_set_route", Via = "ScriptTrySetRoute", Refused = "null")]
     public bool TrySetRoute(InputRoute route, out IReadOnlyList<InputRouteConflict> conflicts)
     {
         ThrowIfNotOpen();
@@ -126,9 +134,11 @@ public sealed partial class InputUser : RefCounted
     /// the user's own action callback, the user evaluates nothing after that step and raises no other callback; the
     /// teardown runs when its tick ends.
     /// </summary>
+    [IgnoreMember]
     public void Close() => Live?.Host?.CloseUser(Live);
 
     /// <summary>Rejects a change once the user is closing or closed.</summary>
+    [IgnoreMember]
     internal void ThrowIfNotOpen()
     {
         var state = Live;

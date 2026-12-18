@@ -333,7 +333,7 @@ public class TriggerCoverageTests
 
     [Fact]
     public void Direction_Once_IsOngoingWhileInside_AndFiresAgainAfterLeaving()
-        => Run2D(new DirectionTrigger { Direction = Vector2.Right, Once = true }, Vector2.Right, Vector2.Right, Vector2.Up, Vector2.Right, Vector2.Zero, Vector2.Right)
+        => Run2D(new DirectionTrigger { Direction = Vector2.Right, OneShot = true }, Vector2.Right, Vector2.Right, Vector2.Up, Vector2.Right, Vector2.Zero, Vector2.Right)
             .Should().Equal(Triggered, Ongoing, Idle, Triggered, Idle, Triggered);
 
     [Fact]

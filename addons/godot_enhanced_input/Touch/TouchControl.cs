@@ -82,6 +82,7 @@ public abstract partial class TouchControl : Control
     // Ends a press that will not be released where it started: its pointers are let go without writing, and what the
     // control held on its user is cut off, never released. A control it holds through a handle is cut off for this
     // control only: another control holding the same name goes on.
+    [IgnoreMember]
     private void CutOff(InputEndReason reason)
     {
         if (Pointers.Count == 0) return;
@@ -108,6 +109,7 @@ public abstract partial class TouchControl : Control
     /// (<see cref="InputUser.HoldVirtualControl(string, Vector4)"/>): controls sharing a name each hold it, and one letting go
     /// does not release the others. Changes the value when the control already holds it.
     /// </summary>
+    [IgnoreMember]
     protected void HoldControl(string name, Vector4 value)
     {
         if (string.IsNullOrEmpty(name)) return;
@@ -125,6 +127,7 @@ public abstract partial class TouchControl : Control
     /// Lets go of a virtual control <see cref="HoldControl"/> holds: it gives what other contributors hold, or zero (a
     /// release). While the control is being cut off, this does nothing: the cut-off cancels the hold instead.
     /// </summary>
+    [IgnoreMember]
     protected void LetGoControl(string name)
     {
         if (string.IsNullOrEmpty(name) || Writer == null || !_holds.Remove(name, out var hold)) return;
@@ -138,6 +141,7 @@ public abstract partial class TouchControl : Control
     /// While true, the control does not act; a <see cref="TouchLayoutRoot"/> in edit mode moves it instead. Turned on
     /// while pressed, what the control held is cut off (<see cref="InputEndReason.Cleared"/>): its release would never come.
     /// </summary>
+    [ScriptBind("is_editing", Setter = "set_editing")]
     public bool Editing
     {
         get => _editing;
@@ -151,6 +155,7 @@ public abstract partial class TouchControl : Control
     private bool _editing;
 
     /// <summary>Overrides the safe area, in viewport pixels (tests, custom layouts).</summary>
+    [ScriptBind("get_safe_area_override", Via = nameof(ScriptGetSafeAreaOverride), SetterVia = nameof(ScriptSetSafeAreaOverride))]
     public Rect2? SafeAreaOverride { get; set; }
 
     /// <inheritdoc/>
@@ -160,10 +165,11 @@ public abstract partial class TouchControl : Control
         MouseFilter = MouseFilterEnum.Ignore;
         if (!Engine.IsEditorHint() && Visibility == TouchControlVisibility.TouchscreenOnly && !DisplayServer.IsTouchscreenAvailable())
             Hide();
-        if (!Engine.IsEditorHint() && KeepInSafeArea) CallDeferred(MethodName.FitToSafeArea);
+        if (!Engine.IsEditorHint() && KeepInSafeArea) Callable.From(FitToSafeArea).CallDeferred();
     }
 
     /// <summary>The safe area in viewport pixels (the whole viewport when the platform reports none; empty out of the tree).</summary>
+    [IgnoreMember]
     public Rect2 GetSafeArea()
     {
         if (SafeAreaOverride.HasValue) return SafeAreaOverride.Value;
@@ -179,6 +185,7 @@ public abstract partial class TouchControl : Control
     }
 
     /// <summary>Moves (and if needed shrinks) the control so it lies inside the safe area.</summary>
+    [IgnoreMember]
     public void FitToSafeArea()
     {
         var safe = GetSafeArea();
@@ -217,6 +224,7 @@ public abstract partial class TouchControl : Control
     /// Processes a touch or mouse event (positions in viewport pixels). Returns true when the control
     /// used it. Called from <c>_Input</c>; public so tests and custom routing can drive it.
     /// </summary>
+    [IgnoreMember]
     public bool HandlePointerEvent(InputEvent @event)
     {
         if (!IsVisibleInTree() || Editing) return false;
@@ -237,6 +245,7 @@ public abstract partial class TouchControl : Control
         return false;
     }
 
+    [IgnoreMember]
     private bool Pointer(int id, Vector2 viewportPosition, bool down, bool isPress, Vector2 relative)
     {
         var local = GetGlobalTransformWithCanvas().AffineInverse() * viewportPosition;
@@ -282,6 +291,7 @@ public abstract partial class TouchControl : Control
 
     // A contact the system canceled: never a release. The last one held cuts the control off; one of several is let go
     // without a write (the others still hold the control).
+    [IgnoreMember]
     private bool CancelPointer(int id, InputEndReason reason)
     {
         if (!Pointers.Contains(id)) return false;
@@ -300,6 +310,7 @@ public abstract partial class TouchControl : Control
     }
 
     /// <summary>Stops following every pointer (as if they were all released).</summary>
+    [IgnoreMember]
     public void ReleaseAll()
     {
         if (Pointers.Count == 0) return;
@@ -315,6 +326,7 @@ public abstract partial class TouchControl : Control
 
     // The press is over: whatever the control still holds is let go (a hold a subclass kept under a name it no longer
     // lets go of, say), so no press stays stuck. During a cut-off this does nothing: the cut-off cancels the holds.
+    [IgnoreMember]
     private void LetGoLeftovers()
     {
         if (_holds.Count == 0 || Writer == null) return;
@@ -323,44 +335,23 @@ public abstract partial class TouchControl : Control
     }
 
     /// <summary>A pointer touched down inside the control. Return false to ignore it.</summary>
+    [IgnoreMember]
     protected abstract bool OnPointerDown(int pointer, Vector2 localPosition);
 
     /// <summary>A followed pointer moved.</summary>
+    [IgnoreMember]
     protected virtual void OnPointerMove(int pointer, Vector2 localPosition, Vector2 relative) { }
 
     /// <summary>A followed pointer was released.</summary>
+    [IgnoreMember]
     protected abstract void OnPointerUp(int pointer);
 
-    // ------------------------------------------------------------------
-    //  GDScript
-    // ------------------------------------------------------------------
+    // get_safe_area_override / set_safe_area_override: a Rect2 (a Rect2i too) or null; false, with an error, for anything else.
+    [IgnoreMember]
+    private Variant ScriptGetSafeAreaOverride(string method) => SafeAreaOverride is { } area ? Variant.From(area) : default;
 
-    /// <summary>GDScript: the open user the control writes to now, or null.</summary>
-    public InputUser get_user() => TargetUser;
-
-    /// <summary>GDScript: sets the user to write to (null: the <see cref="UserNode"/>'s).</summary>
-    public void set_user(InputUser user) => User = user;
-
-    /// <summary>GDScript: processes a touch or mouse event, true when the control used it (<see cref="HandlePointerEvent"/>).</summary>
-    public bool handle_pointer_event(InputEvent @event) => HandlePointerEvent(@event);
-
-    /// <summary>GDScript: stops following every pointer, as if all were released (<see cref="ReleaseAll"/>).</summary>
-    public void release_all() => ReleaseAll();
-
-    /// <summary>GDScript: the safe area in viewport pixels (<see cref="GetSafeArea"/>).</summary>
-    public Rect2 get_safe_area() => GetSafeArea();
-
-    /// <summary>GDScript: moves (and if needed shrinks) the control into the safe area (<see cref="FitToSafeArea"/>).</summary>
-    public void fit_to_safe_area() => FitToSafeArea();
-
-    /// <summary>GDScript: the safe area override, a Rect2, or null when unset (<see cref="SafeAreaOverride"/>).</summary>
-    public Variant get_safe_area_override() => SafeAreaOverride is { } area ? Variant.From(area) : default;
-
-    /// <summary>
-    /// GDScript: overrides the safe area with a Rect2 in viewport pixels, or null to unset it
-    /// (<see cref="SafeAreaOverride"/>). False, with an error, for anything else.
-    /// </summary>
-    public bool set_safe_area_override(Variant area)
+    [IgnoreMember]
+    private bool ScriptSetSafeAreaOverride(Variant area, string method)
     {
         switch (area.VariantType)
         {
@@ -368,13 +359,7 @@ public abstract partial class TouchControl : Control
             case Variant.Type.Rect2: SafeAreaOverride = area.AsRect2(); return true;
             case Variant.Type.Rect2I: SafeAreaOverride = (Rect2)area.AsRect2I(); return true;
         }
-        GD.PushError($"[GodotEnhancedInput] set_safe_area_override: expected a Rect2 or null, got {area.VariantType}.");
+        GD.PushError($"[GodotEnhancedInput] {method}: expected a Rect2 or null, got {area.VariantType}.");
         return false;
     }
-
-    /// <summary>GDScript: whether the control is being edited and does not act (<see cref="Editing"/>).</summary>
-    public bool is_editing() => Editing;
-
-    /// <summary>GDScript: sets whether the control is being edited (<see cref="Editing"/>).</summary>
-    public void set_editing(bool editing) => Editing = editing;
 }

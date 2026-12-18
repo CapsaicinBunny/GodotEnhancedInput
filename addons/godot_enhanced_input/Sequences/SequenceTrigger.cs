@@ -4,7 +4,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// Fires when a player performs an <see cref="InputSequence"/>: ongoing while partway, triggered on the step the
+/// Fires when a user performs an <see cref="InputSequence"/>: ongoing while partway, triggered on the step the
 /// sequence completes. Put it on a mapping with no input (a macro) or on any mapping. Its action is evaluated at every
 /// step, so presses within one frame are seen in order.
 /// </summary>
@@ -32,7 +32,8 @@ public partial class SequenceTrigger : InputTrigger
         var sequence = Sequence;
         if (!ReentryGuard<InputSequence>.Enter(sequence, context.Action))
         {
-            if (WarnOnce.First(ref _warnedNested))
+            // Too deep: the player gives nothing from the binding and says so (InputPlayer.CutTooDeep).
+            if (!ReentryGuard.AtLimit && WarnOnce.First(ref _warnedNested))
                 GD.PushWarning($"[GodotEnhancedInput] The macro of {context.Action} contains itself (a Trigger step's Sequence trigger leads back to it); the nested copy never fires.");
             return TriggerPhase.Idle;
         }

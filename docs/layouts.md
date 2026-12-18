@@ -11,12 +11,12 @@ every layout that does not override that property gets the change.
 
 | | Changes | Chosen by |
 |---|---|---|
-| Binding layout | any binding's input, modifiers, triggers, glyph, modes, controllers, rebind slot; bindings on or off, or added; the actions' own modifiers, triggers, events and accumulation | the game or the player (`user.Layouts.Set`) |
+| Binding layout | any binding's input, modifiers, triggers, glyph, groups, controllers, rebind slot; bindings on or off, or added; the actions' own modifiers, triggers, events and accumulation | the game or the player (`user.Layouts.Set`) |
 | [Rebinding](rebinding.md) | the input of rebindable bindings, one at a time | the player, saved in their profile |
-| [Input mode](modes-and-accessibility.md) | which bindings are used (by their groups) | the device in use, or the player |
+| [Control scheme](modes-and-accessibility.md) | which bindings are used (by their groups) | the device in use, or the player |
 
 The three combine: a player's rebind applies on top of their layout, and a layout can move a binding to
-other input modes.
+other control schemes (by changing its groups).
 
 ## What a layout can change
 
@@ -30,7 +30,7 @@ modifiers, triggers and everything else.
 | Triggers | its triggers, macros included (a macro is copied whole on its first edit in the layout) |
 | On / off | a disabled binding is not used in the layout; it stays in the base and in other layouts |
 | Glyph | the glyph its prompts show |
-| Modes | the input modes it belongs to (its groups) |
+| Control schemes | the control schemes it belongs to (its groups) |
 | Controllers | the controllers it works on |
 | Rebind ID | the slot players rebind it by: give the layout a slot of its own to keep its players' rebinds apart from the base's |
 
@@ -63,7 +63,7 @@ all show and edit it; it never changes the layout a running game uses.
   *Compare with parent* lists every change the layout makes, one row per property, with its parent's value
   next to the layout's; double-click a row to open its action.
 - **Actions & Layouts** is a matrix: every action, with its input in the base and in each layout,
-  coloured by what the layout does. *Changed only* hides the rest; the device filter shows one kind of
+  coloured by what the layout does. *Overridden only* hides the rest; the device filter shows one kind of
   input. Click a cell for the action in that layout: a card for the action itself (accumulation, its own
   modifiers, triggers and events) and one per binding (input, glyph, modes, controllers, rebind ID, on /
   off, override modifiers or triggers, reset), and *Add binding in …*.
@@ -80,6 +80,16 @@ all show and edit it; it never changes the layout a running game uses.
 Everything is undoable and saved into the config.
 
 ## In code
+
+The config stores each layout as an `InputBindingLayout`. A
+[`ContextLayoutOverride`](xref:GodotEnhancedInput.ContextLayoutOverride)
+groups binding changes for one context. A
+[`BindingLayoutOverride`](xref:GodotEnhancedInput.BindingLayoutOverride)
+uses [`BindingOverrideFields`](xref:GodotEnhancedInput.BindingOverrideFields)
+to identify which values are local. An
+[`ActionLayoutOverride`](xref:GodotEnhancedInput.ActionLayoutOverride) uses
+[`ActionOverrideFields`](xref:GodotEnhancedInput.ActionOverrideFields)
+for action-wide changes. Use the layout editing methods to maintain these masks.
 
 Layouts belong to the config (`EnhancedInputConfig.Layouts`). An override belongs to one context and one
 binding id (`ActionBinding.Id`, given automatically the first time a layout overrides a binding): a binding
@@ -98,13 +108,14 @@ the required scope throws before changing the binding.
 
 `Reset(context, binding, fields)`, `ResetAction(action, fields)` and `ResetAll()` inherit again;
 `Resolve(context, binding)` and `ResolveAction(action)` say what a layout makes of something and where each
-property comes from.
+property comes from. Their lists are read-only copies taken at the call, holding the authored modifiers, triggers
+and events themselves: change those through the binding, the action or the layout (see
+[what a read hands out](api-tiers.md#what-a-read-hands-out)).
 
 # [C#](#tab/csharp)
 
 ```csharp
-user.Layouts.Set("southpaw");                 // throws for a layout the configuration does not have
-if (!user.Layouts.TrySet(savedLayoutId)) { }  // the Try form when it may be missing
+user.Layouts.TrySet("southpaw");
 // Return to the base bindings:
 user.Layouts.UseBase();
 ```
@@ -119,16 +130,21 @@ user.layouts.use_base()
 
 ---
 
+For an optional layout ID, check the result of C# `TrySet(id)` or GDScript
+`set_layout(id)` before updating the UI. C# `Set(id)` throws when the ID is
+missing.
+
 The layout a player chooses is kept in their profile (`user.Profiles.Current.Layout`) and saved with their rebinds
 (`user.Profiles.Save()`; see [Rebinding](rebinding.md#5-save-and-load)). Loading the profile, or giving it
 to the player, switches back to it once the configuration has that layout.
 
 Switching compiles the bindings once, before the next tick. A binding whose input, modifiers and triggers
 are the same in both layouts keeps its state (a hold under way goes on); one that changed starts afresh and
-ends as `InputEndReason.LayoutChanged`. Prompts, rebind slots, conflicts and modes all follow the layout:
-`user.Layouts.GetBindings(context)`, `ResolveBinding`, `GetEffectiveRebindId`, `GetEffectiveGroups`,
-`GetEffectiveControllers` and `GetEffectiveActionSettings` give what the player's layout makes of them, before the
-player's own rebinds; `ResolveEffectiveBinding` applies the rebind too (`IsRebound`, the profile's source as a copy).
+ends as `InputEndReason.LayoutChanged`. Prompts, rebind slots, conflicts and binding groups all follow the layout:
+`user.Layouts.GetBindings(context)` lists a context's bindings as the player's layout has them,
+`user.Layouts.Resolve(context, binding)` gives one binding as the player reads it (every field the layout sets, then
+the player's own rebind: `IsRebound`, the profile's source as a copy, and `LayoutSource`, what a reset goes back to),
+and `user.Layouts.ResolveAction(action)` an action's settings under the layout.
 
 What a binding reads, in order: the player's own rebind, then the nearest layout that overrides it, then
 the binding.

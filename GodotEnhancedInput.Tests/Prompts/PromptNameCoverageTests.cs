@@ -270,16 +270,16 @@ public class PromptNameCoverageTests
         var action = Make.Action("cov_prompt");
         var plain = new ActionPrompt(action, null, null, InputSource.ForKey(Key.F), JoypadStyle.Xbox);
         (plain.Text, plain.SourceText, plain.ChordText, plain.IconKey, plain.DeviceKind, plain.Controllers)
-            .Should().Be(("F", "F", "", "key_f", InputDeviceKind.KeyboardMouse, ControllerTypes.None));
+            .Should().Be(("F", "F", "", "key_f", InputDeviceKind.KeyboardMouse, ControllerFamilies.None));
         plain.ToString().Should().Be("F");
         var chorded = new ActionPrompt(action, null, null, InputSource.ForJoyButton(JoyButton.A), JoypadStyle.Xbox, chordText: "LB");
         chorded.Text.Should().Be("LB + A");
         var renamed = new ActionPrompt(action, null, null, InputSource.ForJoyButton(JoyButton.A), JoypadStyle.Xbox, sourceText: "Jump");
         renamed.Text.Should().Be("Jump");
         var binding = Make.Bind(action, InputSource.ForJoyButton(JoyButton.A));
-        binding.Controllers = ControllerTypeSets.PlayStation;
+        binding.Controllers = ControllerSets.PlayStation;
         var limited = new ActionPrompt(action, binding, null, binding.Source, JoypadStyle.PlayStation);
-        limited.Controllers.Should().Be(ControllerTypeSets.PlayStation, "a prompt built by hand starts with the binding's own limit");
+        limited.Controllers.Should().Be(ControllerSets.PlayStation, "a prompt built by hand starts with the binding's own limit");
     }
 
     // ------------------------------------------------------------------
@@ -308,25 +308,25 @@ public class PromptNameCoverageTests
     [InlineData("aim/position", "meta_quest/controller_quest_right")]
     public void XRGlyphs_ForAnIndexMapping(string control, string glyph)
     {
-        InputGlyphs.DeviceControlGlyph("xr", control, ControllerTypes.ValveIndex).Should().Be(glyph);
+        InputGlyphs.DeviceControlGlyph("xr", control, ControllerFamilies.ValveIndex).Should().Be(glyph);
         InputGlyphs.GlyphExists(InputGlyphs.PathOf(glyph)).Should().BeTrue(glyph);
     }
 
     [Fact]
     public void XRGlyphs_ViveAndMixedReality_BorrowTheIndexTrackpad_AndTheRestIsQuest()
     {
-        InputGlyphs.DeviceControlGlyph("xr", "primary", ControllerTypes.ViveController).Should().Be("valve_index/index_track", "a Vive's primary is its trackpad");
-        InputGlyphs.DeviceControlGlyph("xr", "primary_touch", ControllerTypes.ViveController).Should().Be("valve_index/index_track");
-        InputGlyphs.DeviceControlGlyph("xr", "primary_click", ControllerTypes.ViveController).Should().Be("valve_index/index_track_press");
-        InputGlyphs.DeviceControlGlyph("xr", "trigger", ControllerTypes.ViveController).Should().Be("meta_quest/quest_trigger_right");
-        InputGlyphs.DeviceControlGlyph("xr", "secondary", ControllerTypes.MixedReality).Should().Be("valve_index/index_track", "a WMR controller's secondary is its trackpad");
-        InputGlyphs.DeviceControlGlyph("xr", "secondary_touch", ControllerTypes.MixedReality).Should().Be("valve_index/index_track");
-        InputGlyphs.DeviceControlGlyph("xr", "secondary_click", ControllerTypes.MixedReality).Should().Be("valve_index/index_track_press");
-        InputGlyphs.DeviceControlGlyph("xr", "primary", ControllerTypes.MixedReality).Should().Be("meta_quest/quest_stick_r");
-        InputGlyphs.DeviceControlGlyph("xr", "secondary", ControllerTypes.None).Should().BeNull("Quest controllers have no trackpad");
-        InputGlyphs.DeviceControlGlyph("xr", "trigger", ControllerTypes.ValveIndex | ControllerTypes.MetaTouch)
+        InputGlyphs.DeviceControlGlyph("xr", "primary", ControllerFamilies.ViveController).Should().Be("valve_index/index_track", "a Vive's primary is its trackpad");
+        InputGlyphs.DeviceControlGlyph("xr", "primary_touch", ControllerFamilies.ViveController).Should().Be("valve_index/index_track");
+        InputGlyphs.DeviceControlGlyph("xr", "primary_click", ControllerFamilies.ViveController).Should().Be("valve_index/index_track_press");
+        InputGlyphs.DeviceControlGlyph("xr", "trigger", ControllerFamilies.ViveController).Should().Be("meta_quest/quest_trigger_right");
+        InputGlyphs.DeviceControlGlyph("xr", "secondary", ControllerFamilies.MixedReality).Should().Be("valve_index/index_track", "a WMR controller's secondary is its trackpad");
+        InputGlyphs.DeviceControlGlyph("xr", "secondary_touch", ControllerFamilies.MixedReality).Should().Be("valve_index/index_track");
+        InputGlyphs.DeviceControlGlyph("xr", "secondary_click", ControllerFamilies.MixedReality).Should().Be("valve_index/index_track_press");
+        InputGlyphs.DeviceControlGlyph("xr", "primary", ControllerFamilies.MixedReality).Should().Be("meta_quest/quest_stick_r");
+        InputGlyphs.DeviceControlGlyph("xr", "secondary", ControllerFamilies.None).Should().BeNull("Quest controllers have no trackpad");
+        InputGlyphs.DeviceControlGlyph("xr", "trigger", ControllerFamilies.ValveIndex | ControllerFamilies.MetaTouch)
             .Should().Be("meta_quest/quest_trigger_right", "a mapping for several controllers uses the common set");
-        InputGlyphs.DeviceControlGlyph("xr", "trigger", ControllerTypes.ValveIndex | ControllerTypes.DualSense)
+        InputGlyphs.DeviceControlGlyph("xr", "trigger", ControllerFamilies.ValveIndex | ControllerFamilies.PlayStation5)
             .Should().Be("valve_index/index_rt", "pads in the limit do not change an XR control's glyph");
     }
 
@@ -400,7 +400,7 @@ public class PromptNameCoverageTests
         InputGlyphs.FamilyOf(InputSource.ForKey(Key.A), JoypadStyle.PlayStation).Should().Be("keyboard_mouse");
         InputGlyphs.FamilyOf(InputSource.ForVirtual("jump"), JoypadStyle.Nintendo).Should().Be("nintendo_switch", "no glyph: the style's family");
         InputGlyphs.FamilyOf((InputSource)null, JoypadStyle.PlayStation).Should().Be("playstation");
-        InputGlyphs.FamilyOf(InputSource.ForDeviceControl("xr", "trigger"), JoypadStyle.Xbox, ControllerTypes.ValveIndex).Should().Be("valve_index");
+        InputGlyphs.FamilyOf(InputSource.ForDeviceControl("xr", "trigger"), JoypadStyle.Xbox, ControllerFamilies.ValveIndex).Should().Be("valve_index");
     }
 
     [Fact]

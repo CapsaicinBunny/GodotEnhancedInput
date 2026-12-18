@@ -14,7 +14,7 @@ public class InputControlCatalogTests
         entries.Should().HaveCountGreaterThan(150);
         foreach (var entry in entries)
         {
-            var source = InputSourcePath.TryParse(entry.Path);
+            var source = InputSourcePath.ParseOrNull(entry.Path);
             source.Should().NotBeNull($"{entry} should parse");
             InputSourcePath.Format(source).Should().Be(entry.Path, $"{entry} should round-trip");
             entry.Label.Should().NotBeNullOrWhiteSpace();
@@ -41,7 +41,7 @@ public class InputControlCatalogTests
     [Fact]
     public void SticksTheDpadAndTheWheelHoldTheirParts()
     {
-        string[] PartsOf(string path) => InputControlCatalog.Entries.Where(e => e.Parent == path && !e.Group.StartsWith("Joysticks") && e.Controllers == ControllerTypes.None).Select(e => e.Path).ToArray();
+        string[] PartsOf(string path) => InputControlCatalog.Entries.Where(e => e.Parent == path && !e.Group.StartsWith("Joysticks") && e.Controllers == ControllerFamilies.None).Select(e => e.Path).ToArray();
         PartsOf("pad:left_stick").Should().Equal("pad:left_y-", "pad:left_y+", "pad:left_x-", "pad:left_x+", "pad:left_x", "pad:left_y");
         PartsOf("pad:right_stick").Should().HaveCount(6);
         PartsOf("axis2d(pad:dpad_up, pad:dpad_down, pad:dpad_left, pad:dpad_right)").Should().Equal("pad:dpad_up", "pad:dpad_down", "pad:dpad_left", "pad:dpad_right");
@@ -85,7 +85,7 @@ public class InputControlCatalogTests
     public void StickPressesHaveAPathOfTheirOwn()
     {
         InputSourcePath.Format(InputSource.ForJoyButton(JoyButton.LeftStick)).Should().Be("pad:left_stick_press");
-        InputSourcePath.Format(InputSource.ForJoyButton(JoyButton.RightStick, 1)).Should().Be("pad1:right_stick_press");
+        InputSourcePath.Format(InputSource.ForJoyButton(JoyButton.RightStick, 1)).Should().Be("pad[1]:right_stick_press");
         InputSourcePath.Parse("pad:left_stick_press").JoyButton.Should().Be(JoyButton.LeftStick);
         InputSourcePath.Parse("pad:r3").JoyButton.Should().Be(JoyButton.RightStick);
         InputSourcePath.Parse("pad:L3").Kind.Should().Be(SourceKind.JoyButton);
@@ -107,7 +107,7 @@ public class InputControlCatalogTests
         InputControlCatalog.Find("keys:a/d").CanBePart.Should().BeFalse();
         InputControlCatalog.Find("axis2d(pad:dpad_up, pad:dpad_down, pad:dpad_left, pad:dpad_right)").Kind.Should().Be(ActionValueKind.Axis2D);
         InputControlCatalog.Find("none").CanBePart.Should().BeFalse();
-        InputControlCatalog.Find("pad2:a").Should().BeNull();
+        InputControlCatalog.Find("pad[2]:a").Should().BeNull();
     }
 
     [Fact]
@@ -133,16 +133,16 @@ public class InputControlCatalogTests
         var entries = InputControlCatalog.Entries;
         // Every entry under a make is limited to it, and only those are; generic inputs sit under Generic.
         foreach (var entry in entries)
-            (entry.Controllers != ControllerTypes.None).Should().Be(makes.Contains(entry.Group), entry.ToString());
+            (entry.Controllers != ControllerFamilies.None).Should().Be(makes.Contains(entry.Group), entry.ToString());
         entries.Where(e => e.Group.StartsWith("Gamepad/") && !makes.Contains(e.Group)).Should().OnlyContain(e => e.Group.StartsWith("Gamepad/Generic/"));
         entries.Where(e => e.Group.StartsWith("XR/") && !makes.Contains(e.Group)).Should().OnlyContain(e => e.Group.StartsWith("XR/Generic/"));
 
         InputControlEntry In(string group, string path) => entries.Single(e => e.Group == group && e.Path == path);
         In("Gamepad/Xbox", "pad:a").Label.Should().Be("A");
-        In("Gamepad/Xbox", "pad:a").Controllers.Should().Be(ControllerTypeSets.Xbox, "every Xbox pad");
+        In("Gamepad/Xbox", "pad:a").Controllers.Should().Be(ControllerSets.Xbox, "every Xbox pad");
         In("Gamepad/Xbox", "pad:paddle1").Label.Should().Be("P1 (Elite)");
         In("Gamepad/PlayStation", "pad:a").Label.Should().Be("Cross");
-        In("Gamepad/PlayStation", "pad:a").Controllers.Should().Be(ControllerTypeSets.PlayStation, "the DualShock 4 and 3 too");
+        In("Gamepad/PlayStation", "pad:a").Controllers.Should().Be(ControllerSets.PlayStation, "the DualShock 4 and 3 too");
         In("Gamepad/PlayStation", "pad:back").Label.Should().Be("Create / Share");
         In("Gamepad/Nintendo Switch", "pad:a").Label.Should().Be("B", "the bottom face button is B on a Nintendo pad");
         In("Gamepad/Nintendo Switch", "pad:misc2").Label.Should().Be("C (Switch 2)");
@@ -151,7 +151,7 @@ public class InputControlCatalogTests
         entries.Should().NotContain(e => e.Group == "Gamepad/Xbox" && e.Path.StartsWith("pad:touchpad"));
 
         In("XR/Valve Index", "@xr:secondary").Label.Should().Be("Trackpad");
-        In("XR/Valve Index", "@xr:ax_button").Controllers.Should().Be(ControllerTypes.ValveIndex);
+        In("XR/Valve Index", "@xr:ax_button").Controllers.Should().Be(ControllerFamilies.ValveIndex);
         In("XR/Vive", "@xr:primary").Label.Should().Be("Trackpad", "a Vive wand's primary input is its trackpad");
         In("XR/Meta Quest", "@xr:primary").Label.Should().Be("Thumbstick");
         entries.Where(e => e.Matches("dualsense cross")).Select(e => e.Group).Should().Equal("Gamepad/PlayStation");

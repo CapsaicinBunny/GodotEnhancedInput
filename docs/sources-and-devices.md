@@ -3,7 +3,7 @@
 An `InputSource` says what a binding reads. Make one in the Inspector (type a path in a mapping's
 *Input* box, or *New Input Source* and set its fields), in code
 (`InputSource.ForKey(Key.Space)`, `InputSource.ForJoyStick(JoyStickSide.Left)`…), or from a short
-text path (`InputSourcePath.Parse("pad:left_stick")`).
+text path (`InputSourcePath.Parse("pad:left_stick")`, see [source paths](#source-paths)).
 
 ## Opposing inputs
 
@@ -24,7 +24,7 @@ set in the Inspector (source paths do not spell it out).
 
 ## Fused orientation
 
-`pad:orientation` (or `pad0:orientation`) and `device:orientation` read an orientation as a quaternion,
+`pad:orientation` (or `pad[0]:orientation`) and `device:orientation` read an orientation as a quaternion,
 fused by the player each tick from the gyroscope and the accelerometer (pads) or gravity sensor (phones
 and tablets): the gyroscope turns it, and gravity slowly pulls its tilt back so it does not drift
 (`user.Sensors.OrientationGravityRate`, 1 per second by default; 0 = gyroscope only). It starts level with
@@ -45,21 +45,21 @@ gravity (pointing to the ground at rest).
 | `MouseScreenMotion` | unscaled mouse movement summed over the tick, for captured aim independent of viewport stretch | `mouse:screen_motion` | delta |
 | `MousePosition` | pointer position in viewport pixels | `mouse:position` | absolute |
 | `MouseWheel` | scrolling summed over the tick (notches and trackpad two-finger pans), down/right positive | `mouse:wheel` | delta |
-| `JoyButton` | a joypad button by name or by raw index | `pad:a`, `pad2:south`, `pad:button12` | state |
+| `JoyButton` | a joypad button by name or by raw index | `pad:a`, `pad[2]:south`, `pad:button12` | state |
 | `JoyAxis` | an axis, a half axis, or an axis by raw index | `pad:left_x`, `pad:left_y-`, `pad:axis7+` | state |
 | `JoyStick` | both axes of a stick, read from one pad together | `pad:left_stick` | state |
 | `Motion` | a motion sensor of a pad or of the handheld device: accelerometer, gyroscope, gravity, magnetometer | `pad:gyroscope`, `device:gravity` | state |
-| `JoyTouchpad` | a pad's touchpad (DualShock 4, DualSense…; Godot 4.8, on Windows, Linux, macOS and iOS): the first or second finger's position (0…1 from the top-left, 0 while lifted), its pressure, how many fingers touch it. The touchpad's click stays a button (`pad:touchpad`) | `pad:touchpad/position`, `pad0:touchpad/second_position`, `pad:touchpad/fingers` | position absolute, others state |
-| `Touch` | a finger: pressed, position or drag | `touch:pressed`, `touch1:drag` | per channel |
+| `JoyTouchpad` | a pad's touchpad (DualShock 4, DualSense…; Godot 4.8, on Windows, Linux, macOS and iOS): the first or second finger's position (0…1 from the top-left, 0 while lifted), its pressure, how many fingers touch it. The touchpad's click stays a button (`pad:touchpad`) | `pad:touchpad/position`, `pad[0]:touchpad/second_position`, `pad:touchpad/fingers` | position absolute, others state |
+| `Touch` | a finger: pressed, position or drag | `touch:pressed`, `touch[1]:drag` | per channel |
 | `Gesture` | pinch, twist, two-finger drag or swipe (see [touch](players-and-touch.md#gestures)) | `gesture:pinch` | delta |
 | `Pen` | pen pressure, tilt or eraser | `pen:pressure`, `pen:tilt` | state |
 | `InputMapAction` | an action of Godot's InputMap | `inputmap:jump` | state |
 | `Virtual` | a named value set from code or an on-screen control | `virtual:touch_move` | state |
-| `DeviceControl` | a control of a device from a backend (wheels, XR, custom hardware) | `@wheel:steering`, `@xr1:trigger` | state |
+| `DeviceControl` | a control of a device from a backend (wheels, XR, custom hardware) | `@wheel:steering`, `@xr[1]:trigger` | state |
 | `Composite` | other sources combined (below) | `key:ctrl + key:s`, `mouse:left \| pad:rt`, `axis1d(pad:lt, pad:rt)` | from its parts |
 | `None` | nothing — e.g. a binding that only carries a macro (a Sequence trigger) | `none` | — |
 
-Joypad sources with device −1 (`pad:`) read any pad the player owns; `pad2:` reads pad 2 only.
+Joypad sources with device −1 (`pad:a`) read any pad the player owns; `pad[2]:a` reads pad 2 only.
 Button and axis names follow Godot's enum names, case- and underscore-insensitive, with position
 aliases (`south`, `east`, `west`, `north`) and shoulder aliases (`lb`, `rb`, `lt`, `rt`). A stick
 pressed in is `pad:left_stick_press` / `pad:right_stick_press` (or `l3` / `r3`): `pad:left_stick` is
@@ -71,6 +71,51 @@ number depends on the hardware (a wheel's steering is usually axis 0, a flight s
 throttle axis 3; a hat reads as the d-pad). Listen in the editor finds the one you move, the Devices workspace
 shows them all, and a [device profile](#device-profiles) can name them for prompts. The editor's input list
 (`InputControlCatalog`) offers these usual layouts and every axis and button by number.
+
+### Source paths
+
+A path is a source as text: `InputSourcePath.Parse(text)` reads one (a `FormatException` says what is wrong),
+`InputSourcePath.Format(source)` writes one. The editor's *Input* boxes and input list, `BindingShortcuts`,
+device layouts, the input catalog and the GDScript rebinding methods all take the same paths.
+
+- **Device and control:** `<device>:<control>` — `key:space`, `pad:a`, `mouse:left`, `touch:drag`, `pen:pressure`,
+  `gesture:pinch`, `device:gyroscope` (the handheld's own sensor), `inputmap:jump`, `virtual:touch_move`, and
+  `@<type>:<control>` for a backend's device (`@wheel:steering`, `@midi:cc/64`).
+- **Keys:** `key:` by position, `keycode:` by key code, `keylabel:` by printed label; `key:left_shift`,
+  `key:right_ctrl` for one side (only Shift, Ctrl, Alt and Meta have sides: a side on another key, from `ForKey(Key.A, KeyLocation.Left)`
+  or left in the Inspector, is no input and the validator's `invalid-source` error). Two or four keys as an axis:
+  `keys:a/d`, `keys:w/s/a/d`, and `keycodes:` / `keylabels:` for the other matches; `wasd` and `arrows` are short
+  for `keys:w/s/a/d` and `keys:up/down/left/right`. A key with no name of its own (a label such as 'é') is written
+  by its code in hexadecimal: `keylabel:0xe9`.
+- **Device indices:** in brackets after the device, the same for pads, fingers and backend devices:
+  `pad[2]:a`, `touch[1]:drag`, `@xr[1]:trigger`, `@ps5[0]:trigger`. No brackets is any device. A pad's second
+  touchpad is part of the control (`pad[0]:touchpad1/fingers`); buttons and axes by number are `pad:button12`,
+  `pad:axis7+`, `mouse:button12`.
+- **Half axes:** `+` or `-` right after an axis, `pad:left_x+`, `pad:axis3-`.
+- **Composites:** `a + b` (held modifiers, then the value), `a | b` (the strongest); `+` binds tighter than `|`,
+  and parentheses group: `(key:a | key:b) + key:c`. Every mode also has a function form, named after it:
+  `anyof(…)`, `withmodifiers(…)` (written so only with fewer than two parts), `axis1d(…)` to `axis4d(…)`
+  (exactly 2, 4, 6, 8 parts), `pose(…)` and `pose2d(…)` (1 to 4), `ray(…)` (1 or 2). `none` is no input, or a
+  part not set. `pose(@xr:aim/*)` and `ray(@xr:aim/*)` are every part of a backend pose (`aim/position`,
+  `aim/orientation`… as `InputSource.Pose("xr", "aim")` makes them); `pose(@tracker:position)` is a pose of that one
+  control. `skeleton(@xr:hand)` is the same as `@xr:hand`.
+- **Names:** the words the plugin knows (devices, controls, composites) are Godot's enum names in any case, with or
+  without underscores. Names a project chooses — InputMap actions, virtual controls, a backend's device type and
+  control — are kept exactly, case included (`@XR:trigger` is not `@xr:trigger`: device types match exactly at run
+  time). They are written as they are when they hold only letters, digits and `_ - . /`, and in double quotes
+  otherwise, with `\"` for a quote and `\\` for a backslash: `inputmap:"move left"`, `virtual:"a | b"`,
+  `@"my rig"[0]:"knob, left"`.
+- **Spaces** between the parts are allowed (`key:ctrl+key:s` reads as `key:ctrl + key:s`). `Format` writes one
+  canonical spelling: `Format(Parse(text))` gives it back unchanged, aliases (`pad:south`, `pad:lt`, `wasd`)
+  become the names they stand for.
+
+A path names what a source reads, not its settings: the opposing-input rules, a contact's selection and release
+window and a pose's *Allow Mixed Devices* are set on the resource (typing a path over a source keeps them). For every
+valid source, `Parse(Format(source))` reads the same inputs. Sources that are not inputs have no path: Godot's
+sentinel buttons and axes (`Invalid`, `SdlMax`, `Max`, also when made with `ForJoyButton` or `ForJoyAxis`), a side on a key
+without sides, an index below −1, a composite whose part count does not fit its mode. The validator reports them
+(`invalid-source`). `Format` still writes them a text for messages (an index below −1 as it is, `pad[-2]:a`, never
+as any device), and that text does not parse.
 
 ### Value natures
 
@@ -97,18 +142,18 @@ such a modifier on each binding when two inputs of different natures must be tre
 | `Ray` | origin, direction or orientation — or one pointer position | a ray (a pointer is projected through the view camera) |
 
 Skeletons and custom values ride on one backend control (the XR backend commits skeletons when its `Skeletons`
-is on): `@xr:hand`, `@xr:body`, `skeleton(@xr1:hand)`, or
+is on): `@xr:hand`, `@xr:body`, `skeleton(@xr[1]:hand)`, or
 your backend's `SetSkeleton` / `SetCustom` controls (see [structured values](structured-values.md#skeletons)).
 
 Text forms: `axis3d(key:a, key:d, key:q, key:e, key:w, key:s)`, `axis4d(…)` with eight parts, `none` for a
-part not set (`axis2d(key:w, none, key:a, key:d)`), `pose(@xr:aim)` (the pose's parts), `pose(a, b, c, d)`,
-`pose2d(p, h)`, `ray(@xr:aim)`, `ray(mouse:position)`. The X, Z and W pairs follow `Opposing` and Y follows
+part not set (`axis2d(key:w, none, key:a, key:d)`), `pose(@xr:aim/*)` (the pose's parts), `pose(<position>, <orientation>, <linear velocity>, <angular velocity>)`,
+`pose2d(<position>, <heading>)`, `ray(@xr:aim/*)`, `ray(mouse:position)`. The X, Z and W pairs follow `Opposing` and Y follows
 `OpposingVertical` when both of a pair are held.
 
 `CompoundLayout.For(kind)` gives the parts an action of a control type is built from (−X, +X… for axes; pitch,
 yaw and roll for `Euler` and `Quaternion`; a pose's or ray's fields), with their names and which way each pushes;
 `Place(source, out left)` puts an input's parts in those slots and `Build(parts)` makes the input from them —
-for rebinding menus that label each part. Touch and pens also read whole samples: `touch:contact`, `touch2:contact`,
+for rebinding menus that label each part. Touch and pens also read whole samples: `touch:contact`, `touch[2]:contact`,
 `touch:count` (fingers down) and `pen:sample` — see [structured values](structured-values.md).
 
 Use `key:ctrl + key:s` for Save. For gas and brake, use an Axis1D composite with the left trigger as its negative part and the right trigger as its positive part. Enter the sources on the mapping resources. In C#, the equivalent builders are `InputSource.WithModifiers` and `InputSource.Composite`.
@@ -157,8 +202,8 @@ from Bluetooth to a cable — which changes its GUID, and for some Xbox pads its
 the same pad. Identical pads without serials get ids ending in `#2`, `#3`…
 
 Claims are kept by identity: a route claims a device record, connected or missing, and `user.GetOwnedDevices()`
-(the same as `user.Modes.GetOwnedDevices()`) lists what reaches a user; `user.GetUsableDevices()` adds devices shared
-with it. Which devices a user has is the route's business; `user.Modes` decides which input mode those devices put the
+lists what reaches a user; `user.GetUsableDevices()` adds devices shared
+with it. Which devices a user has is the route's business; `user.ControlSchemes` decides which control scheme those devices put the
 user in, and `user.Ownership` is about something else: which binding owns a structured action. A claim follows the pad, not the index: a pad that comes back returns to the user whose
 route claims it, under whatever index it gets (`PreviousIndex` shows where it was), and the user raises
 `DeviceRegained`. A pad of another model that receives a freed index never inherits the claim, and the missing pad
@@ -210,7 +255,7 @@ Each pad gets a `Family` from its name and USB vendor and product ids (`Controll
 show L1/R1, L4/L5/R4/R5 for the back buttons), `device.HardwareFeatures` (what the hardware has:
 `Rumble`, `TriggerRumble`, `AdaptiveTriggers`, `Light`, `MotionSensors`, `Touchpad`, `BackButtons`,
 `Trackpads`, `Microphone`, `ShareButton`, `HDHaptics`) and `device.Features` (what Godot can use on this
-platform now) follow from it. Modes can require features and roles (`InputMode.RequiredFeatures`,
+platform now) follow from it. Control schemes can require features and roles (`InputControlScheme.RequiredFeatures`,
 `RequiredRoles` — e.g. a wheel **and** pedals as separate devices).
 
 ### Mappings for one kind of controller
@@ -219,19 +264,23 @@ A `pad:` input reads any pad: `pad:a` is the bottom face button of an Xbox pad, 
 alike. To give each make its own mapping (an Xbox profile and a PlayStation profile that put different
 actions on the same button), limit the mapping with `ActionBinding.Controllers`:
 
-Set both bindings' source to `pad:a`. Set Jump's controller filter to PlayStation and Dodge's to Xbox. The filters correspond to `ControllerTypeSets.PlayStation` and `ControllerTypeSets.Xbox` in C#.
+Set both bindings' source to `pad:a`. Set Jump's controller filter to PlayStation and Dodge's to Xbox. The filters correspond to `ControllerSets.PlayStation` and `ControllerSets.Xbox` in C#.
 
-- `ControllerTypes` has one flag per recognised model (`DualSense`, `DualShock4`, `XboxSeries`, `SwitchPro`,
-  `JoyConLeft`, `SteamDeck`…), `SteamInput` for Steam Input's virtual pad and `OtherPads` for the rest; `None`
-  (the default) is any controller. `ControllerTypeSets.Xbox`, `PlayStation`, `Nintendo` and `Steam` are the
-  families (Xbox includes the Steam Input pad, which presents itself as one).
-- XR controllers are kinds too: `MetaTouch`, `ValveIndex`, `ViveController`, `MixedReality` (`ControllerTypeSets.XR`).
+- `ControllerFamilies` is a set of `ControllerFamily` values, one flag per recognised controller with the same
+  name (`PlayStation5`, `PlayStation4`, `XboxSeries`, `SwitchPro`, `JoyConLeft`, `SteamDeck`…), `SteamVirtual` for
+  Steam Input's virtual pad and `Generic` for the rest; `None` (the default) is any controller.
+  `ControllerFamily` is one pad and `ControllerFamilies` a set of them: the names match but the numbers do not, so
+  never cast one to the other (test a pad against a set with `ControllerSets.Allows(set, family)`). The flag numbers
+  are what saved resources store, and they do not change.
+  `ControllerSets.Xbox`, `PlayStation`, `Nintendo` and `Steam` are predefined sets for filters and prompts (Xbox
+  includes the Steam Input pad, which presents itself as one).
+- XR controllers have flags too: `MetaTouch`, `ValveIndex`, `ViveController`, `MixedReality` (`ControllerSets.XR`).
   The XR backend tells them by their OpenXR interaction profile (`ControllerDetection.FromXRProfile`, kept up to date
   when the runtime switches controllers), so an `@xr:` mapping limited to a Valve Index reads only Index
   controllers, lists its prompt while an Index is in use, and draws the Index glyphs (`InputGlyphs.GetGlyphNames`
   with the mapping's controllers).
 - While the mapping is read, pads of other types are skipped: sticks, composites and parts too, and an
-  explicit `pad1:a` reads nothing when pad 1 is another make. Keys, mouse, touch and other devices are not
+  explicit `pad[1]:a` reads nothing when pad 1 is another make. Keys, mouse, touch and other devices are not
   affected (the validator notes a limit on an input that reads no pad).
 - Its prompts are listed only for the pad in use (or the style asked for, or `JoypadStyleOverride`); with no
   pad known yet, each limited mapping is listed in its own family's style.
@@ -293,7 +342,7 @@ Quaternion rotation = user.Read<Quaternion>(aim);
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-var rotation := user.get_rotation(aim)
+var rotation: Quaternion = user.get_rotation(aim)
 ```
 
 ---
@@ -326,7 +375,7 @@ Register a `MidiInputBackend` through `EnhancedInput.Instance.AddBackend` in the
 | `pressure` | the channel's pressure (aftertouch), 0…1 |
 | `program` | the last program (preset) chosen, 0…127 |
 
-Each reads any channel; `ch1/…` to `ch16/…` read one (`@midi:ch10/note/38` is a General MIDI snare). `@midi1:` is
+Each reads any channel; `ch1/…` to `ch16/…` read one (`@midi:ch10/note/38` is a General MIDI snare). `@midi[1]:` is
 the second MIDI input. Prompts name them as musicians do ("C4", "Sustain Pedal", "Snare (ch 10)"), and the input
 list has them under **MIDI**: notes by octave, controllers, the drums of channel 10, pitch bend, pressure and
 program. MIDI events reach the backend before the players (`InputBackend.HandleEvent`), and are recorded and
@@ -361,7 +410,7 @@ if user.read(aim)["valid"]:
 ### Haptics and lights
 
 Use the same user's haptics object. Every command has two forms: without a device it reaches all of the user's
-devices; with the `InputDeviceInfo` the routing API gives you, only that device (it follows a pad that comes back under
+devices; with the `InputDeviceInfo` the routing API gives you, passed first, only that device (it follows a pad that comes back under
 another index, and skips a disconnected one, one the user may not use, or another host's). In GDScript the device form
 is the method's `_on` variant, and a `null` device there is an error, so a failed lookup never reaches every device.
 The handheld pulse uses the platform's default amplitude.
@@ -370,7 +419,7 @@ The handheld pulse uses the platform's default amplitude.
 
 ```csharp
 user.Haptics.Rumble(0.3f, 0.8f, 0.25f);           // every device of the user's
-user.Haptics.Rumble(0.3f, 0.8f, 0.25f, device);   // one InputDeviceInfo of the user's
+user.Haptics.Rumble(device, 0.3f, 0.8f, 0.25f);   // one InputDeviceInfo of the user's
 var engine = user.Haptics.Play(engineEffect, loop: true);
 engine.Strength = revs;                           // adjust or stop this instance alone
 engine.Stop();
@@ -382,7 +431,7 @@ user.Haptics.VibrateHandheld(200, -1f);
 ```gdscript
 user.haptics.rumble(0.3, 0.8, 0.25)             # every device of the user's
 user.haptics.rumble_on(device, 0.3, 0.8, 0.25)   # one InputDeviceInfo of the user's
-var engine := user.haptics.play(engine_effect, 1.0, true)
+var engine: HapticHandle = user.haptics.play(engine_effect, 1.0, true)
 engine.set_strength(revs)                         # adjust or stop this instance alone
 engine.stop()
 user.haptics.vibrate_handheld(200, -1.0)
@@ -396,7 +445,7 @@ A `HapticEffect` resource describes a pattern: `Weak` and `Strong` motor strengt
 whether it also buzzes the handheld device. Presets: `Tap`, `Click`, `Bump`, `Thud`, `Heartbeat`,
 `Explosion`, `Engine`, `Constant`. Effects play per device and end on their own; several on one device
 mix per motor by their `Blend` — `Max` (default: the strongest wins), `Add`, or `Override`
-(silences lower `Priority` effects while it plays). `Play(effect, device)` targets one device;
+(silences lower `Priority` effects while it plays). `Play(device, effect)` targets one device;
 effects only ever reach devices the user owns or may use. Each play returns a `HapticHandle`, one playing instance in
 C# and GDScript alike: two systems playing the same effect stop or adjust their own (`StopEffect(effect)` stops every
 instance). `scope.PlayHaptic(effect, loop: true)` stops the effect when the scope ends, so a looping effect never
@@ -419,7 +468,7 @@ Durations are finite: `Rumble(weak, strong, seconds)` with a NaN or infinite `se
 and null). An effect plays until stopped only through `Loop` (or a `Duration` of 0).
 
 Everything scales by the player's `vibration_strength` setting, running effects included (0 turns
-haptics off; see [modes and accessibility](modes-and-accessibility.md)). Backends receive rumble for
+haptics off; see [control schemes and accessibility](modes-and-accessibility.md)). Backends receive rumble for
 their devices. Swap `user.Haptics.Output` for a test double or another output.
 
 Haptics follow ownership: an effect aimed at a device stops when the device goes to another player,
@@ -443,3 +492,20 @@ For wheels: `user.Haptics.SetForceFeedback(new ForceFeedback { Spring = 0.5f, Da
 each physics step (or `ForceFeedback.Centering()`, `ForceFeedback.None` to release). It reaches the
 player's backend devices (`InputBackend.SetForceFeedback`) and pads whose `user.Haptics.Output` implements
 `IForceFeedbackOutput`, scaled by the `force_feedback_strength` setting.
+
+### What a command's result means
+
+Every output command answers the same question: did the command go to at least one output that reports the
+capability? It never says that the hardware applied it, because no platform confirms that.
+
+| Command | `true` (or a handle) when | `false` (or null) when |
+|---|---|---|
+| `Play`, `Rumble` | always a handle without a device (the effect reaches devices as the user gets them); with one, a handle when it is a connected pad or backend device of the user's | the device form only: the device cannot be reached |
+| `SetLight` | at least one pad that reports a light got the color | none of the user's pads reports a light, or there is no output |
+| `SetTriggerResistance` | at least one pad with adaptive triggers got it, through an `IAdaptiveTriggerOutput` | no such pad, or the output does not implement it |
+| `SetForceFeedback` | at least one backend device or `IForceFeedbackOutput` pad got it | no device of the user's takes force feedback |
+| `VibrateHandheld` | the user has the touchscreen and the vibration strength is above 0 | it has no touchscreen, vibration is off, or there is no output |
+
+The device form is false as well for a device that is disconnected, owned by another user or another host's. In
+GDScript the results are the same bools; a `null` device on an `_on` form is an error.
+

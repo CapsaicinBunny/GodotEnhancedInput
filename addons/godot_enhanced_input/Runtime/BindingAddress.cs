@@ -3,8 +3,7 @@ using System;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// One occurrence of a binding: a context plus the binding's stable <see cref="ActionBinding.Id"/> (api-proposal.md
-/// §2.6, §2.7). One <see cref="ActionBinding"/> resource can be listed by several contexts and resolved differently in
+/// One occurrence of a binding: a context plus the binding's stable <see cref="ActionBinding.Id"/>. One <see cref="ActionBinding"/> resource can be listed by several contexts and resolved differently in
 /// each under a layout, so the address names the context too, never the resource or its rebind id alone.
 /// </summary>
 public readonly struct BindingAddress : IEquatable<BindingAddress>

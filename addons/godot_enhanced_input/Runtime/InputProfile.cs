@@ -7,9 +7,9 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// One player's rebinding choices: for each rebind id, the source that replaces the binding's own.
+/// One user's rebinding choices: for each rebind id, the source that replaces the binding's own.
 /// A null source means "cleared" (the binding reads nothing). Ids that no current binding uses are
-/// kept, so a profile survives contexts that are not loaded yet. It also keeps the player's settings and
+/// kept, so a profile survives contexts that are not loaded yet. It also keeps the user's settings and
 /// the binding layout they chose (<see cref="Layout"/>).
 /// </summary>
 public sealed class InputProfile
@@ -24,6 +24,10 @@ public sealed class InputProfile
     public string Name { get; set; } = "default";
 
     /// <summary>Raised whenever an override is added, changed or removed.</summary>
+    /// <remarks>
+    /// The users the profile is given to have heard of the change before it is raised (they use it from their next
+    /// tick). A handler that throws reaches the call that changed the profile, and the handlers after it are not called.
+    /// </remarks>
     public event Action Changed
     {
         add => _changed += value;
@@ -32,9 +36,17 @@ public sealed class InputProfile
 
     private Action _changed;
 
-    // Raised just before Changed: an open rebinding session records the change here, so every Changed handler (the
-    // runtime's BindingsChanged among them) already sees it as an undo step.
+    // The plugin's own listeners, raised just before Changed, so a game's Changed handler that throws cannot keep them
+    // from hearing of the change: an open rebinding session first (ObserveFirst), which records the change, so every
+    // later handler (the runtimes' BindingsChanged among them) already sees it as an undo step; then every runtime the
+    // profile is given to, which rebuilds its bindings from it (owner decision D1 of the Step 7 closure, #146).
     internal event Action ChangedFirst;
+
+    // Adds a listener ahead of the others on ChangedFirst (removed with -=, as any).
+    internal void ObserveFirst(Action listener) => ChangedFirst = listener + ChangedFirst;
+
+    // Tests: how many of the plugin's listeners the profile has.
+    internal int PluginListeners => ChangedFirst?.GetInvocationList().Length ?? 0;
 
     private void InvokeChanged()
     {
@@ -43,8 +55,8 @@ public sealed class InputProfile
     }
 
     /// <summary>
-    /// The binding layout the player chose, by id ("" : the base bindings), or null when the profile does not say
-    /// (the player keeps the layout it has). <see cref="InputPlayer.SetLayout(string)"/> records it here, and a player
+    /// The binding layout the user chose, by id ("" : the base bindings), or null when the profile does not say
+    /// (the user keeps the layout it has). <see cref="InputUserLayouts.Set(string)"/> records it here, and a user
     /// given this profile switches to it once its configuration has that layout.
     /// </summary>
     public string Layout
@@ -240,19 +252,14 @@ public sealed class InputProfile
     internal static InputProfile FromJson(string text, List<string> warnings, out ProfileLoadStatus status)
     {
         status = ProfileLoadStatus.NotAProfile;
-        JsonNode root;
-        try { root = JsonNode.Parse(text ?? string.Empty); }
-        catch (JsonException e) { warnings?.Add($"not JSON: {e.Message}"); return null; }
-
-        if (root is not JsonObject obj || !JsonIO.TryWholeNumber(obj["format"], out var format))
+        // The envelope (JSON object, no repeated key, a format number this version reads) is checked as every saved
+        // format's is; the entries below are this format's own.
+        var opened = SavedJsonFormats.Profile.Open(text, out var obj, out _, out var problem);
+        if (opened != SavedJsonStatus.Ok)
         {
-            warnings?.Add("not an input profile (no format number)");
-            return null;
-        }
-        if (format > FormatVersion || format < 1)
-        {
-            warnings?.Add($"profile format {format} is not supported (this version reads up to {FormatVersion})");
-            status = ProfileLoadStatus.UnsupportedFormat;
+            warnings?.Add(problem);
+            if (opened is SavedJsonStatus.Newer or SavedJsonStatus.Older) status = ProfileLoadStatus.UnsupportedFormat;
+            else if (opened == SavedJsonStatus.TooLarge) status = ProfileLoadStatus.Unreadable;
             return null;
         }
         status = ProfileLoadStatus.Loaded;
@@ -265,6 +272,11 @@ public sealed class InputProfile
         {
             foreach (var entry in entries)
             {
+                if (entry is JsonObject repeatedEntry && !SavedJsonFormat.HasUniqueKeys(repeatedEntry))
+                {
+                    warnings?.Add("skipped an entry that repeats a key");
+                    continue;
+                }
                 if (entry is not JsonObject item || item["id"] is not JsonValue idValue || !idValue.TryGetValue<string>(out var id) || string.IsNullOrEmpty(id))
                 {
                     warnings?.Add("skipped an entry without an id");
@@ -276,15 +288,24 @@ public sealed class InputProfile
                     warnings?.Add($"skipped '{id}': {error}");
                     continue;
                 }
+                // An id given twice keeps its last readable entry, as it always did; now that is said.
+                if (profile._overrides.ContainsKey(id)) warnings?.Add($"'{id}' is repeated; its last entry is used");
                 profile._overrides[id] = source.Kind == SourceKind.None ? null : source;
             }
         }
 
-        if (obj["settings"] is JsonObject stored)
+        if (obj["settings"] is JsonObject repeatedSettings && !SavedJsonFormat.HasUniqueKeys(repeatedSettings))
+            warnings?.Add("skipped the settings: a setting is repeated");
+        else if (obj["settings"] is JsonObject stored)
         {
             foreach (var pair in stored)
             {
-                if (pair.Value is JsonValue value && value.TryGetValue<double>(out var number)) profile._settings[pair.Key] = number;
+                // A number too large for a double reads as infinity, which JSON cannot hold: the profile could not be saved.
+                if (pair.Value is JsonValue value && value.TryGetValue<double>(out var number))
+                {
+                    if (double.IsFinite(number)) profile._settings[pair.Key] = number;
+                    else warnings?.Add($"skipped setting '{pair.Key}': out of range");
+                }
                 else if (pair.Value is JsonValue flag && flag.TryGetValue<bool>(out var yes)) profile._settings[pair.Key] = yes ? 1 : 0;
                 else warnings?.Add($"skipped setting '{pair.Key}': not a number");
             }
@@ -296,8 +317,10 @@ public sealed class InputProfile
     public Error Save(string path)
     {
         if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(path.GetFile())) return Error.InvalidParameter;
-        // Written to a temporary file, then moved over the old one, so a crash never leaves half a profile.
-        return TextFiles.Write(path, ToJson(), atomic: true);
+        // Written to a new temporary file, checked, then moved over the old one (TextFiles.Write): a failed save leaves
+        // the old profile as it was.
+        // A file there that this version cannot read (a newer format, a damaged file) is kept first (SavedFileBackups).
+        return SavedFileBackups.Save(SavedJsonFormats.Profile, path, ToJson());
     }
 
     /// <summary>Reads a profile file, or returns null if it is missing or unreadable, or the path is blank (warnings are pushed to Godot's log).</summary>
@@ -311,7 +334,7 @@ public sealed class InputProfile
             status = ProfileLoadStatus.InvalidName;   // no file can have it, as Save refuses it: nothing to look for
             return null;
         }
-        var read = TextFiles.Read(path, out var text);
+        var read = TextFiles.Read(path, SavedJsonFormats.Profile.MaxBytes, out var text);
         if (read == Error.FileNotFound)
         {
             status = ProfileLoadStatus.Missing;
@@ -320,8 +343,11 @@ public sealed class InputProfile
         if (read != Error.Ok)
         {
             status = ProfileLoadStatus.Unreadable;
-            warnings?.Add($"could not open the file ({read})");
-            GD.PushWarning($"[GodotEnhancedInput] {path}: could not open the file ({read})");
+            string why = read == Error.ParameterRangeError
+                ? $"larger than the {SavedJsonFormats.Profile.MaxSize} a profile may be; not read"
+                : $"could not open the file ({read})";
+            warnings?.Add(why);
+            GD.PushWarning($"[GodotEnhancedInput] {path}: {why}");
             return null;
         }
 

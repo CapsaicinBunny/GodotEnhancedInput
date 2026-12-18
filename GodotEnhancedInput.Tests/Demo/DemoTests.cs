@@ -100,13 +100,19 @@ public class DemoTests(EngineFixture fixture)
     public void TheDemo_LoadsEveryModifierAndTrigger()
     {
         // The demo's saved files load (Fresh fails on a file naming a script the plugin no longer has), every slot filled.
-        foreach (var context in new[] { Fresh<EnhancedInputMappingContext>(Gameplay), Fresh<EnhancedInputMappingContext>(Menu) })
+        var content = new DemoContent();
+        foreach (var (context, saved) in new[] { (Fresh<EnhancedInputMappingContext>(Gameplay), content.Gameplay), (Fresh<EnhancedInputMappingContext>(Menu), content.Menu) })
+        {
+            // The checks below run over the loaded bindings: a context that loaded empty would pass them on nothing.
+            context.Bindings.Should().NotBeEmpty(context.Name);
+            context.Bindings.Count.Should().Be(saved.Bindings.Count, $"{context.Name} loads every binding it was saved with");
             foreach (var binding in context.Bindings)
             {
                 binding.Triggers.Should().NotContainNulls($"{context.Name}: {binding}");
                 binding.Modifiers.Should().NotContainNulls($"{context.Name}: {binding}");
             }
-        foreach (var name in new DemoContent().AllActions.Select(a => a.Name))
+        }
+        foreach (var name in content.AllActions.Select(a => a.Name))
         {
             var action = Fresh<EnhancedInputAction>($"{DemoContent.Folder}/actions/{name}.tres");
             action.Triggers.Should().NotContainNulls(name);

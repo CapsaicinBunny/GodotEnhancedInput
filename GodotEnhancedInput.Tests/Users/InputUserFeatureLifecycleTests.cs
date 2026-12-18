@@ -34,13 +34,13 @@ public sealed class InputUserFeatureLifecycleTests
     private static bool IsChange(MethodInfo m) => m.GetCustomAttribute(ChangeMark) != null;
 
     // Real arguments: the members check the user before or after their arguments, and either way must be reached.
-    private sealed record Arguments(EnhancedInputAction Action, EnhancedInputMappingContext Context, ActionBinding Binding, InputMode Mode, InputBindingLayout Layout);
+    private sealed record Arguments(EnhancedInputAction Action, EnhancedInputMappingContext Context, ActionBinding Binding, InputControlScheme Mode, InputBindingLayout Layout);
 
     private static Arguments MakeArguments()
     {
         var action = Make.Action("jump");
         var binding = Make.Bind(action, Key.Space);
-        return new Arguments(action, Make.Context("game", binding), binding, new InputMode { Id = "pad" }, new InputBindingLayout { Id = "alt" });
+        return new Arguments(action, Make.Context("game", binding), binding, new InputControlScheme { Id = "pad" }, new InputBindingLayout { Id = "alt" });
     }
 
     private static object Argument(ParameterInfo p, Arguments a)
@@ -49,7 +49,7 @@ public sealed class InputUserFeatureLifecycleTests
         if (t == typeof(EnhancedInputAction)) return a.Action;
         if (t == typeof(EnhancedInputMappingContext)) return a.Context;
         if (t == typeof(ActionBinding)) return a.Binding;
-        if (t == typeof(InputMode)) return a.Mode;
+        if (t == typeof(InputControlScheme)) return a.Mode;
         if (t == typeof(InputBindingLayout)) return a.Layout;
         if (t == typeof(HapticEffect)) return HapticEffect.Constant(0.5f, 0.5f, 0.1f);
         if (t == typeof(InputRecording)) return new InputRecording();
@@ -77,14 +77,15 @@ public sealed class InputUserFeatureLifecycleTests
     [Fact]
     public void TheFeatureObjects_AreFound_AndEveryMethodIsAReadOrAChange()
     {
-        Assert.Superset(new HashSet<string> { "Layouts", "Prompts", "Modes", "View", "Sensors", "Rebinding", "Profiles", "Ownership", "Haptics", "Recording", "Diagnostics" },
+        Assert.Superset(new HashSet<string> { "Layouts", "Prompts", "ControlSchemes", "Settings", "View", "Sensors", "Rebinding", "Profiles", "Ownership", "Haptics", "Recording", "Diagnostics" },
             FeatureProperties.Select(p => p.Name).ToHashSet());
         foreach (var property in FeatureProperties)
         {
             var type = property.PropertyType;
             Assert.True(type.IsSealed && type.BaseType == typeof(RefCounted), $"{type.Name} is a sealed RefCounted: no public base class");
-            var lower = typeof(InputUser).GetProperty(property.Name.ToLowerInvariant());
-            Assert.True(lower != null && lower.PropertyType == type, $"GDScript reads it as user.{property.Name.ToLowerInvariant()}");
+            var script = System.Text.RegularExpressions.Regex.Replace(property.Name, "(?<=.)([A-Z])", "_$1").ToLowerInvariant();
+            var lower = typeof(InputUser).GetProperty(script);
+            Assert.True(lower != null && lower.PropertyType == type, $"GDScript reads it as user.{script}");
             foreach (var m in Methods(type))
                 Assert.True((m.GetCustomAttribute(ReadMark) != null) ^ IsChange(m), $"{type.Name}.{m.Name} is marked as a read or a change, not both");
         }
@@ -97,7 +98,7 @@ public sealed class InputUserFeatureLifecycleTests
         ["InputUserPrompts.BBCode"] = "bbcode",
         ["InputUserPrompts.DeviceSwitched"] = "",            // a C# event: GDScript has the InputDeviceChanged signal
         ["InputUserView.PointerRayProjector"] = "",          // a C# delegate
-        ["InputUserModes.Lock"] = "lock",
+        ["InputUserControlSchemes.Lock"] = "lock",
         ["InputUserLayouts.Set"] = "set_layout",                // `set` would hide Object.set from typed GDScript
         ["InputUserLayouts.TrySet"] = "set_layout",             // GDScript reports a failure the Try way already
         ["InputUserOwnership.Get"] = "get_owner",              // `get` would hide Object.get from typed GDScript
@@ -119,7 +120,7 @@ public sealed class InputUserFeatureLifecycleTests
         => type.GetEvents(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).Where(e => !IsSignalEvent(e));
 
     private static bool LoadsAProfile(MethodInfo m)
-        => m.DeclaringType == typeof(InputUserProfiles) && m.Name is "load" or "load_named" or "import_preset" or "apply_preset";
+        => m.DeclaringType == typeof(InputUserProfiles) && m.Name is "load" or "load_named" or "apply_preset";
 
     private static string Snake(string name) => string.Concat(name.Select((c, i) => char.IsUpper(c) ? (i > 0 ? "_" : "") + char.ToLowerInvariant(c) : c.ToString()));
 
@@ -189,8 +190,8 @@ public sealed class InputUserFeatureLifecycleTests
                         Assert.True(error is ObjectDisposedException, $"{Name(feature, m)}, a change, on a closed user: {error?.GetType().Name ?? "no error"}");
                     else
                         // The neutral result: false, null, ERR_UNAVAILABLE (a GDScript save returns Godot's Error), or
-                        // ProfileLoadStatus.None (a GDScript load returns how it went).
-                        Assert.True(error == null && (result is null or false || result is int code
+                        // ProfileLoadStatus.None (a GDScript load returns how it went); scripts get either as an int.
+                        Assert.True(error == null && (result is null or false || result is int or Error or ProfileLoadStatus && Convert.ToInt32(result) is var code
                                 && (code == (int)Error.Unavailable || (LoadsAProfile(m) && code == (int)ProfileLoadStatus.None))),
                             $"{Name(feature, m)}, a GDScript change, on a closed user gave {result} / {error}");
                 }
@@ -244,7 +245,7 @@ public sealed class InputUserFeatureLifecycleTests
         host.Free();
         Assert.All(features, f => Assert.Null(((IUserFeature)f).Access.State.Runtime));
         Assert.Equal(string.Empty, user.Layouts.Id);
-        Assert.Null(user.Modes.Active);
+        Assert.Null(user.ControlSchemes.Active);
         Assert.Throws<ObjectDisposedException>(() => user.Layouts.Set("any"));
     }
 

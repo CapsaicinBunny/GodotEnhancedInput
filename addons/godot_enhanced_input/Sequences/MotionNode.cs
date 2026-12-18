@@ -1,4 +1,5 @@
 using Godot;
+using System.Globalization;
 
 namespace GodotEnhancedInput;
 
@@ -34,6 +35,7 @@ public enum TurnSense
 /// (0, −1), right is (1, 0). Letting the stick go back to the middle starts a turn over.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class MotionNode : InputStepNode
 {
     /// <summary>What is read.</summary>
@@ -49,13 +51,16 @@ public partial class MotionNode : InputStepNode
     [Export] public EnhancedInputAction Action { get; set; }
 
     /// <inheritdoc/>
-    protected override StepSource GetSource() => Source;
+    [IgnoreMember]
+    private protected override StepSource GetSource() => Source;
 
     /// <inheritdoc/>
-    protected override InputSource GetInput() => Input;
+    [IgnoreMember]
+    private protected override InputSource GetInput() => Input;
 
     /// <inheritdoc/>
-    protected override EnhancedInputAction GetAction() => Action;
+    [IgnoreMember]
+    private protected override EnhancedInputAction GetAction() => Action;
 
     /// <summary>The motion.</summary>
     [Help("Direction, Quarter Circle, Half Circle (ending at Direction), Rotation (any end), Flick or Charge.")]
@@ -117,17 +122,20 @@ public partial class MotionNode : InputStepNode
     private bool _flickTowardsDirection;
 
     /// <summary>A rotation of a stick.</summary>
+    [IgnoreMember]
     public static MotionNode Rotate(InputSource stick, float degrees, TurnSense sense)
         => new() { Input = stick, Kind = MotionKind.Rotation, Degrees = degrees, Sense = sense };
 
     /// <summary>A motion of a stick.</summary>
+    [IgnoreMember]
     public static MotionNode Of(InputSource stick, MotionKind kind, Vector2 direction, TurnSense sense = TurnSense.Clockwise)
         => new() { Input = stick, Kind = kind, Direction = direction, Sense = sense };
 
     /// <inheritdoc/>
-    public override bool ReadsUnsupportedValue => ReadsStructured;
+    internal override bool ReadsUnsupportedValue => ReadsStructured;
 
     /// <inheritdoc/>
+    [ApiTier(ApiTier.Extension)]
     public override ActionValueKind? StepValueKind => ActionValueKind.Axis2D;
 
     private Vector2 Read(in SequenceContext context, NodeRun run)
@@ -147,6 +155,7 @@ public partial class MotionNode : InputStepNode
         return new Vector2(v.X, v.Y);
     }
 
+    [IgnoreMember]
     private bool InSector(Vector2 value) => DirectionSector.Contains(Direction, SectorDegrees, value);
 
     private float Needed => Kind switch
@@ -230,13 +239,14 @@ public partial class MotionNode : InputStepNode
             MotionKind.QuarterCircle => $"{what} {turn} quarter to {DirectionName(Direction)}",
             MotionKind.HalfCircle => $"{what} {turn} half to {DirectionName(Direction)}",
             MotionKind.Flick => $"{what} flick",
-            MotionKind.Charge => $"{what} charge {DirectionName(Direction)} {ChargeSeconds:0.##} s",
-            _ => $"{what} {turn} {Degrees:0}°",
+            MotionKind.Charge => string.Create(CultureInfo.InvariantCulture, $"{what} charge {DirectionName(Direction)} {ChargeSeconds:0.##} s"),
+            _ => string.Create(CultureInfo.InvariantCulture, $"{what} {turn} {Degrees:0}°"),
         };
     }
 
     /// <summary>"up", "down-right"… for a direction on screen.</summary>
-    public static string DirectionName(Vector2 direction)
+    [IgnoreMember]
+    internal static string DirectionName(Vector2 direction)
     {
         if (direction == Vector2.Zero) return "(none)";
         string[] names = { "right", "down-right", "down", "down-left", "left", "up-left", "up", "up-right" };

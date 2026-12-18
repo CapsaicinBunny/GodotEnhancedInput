@@ -15,7 +15,7 @@ public static class EnhancedInputSettings
     /// <summary>The <see cref="EnhancedInputConfig"/> every user loads (empty: none).</summary>
     public const string Config = "enhanced_input/general/config";
 
-    /// <summary>When players are ticked (<see cref="TickMode"/>).</summary>
+    /// <summary>When users are ticked (<see cref="TickMode"/>).</summary>
     public const string Ticking = "enhanced_input/general/tick_mode";
 
     /// <summary>How event intake shares input with the GUI (<see cref="GuiPolicy"/>).</summary>
@@ -37,7 +37,7 @@ public static class EnhancedInputSettings
     };
 
     /// <summary>Adds the settings to Project Settings with their defaults and editors (the plugin does this).</summary>
-    public static void Register()
+    internal static void Register()
     {
         foreach (var (name, value, type, hint, hintString) in All)
         {
@@ -55,7 +55,7 @@ public static class EnhancedInputSettings
     }
 
     /// <summary>Applies the project's settings to the system (the autoload does this when it enters the tree).</summary>
-    public static void ApplyTo(EnhancedInput system)
+    internal static void ApplyTo(EnhancedInput system)
     {
         if (system == null) return;
         if (Has(Ticking)) system.TickMode = (TickMode)ProjectSettings.GetSetting(Ticking).AsInt32();

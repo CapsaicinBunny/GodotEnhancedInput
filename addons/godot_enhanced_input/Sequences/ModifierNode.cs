@@ -9,6 +9,7 @@ namespace GodotEnhancedInput;
 /// furthest from the step runs first. It is not a step: the sequence never waits on it.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class ModifierNode : SequenceNode
 {
     /// <summary>The modifier (any; ones that cannot apply to the step's value are skipped).</summary>
@@ -16,10 +17,11 @@ public partial class ModifierNode : SequenceNode
     [Export] public InputModifier Modifier { get; set; }
 
     /// <summary>A node for a modifier.</summary>
+    [IgnoreMember]
     public static ModifierNode Of(InputModifier modifier) => new() { Modifier = modifier };
 
     /// <inheritdoc/>
-    public override bool IsStep => false;
+    internal override bool IsStep => false;
 
     /// <inheritdoc/>
     public override bool HasWindow => false;
@@ -28,7 +30,7 @@ public partial class ModifierNode : SequenceNode
     public override NodeResult Update(in SequenceContext context, NodeRun run) => NodeResult.Waiting;
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => Modifier != null && Modifier.ReadsOtherActions;
+    public override bool ReadsOtherActions => Modifier != null && Modifier.ReadsActions();
 
     /// <inheritdoc/>
     public override void CollectActions(List<EnhancedInputAction> into) { }

@@ -1,0 +1,10 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Conditions/SettingCondition.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+UpperLevel = 1.25
+Level = 1.25
+Comparison = 3
+Setting = "fx_setting"

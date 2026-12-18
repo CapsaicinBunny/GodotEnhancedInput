@@ -80,6 +80,12 @@ public sealed class TraceLog
 {
     public List<TraceStep> Steps { get; set; } = new();
 
+    /// <summary>
+    /// The answers to the trace's ConsumeBuffered operations, in order (null when it has none, so logs of traces
+    /// without them, goldens included, are written as before).
+    /// </summary>
+    public List<bool> Consumed { get; set; }
+
     public string ToJson() => JsonSerializer.Serialize(this, InputTrace.Json);
 
     public static TraceLog FromJson(string json) => JsonSerializer.Deserialize<TraceLog>(json, InputTrace.Json);

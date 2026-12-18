@@ -1,10 +1,11 @@
 using Godot;
+using System.Globalization;
 
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// True while a player setting is on (a flag) or within a range: "precision mode on" (an accessibility option),
-/// "sensitivity at least 1.5". See <see cref="InputPlayer.GetSetting"/>.
+/// True while a user setting is on (a flag) or within a range: "precision mode on" (an accessibility option),
+/// "sensitivity at least 1.5". See <see cref="InputUserSettings.GetValue"/>.
 /// </summary>
 [Tool]
 [BuiltInStage]
@@ -35,5 +36,5 @@ public partial class SettingCondition : InputCondition
     }
 
     /// <inheritdoc/>
-    public override string Describe() => string.IsNullOrEmpty(Setting) ? "(no setting)" : Comparison == ValueComparison.Above && Level == 1f ? $"{Setting} on" : $"{Setting} {Comparison} {Level:0.###}";
+    public override string Describe() => string.IsNullOrEmpty(Setting) ? "(no setting)" : Comparison == ValueComparison.Above && Level == 1f ? $"{Setting} on" : string.Create(CultureInfo.InvariantCulture, $"{Setting} {Comparison} {Level:0.###}");
 }

@@ -9,6 +9,7 @@ namespace GodotEnhancedInput;
 /// "A + B", "LB + RB + X". Each must be a fresh press after the node is reached.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class ChordNode : SequenceNode
 {
     /// <summary>The inputs (keys, buttons, axes).</summary>
@@ -24,10 +25,10 @@ public partial class ChordNode : SequenceNode
     [Export(PropertyHint.Range, "0,1,0.01,or_greater,suffix:s")] public float WindowSeconds { get; set; } = 0.1f;
 
     /// <inheritdoc/>
-    public override int Parts => (Inputs?.Count ?? 0) + (Actions?.Count ?? 0);
+    internal override int Parts => (Inputs?.Count ?? 0) + (Actions?.Count ?? 0);
 
     /// <inheritdoc/>
-    public override bool ReadsUnsupportedValue
+    internal override bool ReadsUnsupportedValue
     {
         get
         {

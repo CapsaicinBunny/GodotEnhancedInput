@@ -4,7 +4,7 @@
 
 Separate input edges, action phase, action dispatch, and data-authored effects before choosing a callback.
 
-- [ActionEvent](ActionEvent.md)
+- [ActionEventEffect](ActionEventEffect.md)
 - [ActionEventArgs](ActionEventArgs.md)
 - [ActionEventMoment](ActionEventMoment.md)
 - [ActionEventRecord](ActionEventRecord.md)

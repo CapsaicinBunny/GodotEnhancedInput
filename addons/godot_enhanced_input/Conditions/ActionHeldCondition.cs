@@ -28,6 +28,7 @@ public partial class ActionHeldCondition : InputCondition
     private EnhancedInputAction _action;
 
     /// <summary>A condition on an action being held.</summary>
+    [IgnoreMember]
     public static ActionHeldCondition Of(EnhancedInputAction action) => new() { Action = action };
 
     /// <inheritdoc/>

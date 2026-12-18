@@ -1,0 +1,53 @@
+{
+  "Version": 1,
+  "Scenario": "rich",
+  "Users": 1,
+  "Seed": 20261235,
+  "Note": "Found by shrinking rich seed 20261235 (Step 8): a buffered press consumed between the events of a frame reads the last tick's state, so it uses the earlier press; the press that arrived since becomes an activation of its own at the tick and is consumed once after it. Two presses, two consumptions, never one press twice.",
+  "Ops": [
+    {
+      "At": 4090255,
+      "Name": "B",
+      "Pressed": true
+    },
+    {
+      "Kind": "Tick",
+      "At": 4094442,
+      "Delta": 3.0944444444444446
+    },
+    {
+      "At": 4095839,
+      "Name": "B"
+    },
+    {
+      "At": 4095873,
+      "Name": "B",
+      "Pressed": true
+    },
+    {
+      "Kind": "ConsumeBuffered",
+      "At": 4104189,
+      "Name": "dodge"
+    },
+    {
+      "Kind": "Tick",
+      "At": 4151386,
+      "Delta": 0.05694444444444445
+    },
+    {
+      "Kind": "ConsumeBuffered",
+      "At": 4190609,
+      "Name": "dodge"
+    },
+    {
+      "Kind": "ClearInput",
+      "At": 5763055,
+      "Text": "Cleared"
+    },
+    {
+      "Kind": "Tick",
+      "At": 6948607,
+      "Delta": 2.7972222222222225
+    }
+  ]
+}

@@ -34,6 +34,7 @@ internal sealed partial class EngineErrorLog : Logger
     }
 
     /// <summary>Forgets the errors reported so far.</summary>
+    [IgnoreMember]
     public void Clear()
     {
         lock (_entries) _entries.Clear();

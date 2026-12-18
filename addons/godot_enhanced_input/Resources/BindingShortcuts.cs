@@ -14,7 +14,7 @@ namespace GodotEnhancedInput;
 /// gameplay.Add(look, "pad:right_stick").Deadzone(0.15f).Scale(3f);
 /// gameplay.Add(fire, "key:space").When(ActionHeldCondition.Of(aim));
 /// </code>
-/// A binding's shortcuts change it in place and tell the context it was added to, so players using that context pick
+/// A binding's shortcuts change it in place and tell the context it was added to, so users using that context pick
 /// the change up at their next tick. Conditions go on with <see cref="ActionBinding.When"/> and
 /// <see cref="ActionBinding.Unless"/>; anything that is not a modifier or trigger among the extras is refused before
 /// anything is added.
@@ -26,6 +26,7 @@ public partial class EnhancedInputMappingContext
     /// one (<see cref="FormatException"/>) or an extra that is not a modifier or trigger (<see cref="ArgumentException"/>)
     /// adds nothing.
     /// </summary>
+    [IgnoreMember]
     public ActionBinding Add(EnhancedInputAction action, string path, params Resource[] modifiersAndTriggers)
         => Add(action, InputSourcePath.Parse(path), modifiersAndTriggers);
 
@@ -34,6 +35,7 @@ public partial class EnhancedInputMappingContext
     /// read first: when one is not a path (<see cref="FormatException"/>), none is added, so a corrected retry adds
     /// each once.
     /// </summary>
+    [IgnoreMember]
     public EnhancedInputMappingContext Bind(EnhancedInputAction action, params string[] paths)
     {
         if (paths == null || paths.Length == 0) return this;
@@ -52,6 +54,7 @@ public partial class ActionBinding
     /// (use <see cref="When"/> or <see cref="Unless"/>), a null or any other resource throws
     /// <see cref="ArgumentException"/> naming it, and nothing is added.
     /// </summary>
+    [IgnoreMember]
     public ActionBinding With(params Resource[] modifiersAndTriggers)
     {
         AddExtras(modifiersAndTriggers, nameof(modifiersAndTriggers));
@@ -60,6 +63,7 @@ public partial class ActionBinding
     }
 
     // Puts modifiers and triggers on the binding in order, once every one is known to be one.
+    [IgnoreMember]
     internal void AddExtras(Resource[] extras, string parameter)
     {
         if (extras == null || extras.Length == 0) return;
@@ -76,8 +80,8 @@ public partial class ActionBinding
         }
         foreach (var extra in extras)
         {
-            if (extra is InputModifier modifier) Modifiers.Add(modifier);
-            else Triggers.Add((InputTrigger)extra);
+            if (extra is InputModifier modifier) ModifierList.Add(modifier);
+            else TriggerList.Add((InputTrigger)extra);
         }
     }
 
@@ -85,6 +89,7 @@ public partial class ActionBinding
     private System.Collections.Generic.List<ulong> _ownerIds;
 
     /// <summary>Notes a context that holds this binding (a binding resource may be shared by several).</summary>
+    [IgnoreMember]
     internal void BelongsTo(Resource owner)
     {
         if (owner == null) return;
@@ -93,7 +98,8 @@ public partial class ActionBinding
         if (!_ownerIds.Contains(id)) _ownerIds.Add(id);
     }
 
-    /// <summary>Invalidates the plans of players using a context or layout that still holds the binding.</summary>
+    /// <summary>Invalidates the plans of users using a context or layout that still holds the binding.</summary>
+    [IgnoreMember]
     internal void Edited()
     {
         if (_ownerIds == null) return;
@@ -101,7 +107,7 @@ public partial class ActionBinding
         {
             switch (GodotObject.InstanceFromId(_ownerIds[i]))
             {
-                case EnhancedInputMappingContext context when context.Bindings.Contains(this):
+                case EnhancedInputMappingContext context when context.BindingList.Items.Contains(this):
                     context.NotifyBindingsChanged();
                     break;
                 case InputBindingLayout layout when layout.ContainsAddedBinding(this):
@@ -115,37 +121,46 @@ public partial class ActionBinding
     }
 
     /// <summary>Fires once when the input goes down (<see cref="PressedTrigger"/>).</summary>
+    [IgnoreMember]
     public ActionBinding Pressed() => With(new PressedTrigger());
 
     /// <summary>Fires once when the input is let go (<see cref="ReleasedTrigger"/>).</summary>
+    [IgnoreMember]
     public ActionBinding Released() => With(new ReleasedTrigger());
 
     /// <summary>Fires after the input is held for <paramref name="seconds"/> (<see cref="HoldTrigger"/>).</summary>
-    public ActionBinding Hold(float seconds = 0.5f, bool once = false) => With(new HoldTrigger { HoldSeconds = seconds, OneShot = once });
+    [IgnoreMember]
+    public ActionBinding Hold(float seconds = 0.5f, bool oneShot = false) => With(new HoldTrigger { HoldSeconds = seconds, OneShot = oneShot });
 
     /// <summary>
     /// Fires on a release within <paramref name="seconds"/> of the press (<see cref="TapTrigger"/>); with
     /// <paramref name="taps"/> above 1, on the release that completes that many taps (2: a double tap).
     /// </summary>
+    [IgnoreMember]
     public ActionBinding Tap(float seconds = 0.2f, int taps = 1) => With(new TapTrigger { TapSeconds = seconds, Taps = taps });
 
     /// <summary>
     /// Fires only while <paramref name="condition"/> holds (<see cref="ConditionTrigger"/>, Require); with
     /// <paramref name="atPress"/>, only if it already held when the input went down (modifier-first chords).
     /// </summary>
+    [IgnoreMember]
     public ActionBinding When(InputCondition condition, bool atPress = false)
         => With(new ConditionTrigger { Condition = condition, CheckAt = atPress ? ConditionCheck.AtPress : ConditionCheck.Always });
 
     /// <summary>Stays quiet while <paramref name="condition"/> holds (<see cref="ConditionTrigger"/>, Block).</summary>
+    [IgnoreMember]
     public ActionBinding Unless(InputCondition condition)
         => With(new ConditionTrigger { Condition = condition, Mode = ConditionTriggerMode.Block });
 
     /// <summary>Ignores small movement (<see cref="DeadzoneModifier"/>, radial).</summary>
+    [IgnoreMember]
     public ActionBinding Deadzone(float lower = 0.2f, float upper = 1f) => With(new DeadzoneModifier { Lower = lower, Upper = upper });
 
     /// <summary>Multiplies the value, every component of it (<see cref="ScaleModifier"/>, W of 4D values too).</summary>
+    [IgnoreMember]
     public ActionBinding Scale(float factor) => With(new ScaleModifier { Scale = new Vector3(factor, factor, factor), ScaleW = factor });
 
     /// <summary>Flips the value (<see cref="NegateModifier"/>).</summary>
+    [IgnoreMember]
     public ActionBinding Negate() => With(new NegateModifier());
 }

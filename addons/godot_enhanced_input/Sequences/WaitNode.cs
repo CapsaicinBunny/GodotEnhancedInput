@@ -1,9 +1,11 @@
 using Godot;
+using System.Globalization;
 
 namespace GodotEnhancedInput;
 
 /// <summary>Waits for a time to pass ("wait 3 s"), then the sequence moves on.</summary>
 [Tool]
+[BuiltInStage]
 public partial class WaitNode : SequenceNode
 {
     /// <summary>How long to wait.</summary>
@@ -11,6 +13,7 @@ public partial class WaitNode : SequenceNode
     [Export(PropertyHint.Range, "0,30,0.01,or_greater,suffix:s")] public float Seconds { get; set; } = 1f;
 
     /// <summary>A wait.</summary>
+    [IgnoreMember]
     public static WaitNode For(float seconds) => new() { Seconds = seconds };
 
     /// <inheritdoc/>
@@ -21,5 +24,5 @@ public partial class WaitNode : SequenceNode
         => run.Elapsed + 1e-6 >= Seconds ? NodeResult.Done : NodeResult.Waiting;
 
     /// <inheritdoc/>
-    public override string Describe() => $"Wait {Seconds:0.##} s";
+    public override string Describe() => string.Create(CultureInfo.InvariantCulture, $"Wait {Seconds:0.##} s");
 }
