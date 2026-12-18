@@ -445,18 +445,29 @@ internal static class ScriptValues
     };
 
     /// <summary>One dispatched event, as a GDScript callback gets it.</summary>
-    public static Godot.Collections.Dictionary EventData(in ActionEventArgs e) => new()
+    public static Godot.Collections.Dictionary EventData(in ActionEventArgs e)
     {
-        ["user"] = e.User,
-        ["action"] = e.Action,
-        ["event"] = e.Event.ToString(),
-        ["phase"] = e.Phase.ToString(),
-        ["value"] = ValueData(e.Value),
-        ["elapsed_seconds"] = e.ElapsedSeconds,
-        ["triggered_seconds"] = e.TriggeredSeconds,
-        ["end_reason"] = e.EndReason?.ToString() ?? string.Empty,
-        ["timestamp"] = e.Timestamp,
-        ["binding"] = e.Binding,
-        ["device"] = e.Device,
-    };
+        var data = new Godot.Collections.Dictionary();
+        SetObject(data, "user", e.User);
+        SetObject(data, "action", e.Action);
+        data["event"] = e.Event.ToString();
+        data["phase"] = e.Phase.ToString();
+        data["value"] = ValueData(e.Value);
+        data["elapsed_seconds"] = e.ElapsedSeconds;
+        data["triggered_seconds"] = e.TriggeredSeconds;
+        data["end_reason"] = e.EndReason?.ToString() ?? string.Empty;
+        data["timestamp"] = e.Timestamp;
+        SetObject(data, "binding", e.Binding);
+        SetObject(data, "device", e.Device);
+        return data;
+    }
+
+    // An object goes in through a Variant released here, on the engine thread, the Dictionary keeping its own reference.
+    // An implicit Variant would be released by the .NET finalizer, whose release can swap the user's GC handle while
+    // the engine thread raises the user's typed C# events, and they then miss the signal (#169).
+    private static void SetObject(Godot.Collections.Dictionary data, string key, GodotObject value)
+    {
+        using var item = Variant.From(value);
+        data[key] = item;
+    }
 }
