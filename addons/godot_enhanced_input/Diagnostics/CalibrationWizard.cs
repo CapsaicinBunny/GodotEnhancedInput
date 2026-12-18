@@ -691,8 +691,10 @@ public partial class CalibrationWizard : PanelContainer
         if (Engine.IsEditorHint())
             ListenToJoypadsInEditor(true);
         else
-#endif
             Input.Singleton.JoyConnectionChanged += OnJoyConnectionChanged;
+#else
+        Input.Singleton.JoyConnectionChanged += OnJoyConnectionChanged;
+#endif
         if (EnsureLayout()) return;
         RefreshDevices();
     }
