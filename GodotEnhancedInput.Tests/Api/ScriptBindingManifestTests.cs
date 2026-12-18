@@ -167,9 +167,11 @@ public sealed class ScriptBindingManifestTests
             foreach (var d in script.GetScriptSignalList()) lines.Add($"{type.Name}.{d["name"].AsString()} signal");
         }
 
-        // Nonpublic members are [IgnoreMember] (SB052) but for a [Tool] class's data; a public one needs a reason (SB053).
+        // Nonpublic members are [IgnoreMember] (SB052) but for a [Tool] class's data or a recorded decision on the member
+        // itself; a public one needs a reason (SB053).
         problems.AddRange(lines.Where(l => l.EndsWith(" UNCLASSIFIED", StringComparison.Ordinal)
-                                           || System.Text.RegularExpressions.Regex.IsMatch(l, @" (private|internal|protected)\b") && !l.EndsWith(" editor", StringComparison.Ordinal)));
+                                           || System.Text.RegularExpressions.Regex.IsMatch(l, @" (private|internal|protected)\b")
+                                              && !l.EndsWith(" editor", StringComparison.Ordinal) && !l.Contains(" accepted: ", StringComparison.Ordinal)));
         Assert.True(problems.Count == 0, $"{problems.Count} members scripts can reach without a reason:\n" + string.Join("\n", problems));
 
         string path = Path.Combine(PublicApiTests.SnapshotDirectory, "ScriptSurface.txt");
@@ -203,7 +205,9 @@ public sealed class ScriptBindingManifestTests
                                                        && (isProperty ? x is PropertyInfo or FieldInfo : x is MethodInfo)).ToArray();
             if (found.Length == 0) continue;
             if (found.Any(x => x.GetCustomAttribute<ExportAttribute>() != null)) return "export";
-            var reachable = found.Select(x => x.GetCustomAttribute<ScriptReachableAttribute>()).FirstOrDefault(a => a != null) ?? t.GetCustomAttribute<ScriptReachableAttribute>();
+            // A nonpublic member is kept only by a decision recorded on the member itself, never through its class (SB052).
+            var reachable = found.Select(x => x.GetCustomAttribute<ScriptReachableAttribute>()).FirstOrDefault(a => a != null)
+                            ?? (Access(type, name) == "public" ? t.GetCustomAttribute<ScriptReachableAttribute>() : null);
             if (reachable != null) return "accepted: " + reachable.Reason;
             var accessors = found.SelectMany(x => x switch
             {

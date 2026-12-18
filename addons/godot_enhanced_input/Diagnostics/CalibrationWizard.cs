@@ -687,11 +687,12 @@ public partial class CalibrationWizard : PanelContainer
     /// <inheritdoc/>
     public override void _EnterTree()
     {
-        // Connected and disconnected in one form, checked first: after an assembly reload the connection made by the
-        // old assembly is broken and matches nothing, so it is not disconnected; Godot drops it with this node (#172).
-        var listener = Callable.From<long, bool>(OnJoyConnectionChanged);
-        if (!Input.Singleton.IsConnected(Input.SignalName.JoyConnectionChanged, listener))
-            Input.Singleton.Connect(Input.SignalName.JoyConnectionChanged, listener);
+#if TOOLS
+        if (Engine.IsEditorHint())
+            ListenToJoypadsInEditor(true);
+        else
+#endif
+            Input.Singleton.JoyConnectionChanged += OnJoyConnectionChanged;
         if (EnsureLayout()) return;
         RefreshDevices();
     }
@@ -713,10 +714,36 @@ public partial class CalibrationWizard : PanelContainer
     /// <inheritdoc/>
     public override void _ExitTree()
     {
-        var listener = Callable.From<long, bool>(OnJoyConnectionChanged);
-        if (Input.Singleton.IsConnected(Input.SignalName.JoyConnectionChanged, listener))
-            Input.Singleton.Disconnect(Input.SignalName.JoyConnectionChanged, listener);
+#if TOOLS
+        if (Engine.IsEditorHint())
+        {
+            ListenToJoypadsInEditor(false);
+            return;
+        }
+#endif
+        Input.Singleton.JoyConnectionChanged -= OnJoyConnectionChanged;
     }
+
+#if TOOLS
+    // In the editor, Input's joy_connection_changed reaches the wizard through this method by name, not through a C#
+    // delegate: when the editor reloads the C# assembly (a rebuild) a delegate connection breaks, cannot be
+    // disconnected, and stays on the signal, failing whenever a pad comes or goes (#172). A connection by name keeps
+    // working and goes with the node. Games keep the delegate connection: they never reload the assembly. Editor builds
+    // only, so no game has this method.
+    [IgnoreMember]
+    private void ListenToJoypadsInEditor(bool listen)
+    {
+        var callable = new Callable(this, MethodName.OnJoyConnectionChangedInEditor);
+        bool connected = Input.Singleton.IsConnected(Input.SignalName.JoyConnectionChanged, callable);
+        if (listen && !connected) Input.Singleton.Connect(Input.SignalName.JoyConnectionChanged, callable);
+        else if (!listen && connected) Input.Singleton.Disconnect(Input.SignalName.JoyConnectionChanged, callable);
+    }
+
+    // The one nonpublic member Godot registers on a class games ship (SB052's exception, recorded on the member): the
+    // engine calls it by name. Not script API; editor builds only.
+    [ScriptReachable("editor builds only: the engine calls it by name for Input.joy_connection_changed, which survives the editor reloading the C# assembly (#172); not script API")]
+    private void OnJoyConnectionChangedInEditor(long device, bool connected) => OnJoyConnectionChanged(device, connected);
+#endif
 
     [IgnoreMember]
     private static int[] ParseAxes(string text)

@@ -628,6 +628,27 @@ public sealed class GeneratorTests
         }, all);
     }
 
+    // SB052's one exception: a nonpublic member kept by a decision recorded on the member itself, such as a callback the
+    // engine calls by name. The attribute on the class keeps none of its nonpublic members.
+    [Fact]
+    public void ANonpublicMember_IsKeptOnlyByADecisionOnTheMemberItself()
+    {
+        const string source = Header + """
+            [assembly: ScriptApi(typeof(Thing))]
+            public partial class Thing : RefCounted
+            {
+                public bool IsOpen => true;
+                [ScriptReachable("the engine calls it by name")] private void OnSignal(long device) { }
+                private void Other() { }
+            }
+            [ScriptReachable("decided for the public members")]
+            public partial class Whole : RefCounted { private void Hidden() { } }
+            """;
+        var (built, trees, _) = Sources(source).AsBuilt(Array.Empty<(string, string)>());
+        var all = ScriptSurface.NonPublic(built, trees).Select(e => $"{e.Type.Name}.{e.Member.Name}={e.Kept ?? "hide"}").Order(StringComparer.Ordinal);
+        Assert.Equal(new[] { "Thing.OnSignal=accepted: the engine calls it by name", "Thing.Other=hide", "Whole.Hidden=hide" }, all);
+    }
+
     // D12, and U-A for every class: Godot also registers the public C# members under their C# names, beside the
     // generated snake_case API. Each must be [IgnoreMember] (SB053), but for what Godot or the editor needs by that name
     // or what a recorded decision keeps ([ScriptReachable]).

@@ -224,6 +224,7 @@ CalibrationWizard.Device public read-write export
 CalibrationWizard.DeviceName private read-only editor
 CalibrationWizard.HistoryView public read-only editor
 CalibrationWizard.InnerDeadzone public read-write editor
+CalibrationWizard.OnJoyConnectionChangedInEditor() private accepted: editor builds only: the engine calls it by name for Input.joy_connection_changed, which survives the editor reloading the C# assembly (#172); not script API
 CalibrationWizard.OuterDeadzone public read-write editor
 CalibrationWizard.Profile public read-write export
 CalibrationWizard.RangeRequirementMet public read-only editor

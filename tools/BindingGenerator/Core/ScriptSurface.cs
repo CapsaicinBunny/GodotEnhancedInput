@@ -16,6 +16,10 @@ namespace BindingGenerator.Core;
 /// (<see cref="Exposed.Kept"/>), never reported; a [Tool] class's methods are hidden like any other.
 /// </para>
 /// <para>
+/// And one by decision: a nonpublic member that itself carries <c>[ScriptReachable("reason")]</c> (on the member, not
+/// its class), such as a callback the engine must call by name. It is listed as kept with that reason.
+/// </para>
+/// <para>
 /// A member the plugin calls by its Godot name (<c>CallDeferred(MethodName.X)</c>) then fails to compile (SB050): call
 /// it through a delegate instead (<c>Callable.From(X).CallDeferred()</c>).
 /// </para>
@@ -124,7 +128,11 @@ internal static class ScriptSurface
                     if (member.DeclaredAccessibility == Accessibility.Public) continue;
                     if (kind == "method" ? member is not IMethodSymbol { MethodKind: MethodKind.Ordinary } : member is not (IPropertySymbol or IFieldSymbol)) continue;
                     if (member.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() is IgnoreAttribute or "Godot.ExportAttribute")) continue;
-                    found.Add(new Exposed(type, member, kind, kind == "property" && IsTool(type) ? "[Tool] class: the editor's reload restores it" : null));
+                    // A recorded decision on the member itself ([ScriptReachable] on it, never inherited from its class)
+                    // keeps it: a callback the engine calls by name, say. One member at a time, each with its reason.
+                    string? kept = kind == "property" && IsTool(type) ? "[Tool] class: the editor's reload restores it"
+                        : Reachable(member) is { } reason ? "accepted: " + reason : null;
+                    found.Add(new Exposed(type, member, kind, kept));
                 }
             }
         }
