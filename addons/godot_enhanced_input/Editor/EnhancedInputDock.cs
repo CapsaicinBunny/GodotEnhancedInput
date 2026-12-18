@@ -559,7 +559,7 @@ public partial class EnhancedInputDock : VBoxContainer
         var path = $"{folder}/{name.ToLowerInvariant().Replace(' ', '_')}.tres";
         if (FileAccess.FileExists(path)) { SetStatus($"{path} already exists."); return; }
         var error = SafeResourceSave.Save(action, path);
-        if (error != Error.Ok) { SetStatus($"Could not save {path}: {error}. {SafeResourceSave.FailureNote}"); return; }
+        if (error != Error.Ok) { SetStatus(SafeResourceSave.Failure(path, error, edit: false)); return; }
         var saved = ResourceLoader.Load<EnhancedInputAction>(path);
         _newActionName.Text = string.Empty;
         Change("Create action", binding, ActionBinding.PropertyName.Action, saved);
@@ -916,7 +916,7 @@ public partial class EnhancedInputDock : VBoxContainer
             {
                 var context = EnhancedInputMappingContext.Create(path.GetFile().GetBaseName());
                 var error = SafeResourceSave.Save(context, path);
-                SetStatus(error == Error.Ok ? $"Created {path}" : $"Could not save {path}: {error}. {SafeResourceSave.FailureNote}");
+                SetStatus(error == Error.Ok ? $"Created {path}" : SafeResourceSave.Failure(path, error, edit: false));
                 EditorInterface.Singleton.GetResourceFilesystem().UpdateFile(path);
                 _selectedPath = path;
                 _selectedIndex = -1;
@@ -953,7 +953,7 @@ public partial class EnhancedInputDock : VBoxContainer
                 continue;
             }
             var error = SafeResourceSave.Save(action, path);
-            if (error != Error.Ok) return $"Could not save {path}: {error}. {SafeResourceSave.FailureNote}";
+            if (error != Error.Ok) return SafeResourceSave.Failure(path, error, edit: false);
             saved[action] = ResourceLoader.Load<EnhancedInputAction>(path);
             created++;
         }
@@ -961,7 +961,7 @@ public partial class EnhancedInputDock : VBoxContainer
         var contextPath = dir.PathJoin("input_map.tres");
         for (int n = 2; FileAccess.FileExists(contextPath); n++) contextPath = dir.PathJoin($"input_map_{n}.tres");
         var contextError = SafeResourceSave.Save(imported.Context, contextPath);
-        if (contextError != Error.Ok) return $"Could not save {contextPath}: {contextError}. {SafeResourceSave.FailureNote}";
+        if (contextError != Error.Ok) return SafeResourceSave.Failure(contextPath, contextError, edit: false);
         var text = $"Imported {imported.Actions.Count} action(s) ({created} new, {reused} existing) and {imported.Context.Bindings.Count} mapping(s) into {contextPath}.";
         if (imported.Skipped.Count > 0) text += $" Skipped {imported.Skipped.Count} event(s) without an equivalent: {string.Join("; ", imported.Skipped)}.";
         if (imported.Approximated.Count > 0) text += $" Approximated {imported.Approximated.Count}: {string.Join("; ", imported.Approximated)}.";
@@ -982,7 +982,7 @@ public partial class EnhancedInputDock : VBoxContainer
             {
                 var action = EnhancedInputAction.Create(path.GetFile().GetBaseName(), ActionValueKind.Digital);
                 var error = SafeResourceSave.Save(action, path);
-                SetStatus(error == Error.Ok ? $"Created {path}. Drag it from the Actions tab onto a mapping context." : $"Could not save {path}: {error}. {SafeResourceSave.FailureNote}");
+                SetStatus(error == Error.Ok ? $"Created {path}. Drag it from the Actions tab onto a mapping context." : SafeResourceSave.Failure(path, error, edit: false));
                 EditorInterface.Singleton.GetResourceFilesystem().UpdateFile(path);
                 Refresh();
                 if (error == Error.Ok && ResourceLoader.Load(path) is EnhancedInputAction saved)
@@ -999,7 +999,7 @@ public partial class EnhancedInputDock : VBoxContainer
         if (entry.Context == null) return;
         entry.Context.NotifyBindingsChanged();
         var error = SafeResourceSave.Save(entry.Context, path);
-        if (error != Error.Ok) SetStatus($"Could not save {path}: {error}. {SafeResourceSave.FailureNote}");
+        if (error != Error.Ok) SetStatus(SafeResourceSave.Failure(path, error, edit: true));
         Revalidate();
     }
 

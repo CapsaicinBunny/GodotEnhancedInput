@@ -18,15 +18,31 @@ namespace GodotEnhancedInput;
 /// trusted, and neither is a load alone: a text resource cut part way still loads.</item>
 /// <item>If anything failed, the copy is renamed back over the target (a rename needs no new space), so the file is
 /// exactly what it was, uid header included. A new file that failed is removed. The error is returned and pushed as an
-/// editor error.</item>
+/// editor error, which says what is on disk and that the resource as the editor holds it is not saved.</item>
 /// </list>
 /// The copy is named <c>&lt;file&gt;.&lt;8 hex digits&gt;.gei-save-backup</c> and removed once the save is done. If
-/// putting it back fails, it is kept and its name is pushed as an error, so the previous content stays recoverable.
+/// putting it back fails, the target is read again (#173): when it still holds the original bytes, the save never
+/// changed it (on Windows, a lock or the read-only attribute refuses the save and the rename for the same reason), so
+/// the copy is removed and the file is reported unchanged. When the target differs or cannot be read, the copy is kept
+/// and its name is pushed as an error, so the previous content stays recoverable. A copy that cannot be removed is
+/// kept and named. Nothing here rolls back the edit in the editor or touches Godot's own temporary files.
 /// </summary>
 internal static class SafeResourceSave
 {
     /// <summary>Where to find recovery details after a failed save.</summary>
     internal const string FailureNote = "See the editor Output for details.";
+
+    /// <summary>
+    /// The dock's status line for a failed save: the file, what went wrong (a check mismatch is said in words, not only
+    /// as <see cref="Error.FileCorrupt"/>, which reads like damage), and with <paramref name="edit"/> that the change the
+    /// editor shows is not in the file.
+    /// </summary>
+    internal static string Failure(string path, Error error, bool edit)
+        => $"Could not save {path}: {Reason(error)}. {(edit ? "The editor still shows the change, but it is not saved. " : "")}{FailureNote}";
+
+    // The error, with the one the check returns explained.
+    private static string Reason(Error error)
+        => error == Error.FileCorrupt ? "the file on disk did not match the resource after saving (FileCorrupt)" : error.ToString();
 
     /// <summary>Saves <paramref name="resource"/> to <paramref name="path"/> with Godot's saver, keeping the previous file on any failure.</summary>
     internal static Error Save(Resource resource, string path)
@@ -40,24 +56,22 @@ internal static class SafeResourceSave
     /// </summary>
     internal static Error Save(Resource resource, string path, Func<Error> save)
     {
-        var error = Attempt(resource, path, save);
-        if (error != Error.Ok) GD.PushError($"[GodotEnhancedInput] Could not save {path}: {error}.");
-        return error;
-    }
-
-    private static Error Attempt(Resource resource, string path, Func<Error> save)
-    {
-        if (resource == null || !TextFiles.IsWritablePath(path)) return Error.InvalidParameter;
+        if (resource == null || !TextFiles.IsWritablePath(path))
+        {
+            GD.PushError($"[GodotEnhancedInput] Could not save {path}: {Error.InvalidParameter}.");
+            return Error.InvalidParameter;
+        }
         bool existed = FileAccess.FileExists(path);
         string backup = null;
+        byte[] original = null;
         if (existed)
         {
-            var read = TextFiles.ReadBytes(path, int.MaxValue - 1, out var original);
-            if (read != Error.Ok) return read;
+            var read = TextFiles.ReadBytes(path, int.MaxValue - 1, out original);
+            if (read != Error.Ok) return Refused(path, read);
             backup = TextFiles.FreeName(path, "gei-save-backup");
-            if (backup == null) return Error.AlreadyExists;
+            if (backup == null) return Refused(path, Error.AlreadyExists);
             var kept = TextFiles.WriteBytes(backup, original, replace: false);
-            if (kept != Error.Ok) return kept;   // no room even for the copy: the file is untouched
+            if (kept != Error.Ok) return Refused(path, kept);   // no room even for the copy: the file is untouched
         }
 
         Error saved;
@@ -68,17 +82,27 @@ internal static class SafeResourceSave
         }
         catch
         {
-            Undo(path, existed, backup);
+            GD.PushError($"[GodotEnhancedInput] Could not save {path}: the save step threw. {Undo(path, original, backup)}");
             throw;
         }
         if (saved != Error.Ok)
         {
-            Undo(path, existed, backup);
+            GD.PushError($"[GodotEnhancedInput] Could not save {path}: {Reason(saved)}. {Undo(path, original, backup)}");
             return saved;
         }
-        if (backup != null) DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(backup));
+        if (backup != null && Remove(backup) != Error.Ok)
+            GD.PushWarning($"[GodotEnhancedInput] Saved {path}, but its backup {backup} could not be removed; it holds the previous content and can be deleted.");
         return Error.Ok;
     }
+
+    // A save refused before anything was written: the file is as it was.
+    private static Error Refused(string path, Error error)
+    {
+        GD.PushError($"[GodotEnhancedInput] Could not save {path}: {error}. The file was not changed; {Unsaved}");
+        return error;
+    }
+
+    private const string Unsaved = "the resource as the editor holds it is not saved.";
 
     // The saved file must load again and hold what was saved: every stored property of the resource and of its
     // sub-resources, compared with the resource in memory (external resources by path). Loading is not enough: a text
@@ -148,18 +172,59 @@ internal static class SafeResourceSave
     }
 
     // Puts the previous file back (or removes a new file the failed save left), then lets the editor read it again.
-    private static void Undo(string path, bool existed, string backup)
+    // Returns what is on disk now, for the error. When the rename back fails, the target is read again: only a target
+    // that still holds the original bytes, byte for byte, is reported unchanged and lets the copy go.
+    private static string Undo(string path, byte[] original, string backup)
     {
         string target = ProjectSettings.GlobalizePath(path);
-        if (existed)
-        {
-            if (DirAccess.RenameAbsolute(ProjectSettings.GlobalizePath(backup), target) != Error.Ok)
-                GD.PushError($"[GodotEnhancedInput] {path} could not be put back after a failed save; its previous content is in {backup}.");
-        }
-        else if (FileAccess.FileExists(path) && DirAccess.RemoveAbsolute(target) != Error.Ok)
-            GD.PushError($"[GodotEnhancedInput] The incomplete resource at {path} could not be removed after a failed save.");
+        string outcome;
+        if (original == null)
+            outcome = !FileAccess.FileExists(path) || DirAccess.RemoveAbsolute(target) == Error.Ok
+                ? $"No file was left; {Unsaved}"
+                : $"The incomplete resource at {path} could not be removed after a failed save; {Unsaved}";
+        else if ((Faults.RestoreFails ? Error.Failed : DirAccess.RenameAbsolute(ProjectSettings.GlobalizePath(backup), target)) == Error.Ok)
+            outcome = $"The file was put back as it was; {Unsaved}";
+        else if (Unchanged(path, original))
+            outcome = Remove(backup) == Error.Ok
+                ? $"The file was left unchanged; {Unsaved}"
+                : $"The file was left unchanged; {Unsaved} The copy made before saving, {backup}, could not be removed; it holds the same content and can be deleted.";
+        else
+            outcome = $"{path} could not be put back after a failed save; its previous content is in {backup}. The resource as the editor holds it is not saved.";
         if (Engine.IsEditorHint())
             EditorInterface.Singleton.GetResourceFilesystem().UpdateFile(path);
+        return outcome;
+    }
+
+    // The target holds exactly the bytes it held before the save. Unreadable, or read as more or other bytes: no.
+    private static bool Unchanged(string path, byte[] original)
+        => !Faults.RecheckFails
+            && TextFiles.ReadBytes(path, original.Length, out var now) == Error.Ok
+            && now.AsSpan().SequenceEqual(original);
+
+    private static Error Remove(string backup)
+        => Faults.BackupRemoveFails ? Error.Failed : DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(backup));
+
+    /// <summary>
+    /// Failures the tests inject where a real one cannot be made on demand on every platform (on Linux and macOS a
+    /// read-only or open file can still be renamed over). Off unless a test sets them; never set by the plugin.
+    /// </summary>
+    internal static class Faults
+    {
+        /// <summary>Renaming the copy back over the target, after a failed save, fails.</summary>
+        internal static bool RestoreFails;
+
+        /// <summary>Reading the target again, after that rename failed, fails.</summary>
+        internal static bool RecheckFails;
+
+        /// <summary>Removing the copy fails.</summary>
+        internal static bool BackupRemoveFails;
+
+        internal static void Reset()
+        {
+            RestoreFails = false;
+            RecheckFails = false;
+            BackupRemoveFails = false;
+        }
     }
 }
 #endif

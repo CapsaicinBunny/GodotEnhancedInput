@@ -57,7 +57,11 @@ profiles, exported layouts) use Godot's own saver, which writes over its target.
 file beside it and verifies the copy before overwriting. If making the copy fails, the dock refuses the save. The dock
 saves in place and reloads the result to compare its stored properties. A failed save returns an error and attempts
 to restore the original bytes or remove an incomplete new file. If restoration fails, the editor Output names the
-retained `<file>.<8 hex digits>.gei-save-backup` so the user can recover it. Output also reports failed cleanup.
+retained `<file>.<8 hex digits>.gei-save-backup` so the user can recover it. When the backup cannot be renamed back but the
+file still holds its original bytes (on Windows, a lock or the read-only attribute refuses the save and the rename
+alike), the backup is removed and Output says the file was left unchanged. Every failure says that the resource as the
+editor holds it is not saved: the dock does not undo the edit, and Godot's own temporary files are left to Godot.
+Output also reports failed cleanup.
 Power-loss durability is deferred. The dock does not flush saves to the disk device, and a crash can leave the backup
 beside the resource for manual recovery.
 

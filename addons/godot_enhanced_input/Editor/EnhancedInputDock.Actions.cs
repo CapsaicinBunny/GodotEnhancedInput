@@ -318,7 +318,7 @@ public partial class EnhancedInputDock
         if (!string.IsNullOrEmpty(path) && !path.Contains("::"))
         {
             var error = SafeResourceSave.Save(action, path);
-            if (error != Error.Ok) SetStatus($"Could not save {path}: {error}. {SafeResourceSave.FailureNote}");
+            if (error != Error.Ok) SetStatus(SafeResourceSave.Failure(path, error, edit: true));
             Revalidate();
             return;
         }

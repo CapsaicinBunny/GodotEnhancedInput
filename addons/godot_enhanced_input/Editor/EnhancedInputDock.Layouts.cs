@@ -913,7 +913,7 @@ public partial class EnhancedInputDock
         if (!string.IsNullOrEmpty(path))
         {
             var error = SafeResourceSave.Save(config, path);
-            if (error != Error.Ok) SetStatus($"Could not save {path}: {error}. {SafeResourceSave.FailureNote}");
+            if (error != Error.Ok) SetStatus(SafeResourceSave.Failure(path, error, edit: true));
         }
         RebuildActions();
         RebuildBindings();
@@ -1341,7 +1341,7 @@ public partial class EnhancedInputDock
                 copy.Parent = null;
                 copy.SetMeta("parent_id", layout.Parent?.Id ?? string.Empty);
                 var error = SafeResourceSave.Save(copy, path);
-                SetStatus(error == Error.Ok ? $"Exported {layout.Name} to {path}." : $"Could not save {path}: {error}. {SafeResourceSave.FailureNote}");
+                SetStatus(error == Error.Ok ? $"Exported {layout.Name} to {path}." : SafeResourceSave.Failure(path, error, edit: false));
             },
             size: new Vector2I(_ui.Px(800), _ui.Px(500)));
 
