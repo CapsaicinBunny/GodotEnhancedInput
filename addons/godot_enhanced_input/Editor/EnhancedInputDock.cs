@@ -972,47 +972,57 @@ public partial class EnhancedInputDock : VBoxContainer
             });
 
     /// <summary>
-    /// Saves the project's Input Map as action files and one mapping context in a folder; existing action
-    /// files of the same name are used as they are, never overwritten. Returns what happened.
+    /// Saves the project's Input Map as action files and one mapping context in a folder. Every path is checked before
+    /// anything is written (<see cref="InputMapImportFiles"/>): an action file already there that holds the action of
+    /// the same name is used as it is, never overwritten; anything else at a path the import needs (another action, a
+    /// resource of another kind, a file that does not load, a folder), or two actions that would share a file, stops
+    /// the import with nothing written. Returns what happened.
     /// </summary>
     internal static string SaveImportedInputMap(string dir)
     {
         var imported = InputMapImporter.FromProjectSettings();
         if (imported.Actions.Count == 0) return "The Input Map has no actions of its own (Godot's built-in ui_* actions are left out).";
-        DirAccess.MakeDirRecursiveAbsolute(dir);
+        if (!DirAccess.DirExistsAbsolute(dir))
+        {
+            var made = DirAccess.MakeDirRecursiveAbsolute(dir);
+            if (made != Error.Ok) return $"Nothing was imported: the folder {dir} could not be made ({made}).";
+        }
+        string[] entries;
+        using (var folder = DirAccess.Open(dir))
+        {
+            if (folder == null) return $"Nothing was imported: the folder {dir} could not be read ({DirAccess.GetOpenError()}).";
+            folder.IncludeHidden = true;
+            entries = folder.GetFiles().Concat(folder.GetDirectories()).ToArray();
+        }
+        var plan = InputMapImportFiles.Make(imported.Actions.Select(a => a.Name).ToList(), entries, file => InputMapImportFiles.At(dir.PathJoin(file)));
+        if (plan.Problems.Count > 0)
+            return $"Nothing was imported into {dir}: {string.Join("; ", plan.Problems)}. Rename the actions in Project Settings → Input Map, move those files, or pick another folder.";
+
         var saved = new Dictionary<EnhancedInputAction, EnhancedInputAction>();
         int created = 0, reused = 0;
-        foreach (var action in imported.Actions)
+        for (int i = 0; i < imported.Actions.Count; i++)
         {
-            var path = dir.PathJoin(FileNameFor(action.Name) + ".tres");
-            if (FileAccess.FileExists(path) && ResourceLoader.Load(path) is EnhancedInputAction existing)
+            var action = imported.Actions[i];
+            if (plan.Reused[i] is { } existing)
             {
                 saved[action] = existing;
                 reused++;
                 continue;
             }
+            var path = dir.PathJoin(plan.Files[i]);
             var error = SafeResourceSave.Save(action, path);
             if (error != Error.Ok) return SafeResourceSave.Failure(path, error, edit: false);
             saved[action] = ResourceLoader.Load<EnhancedInputAction>(path);
             created++;
         }
         foreach (var binding in imported.Context.Bindings) binding.Action = saved[binding.Action];
-        var contextPath = dir.PathJoin("input_map.tres");
-        for (int n = 2; FileAccess.FileExists(contextPath); n++) contextPath = dir.PathJoin($"input_map_{n}.tres");
+        var contextPath = dir.PathJoin(plan.ContextFile);
         var contextError = SafeResourceSave.Save(imported.Context, contextPath);
         if (contextError != Error.Ok) return SafeResourceSave.Failure(contextPath, contextError, edit: false);
         var text = $"Imported {imported.Actions.Count} action(s) ({created} new, {reused} existing) and {imported.Context.Bindings.Count} mapping(s) into {contextPath}.";
         if (imported.Skipped.Count > 0) text += $" Skipped {imported.Skipped.Count} event(s) without an equivalent: {string.Join("; ", imported.Skipped)}.";
         if (imported.Approximated.Count > 0) text += $" Approximated {imported.Approximated.Count}: {string.Join("; ", imported.Approximated)}.";
         return text;
-    }
-
-    private static string FileNameFor(string name)
-    {
-        var chars = (name ?? "action").ToCharArray();
-        for (int i = 0; i < chars.Length; i++)
-            if (!char.IsLetterOrDigit(chars[i]) && chars[i] != '_' && chars[i] != '-') chars[i] = '_';
-        return chars.Length == 0 ? "action" : new string(chars);
     }
 
     private void NewAction()
@@ -1135,5 +1145,130 @@ public partial class EnhancedInputDock : VBoxContainer
         _inputHint.Text = text ?? string.Empty;
         _inputHint.Visible = text != null;
     }
+}
+
+/// <summary>
+/// Which files the dock's <i>Import InputMap</i> writes, decided before it writes one. Each Godot action goes to
+/// <c>&lt;name&gt;.tres</c> in the chosen folder, with every character other than a letter, a digit, <c>_</c> or <c>-</c>
+/// turned into <c>_</c>; the mapping context goes to the first free name of <c>input_map.tres</c>,
+/// <c>input_map_2.tres</c>…
+/// <para>
+/// Two file names are taken for one file when they differ only by case (compared after Unicode normalization to form
+/// C). Windows and macOS keep such names as one file, and a project is often made on one system and opened on another,
+/// so the import decides the same way on every file system: what is in the folder is matched by that comparison too, so
+/// a <c>Jump.tres</c> there is the file of an action <c>jump</c> on Linux as well.
+/// </para>
+/// <list type="bullet">
+/// <item>Two actions whose files would be one (<c>move left</c> and <c>move_left</c>, or <c>Jump</c> and <c>jump</c>) are
+/// refused: Godot keeps them as different actions, and one file would merge them.</item>
+/// <item>A file there that loads as an <see cref="EnhancedInputAction"/> whose <see cref="EnhancedInputAction.Name"/> is
+/// exactly the Godot action's name is used as it is: the documented reuse of an earlier import.</item>
+/// <item>Anything else there is refused and left untouched: an action of another name, another kind of resource, a file
+/// that does not load, a folder, or (on a case-sensitive file system) two entries for what is one file elsewhere.</item>
+/// </list>
+/// The dock writes nothing while any action is refused.
+/// </summary>
+internal static class InputMapImportFiles
+{
+    /// <summary>What is at a path: a folder, or a file and the resource it loads as (null when it does not load).</summary>
+    internal readonly record struct Found(bool IsFolder, Resource Resource);
+
+    /// <summary>The files of one import, or why it cannot be done.</summary>
+    internal sealed class Plan
+    {
+        /// <summary>Each action's file name, in the order of the actions.</summary>
+        internal List<string> Files { get; } = new();
+
+        /// <summary>Each action's existing action to use as it is, or null when its file is to be created.</summary>
+        internal List<EnhancedInputAction> Reused { get; } = new();
+
+        /// <summary>The mapping context's file name: one that is not in the folder and that no action uses.</summary>
+        internal string ContextFile { get; set; }
+
+        /// <summary>What stops the import, one entry per refused file; empty when it can go ahead.</summary>
+        internal List<string> Problems { get; } = new();
+    }
+
+    /// <summary>The file name (without <c>.tres</c>) of a Godot action of that name.</summary>
+    internal static string FileNameFor(string name)
+    {
+        var chars = (name ?? "action").ToCharArray();
+        for (int i = 0; i < chars.Length; i++)
+            if (!char.IsLetterOrDigit(chars[i]) && chars[i] != '_' && chars[i] != '-') chars[i] = '_';
+        return chars.Length == 0 ? "action" : new string(chars);
+    }
+
+    /// <summary>The same for two file names that are one file on Windows or macOS.</summary>
+    internal static string Key(string file) => file.Normalize(System.Text.NormalizationForm.FormC).ToUpperInvariant();
+
+    /// <summary>Whether a file or a folder is at <paramref name="path"/>.</summary>
+    internal static bool Exists(string path) => FileAccess.FileExists(path) || DirAccess.DirExistsAbsolute(path);
+
+    /// <summary>What is at <paramref name="path"/>, loaded as the editor would load it; null when nothing is.</summary>
+    internal static Found? At(string path)
+    {
+        if (DirAccess.DirExistsAbsolute(path)) return new Found(true, null);
+        if (!FileAccess.FileExists(path)) return null;
+        return new Found(false, ResourceLoader.Load(path));
+    }
+
+    /// <summary>
+    /// The files for <paramref name="actions"/> (the Godot action names, in order), given the names in the folder
+    /// (<paramref name="entries"/>, files and folders as the file system spells them) and <paramref name="at"/>, which
+    /// says what is at a name in the folder. Writes nothing.
+    /// </summary>
+    internal static Plan Make(IReadOnlyList<string> actions, IReadOnlyCollection<string> entries, Func<string, Found?> at)
+    {
+        var plan = new Plan();
+        var onDisk = entries.GroupBy(Key).ToDictionary(g => g.Key, g => g.Order(StringComparer.Ordinal).ToList());
+        var files = actions.Select(a => FileNameFor(a) + ".tres").ToList();
+        var sharing = Enumerable.Range(0, files.Count).GroupBy(i => Key(files[i])).Where(g => g.Count() > 1).ToDictionary(g => g.Key, g => g.ToList());
+        var reported = new HashSet<string>();
+        for (int i = 0; i < actions.Count; i++)
+        {
+            var file = files[i];
+            var key = Key(file);
+            plan.Files.Add(file);
+            plan.Reused.Add(null);
+            if (sharing.TryGetValue(key, out var group))
+            {
+                if (reported.Add(key)) plan.Problems.Add(Shared(group.Select(n => actions[n]), group.Select(n => files[n])));
+                continue;
+            }
+            var there = onDisk.TryGetValue(key, out var names) ? names : at(file) != null ? new List<string> { file } : new List<string>();
+            if (there.Count == 0) continue;
+            if (there.Count > 1)
+            {
+                plan.Problems.Add($"{string.Join(" and ", there)} are both in the folder, and are one file on Windows and macOS");
+                continue;
+            }
+            var found = at(there[0]);
+            if (found is { IsFolder: false, Resource: EnhancedInputAction existing } && existing.Name == actions[i])
+                plan.Reused[i] = existing;
+            else
+                plan.Problems.Add(found switch
+                {
+                    null => $"{there[0]} is in the folder but could not be read",
+                    { IsFolder: true } => $"{there[0]} is a folder",
+                    { Resource: null } => $"{there[0]} is there but does not load as a resource",
+                    { Resource: EnhancedInputAction other } => $"{there[0]} holds the action \"{other.Name}\", not \"{actions[i]}\"",
+                    { Resource: var resource } => $"{there[0]} holds a {TypeName(resource)}, not the action \"{actions[i]}\"",
+                });
+        }
+        var taken = new HashSet<string>(onDisk.Keys.Concat(files.Select(Key)));
+        var context = "input_map.tres";
+        for (int n = 2; taken.Contains(Key(context)) || at(context) != null; n++) context = $"input_map_{n}.tres";
+        plan.ContextFile = context;
+        return plan;
+    }
+
+    private static string Shared(IEnumerable<string> actions, IEnumerable<string> files)
+    {
+        var spelled = files.Distinct(StringComparer.Ordinal).ToList();
+        return $"the actions {string.Join(" and ", actions.Select(a => $"\"{a}\""))} would share the file {string.Join(" / ", spelled)}"
+            + (spelled.Count > 1 ? " (names that differ only by case are one file on Windows and macOS)" : "");
+    }
+
+    private static string TypeName(Resource resource) => resource.GetType() == typeof(Resource) ? resource.GetClass() : resource.GetType().Name;
 }
 #endif

@@ -290,8 +290,13 @@ nodes may hold the same context; it stays until the last one lets go.
 **Importing.** *Import InputMap* in the Enhanced Input dock turns the project's input actions (Project
 Settings → Input Map) into action files and one `input_map.tres` mapping context in a folder you pick:
 keys (with Ctrl/Shift/Alt/Meta), mouse buttons, joypad buttons and axis directions, with each action's
-deadzone. Godot's built-in `ui_*` actions are left out; existing action files of the same name are used, not
-overwritten. Mouse buttons keep their modifier keys too. The report lists what was skipped and what was
+deadzone. Godot's built-in `ui_*` actions are left out. Each action is saved as `<name>.tres`, with characters a file
+name cannot hold turned into `_`. An action file already there that holds the action of the same name (from an earlier
+import) is used as it is, not overwritten. Anything else at an action's path (another action, another kind of
+resource, a file that does not load, a folder) is left alone, and two actions that would share a file (`move left` and
+`move_left`, or `Jump` and `jump`: names that differ only by case are one file on Windows and macOS, so they are
+refused on every system) are never merged: either stops the import before anything is written, and the report names
+each conflict. Mouse buttons keep their modifier keys too. The report lists what was skipped and what was
 approximated: modifier keys are matched as held keys (other modifiers held as well do not stop the
 mapping), and Command-or-Control becomes the key of the platform importing it. Only Godot's own `ui_*`
 actions are left out; a project's action that happens to start with `ui_` is imported. From code:
