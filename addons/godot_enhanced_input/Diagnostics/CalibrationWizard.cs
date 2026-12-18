@@ -339,8 +339,10 @@ public partial class CalibrationWizard : PanelContainer
         var tuneBox = Gap(new VBoxContainer(), 8);
         tuneBox.AddChild(Text("DEADZONE (PREVIEW)", "caption"));
         var sliders = Gap(new HBoxContainer(), 18);
-        (_innerSlider, _innerValue) = DeadzoneRow(sliders, "Inner", 0f, v => InnerDeadzone = v);
-        (_outerSlider, _outerValue) = DeadzoneRow(sliders, "Outer", 1f, v => OuterDeadzone = v);
+        (_innerSlider, _innerValue) = DeadzoneRow(sliders, "Inner", 0f);
+        _innerSlider.ValueChanged += OnInnerSliderMoved;
+        (_outerSlider, _outerValue) = DeadzoneRow(sliders, "Outer", 1f);
+        _outerSlider.ValueChanged += OnOuterSliderMoved;
         tuneBox.AddChild(sliders);
         var actions = Gap(new HFlowContainer(), 6);
         _apply = new Button { Text = "Apply", Disabled = true, TooltipText = "Use this calibration (and write it into the profile, when one is set)" };
@@ -412,14 +414,28 @@ public partial class CalibrationWizard : PanelContainer
         return panel;
     }
 
-    private (HSlider, Label) DeadzoneRow(Container parent, string name, float initial, Action<float> changed)
+    // The sliders connect to methods of this node, not to a lambda that captures a delegate: after the editor reloads
+    // the C# assembly, Godot restores a connection to a method of a [Tool] node it keeps, but not one to a closure, so a
+    // wizard kept open in a tool scene lost its sliders (#175).
+    [IgnoreMember]
+    private void OnInnerSliderMoved(double value)
+    {
+        if (!_syncing) InnerDeadzone = (float)value;
+    }
+
+    [IgnoreMember]
+    private void OnOuterSliderMoved(double value)
+    {
+        if (!_syncing) OuterDeadzone = (float)value;
+    }
+
+    private static (HSlider, Label) DeadzoneRow(Container parent, string name, float initial)
     {
         var row = Gap(new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }, 8);
         row.AddChild(Min(Text(name, "label"), 44, 0));
         var slider = new HSlider { MinValue = 0, MaxValue = 1, Step = 0.01, Value = initial, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         var value = Min(Text(slider.Value.ToString("0.00", CultureInfo.InvariantCulture), "label"), 36, 0);
         value.HorizontalAlignment = HorizontalAlignment.Right;
-        slider.ValueChanged += v => { if (!_syncing) changed((float)v); };
         row.AddChild(slider);
         row.AddChild(value);
         parent.AddChild(row);
