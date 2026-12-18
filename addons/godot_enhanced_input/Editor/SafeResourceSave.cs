@@ -7,7 +7,7 @@ namespace GodotEnhancedInput;
 /// <summary>
 /// How the dock saves a Godot resource (<c>.tres</c>, <c>.res</c>) with a verified backup of any file that was there (#120).
 /// <see cref="ResourceSaver.Save(Resource, string, ResourceSaver.SaverFlags)"/> writes over its target, and on a full
-/// disk it can leave the target empty while reporting success. So the dock's saves go through <see cref="Save"/>:
+/// disk it can leave the target empty while reporting success. So the dock's saves go through <see cref="Save(Resource, string)"/>:
 /// <list type="number">
 /// <item>An existing file is first copied byte for byte to a new file beside it (checked by reading it back). If that
 /// copy cannot be made, nothing is saved and the file is left as it was.</item>
