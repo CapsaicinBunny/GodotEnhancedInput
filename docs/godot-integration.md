@@ -296,7 +296,8 @@ import) is used as it is, not overwritten. Anything else at an action's path (an
 resource, a file that does not load, a folder) is left alone, and two actions that would share a file (`move left` and
 `move_left`, or `Jump` and `jump`: names that differ only by case are one file on Windows and macOS, so they are
 refused on every system) are never merged: either stops the import before anything is written, and the report names
-each conflict. Mouse buttons keep their modifier keys too. The report lists what was skipped and what was
+each conflict. If a save fails part way (a full disk), the import stops and names the files it created, which are kept;
+no file that was there before is changed or removed. Mouse buttons keep their modifier keys too. The report lists what was skipped and what was
 approximated: modifier keys are matched as held keys (other modifiers held as well do not stop the
 mapping), and Command-or-Control becomes the key of the platform importing it. Only Godot's own `ui_*`
 actions are left out; a project's action that happens to start with `ui_` is imported. From code:

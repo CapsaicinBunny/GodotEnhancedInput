@@ -8,7 +8,7 @@ namespace GodotEnhancedInput.Tests;
 /// action and one mapping context in a folder. It must never write over a file that is not the matching action, never
 /// merge two Godot actions because their file names come out the same, still use an earlier import's action files, and,
 /// when a save fails part way, say which files it created and kept. These tests import real Project Settings actions
-/// into a temporary folder.
+/// into a temporary folder; a full disk is the save step failing the way <see cref="EditorResourceSaveTests"/> shows.
 /// </summary>
 [Collection("Godot")]
 public sealed class EditorInputMapImportTests
@@ -34,10 +34,10 @@ public sealed class EditorInputMapImportTests
         finally { foreach (var action in actions) ProjectSettings.Clear("input/" + action); }
     }
 
-    private static string Import(string folder, string[] actions)
+    private static string Import(string folder, string[] actions, Func<Resource, string, Error> save = null)
     {
         string status = null;
-        WithInputMap(actions, () => status = EnhancedInputDock.SaveImportedInputMap(folder));
+        WithInputMap(actions, () => status = save == null ? EnhancedInputDock.SaveImportedInputMap(folder) : EnhancedInputDock.SaveImportedInputMap(folder, save));
         return status;
     }
 
@@ -68,6 +68,13 @@ public sealed class EditorInputMapImportTests
         action.Description = description;
         ResourceSaver.Save(action, path).Should().Be(Error.Ok);
     }
+
+    // The whole-disk save of SafeResourceSave, except that the file named fails the way a full disk did in #120: Godot's
+    // saver leaves it empty and reports success.
+    private static Func<Resource, string, Error> FullDiskAt(string file)
+        => (resource, path) => path.EndsWith("/" + file, StringComparison.Ordinal)
+            ? SafeResourceSave.Save(resource, path, () => { System.IO.File.WriteAllBytes(path, []); return Error.Ok; })
+            : SafeResourceSave.Save(resource, path);
 
     // ------------------------------------------------------------------
     //  Two Godot actions, one file name
@@ -269,6 +276,94 @@ public sealed class EditorInputMapImportTests
         }
         finally { System.IO.Directory.Delete(System.IO.Path.GetDirectoryName(disk)!, recursive: true); }
     }
+
+    // ------------------------------------------------------------------
+    //  Failures part way
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// The disk fills while the third action is saved. The import stops there and says so: the two files it created are
+    /// kept and named, the existing action it used and the user's other files are unchanged, the failed file is not
+    /// left behind, and neither the rest nor the mapping context is saved.
+    /// </summary>
+    [Fact]
+    public void A_full_disk_after_earlier_files_were_created_names_the_files_created_and_kept() => InFolder(folder =>
+    {
+        SaveAction(folder + "/keep.tres", "keep", "the user's");
+        System.IO.File.WriteAllText(folder + "/notes.txt", "the user's");
+        var before = Snapshot(folder);
+
+        var status = Import(folder, ["keep", "a", "b", "c", "d"], FullDiskAt("c.tres"));
+
+        status.Should().StartWith($"Could not save {folder}/c.tres: the file on disk did not match the resource after saving (FileCorrupt).")
+            .And.Contain($"The import stopped there. Created and kept: {folder}/a.tres, {folder}/b.tres; 1 existing action file(s) used as they were.")
+            .And.Contain("Not saved: 2 action(s) and the mapping context.")
+            .And.Contain("No file that was there before was changed or removed.");
+        Files(folder).Should().Equal("a.tres", "b.tres", "keep.tres", "notes.txt");
+        Load<EnhancedInputAction>(folder + "/a.tres").Name.Should().Be("a");
+        Load<EnhancedInputAction>(folder + "/b.tres").Name.Should().Be("b");
+        foreach (var (name, bytes) in before) System.IO.File.ReadAllBytes(folder + "/" + name).Should().Equal(bytes, name);
+    });
+
+    /// <summary>The disk is full from the first file: nothing was created, and the report says so.</summary>
+    [Fact]
+    public void A_full_disk_at_the_first_file_says_no_file_was_created() => InFolder(folder =>
+    {
+        var status = Import(folder, ["a", "b"], FullDiskAt("a.tres"));
+
+        status.Should().StartWith($"Could not save {folder}/a.tres:").And.Contain("The import stopped there. No file was created. Not saved: 2 action(s) and the mapping context.");
+        Files(folder).Should().BeEmpty();
+    });
+
+    /// <summary>Every action is saved and the context is not: the actions are kept and named, the context is not left.</summary>
+    [Fact]
+    public void A_full_disk_at_the_mapping_context_names_the_actions_created_and_kept() => InFolder(folder =>
+    {
+        var status = Import(folder, ["a", "b"], FullDiskAt("input_map.tres"));
+
+        status.Should().StartWith($"Could not save {folder}/input_map.tres:")
+            .And.Contain($"Created and kept: {folder}/a.tres, {folder}/b.tres. Not saved: the mapping context.");
+        Files(folder).Should().Equal("a.tres", "b.tres");
+    });
+
+    /// <summary>
+    /// A file that appears at a path after the check (another program, a version-control update) is not written over:
+    /// the import stops before that file, keeps what it created, and says so.
+    /// </summary>
+    [Fact]
+    public void A_file_that_appears_during_the_import_is_not_overwritten() => InFolder(folder =>
+    {
+        Func<Resource, string, Error> save = (resource, path) =>
+        {
+            if (path.EndsWith("/a.tres", StringComparison.Ordinal)) System.IO.File.WriteAllText(folder + "/b.tres", "arrived meanwhile");
+            return SafeResourceSave.Save(resource, path);
+        };
+
+        var status = Import(folder, ["a", "b"], save);
+
+        status.Should().StartWith($"{folder}/b.tres appeared during the import and was left as it is. The import stopped there. Created and kept: {folder}/a.tres.");
+        System.IO.File.ReadAllText(folder + "/b.tres").Should().Be("arrived meanwhile");
+        Files(folder).Should().Equal("a.tres", "b.tres");
+    });
+
+    /// <summary>
+    /// The editor still holds another resource for a new file's path (its file was deleted, the resource is cached). The
+    /// mappings cannot point at the new file, so the import stops there and names what it created, instead of throwing
+    /// part way through (an invalid cast) with the files it wrote unreported.
+    /// </summary>
+    [Fact]
+    public void A_path_the_editor_holds_another_resource_for_stops_the_import_with_a_report() => InFolder(folder =>
+    {
+        var stale = new Curve();
+        stale.TakeOverPath(folder + "/a.tres");
+
+        var status = Import(folder, ["a", "b"]);
+
+        status.Should().Be($"{folder}/a.tres was saved, but the editor holds another resource for that path. The import stopped there. "
+            + $"Created and kept: {folder}/a.tres. Not saved: 1 action(s) and the mapping context. No file that was there before was changed or removed.");
+        Files(folder).Should().Equal("a.tres");
+        GC.KeepAlive(stale);
+    });
 }
 
 /// <summary>

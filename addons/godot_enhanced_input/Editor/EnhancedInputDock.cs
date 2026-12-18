@@ -976,9 +976,16 @@ public partial class EnhancedInputDock : VBoxContainer
     /// anything is written (<see cref="InputMapImportFiles"/>): an action file already there that holds the action of
     /// the same name is used as it is, never overwritten; anything else at a path the import needs (another action, a
     /// resource of another kind, a file that does not load, a folder), or two actions that would share a file, stops
-    /// the import with nothing written. Returns what happened.
+    /// the import with nothing written. A save that fails part way stops it there: the files it created are kept and
+    /// named, and no file that was there before is changed or removed. Returns what happened.
     /// </summary>
-    internal static string SaveImportedInputMap(string dir)
+    internal static string SaveImportedInputMap(string dir) => SaveImportedInputMap(dir, SafeResourceSave.Save);
+
+    /// <summary>
+    /// <see cref="SaveImportedInputMap(string)"/> with the save step given: the tests pass one that fails the ways a full
+    /// disk does. The plugin always saves with <see cref="SafeResourceSave.Save(Resource, string)"/>.
+    /// </summary>
+    internal static string SaveImportedInputMap(string dir, Func<Resource, string, Error> save)
     {
         var imported = InputMapImporter.FromProjectSettings();
         if (imported.Actions.Count == 0) return "The Input Map has no actions of its own (Godot's built-in ui_* actions are left out).";
@@ -999,7 +1006,17 @@ public partial class EnhancedInputDock : VBoxContainer
             return $"Nothing was imported into {dir}: {string.Join("; ", plan.Problems)}. Rename the actions in Project Settings → Input Map, move those files, or pick another folder.";
 
         var saved = new Dictionary<EnhancedInputAction, EnhancedInputAction>();
-        int created = 0, reused = 0;
+        var created = new List<string>();
+        int reused = 0;
+        string Stopped(string failure, int unsaved)
+        {
+            var text = $"{failure} The import stopped there. "
+                + (created.Count == 0 ? "No file was created" : $"Created and kept: {string.Join(", ", created)}")
+                + (reused > 0 ? $"; {reused} existing action file(s) used as they were" : "")
+                + $". Not saved: {(unsaved > 0 ? $"{unsaved} action(s) and " : "")}the mapping context. No file that was there before was changed or removed.";
+            GD.PushError($"[GodotEnhancedInput] Import InputMap: {text}");
+            return text;
+        }
         for (int i = 0; i < imported.Actions.Count; i++)
         {
             var action = imported.Actions[i];
@@ -1010,19 +1027,25 @@ public partial class EnhancedInputDock : VBoxContainer
                 continue;
             }
             var path = dir.PathJoin(plan.Files[i]);
-            var error = SafeResourceSave.Save(action, path);
-            if (error != Error.Ok) return SafeResourceSave.Failure(path, error, edit: false);
-            saved[action] = ResourceLoader.Load<EnhancedInputAction>(path);
-            created++;
+            if (InputMapImportFiles.Exists(path)) return Stopped($"{path} appeared during the import and was left as it is.", imported.Actions.Count - i);
+            var error = save(action, path);
+            if (error != Error.Ok) return Stopped(SafeResourceSave.Failure(path, error, edit: false), imported.Actions.Count - i);
+            created.Add(path);
+            // The editor may still hold another resource for a path whose file was deleted: then the mappings cannot
+            // point at the new file, so the import stops (a cast here threw before, part way through).
+            if (ResourceLoader.Load(path) is not EnhancedInputAction loaded)
+                return Stopped($"{path} was saved, but the editor holds another resource for that path.", imported.Actions.Count - i - 1);
+            saved[action] = loaded;
         }
         foreach (var binding in imported.Context.Bindings) binding.Action = saved[binding.Action];
         var contextPath = dir.PathJoin(plan.ContextFile);
-        var contextError = SafeResourceSave.Save(imported.Context, contextPath);
-        if (contextError != Error.Ok) return SafeResourceSave.Failure(contextPath, contextError, edit: false);
-        var text = $"Imported {imported.Actions.Count} action(s) ({created} new, {reused} existing) and {imported.Context.Bindings.Count} mapping(s) into {contextPath}.";
-        if (imported.Skipped.Count > 0) text += $" Skipped {imported.Skipped.Count} event(s) without an equivalent: {string.Join("; ", imported.Skipped)}.";
-        if (imported.Approximated.Count > 0) text += $" Approximated {imported.Approximated.Count}: {string.Join("; ", imported.Approximated)}.";
-        return text;
+        if (InputMapImportFiles.Exists(contextPath)) return Stopped($"{contextPath} appeared during the import and was left as it is.", 0);
+        var contextError = save(imported.Context, contextPath);
+        if (contextError != Error.Ok) return Stopped(SafeResourceSave.Failure(contextPath, contextError, edit: false), 0);
+        var report = $"Imported {imported.Actions.Count} action(s) ({created.Count} new, {reused} existing) and {imported.Context.Bindings.Count} mapping(s) into {contextPath}.";
+        if (imported.Skipped.Count > 0) report += $" Skipped {imported.Skipped.Count} event(s) without an equivalent: {string.Join("; ", imported.Skipped)}.";
+        if (imported.Approximated.Count > 0) report += $" Approximated {imported.Approximated.Count}: {string.Join("; ", imported.Approximated)}.";
+        return report;
     }
 
     private void NewAction()
