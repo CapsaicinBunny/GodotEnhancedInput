@@ -18,7 +18,10 @@ public interface ICustomInputPayload
 
     /// <summary>
     /// The payload as JSON (read back by the reader registered for <see cref="TypeId"/>). The plugin writes a copy of
-    /// the node, so the same node may be returned every time.
+    /// the node, so the same node may be returned every time. A recording calls it when it records the value, to count
+    /// it against its size budget, and again when it is saved: return the same record each time. When it throws, or
+    /// its node cannot be written as JSON, a recording being made stops (keeping its whole ticks before this one) and a
+    /// save is refused with <see cref="Error.InvalidData"/>; live input is not affected.
     /// </summary>
     JsonNode ToJson();
 
