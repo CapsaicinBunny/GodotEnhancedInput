@@ -681,6 +681,188 @@ public sealed class GeneratorTests
         Assert.Equal("SB053", ScriptSurface.ToDiagnostic(ScriptSurface.SecondSurface(built, trees).First(e => e.Member.Name == "Close")).Code);
     }
 
+    // The approved list's exceptions (SB055): each member a [ScriptReachable] decision keeps registered must be an entry
+    // with its declaring type, its complete signature and the configuration. These tests approve one, for the editor build
+    // only, like the plugin's one exception, and try every way around it.
+    private const string ApprovedForTests = """
+        { "approved": [ {
+            "declaringType": "GodotEnhancedInput.Thing", "kind": "method", "name": "OnSignal",
+            "signature": "private System.Void OnSignal(System.Int64)", "configurations": ["Debug"],
+            "reason": "the engine calls it by name", "approval": "test" } ] }
+        """;
+
+    private static readonly IReadOnlyList<ApprovedMember> Approved = Approvals.Parse(ApprovedForTests);
+
+    private const string Approvable = Header + """
+        public partial class Thing : RefCounted
+        {
+        #if TOOLS
+            [ScriptReachable("the engine calls it by name")] private void OnSignal(long device) { }
+        #endif
+        PROBE
+        }
+        """;
+
+    // SB055 for each configuration of the source, as the generator checks it.
+    private static Dictionary<string, List<Diagnostic>> ApprovalErrors(string source, IReadOnlyList<ApprovedMember>? approved = null)
+        => BuildConfiguration.All.ToDictionary(c => c.Name, c =>
+        {
+            var set = Sources(source, c);
+            return Generator.CheckApprovals(set, Generator.Run(set, new AnalyzerOptions(), new IScriptTarget[] { new GDScriptTarget("addons/x") }, "addons/x"),
+                approved ?? Approved).ToList();
+        });
+
+    private static string Summary(Dictionary<string, List<Diagnostic>> errors)
+        => string.Join(" | ", errors.Select(e => $"{e.Key}: {string.Join(" ", e.Value.Select(d => d.Code))}"));
+
+    [Fact]
+    public void TheApprovedException_PassesInItsConfiguration()
+    {
+        var source = Approvable.Replace("PROBE", "");
+        Assert.Equal("Debug:  | ExportDebug:  | ExportRelease: ", Summary(ApprovalErrors(source)));
+    }
+
+    // The bypass the review reproduced: a [ScriptReachable] member only the export builds compile. The editor build (and the
+    // engine test, which runs it) never sees it; a shipped game would.
+    [Fact]
+    public void AnExportOnlyDecision_FailsTheExportBuilds()
+    {
+        var source = Approvable.Replace("PROBE", "#if !TOOLS\n    [ScriptReachable(\"probe\")] private void ReviewProbe(long a) { }\n#endif");
+        foreach (var errors in new[] { ApprovalErrors(source) })
+        {
+            Assert.Equal("Debug:  | ExportDebug: SB055 | ExportRelease: SB055", Summary(errors));
+            Assert.Contains("GodotEnhancedInput.Thing.ReviewProbe (method private System.Void ReviewProbe(System.Int64))", errors["ExportRelease"].Single().Message);
+            Assert.Contains("does not approve it", errors["ExportRelease"].Single().Message);
+        }
+    }
+
+    // An approved member that leaves #if TOOLS is outside its approval in the export builds.
+    [Fact]
+    public void AnEditorOnlyApproval_FailsWhereverElseTheMemberIsCompiled()
+    {
+        var source = Approvable.Replace("#if TOOLS\n", "").Replace("#endif\n", "").Replace("PROBE", "");
+        foreach (var errors in new[] { ApprovalErrors(source) })
+        {
+            Assert.Equal("Debug:  | ExportDebug: SB055 | ExportRelease: SB055", Summary(errors));
+            Assert.Contains("approves it only for Debug", errors["ExportDebug"].Single().Message);
+        }
+    }
+
+    // A second, unapproved decision under #if TOOLS (where the approved one lives): the editor build fails.
+    [Fact]
+    public void AnEditorOnlyDecision_FailsTheEditorBuild()
+    {
+        var source = Approvable.Replace("PROBE", "#if TOOLS\n    [ScriptReachable(\"probe\")] private void Later(long a) { }\n#endif");
+        foreach (var errors in new[] { ApprovalErrors(source) })
+        {
+            Assert.Equal("Debug: SB055 | ExportDebug:  | ExportRelease: ", Summary(errors));
+            Assert.Contains("GodotEnhancedInput.Thing.Later (method private System.Void Later(System.Int64))", errors["Debug"].Single().Message);
+        }
+    }
+
+    // An overload of the approved member is another member: its signature is not approved.
+    [Fact]
+    public void AnOverloadOfTheApprovedMember_IsNotApproved()
+    {
+        var source = Approvable.Replace("PROBE", "#if TOOLS\n    [ScriptReachable(\"probe\")] private void OnSignal(long device, bool connected) { }\n#endif");
+        foreach (var errors in new[] { ApprovalErrors(source) })
+        {
+            Assert.Equal("Debug: SB055 | ExportDebug:  | ExportRelease: ", Summary(errors));
+            Assert.Contains("approves another signature: private System.Void OnSignal(System.Int64)", errors["Debug"].Single().Message);
+        }
+        // So is the approved member with another signature (a changed parameter type, a changed access).
+        foreach (var changed in new[] { "private void OnSignal(int device)", "internal void OnSignal(long device)", "private static void OnSignal(long device)" })
+        {
+            var other = Approvable.Replace("private void OnSignal(long device)", changed).Replace("PROBE", "");
+            Assert.Equal("Debug: SB055 SB055 | ExportDebug:  | ExportRelease: ", Summary(ApprovalErrors(other)));
+        }
+    }
+
+    // A nested class's member of the approved name and signature has another declaring type.
+    [Fact]
+    public void TheApprovedMember_OnANestedType_IsNotApproved()
+    {
+        var source = Approvable.Replace("PROBE", "    public partial class Inner : RefCounted { [ScriptReachable(\"probe\")] private void OnSignal(long device) { } }");
+        foreach (var errors in new[] { ApprovalErrors(source) })
+        {
+            Assert.Equal("Debug: SB055 | ExportDebug: SB055 | ExportRelease: SB055", Summary(errors));
+            Assert.Contains("GodotEnhancedInput.Thing+Inner.OnSignal", errors["ExportRelease"].Single().Message);
+        }
+    }
+
+    // [ScriptReachable] on a class keeps its public members (SB053's exception); on an internal class that is every
+    // member scripts reach, and none of them is approved.
+    [Fact]
+    public void AClassLevelDecision_KeepsNothingTheListDoesNotApprove()
+    {
+        var source = Approvable.Replace("PROBE", "") + "\n[ScriptReachable(\"probe\")]\ninternal partial class Whole : RefCounted { public void Open(long a) { } [IgnoreMember] private void Hidden() { } }\n";
+        foreach (var errors in new[] { ApprovalErrors(source) })
+        {
+            Assert.Equal("Debug: SB055 | ExportDebug: SB055 | ExportRelease: SB055", Summary(errors));
+            Assert.Contains("GodotEnhancedInput.Whole.Open (method public System.Void Open(System.Int64))", errors["ExportRelease"].Single().Message);
+        }
+    }
+
+    // A property's accessors are part of its signature: a nonpublic setter beside a public getter is what scripts write
+    // through, and an approval of a property approves only its exact accessors.
+    [Fact]
+    public void APropertysAccessors_ArePartOfItsApproval()
+    {
+        var source = Approvable.Replace("PROBE", "    [ScriptReachable(\"probe\")] public int Size { get; private set; }");
+        foreach (var errors in new[] { ApprovalErrors(source) })
+        {
+            Assert.Equal("Debug: SB055 | ExportDebug: SB055 | ExportRelease: SB055", Summary(errors));
+            Assert.Contains("(property System.Int32 Size { public get; private set; })", errors["ExportRelease"].Single().Message);
+        }
+        var approvedOther = Approvals.Parse(ApprovedForTests.Replace("\"approval\": \"test\" } ] }", """
+            "approval": "test" }, { "declaringType": "GodotEnhancedInput.Thing", "kind": "property", "name": "Size",
+                   "signature": "System.Int32 Size { public get; public set; }", "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+                   "reason": "test", "approval": "test" } ] }
+            """));
+        Assert.Equal(2, approvedOther.Count);
+        foreach (var errors in new[] { ApprovalErrors(source, approvedOther) })
+        {
+            Assert.Equal("Debug: SB055 SB055 | ExportDebug: SB055 SB055 | ExportRelease: SB055 SB055", Summary(errors));
+            Assert.Contains(errors["ExportRelease"], d => d.Message.Contains("approves another signature: System.Int32 Size { public get; public set; }", StringComparison.Ordinal));
+        }
+    }
+
+    // An entry approved for a configuration whose member is gone fails too: the list stays what the code does.
+    [Fact]
+    public void AnApprovedMemberThatIsGone_FailsItsConfiguration()
+    {
+        var source = Approvable.Replace("[ScriptReachable(\"the engine calls it by name\")] private", "[IgnoreMember] private").Replace("PROBE", "");
+        foreach (var errors in new[] { ApprovalErrors(source) })
+        {
+            Assert.Equal("Debug: SB055 | ExportDebug:  | ExportRelease: ", Summary(errors));
+            Assert.Contains("is approved for this configuration", errors["Debug"].Single().Message);
+        }
+    }
+
+    [Theory]
+    [InlineData("\"configurations\": [\"Debug\"]", "\"configurations\": [\"Editor\"]")]
+    [InlineData("\"configurations\": [\"Debug\"]", "\"configurations\": []")]
+    [InlineData("\"kind\": \"method\"", "\"kind\": \"class\"")]
+    [InlineData("\"reason\": \"the engine calls it by name\", ", "")]
+    [InlineData("\"name\": \"OnSignal\"", "\"name\": \"Other\"")]
+    [InlineData("} ] }", "}, { \"declaringType\": \"GodotEnhancedInput.Thing\", \"kind\": \"method\", \"name\": \"OnSignal\", \"signature\": \"private System.Void OnSignal(System.Int64)\", \"configurations\": [\"ExportRelease\"], \"reason\": \"r\", \"approval\": \"a\" } ] }")]
+    public void AMalformedApprovedList_IsRefused(string from, string to)
+    {
+        Assert.Contains(from, ApprovedForTests, StringComparison.Ordinal);
+        Assert.Throws<InvalidDataException>(() => Approvals.Parse(ApprovedForTests.Replace(from, to, StringComparison.Ordinal)));
+    }
+
+    // The repository's list: the one exception the owner approved (#172), for the editor build only.
+    [Fact]
+    public void TheRepositorysApprovedList_IsTheOneApprovedException()
+    {
+        var approved = Approvals.Load(Root);
+        var only = Assert.Single(approved);
+        Assert.Equal(("GodotEnhancedInput.CalibrationWizard", "method", "private System.Void OnJoyConnectionChangedInEditor(System.Int64, System.Boolean)"),
+            (only.DeclaringType, only.Kind, only.Signature));
+        Assert.Equal(new[] { "Debug" }, only.Configurations);
+    }
+
     // A script member only the editor build has: the export builds would compile other bindings than the committed ones.
     [Fact]
     public void AScriptMemberUnderToolsOnly_FailsTheConfigurationCheck()

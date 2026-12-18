@@ -203,8 +203,9 @@ internal sealed class ScriptEntryAttribute : Attribute
 /// Keeps a type's (or a member's) public C# members registered for scripts under their C# names, with the reason
 /// (the generator's SB053 hides the rest; the reason is listed with the members it keeps). For a capability scripts have
 /// only that way, until an owner's decision gives it a generated form. On a nonpublic member (never through its class)
-/// it is SB052's one exception: a member the engine must call by name, recorded with why. Kept in the assembly (not
-/// conditional), so the engine test that lists what scripts reach reads the same reason.
+/// it is SB052's one exception: a member the engine must call by name, recorded with why. Every member it keeps must also
+/// be approved, with its signature and build configurations, in tools/BindingGenerator/script-reachable-approved.json
+/// (SB055). Kept in the assembly (not conditional), so the engine test that lists what scripts reach reads the same reason.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Property | AttributeTargets.Method | AttributeTargets.Field)]
 internal sealed class ScriptReachableAttribute : Attribute

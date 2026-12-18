@@ -82,7 +82,8 @@ scripts behavior of their own: `--strict` fails on them.
 A nonpublic member Godot registers is `[IgnoreMember]` (SB052). The one exception is a member the engine must call by
 name, such as a signal callback that has to survive the editor reloading the C# assembly: `[ScriptReachable("why")]` on
 that member itself, never on its class. Each such member needs the project owner's approval. The approved ones are
-listed in `ScriptBindingManifestTests`, which fails on any other.
+listed in `tools/BindingGenerator/script-reachable-approved.json`, each with its declaring type, signature and build
+configurations; the binding generator (`--check --strict`) and `ScriptBindingManifestTests` fail on any other.
 
 ## Generated and authored files
 

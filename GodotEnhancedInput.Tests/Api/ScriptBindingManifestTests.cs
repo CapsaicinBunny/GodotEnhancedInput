@@ -187,27 +187,64 @@ public sealed class ScriptBindingManifestTests
     }
 
     /// <summary>
-    /// SB052's exception, a nonpublic member kept for the engine to call by name (<c>[ScriptReachable]</c> on the member
-    /// itself), is the project owner's decision each time (#172). These are the approved ones, in every class of the
-    /// plugin, editor-only ones included (the surface above lists only the classes games ship). Another one fails here
-    /// until the owner approves it and it is added. A class's <c>[ScriptReachable]</c> never exempts its nonpublic
-    /// members (the generator's tests).
+    /// SB052's exception (and SB053's), a member kept registered for scripts by a <c>[ScriptReachable]</c> decision, is the
+    /// project owner's decision each time (#172). The approved ones are the single list
+    /// tools/BindingGenerator/script-reachable-approved.json, each with its declaring type, complete signature and the
+    /// build configurations it is approved for; the binding generator checks every configuration's source against
+    /// it. This checks the running editor build (Debug, TOOLS): every member of every class of the
+    /// assembly, editor-only ones included, that carries the attribute (or, for its public members, whose class does) and
+    /// is not [IgnoreMember] must be an entry approved for Debug, with the same signature, and every entry approved for
+    /// Debug must be there.
     /// </summary>
     [Fact]
-    public void Nonpublic_members_kept_for_the_engine_are_only_the_approved_ones()
+    public void Members_kept_by_a_ScriptReachable_decision_are_exactly_the_approved_ones()
     {
-        string[] approved =
-        {
-            "CalibrationWizard.OnJoyConnectionChangedInEditor",   // #172, editor builds only; approved by the owner on 2026-12-18
-        };
-        const BindingFlags Declared = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+        using var json = JsonDocument.Parse(File.ReadAllText(ApprovedListPath));
+        var approved = json.RootElement.GetProperty("approved").EnumerateArray()
+            .Where(e => e.GetProperty("configurations").EnumerateArray().Any(c => c.GetString() == "Debug"))
+            .Select(e => $"{e.GetProperty("declaringType").GetString()} {e.GetProperty("kind").GetString()} {e.GetProperty("signature").GetString()}")
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        Assert.Contains("GodotEnhancedInput.CalibrationWizard method private System.Void OnJoyConnectionChangedInEditor(System.Int64, System.Boolean)", approved);
+
         var kept = typeof(EnhancedInput).Assembly.GetTypes()
-            .SelectMany(t => t.GetMembers(Declared).Select(m => (Type: t, Member: m)))
-            .Where(x => x.Member.GetCustomAttribute<ScriptReachableAttribute>(inherit: false) != null && !IsPublic(x.Member))
-            .Select(x => $"{x.Type.Name}.{x.Member.Name}")
+            .SelectMany(t => t.GetMembers(All)
+                .Where(m => m is MethodInfo { IsSpecialName: false } or PropertyInfo or FieldInfo)
+                .Where(m => m.GetCustomAttribute<System.Runtime.CompilerServices.CompilerGeneratedAttribute>() == null
+                            && m.GetCustomAttribute<IgnoreMemberAttribute>() == null)
+                .Where(m => m.GetCustomAttribute<ScriptReachableAttribute>(inherit: false) != null
+                            || IsPublic(m) && t.GetCustomAttribute<ScriptReachableAttribute>(inherit: false) != null)
+                .Select(m => $"{TypeText(t)} {m switch { MethodInfo => "method", PropertyInfo => "property", _ => "field" }} {Signature(m)}"))
             .Order(StringComparer.Ordinal)
             .ToArray();
         Assert.Equal(approved, kept);
+    }
+
+    private static string ApprovedListPath => Path.Combine(PublicApiTests.SnapshotDirectory, "..", "..", "tools", "BindingGenerator", "script-reachable-approved.json");
+
+    // A member's signature as the approved list writes it (tools/BindingGenerator/Core/Approvals.cs, Signatures).
+    private static string Signature(MemberInfo member) => member switch
+    {
+        MethodInfo m => $"{AccessText(m)} {(m.IsStatic ? "static " : "")}{TypeText(m.ReturnType)} {m.Name}({string.Join(", ", m.GetParameters().Select(p => TypeText(p.ParameterType)))})",
+        PropertyInfo p => $"{((p.GetMethod ?? p.SetMethod)!.IsStatic ? "static " : "")}{TypeText(p.PropertyType)} {p.Name} {{ "
+                          + (p.GetMethod is { } g ? AccessText(g) + " get; " : "") + (p.SetMethod is { } s ? AccessText(s) + " set; " : "") + "}",
+        FieldInfo f => $"{(f.IsPublic ? "public" : f.IsAssembly ? "internal" : f.IsFamily ? "protected" : f.IsFamilyOrAssembly ? "protected internal" : f.IsFamilyAndAssembly ? "private protected" : "private")} "
+                       + $"{(f.IsStatic ? "static " : "")}{TypeText(f.FieldType)} {f.Name}",
+        _ => member.ToString(),
+    };
+
+    private static string AccessText(MethodBase m)
+        => m.IsPublic ? "public" : m.IsAssembly ? "internal" : m.IsFamily ? "protected" : m.IsFamilyOrAssembly ? "protected internal" : m.IsFamilyAndAssembly ? "private protected" : "private";
+
+    private static string TypeText(Type t)
+    {
+        if (t.IsByRef) return TypeText(t.GetElementType()) + "&";
+        if (t.IsPointer) return TypeText(t.GetElementType()) + "*";
+        if (t.IsArray) return TypeText(t.GetElementType()) + (t.IsSZArray ? "[]" : "[" + new string(',', t.GetArrayRank() - 1) + "]");
+        if (t.IsGenericParameter) return (t.DeclaringMethod != null ? "!!" : "!") + t.GenericParameterPosition;
+        if (t.IsConstructedGenericType) return TypeText(t.GetGenericTypeDefinition()) + "[" + string.Join(",", t.GenericTypeArguments.Select(TypeText)) + "]";
+        if (t.IsNested) return TypeText(t.DeclaringType) + "+" + t.Name;
+        return string.IsNullOrEmpty(t.Namespace) ? t.Name : t.Namespace + "." + t.Name;
     }
 
     private static bool IsPublic(MemberInfo member) => member switch

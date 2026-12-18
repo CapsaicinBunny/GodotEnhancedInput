@@ -17,7 +17,8 @@ namespace BindingGenerator.Core;
 /// </para>
 /// <para>
 /// And one by decision: a nonpublic member that itself carries <c>[ScriptReachable("reason")]</c> (on the member, not
-/// its class), such as a callback the engine must call by name. It is listed as kept with that reason.
+/// its class), such as a callback the engine must call by name. It is listed as kept with that reason, and it must be
+/// an entry of the approved list for each configuration that registers it (<see cref="Approvals"/>, SB055).
 /// </para>
 /// <para>
 /// A member the plugin calls by its Godot name (<c>CallDeferred(MethodName.X)</c>) then fails to compile (SB050): call
@@ -31,7 +32,19 @@ internal static class ScriptSurface
     public const string ToolAttribute = "Godot.ToolAttribute";
 
     /// <param name="Kept">Why the member stays registered (a [Tool] class's data, for the editor's reload), or null: hide it.</param>
-    public sealed record Exposed(INamedTypeSymbol Type, ISymbol Member, string Kind, string? Kept = null);
+    /// <param name="Decided">
+    /// Kept by a [ScriptReachable] decision (not by a rule): it must be an entry of the approved list for the configuration
+    /// (<see cref="Approvals"/>, SB055).
+    /// </param>
+    public sealed record Exposed(INamedTypeSymbol Type, ISymbol Member, string Kind, string? Kept = null, bool Decided = false)
+    {
+        public DecidedMember ToDecided()
+        {
+            var location = Member.Locations.FirstOrDefault(l => l.IsInSource)?.GetLineSpan();
+            return new DecidedMember(Signatures.TypeName(Type), Signatures.KindOf(Member), Member.Name, Signatures.Of(Member),
+                location is { } l ? $"{l.Path}:{l.StartLinePosition.Line + 1}" : null);
+        }
+    }
 
     /// <summary>
     /// Godot runs a script in the editor when its class has [Tool] itself (not inherited) or is nested in such a class;
@@ -68,7 +81,8 @@ internal static class ScriptSurface
                     if (kind == "method" ? member is not IMethodSymbol { MethodKind: MethodKind.Ordinary } : member is not (IPropertySymbol or IFieldSymbol)) continue;
                     if (member.DeclaringSyntaxReferences.Any(r => r.SyntaxTree.FilePath.EndsWith(SourceSet.GeneratedSuffix, StringComparison.Ordinal))) continue;
                     if (member.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == IgnoreAttribute)) continue;
-                    found.Add(new Exposed(type, member, kind, KeptByName(type, member, kind, built.Assembly)));
+                    var kept = KeptByName(type, member, kind, built.Assembly);
+                    found.Add(new Exposed(type, member, kind, kept, Decided: kept != null && kept.StartsWith(AcceptedPrefix, StringComparison.Ordinal)));
                 }
             }
         }
@@ -81,7 +95,7 @@ internal static class ScriptSurface
     private static string? KeptByName(INamedTypeSymbol type, ISymbol member, string kind, IAssemblySymbol plugin)
     {
         if (member.Name.StartsWith('_')) return "engine callback";
-        if ((Reachable(member) ?? Reachable(type)) is { } reason) return "accepted: " + reason;
+        if ((Reachable(member) ?? Reachable(type)) is { } reason) return AcceptedPrefix + reason;
         if (member.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "Godot.ExportAttribute")) return "[Export]";
         var overridden = member switch { IMethodSymbol m => (ISymbol?)m.OverriddenMethod, IPropertySymbol p => p.OverriddenProperty, _ => null };
         for (var o = overridden; o != null; o = o switch { IMethodSymbol m => m.OverriddenMethod, IPropertySymbol p => p.OverriddenProperty, _ => null })
@@ -90,6 +104,9 @@ internal static class ScriptSurface
         if (kind == "property" && IsTool(type)) return "[Tool] class: the editor's reload restores it";
         return null;
     }
+
+    /// <summary>The start of the reason of a member kept by a [ScriptReachable] decision.</summary>
+    public const string AcceptedPrefix = "accepted: ";
 
     // [ScriptReachable("reason")]: kept by an explicit, recorded decision.
     private static string? Reachable(ISymbol symbol)
@@ -130,9 +147,10 @@ internal static class ScriptSurface
                     if (member.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() is IgnoreAttribute or "Godot.ExportAttribute")) continue;
                     // A recorded decision on the member itself ([ScriptReachable] on it, never inherited from its class)
                     // keeps it: a callback the engine calls by name, say. One member at a time, each with its reason.
-                    string? kept = kind == "property" && IsTool(type) ? "[Tool] class: the editor's reload restores it"
-                        : Reachable(member) is { } reason ? "accepted: " + reason : null;
-                    found.Add(new Exposed(type, member, kind, kept));
+                    bool tool = kind == "property" && IsTool(type);
+                    string? kept = tool ? "[Tool] class: the editor's reload restores it"
+                        : Reachable(member) is { } reason ? AcceptedPrefix + reason : null;
+                    found.Add(new Exposed(type, member, kind, kept, Decided: !tool && kept != null));
                 }
             }
         }

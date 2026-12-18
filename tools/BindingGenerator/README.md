@@ -94,6 +94,16 @@ one). When the editor rebuilds the C# assembly it saves and restores exactly the
 reset a live editor instance's state, such as its child controls, on every rebuild. The generator lists them as kept
 (the summary line and `--report`); a `[Tool]` class's methods are hidden like any other.
 
+One decision keeps a member registered: `[ScriptReachable("why")]`, on a nonpublic member itself (SB052's exception,
+such as a callback the engine calls by name), or on a class for its public members (SB053's). Each such member is the
+project owner's decision, recorded in one list, `script-reachable-approved.json` (next to this file): its declaring
+type, its complete signature (access, return type, name and parameter types; a property's accessors with their access),
+and the build configurations it is approved for (`Debug`, the editor build, `ExportDebug`, `ExportRelease`). In every
+configuration, every class included (editor-only ones too), each member a decision keeps must be an entry approved for
+that configuration, and each entry approved for a configuration must be there (`SB055`). An overload, the same member
+on a nested class, a member under `#if !TOOLS` or a changed accessor is another entry, which only the owner adds. The
+engine test `ScriptBindingManifestTests` checks the running editor build against the same file.
+
 On every shipped class Godot also registers the public C# members under their C# names, a second surface beside the
 generated snake_case API (D12, extended to every shipped class in U-A): each must be `[IgnoreMember]` too (`SB053`; `--annotate` adds the mark), but for what
 Godot or the editor needs by that name: engine callbacks (`_Ready`), overrides of an engine or .NET member

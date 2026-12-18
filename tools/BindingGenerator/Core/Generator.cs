@@ -21,11 +21,14 @@ internal static class Generator
     /// <summary>
     /// The plugin in the repository: analyzed as the editor build, then checked as every build configuration, with
     /// Godot's source generators run on it: each must compile with no error (SB050), the export builds must give the
-    /// same output (SB051), and no nonpublic member of a class a game ships may be registered for scripts (SB052).
+    /// same output (SB051), no nonpublic member of a class a game ships may be registered for scripts (SB052), and each
+    /// member a [ScriptReachable] decision keeps registered, in any class, must be approved for that configuration in
+    /// the approved list (SB055, <see cref="Approvals"/>).
     /// </summary>
     public static GeneratorResult Run(string root, AnalyzerOptions options, IEnumerable<IScriptTarget> targets, string addonRelative = AddonRelative)
     {
         var targetList = targets.ToList();
+        var approved = Approvals.Load(root);
         var editor = SourceSet.Load(root, addonRelative, BuildConfiguration.Editor);
         var result = Run(editor, options, targetList, addonRelative);
         // The configurations are independent: checked side by side (Roslyn compilations are safe to read in parallel).
@@ -36,7 +39,9 @@ internal static class Generator
             var (built, trees, godot) = source.AsBuilt(CSharpFiles(own));
             var found = CheckCompiles(source, SourceSet.ErrorsOf(built, godot)).ToList();
             if (configuration != BuildConfiguration.Editor) found.AddRange(CheckSameOutput(result, own, configuration));
-            return (configuration, found, Exposed: ScriptSurface.NonPublic(built, trees).Concat(ScriptSurface.SecondSurface(built, trees)).ToList(), Built: built);
+            var exposed = ScriptSurface.NonPublic(built, trees).Concat(ScriptSurface.SecondSurface(built, trees)).ToList();
+            found.AddRange(CheckApprovals(exposed, approved, configuration));
+            return (configuration, found, Exposed: exposed, Built: built);
         })).ToArray();
         var diagnostics = (List<Diagnostic>)result.Diagnostics;
         var runs = checks.Select(c => c.GetAwaiter().GetResult()).ToList();
@@ -45,6 +50,20 @@ internal static class Generator
         var toHide = shipped.Where(e => e.Kept == null).ToList();
         diagnostics.AddRange(toHide.Select(ScriptSurface.ToDiagnostic));
         return result with { ToHide = toHide, Kept = shipped.Where(e => e.Kept != null).ToList() };
+    }
+
+    /// <summary>
+    /// SB055 for one configuration: the members Godot registers there (<paramref name="exposed"/>, every class, editor-only
+    /// ones included) that a [ScriptReachable] decision keeps, against the approved list.
+    /// </summary>
+    public static IEnumerable<Diagnostic> CheckApprovals(IEnumerable<ScriptSurface.Exposed> exposed, IReadOnlyList<ApprovedMember> approved, BuildConfiguration configuration)
+        => Approvals.Check(exposed.Where(e => e.Decided).Select(e => e.ToDecided()).ToList(), approved, configuration.Name, "the source as Godot's generators register it for");
+
+    /// <summary>SB055 for <paramref name="source"/> as built with <paramref name="result"/>'s files (tests).</summary>
+    public static IEnumerable<Diagnostic> CheckApprovals(SourceSet source, GeneratorResult result, IReadOnlyList<ApprovedMember> approved)
+    {
+        var (built, trees, _) = source.AsBuilt(CSharpFiles(result));
+        return CheckApprovals(ScriptSurface.NonPublic(built, trees).Concat(ScriptSurface.SecondSurface(built, trees)), approved, source.Configuration);
     }
 
     private static IEnumerable<(string, string)> CSharpFiles(GeneratorResult result)
