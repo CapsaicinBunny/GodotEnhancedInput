@@ -186,6 +186,39 @@ public sealed class ScriptBindingManifestTests
             + "the diff of Api/ScriptSurface.txt.\n" + string.Join("\n", added.Select(l => "+ " + l).Concat(removed.Select(l => "- " + l))));
     }
 
+    /// <summary>
+    /// SB052's exception, a nonpublic member kept for the engine to call by name (<c>[ScriptReachable]</c> on the member
+    /// itself), is the project owner's decision each time (#172). These are the approved ones, in every class of the
+    /// plugin, editor-only ones included (the surface above lists only the classes games ship). Another one fails here
+    /// until the owner approves it and it is added. A class's <c>[ScriptReachable]</c> never exempts its nonpublic
+    /// members (the generator's tests).
+    /// </summary>
+    [Fact]
+    public void Nonpublic_members_kept_for_the_engine_are_only_the_approved_ones()
+    {
+        string[] approved =
+        {
+            "CalibrationWizard.OnJoyConnectionChangedInEditor",   // #172, editor builds only; approved by the owner on 2026-12-18
+        };
+        const BindingFlags Declared = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+        var kept = typeof(EnhancedInput).Assembly.GetTypes()
+            .SelectMany(t => t.GetMembers(Declared).Select(m => (Type: t, Member: m)))
+            .Where(x => x.Member.GetCustomAttribute<ScriptReachableAttribute>(inherit: false) != null && !IsPublic(x.Member))
+            .Select(x => $"{x.Type.Name}.{x.Member.Name}")
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(approved, kept);
+    }
+
+    private static bool IsPublic(MemberInfo member) => member switch
+    {
+        MethodInfo m => m.IsPublic,
+        FieldInfo f => f.IsPublic,
+        PropertyInfo p => p.GetMethod?.IsPublic == true || p.SetMethod?.IsPublic == true,
+        EventInfo e => e.AddMethod?.IsPublic == true,
+        _ => true,
+    };
+
     // A class the plugin ships to games: under the plugin's folder (not the demo's or a sample's) and not editor-only
     // (an editor-only file is all #if TOOLS, so no game build has it).
     private static bool Shipped(string scriptPath)
