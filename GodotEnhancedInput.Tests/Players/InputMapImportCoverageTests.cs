@@ -49,9 +49,20 @@ public class InputMapImportCoverageTests
         InputSourcePath.Format(source).Should().Be($"key:{platform} + key:c");
         note.Should().StartWith("Command-or-Control became");
 
-        var withMeta = InputMapImporter.ToSource(new InputEventKey { PhysicalKeycode = Key.C, CommandOrControlAutoremap = true, MetaPressed = true });
-        withMeta.Parts.Count(p => p.Key == Key.Meta).Should().BeLessThanOrEqualTo(1, "Meta is never held twice");
-        withMeta.Parts.Last().Key.Should().Be(Key.C);
+        // An event that held Meta when Command-or-Control was turned on. Godot refuses to set Meta once the autoremap is on
+        // (an engine error, and Meta stays as it was), so Meta goes first; turning the autoremap on then holds the
+        // platform's key itself: Meta on macOS (the importer must not add it twice), Ctrl elsewhere (clearing Meta).
+        var log = new EngineErrorLog();
+        OS.AddLogger(log);
+        var held = new InputEventKey { PhysicalKeycode = Key.C, MetaPressed = true };
+        held.MetaPressed.Should().BeTrue("the event holds Meta before the autoremap");
+        held.CommandOrControlAutoremap = true;
+        OS.RemoveLogger(log);
+        log.Entries.Where(e => e.OnMainThread).Should().BeEmpty("the event is built the way Godot allows");
+        held.MetaPressed.Should().Be(platform == "meta", "Godot holds the platform's key for Command-or-Control");
+        held.CtrlPressed.Should().Be(platform == "ctrl");
+        var withMeta = InputMapImporter.ToSource(held);
+        InputSourcePath.Format(withMeta).Should().Be($"key:{platform} + key:c", "Meta is never held twice, nor Ctrl added beside it");
     }
 
     [Fact]
