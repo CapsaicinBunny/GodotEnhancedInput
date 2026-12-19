@@ -74,6 +74,7 @@ public partial class EnhancedInputDebuggerTab : VBoxContainer
         var session = Session;
         if (session == null || !session.IsActive()) return;
         _running = !_running;
+        if (_running) OnProfilingStarted();
         if (_running) session.SendMessage(EnhancedInput.DebuggerCapture + ":profile_start", new Godot.Collections.Array { Profiler.Capacity, _actions.Text });
         else session.SendMessage(EnhancedInput.DebuggerCapture + ":profile_stop", new Godot.Collections.Array());
         _toggle.Text = _running ? "Stop profiling" : "Start profiling";
@@ -89,6 +90,7 @@ public partial class EnhancedInputDebuggerTab : VBoxContainer
     public void OnSessionStarted()
     {
         Profiler.Clear();
+        OnProfilingStarted();
         _running = false;
         _toggle.Text = "Start profiling";
         _view.Refresh();
@@ -103,6 +105,18 @@ public partial class EnhancedInputDebuggerTab : VBoxContainer
 
     /// <summary>Tests: the status line (ticks received, dropped ticks, arrivals).</summary>
     internal string StatusText => _status.Text;
+
+    // The ticks the game dropped since profiling started, and how many of them were too large to send. Each message
+    // counts only what was dropped since the one before it, and one send can go in several messages, so the tab adds
+    // them up: a later message that dropped nothing does not hide what an earlier one reported.
+    private int _droppedTotal, _tooLargeTotal;
+
+    /// <summary>Profiling starts (again), or a new run of the game: the drop counts start from zero.</summary>
+    internal void OnProfilingStarted()
+    {
+        _droppedTotal = 0;
+        _tooLargeTotal = 0;
+    }
 
     /// <summary>Handles a message from the game; false when it is not one of ours.</summary>
     public bool Receive(string message, string payload)
@@ -131,8 +145,12 @@ public partial class EnhancedInputDebuggerTab : VBoxContainer
                     if (f is JsonObject o) profiler.AddFrame(InputProfiler.FrameFromJson(o));
             var status = $"{profiler.FrameCount} ticks";
             int dropped = (int?)root["dropped"] ?? 0, tooLarge = (int?)root["too_large"] ?? 0;
-            if (dropped > 0)
-                status += tooLarge > 0 ? $" ({dropped} dropped, {tooLarge} of them too large to send)" : $" ({dropped} dropped: the editor fell behind)";
+            _droppedTotal += System.Math.Max(0, dropped);
+            _tooLargeTotal += System.Math.Max(0, tooLarge);
+            if (_droppedTotal > 0)
+                status += _tooLargeTotal > 0
+                    ? $" ({_droppedTotal} dropped since profiling started, {_tooLargeTotal} of them too large to send)"
+                    : $" ({_droppedTotal} dropped since profiling started)";
             if (root["arrivals"] is JsonArray arrivals && arrivals.Count > 0)
             {
                 status += "   measured event arrivals:";

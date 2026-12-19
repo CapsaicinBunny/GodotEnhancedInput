@@ -243,7 +243,82 @@ public sealed class DebuggerStreamSizeLimitTests
             tab.Setup(null, 0);
             foreach (var m in s.Messages) Assert.True(tab.Receive(EnhancedInput.DebuggerCapture + ":frames", m));
             Assert.Equal(4, tab.Profiler.FrameCount);   // B's ticks
-            Assert.Contains("4 dropped, 4 of them too large to send", tab.StatusText, System.StringComparison.Ordinal);
+            Assert.Contains("4 dropped since profiling started, 4 of them too large to send", tab.StatusText, System.StringComparison.Ordinal);
+        }
+        finally { tab.Free(); }
+    }
+
+    private static string TabMessage(int dropped, int? tooLarge = null) =>
+        "{\"frames\":[],\"dropped\":" + dropped + (tooLarge is { } t ? ",\"too_large\":" + t : "") + ",\"arrivals\":[]}";
+
+    private static EnhancedInputDebuggerTab NewTab()
+    {
+        var tab = new EnhancedInputDebuggerTab();
+        tab.Setup(null, 0);
+        return tab;
+    }
+
+    // A send split into several messages: the drops go with its first message, and the later ones report none. The tab
+    // still shows them (owner decision (k)).
+    [Fact]
+    public void TheDebuggerTab_KeepsTheDropsOfASplitSend_WhenItsLaterMessagesReportNone()
+    {
+        const int limit = 20_000;
+        using var s = new Stream(limit);
+        s.Payload.Chars = 1_500;   // a few frames a message: the send is split
+        int ticks = EnhancedInput.MaxFramesPerMessage / 2 + 10;   // two frames a tick: 20 more than one send takes
+        for (int i = 0; i < ticks; i++) s.Tick(i);
+        s.Send();
+        Assert.True(s.Messages.Count > 1, $"{s.Messages.Count} message(s)");
+        var parsed = s.Parsed;
+        Assert.Equal(20, (int)parsed[0]["dropped"]);
+        Assert.All(parsed.Skip(1), m => Assert.Equal(0, (int)m["dropped"]));
+
+        var tab = NewTab();
+        try
+        {
+            foreach (var m in s.Messages) Assert.True(tab.Receive(EnhancedInput.DebuggerCapture + ":frames", m));
+            Assert.Equal(EnhancedInput.MaxFramesPerMessage, tab.Profiler.FrameCount);
+            Assert.Contains("(20 dropped since profiling started)", tab.StatusText, System.StringComparison.Ordinal);
+        }
+        finally { tab.Free(); }
+    }
+
+    // Several sends: their drops, and the ticks too large to send, add up, whatever message carried them.
+    [Fact]
+    public void TheDebuggerTab_AddsUpTheDropsOfEverySend()
+    {
+        var tab = NewTab();
+        try
+        {
+            foreach (var m in new[] { TabMessage(3, 1), TabMessage(0), TabMessage(2), TabMessage(0), TabMessage(5, 4), TabMessage(0) })
+                Assert.True(tab.Receive(EnhancedInput.DebuggerCapture + ":frames", m));
+            Assert.Contains("(10 dropped since profiling started, 5 of them too large to send)", tab.StatusText, System.StringComparison.Ordinal);
+        }
+        finally { tab.Free(); }
+    }
+
+    // Profiling starting again, or a new run of the game, starts the counts from zero; until something is dropped again,
+    // the status says nothing about drops.
+    [Fact]
+    public void TheDebuggerTab_StartsTheDropCountsAgain_WhenProfilingStartsAgain_OrTheGameRunsAgain()
+    {
+        var tab = NewTab();
+        try
+        {
+            string Frames(string message)
+            {
+                Assert.True(tab.Receive(EnhancedInput.DebuggerCapture + ":frames", message));
+                return tab.StatusText;
+            }
+            Assert.Contains("(7 dropped since profiling started, 2 of them too large to send)", Frames(TabMessage(7, 2)), System.StringComparison.Ordinal);
+
+            tab.OnProfilingStarted();
+            Assert.DoesNotContain("dropped", Frames(TabMessage(0)), System.StringComparison.Ordinal);
+            Assert.Contains("(1 dropped since profiling started)", Frames(TabMessage(1)), System.StringComparison.Ordinal);
+
+            tab.OnSessionStarted();
+            Assert.DoesNotContain("dropped", Frames(TabMessage(0)), System.StringComparison.Ordinal);
         }
         finally { tab.Free(); }
     }
