@@ -148,6 +148,10 @@ public partial class EnhancedInput : Node
     /// <summary>Creates a host (normally the autoload).</summary>
     public EnhancedInput()
     {
+        // Godot runs this again over a node that already exists when it makes the node's C# object anew: at every C#
+        // reload in the editor. A host in the tree is such a node and keeps what it was given (a tool host's name, a
+        // disabled host). A new host is never in the tree yet, whether made with new, from a scene or as the autoload.
+        if (IsInsideTree()) return;
         Name = "EnhancedInput";
         // Keep receiving events and ticking while the tree is paused; actions decide for themselves.
         ProcessMode = ProcessModeEnum.Always;
