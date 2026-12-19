@@ -117,6 +117,14 @@ public partial class EnhancedInputPlugin : EditorPlugin
         if (_inspector != null)
         {
             RemoveInspectorPlugin(_inspector);
+            // Once the editor has let go of it, nothing should keep it: left to the .NET collector it stayed alive
+            // with this plugin in its field, and the next C# reload saved it, failing on the plugin a toggle had
+            // disposed. Cleared, then released now.
+            if (IsInstanceValid(_inspector))
+            {
+                _inspector.Setup(null);
+                _inspector.Dispose();
+            }
             _inspector = null;
             EnhancedInputInspector.FreeTypeList();
         }
