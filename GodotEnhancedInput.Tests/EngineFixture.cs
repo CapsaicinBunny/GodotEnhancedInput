@@ -41,11 +41,17 @@ public sealed class EngineFixture : IDisposable
         }
     }
 
-    // Every class of the plugin that GDScript can see is a script Godot loads by its path. Right after a build, a test
-    // that makes such an object (a ContextHandle, say) before Godot can load its script crashed the run with a fatal
-    // "script.is_null()" in tie_user_managed_to_unmanaged (seen once in about six runs, on the first run after a
-    // rebuild). So every one is loaded before any test, over a few engine frames if need be; one that never loads fails
-    // the run here, by its path, instead of crashing a test.
+    // Every class of the plugin that GDScript can see is a script Godot loads by its path, and this loads and holds
+    // every one for the whole run (over a few engine frames if need be; one that never loads fails the run here, by its
+    // path, instead of crashing a test).
+    //
+    // Holding them hides an engine defect, godotengine/godot#109711. It has nothing to do with a fresh build. When the
+    // .NET finalizer releases the last instance of a RefCounted class, that class's script is destroyed on the finalizer
+    // thread, and a `new` of the class on the main thread at that moment aborts the process: a fatal "script.is_null()"
+    // in tie_user_managed_to_unmanaged. With every script held, the count never reaches zero, so the defect cannot fire
+    // in this suite. A green run is therefore no evidence that a game is protected. Games run without this hold. They
+    // have only the add-on's narrower workaround (ScriptRetention: its own classes, while a host lives), and that
+    // workaround is tested without this hold by tools/script-lifetime/run.sh in the official Godot binary.
     private void LoadPluginScripts()
     {
         var missing = new List<string>();
