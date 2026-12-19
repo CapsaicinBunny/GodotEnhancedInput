@@ -714,16 +714,20 @@ public sealed class GeneratorTests
 
     // The same rules on the assembly each configuration compiles to (--check-built): the source with Godot's generators,
     // emitted, then read back from its metadata and IL alone.
-    private static Dictionary<string, List<Diagnostic>> BuiltErrors(string source, IReadOnlyList<ApprovedMember>? approved = null)
+    private static Dictionary<string, List<Diagnostic>> BuiltErrors(string source, IReadOnlyList<ApprovedMember>? approved = null, bool withBindings = false)
     {
-        var images = BuildConfiguration.All.ToDictionary(c => c, c => Compile(source, c));
+        var images = BuildConfiguration.All.ToDictionary(c => c, c => Compile(source, c, withBindings));
         var shipped = BuiltSurface.Types(images[BuildConfiguration.ExportRelease]);
         return images.ToDictionary(i => i.Key.Name, i => BuiltSurface.Check(BuiltSurface.Read(i.Value), approved ?? Approved, i.Key.Name, "test.dll", shipped));
     }
 
-    private static byte[] Compile(string source, BuildConfiguration configuration)
+    private static byte[] Compile(string source, BuildConfiguration configuration, bool withBindings = false)
     {
-        var (built, _, godot) = Sources(source, configuration).AsBuilt(Array.Empty<(string, string)>());
+        // With the bindings the generator writes for the source, as the game's build compiles them.
+        var bindings = withBindings
+            ? Run(source).Files.Where(f => f.Key.EndsWith(SourceSet.GeneratedSuffix, StringComparison.Ordinal)).Select(f => (f.Key, f.Value)).ToArray()
+            : Array.Empty<(string, string)>();
+        var (built, _, godot) = Sources(source, configuration).AsBuilt(bindings);
         Assert.Empty(SourceSet.ErrorsOf(built, godot));
         using var image = new MemoryStream();
         var emitted = built.Emit(image);
@@ -733,6 +737,70 @@ public sealed class GeneratorTests
 
     private static string Summary(Dictionary<string, List<Diagnostic>> errors)
         => string.Join(" | ", errors.Select(e => $"{e.Key}: {string.Join(" ", e.Value.Select(d => d.Code))}"));
+
+    // [ScriptReleasedArray] (#169): the member's script form is a private adapter, not C# API, that hands its typed array
+    // to ScriptArrayRelease; the script contract (name, parameters, Array[T]) is the public form's.
+    private const string Released = Header + """
+        [assembly: ScriptApi(typeof(Thing))]
+        public partial class Thing : RefCounted
+        {
+            [ScriptReleasedArray("why")]
+            public System.Collections.Generic.IReadOnlyList<Node> Nodes => null;
+            public System.Collections.Generic.IReadOnlyList<Node> Others => null;
+        }
+        internal static class ScriptArrayRelease
+        {
+            internal static Godot.Collections.Array<T> AfterMarshalling<[MustBeVariant] T>(Godot.Collections.Array<T> array) => array;
+        }
+        """;
+
+    [Fact]
+    public void AReleasedArrayMember_IsAPrivateAdapter_ThatReleasesItsArray_WithTheSameScriptContract()
+    {
+        var r = Run(Released, strict: true);
+        Assert.Equal("", Codes(r));
+        var file = r.Files["addons/x/Generated/Thing.Bindings.g.cs"];
+        Assert.Contains("    [ScriptReachable(\"why\")]\n    private Godot.Collections.Array<Node> get_nodes() => "
+                        + "global::GodotEnhancedInput.ScriptArrayRelease.AfterMarshalling(new Godot.Collections.Array<Node>(Nodes));", file);
+        Assert.Contains("    public Godot.Collections.Array<Node> get_others() => new Godot.Collections.Array<Node>(Others);", file);
+        var nodes = Method(r, "Thing", "get_nodes");
+        var others = Method(r, "Thing", "get_others");
+        Assert.True(nodes.Private);
+        Assert.False(others.Private);
+        Assert.Equal((others.Returns, others.Parameters.Count, others.Origin), (nodes.Returns, nodes.Parameters.Count, nodes.Origin));
+        Assert.Contains("\"name\": \"get_nodes\"", r.Files["docs/bindings/gdscript.json"]);
+    }
+
+    [Fact]
+    public void AReleasedArray_OnAMemberThatReturnsNoArrayOfObjects_IsAnError()
+    {
+        var r = Run(Header + """
+            [assembly: ScriptApi(typeof(Thing))]
+            public partial class Thing : RefCounted
+            {
+                [ScriptReleasedArray("why")] public int Count => 0;
+                [ScriptReleasedArray("why")] public System.Collections.Generic.IReadOnlyList<string> Ids => null;
+            }
+            """);
+        Assert.Equal("SB057 SB057", Codes(r));
+    }
+
+    // The adapter stays registered for scripts by its decision, so it is an approved entry in each configuration it is
+    // built in (SB055), in the source and in the built assembly; unapproved, every configuration fails.
+    [Fact]
+    public void AReleasedArrayAdapter_NeedsItsApprovedEntry_InEveryConfiguration()
+    {
+        Assert.Equal("Debug: SB055 | ExportDebug: SB055 | ExportRelease: SB055", Summary(ApprovalErrors(Released, Array.Empty<ApprovedMember>())));
+        var approved = Approvals.Parse("""
+            { "approved": [ {
+                "declaringType": "GodotEnhancedInput.Thing", "kind": "method", "name": "get_nodes",
+                "signature": "private Godot.Collections.Array`1[Godot.Node] get_nodes()", "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+                "reason": "why", "approval": "test" } ] }
+            """);
+        Assert.Equal("Debug:  | ExportDebug:  | ExportRelease: ", Summary(ApprovalErrors(Released, approved)));
+        Assert.Equal("Debug: SB055 | ExportDebug: SB055 | ExportRelease: SB055", Summary(BuiltErrors(Released, Array.Empty<ApprovedMember>(), withBindings: true)));
+        Assert.Equal("Debug:  | ExportDebug:  | ExportRelease: ", Summary(BuiltErrors(Released, approved, withBindings: true)));
+    }
 
     [Fact]
     public void TheApprovedException_PassesInItsConfiguration_InTheSourceAndTheBuiltAssembly()

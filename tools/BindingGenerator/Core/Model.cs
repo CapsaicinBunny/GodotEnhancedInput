@@ -98,6 +98,12 @@ internal sealed record ScriptMethod(
     /// <summary>For a generated script-only entry point (D13): what it does, its doc comment (it has no C# member to inherit from).</summary>
     public string? Summary { get; init; }
 
+    /// <summary>
+    /// For a generated form of a [ScriptReleasedArray] member: written private (a GDScript-facing adapter, not C# API;
+    /// Godot registers it all the same), its array released on the engine thread after Godot marshals it (#169).
+    /// </summary>
+    public bool Private { get; init; }
+
     /// <summary>The C# return type the generated form declares.</summary>
     public string? CSharpReturn { get; init; }
 

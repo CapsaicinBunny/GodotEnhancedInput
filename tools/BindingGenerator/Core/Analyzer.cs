@@ -614,8 +614,27 @@ internal sealed class Analyzer
         // A property's binding carries the user-feature marks too: on a user feature, its getter reads and its setter changes.
         if (spec.Symbol is IPropertySymbol && IsUserFeature(type))
             attributes.Insert(0, m.Parameters.Count == 0 ? "UserRead" : "UserChange");
+        if (ReleasedArray(spec.Symbol) is { } released)
+        {
+            // [ScriptReleasedArray] (#169): a private adapter, not C# API, whose array's C# wrapper is disposed on the engine
+            // thread once Godot's glue has its own reference. Only for a typed array of Godot objects; the form is kept for
+            // scripts by a [ScriptReachable] decision, so it is an entry of the approved list (SB055).
+            if (m.Conversion != Conversion.ToTypedArray || m.IsProperty)
+            {
+                if (report)
+                    _diagnostics.Add(new Diagnostic(Severity.Error, "SB057",
+                        $"{entry.Type}.{entry.Member} is [ScriptReleasedArray], but its script form {m.Name} does not return a typed array of Godot objects.", Where(released)));
+                return null;
+            }
+            string reason = released.ConstructorArguments.FirstOrDefault().Value as string ?? "";
+            attributes.Add($"ScriptReachable({SymbolDisplay.FormatLiteral(reason, quote: true)})");
+            m = m with { Private = true, Body = $"global::GodotEnhancedInput.ScriptArrayRelease.AfterMarshalling({m.Body})" };
+        }
         return m with { Attributes = attributes, Cref = Cref(spec.Symbol, type) };
     }
+
+    private static AttributeData? ReleasedArray(ISymbol member)
+        => member.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == Ns + "ScriptReleasedArrayAttribute");
 
     // The cref of a member: its name, with the parameter types when it has overloads (Read{T}(EnhancedInputAction)),
     // and its type's name when it is placed on another type (On = typeof(...): InputMapBridge.Enabled). A generated

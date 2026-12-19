@@ -217,3 +217,19 @@ internal sealed class ScriptReachableAttribute : Attribute
     /// <summary>Why scripts keep these members by their C# names.</summary>
     public string Reason { get; }
 }
+
+/// <summary>
+/// The member's script form is a private GDScript-facing adapter, not C# API (C# code uses the member): it returns the
+/// member's users as a typed array, as a public form would, and hands the array's C# wrapper to
+/// <see cref="ScriptArrayRelease"/>, which disposes it on the engine thread once Godot's glue has its own reference
+/// (#169). The generator writes the form private and [ScriptReachable] with the reason; each such form is an entry of
+/// tools/BindingGenerator/script-reachable-approved.json, approved by the project owner one by one. Only a member whose
+/// form returns a typed array of Godot objects can have it.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method | AttributeTargets.Property)]
+[Conditional("GEI_SCRIPT_BINDINGS")]
+internal sealed class ScriptReleasedArrayAttribute : Attribute
+{
+    /// <summary>Why the form releases its array this way (the [ScriptReachable] reason the generated form carries).</summary>
+    public ScriptReleasedArrayAttribute(string reason) { }
+}

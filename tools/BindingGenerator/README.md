@@ -112,6 +112,13 @@ that configuration, and each entry approved for a configuration must be there (`
 on a nested class, a member under `#if !TOOLS` or a changed accessor is another entry, which only the owner adds. The
 engine test `ScriptBindingManifestTests` checks the running editor build against the same file.
 
+`[ScriptReleasedArray("why")]` on a member makes its script form a private GDScript-facing adapter, not C# API: the
+form a member returning a typed array of Godot objects would get, written `private`, marked
+`[ScriptReachable("why")]`, and handing its array to `ScriptArrayRelease`, which disposes the array's C# wrapper on the
+engine thread once Godot's glue has its own reference (#169: the finalizer's release of a returned array of users
+raced the users' C# signals). Scripts see the same method, typed return included; C# code uses the member. Each form
+is an entry of the approved list like any other `[ScriptReachable]` member; the mark on any other member is `SB057`.
+
 `--check-built` checks what the compiled assemblies really register, not the source: it reads
 `.godot/mono/temp/bin/{Debug,ExportDebug,ExportRelease}/GodotEnhancedInput.dll` with System.Reflection.Metadata (nothing
 is loaded or run). Godot's generators give each script class a `GodotInternal` class with one trampoline per method,
