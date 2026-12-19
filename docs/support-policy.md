@@ -68,24 +68,33 @@ add-on object takes a few tenths of a second longer to make, once. After that, m
 previous instances are gone is faster than without the hold, because Godot no longer recreates its script each time.
 Nothing about the API, saved files or the garbage collector changes.
 
+**Your subclasses of the add-on's classes.** The add-on supports writing your own triggers, modifiers, conditions,
+sequence nodes and other resources by deriving from its classes. Every add-on class a game can derive from (each
+public class that is not sealed) holds the script of a game's subclass from that subclass's first object, once, for
+the same session; deeper subclasses are held the same way. The add-on looks at no other game script and loads
+nothing for this: it keeps the script that the new object already uses. This happens after Godot's constructor,
+which is safe, because the defect needs an earlier object of the class to have been released, and the first object
+of a class has none. Later objects of a class already seen cost one dictionary lookup. The scripts are let go with
+the add-on's own, and an editor rebuild still unloads the game's assembly.
+
 **What remains exposed.** Each of these can still abort:
 
-- **Your game's own C# classes** that derive from `RefCounted` or `Resource`.
-- **Your own subclasses of the add-on's classes**, such as a custom trigger, modifier or condition. Their scripts
-  are your game's, so the hold does not cover them, even though the add-on supports writing them.
+- **Your game's own C# classes** that derive from `RefCounted` or `Resource` but not from an add-on class.
 - **Add-on objects made on another thread while the first one is still loading the scripts**, a fraction of a second
   once per session. Such an object does not wait for the load, so that no resource load can deadlock against it.
 
-A game can protect a class of its own, including its own subclass of an add-on class, the same way. Keep a
+A game can protect a class of its own the same way. Keep a
 reference to the class's script for as long as instances may be created and dropped, for example
 `static readonly Script Keep = GD.Load<Script>("res://MyClass.cs");`. This is a workaround, and it is the game's
 choice to make.
 
 If the first add-on object of a session is made while Godot loads a resource on a background thread
-(`ResourceLoader.LoadThreadedRequest`), the scripts are loaded on that thread. Godot then reports about a hundred
-"ObjectDB instances were leaked at exit". These are Godot's own records of the nested loads, and Godot behaves the
-same for any resource that loads others from its constructor. The scripts themselves are let go. Making any add-on
-object on the main thread first avoids the message.
+(`ResourceLoader.LoadThreadedRequest`), the scripts are loaded on that thread. Godot then reports some tens more
+"ObjectDB instances were leaked at exit" than it would without the hold (40 to 90 more in our runs). They are
+engine records of the nested loads (plain reference-counted objects with no references left), not add-on objects,
+and Godot reports the same, with no add-on at all, for any resource that loads others while it is itself loaded on
+a thread. The number is fixed once per session: it does not grow with later loads. The scripts themselves are let
+go, and nothing else changes. Making any add-on object on the main thread first avoids the message.
 
 **How it is checked.** The tests cannot show the defect, because their fixture keeps every script loaded.
 `tools/script-lifetime/run.sh` plays ordinary gameplay with the add-on as shipped in the official Godot binary, and
