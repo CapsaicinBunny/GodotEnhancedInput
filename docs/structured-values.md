@@ -236,8 +236,17 @@ Implement `ICustomInputPayload` in the C# backend, register its JSON reader unde
 - Recordings write the record with `ToJson()` and read it back with the reader registered for its `TypeId`;
   an unregistered type is skipped with a warning (the rest of the recording still loads).
 - A recording writes the record when it records the value, to count it against its
-  [size budget](support-policy.md#size-budgets), and again when it is saved. Return the same record each time (make
-  the payload immutable): a record that grew or changed is saved as it is at the save.
+  [size budget](support-policy.md#size-budgets), and again when it is saved; a profiler trace writes it only when it is
+  saved. Nothing keeps the record as it was when recorded, so return the same record each time (make the payload
+  immutable). A payload that changed after it was recorded:
+  - is saved as it writes itself at the save, not as it was when recorded;
+  - when that makes the save larger than its budget, is refused with `ERR_PARAMETER_RANGE_ERROR`: the whole text is
+    written and measured before anything is written to disk, so nothing is written and a file already there (and any
+    backup beside it) is left as it was;
+  - when it can no longer write itself, is refused with `ERR_INVALID_DATA` (below).
+
+  The recording or trace stays in memory in both cases. A save can also fail at the filesystem (a folder that cannot
+  be written, a full disk); that is reported with its own error and is separate from all of this.
 - When `TypeId` or `ToJson()` throws while a recording is being made, or the node `ToJson()` returns cannot be written
   as JSON (a value System.Text.Json does not support, a NaN, too much nesting), the recording stops. It drops the tick
   being recorded, keeps the ticks before it, logs an error naming the payload's type once, and records nothing more
@@ -245,8 +254,8 @@ Implement `ICustomInputPayload` in the C# backend, register its JSON reader unde
 - When `ToJson()` throws, or its node cannot be written as JSON, saving a recording or a profiler trace is refused
   (`ERR_INVALID_DATA`, with an error naming the payload's type): nothing is written and a file already there is left
   as it was; the recording or trace stays in memory and saves once the payload writes itself again. The debugger's
-  live profiler drops the frame, logging once for a run of such frames. When `ToVariant()` throws, a script's `get_custom` is refused
-  as any refused call is (an error, and `null`), on a user and on a frame alike. Your own C# calls of `ToJson()` get
+  live profiler drops the frame, logging once for a run of such frames. When `ToVariant()` throws, a script's
+  `get_custom` is refused as any refused call is (an error, and `null`), on a user and on a frame alike. Your own C# calls of `ToJson()` get
   the exception.
 - The node `ToJson()` returns is copied, never changed: a payload may return the same node every time, or a node of a
   JSON document of its own.

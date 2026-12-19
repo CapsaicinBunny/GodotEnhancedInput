@@ -81,7 +81,8 @@ touch layouts 4 MiB, recordings and profiler traces 32 MiB.
   while it is read is refused too. A file within the budget is still parsed whole: a 32 MiB recording or trace can take
   about 1 GB of memory while it is read (about 30 times its size, measured).
 - **Saving**: a save larger than the budget is refused with `Error.ParameterRangeError` and an error, and the file at
-  the path stays as it was, so the plugin never writes a file it would not read back. A file at the path that is itself
+  the path stays as it was, so the plugin never writes a file it would not read back. The size checked is that of the
+  whole text as it is about to be written, measured before any backup is kept or any file is written or replaced. A file at the path that is itself
   over the budget is not saved over either (it is too large to keep a backup of; move it away to save there).
 - **Recordings** stop growing at their budget. The size counted is an upper bound of the saved text, measured with the
   writer's own encoding of each entry as it is recorded. It keeps the whole ticks recorded until then (never part of a
@@ -91,7 +92,8 @@ touch layouts 4 MiB, recordings and profiler traces 32 MiB.
   and input goes on as without a recording.
   The entries are written again when the recording is saved. So the count bounds the save only when each custom
   payload writes the same record then as when it was recorded (make payloads immutable). A payload that grew or
-  changed since is saved as it writes itself now, and a save it makes too large is refused as above. A payload
+  changed since is saved as it writes itself now, and a save it makes too large is refused as above, with nothing
+  written. A payload
   that can no longer write itself is refused with `Error.InvalidData`
   ([custom values](structured-values.md#custom-values)). Notes set after recording started are not counted until
   the save. Filesystem failures (a folder that cannot be written, a full disk) are reported by the save and are not
