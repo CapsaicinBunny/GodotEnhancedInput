@@ -32,8 +32,11 @@ namespace GodotEnhancedInput;
 /// plugin class, which runs before Godot's <c>RefCounted</c> constructor, both for <c>new</c> and for an instance Godot
 /// makes (a resource loaded from a file). The first call, on whatever thread makes the first plugin object, loads the
 /// scripts; every later call is one read. No call waits: one made while another thread is loading returns at once, so a
-/// resource load on a worker thread cannot deadlock against it. Nothing earlier is safe: the assembly's module
-/// initializer can run before Godot's interop is set up (an exported game calls into this assembly to set it up).
+/// resource load on a worker thread cannot deadlock against it. Nothing earlier is safe. The assembly's module
+/// initializer runs while Godot is still registering the assembly's classes: a script loaded there is not bound to its
+/// class yet ("Cannot instantiate C# script because the associated class could not be found"). An exported game enters
+/// this assembly to set up Godot's interop, so there it can run before that. The <c>EnhancedInput</c> autoload comes
+/// too late: another autoload's constructor, or any static initializer, can make plugin objects before it exists.
 /// </para>
 /// <para>
 /// Until when, and who lets go: the session. In a game, Godot itself disposes the held array on the main thread as it
