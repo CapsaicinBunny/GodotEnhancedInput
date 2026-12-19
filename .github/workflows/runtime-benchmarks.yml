@@ -20,7 +20,9 @@ name: Runtime benchmarks
 # (benchmark-report.html: opens in the browser from the run's Artifacts list).
 #
 # It runs when a pull request that touches the runtime is opened or marked ready for review, and by hand
-# (Actions › Runtime benchmarks › Run workflow); not on every push.
+# (Actions › Runtime benchmarks › Run workflow); not on every push. A release needs a successful run on the exact commit
+# it releases, which measured that commit's code on Linux, Windows and macOS (release.yml, benchmarks job): run it by
+# hand on main at that commit, or on the release tag, before the release.
 #
 # Suites: pull requests run the fast suite (the shared-process workloads and isolated latency); a run by hand runs the
 # full suite unless told otherwise, adding the tiering-disabled diagnostic pass. A mode the stored baseline did not

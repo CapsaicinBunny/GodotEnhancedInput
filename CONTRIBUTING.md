@@ -40,7 +40,12 @@ Opt-in runs use `-- --explicit only` and a filter. The full list is in the [test
 | Randomized traces with new seeds (`GEI_FUZZ_RUNS`, `GEI_FUZZ_START`) | `--filter-method "*RotatingSeeds_KeepEveryProperty"`, `"*RotatingRichSeeds_KeepEveryProperty"` |
 | The full differential corpus (CI runs it too) | `--filter-method "*ComparePreCutoverCorpus"` |
 | Known-defect reproductions (each fails until its issue is fixed) | `--filter-namespace "GodotEnhancedInput.Tests.KnownDefects"` |
-| Benchmarks (results also appended to `GEI_BENCH_OUT`) | `--filter-class "*PerformanceTests"`, `"*ArchitectureBaselineTests"` |
+| Benchmarks (results also appended to `GEI_BENCH_OUT`) | `--filter-class "*PerformanceTests"`, `"*ArchitectureBaselineTests"`; the stress budgets: `--filter-method "*ManyActionsAndContexts_WallClock"`, `"*WorstCase_ManyEventsInOneFrame_WallClock"` |
+
+Run benchmarks with `--parallel none`, each fixture in a process of its own, as Runtime benchmarks does: in the shared
+test process their timings measure the machine as much as the code. A release needs a successful Runtime benchmarks run
+of the exact commit released (`gh workflow run runtime-benchmarks.yml --ref main` with main at that commit, or on its
+tag); the release workflow looks it up and stops without one.
 
 Known defects are reported apart from the correctness suite. Never move an ordinary test into `KnownDefects/` to make the
 suite pass ([KnownDefects/README.md](GodotEnhancedInput.Tests/KnownDefects/README.md)).

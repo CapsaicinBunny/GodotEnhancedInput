@@ -6,6 +6,14 @@ name: Release addon
 #   lint     format, ExportDebug and ExportRelease builds, workflow linters (lint.yml)
 #   tests    the full suite on Linux, Windows and macOS (tests.yml)
 #   editor   the Godot .NET editor opens, closes and saves the demo cleanly (editor-smoke.yml)
+#   benchmarks  a successful Runtime benchmarks run (runtime-benchmarks.yml) of this exact commit, which measured its
+#            code on Linux, Windows and macOS: the stress budgets (a tick of 1000 bindings within 5 ms, a frame of 33
+#            events within 16 ms) and the benchmarks' allocation and correctness checks are enforced there. The release
+#            does not run it; it looks it up (.github/scripts/benchmark-run-for-commit.sh) and stops when there is none
+#            or the lookup fails. Run it first, on the commit to release, and wait for it to pass:
+#              gh workflow run runtime-benchmarks.yml --ref main        (main at the commit to release)
+#              gh workflow run runtime-benchmarks.yml --ref v<version>  (or on the tag, once pushed)
+#            then re-run the release if it stopped here.
 #   package  the zip has the add-on and nothing else, and works in a fresh Godot project from C# and GDScript, in the
 #            editor and exported as a Linux release game, loading files the last captured release saved
 #            (.github/consumer-smoke/run.sh); its SHA-256 is computed, and the files it saves are captured as
@@ -81,6 +89,33 @@ jobs:
     name: Editor smoke
     needs: version
     uses: ./.github/workflows/editor-smoke.yml
+
+  benchmarks:
+    name: Runtime benchmarks of this commit
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read   # list the benchmark runs and their artifacts
+    steps:
+      - name: Checkout the scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.version.outputs.commit }}
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
+
+      - name: Find a successful Runtime benchmarks run of the release commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ needs.version.outputs.commit }}
+        # Exit 1: no such run (the error says how to make one); exit 2: GitHub could not be asked. Both stop the release.
+        run: |
+          run=$(bash .github/scripts/benchmark-run-for-commit.sh "$GH_REPO" "$COMMIT") || exit 1
+          echo "Runtime benchmarks passed for $COMMIT: $run" | tee -a "$GITHUB_STEP_SUMMARY"
 
   package:
     name: Package and test in a clean project
@@ -167,7 +202,7 @@ jobs:
 
   publish:
     name: Publish the release
-    needs: [ version, lint, tests, editor, package ]
+    needs: [ version, lint, tests, editor, benchmarks, package ]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:

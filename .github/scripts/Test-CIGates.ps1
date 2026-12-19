@@ -141,6 +141,84 @@ esac
     foreach ($mode in 'server-error', 'rate-limited', 'network', 'garbage') {
         MustFail "tag lookup that failed ($mode)" { Get-RemoteTag $mode }
     }
+
+    # The release's benchmark gate (benchmark-run-for-commit.sh): a successful Runtime benchmarks run on the commit that
+    # stored its measurements of the commit's tree on all three platforms. A stand-in gh answers each mode.
+    $benchStub = Join-Path $root 'stub-bench'
+    New-Item -ItemType Directory -Path $benchStub | Out-Null
+    @'
+#!/usr/bin/env bash
+ok() { printf 'HTTP/2.0 200 OK\nContent-Type: application/json\n\n'; printf '%s\n' "$@"; }
+names() { for os in $1; do echo "benchmark-runs-$os-$2"; done; }
+all='ubuntu-latest windows-latest macos-latest'
+url=https://github.com/owner/repo/actions/runs
+case "$GEI_STUB:$*" in
+  tree-error:*git/commits/*) printf 'HTTP/2.0 502 Bad Gateway\n\n{"message":"Server Error"}\n'; exit 1 ;;
+  tree-garbage:*git/commits/*) ok null ;;
+  *:*git/commits/*) ok "$GEI_TREE" ;;
+  none:*/runs\?*) ok 0 ;;
+  runs-error:*/runs\?*) printf 'HTTP/2.0 503 Service Unavailable\n\n{"message":"Unavailable"}\n'; exit 1 ;;
+  runs-network:*/runs\?*) echo 'dial tcp: lookup api.github.com: no such host' >&2; exit 1 ;;
+  runs-garbage:*/runs\?*) ok null ;;
+  runs-redirect:*/runs\?*) printf 'HTTP/2.0 301 Moved Permanently\n\n1\n'; exit 0 ;;
+  many:*/runs\?*) ok 101 ;;
+  other-head:*/runs\?*) ok 1 "7 success ${GEI_COMMIT//a/c} $url/7" ;;
+  failed-run:*/runs\?*) ok 1 "7 failure $GEI_COMMIT $url/7" ;;
+  second:*/runs\?*) ok 2 "8 success $GEI_COMMIT $url/8" "7 success $GEI_COMMIT $url/7" ;;
+  *:*/runs\?*) ok 1 "7 success $GEI_COMMIT $url/7" ;;
+  found:*runs/7/artifacts*) ok 4 benchmark-report.html $(names "$all" "$GEI_TREE") ;;
+  second:*runs/8/artifacts*) ok 2 $(names 'ubuntu-latest windows-latest' "$GEI_TREE") ;;
+  second:*runs/7/artifacts*) ok 3 $(names "$all" "$GEI_TREE") ;;
+  other-tree:*runs/7/artifacts*) ok 3 $(names "$all" "${GEI_TREE//d/e}") ;;
+  two-platforms:*runs/7/artifacts*) ok 2 $(names 'ubuntu-latest windows-latest' "$GEI_TREE") ;;
+  artifacts-limited:*runs/7/artifacts*) printf 'HTTP/2.0 403 Forbidden\n\n{"message":"API rate limit exceeded"}\n'; exit 1 ;;
+  *) echo "unexpected stub call: $GEI_STUB $*" >&2; exit 1 ;;
+esac
+'@ -replace "`r", '' | Set-Content -LiteralPath (Join-Path $benchStub 'gh') -NoNewline
+    if (!$IsWindows) { chmod +x (Join-Path $benchStub 'gh') }
+    $benchScript = Join-Path $PSScriptRoot 'benchmark-run-for-commit.sh'
+    function Get-BenchmarkRun([string] $Mode, [int] $Expect = 0) {
+        $saved = $env:PATH
+        try {
+            $env:PATH = $benchStub + [IO.Path]::PathSeparator + $env:PATH
+            $env:GEI_STUB = $Mode; $env:GEI_COMMIT = $commit; $env:GEI_TREE = 'd' * 40
+            $out = & $bash $benchScript 'owner/repo' $commit 2>$null
+            if ($LASTEXITCODE -ne $Expect) { throw "benchmark-run-for-commit.sh exited $LASTEXITCODE for $Mode, not $Expect" }
+            if ($LASTEXITCODE -ne 0) { throw "benchmark-run-for-commit.sh exited $LASTEXITCODE for $Mode" }
+            "$out".Trim()
+        } finally {
+            $env:PATH = $saved
+            Remove-Item Env:GEI_STUB, Env:GEI_COMMIT, Env:GEI_TREE -ErrorAction SilentlyContinue
+        }
+    }
+    if ((Get-BenchmarkRun 'found') -ne 'https://github.com/owner/repo/actions/runs/7') { throw 'Positive control failed: the benchmark run of the commit was not found.' }
+    if ((Get-BenchmarkRun 'second') -ne 'https://github.com/owner/repo/actions/runs/7') { throw 'Positive control failed: a complete run after an incomplete one was not found.' }
+    Write-Output 'Accepted: a successful benchmark run of the commit on every platform (also after an incomplete one)'
+    # No such run: exit 1. Each one checked to exit exactly 1 (and, by Get-BenchmarkRun, to be refused).
+    foreach ($mode in 'none', 'other-head', 'failed-run', 'other-tree', 'two-platforms') {
+        try { Get-BenchmarkRun $mode 1 } catch { if ($_.Exception.Message -notmatch "exited 1 for $mode`$") { throw } }
+        MustFail "release with no benchmark run of its commit ($mode)" { Get-BenchmarkRun $mode }
+    }
+    # GitHub not answering: exit 2, never taken for "none" or for a pass.
+    foreach ($mode in 'tree-error', 'tree-garbage', 'runs-error', 'runs-network', 'runs-garbage', 'runs-redirect', 'many', 'artifacts-limited') {
+        try { Get-BenchmarkRun $mode 2 } catch { if ($_.Exception.Message -notmatch "exited 2 for $mode`$") { throw } }
+        MustFail "benchmark lookup that failed ($mode)" { Get-BenchmarkRun $mode }
+    }
+    # release.yml: the publish job needs the benchmark job, which fails when the lookup does not succeed.
+    function Assert-ReleaseNeedsBenchmarks([string] $Workflow) {
+        $Workflow = $Workflow -replace "`r", ''
+        if ($Workflow -notmatch '(?m)^  publish:\n(?:^    .*\n)*?^    needs: \[[^\]]*\bbenchmarks\b[^\]]*\]') { throw 'The publish job does not need the benchmarks job.' }
+        if ($Workflow -notmatch '(?m)^  benchmarks:\n(?:^    .*\n|^\s*\n)*?^          run=\$\(bash \.github/scripts/benchmark-run-for-commit\.sh "\$GH_REPO" "\$COMMIT"\) \|\| exit 1$') {
+            throw 'The benchmarks job does not stop on a failed lookup.'
+        }
+        if ($Workflow -match '(?m)^  benchmarks:\n(?:^    .*\n|^\s*\n)*?^    (if|continue-on-error):') { throw 'The benchmarks job can be skipped or fail without stopping the release.' }
+    }
+    $release = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../workflows/release.yml') -Raw
+    Assert-ReleaseNeedsBenchmarks $release
+    Write-Output 'Accepted: release.yml publishes only after a successful benchmark lookup'
+    MustFail 'a release that does not wait for the benchmarks' { Assert-ReleaseNeedsBenchmarks ($release -replace 'editor, benchmarks, package', 'editor, package') }
+    MustFail 'a benchmark lookup whose failure is ignored' { Assert-ReleaseNeedsBenchmarks ($release -replace '"\$COMMIT"\) \|\| exit 1', '"$COMMIT") || true') }
+    MustFail 'a benchmark job allowed to fail' { Assert-ReleaseNeedsBenchmarks ($release -replace "(?m)^(  benchmarks:\n    name: .*\n)", "`$1    continue-on-error: true`n") }
     # A job that may run on Windows must not leave a step's shell to the platform: there the default is pwsh, where
     # "$TEST_PROJECT" is an undefined PowerShell variable, not the environment variable (it expanded to "").
     function Get-ShelllessMatrixSteps([string] $Text, [string] $File) {
