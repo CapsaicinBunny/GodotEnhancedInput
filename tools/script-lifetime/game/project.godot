@@ -1,0 +1,14 @@
+config_version=5
+
+[application]
+config/name="ScriptLifetimeGame"
+run/main_scene="res://Level.tscn"
+config/features=PackedStringArray("4.8", "C#")
+
+[autoload]
+
+EnhancedInput="*res://addons/godot_enhanced_input/Runtime/EnhancedInput.cs"
+Driver="*res://Driver.cs"
+
+[dotnet]
+project/assembly_name="ScriptLifetimeGame"
