@@ -84,9 +84,41 @@ jobs:
     with:
       platforms: ${{ needs.changes.outputs.platforms }}
 
+  # The add-on's workaround for the engine's C# script lifetime abort (godotengine/godot#109711), tested where the test
+  # suite cannot: its fixture holds every script, which hides the defect. Ordinary gameplay with the add-on as shipped,
+  # in the official Godot .NET binary, with nothing held by the game (tools/script-lifetime/README.md).
+  script-lifetime:
+    name: Script lifetime (official Godot 4.8 .NET, Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: ./.github/actions/setup-dotnet
+
+      - name: Set up the Godot .NET editor (cached, SHA-512 checked)
+        id: godot
+        uses: ./.github/actions/setup-godot
+
+      - name: Ordinary gameplay without the defect's abort
+        env:
+          GODOT: ${{ steps.godot.outputs.godot }}
+        run: bash tools/script-lifetime/run.sh "$GODOT" 2 "$RUNNER_TEMP/script-lifetime-logs"
+
+      - name: Keep the logs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: script-lifetime-logs
+          path: ${{ runner.temp }}/script-lifetime-logs
+          retention-days: 14
+
   passed:
     name: CI passed
-    needs: [ changes, lint, tests ]
+    needs: [ changes, lint, tests, script-lifetime ]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -127,9 +159,10 @@ jobs:
           CODE: ${{ needs.changes.outputs.code }}
           LINT: ${{ needs.lint.result }}
           TESTS: ${{ needs.tests.result }}
+          LIFETIME: ${{ needs.script-lifetime.result }}
         run: |
-          echo "What to run: $CHANGES (code changed: $CODE) · Lint: $LINT · Tests: $TESTS"
-          if [[ "$CHANGES" != success || "$LINT" != success || "$TESTS" != success ]]; then
-            echo "::error::Not every check passed (Lint: $LINT, Tests: $TESTS)."
+          echo "What to run: $CHANGES (code changed: $CODE) · Lint: $LINT · Tests: $TESTS · Script lifetime: $LIFETIME"
+          if [[ "$CHANGES" != success || "$LINT" != success || "$TESTS" != success || "$LIFETIME" != success ]]; then
+            echo "::error::Not every check passed (Lint: $LINT, Tests: $TESTS, Script lifetime: $LIFETIME)."
             exit 1
           fi
