@@ -14,6 +14,7 @@
 # fails the check.
 #
 #   pwsh .github/scripts/Test-EngineLog.ps1 -Path <log file>... [-AllowList <file>] [-SourceRoot <checkout>]
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [Parameter(Mandatory)] [string[]] $Path,
     [string] $AllowList = (Join-Path $PSScriptRoot 'engine-log-allowlist.txt'),

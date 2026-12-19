@@ -12,10 +12,10 @@ name: Tests
 #
 # CI passes `platforms` to leave macOS out of pushes to a pull request after it was marked ready (see ci.yml).
 #
-# The runner must find at least MIN_TESTS tests (explicit ones included), and the reports must show at least the
-# suite's size passed, none skipped, and only tests declared Explicit not run (.github/scripts/Test-TestReports.ps1,
-# whose floor is the number to raise as the suite grows): a discovery problem that silently runs fewer fails instead
-# of passing. Reports (CTRF JSON and JUnit XML) are uploaded as test-results-<os>.
+# The runner must run at least MIN_TESTS tests (it counts the tests it ran: explicit ones not run do not count), and
+# the reports must show at least that many passed, none skipped, and only tests declared Explicit not run
+# (.github/scripts/Test-TestReports.ps1; raise both floors as the suite grows): a discovery problem that silently runs
+# fewer fails instead of passing. Reports (CTRF JSON and JUnit XML) are uploaded as test-results-<os>.
 
 on:
   workflow_call:
@@ -36,7 +36,7 @@ permissions:
 
 env:
   PHASE_IN: CA1305;CA1310;CA2231
-  MIN_TESTS: '6297'
+  MIN_TESTS: '6269'
   TEST_PROJECT: GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj
   DOTNET_NOLOGO: true
 
