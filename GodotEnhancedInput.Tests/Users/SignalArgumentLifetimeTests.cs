@@ -334,7 +334,8 @@ public sealed class SignalArgumentLifetimeTests
                     GC.WaitForPendingFinalizers();
                     if (pause > 0) Thread.Sleep(pause);   // the engine thread runs at full speed between collections
                 }
-            }) { IsBackground = true };
+            })
+            { IsBackground = true };
             collector.Start();
             var clock = System.Diagnostics.Stopwatch.StartNew();
             while (clock.Elapsed.TotalSeconds < seconds)
