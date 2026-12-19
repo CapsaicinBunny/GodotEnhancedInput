@@ -9,7 +9,8 @@
 # - except the add-on's own diagnostics ("ERROR: [GodotEnhancedInput] ..."), which tests provoke and assert on through
 #   their log capture (a bridge error inside one, such as "Handle is not initialized", still counts);
 # - each such line must match an entry of engine-log-allowlist.txt, the errors tests provoke on purpose, each entry
-#   naming the test class that provokes it. With -SourceRoot, every named class must still exist.
+#   naming the test class that provokes it, and, when the entry says so, the lines after it ("after:", such as the C#
+#   backtrace) and no more often per log than it allows ("max:"). With -SourceRoot, every named class must still exist.
 # Every error line that no entry allows is printed (with what follows it: the engine's "at:" line and backtraces) and
 # fails the check.
 #
@@ -24,10 +25,21 @@ $ErrorActionPreference = 'Stop'
 
 $entries = @(foreach ($line in Get-Content -LiteralPath $AllowList -Encoding utf8) {
     if ($line -match '^\s*(#|$)') { continue }
-    if ($line -notmatch '^(?<class>[A-Za-z_][\w.]*)\s+\|\s+(?<pattern>.+)$') { throw "Unreadable allow-list entry: $line" }
-    try { $regex = [regex]::new($Matches.pattern, 'Compiled, CultureInvariant') } catch { throw "Invalid pattern in the allow-list: $line" }
-    [pscustomobject]@{ Class = $Matches.class; Pattern = $Matches.pattern; Regex = $regex; Hits = 0 }
+    if ($line -notmatch '^(?<class>[A-Za-z_][\w.]*)\s+\|\s+(?<pattern>.+?)(?:\s+\|\s+after:\s+(?<after>.+?))?(?:\s+\|\s+max:\s+(?<max>[1-9]\d*))?$') {
+        throw "Unreadable allow-list entry: $line"
+    }
+    try {
+        $regex = [regex]::new($Matches.pattern, 'Compiled, CultureInvariant')
+        $after = if ($Matches.after) { [regex]::new($Matches.after, 'Compiled, CultureInvariant, Multiline') } else { $null }
+    } catch { throw "Invalid pattern in the allow-list: $line" }
+    [pscustomobject]@{
+        Class = $Matches.class; Pattern = $Matches.pattern; Regex = $regex; After = $after
+        Max = if ($Matches.max) { [int]$Matches.max } else { 0 }; Hits = 0; FileHits = 0
+    }
 })
+# How many lines after an error line an entry's "after:" pattern is matched against (the engine's "at:" line, the
+# "C# backtrace" heading and the first frames).
+$afterLines = 6
 if ($SourceRoot) {
     $sources = Get-ChildItem -LiteralPath (Join-Path $SourceRoot 'GodotEnhancedInput.Tests') -Recurse -Filter '*.cs' |
         ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw }
@@ -51,13 +63,19 @@ foreach ($file in $Path) {
         throw "Missing or empty test output: $file"
     }
     $lines = [IO.File]::ReadAllLines((Resolve-Path -LiteralPath $file).Path)
+    foreach ($entry in $entries) { $entry.FileHits = 0 }
     for ($i = 0; $i -lt $lines.Length; $i++) {
         $line = $ansi.Replace($lines[$i], '').TrimEnd()
         if (!$engineError.IsMatch($line)) { continue }
         if ($ownDiagnostic.IsMatch($line) -and !$bridgeSignature.IsMatch($line)) { continue }
         $total++
-        $entry = $entries | Where-Object { $_.Regex.IsMatch($line) } | Select-Object -First 1
-        if ($entry) { $entry.Hits++; continue }
+        $following = if ($i + 1 -lt $lines.Length) {
+            @($lines[($i + 1)..([Math]::Min($i + $afterLines, $lines.Length - 1))] | ForEach-Object { $ansi.Replace($_, '').TrimEnd() }) -join "`n"
+        } else { '' }
+        $entry = $entries | Where-Object {
+            $_.Regex.IsMatch($line) -and (!$_.After -or $_.After.IsMatch($following)) -and (!$_.Max -or $_.FileHits -lt $_.Max)
+        } | Select-Object -First 1
+        if ($entry) { $entry.Hits++; $entry.FileHits++; continue }
         $context = @($line) + @($lines[($i + 1)..([Math]::Min($i + 4, $lines.Length - 1))] | ForEach-Object { '    ' + $ansi.Replace($_, '').TrimEnd() })
         $unexpected.Add("$(Split-Path -Leaf $file):$($i + 1): $($context -join "`n")")
     }

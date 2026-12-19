@@ -308,6 +308,21 @@ esac
         @('Test run summary: Passed!', '  total: 2') + $Lines | Set-Content -LiteralPath $file
         $file
     }
+    # The known teardown disconnect (allowed only as seen: from the managed Dispose ParityWorld.Dispose calls, once per
+    # log), with the lines that make it that one; each control below changes one thing, and a disconnect that is not
+    # this one must fail.
+    function Get-Disconnect([string] $Who = 'p2 (user 1.1@2349)', [string] $Signal = 'DeviceLost', [string] $Callable = 'InputUser.cs::EventSignalMiddleman::DeviceLost', [string[]] $Frames) {
+        $class, $member = $Callable -split '::', 2
+        @("ERROR: Attempt to disconnect a nonexistent connection from '$Who'. Signal: '$Signal', callable: 'RefCounted($class)::$member'.",
+            '   at: Object::_disconnect (.\core/object/object.cpp:1713)',
+            '   C# backtrace (most recent call first):') + $Frames
+    }
+    $teardownFrames = @(
+        '       [0] void Godot.GodotObject.Dispose(bool)',
+        '       [1] void Godot.GodotObject.Dispose()',
+        '       [2] void GodotEnhancedInput.Tests.Api.Behavior.ParityWorld.Dispose() (/home/runner/work/r/r/GodotEnhancedInput.Tests/Api/Behavior/BehaviorParity.cs:185)',
+        '       [3] GodotEnhancedInput.Tests.Api.Behavior.BehaviorParityTests+Side GodotEnhancedInput.Tests.Api.Behavior.BehaviorParityTests.Run(GodotEnhancedInput.Tests.Api.Behavior.BehaviorCase, bool)')
+    $teardown = Get-Disconnect -Frames $teardownFrames
     $provoked = Write-Log 'provoked' @(
         "SCRIPT ERROR: Invalid call. Nonexistent function 'set_callable' in base 'Resource (PredicateCondition.cs)'.",
         '   at: GDScript::callp (modules/gdscript/gdscript.cpp:1)',
@@ -316,7 +331,7 @@ esac
         "ERROR: /tmp/gei-inputmap-import-42-0718e02018e54d3c9889bff8fb7216f6/move_left.tres:1 - Parse Error: Expected '['.",
         "ERROR: Error loading resource: 'C:/Temp/gei-inputmap-import-7-cb356c29d8114fd4b12fc08be517adcc/Input_Map_3.tres'.",
         "$([char]27)[31mERROR: Can't send message. No active debugger$([char]27)[0m",
-        'ERROR: [GodotEnhancedInput] on: no action "jmup".')
+        'ERROR: [GodotEnhancedInput] on: no action "jmup".') + $teardown
     & $engineLog -Path $provoked -SourceRoot $checkout
     $cases = [ordered]@{
         'a bridge exception (Handle is not initialized)' = 'ERROR: System.InvalidOperationException: Handle is not initialized.'
@@ -329,9 +344,19 @@ esac
         'a script error on a type outside the parity list' = "SCRIPT ERROR: Invalid call. Nonexistent function 'jump' in base 'Node (Player.gd)'."
         'a colored engine error' = "$([char]27)[1;31mERROR: Condition `"!is_inside_tree()`" is true. Returning: Rect2()$([char]27)[0m"
         'a crash' = 'handle_crash: Program crashed with signal 11'
+        'the teardown disconnect raised by a finalizer' = Get-Disconnect -Frames @(
+            '       [0] void Godot.GodotObject.Dispose(bool)', '       [1] void Godot.GodotObject.Finalize()', '       [2] uint System.GC.RunFinalizers()')
+        'the teardown disconnect raised during a row, not the teardown' = Get-Disconnect -Frames @(
+            '       [0] void Godot.GodotObject.Dispose(bool)', '       [1] void Godot.GodotObject.Dispose()',
+            '       [2] void GodotEnhancedInput.Tests.Api.Behavior.BehaviorParityTests.Row(string)')
+        'the teardown disconnect with no backtrace' = Get-Disconnect -Frames @()
+        "the teardown disconnect of a feature's middleman" = Get-Disconnect -Callable 'InputUserPrompts.cs::EventSignalMiddleman::DeviceLost' -Frames $teardownFrames
+        'the teardown disconnect of another signal than its callable' = Get-Disconnect -Callable 'InputUser.cs::EventSignalMiddleman::ActionStarted' -Frames $teardownFrames
+        'the teardown disconnect of a user no parity world makes' = Get-Disconnect -Who 'player (user 0.1@7)' -Frames $teardownFrames
+        'the teardown disconnect twice in one log' = $teardown + $teardown
     }
     foreach ($case in $cases.Keys) {
-        $file = Write-Log 'bad' @("$($cases[$case])")
+        $file = Write-Log 'bad' @($cases[$case])
         MustFail $case { & $engineLog -Path $file -SourceRoot $checkout }
     }
     MustFail 'a missing test output' { & $engineLog -Path (Join-Path $logDir 'absent.log') }
