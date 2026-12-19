@@ -18,6 +18,10 @@ namespace GodotEnhancedInput;
 [Icon("res://addons/godot_enhanced_input/Icons/EnhancedInputResource.svg")]
 public abstract partial class EnhancedInputResource : Resource
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     /// <summary>
     /// What an action's or a context's name reads when none is set: the resource name, else the file name without
     /// extension, else empty. (A config's name does not fall back.)

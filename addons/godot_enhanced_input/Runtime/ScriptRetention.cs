@@ -2,13 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.Loader;
+using System.Threading;
 using Godot;
 
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// Keeps the script resources of the plugin's own reference-counted classes loaded while at least one
-/// <see cref="EnhancedInput"/> host is alive: a workaround for an engine defect, godotengine/godot#109711, not a fix of it.
+/// Keeps the script resources of the plugin's own reference-counted classes loaded for the rest of the session, from the
+/// first plugin object made: a workaround for an engine defect, godotengine/godot#109711, not a fix of it.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -17,129 +18,123 @@ namespace GodotEnhancedInput;
 /// finalizer thread, the script's count reaches zero there, and the script leaves Godot's type-to-script table only
 /// afterwards. A <c>new</c> of the same class on the main thread in between gets a null script and Godot aborts the
 /// process (<c>FATAL: Condition "script.is_null()" is true</c> in <c>tie_user_managed_to_unmanaged</c>). With a reference
-/// of its own on each script, the count never reaches zero while a host lives, so that window never opens.
+/// of its own on each script, the count never reaches zero, so that window never opens.
 /// </para>
 /// <para>
 /// Scope: the concrete <see cref="RefCounted"/> (and so <see cref="Resource"/>) script classes of this plugin, found by
 /// their <see cref="ScriptPathAttribute"/> under the plugin's folder; editor-only classes are left out. A game's own
-/// classes, a game's subclasses of the plugin's classes, and plugin objects made while no host is alive are not covered.
+/// classes, and a game's subclasses of the plugin's classes, are not covered: their scripts are the game's.
 /// </para>
 /// <para>
-/// Ownership: a count shared by the hosts (<see cref="Shared"/>). A host takes a hold once (when it enters the tree, or when it first creates a
-/// user outside the tree) and gives it back once, when it is deleted. The first hold loads the scripts; the last
-/// release lets them go, on the thread that deletes the host (the main thread), so that release can never be the
-/// finalizer's. A hold is a token object (<see cref="Hold"/>), not a number, so it is never carried over by Godot's
-/// reload serialization. The holds are reset when the assembly's load context unloads (an editor rebuild), and a token
-/// of an earlier load gives nothing back.
+/// When: every reference-counted class of the plugin calls <see cref="Ensure"/> from a field initializer of its first
+/// plugin class, which runs before Godot's <c>RefCounted</c> constructor, both for <c>new</c> and for an instance Godot
+/// makes (a resource loaded from a file). The first call, on whatever thread makes the first plugin object, loads the
+/// scripts; every later call is one read. No call waits: one made while another thread is loading returns at once, so a
+/// resource load on a worker thread cannot deadlock against it. Nothing earlier is safe: the assembly's module
+/// initializer can run before Godot's interop is set up (an exported game calls into this assembly to set it up).
+/// </para>
+/// <para>
+/// Until when, and who lets go: the session. In a game, Godot itself disposes the held array on the main thread as it
+/// shuts down (its tracker of disposables, once the scene tree is gone). In the editor, a C# rebuild unloads this
+/// assembly: the scripts are let go then, on the unloading thread, and that load of the assembly never holds them again.
 /// </para>
 /// </remarks>
 internal sealed class ScriptRetention
 {
     private const string PluginRoot = "res://addons/godot_enhanced_input/";
 
-    /// <summary>The hosts' shared retention.</summary>
+    private const int NotHeld = 0, Loading = 1, Held = 2, Closed = 3;
+
+    /// <summary>The session's retention.</summary>
     internal static readonly ScriptRetention Shared = new();
 
     private static readonly object PathsGate = new();
     private static string[] _paths;
-    private static bool _unloadHooked;
 
-    private readonly object _gate = new();
-    private int _holds;
-    private int _generation = 1;
-    private Godot.Collections.Array _scripts;   // our own reference on each script; disposed on release
+    private int _state;
+    private Godot.Collections.Array _scripts;   // our own reference on each script
 
-    /// <summary>One host's hold, given back once.</summary>
-    internal sealed class Hold
+    /// <summary>For the field initializers of the plugin's classes: makes sure the scripts are held. Always true.</summary>
+    internal static bool Ensure()
     {
-        internal readonly int Generation;
-        internal bool Released;
-        internal Hold(int generation) => Generation = generation;
+        var shared = Shared;
+        if (Volatile.Read(ref shared._state) == NotHeld) shared.Take();
+        return true;
     }
 
-    /// <summary>How many holds are taken (hosts alive that took one).</summary>
-    internal int Holds { get { lock (_gate) return _holds; } }
+    /// <summary>Whether the scripts are held now.</summary>
+    internal bool IsHeld => Volatile.Read(ref _state) == Held;
 
-    /// <summary>How many scripts are held now (0 when no hold is taken).</summary>
-    internal int HeldCount { get { lock (_gate) return _scripts?.Count ?? 0; } }
+    /// <summary>Whether the scripts were let go for good (the assembly is unloading).</summary>
+    internal bool IsClosed => Volatile.Read(ref _state) == Closed;
 
-    /// <summary>The scripts a hold keeps loaded: one per concrete reference-counted runtime class of the plugin.</summary>
+    /// <summary>How many scripts are held now.</summary>
+    internal int HeldCount => IsHeld ? Volatile.Read(ref _scripts)?.Count ?? 0 : 0;
+
+    /// <summary>The scripts held: one per concrete reference-counted runtime class of the plugin.</summary>
     internal static IReadOnlyList<string> Paths
     {
         get { lock (PathsGate) return _paths ??= FindPaths(); }
     }
 
-    /// <summary>Takes a hold, to be given back to <see cref="Release"/> once.</summary>
-    internal Hold Acquire()
+    /// <summary>Loads and holds the scripts, unless they are held, being loaded by another call, or let go for good.</summary>
+    internal void Take()
     {
-        if (this == Shared) HookUnload();
-        var paths = Paths;
-        lock (_gate)
+        if (Interlocked.CompareExchange(ref _state, Loading, NotHeld) != NotHeld) return;
+        var scripts = new Godot.Collections.Array();
+        try
         {
-            if (_holds++ == 0)
+            if (this == Shared) HookUnload();
+            foreach (var path in Paths)
             {
-                var scripts = new Godot.Collections.Array();
-                foreach (var path in paths)
-                {
-                    // Already loaded when an instance exists: this takes one more reference, it does not reload.
-                    var script = ResourceLoader.Load<Script>(path, null, ResourceLoader.CacheMode.Reuse);
-                    if (script != null) scripts.Add(script);
-                    else GD.PushError($"[GodotEnhancedInput] could not load the plugin script {path} to keep it loaded (godotengine/godot#109711 workaround).");
-                }
-                _scripts = scripts;
+                // Already loaded when an instance exists: this takes one more reference, it does not reload. A plugin
+                // object this load makes calls Ensure again: the state is Loading, so it returns at once.
+                var script = ResourceLoader.Load<Script>(path, null, ResourceLoader.CacheMode.Reuse);
+                if (script != null) scripts.Add(script);
+                else GD.PushError($"[GodotEnhancedInput] could not load the plugin script {path} to keep it loaded (godotengine/godot#109711 workaround).");
             }
-            return new Hold(_generation);
         }
-    }
-
-    /// <summary>Gives a hold back (a second time does nothing); the last one lets the scripts go.</summary>
-    internal void Release(Hold hold)
-    {
-        Godot.Collections.Array released;
-        lock (_gate)
+        finally
         {
-            if (hold == null || hold.Released) return;
-            hold.Released = true;
-            if (hold.Generation != _generation || _holds == 0) return;
-            if (--_holds > 0) return;
-            released = _scripts;
-            _scripts = null;
+            // Held from now on (what loaded, if a load threw: no retry on every later construction), unless the assembly
+            // began unloading meanwhile: then they go now.
+            Volatile.Write(ref _scripts, scripts);
+            if (Interlocked.CompareExchange(ref _state, Held, Loading) != Loading)
+                Interlocked.Exchange(ref _scripts, null)?.Dispose();
         }
-        // Outside the lock: a script whose last reference this was is destroyed right here, on this thread.
-        released?.Dispose();
     }
 
-    // Every hold let go at once, and the holds already given out made void: the assembly is unloading.
-    private void Reset()
+    /// <summary>Lets the scripts go for good: nothing holds them again on this load of the assembly.</summary>
+    internal void Close()
     {
-        Godot.Collections.Array released;
-        lock (_gate)
-        {
-            released = _scripts;
-            _scripts = null;
-            _holds = 0;
-            _generation++;
-        }
-        released?.Dispose();
+        // While another call is loading, that call lets them go when it finishes.
+        if (Interlocked.Exchange(ref _state, Closed) != Loading)
+            Interlocked.Exchange(ref _scripts, null)?.Dispose();
     }
 
-    // An editor rebuild unloads this assembly with hosts possibly still alive: their holds die with it, and the scripts
-    // are let go then, on the unloading thread, not later by a finalizer. The next load starts again from no hold.
+    // An editor rebuild unloads this assembly: the scripts are let go then, on the unloading thread, not later by a
+    // finalizer, and the old assembly never holds them again. The next load of the assembly starts from nothing.
     private static void HookUnload()
     {
-        lock (PathsGate)
-        {
-            if (_unloadHooked) return;
-            _unloadHooked = true;
-        }
         var context = AssemblyLoadContext.GetLoadContext(typeof(ScriptRetention).Assembly);
         if (context == null || !context.IsCollectible) return;
-        context.Unloading += _ => Shared.Reset();
+        context.Unloading += _ => Shared.Close();
     }
 
     private static string[] FindPaths()
     {
         var paths = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var type in RetainedTypes())
+            foreach (var attribute in type.GetCustomAttributes<ScriptPathAttribute>(false))
+                if (attribute.Path.StartsWith(PluginRoot, StringComparison.Ordinal)) paths.Add(attribute.Path);
+        var found = new string[paths.Count];
+        paths.CopyTo(found);
+        return found;
+    }
+
+    /// <summary>The plugin's concrete, non-generic, reference-counted runtime classes.</summary>
+    internal static IEnumerable<Type> RetainedTypes()
+    {
         Type[] types;
         try { types = typeof(ScriptRetention).Assembly.GetTypes(); }
         catch (ReflectionTypeLoadException e) { types = Array.FindAll(e.Types, t => t != null); }
@@ -147,12 +142,8 @@ internal sealed class ScriptRetention
         {
             if (type.IsAbstract || type.IsGenericTypeDefinition || !typeof(RefCounted).IsAssignableFrom(type)) continue;
             if (IsEditorOnly(type)) continue;
-            foreach (var attribute in type.GetCustomAttributes<ScriptPathAttribute>(false))
-                if (attribute.Path.StartsWith(PluginRoot, StringComparison.Ordinal)) paths.Add(attribute.Path);
+            yield return type;
         }
-        var found = new string[paths.Count];
-        paths.CopyTo(found);
-        return found;
     }
 
     // A class built on an editor class (an inspector plugin, say) exists only in the editor: it is not a runtime class.

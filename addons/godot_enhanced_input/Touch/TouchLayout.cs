@@ -13,6 +13,10 @@ namespace GodotEnhancedInput;
 [Tool]
 public partial class TouchLayout : Resource
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     /// <summary>Control node name → rect in screen fractions.</summary>
     [Export] public Dictionary<string, Rect2> Rects { get; set; } = new();
 

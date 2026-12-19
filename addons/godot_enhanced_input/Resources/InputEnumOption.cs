@@ -11,6 +11,10 @@ namespace GodotEnhancedInput;
 [GlobalClass]
 public partial class InputEnumOption : Resource
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     private string _id = string.Empty;
 
     /// <summary>Stable identifier ("reverse", "first"). Empty: the display name in snake case.</summary>

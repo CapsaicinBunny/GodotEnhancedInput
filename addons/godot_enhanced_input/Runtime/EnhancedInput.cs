@@ -193,7 +193,6 @@ public partial class EnhancedInput : Node
                 catch (System.Exception e) { GD.PushError($"[GodotEnhancedInput] backend {backend.Name} failed to detach: {e}"); }
             }
             _backends.Clear();
-            ReleasePluginScripts();   // last, after the users closed (EnhancedInput.ScriptRetention.cs)
             return;
         }
         if (what == NotificationWMWindowFocusOut && _userWindowRelays.Count > 0)
@@ -225,7 +224,6 @@ public partial class EnhancedInput : Node
     /// <inheritdoc/>
     public override void _EnterTree()
     {
-        HoldPluginScripts();
         if (IsMainHost)
         {
             Instance = this;

@@ -38,7 +38,6 @@ public partial class EnhancedInput
         if (options?.MirrorsToInputMap == true && (!IsMainHost || Instance != this))
             throw new ArgumentException("Only a user of the main host (IsMainHost, EnhancedInput.Instance) can mirror to Godot's InputMap.", nameof(options));
         if (_closingDown) throw new InvalidOperationException("The host is being deleted: it creates no more users.");
-        HoldPluginScripts();   // a host used outside the tree holds them from its first user
         var conflicts = FindConflicts(route, null);
         if (conflicts.Count > 0) throw new InputRouteConflictException(conflicts);
         var state = _world.Create();

@@ -30,6 +30,10 @@ public enum ActionOverrideFields
 [GlobalClass]
 public partial class ActionLayoutOverride : Resource
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     /// <summary>The action it changes (its id, name or a former id).</summary>
     [Export] public string ActionId { get; set; } = string.Empty;
 

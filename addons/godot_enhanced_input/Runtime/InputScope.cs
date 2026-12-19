@@ -13,6 +13,10 @@ namespace GodotEnhancedInput;
 [GlobalClass]
 public sealed partial class InputScope : RefCounted
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     private readonly List<object> _items = new();
     [IgnoreMember]
     private readonly InputPlayer _runtime;

@@ -26,6 +26,10 @@ public enum HapticBlend
 [Tool]
 public partial class HapticEffect : Resource
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     /// <summary>The light, fast (high-frequency) motor, 0…1.</summary>
     [Export(PropertyHint.Range, "0,1,0.01")] public float Weak { get; set; } = 0.5f;
 

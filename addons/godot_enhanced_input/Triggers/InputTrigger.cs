@@ -250,6 +250,10 @@ public readonly struct TriggerContext
 [Icon("res://addons/godot_enhanced_input/Icons/InputTrigger.svg")]
 public abstract partial class InputTrigger : Resource
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     /// <summary>Tiny tolerance for comparing accumulated tick times against configured durations.</summary>
     protected const double TimeEpsilon = 1e-6;
 

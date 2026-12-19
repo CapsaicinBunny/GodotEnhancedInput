@@ -27,6 +27,10 @@ public enum DeviceFilter
 [GlobalClass]
 public sealed partial class InputRoute : RefCounted, IScriptCalls
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     bool IScriptCalls.ScriptRefused(string method, Exception error)
     {
         GD.PushError($"[GodotEnhancedInput] {method}: {error.Message}");

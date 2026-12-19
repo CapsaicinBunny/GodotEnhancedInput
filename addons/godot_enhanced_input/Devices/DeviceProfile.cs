@@ -12,6 +12,10 @@ namespace GodotEnhancedInput;
 [Tool]
 public partial class DeviceProfile : Resource
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     /// <summary>The profile matches a joypad whose name contains any of these (case-insensitive).</summary>
     [Export] public string[] NameContains { get; set; } = System.Array.Empty<string>();
 

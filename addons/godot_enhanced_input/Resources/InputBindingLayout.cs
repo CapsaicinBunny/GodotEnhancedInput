@@ -153,6 +153,10 @@ public sealed class LayoutIssue
 [GlobalClass]
 public partial class InputBindingLayout : Resource
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     /// <summary>The longest chain of parents followed (a cycle stops there).</summary>
     internal const int MaxDepth = 32;
 

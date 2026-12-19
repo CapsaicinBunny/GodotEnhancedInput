@@ -10,6 +10,10 @@ namespace GodotEnhancedInput;
 [Icon("res://addons/godot_enhanced_input/Icons/ActionBinding.svg")]
 public partial class ActionBinding : Resource
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     /// <summary>The action this binding drives. Changing it on a binding in use takes effect at the next tick.</summary>
     [Export]
     public EnhancedInputAction Action

@@ -73,6 +73,10 @@ internal static class EventEffects
 [Icon("res://addons/godot_enhanced_input/Icons/InputTrigger.svg")]
 public partial class ActionEventEffect : Resource, IEventEffect
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     /// <summary>The event's name: what the game receives, and what macro steps raise it by.</summary>
     [Help("The event's name: what your game's SequenceEvent handler receives, and what a macro's Event step names to raise it.")]
     [Export] public StringName Name { get; set; } = new("event");

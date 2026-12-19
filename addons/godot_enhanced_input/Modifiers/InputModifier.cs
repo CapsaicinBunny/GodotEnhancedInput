@@ -191,6 +191,10 @@ public readonly struct ModifierContext
 [Icon("res://addons/godot_enhanced_input/Icons/InputModifier.svg")]
 public abstract partial class InputModifier : Resource
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     /// <summary>
     /// A disabled modifier passes values through unchanged. Its memory is cleared while it is disabled, so it starts
     /// afresh when enabled again: a smoothing switched back on follows the value from where it is now, not from where it

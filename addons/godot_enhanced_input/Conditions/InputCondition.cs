@@ -109,6 +109,10 @@ public enum TimeMeasure
 [Icon("res://addons/godot_enhanced_input/Icons/InputTrigger.svg")]
 public abstract partial class InputCondition : Resource
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     /// <summary>Whether the condition holds.</summary>
     public abstract bool Evaluate(in ConditionContext context);
 

@@ -6,6 +6,10 @@ namespace GodotEnhancedInput;
 [GlobalClass]
 public sealed partial class InputUserOptions : RefCounted
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     /// <summary>A label for diagnostics and pickers (empty: one is made from the id).</summary>
     [IgnoreMember]
     public string Name { get; set; } = string.Empty;

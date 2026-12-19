@@ -12,6 +12,10 @@ namespace GodotEnhancedInput;
 [GlobalClass]
 public partial class ContextLayoutOverride : Resource
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     /// <summary>The context (its id, name or a former id).</summary>
     [Export] public string ContextId { get; set; } = string.Empty;
 

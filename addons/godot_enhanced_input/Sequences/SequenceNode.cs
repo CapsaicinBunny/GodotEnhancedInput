@@ -89,6 +89,10 @@ public readonly struct SequenceContext
 [Icon("res://addons/godot_enhanced_input/Icons/InputTrigger.svg")]
 public abstract partial class SequenceNode : Resource
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     /// <summary>The node's id in its sequence (links refer to it).</summary>
     [Export] public int Id { get; set; }
 

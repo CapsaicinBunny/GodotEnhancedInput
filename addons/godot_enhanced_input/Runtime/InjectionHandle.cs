@@ -17,6 +17,10 @@ namespace GodotEnhancedInput;
 [GlobalClass]
 public sealed partial class InjectionHandle : RefCounted
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     [IgnoreMember]
     private readonly InputPlayer _runtime;
     private readonly UserState _owner;

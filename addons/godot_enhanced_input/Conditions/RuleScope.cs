@@ -11,6 +11,10 @@ namespace GodotEnhancedInput;
 [SuppressMessage("Style", "IDE1006:Naming Styles", Justification = "Called by name from rules, in GDScript's style.")]
 public partial class RuleScope : RefCounted
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     /// <summary>The runtime the rule is asked about (set by <see cref="RuleCondition"/> for one evaluation).</summary>
     [IgnoreMember]
     internal InputPlayer Player { get; set; }

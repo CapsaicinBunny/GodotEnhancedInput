@@ -16,6 +16,10 @@ namespace GodotEnhancedInput;
 [GlobalClass]
 public sealed partial class InputUserHaptics : RefCounted, IUserFeature
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     private readonly FeatureAccess _a;
 
     /// <summary>For Godot only: belongs to no user.</summary>

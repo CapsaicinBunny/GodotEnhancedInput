@@ -16,6 +16,10 @@ namespace GodotEnhancedInput;
 [Icon("res://addons/godot_enhanced_input/Icons/InputTrigger.svg")]
 public partial class InputSequence : Resource
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     private const double Epsilon = 1e-6;
 
     private Array<SequenceNode> _nodes = new();

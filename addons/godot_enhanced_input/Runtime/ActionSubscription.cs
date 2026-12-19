@@ -12,6 +12,10 @@ namespace GodotEnhancedInput;
 [GlobalClass]
 public sealed partial class ActionSubscription : RefCounted
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     // A GDScript callable is connected to this user signal rather than kept in C#: a script's lambda has no C# form,
     // and one left to the .NET finalizer crashes the process at exit. Its connections end on release.
     private static readonly StringName Fired = "fired";

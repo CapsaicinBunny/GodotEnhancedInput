@@ -74,6 +74,10 @@ public enum DeviceRoles
 [GlobalClass]
 public sealed partial class InputDeviceInfo : RefCounted
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     /// <summary>For Godot only: a device made this way is known to no host.</summary>
     public InputDeviceInfo() : this(string.Empty, InputDeviceKind.Other, -1, string.Empty) => IsDeviceConnected = false;
 

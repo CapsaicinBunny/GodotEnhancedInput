@@ -21,6 +21,10 @@ public enum InputRouteConflictReason
 [GlobalClass]
 public sealed partial class InputRouteConflict : RefCounted
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     /// <summary>For Godot only.</summary>
     public InputRouteConflict() { }
 
