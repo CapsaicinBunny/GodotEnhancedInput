@@ -13,7 +13,7 @@
 #   pwsh .github/scripts/Test-TestReports.ps1 -Directory test-results [-SourceRoot .] [-MinimumPassed <n>]
 param(
     [Parameter(Mandatory)] [string] $Directory,
-    [int] $MinimumPassed = 6269,
+    [int] $MinimumPassed = 6368,
     [string] $SourceRoot
 )
 $ErrorActionPreference = 'Stop'
