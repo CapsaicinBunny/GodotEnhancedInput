@@ -35,10 +35,21 @@ public sealed class EditorInputMapImportTests
         finally { foreach (var action in actions) ProjectSettings.Clear("input/" + action); }
     }
 
-    private static string Import(string folder, string[] actions, Func<Resource, string, Error> save = null)
+    // Imports as the dock does. First, unless told not to, it lets the collector release whatever earlier steps of the test
+    // dropped, so no import here meets a file whose C# object is collected and not yet released: that race makes the
+    // import stop (see "A file the editor's cache gives back as nothing", which brings it about on purpose) and would
+    // otherwise come and go with the collector's timing in tests about something else.
+    private static string Import(string folder, string[] actions, Func<Resource, string, Error> save = null, InputMapImportFiles.Reader reader = null,
+        bool settle = true)
     {
+        if (settle)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
         string status = null;
-        WithInputMap(actions, () => status = save == null ? EnhancedInputDock.SaveImportedInputMap(folder) : EnhancedInputDock.SaveImportedInputMap(folder, save));
+        WithInputMap(actions, () => status = reader != null ? EnhancedInputDock.SaveImportedInputMap(folder, save ?? SafeResourceSave.Save, reader)
+            : save == null ? EnhancedInputDock.SaveImportedInputMap(folder) : EnhancedInputDock.SaveImportedInputMap(folder, save));
         return status;
     }
 
@@ -355,6 +366,134 @@ public sealed class EditorInputMapImportTests
     });
 
     // ------------------------------------------------------------------
+    //  A file the editor's cache gives back as nothing
+    // ------------------------------------------------------------------
+
+    // The editor's reader, except that for the files named the cache still holds a resource and gives back nothing, as
+    // when their C# objects were collected and not yet released. Reads of those files are counted.
+    private sealed class CacheNull
+    {
+        public int Reads;
+        public InputMapImportFiles.Reader Reader { get; }
+
+        public CacheNull(params string[] files)
+        {
+            bool Named(string path) => files.Any(f => path.EndsWith("/" + f, StringComparison.Ordinal));
+            Reader = new(
+                path => { if (!Named(path)) return ResourceLoader.Load(path); Reads++; return null; },
+                path => Named(path) || ResourceLoader.HasCached(path));
+        }
+    }
+
+    private static string CacheNullStop(string folder, params string[] files) =>
+        "Nothing was imported, and no file was written or changed: Godot gave nothing back for "
+        + string.Join(", ", files.Select(f => folder + "/" + f)) + ", a file it still holds, so the import cannot tell "
+        + "which action it holds. This is a Godot 4.8 resource-lifetime defect, and the editor may close unexpectedly "
+        + "soon after it. Save your work, restart the editor, and import again.";
+
+    /// <summary>
+    /// An earlier import's file that Godot still holds but gives back as nothing cannot be identified: the import stops
+    /// before writing anything, names the file, and does not read it again. Before, it took the file for one that does
+    /// not load and created <c>move_left_2.tres</c> beside it.
+    /// </summary>
+    [Fact]
+    public void A_file_the_cache_gives_back_as_nothing_stops_the_import_before_anything_is_written() => InFolder(folder =>
+    {
+        string[] actions = ["move_left", "jump"];
+        Import(folder, actions).Should().StartWith("Imported 2 action(s) (2 new, 0 existing)");
+        var before = Snapshot(folder);
+        var miss = new CacheNull("move_left.tres");
+
+        Import(folder, actions, reader: miss.Reader).Should().Be(CacheNullStop(folder, "move_left.tres"));
+        miss.Reads.Should().Be(1, "the file is read once, and not again");
+        AssertUnchanged(before, folder);
+
+        Import(folder, actions).Should().Be($"Imported 2 action(s) (0 new, 2 existing) and 2 mapping(s) into {folder}/input_map_2.tres.",
+            "once Godot gives the file back, the import uses it");
+    });
+
+    /// <summary>Every file the import needs that comes back as nothing is named, in order, and each is read once.</summary>
+    [Fact]
+    public void Every_file_the_cache_gives_back_as_nothing_is_named() => InFolder(folder =>
+    {
+        string[] actions = ["move_left", "jump"];
+        Import(folder, actions);
+        var before = Snapshot(folder);
+        var miss = new CacheNull("move_left.tres", "jump.tres");
+
+        Import(folder, actions, reader: miss.Reader).Should().Be(CacheNullStop(folder, "jump.tres", "move_left.tres"));
+        miss.Reads.Should().Be(2);
+        AssertUnchanged(before, folder);
+    });
+
+    /// <summary>
+    /// A damaged file is not in the cache: it is passed over and kept as it is, as before, and the action goes beside it.
+    /// </summary>
+    [Fact]
+    public void A_damaged_file_that_is_not_cached_is_kept_and_the_action_goes_beside_it() => InFolder(folder =>
+    {
+        System.IO.File.WriteAllText(folder + "/move_left.tres", "not a resource");
+        var damaged = System.IO.File.ReadAllBytes(folder + "/move_left.tres");
+        ResourceLoader.HasCached(folder + "/move_left.tres").Should().BeFalse();
+
+        Import(folder, ["move_left"]).Should().Be($"Imported 1 action(s) (1 new, 0 existing) and 1 mapping(s) into {folder}/input_map.tres. "
+            + "1 file name conflict(s) resolved: \"move_left\" → move_left_2.tres. 1 file(s) at those names kept as they are: move_left.tres (does not load as a resource).");
+        System.IO.File.ReadAllBytes(folder + "/move_left.tres").Should().Equal(damaged);
+    });
+
+    // A finalizer that holds the finalizer thread until released, so a collected wrapper's own finalizer waits behind it.
+    private sealed class FinalizerHold
+    {
+        public static readonly System.Threading.ManualResetEventSlim Entered = new(), Release = new();
+        ~FinalizerHold() { Entered.Set(); Release.Wait(); }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        public static void Make() => _ = new FinalizerHold();
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static WeakReference LoadAndDrop(string path) => new(ResourceLoader.Load(path) as EnhancedInputAction);
+
+    /// <summary>
+    /// The race itself, not an injected one: the C# object for an earlier import's action file is collected and its
+    /// release held back, so Godot's cache holds the file and gives it back as nothing. The import stops with nothing
+    /// written; once the release has run, importing again uses the file. (In this test host the release then runs
+    /// cleanly; in the Godot 4.8 editor and game player the load in that window makes it crash.)
+    /// </summary>
+    [Fact]
+    public void A_file_whose_cached_object_was_collected_stops_the_import_and_a_later_import_uses_it() => InFolder(folder =>
+    {
+        SaveAction(folder + "/move_left.tres", "move_left", "mine");
+        var before = Snapshot(folder);
+        string path = folder + "/move_left.tres";
+        string status;
+        var weak = LoadAndDrop(path);
+        FinalizerHold.Release.Reset();
+        FinalizerHold.Entered.Reset();
+        try
+        {
+            FinalizerHold.Make();
+            GC.Collect();
+            FinalizerHold.Entered.Wait(10_000).Should().BeTrue("the finalizer thread is held");
+            GC.Collect();   // the action's C# object is collected; its release waits behind the hold
+            weak.IsAlive.Should().BeFalse();
+            ResourceLoader.HasCached(path).Should().BeTrue("the race: the cache still holds the file");
+            status = Import(folder, ["move_left"], settle: false);
+        }
+        finally
+        {
+            FinalizerHold.Release.Set();
+            GC.WaitForPendingFinalizers();
+        }
+        status.Should().Be(CacheNullStop(folder, "move_left.tres"));
+        AssertUnchanged(before, folder);
+
+        Import(folder, ["move_left"]).Should().Be($"Imported 1 action(s) (0 new, 1 existing) and 1 mapping(s) into {folder}/input_map.tres.");
+        Files(folder).Should().Equal("input_map.tres", "move_left.tres");
+        foreach (var (name, bytes) in before) System.IO.File.ReadAllBytes(folder + "/" + name).Should().Equal(bytes, name);
+    });
+
+    // ------------------------------------------------------------------
     //  The mapping context
     // ------------------------------------------------------------------
 
@@ -565,6 +704,23 @@ public sealed class InputMapImportFilesTests
         InputMapImportFiles.FileNameFor(new string('\u00e9', 100)).Should().Be(new string('\u00e9', InputMapImportFiles.MaxBaseBytes / 2), "cut by UTF-8 bytes");
         InputMapImportFiles.Candidate("jump", 1).Should().Be("jump.tres");
         InputMapImportFiles.Candidate("jump", 3).Should().Be("jump_3.tres");
+    }
+
+    /// <summary>A file cached but loaded as nothing is never used and is named, so the plan is not to be written.</summary>
+    [Fact]
+    public void A_file_not_identified_is_never_used_and_is_named()
+    {
+        var found = new Dictionary<string, InputMapImportFiles.Found>
+        {
+            ["jump.tres"] = new(false, Action("jump")),
+            ["move_left.tres"] = new(false, null, Unidentified: true),
+        };
+        string[] actions = ["move_left", "jump"];
+        var plan = InputMapImportFiles.Make(actions, found.Keys, name => found.TryGetValue(name, out var f) ? f : null);
+
+        plan.Unidentified.Should().Equal("move_left.tres");
+        plan.Reused[0].Should().BeNull("a file not identified is never used");
+        plan.Reused[1].Should().BeSameAs(found["jump.tres"].Resource);
     }
 
     [Fact]

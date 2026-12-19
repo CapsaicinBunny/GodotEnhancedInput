@@ -987,6 +987,13 @@ public partial class EnhancedInputDock : VBoxContainer
     /// disk does. The plugin always saves with <see cref="SafeResourceSave.Save(Resource, string)"/>.
     /// </summary>
     internal static string SaveImportedInputMap(string dir, Func<Resource, string, Error> save)
+        => SaveImportedInputMap(dir, save, InputMapImportFiles.Reader.Editor);
+
+    /// <summary>
+    /// <see cref="SaveImportedInputMap(string, Func{Resource, string, Error})"/> with the way files are read given: the
+    /// tests pass one whose cache gives nothing back for a file, as after a collection (<see cref="InputMapImportFiles.At(string, InputMapImportFiles.Reader)"/>).
+    /// </summary>
+    internal static string SaveImportedInputMap(string dir, Func<Resource, string, Error> save, InputMapImportFiles.Reader reader)
     {
         var imported = InputMapImporter.FromProjectSettings();
         if (imported.Actions.Count == 0) return "The Input Map has no actions of its own (Godot's built-in ui_* actions are left out).";
@@ -1002,7 +1009,12 @@ public partial class EnhancedInputDock : VBoxContainer
             folder.IncludeHidden = true;
             entries = folder.GetFiles().Concat(folder.GetDirectories()).ToArray();
         }
-        var plan = InputMapImportFiles.Make(imported.Actions.Select(a => a.Name).ToList(), entries, file => InputMapImportFiles.At(dir.PathJoin(file)));
+        var plan = InputMapImportFiles.Make(imported.Actions.Select(a => a.Name).ToList(), entries, file => InputMapImportFiles.At(dir.PathJoin(file), reader));
+        if (plan.Unidentified.Count > 0)
+            return $"Nothing was imported, and no file was written or changed: Godot gave nothing back for "
+                + $"{string.Join(", ", plan.Unidentified.Select(dir.PathJoin))}, a file it still holds, so the import cannot tell "
+                + "which action it holds. This is a Godot 4.8 resource-lifetime defect, and the editor may close unexpectedly "
+                + "soon after it. Save your work, restart the editor, and import again.";
         if (plan.Ambiguities.Count > 0)
             return $"Nothing was imported into {dir}: {string.Join("; ", plan.Ambiguities)}. Each action is used from one file: "
                 + "delete or move the extra files, or rename the action they hold, and import again.";
@@ -1212,8 +1224,19 @@ internal static class InputMapImportFiles
     /// <summary>The longest file name base, in UTF-8 bytes: with a suffix and <c>.tres</c>, well inside the 255 every system allows.</summary>
     internal const int MaxBaseBytes = 96;
 
-    /// <summary>What is at a path: a folder, or a file and the resource it loads as (null when it does not load).</summary>
-    internal readonly record struct Found(bool IsFolder, Resource Resource);
+    /// <summary>
+    /// What is at a path: a folder, or a file and the resource it loads as (null when it does not load).
+    /// <paramref name="Unidentified"/>: the file is in Godot's cache but loaded as nothing, so what it holds is not known
+    /// (see <see cref="At(string, Reader)"/>); the import then writes nothing.
+    /// </summary>
+    internal readonly record struct Found(bool IsFolder, Resource Resource, bool Unidentified = false);
+
+    /// <summary>How <see cref="At(string, Reader)"/> reads a file, and whether Godot's cache holds a resource for the path.</summary>
+    internal sealed record Reader(Func<string, Resource> Load, Func<string, bool> Cached)
+    {
+        /// <summary>The editor's own: <see cref="ResourceLoader.Load"/> and <see cref="ResourceLoader.HasCached"/>.</summary>
+        internal static readonly Reader Editor = new(path => ResourceLoader.Load(path), ResourceLoader.HasCached);
+    }
 
     /// <summary>The files of one import, or why it cannot be done.</summary>
     internal sealed class Plan
@@ -1235,6 +1258,9 @@ internal static class InputMapImportFiles
 
         /// <summary>Each action found in more than one file, with the files; the import writes nothing while there is one.</summary>
         internal List<string> Ambiguities { get; } = new();
+
+        /// <summary>The files the plan looked at that are cached but loaded as nothing, by ordinal name; the import writes nothing while there is one.</summary>
+        internal List<string> Unidentified { get; } = new();
     }
 
     private static readonly HashSet<string> Reserved = new(StringComparer.Ordinal)
@@ -1272,11 +1298,23 @@ internal static class InputMapImportFiles
     internal static bool Exists(string path) => FileAccess.FileExists(path) || DirAccess.DirExistsAbsolute(path);
 
     /// <summary>What is at <paramref name="path"/>, loaded as the editor would load it; null when nothing is.</summary>
-    internal static Found? At(string path)
+    internal static Found? At(string path) => At(path, Reader.Editor);
+
+    /// <summary>
+    /// What is at <paramref name="path"/>, read once with <paramref name="reader"/>; null when nothing is. A file that loads
+    /// as nothing while Godot's cache still holds a resource for it is <see cref="Found.Unidentified"/>: in Godot 4.8 that
+    /// happens when the resource's C# object was collected and not yet released (a resource-lifetime defect in the
+    /// engine), and the file is not read again. The import then stops before writing, so it cannot make a second file
+    /// for an action that file holds. That is all it can do: the load that came back as nothing may already have set up
+    /// the engine's later crash, which nothing here can undo or prevent. A file that does not load and is not in the
+    /// cache (a damaged file) is passed over, as before.
+    /// </summary>
+    internal static Found? At(string path, Reader reader)
     {
         if (DirAccess.DirExistsAbsolute(path)) return new Found(true, null);
         if (!FileAccess.FileExists(path)) return null;
-        return new Found(false, ResourceLoader.Load(path));
+        var resource = reader.Load(path);
+        return new Found(false, resource, Unidentified: resource == null && reader.Cached(path));
     }
 
     /// <summary>
@@ -1288,7 +1326,13 @@ internal static class InputMapImportFiles
     {
         var plan = new Plan();
         var seen = new Dictionary<string, Found?>(StringComparer.Ordinal);
-        Found? Look(string name) => seen.TryGetValue(name, out var found) ? found : seen[name] = at(name);
+        Found? Look(string name)
+        {
+            if (seen.TryGetValue(name, out var found)) return found;
+            found = seen[name] = at(name);
+            if (found is { Unidentified: true }) plan.Unidentified.Add(name);
+            return found;
+        }
         var onDisk = entries.GroupBy(Key).ToDictionary(g => g.Key, g => g.Order(StringComparer.Ordinal).ToList());
         var bases = actions.Select(FileNameFor).ToList();
         foreach (var _ in actions)
@@ -1364,6 +1408,7 @@ internal static class InputMapImportFiles
         int c = 1;
         while (!FreeForContext(Candidate("input_map", c))) c++;
         plan.ContextFile = Candidate("input_map", c);
+        plan.Unidentified.Sort(StringComparer.Ordinal);
         return plan;
 
         bool FreeForContext(string file) => !taken.Contains(Key(file)) && !onDisk.ContainsKey(Key(file)) && Look(file) == null;
