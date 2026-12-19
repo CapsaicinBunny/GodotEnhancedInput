@@ -105,7 +105,9 @@ internal static class TextFiles
     /// The file's exact bytes, read only up to <paramref name="maxBytes"/>: <see cref="Error.FileNotFound"/> when it does
     /// not exist, the open error when it cannot be read, and <see cref="Error.ParameterRangeError"/> when it holds more.
     /// The file is read in pieces and at most <paramref name="maxBytes"/> + 1 bytes are taken, whatever length the system
-    /// reports: a file that grows while it is read is still refused before it is all in memory.
+    /// reports: a file that grows while it is read is still refused before it is all in memory. A piece Godot cannot
+    /// read (it cannot allocate it, say) is that error, <see cref="Error.FileCantRead"/> if Godot gives none: never a
+    /// shorter file.
     /// </summary>
     internal static Error ReadBytes(string path, long maxBytes, out byte[] bytes)
     {
@@ -119,9 +121,16 @@ internal static class TextFiles
         while (total <= maxBytes)
         {
             long want = System.Math.Min(Piece, maxBytes + 1 - total);
-            var part = file.GetBuffer(want);
+            var part = file.GetBuffer(Faults.TakeReadFailure(path) ? Faults.UnallocatableRead : want);
             if (part.Length > 0) { parts.Add(part); total += part.Length; }
-            if (part.Length < want) break;   // the end of the file
+            if (part.Length < want)
+            {
+                // The end of the file, or a piece Godot could not read: both give a short buffer (an empty one when Godot
+                // cannot allocate the piece), and only the end of the file leaves FileEof as the file's error.
+                var error = file.GetError();
+                if (error != Error.FileEof) return error == Error.Ok ? Error.FileCantRead : error;
+                break;
+            }
         }
         if (total > maxBytes) return Error.ParameterRangeError;
         bytes = parts.Count == 1 ? parts[0] : new byte[total];
@@ -221,6 +230,23 @@ internal static class TextFiles
         /// </summary>
         internal static int? NewFileWriteLimit;
 
+        /// <summary>
+        /// The next read of a piece of this path asks Godot for <see cref="UnallocatableRead"/> bytes, more than any
+        /// allocation can have, so Godot's own failure to allocate a piece happens (it gives an empty buffer), as when
+        /// memory runs out. Once: cleared when it happens.
+        /// </summary>
+        internal static string FailNextReadOf;
+
+        /// <summary>2^61 bytes: more than the address space of any platform Godot runs on.</summary>
+        internal const long UnallocatableRead = 1L << 61;
+
+        internal static bool TakeReadFailure(string path)
+        {
+            if (FailNextReadOf == null || FailNextReadOf != path) return false;
+            FailNextReadOf = null;
+            return true;
+        }
+
         internal static void Reset()
         {
             WriteLimit = null;
@@ -228,6 +254,7 @@ internal static class TextFiles
             SecondRenameFails = false;
             RestoreFails = false;
             NewFileWriteLimit = null;
+            FailNextReadOf = null;
         }
     }
 }

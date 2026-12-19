@@ -68,7 +68,8 @@ meant never to call fine a graph that players cut.
 ## Saved files
 
 Every reader refuses a file over its budget before reading it into memory, reading at most one byte past the
-budget, so a file that grows while it is read is still bounded. Saving text over a budget is refused and leaves the
+budget, so a file that grows while it is read is still bounded. A read Godot cannot finish (when it cannot allocate the
+memory, say) is refused like a file that cannot be opened, never taken for a shorter file. Saving text over a budget is refused and leaves the
 destination as it was, and a file over the budget already at the destination is not saved over.
 
 | Limit | Value | What happens past it |
