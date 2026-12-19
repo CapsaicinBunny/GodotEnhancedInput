@@ -140,7 +140,8 @@ public sealed class GdscriptMemberParityTests
                 string key = Key(type, member);
                 if (CSharpOnly.ContainsKey(key)) continue;
                 var on = FormsOn.TryGetValue(key, out var other) ? other : type;
-                var methods = on.GetMethods(BindingFlags.Public | BindingFlags.Instance).Select(m => m.Name).ToHashSet();
+                var methods = on.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+                    .Where(GdscriptValidationTests.IsScriptForm).Select(m => m.Name).ToHashSet();
                 foreach (var form in FormsOf(type, member))
                     if (!methods.Contains(form)) missing.Add($"{key}: {form}");
             }

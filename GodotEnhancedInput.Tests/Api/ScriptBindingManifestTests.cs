@@ -146,7 +146,7 @@ public sealed class ScriptBindingManifestTests
             foreach (var d in script.GetScriptMethodList())
             {
                 var method = d["name"].AsString();
-                var why = method.Length > 0 && char.IsLower(method[0]) ? (api.Contains(method) ? "script" : null) : Why(type, method, isProperty: false);
+                var why = method.Length > 0 && char.IsLower(method[0]) ? (api.Contains(method) ? ScriptForm(type, method) : null) : Why(type, method, isProperty: false);
                 lines.Add($"{type.Name}.{method}() {Access(type, method)} {why ?? "UNCLASSIFIED"}");
             }
             foreach (var d in script.GetScriptPropertyList())
@@ -310,6 +310,15 @@ public sealed class ScriptBindingManifestTests
     private static bool Shipped(string scriptPath)
         => scriptPath.StartsWith("res://addons/godot_enhanced_input/", StringComparison.Ordinal)
            && File.ReadLines(ProjectSettings.GlobalizePath(scriptPath)).FirstOrDefault()?.Trim() != "#if TOOLS";
+
+    // A generated script form: "script", and for a private one (a [ScriptReleasedArray] adapter, #169) the recorded
+    // decision that keeps it, which a nonpublic form needs as any nonpublic member does.
+    private static string ScriptForm(Type type, string method)
+    {
+        if (Access(type, method) == "public") return "script";
+        var reachable = type.GetMember(method, All).Select(m => m.GetCustomAttribute<ScriptReachableAttribute>()).FirstOrDefault(a => a != null);
+        return reachable == null ? null : "script, accepted: " + reachable.Reason;
+    }
 
     // Why a member Godot registers under its C# name stays reachable, or null (see the test's summary).
     private static string Why(Type type, string name, bool isProperty)

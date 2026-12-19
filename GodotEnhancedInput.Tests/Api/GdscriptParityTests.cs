@@ -89,7 +89,8 @@ public sealed class GdscriptParityTests
     private static List<string> FacadeMethods() => SnakeCase(typeof(EnhancedInput));
 
     private static List<string> SnakeCase(Type type)
-        => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+        => type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(GdscriptValidationTests.IsScriptForm)
             .Where(m => !m.IsSpecialName)   // property accessors: GDScript reads those as properties
             .Select(m => m.Name).Where(n => n.Length > 0 && char.IsLower(n[0]) && n.All(c => char.IsLower(c) || char.IsDigit(c) || c == '_'))
             .Distinct().Order(StringComparer.Ordinal).ToList();

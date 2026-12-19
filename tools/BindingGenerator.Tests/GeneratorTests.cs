@@ -950,15 +950,26 @@ public sealed class GeneratorTests
         Assert.Throws<InvalidDataException>(() => Approvals.Parse(ApprovedForTests.Replace(from, to, StringComparison.Ordinal)));
     }
 
-    // The repository's list: the one exception the owner approved (#172), for the editor build only.
+    // The repository's list: the exceptions the owner approved, and no other. #172: the calibration wizard's editor
+    // callback, for the editor build only. #169 (Defect B): GDScript's four lists of users, private adapters whose
+    // arrays are released on the engine thread ([ScriptReleasedArray]), in every build.
     [Fact]
-    public void TheRepositorysApprovedList_IsTheOneApprovedException()
+    public void TheRepositorysApprovedList_IsTheApprovedExceptions()
     {
-        var approved = Approvals.Load(Root);
-        var only = Assert.Single(approved);
-        Assert.Equal(("GodotEnhancedInput.CalibrationWizard", "method", "private System.Void OnJoyConnectionChangedInEditor(System.Int64, System.Boolean)"),
-            (only.DeclaringType, only.Kind, only.Signature));
-        Assert.Equal(new[] { "Debug" }, only.Configurations);
+        var approved = Approvals.Load(Root)
+            .Select(a => (a.DeclaringType, a.Kind, a.Signature, string.Join(",", a.Configurations)))
+            .OrderBy(a => a.DeclaringType, StringComparer.Ordinal).ThenBy(a => a.Signature, StringComparer.Ordinal)
+            .ToArray();
+        const string Users = "private Godot.Collections.Array`1[GodotEnhancedInput.InputUser]";
+        const string Every = "Debug,ExportDebug,ExportRelease";
+        Assert.Equal(new[]
+        {
+            ("GodotEnhancedInput.CalibrationWizard", "method", "private System.Void OnJoyConnectionChangedInEditor(System.Int64, System.Boolean)", "Debug"),
+            ("GodotEnhancedInput.EnhancedInput", "method", Users + " get_device_users(GodotEnhancedInput.InputDeviceInfo)", Every),
+            ("GodotEnhancedInput.EnhancedInput", "method", Users + " get_reconnect_candidates(GodotEnhancedInput.InputDeviceInfo)", Every),
+            ("GodotEnhancedInput.EnhancedInput", "method", Users + " get_users()", Every),
+            ("GodotEnhancedInput.InputJoinAdapter", "method", Users + " get_users()", Every),
+        }, approved);
     }
 
     // SB052 covers the whole game assembly: the demo's and the samples' classes compile into it beside the plugin's, so

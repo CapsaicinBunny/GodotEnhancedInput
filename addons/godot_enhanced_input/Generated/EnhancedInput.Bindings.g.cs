@@ -60,9 +60,10 @@ partial class EnhancedInput
     }
 
     /// <inheritdoc cref="GetDeviceUsers"/>
-    public Godot.Collections.Array<InputUser> get_device_users(InputDeviceInfo device)
+    [ScriptReachable("GDScript's form, not C# API: its array is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Array<InputUser> get_device_users(InputDeviceInfo device)
     {
-        try { return new Godot.Collections.Array<InputUser>(GetDeviceUsers(device)); }
+        try { return global::GodotEnhancedInput.ScriptArrayRelease.AfterMarshalling(new Godot.Collections.Array<InputUser>(GetDeviceUsers(device))); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_device_users", e)) { return new(); }
     }
 
@@ -88,9 +89,10 @@ partial class EnhancedInput
     }
 
     /// <inheritdoc cref="GetReconnectCandidates"/>
-    public Godot.Collections.Array<InputUser> get_reconnect_candidates(InputDeviceInfo device)
+    [ScriptReachable("GDScript's form, not C# API: its array is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Array<InputUser> get_reconnect_candidates(InputDeviceInfo device)
     {
-        try { return new Godot.Collections.Array<InputUser>(GetReconnectCandidates(device)); }
+        try { return global::GodotEnhancedInput.ScriptArrayRelease.AfterMarshalling(new Godot.Collections.Array<InputUser>(GetReconnectCandidates(device))); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_reconnect_candidates", e)) { return new(); }
     }
 
@@ -110,9 +112,10 @@ partial class EnhancedInput
     }
 
     /// <inheritdoc cref="Users"/>
-    public Godot.Collections.Array<InputUser> get_users()
+    [ScriptReachable("GDScript's form, not C# API: its array is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Array<InputUser> get_users()
     {
-        try { return new Godot.Collections.Array<InputUser>(Users); }
+        try { return global::GodotEnhancedInput.ScriptArrayRelease.AfterMarshalling(new Godot.Collections.Array<InputUser>(Users)); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_users", e)) { return new(); }
     }
 

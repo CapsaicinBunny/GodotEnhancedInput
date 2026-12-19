@@ -606,14 +606,14 @@ EnhancedInput.feed_event() public script
 EnhancedInput.find_action() public script
 EnhancedInput.get_custom_device() public script
 EnhancedInput.get_device() public script
-EnhancedInput.get_device_users() public script
+EnhancedInput.get_device_users() private script, accepted: GDScript's form, not C# API: its array is released on the engine thread once Godot holds it (#169)
 EnhancedInput.get_devices() public script
 EnhancedInput.get_joypad_device() public script
 EnhancedInput.get_mirrored_strength() public script
-EnhancedInput.get_reconnect_candidates() public script
+EnhancedInput.get_reconnect_candidates() private script, accepted: GDScript's form, not C# API: its array is released on the engine thread once Godot holds it (#169)
 EnhancedInput.get_stuck_input_released() public script
 EnhancedInput.get_user() public script
-EnhancedInput.get_users() public script
+EnhancedInput.get_users() private script, accepted: GDScript's form, not C# API: its array is released on the engine thread once Godot holds it (#169)
 EnhancedInput.is_input_map_mirroring() public script
 EnhancedInput.is_joypad_reconnect_correctable() public script
 EnhancedInput.is_joypad_reconnect_pending() public script
@@ -975,7 +975,7 @@ InputJoinAdapter.UserJoined signal
 InputJoinAdapter._EnterTree() public engine callback
 InputJoinAdapter._ExitTree() public engine callback
 InputJoinAdapter.get_host() public script
-InputJoinAdapter.get_users() public script
+InputJoinAdapter.get_users() private script, accepted: GDScript's form, not C# API: its array is released on the engine thread once Godot holds it (#169)
 InputJoinAdapter.set_host() public script
 InputModifier.Enabled public read-write export
 InputModifier.Field public read-write export

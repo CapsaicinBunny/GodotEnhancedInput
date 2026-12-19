@@ -478,6 +478,14 @@ public sealed class UserRoutingCoverageTests
         pad0.get_pointer_region().Should().BeNull();
     }
 
+    // The user lists' script forms are private adapters (#169), not C# API: reached the way scripts reach them.
+    private static InputUser[] ScriptUsers(EnhancedInput host, string method, params Variant[] args)
+    {
+        using var result = host.Call(method, args);
+        foreach (var arg in args) arg.Dispose();
+        return result.AsGodotObjectArray<InputUser>();
+    }
+
     [Fact]
     public void GDScript_UserLists_FollowTheHost()
     {
@@ -485,14 +493,14 @@ public sealed class UserRoutingCoverageTests
         var a = p.Host.create_user(p.Host.device_route(new Godot.Collections.Array { p.Pad0 }), null);
         var b = p.Host.create_user(p.Host.manual_route(), new InputUserOptions { Name = "b" });
         p.Host.create_user(p.Host.device_route(new Godot.Collections.Array { p.Pad0 }), null).Should().BeNull("a conflict is reported");
-        p.Host.get_users().Should().Equal(a, b);
-        p.Host.get_device_users(p.Pad0).Should().Equal(a);
-        p.Host.get_device_users(p.Pad1).Should().BeEmpty();
-        p.Host.get_device_users(null).Should().BeEmpty();
+        ScriptUsers(p.Host, "get_users").Should().Equal(a, b);
+        ScriptUsers(p.Host, "get_device_users", p.Pad0).Should().Equal(a);
+        ScriptUsers(p.Host, "get_device_users", p.Pad1).Should().BeEmpty();
+        ScriptUsers(p.Host, "get_device_users", default(Variant)).Should().BeEmpty();
         p.Host.get_device(p.Pad0.Id).Should().BeSameAs(p.Pad0);
         p.Host.get_device("no such device").Should().BeNull();
         p.Host.get_devices().Should().Contain(new[] { p.Pad0, p.Pad1 });
         b.Close();
-        p.Host.get_users().Should().Equal(a);
+        ScriptUsers(p.Host, "get_users").Should().Equal(a);
     }
 }

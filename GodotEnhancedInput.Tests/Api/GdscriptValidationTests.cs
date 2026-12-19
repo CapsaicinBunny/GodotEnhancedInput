@@ -49,10 +49,17 @@ public sealed class GdscriptValidationTests
 
     /// <summary>The snake_case methods GDScript sees on <paramref name="type"/> (its own and its plugin bases').</summary>
     internal static List<MethodInfo> SnakeCase(Type type)
-        => type.GetMethods(BindingFlags.Public | BindingFlags.Instance)
+        => type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+            .Where(IsScriptForm)
             .Where(m => !m.IsSpecialName && m.DeclaringType!.Assembly == typeof(EnhancedInput).Assembly && !m.IsGenericMethod)
             .Where(m => m.Name.Length > 0 && char.IsLower(m.Name[0]) && m.Name.All(c => char.IsLower(c) || char.IsDigit(c) || c == '_'))
             .OrderBy(m => m.Name, StringComparer.Ordinal).ThenBy(m => m.GetParameters().Length).ToList();
+
+    /// <summary>
+    /// A method scripts call: a public one, or a private script form Godot registers all the same, kept by a
+    /// [ScriptReachable] decision (the user lists' adapters, generated [ScriptReleasedArray], #169).
+    /// </summary>
+    internal static bool IsScriptForm(MethodInfo m) => m.IsPublic || m.GetCustomAttribute<ScriptReachableAttribute>() != null;
 
     /// <summary>The snake_case properties GDScript reads on <paramref name="type"/> (<c>user.control_schemes</c>, <c>user.physics</c>).</summary>
     internal static List<PropertyInfo> SnakeCaseProperties(Type type)

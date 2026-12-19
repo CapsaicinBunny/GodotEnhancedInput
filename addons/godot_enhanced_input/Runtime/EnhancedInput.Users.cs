@@ -82,6 +82,7 @@ public partial class EnhancedInput
     }
 
     /// <summary>The open users, in creation order.</summary>
+    [ScriptReleasedArray("GDScript's form, not C# API: its array is released on the engine thread once Godot holds it (#169)")]
     public IReadOnlyList<InputUser> Users
     {
         get

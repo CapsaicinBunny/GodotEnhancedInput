@@ -843,9 +843,6 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public .ctor()
   public Godot.Collections.Array<GodotEnhancedInput.DeviceProfile> DeviceProfiles { get; set; }
   public Godot.Collections.Array<GodotEnhancedInput.InputDeviceInfo> get_devices()
-  public Godot.Collections.Array<GodotEnhancedInput.InputUser> get_device_users(GodotEnhancedInput.InputDeviceInfo device)
-  public Godot.Collections.Array<GodotEnhancedInput.InputUser> get_reconnect_candidates(GodotEnhancedInput.InputDeviceInfo device)
-  public Godot.Collections.Array<GodotEnhancedInput.InputUser> get_users()
   public GodotEnhancedInput.EnhancedInputAction FindAction(string idOrName)
   public GodotEnhancedInput.EnhancedInputAction find_action(Godot.Variant action)
   public GodotEnhancedInput.EnhancedInputConfig Configuration { get; set; }
@@ -1474,7 +1471,6 @@ static class GodotEnhancedInput.InputGlyphs
 class GodotEnhancedInput.InputJoinAdapter : Godot.Node
   protected void EmitSignalUserJoined(GodotEnhancedInput.InputUser user, GodotEnhancedInput.InputDeviceInfo device)
   public .ctor()
-  public Godot.Collections.Array<GodotEnhancedInput.InputUser> get_users()
   public GodotEnhancedInput.EnhancedInput Host { get; set; }
   public GodotEnhancedInput.EnhancedInput get_host()
   public GodotEnhancedInput.JoinMode JoinMode { get; set; }

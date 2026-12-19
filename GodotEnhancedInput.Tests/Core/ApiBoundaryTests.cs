@@ -245,8 +245,8 @@ public class ApiBoundaryTests
     [Fact]
     public void TheHostsScriptForms_TakeNoPlayer()
     {
-        var names = typeof(EnhancedInput).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly)
-            .Where(m => !m.IsSpecialName && char.IsLower(m.Name[0]) && m.Name.All(c => char.IsLower(c) || char.IsDigit(c) || c == '_'))
+        var names = typeof(EnhancedInput).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly)
+            .Where(m => GodotEnhancedInput.Tests.Api.GdscriptValidationTests.IsScriptForm(m) && !m.IsSpecialName && char.IsLower(m.Name[0]) && m.Name.All(c => char.IsLower(c) || char.IsDigit(c) || c == '_'))
             .Select(m => m.Name).ToHashSet();
         names.Should().BeEquivalentTo(new[]
         {
