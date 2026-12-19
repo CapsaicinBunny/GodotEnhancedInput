@@ -1,10 +1,12 @@
+using System.Reflection;
 using Godot;
 
 namespace GodotEnhancedInput.Tests.Users;
 
 /// <summary>
-/// The hosts' hold on the plugin's scripts (ScriptRetention), the workaround for godotengine/godot#109711: which scripts
-/// it holds, that the first hold takes them and the last lets them go, and when a host takes and gives back its hold.
+/// The session's hold on the plugin's scripts (ScriptRetention), the workaround for godotengine/godot#109711: which
+/// scripts it holds, that every plugin class takes it before Godot's constructor runs, that it is taken once and kept
+/// through hosts coming and going, and that it is let go for good on close.
 /// These tests cannot show the protection itself: the fixture keeps every plugin script loaded for the whole run
 /// (EngineFixture.LoadPluginScripts), so the engine defect never shows here. The official-player run
 /// (tools/script-lifetime) is the test of that.
@@ -13,6 +15,7 @@ namespace GodotEnhancedInput.Tests.Users;
 public sealed class ScriptRetentionTests
 {
     private static ScriptRetention Shared => ScriptRetention.Shared;
+    private const string Marker = "_pluginScriptsHeld";
 
     [Fact]
     public void Paths_AreThePluginsConcreteReferenceCountedRuntimeClasses()
@@ -44,140 +47,90 @@ public sealed class ScriptRetentionTests
     }
 
     [Fact]
-    public void TheFirstHoldTakesTheScripts_LaterHoldsShareThem_AndTheLastLetsThemGo()
+    public void EveryRetainedClass_TakesTheHoldInAFieldInitializerOfItsFirstPluginClass()
+    {
+        // The topmost plugin class of each retained class, the one built directly on a Godot class, declares the field
+        // whose initializer calls Ensure: field initializers run before the base (Godot) constructor, so before Godot's
+        // lookup of the class's script, for new and for instances Godot makes.
+        var roots = ScriptRetention.RetainedTypes().Select(RootOf).Distinct().ToArray();
+        Assert.NotEmpty(roots);
+        foreach (var root in roots)
+        {
+            var field = root.GetField(Marker, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+            Assert.True(field != null, $"{root} declares {Marker}");
+            Assert.Equal(typeof(bool), field.FieldType);
+            Assert.True(field.IsInitOnly && field.IsPrivate, $"{root}.{Marker} is private readonly");
+            Assert.True(field.IsDefined(typeof(IgnoreMemberAttribute), false), $"{root}.{Marker} is hidden from scripts");
+        }
+        // No other plugin class declares it: one call per construction.
+        foreach (var type in typeof(EnhancedInput).Assembly.GetTypes())
+            if (type.GetField(Marker, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly) != null)
+                Assert.Contains(type, roots);
+    }
+
+    [Fact]
+    public void EveryPluginObject_SeesTheScriptsHeld_AndEveryHeldScriptIsTheLoadedOne()
+    {
+        var options = new InputUserOptions();
+        Assert.True(Shared.IsHeld);
+        Assert.Equal(ScriptRetention.Paths.Count, Shared.HeldCount);
+        foreach (var path in ScriptRetention.Paths)
+            Assert.True(ResourceLoader.HasCached(path), $"{path} is loaded");
+        Assert.Equal(PathOf(typeof(InputUserOptions)), options.GetScript().As<Script>().ResourcePath);
+    }
+
+    [Fact]
+    public void TakingIsDoneOnce_AndClosingLetsTheScriptsGoForGood()
     {
         var retention = new ScriptRetention();
+        Assert.False(retention.IsHeld);
         Assert.Equal(0, retention.HeldCount);
 
-        var first = retention.Acquire();
-        Assert.Equal(1, retention.Holds);
+        retention.Take();
+        Assert.True(retention.IsHeld);
+        Assert.Equal(ScriptRetention.Paths.Count, retention.HeldCount);
+        retention.Take();   // a second time does nothing
         Assert.Equal(ScriptRetention.Paths.Count, retention.HeldCount);
 
-        var second = retention.Acquire();
-        Assert.Equal(2, retention.Holds);
-        Assert.Equal(ScriptRetention.Paths.Count, retention.HeldCount);   // shared, not taken twice
-
-        retention.Release(first);
-        Assert.Equal(1, retention.Holds);
-        Assert.Equal(ScriptRetention.Paths.Count, retention.HeldCount);   // still held for the second
-
-        retention.Release(first);   // given back twice: the second time does nothing
-        Assert.Equal(1, retention.Holds);
-        Assert.Equal(ScriptRetention.Paths.Count, retention.HeldCount);
-
-        retention.Release(second);
-        Assert.Equal(0, retention.Holds);
+        retention.Close();
+        Assert.True(retention.IsClosed);
         Assert.Equal(0, retention.HeldCount);
-
-        retention.Release(second);
-        retention.Release(null);
-        Assert.Equal(0, retention.Holds);
-
-        var again = retention.Acquire();   // after the last release, a new first hold takes them again
-        Assert.Equal(ScriptRetention.Paths.Count, retention.HeldCount);
-        retention.Release(again);
+        retention.Take();   // closed: never held again
+        Assert.True(retention.IsClosed);
         Assert.Equal(0, retention.HeldCount);
+        retention.Close();
     }
 
     [Fact]
-    public void EveryHeldScriptIsTheLoadedOne()
+    public void TheHoldOutlivesHosts_InAndOutOfTheTree_OwnHosts_AndTesters()
     {
-        var retention = new ScriptRetention();
-        var hold = retention.Acquire();
-        try
-        {
-            foreach (var path in ScriptRetention.Paths)
-                Assert.True(ResourceLoader.HasCached(path), $"{path} is loaded");
-            var options = new InputUserOptions();
-            Assert.Equal(PathOf(typeof(InputUserOptions)), options.GetScript().As<Script>().ResourcePath);
-        }
-        finally { retention.Release(hold); }
-    }
-
-    [Fact]
-    public void AHostInTheTree_HoldsFromEnteringUntilItIsDeleted_NotUntilItLeaves()
-    {
-        var before = Shared.Holds;
-        var host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
-        Assert.Equal(before, Shared.Holds);   // created: nothing yet
         var tree = (SceneTree)Godot.Engine.GetMainLoop();
-        tree.Root.AddChild(host);
-        Assert.Equal(before + 1, Shared.Holds);
-        Assert.Equal(ScriptRetention.Paths.Count, Shared.HeldCount);
-
-        tree.Root.RemoveChild(host);
-        Assert.Equal(before + 1, Shared.Holds);   // its users and their objects outlive leaving the tree
-        tree.Root.AddChild(host);
-        Assert.Equal(before + 1, Shared.Holds);   // entering again takes no second hold
-        host.CreateUser(InputRoute.Manual());
-        Assert.Equal(before + 1, Shared.Holds);   // nor does a user
-
-        host.Free();
-        Assert.Equal(before, Shared.Holds);
-    }
-
-    [Fact]
-    public void AHostOutsideTheTree_HoldsFromItsFirstUser_AndAnUnusedOneNever()
-    {
-        var before = Shared.Holds;
-        var unused = new EnhancedInput { TickMode = TickMode.Manual };
-        unused.Free();
-        Assert.Equal(before, Shared.Holds);
-
-        var host = new EnhancedInput { TickMode = TickMode.Manual };
-        var user = host.CreateUser(InputRoute.Manual());
-        Assert.Equal(before + 1, Shared.Holds);
-        host.CreateUser(InputRoute.Manual());
-        user.Close();
-        Assert.Equal(before + 1, Shared.Holds);
-        host.Free();
-        Assert.Equal(before, Shared.Holds);
-    }
-
-    [Fact]
-    public void SeveralHosts_ShareOneSetOfScripts()
-    {
-        var before = Shared.Holds;
-        var hosts = Enumerable.Range(0, 3).Select(_ => new EnhancedInput { TickMode = TickMode.Manual }).ToArray();
-        foreach (var host in hosts) host.CreateUser(InputRoute.Manual());
-        Assert.Equal(before + 3, Shared.Holds);
-        Assert.Equal(ScriptRetention.Paths.Count, Shared.HeldCount);
-        hosts[1].Free();
-        hosts[0].Free();
-        Assert.Equal(before + 1, Shared.Holds);
-        Assert.Equal(ScriptRetention.Paths.Count, Shared.HeldCount);
-        hosts[2].Free();
-        Assert.Equal(before, Shared.Holds);
-    }
-
-    [Fact]
-    public void AnInputUserNodesOwnHost_AndAnInputTestersHost_HoldWhileTheyLive()
-    {
-        var before = Shared.Holds;
-        var tree = (SceneTree)Godot.Engine.GetMainLoop();
-        var node = new InputUserNode { OwnHost = true, Name = "RetentionUser" };
-        tree.Root.AddChild(node);
-        Assert.Equal(before + 1, Shared.Holds);
-        node.Free();
-        Assert.Equal(before, Shared.Holds);
-
-        var tester = new InputTester();
-        Assert.Equal(before + 1, Shared.Holds);
-        tester.Close();
-        Assert.Equal(before, Shared.Holds);
-    }
-
-    [Fact]
-    public void ManyHostLifetimes_LeaveNoHoldBehind()
-    {
-        var before = Shared.Holds;
-        for (int i = 0; i < 50; i++)
+        for (int i = 0; i < 20; i++)
         {
-            var host = new EnhancedInput { TickMode = TickMode.Manual };
-            host.CreateUser(InputRoute.Manual());
-            host.Free();
+            var inTree = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
+            tree.Root.AddChild(inTree);
+            inTree.CreateUser(InputRoute.Manual());
+            var outside = new EnhancedInput { TickMode = TickMode.Manual };
+            outside.CreateUser(InputRoute.Manual()).Close();
+            var node = new InputUserNode { OwnHost = true, Name = "RetentionUser" };
+            tree.Root.AddChild(node);
+            node.Free();
+            new InputTester().Close();
+            inTree.Free();
+            outside.Free();
+            Assert.True(Shared.IsHeld);
+            Assert.Equal(ScriptRetention.Paths.Count, Shared.HeldCount);
         }
-        Assert.Equal(before, Shared.Holds);
+        // After every host is gone, plugin objects still find their scripts held.
+        _ = InputRoute.Manual();
+        Assert.Equal(ScriptRetention.Paths.Count, Shared.HeldCount);
+    }
+
+    private static Type RootOf(Type type)
+    {
+        var t = type;
+        while (t.BaseType != null && t.BaseType.Assembly == type.Assembly) t = t.BaseType;
+        return t;
     }
 
     private static string PathOf(Type type) =>

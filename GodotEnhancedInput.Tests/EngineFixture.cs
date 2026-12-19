@@ -50,7 +50,7 @@ public sealed class EngineFixture : IDisposable
     // thread, and a `new` of the class on the main thread at that moment aborts the process: a fatal "script.is_null()"
     // in tie_user_managed_to_unmanaged. With every script held, the count never reaches zero, so the defect cannot fire
     // in this suite. A green run is therefore no evidence that a game is protected. Games run without this hold. They
-    // have only the add-on's narrower workaround (ScriptRetention: its own classes, while a host lives), and that
+    // have only the add-on's narrower workaround (ScriptRetention: its own classes, from its first object on), and that
     // workaround is tested without this hold by tools/script-lifetime/run.sh in the official Godot binary.
     private void LoadPluginScripts()
     {
