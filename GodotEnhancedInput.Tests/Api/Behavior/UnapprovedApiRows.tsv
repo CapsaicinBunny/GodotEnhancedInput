@@ -42,7 +42,7 @@ touch_root.apply places what its layout names	U1	engine-error,observed,script-re
 touch_root.apply without a layout	U1	engine-error,script-refused	covers a member not in the approved API: TouchLayoutRoot.apply
 touch_root.capture into its own layout	U1	engine-error,observed,returned,script-refused	covers a member not in the approved API: TouchLayoutRoot.capture
 touch_root.capture makes a layout of where the controls are	U1	engine-error,observed,returned,script-refused	covers a member not in the approved API: TouchLayoutRoot.capture
-touch_root.capture out of the tree, with no size, captures nothing	U1	engine-error,observed,returned	covers a member not in the approved API: TouchLayoutRoot.capture
+touch_root.capture out of the tree, with no size, captures nothing	U1	engine-error,observed,returned,script-refused	covers a member not in the approved API: TouchLayoutRoot.capture
 touch_root.controls lists its touch controls only	U1	engine-error,returned,script-refused	covers a member not in the approved API: TouchLayoutRoot.controls
 touch_root.handle_edit_event drags a control	U1	engine-error,observed,returned,script-refused	covers a member not in the approved API: TouchLayoutRoot.handle_edit_event
 touch_root.handle_edit_event of a press on no control	U1	engine-error,returned,script-refused	covers a member not in the approved API: TouchLayoutRoot.handle_edit_event

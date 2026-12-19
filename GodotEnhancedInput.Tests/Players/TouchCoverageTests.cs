@@ -442,6 +442,55 @@ public class TouchCoverageTests(EngineFixture fixture)
     }
 
     [Fact]
+    public void Layout_OutOfTheTree_WithNoSize_PlacesAndCapturesNothing_WithoutAnEngineError()
+    {
+        // A root with no size of its own measures the viewport, which it has only in the tree. Out of it (built in code,
+        // before it is added), apply and capture have no area: they leave the controls and the layout as they are, and
+        // ask Godot for no viewport (which reports an error out of the tree and answers an empty rect).
+        var root = new TouchLayoutRoot();
+        var stick = new VirtualJoystick { Name = "Stick", KeepInSafeArea = false, Position = new Vector2(5, 6) };
+        root.AddChild(stick);
+        var size = stick.Size;
+        var log = new EngineErrorLog();
+        OS.AddLogger(log);
+        try
+        {
+            var layout = new TouchLayout { Scale = 1f, Opacity = 0.4f };
+            layout.Rects["Stick"] = new Rect2(0.1f, 0.2f, 0.2f, 0.2f);
+            root.Layout = layout;
+            root.Apply();
+            stick.Position.Should().Be(new Vector2(5, 6), "with no area there is nowhere to place it");
+            stick.Size.Should().Be(size);
+            stick.Modulate.A.Should().BeApproximately(0.4f, 1e-5f, "the opacity needs no area");
+
+            root.Capture().Should().BeSameAs(layout);
+            layout.Rects.Should().ContainSingle().Which.Value.Should().Be(new Rect2(0.1f, 0.2f, 0.2f, 0.2f), "nothing is captured");
+        }
+        finally
+        {
+            OS.RemoveLogger(log);
+            Free(root);
+        }
+        log.Entries.Where(e => e.OnMainThread).Select(e => e.Message).Should().BeEmpty();
+
+        // Once in the tree it is placed in the viewport, as before.
+        var placed = new TouchLayoutRoot();
+        var button = new VirtualButton { Name = "Button", KeepInSafeArea = false };
+        placed.AddChild(button);
+        placed.Layout = new TouchLayout { Scale = 1f };
+        placed.Layout.Rects["Button"] = new Rect2(0.5f, 0.5f, 0.25f, 0.25f);
+        fixture.Tree.Root.AddChild(placed);
+        try
+        {
+            var viewport = placed.GetViewportRect().Size;
+            placed.Size = Vector2.Zero;
+            placed.Apply();
+            button.Size.DistanceTo(viewport * 0.25f).Should().BeLessThan(1e-3f, "a root with no size of its own measures the viewport");
+        }
+        finally { Free(placed); }
+    }
+
+    [Fact]
     public void Layout_EditMode_DragsTheTopmostControl_WithOneFinger()
     {
         var root = new TouchLayoutRoot { Size = new Vector2(1000, 500) };

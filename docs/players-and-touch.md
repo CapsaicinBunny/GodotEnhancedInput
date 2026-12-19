@@ -217,4 +217,6 @@ the layout and on-screen controls in the Inspector.
 
 A `TouchLayout` stores each control's rect by node name as fractions of the screen, so it survives
 resolution and orientation changes, plus a `Scale` for every control (bigger buttons) and an
-`Opacity`.
+`Opacity`. The fractions are of the root's size, or of the viewport's while the root has none. Out of the scene
+tree a root with no size has neither: `Apply` then sets only the opacity (the layout is applied again when the root
+enters the tree), and `Capture` records nothing.
