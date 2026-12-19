@@ -28,7 +28,9 @@ public partial class Driver : Node
         if (args.Length > 0) _workload = args[0];
         if (args.Length > 1) _gc = args[1];
         if (args.Length > 2) _operations = int.Parse(args[2]);
-        if (_workload == "nohost") EnhancedInput.Instance.Free();
+        // Not Free(): the root is still adding its children (the autoloads). Deleted at the end of this frame, so the
+        // workload starts once the host is gone.
+        if (_workload == "nohost") EnhancedInput.Instance.QueueFree();
         Console.WriteLine($"GAME start workload={_workload} gc={_gc} operations={_operations} {Retention()} {Memory()} godot={Engine.GetVersionInfo()["string"]} dotnet={System.Environment.Version}");
         _clock.Start();
     }
@@ -61,6 +63,7 @@ public partial class Driver : Node
     public override void _Process(double delta)
     {
         if (_done < 0) return;
+        if (_workload == "nohost" && EnhancedInput.Instance != null) return;   // still being deleted
         if (_workload == "scenes")
         {
             GetTree().ChangeSceneToFile("res://Level.tscn");
