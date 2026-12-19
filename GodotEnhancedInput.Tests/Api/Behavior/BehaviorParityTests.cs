@@ -192,7 +192,8 @@ public sealed class BehaviorParityTests
             var errors = log.Entries.Where(e => e.OnMainThread && e.ErrorType is 0 or 2).ToList();
             string state = Describe.Of(w.Host.DescribeState(false));
             string observed = row.Observe == null ? "" : Describe.Of(row.Observe(w));
-            string signals = Describe.Of(tap.Get("log"));
+            using var tapLog = tap.Get("log");   // this read's own copy of the tap's log
+            string signals = Describe.Of(tapLog);
             return new Side(result, type, neutral, threw, errors, state, observed, signals);
         }
         finally
@@ -210,12 +211,26 @@ public sealed class BehaviorParityTests
         var tap = new RefCounted();
         tap.SetScript(script);
         foreach (var (key, value) in w.Objects)
-            if (value.VariantType == Variant.Type.Object && value.AsGodotObject() is { } o and not Resource and not InputDeviceInfo)
-                tap.Call("tap", key.AsString(), o);
+        {
+            // The enumerator's key and value are this loop's own copies; the objects they name stay the world's.
+            using (key)
+            using (value)
+                if (value.VariantType == Variant.Type.Object && value.AsGodotObject() is { } o and not Resource and not InputDeviceInfo)
+                    TapOne(tap, key.AsString(), o);
+        }
         foreach (var user in new[] { ("user", w.User), ("other", w.Other) })
             foreach (var feature in Features(user.Item2))
-                tap.Call("tap", $"{user.Item1}.{feature.Name}", feature.Value);
+                TapOne(tap, $"{user.Item1}.{feature.Name}", feature.Value);
         return tap;
+    }
+
+    // The argument and result Variants are this call's own and are released here, not left to the .NET finalizer;
+    // the target object is borrowed and stays with its owner.
+    private static void TapOne(RefCounted tap, string name, GodotObject target)
+    {
+        using Variant nameArg = name;
+        using Variant targetArg = target;
+        using var result = tap.Call("tap", nameArg, targetArg);
     }
 
     // A user's feature objects (control_schemes, layouts…): the snake_case properties of InputUser that are objects.
