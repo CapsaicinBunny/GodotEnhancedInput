@@ -309,4 +309,59 @@ public sealed class InputUserFeatureLifecycleTests
             finally { host.Free(); }
         }
     }
+
+    private const string BridgeConnections = @"
+extends RefCounted
+func on_signal(_a = null) -> void: pass
+func run(o: Object, s: String) -> void:
+	o.connect(s, func(_a = null): pass)
+	o.connect(s, on_signal)
+";
+
+    // Closing keeps each owner's own bridge to its C# event handlers and ends every other connection. The bridge's
+    // target can read back from the engine as null or as another wrapper of the same object, and is still the bridge:
+    // ending it made the owner's disposal log "Attempt to disconnect a nonexistent connection".
+    [Fact]
+    public void OwnBridge_IsKnownHoweverItsTargetReadsBack()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        var runner = new RefCounted();
+        try
+        {
+            var user = host.CreateUser(InputRoute.Manual());
+            var schemes = user.ControlSchemes;
+            var other = new RefCounted();
+            foreach (var (owner, signal) in new (GodotObject, StringName)[]
+                     { (user, InputUser.SignalName.ActionStarted), (schemes, InputUserControlSchemes.SignalName.ControlSchemeChanged) })
+            {
+                var script = new GDScript { SourceCode = BridgeConnections };
+                script.Reload();
+                runner.SetScript(script);
+                runner.Call("run", owner, signal);
+                owner.Connect(signal, Callable.From<Variant>(_ => { }));
+                var kinds = new List<string>();
+                foreach (var connection in owner.GetSignalConnectionList(signal))
+                {
+                    var callable = connection["callable"].AsCallable();
+                    kinds.Add($"{(callable.Delegate != null ? "delegate" : callable.Target == owner ? "bridge" : callable.Target == null ? "lambda" : "method")}={EnhancedInput.IsOwnBridge(owner, signal, callable)}");
+                }
+                Assert.Equal(new[] { "bridge=True", "delegate=False", "lambda=False", "method=False" }, kinds.Order().ToArray());
+
+                Assert.True(EnhancedInput.IsOwnBridge(owner, signal, new Callable(null, signal)), "a bridge whose target read back as null");
+                Assert.False(EnhancedInput.IsOwnBridge(owner, signal, new Callable(other, signal)), "another object's method of that name");
+                Assert.False(EnhancedInput.IsOwnBridge(owner, signal, new Callable(null, "on_signal")), "another name, no target");
+            }
+            other.Dispose();
+            runner.SetScript(default);
+
+            user.Close();
+            Assert.Single(user.GetSignalConnectionList(InputUser.SignalName.ActionStarted));   // the bridge alone stays
+            Assert.Single(schemes.GetSignalConnectionList(InputUserControlSchemes.SignalName.ControlSchemeChanged));
+        }
+        finally
+        {
+            runner.Dispose();
+            host.Free();
+        }
+    }
 }

@@ -245,10 +245,29 @@ public partial class EnhancedInput
             {
                 using var connection = entry.AsGodotDictionary();
                 using var callable = connection["callable"];   // goes back as the Variant it came as: a lambda has no C# form
-                if (callable.AsCallable().Target == owner) continue;
+                if (IsOwnBridge(owner, signal, callable.AsCallable())) continue;
                 owner.Call(GodotObject.MethodName.Disconnect, signal, callable);
             }
         }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="callable"/>, read back from the connections of <paramref name="signal"/>, is
+    /// <paramref name="owner"/>'s own bridge to its C# event handlers: the callable Godot connects for every C# signal
+    /// event. It names the signal and carries no delegate. Its target should read back as the owner, but sometimes it
+    /// comes back as null, or as another wrapper of the same object (seen in behaviour-parity runs). The bridge would
+    /// then be disconnected here, and the owner's disposal would later log an error for the missing connection. So the
+    /// target is compared by instance id, and a missing target counts too when the name matches and there is no
+    /// delegate. A GDScript lambda reads back with no name, a C# delegate with its delegate, and another object's
+    /// method with that object, so none of them is kept.
+    /// </summary>
+    [IgnoreMember]
+    internal static bool IsOwnBridge(GodotObject owner, StringName signal, Callable callable)
+    {
+        if (callable.Target == owner) return true;
+        if (callable.Delegate != null || callable.Method != signal) return false;
+        return callable.Target is not { } target
+            || (IsInstanceValid(target) && target.GetInstanceId() == owner.GetInstanceId());
     }
 
     // Ticks every open user's runtime. A user created during the tick is ticked from the next. With releaseStuck,
