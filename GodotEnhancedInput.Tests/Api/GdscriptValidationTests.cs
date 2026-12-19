@@ -228,10 +228,15 @@ public sealed class GdscriptValidationTests
             yield return ("live", w => NodeWithUser(w, type, live: true));
             yield return ("dead", w => NodeWithUser(w, type, live: false));
         }
+        // A blank InputTester has a host and user of its own: closed with the world, as a game closes it. Left open it is
+        // never freed, and Godot reported its user at exit ("Leaked unsafe reference to object: user 0.1@...").
         if (type.GetConstructor(Type.EmptyTypes) is { IsPublic: true })
-            yield return ("blank", w => typeof(Node).IsAssignableFrom(type)
-                ? w.Own((Node)Activator.CreateInstance(type)!)
-                : (GodotObject)Activator.CreateInstance(type));
+            yield return ("blank", w => Activator.CreateInstance(type) switch
+            {
+                Node node => w.Own(node),
+                InputTester tester => w.Own(tester),
+                var made => (GodotObject)made!,
+            });
     }
 
     // ------------------------------------------------------------------
