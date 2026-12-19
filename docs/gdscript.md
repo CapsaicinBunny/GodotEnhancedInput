@@ -161,6 +161,40 @@ print(result["applied"])
 
 Signals keep their C# names (`Closed`, `ActionTriggered`): Godot does not rename them.
 
+### Lists of users
+
+`get_users()`, `get_device_users(device)` and `get_reconnect_candidates(device)` on the host, and `get_users()` on an
+`InputJoinAdapter`, return a new `Array[InputUser]` on each call, which the script owns: keep it across frames, store it
+in a variable, change it or pass it to another script. Changing it changes neither the host's users nor another call's
+array, and a user that closes stays in it, closed, until the script drops it.
+
+These four are GDScript's alone. Godot's script glue left the array's C# wrapper to the .NET finalizer, whose release of
+the users on its own thread could make their C# signal handlers miss signals while the engine raised them, or abort
+the engine (#169). Since Alpha 6 they are private, generated for scripts only, and the plugin releases each array's
+wrapper on the main thread once Godot has the array: at the next such call or at the end of the frame. Call them on the
+main thread, as the rest of the plugin.
+
+C# code uses the C# members, which return a list the caller owns, unchanged:
+
+| GDScript | C# |
+|---|---|
+| `host.get_users()` | `host.Users` |
+| `host.get_device_users(device)` | `host.GetDeviceUsers(device)` |
+| `host.get_reconnect_candidates(device)` | `host.GetReconnectCandidates(device)` |
+| `join.get_users()` | `join.Users` |
+
+C# that called the snake_case methods before Alpha 6 no longer compiles. Use the C# member; where a Godot array is
+needed (to pass to a script or a signal), make one from it and dispose it when done:
+
+```csharp
+// Before Alpha 6
+Godot.Collections.Array<InputUser> users = host.get_users();
+
+// Alpha 6
+IReadOnlyList<InputUser> users = host.Users;
+using var array = new Godot.Collections.Array<InputUser>(host.GetDeviceUsers(pad));
+```
+
 ## Dictionaries
 
 Structured values and records reach GDScript as dictionaries with these keys (an enum is its name as a String where
