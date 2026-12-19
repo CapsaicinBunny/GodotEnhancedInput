@@ -54,24 +54,22 @@ script is destroyed on the finalizer thread. A `new` of the same class on the ma
 script, and Godot aborts the process. Any C# class can hit this, in any project. Ordinary allocation is enough to
 trigger it: no forced collection is needed.
 
-**What the add-on does.** It works around the defect for its own classes; it does not fix Godot. While at least one
-host (`EnhancedInput`) lives, the add-on keeps the scripts of its concrete reference-counted runtime classes loaded.
-These are found by their `[ScriptPath]`, and include `InputUserOptions`, `InputRoute`, `ContextHandle`, `InputUser`
-and its feature objects, actions, contexts, triggers and modifiers. A host takes its hold when it enters the tree, or
-when it creates its first user outside the tree. It gives the hold back when it is deleted. The last host to go
-releases the scripts on the main thread. Every host shares one hold count, so several hosts never hold a second copy.
-Nothing about the API, saved files or the garbage collector changes.
+**What the add-on does.** It works around the defect for its own classes; it does not fix Godot. From the first
+add-on object a game makes, for the rest of the session, the add-on keeps the scripts of its concrete
+reference-counted runtime classes loaded. These are found by their `[ScriptPath]`, and include `InputUserOptions`,
+`InputRoute`, `ContextHandle`, `InputUser` and its feature objects, actions, contexts, triggers and modifiers. Every
+such class takes the hold before Godot's own constructor runs, whether the game creates the object with `new` or
+Godot loads it from a file, on any thread. Hosts coming and going do not change it, so objects made before the first
+host or after the last one are covered. In a game, Godot itself lets the scripts go when it shuts down. In the editor
+they are let go each time a C# rebuild unloads the assembly. This costs about 4 MB, and the first add-on object takes
+about a fifth of a second longer to make, once. Nothing about the API, saved files or the garbage collector changes.
 
 **What remains exposed.** Each of these can still abort:
 
 - **Your game's own C# classes** that derive from `RefCounted` or `Resource`. This includes your own subclasses of
   the add-on's classes, such as a custom trigger or modifier, because their scripts are your game's.
-- **Add-on objects made while no host is alive.** This covers objects created in a static initializer, or in the
-  constructor of an autoload that runs before the `EnhancedInput` autoload enters the tree. It also covers objects
-  created after the last host is deleted. A game that frees every host, for example one with a host per scene,
-  reopens the window each time the count of hosts reaches zero.
-- **The editor, after each C# rebuild.** A rebuild unloads the assembly and drops every hold. Hosts made before the
-  rebuild no longer run the add-on's code, so nothing holds the scripts again until a new host takes a hold.
+- **Add-on objects made on another thread while the first one is still loading the scripts**, a fraction of a second
+  once per session. Such an object does not wait for the load, so that no resource load can deadlock against it.
 
 A game can protect a class of its own the same way. Keep a reference to the class's script for as long as instances
 may be created and dropped, for example `static readonly Script Keep = GD.Load<Script>("res://MyClass.cs");`. This
