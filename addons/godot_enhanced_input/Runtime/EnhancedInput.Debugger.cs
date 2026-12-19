@@ -189,6 +189,9 @@ public partial class EnhancedInput
             return;
         }
         _streamDropped = 0;
-        EngineDebugger.SendMessage($"{DebuggerCapture}:frames", new Godot.Collections.Array { text });
+        // The message's Godot copies (the string's Variant and the array) are released here, not by a finalizer later.
+        using var arg = Variant.From(text);
+        using var args = new Godot.Collections.Array { arg };
+        EngineDebugger.SendMessage($"{DebuggerCapture}:frames", args);
     }
 }
