@@ -180,24 +180,20 @@ public partial class EnhancedInput : Node
     {
         if (what == NotificationPredelete)
         {
-            try
+            ReleaseUserOutputs(final: true);
+            CloseAllUsers();   // each through Closing: held input cut off, then Closed
+            RemoveAllUserWindowRelays();
+            // Backends may listen to engine-wide signals (XR trackers coming and going): they must stop calling
+            // into a host that is being deleted.
+            // The same teardown as RemoveBackend (docs/backends.md): devices disconnected, indices forgotten, the
+            // attachment ended (token canceled, posts refused) before Detached, Host cleared and waiting posts dropped.
+            foreach (var backend in _backends.ToArray())
             {
-                ReleaseUserOutputs(final: true);
-                CloseAllUsers();   // each through Closing: held input cut off, then Closed
-                RemoveAllUserWindowRelays();
-                // Backends may listen to engine-wide signals (XR trackers coming and going): they must stop calling
-                // into a host that is being deleted.
-                // The same teardown as RemoveBackend (docs/backends.md): devices disconnected, indices forgotten, the
-                // attachment ended (token canceled, posts refused) before Detached, Host cleared and waiting posts dropped.
-                foreach (var backend in _backends.ToArray())
-                {
-                    try { RemoveBackend(backend); }
-                    catch (System.Exception e) { GD.PushError($"[GodotEnhancedInput] backend {backend.Name} failed to detach: {e}"); }
-                }
-                _backends.Clear();
+                try { RemoveBackend(backend); }
+                catch (System.Exception e) { GD.PushError($"[GodotEnhancedInput] backend {backend.Name} failed to detach: {e}"); }
             }
-            // Last, after the users closed, and on the thread deleting the host (see ScriptRetention).
-            finally { ScriptRetention.Shared.Release(_scriptHold); }
+            _backends.Clear();
+            ReleasePluginScripts();   // last, after the users closed (EnhancedInput.ScriptRetention.cs)
             return;
         }
         if (what == NotificationWMWindowFocusOut && _userWindowRelays.Count > 0)
@@ -254,18 +250,6 @@ public partial class EnhancedInput : Node
             _joySignalConnected = false;
         }
         if (Instance == this) Instance = null;
-    }
-
-    // This host's hold on the plugin's scripts (ScriptRetention, a workaround for godotengine/godot#109711): taken when
-    // it enters the tree or first creates a user, given back when it is deleted. Not when it leaves the tree: its users
-    // and their objects outlive that.
-    [IgnoreMember]
-    private ScriptRetention.Hold _scriptHold;
-
-    [IgnoreMember]
-    internal void HoldPluginScripts()
-    {
-        if (_scriptHold == null || _scriptHold.Released) _scriptHold = ScriptRetention.Shared.Acquire();
     }
 
     // The host leaving the tree or being deleted: nothing its users started keeps running on their devices or in the
