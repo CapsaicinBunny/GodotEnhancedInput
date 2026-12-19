@@ -11,8 +11,8 @@ ERROR: FATAL: Condition "script.is_null()" is true.
 The script resource of such a class is referenced only by its live instances. The finalizer drops the last
 reference, so the script's count reaches zero on the finalizer thread, and the script leaves Godot's type-to-script
 table only afterwards. A `new` in that window gets a null script. This is an engine defect, reported upstream as
-godotengine/godot#109711. The add-on works around it for its own classes: while a host lives, it keeps their scripts
-loaded (`addons/godot_enhanced_input/Runtime/ScriptRetention.cs`). What the workaround leaves exposed is listed in
+godotengine/godot#109711. The add-on works around it for its own classes: from its first object on, for the rest of
+the session, it keeps their scripts loaded (`addons/godot_enhanced_input/Runtime/ScriptRetention.cs`). What the workaround leaves exposed is listed in
 `docs/support-policy.md` (*Known engine defects*).
 
 The test suite cannot show this. Its fixture keeps every plugin script loaded for the whole run
@@ -21,7 +21,7 @@ official Godot .NET binary, with no such pin:
 
 | Check | What it runs | Passes when |
 |---|---|---|
-| `run.sh` | A small game with the add-on as shipped (`game/`): users joining and leaving, menus opened and closed, profiles read, contexts built in code, extra hosts made and freed, scene changes. Ordinary allocation drives the collector. | Every run finishes its workload and exits 0, the add-on's retention was active, and nothing aborted or threw. The abort, or any other crash, fails it. |
+| `run.sh` | A small game with the add-on as shipped (`game/`): users joining and leaving, menus opened and closed, profiles read, contexts built in code, extra hosts made and freed, scene changes, and settings built with no host (before any host exists: `prehost`, which starts the game without the `EnhancedInput` autoload; after the last one is freed: `nohost`). Ordinary allocation drives the collector. | Every run finishes its workload and exits 0, the add-on's retention was active, and nothing aborted or threw. The abort, or any other crash, fails it. |
 | `monitor.sh` | Godot alone (`engine/`): one C# `RefCounted` class, dropped and constructed again while its finalizer runs. No add-on, nothing held. | Every run either aborts with the defect's own signature (*still present*) or finishes (*not reproduced*: review whether the workaround is still needed). Any other ending fails it. |
 
 ```sh

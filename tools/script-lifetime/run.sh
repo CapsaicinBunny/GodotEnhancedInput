@@ -14,13 +14,13 @@ here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 out="${3:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/gei-script-lifetime-logs}"
 addon="${ADDON:-$repo/addons/godot_enhanced_input}"
-workloads="${WORKLOADS:-profiles:alloc:20000 users:alloc:20000 mixed:alloc:20000 scenes:alloc:3000 users:collect:3000}"
+workloads="${WORKLOADS:-profiles:alloc:20000 users:alloc:20000 mixed:alloc:20000 scenes:alloc:3000 users:collect:3000 prehost:alloc:20000 nohost:alloc:20000}"
 expect_retention="${EXPECT_RETENTION:-1}"
 project="${SCRIPT_LIFETIME_PROJECT:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/gei-script-lifetime-game}"
 
 rm -rf "$project"
 mkdir -p "$project/addons" "$out"
-cp "$here/game/"*.cs "$here/game/Level.tscn" "$here/game/project.godot" "$project/"
+cp "$here/game/"*.cs "$here/game/"*.tscn "$here/game/project.godot" "$project/"
 cp -r "$addon" "$project/addons/godot_enhanced_input"
 rm -rf "$project/addons/godot_enhanced_input/.godot"
 sdk=$(sed -nE 's/.*Sdk="Godot\.NET\.Sdk\/([^"]+)".*/\1/p' "$repo/GodotEnhancedInput.csproj" | sed -n 1p)
@@ -37,7 +37,12 @@ for spec in $workloads; do
   for n in $(seq 1 "$runs"); do
     log="$out/$workload-$gc-$n.log"
     status=0
-    timeout 900 "$godot" --headless --path "$project" -- "$workload" "$gc" "$operations" > "$log" 2>&1 || status=$?
+    scene=()
+    if [[ "$workload" == prehost || "$workload" == nohost ]]; then scene=(res://Empty.tscn); fi   # no level: it needs a host
+    # prehost: the game starts without the EnhancedInput autoload, so no host ever exists.
+    if [[ "$workload" == prehost ]]; then sed -i.with-host '/^EnhancedInput=/d' "$project/project.godot"; fi
+    timeout 900 "$godot" --headless --path "$project" "${scene[@]}" -- "$workload" "$gc" "$operations" > "$log" 2>&1 || status=$?
+    if [[ -f "$project/project.godot.with-host" ]]; then mv "$project/project.godot.with-host" "$project/project.godot"; fi
     result=pass
     if grep -qF "$signature" "$log"; then
       result="FAIL: the script.is_null() abort (godotengine/godot#109711) reached the game"
@@ -47,7 +52,7 @@ for spec in $workloads; do
       result="FAIL: the game did not finish its workload"
     elif grep -nE "Unhandled [Ee]xception|SCRIPT ERROR|^FATAL|Handle is not initialized" "$log" > /dev/null; then
       result="FAIL: errors in the log"
-    elif [[ "$expect_retention" == 1 ]] && ! grep -qE "^GAME DONE .*retention=present holds=[1-9][0-9]* held=[1-9]" "$log"; then
+    elif [[ "$expect_retention" == 1 ]] && ! grep -qE "^GAME DONE .*retention=present held=([1-9][0-9]*) paths=\1( |$)" "$log"; then
       result="FAIL: the add-on's script retention was not active"
     fi
     progress=$(grep -o 'GAME progress [0-9]*' "$log" | tail -1 | cut -d' ' -f3)

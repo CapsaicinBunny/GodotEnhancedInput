@@ -7,6 +7,8 @@ using GodotEnhancedInput;
 // workloads end in Godot's FATAL "script.is_null()" abort within a few thousand operations, mostly on Linux.
 // Usage: godot --headless --path . -- <workload> <gc> [operations]
 //   workload: users | profiles | contexts | mapping-contexts | hosts | mixed | scenes
+//             prehost (run.sh starts it with no EnhancedInput autoload: no host ever exists)
+//             nohost  (the autoload host is freed first: no host exists any more)
 //   gc      : alloc   (about 1 MB of short-lived arrays per operation: the collector runs often, on its own)
 //             collect (GC.Collect after each operation; finalizers run concurrently with the next one)
 public partial class Driver : Node
@@ -26,6 +28,7 @@ public partial class Driver : Node
         if (args.Length > 0) _workload = args[0];
         if (args.Length > 1) _gc = args[1];
         if (args.Length > 2) _operations = int.Parse(args[2]);
+        if (_workload == "nohost") EnhancedInput.Instance.Free();
         Console.WriteLine($"GAME start workload={_workload} gc={_gc} operations={_operations} {Retention()} {Memory()} godot={Engine.GetVersionInfo()["string"]} dotnet={System.Environment.Version}");
         _clock.Start();
     }
@@ -43,7 +46,7 @@ public partial class Driver : Node
         var shared = type.GetField("Shared", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)?.GetValue(null);
         object Get(string name) => type.GetProperty(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.GetValue(shared);
         var paths = (System.Collections.ICollection)type.GetProperty("Paths", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)?.GetValue(null);
-        return $"retention=present holds={Get("Holds")} held={Get("HeldCount")} paths={paths?.Count}";
+        return $"retention=present held={Get("HeldCount")} paths={paths?.Count}";
     }
 
     private InputUser User
@@ -112,6 +115,15 @@ public partial class Driver : Node
             case "mapping-contexts":   // a context built in code, pushed then released
                 User.PushContext(GameInput.MakeLevelContext(_done)).Release();
                 break;
+            case "prehost":            // settings built before any host exists (a loading screen), or after the last one
+            case "nohost":             // is gone (input torn down while the game goes on): made, then dropped
+            {
+                if (EnhancedInput.Instance != null) throw new InvalidOperationException("a host exists");
+                _ = new InputUserOptions { Name = "player", Configuration = GameInput.Config };
+                _ = InputRoute.Manual();
+                _ = GameInput.MakeLevelContext(_done);
+                break;
+            }
             case "hosts":              // a second host (a split-screen lobby, a tool) made, used and freed
             {
                 var host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
