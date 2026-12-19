@@ -10,7 +10,7 @@ namespace GodotEnhancedInput.Tests.UI;
 /// Godot's own dispatch).
 /// </summary>
 [Collection("Godot")]
-public sealed class InputUIAdapterTests
+public sealed class InputUIAdapterTests(EngineFixture fixture)
 {
     private sealed class Menu : IDisposable
     {
@@ -311,19 +311,60 @@ public sealed class InputUIAdapterTests
         public override void _Pressed() => PressedCalls++;
     }
 
+    // A button whose own _pressed frees the menu it is in (and so itself) at once. Not from a handler of one of its signals:
+    // Godot does not allow an object freed while it emits a signal ("freed or unreferenced while a signal is being
+    // emitted"), which is what a game must queue_free for (the test after this one).
+    public partial class ClosingButton : Button
+    {
+        public System.Action Close;
+        public override void _Pressed() => Close();
+    }
+
     [Fact]
     public void AHandlerFreeingTheMenu_DuringSubmit_IsSafe()
     {
         using var rig = new UserRig();
         var menu = new Menu(rig.User, "ui_free", Key.W, Key.S, Key.E, Key.Q);
+        var close = new ClosingButton { Text = "Close", Close = menu.Dispose };
+        menu.Root.AddChild(close);
+        rig.Tick();
+        menu.Adapter.FocusControl(close);
+        int submitted = 0, pressed = 0;
+        menu.Adapter.Submitted += _ => submitted++;
+        close.Pressed += () => pressed++;
+        var log = new EngineErrorLog();
+        OS.AddLogger(log);
+        try { Press(rig, Key.E); }
+        finally { OS.RemoveLogger(log); }
+        GodotObject.IsInstanceValid(menu.Root).Should().BeFalse("the button freed the menu");
+        pressed.Should().Be(0, "a freed button raises no pressed");
+        submitted.Should().Be(0, "nothing more once the button is gone");
+        log.Entries.Where(e => e.OnMainThread).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AHandlerClosingTheMenu_FromThePressedSignal_QueuesItsFree()
+    {
+        using var rig = new UserRig();
+        var menu = new Menu(rig.User, "ui_queue", Key.W, Key.S, Key.E, Key.Q);
         rig.Tick();
         menu.Adapter.FocusControl(menu.Buttons[0]);
         int submitted = 0;
         menu.Adapter.Submitted += _ => submitted++;
-        menu.Buttons[0].Pressed += menu.Dispose;   // the menu closes for good from the button
-        Press(rig, Key.E);
-        GodotObject.IsInstanceValid(menu.Root).Should().BeFalse();
-        submitted.Should().Be(0);
+        menu.Buttons[0].Pressed += () => menu.Root.QueueFree();   // as Godot asks of a handler of the emitting object
+        var log = new EngineErrorLog();
+        OS.AddLogger(log);
+        try
+        {
+            Press(rig, Key.E);
+            submitted.Should().Be(1, "the menu is still there until the end of the frame");
+            fixture.Frame(Rig.Dt);   // the frame ends: queued frees run
+            GodotObject.IsInstanceValid(menu.Root).Should().BeFalse();
+            Press(rig, Key.E);
+            submitted.Should().Be(1, "a freed menu submits nothing");
+        }
+        finally { OS.RemoveLogger(log); menu.Dispose(); }
+        log.Entries.Where(e => e.OnMainThread).Should().BeEmpty();
     }
 
     [Fact]
