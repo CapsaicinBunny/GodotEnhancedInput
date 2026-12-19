@@ -15,6 +15,10 @@ public partial class InputEnumOption : Resource
     // a workaround for godotengine/godot#109711).
     [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
 
+    /// <summary>Initializes a new instance of the <see cref="InputEnumOption"/> class.</summary>
+    // A game's subclass holds its own script from its first object (godotengine/godot#109711 workaround).
+    public InputEnumOption() => ScriptRetention.EnsureOwnScript(this);
+
     private string _id = string.Empty;
 
     /// <summary>Stable identifier ("reverse", "first"). Empty: the display name in snake case.</summary>

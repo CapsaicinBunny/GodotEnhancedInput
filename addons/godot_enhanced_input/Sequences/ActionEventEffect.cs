@@ -77,6 +77,10 @@ public partial class ActionEventEffect : Resource, IEventEffect
     // a workaround for godotengine/godot#109711).
     [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
 
+    /// <summary>Initializes a new instance of the <see cref="ActionEventEffect"/> class.</summary>
+    // A game's subclass holds its own script from its first object (godotengine/godot#109711 workaround).
+    public ActionEventEffect() => ScriptRetention.EnsureOwnScript(this);
+
     /// <summary>The event's name: what the game receives, and what macro steps raise it by.</summary>
     [Help("The event's name: what your game's SequenceEvent handler receives, and what a macro's Event step names to raise it.")]
     [Export] public StringName Name { get; set; } = new("event");

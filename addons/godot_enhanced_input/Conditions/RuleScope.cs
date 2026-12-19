@@ -15,6 +15,10 @@ public partial class RuleScope : RefCounted
     // a workaround for godotengine/godot#109711).
     [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
 
+    /// <summary>Initializes a new instance of the <see cref="RuleScope"/> class.</summary>
+    // A game's subclass holds its own script from its first object (godotengine/godot#109711 workaround).
+    public RuleScope() => ScriptRetention.EnsureOwnScript(this);
+
     /// <summary>The runtime the rule is asked about (set by <see cref="RuleCondition"/> for one evaluation).</summary>
     [IgnoreMember]
     internal InputPlayer Player { get; set; }

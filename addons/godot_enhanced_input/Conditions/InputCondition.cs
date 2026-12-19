@@ -113,6 +113,10 @@ public abstract partial class InputCondition : Resource
     // a workaround for godotengine/godot#109711).
     [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
 
+    /// <summary>Initializes a new instance of the <see cref="InputCondition"/> class.</summary>
+    // A game's subclass holds its own script from its first object (godotengine/godot#109711 workaround).
+    protected InputCondition() => ScriptRetention.EnsureOwnScript(this);
+
     /// <summary>Whether the condition holds.</summary>
     public abstract bool Evaluate(in ConditionContext context);
 

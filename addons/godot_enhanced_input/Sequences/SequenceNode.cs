@@ -93,6 +93,10 @@ public abstract partial class SequenceNode : Resource
     // a workaround for godotengine/godot#109711).
     [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
 
+    /// <summary>Initializes a new instance of the <see cref="SequenceNode"/> class.</summary>
+    // A game's subclass holds its own script from its first object (godotengine/godot#109711 workaround).
+    protected SequenceNode() => ScriptRetention.EnsureOwnScript(this);
+
     /// <summary>The node's id in its sequence (links refer to it).</summary>
     [Export] public int Id { get; set; }
 

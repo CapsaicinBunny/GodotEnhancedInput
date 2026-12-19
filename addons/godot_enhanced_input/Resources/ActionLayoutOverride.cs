@@ -34,6 +34,10 @@ public partial class ActionLayoutOverride : Resource
     // a workaround for godotengine/godot#109711).
     [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
 
+    /// <summary>Initializes a new instance of the <see cref="ActionLayoutOverride"/> class.</summary>
+    // A game's subclass holds its own script from its first object (godotengine/godot#109711 workaround).
+    public ActionLayoutOverride() => ScriptRetention.EnsureOwnScript(this);
+
     /// <summary>The action it changes (its id, name or a former id).</summary>
     [Export] public string ActionId { get; set; } = string.Empty;
 

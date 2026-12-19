@@ -254,6 +254,10 @@ public abstract partial class InputTrigger : Resource
     // a workaround for godotengine/godot#109711).
     [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
 
+    /// <summary>Initializes a new instance of the <see cref="InputTrigger"/> class.</summary>
+    // A game's subclass holds its own script from its first object (godotengine/godot#109711 workaround).
+    protected InputTrigger() => ScriptRetention.EnsureOwnScript(this);
+
     /// <summary>Tiny tolerance for comparing accumulated tick times against configured durations.</summary>
     protected const double TimeEpsilon = 1e-6;
 

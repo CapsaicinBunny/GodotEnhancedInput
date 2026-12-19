@@ -16,6 +16,10 @@ public partial class DeviceProfile : Resource
     // a workaround for godotengine/godot#109711).
     [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
 
+    /// <summary>Initializes a new instance of the <see cref="DeviceProfile"/> class.</summary>
+    // A game's subclass holds its own script from its first object (godotengine/godot#109711 workaround).
+    public DeviceProfile() => ScriptRetention.EnsureOwnScript(this);
+
     /// <summary>The profile matches a joypad whose name contains any of these (case-insensitive).</summary>
     [Export] public string[] NameContains { get; set; } = System.Array.Empty<string>();
 

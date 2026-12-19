@@ -30,6 +30,10 @@ public partial class HapticEffect : Resource
     // a workaround for godotengine/godot#109711).
     [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
 
+    /// <summary>Initializes a new instance of the <see cref="HapticEffect"/> class.</summary>
+    // A game's subclass holds its own script from its first object (godotengine/godot#109711 workaround).
+    public HapticEffect() => ScriptRetention.EnsureOwnScript(this);
+
     /// <summary>The light, fast (high-frequency) motor, 0…1.</summary>
     [Export(PropertyHint.Range, "0,1,0.01")] public float Weak { get; set; } = 0.5f;
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.Loader;
@@ -24,8 +25,16 @@ namespace GodotEnhancedInput;
 /// Scope: the public, concrete <see cref="RefCounted"/> (and so <see cref="Resource"/>) script classes of this plugin,
 /// found by their <see cref="ScriptPathAttribute"/> under the plugin's folder. Each has a public constructor, so a game's
 /// code can make it with <c>new</c>, and the plugin itself makes many of them. Editor-only classes are left out, and so
-/// is the one internal class, which only the plugin's tests make. A game's own
-/// classes, and a game's subclasses of the plugin's classes, are not covered: their scripts are the game's.
+/// is the one internal class, which only the plugin's tests make. A game's own classes are not covered: their scripts
+/// are the game's.
+/// </para>
+/// <para>
+/// A game's subclasses of the plugin's classes (a custom trigger, modifier, condition or sequence node, say): every
+/// plugin class a game can derive from calls <see cref="EnsureOwnScript"/> from its constructor. The first object of
+/// each such subclass holds that subclass's own script, once, for the same session; no other game script is looked at
+/// or loaded. This runs after Godot's constructor, which is safe: the defect needs an earlier instance of the class to
+/// have been released, and the first instance of a class has none. Later instances find the class already seen, in
+/// one dictionary read.
 /// </para>
 /// <para>
 /// When: every reference-counted class of the plugin calls <see cref="Ensure"/> from a field initializer of its first
@@ -59,12 +68,52 @@ internal sealed class ScriptRetention
     private int _state;
     private Godot.Collections.Array _scripts;   // our own reference on each script
 
+    // The classes whose own script was looked at (the plugin's own: nothing to hold; a game's subclasses: held), and
+    // our own reference on each game subclass's script.
+    private readonly ConcurrentDictionary<Type, byte> _seenClasses = new();
+    private readonly object _ownGate = new();
+    private Godot.Collections.Array _ownScripts;
+
     /// <summary>For the field initializers of the plugin's classes: makes sure the scripts are held. Always true.</summary>
     internal static bool Ensure()
     {
         var shared = Shared;
         if (Volatile.Read(ref shared._state) == NotHeld) shared.Take();
         return true;
+    }
+
+    /// <summary>
+    /// For the constructors of the plugin's classes a game can derive from: if <paramref name="instance"/> is of a
+    /// game's subclass, makes sure that subclass's own script is held for the session.
+    /// </summary>
+    internal static void EnsureOwnScript(GodotObject instance)
+    {
+        var shared = Shared;
+        var type = instance.GetType();
+        if (!shared._seenClasses.ContainsKey(type)) shared.HoldOwnScript(instance, type);
+    }
+
+    /// <summary>Holds the own script of <paramref name="instance"/>, of <paramref name="type"/>, if that class is new.</summary>
+    internal void HoldOwnScript(GodotObject instance, Type type)
+    {
+        // This object already uses its script, so getting it loads nothing. The plugin's own scripts are held already
+        // (a class with no script of its own of the game's shows the plugin class's).
+        var script = IsPluginClass(type) ? null : instance.GetScript().As<Script>();
+        if (script != null && script.ResourcePath.StartsWith(PluginRoot, StringComparison.Ordinal)) script = null;
+        lock (_ownGate)
+        {
+            if (!_seenClasses.TryAdd(type, 0) || script == null || IsClosed) return;
+            (_ownScripts ??= new Godot.Collections.Array()).Add(script);
+        }
+    }
+
+    /// <summary>Whether objects of <paramref name="type"/> were seen (their own script held, if it is a game's).</summary>
+    internal bool HasSeen(Type type) => _seenClasses.ContainsKey(type);
+
+    /// <summary>How many game subclasses' scripts are held now.</summary>
+    internal int OwnScriptCount
+    {
+        get { lock (_ownGate) return _ownScripts?.Count ?? 0; }
     }
 
     /// <summary>Whether the scripts are held now.</summary>
@@ -115,6 +164,11 @@ internal sealed class ScriptRetention
         // While another call is loading, that call lets them go when it finishes.
         if (Interlocked.Exchange(ref _state, Closed) != Loading)
             Interlocked.Exchange(ref _scripts, null)?.Dispose();
+        lock (_ownGate)
+        {
+            _ownScripts?.Dispose();
+            _ownScripts = null;
+        }
     }
 
     // An editor rebuild unloads this assembly: the scripts are let go then, on the unloading thread, not later by a
@@ -124,6 +178,13 @@ internal sealed class ScriptRetention
         var context = AssemblyLoadContext.GetLoadContext(typeof(ScriptRetention).Assembly);
         if (context == null || !context.IsCollectible) return;
         context.Unloading += _ => Shared.Close();
+    }
+
+    private static bool IsPluginClass(Type type)
+    {
+        foreach (var attribute in type.GetCustomAttributes<ScriptPathAttribute>(false))
+            if (attribute.Path.StartsWith(PluginRoot, StringComparison.Ordinal)) return true;
+        return false;
     }
 
     private static string[] FindPaths()

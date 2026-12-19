@@ -157,6 +157,10 @@ public partial class InputBindingLayout : Resource
     // a workaround for godotengine/godot#109711).
     [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
 
+    /// <summary>Initializes a new instance of the <see cref="InputBindingLayout"/> class.</summary>
+    // A game's subclass holds its own script from its first object (godotengine/godot#109711 workaround).
+    public InputBindingLayout() => ScriptRetention.EnsureOwnScript(this);
+
     /// <summary>The longest chain of parents followed (a cycle stops there).</summary>
     internal const int MaxDepth = 32;
 

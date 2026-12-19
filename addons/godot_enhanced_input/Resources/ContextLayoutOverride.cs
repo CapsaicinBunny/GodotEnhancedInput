@@ -16,6 +16,10 @@ public partial class ContextLayoutOverride : Resource
     // a workaround for godotengine/godot#109711).
     [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
 
+    /// <summary>Initializes a new instance of the <see cref="ContextLayoutOverride"/> class.</summary>
+    // A game's subclass holds its own script from its first object (godotengine/godot#109711 workaround).
+    public ContextLayoutOverride() => ScriptRetention.EnsureOwnScript(this);
+
     /// <summary>The context (its id, name or a former id).</summary>
     [Export] public string ContextId { get; set; } = string.Empty;
 

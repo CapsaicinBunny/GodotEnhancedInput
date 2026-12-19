@@ -20,6 +20,10 @@ public partial class InputSequence : Resource
     // a workaround for godotengine/godot#109711).
     [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
 
+    /// <summary>Initializes a new instance of the <see cref="InputSequence"/> class.</summary>
+    // A game's subclass holds its own script from its first object (godotengine/godot#109711 workaround).
+    public InputSequence() => ScriptRetention.EnsureOwnScript(this);
+
     private const double Epsilon = 1e-6;
 
     private Array<SequenceNode> _nodes = new();
