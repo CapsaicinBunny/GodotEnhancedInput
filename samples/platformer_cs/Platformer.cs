@@ -19,17 +19,26 @@ public partial class Platformer : Node2D
     public const double JumpBufferSeconds = 0.15;
 
     public PlatformerInput Input { get; private set; }
+    [IgnoreMember]
     public InputUserNode Player { get; private set; }
+    [IgnoreMember]
     public Hero Hero { get; private set; }
+    [IgnoreMember]
     public Label Hud { get; private set; }
 
+    [IgnoreMember]
     public bool Paused { get; private set; }
+    [IgnoreMember]
     public int Inspections { get; private set; }
+    [IgnoreMember]
     public int PickUps { get; private set; }
+    [IgnoreMember]
     public int ChargeShots { get; private set; }
     /// <summary>0..1 while Charge is held; drawn as a bar.</summary>
+    [IgnoreMember]
     public float ChargeFraction { get; private set; }
 
+    [IgnoreMember]
     private ContextHandle _pauseMenu;
     private readonly System.Collections.Generic.List<TriggerProgress> _progress = new();
 
@@ -69,6 +78,7 @@ public partial class Platformer : Node2D
         ChargeFraction = _progress.Count > 0 ? (float)_progress.Max(p => p.Fraction) : 0f;
     }
 
+    [IgnoreMember]
     private void OpenPauseMenu()
     {
         if (Paused) return;
@@ -77,6 +87,7 @@ public partial class Platformer : Node2D
         _pauseMenu = Player.User.PushContext(Input.PauseMenu, options: new ContextOptions { IgnoreHeldSourcesUntilReleased = true });
     }
 
+    [IgnoreMember]
     private void ClosePauseMenu()
     {
         if (!Paused) return;
@@ -85,6 +96,7 @@ public partial class Platformer : Node2D
         _pauseMenu = null;
     }
 
+    [IgnoreMember]
     private void UpdateHud()
     {
         var prompts = Player.User.Prompts;

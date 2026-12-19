@@ -11,13 +11,19 @@ public partial class Seat : VBoxContainer
     public CouchCoop Game { get; set; }
     public InputUser User { get; set; }
     public InputDeviceInfo Device { get; set; }
+    [IgnoreMember]
     public string Color { get; private set; }
+    [IgnoreMember]
     public bool IsReady { get; private set; }
     public bool Disconnected { get; set; }
+    [IgnoreMember]
     public int Attacks { get; private set; }
+    [IgnoreMember]
     public Vector2 CharacterPosition { get; private set; }
+    [IgnoreMember]
     public InputUIAdapter Menu { get; private set; }
     public List<Button> ColorButtons { get; } = new();
+    [IgnoreMember]
     public Button ReadyButton { get; private set; }
 
     public override void _Ready()

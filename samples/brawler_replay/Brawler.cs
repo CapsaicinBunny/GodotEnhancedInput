@@ -19,11 +19,17 @@ public partial class Brawler : Node2D
     public EnhancedInputMappingContext Grabbed { get; } = EnhancedInputMappingContext.Create("grabbed");
     public EnhancedInputMappingContext Tools { get; } = EnhancedInputMappingContext.Create("replay_tools");
 
+    [IgnoreMember]
     public InputUserNode Player { get; private set; }
+    [IgnoreMember]
     public int Escapes { get; private set; }
+    [IgnoreMember]
     public float PunchStrength { get; private set; }
+    [IgnoreMember]
     public int StruggleFlips { get; private set; }
+    [IgnoreMember]
     public Error LastSave { get; private set; } = Error.Unavailable;
+    [IgnoreMember]
     public bool ReplayFinished { get; private set; }
 
     private readonly System.Collections.Generic.List<TriggerProgress> _progress = new();
@@ -70,6 +76,7 @@ public partial class Brawler : Node2D
         StruggleFlips = _progress.Count > 0 ? _progress[0].Count : 0;
     }
 
+    [IgnoreMember]
     private void ToggleRecording()
     {
         var recording = Player.User.Recording;
@@ -84,6 +91,7 @@ public partial class Brawler : Node2D
         LastSave = recording.Stop().Save(ReplayPath);
     }
 
+    [IgnoreMember]
     private void StartReplay()
     {
         if (!FileAccess.FileExists(ReplayPath)) return;

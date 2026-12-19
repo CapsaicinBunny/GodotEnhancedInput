@@ -10,7 +10,9 @@ public partial class Hero : Node2D
     public Platformer Game { get; set; }
     public Vector2 Velocity;
     public bool OnFloor = true;
+    [IgnoreMember]
     public int Jumps { get; private set; }
+    [IgnoreMember]
     public double AirTime { get; private set; }
 
     public override void _PhysicsProcess(double delta)
