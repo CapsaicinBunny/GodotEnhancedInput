@@ -893,6 +893,84 @@ public sealed class GeneratorTests
         Assert.Equal(new[] { "Debug" }, only.Configurations);
     }
 
+    // SB052 covers the whole game assembly: the demo's and the samples' classes compile into it beside the plugin's, so
+    // their nonpublic members Godot registers are hidden too (a public property's private setter among them, which
+    // scripts could write), in the source as in the compiled assembly. SB053 (the public second surface) stays the
+    // plugin's: a sample's public members are its own business.
+    [Fact]
+    public void SB052_CoversTheDemoAndTheSamples_InTheSourceAndTheBuiltAssembly()
+    {
+        var dir = Directory.CreateTempSubdirectory("game-");
+        try
+        {
+            void Write(string path, string text)
+            {
+                var full = Path.Combine(dir.FullName, path);
+                Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+                File.WriteAllText(full, text);
+            }
+            Write("addons/x/Attributes.cs", Attributes);
+            Write("addons/x/Source.cs", Header + "public partial class Thing : RefCounted { public void Open() { } [IgnoreMember] private void Hidden() { } }\n");
+            Write("samples/kart/Kart.cs", Header + """
+                public partial class Kart : Node2D
+                {
+                    public float Speed { get; private set; }
+                    public int Laps { get; set; }
+                    private void UpdateHud() { }
+                    [IgnoreMember] private void Quiet() { }
+                }
+                """);
+            Write("tools/BindingGenerator/script-reachable-approved.json", "{ \"approved\": [] }");
+            Write("tools/Ignored.cs", "this is not compiled into the game");
+            Write("GodotEnhancedInput.Tests/Ignored.cs", "nor is this");
+            Assert.Equal(new[] { "addons/x/Attributes.cs", "addons/x/Source.cs", "samples/kart/Kart.cs" }, SourceSet.GameFiles(dir.FullName));
+
+            var r = Generator.Run(dir.FullName, new AnalyzerOptions(), new IScriptTarget[] { new GDScriptTarget("addons/x") }, "addons/x");
+            var errors = r.Diagnostics.Where(d => d.Severity == Severity.Error).Select(d => $"{d.Code} {d.Message}").ToList();
+            Assert.Contains(errors, e => e.StartsWith("SB052", StringComparison.Ordinal) && e.Contains("Kart.UpdateHud", StringComparison.Ordinal));
+            Assert.Contains(errors, e => e.StartsWith("SB052", StringComparison.Ordinal) && e.Contains("Kart.Speed through its nonpublic accessor", StringComparison.Ordinal));
+            Assert.Contains(errors, e => e.StartsWith("SB053", StringComparison.Ordinal) && e.Contains("Thing.Open", StringComparison.Ordinal));
+            Assert.DoesNotContain(errors, e => e.Contains("Kart.Laps", StringComparison.Ordinal) || e.Contains("Quiet", StringComparison.Ordinal) || e.Contains("Hidden", StringComparison.Ordinal));
+            Assert.Equal(2, errors.Count(e => e.StartsWith("SB052", StringComparison.Ordinal)));
+
+            // The same assembly compiled and read back: --check-built finds the same two.
+            var built = BuildConfiguration.All.ToDictionary(c => c, c =>
+            {
+                var set = SourceSet.Load(dir.FullName, "addons/x", c);
+                Assert.Single(set.Others);
+                var (compilation, _, godot) = set.AsBuilt(Array.Empty<(string, string)>());
+                Assert.Empty(SourceSet.ErrorsOf(compilation, godot));
+                using var image = new MemoryStream();
+                Assert.True(compilation.Emit(image).Success);
+                return image.ToArray();
+            });
+            var shipped = BuiltSurface.Types(built[BuildConfiguration.ExportRelease]);
+            foreach (var (configuration, image) in built)
+                Assert.Equal(new[] { "GodotEnhancedInput.Kart.Speed", "GodotEnhancedInput.Kart.UpdateHud" },
+                    BuiltSurface.Check(BuiltSurface.Read(image), Array.Empty<ApprovedMember>(), configuration.Name, "game.dll", shipped)
+                        .Select(d => System.Text.RegularExpressions.Regex.Match(d.Message, @"(GodotEnhancedInput\.Kart\.\w+)").Value).Order(StringComparer.Ordinal));
+        }
+        finally { dir.Delete(recursive: true); }
+    }
+
+    // What the game's assembly compiles, as the generator loads it, is what MSBuild compiles for GodotEnhancedInput.csproj.
+    [Fact]
+    public void TheGameFiles_AreTheProjectsCompileItems()
+    {
+        var info = new System.Diagnostics.ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Root };
+        foreach (var a in new[] { "msbuild", "GodotEnhancedInput.csproj", "-p:Configuration=ExportRelease", "-getItem:Compile" }) info.ArgumentList.Add(a);
+        using var process = System.Diagnostics.Process.Start(info)!;
+        string output = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        Assert.True(process.ExitCode == 0, $"dotnet msbuild failed: {output}{process.StandardError.ReadToEnd()}");
+        using var json = System.Text.Json.JsonDocument.Parse(output);
+        var compiled = json.RootElement.GetProperty("Items").GetProperty("Compile").EnumerateArray()
+            .Select(i => i.GetProperty("Identity").GetString()!.Replace('\\', '/')).Order(StringComparer.Ordinal).ToList();
+        Assert.Equal(compiled, SourceSet.GameFiles(Root));
+        Assert.Contains(compiled, f => f.StartsWith("addons/godot_enhanced_input_demo/", StringComparison.Ordinal));
+        Assert.Contains(compiled, f => f.StartsWith("samples/", StringComparison.Ordinal));
+    }
+
     // A script member only the editor build has: the export builds would compile other bindings than the committed ones.
     [Fact]
     public void AScriptMemberUnderToolsOnly_FailsTheConfigurationCheck()

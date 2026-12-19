@@ -142,7 +142,7 @@ internal static class ScriptSurface
                     .ToHashSet(StringComparer.Ordinal);
                 foreach (var member in type.GetMembers().Where(m => names.Contains(m.Name) && !IsGodotGenerated(m, godot)))
                 {
-                    if (member.DeclaredAccessibility == Accessibility.Public) continue;
+                    if (!IsNonPublic(member)) continue;
                     if (kind == "method" ? member is not IMethodSymbol { MethodKind: MethodKind.Ordinary } : member is not (IPropertySymbol or IFieldSymbol)) continue;
                     if (member.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() is IgnoreAttribute or "Godot.ExportAttribute")) continue;
                     // A recorded decision on the member itself ([ScriptReachable] on it, never inherited from its class)
@@ -159,13 +159,22 @@ internal static class ScriptSurface
 
     public static Diagnostic ToDiagnostic(Exposed e)
     {
-        if (e.Member.DeclaredAccessibility == Accessibility.Public) return ToSecondSurfaceDiagnostic(e);
+        if (!IsNonPublic(e.Member)) return ToSecondSurfaceDiagnostic(e);
         var location = e.Member.Locations.FirstOrDefault(l => l.IsInSource)?.GetLineSpan();
+        var what = e.Member.DeclaredAccessibility != Accessibility.Public ? $"{Signatures.Access(e.Member.DeclaredAccessibility)} {e.Type.Name}.{e.Member.Name}"
+            : $"{e.Type.Name}.{e.Member.Name} through its nonpublic accessor";
         return new Diagnostic(Severity.Error, "SB052",
-            $"Godot lets scripts {(e.Kind == "method" ? "call" : "read and write")} {e.Member.DeclaredAccessibility.ToString().ToLowerInvariant()} " +
-            $"{e.Type.Name}.{e.Member.Name}: mark it [IgnoreMember] (--annotate adds it).",
+            $"Godot lets scripts {(e.Kind == "method" ? "call" : "read and write")} {what}: mark it [IgnoreMember] (--annotate adds it).",
             location is { } l ? $"{l.Path}:{l.StartLinePosition.Line + 1}" : null);
     }
+
+    /// <summary>
+    /// Nonpublic for scripts: the member's access, or for a property either accessor's (a public getter beside a private
+    /// setter lets scripts write what C# cannot), as the built check reads each trampoline's accessor.
+    /// </summary>
+    public static bool IsNonPublic(ISymbol member)
+        => member.DeclaredAccessibility != Accessibility.Public
+           || member is IPropertySymbol p && (p.GetMethod is { DeclaredAccessibility: not Accessibility.Public } || p.SetMethod is { DeclaredAccessibility: not Accessibility.Public });
 
     private static bool IsGodotGenerated(ISymbol member, HashSet<SyntaxTree> godot)
         => member.DeclaringSyntaxReferences.All(r => godot.Contains(r.SyntaxTree));

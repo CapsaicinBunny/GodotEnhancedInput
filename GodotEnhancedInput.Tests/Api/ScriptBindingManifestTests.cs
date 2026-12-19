@@ -220,6 +220,55 @@ public sealed class ScriptBindingManifestTests
         Assert.Equal(approved, kept);
     }
 
+    /// <summary>
+    /// SB052 on the demo and the samples, which compile into the same game assembly as the plugin: as the running engine
+    /// reports each of their scripts, Godot registers no nonpublic member for scripts (nor a public property's nonpublic
+    /// accessor), but by the generator's rules: a [Tool] class's data or an [Export]. A member kept by a [ScriptReachable]
+    /// decision is the approved list's (the test above). Their public members are theirs, not the plugin's API (SB053
+    /// covers the plugin only), so this does not list them.
+    /// </summary>
+    [Fact]
+    public void TheDemoAndSamples_RegisterNoNonpublicMemberForScripts_ButByRule()
+    {
+        var types = typeof(EnhancedInput).Assembly.GetTypes()
+            .Where(t => t.GetCustomAttribute<ScriptPathAttribute>(inherit: false) is { } p && !p.Path.StartsWith("res://addons/godot_enhanced_input/", StringComparison.Ordinal))
+            .OrderBy(t => t.FullName, StringComparer.Ordinal)
+            .ToList();
+        Assert.Contains(types, t => t.GetCustomAttribute<ScriptPathAttribute>(inherit: false)!.Path.StartsWith("res://addons/godot_enhanced_input_demo/", StringComparison.Ordinal));
+        Assert.Contains(types, t => t.GetCustomAttribute<ScriptPathAttribute>(inherit: false)!.Path.StartsWith("res://samples/", StringComparison.Ordinal));
+        var problems = new List<string>();
+        foreach (var type in types)
+        {
+            var script = ResourceLoader.Load<Script>(type.GetCustomAttribute<ScriptPathAttribute>(inherit: false)!.Path);
+            foreach (var d in script.GetScriptMethodList())
+                if (NonpublicForScripts(type, d["name"].AsString(), isProperty: false)) problems.Add($"{type.FullName}.{d["name"].AsString()}()");
+            foreach (var d in script.GetScriptPropertyList())
+            {
+                if (((PropertyUsageFlags)d["usage"].AsInt64() & (PropertyUsageFlags.Group | PropertyUsageFlags.Subgroup | PropertyUsageFlags.Category)) != 0) continue;
+                if (NonpublicForScripts(type, d["name"].AsString(), isProperty: true)) problems.Add($"{type.FullName}.{d["name"].AsString()}");
+            }
+        }
+        Assert.True(problems.Count == 0, $"{problems.Count} nonpublic members of the demo and the samples that scripts can reach (mark them [IgnoreMember]):\n" + string.Join("\n", problems));
+    }
+
+    // A member the class declares (an inherited one is its own class's), nonpublic for scripts (its access, or a property
+    // accessor's), that no rule keeps: a [Tool] class's data, an [Export], a [ScriptReachable] decision.
+    private static bool NonpublicForScripts(Type type, string name, bool isProperty)
+    {
+        var found = type.GetMember(name, All)
+            .Where(m => m.GetCustomAttribute<IgnoreMemberAttribute>() == null && (isProperty ? m is PropertyInfo or FieldInfo : m is MethodInfo))
+            .ToArray();
+        bool nonPublic = found.Any(m => m switch
+        {
+            MethodInfo x => !x.IsPublic,
+            FieldInfo f => !f.IsPublic,
+            PropertyInfo p => p.GetMethod is { IsPublic: false } || p.SetMethod is { IsPublic: false },
+            _ => false,
+        });
+        if (!nonPublic || isProperty && IsTool(type)) return false;
+        return !found.Any(m => m.GetCustomAttribute<ExportAttribute>() != null || m.GetCustomAttribute<ScriptReachableAttribute>() != null);
+    }
+
     private static string ApprovedListPath => Path.Combine(PublicApiTests.SnapshotDirectory, "..", "..", "tools", "BindingGenerator", "script-reachable-approved.json");
 
     // A member's signature as the approved list writes it (tools/BindingGenerator/Core/Approvals.cs, Signatures).

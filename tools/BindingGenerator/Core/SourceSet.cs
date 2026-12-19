@@ -51,13 +51,22 @@ internal sealed class SourceSet
     public const string GeneratedSuffix = ".g.cs";
 
     public CSharpCompilation Compilation { get; }
+
+    /// <summary>
+    /// The game assembly's other hand-written files, outside the plugin's folder (the demo, the samples): not analyzed
+    /// for bindings, but compiled with the plugin in <see cref="AsBuilt"/>, so the build checks (SB050) and what Godot
+    /// registers for scripts (SB052, SB055) cover the whole assembly a game builds.
+    /// </summary>
+    public IReadOnlyList<SyntaxTree> Others { get; }
+
     public string Root { get; }
     public string AddonDirectory { get; }
     public BuildConfiguration Configuration { get; }
 
-    private SourceSet(CSharpCompilation compilation, string root, string addon, BuildConfiguration configuration)
+    private SourceSet(CSharpCompilation compilation, string root, string addon, BuildConfiguration configuration, IReadOnlyList<SyntaxTree>? others = null)
     {
         Compilation = compilation;
+        Others = others ?? Array.Empty<SyntaxTree>();
         Configuration = configuration;
         Root = root;
         AddonDirectory = addon;
@@ -72,8 +81,29 @@ internal sealed class SourceSet
             .Where(f => !IsGenerated(f))
             .OrderBy(f => f, StringComparer.Ordinal)
             .Select(f => (Path: Path.GetRelativePath(root, f).Replace('\\', '/'), Text: File.ReadAllText(f)));
-        return FromSources(files, root, addon, configuration);
+        var set = FromSources(files, root, addon, configuration);
+        var addonPrefix = addonRelative.TrimEnd('/') + "/";
+        var others = GameFiles(root)
+            .Where(f => !f.StartsWith(addonPrefix, StringComparison.Ordinal))
+            .Select(f => CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(root, f)), ParseOptions(set.Configuration), f))
+            .ToList();
+        return new SourceSet(set.Compilation, set.Root, set.AddonDirectory, set.Configuration, others);
     }
+
+    /// <summary>Folders of the repository that GodotEnhancedInput.csproj leaves out of the game's assembly.</summary>
+    public static readonly IReadOnlyList<string> NotCompiled = new[] { "GodotEnhancedInput.Tests", "tools", "bin", "obj" };
+
+    /// <summary>
+    /// Every C# file GodotEnhancedInput.csproj compiles into the game's assembly, relative to <paramref name="root"/>:
+    /// every <c>*.cs</c> but under <see cref="NotCompiled"/> (top-level folders) or a folder whose name starts with a dot
+    /// (the SDK's default exclusion, .godot among them). A generator test compares this with MSBuild's Compile items.
+    /// </summary>
+    public static List<string> GameFiles(string root)
+        => Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
+            .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
+            .Where(f => f.Split('/') is var parts && !NotCompiled.Contains(parts[0]) && !parts[..^1].Any(p => p.StartsWith('.')))
+            .Order(StringComparer.Ordinal)
+            .ToList();
 
     /// <summary>Sources given directly (tests).</summary>
     public static SourceSet FromSources(IEnumerable<(string Path, string Text)> sources, string root = "", string addon = "",
@@ -99,7 +129,8 @@ internal sealed class SourceSet
     public (CSharpCompilation Compilation, IReadOnlyList<SyntaxTree> GodotTrees, IReadOnlyList<Microsoft.CodeAnalysis.Diagnostic> GodotDiagnostics)
         AsBuilt(IEnumerable<(string Path, string Text)> generated)
     {
-        var withGenerated = Compilation.AddSyntaxTrees(generated.Select(g => CSharpSyntaxTree.ParseText(g.Text, ParseOptions(Configuration), g.Path)));
+        var withGenerated = Compilation.AddSyntaxTrees(generated.Select(g => CSharpSyntaxTree.ParseText(g.Text, ParseOptions(Configuration), g.Path)))
+            .AddSyntaxTrees(Others);
         var options = new BuildOptions(new Dictionary<string, string>
         {
             ["build_property.GodotProjectDir"] = string.IsNullOrEmpty(Root) ? Path.GetTempPath() : Root,

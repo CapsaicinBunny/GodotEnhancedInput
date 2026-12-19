@@ -132,17 +132,17 @@ internal static class BuiltSurface
     }
 
     /// <summary>
-    /// The configuration's script surface against the rules, as the generator applies them to the source: every nonpublic
-    /// member a trampoline reaches on a class games ship (<paramref name="shipped"/>, the classes of the ExportRelease
-    /// assembly; editor-only classes are left out, as for SB052) must be a [Tool] class's data or an [Export] (by rule)
-    /// or kept by a [ScriptReachable] decision; and every member a decision keeps, on any of the plugin's classes, public
-    /// or not, must be approved for <paramref name="configuration"/>, and every entry approved for it present (SB055).
+    /// The configuration's script surface against the rules, as the generator applies them to the source, on every class
+    /// the assembly has (the plugin's, the demo's and the samples': everything the game's assembly compiles): every
+    /// nonpublic member a trampoline reaches on a class games ship (<paramref name="shipped"/>, the classes of the
+    /// ExportRelease assembly; editor-only classes are left out, as for SB052) must be a [Tool] class's data or an
+    /// [Export] (by rule) or kept by a [ScriptReachable] decision; and every member a decision keeps, public or not, must
+    /// be approved for <paramref name="configuration"/>, and every entry approved for it present (SB055).
     /// </summary>
     public static List<Diagnostic> Check(IReadOnlyList<Reached> reached, IReadOnlyList<ApprovedMember> approved, string configuration, string dll,
         IReadOnlySet<string> shipped)
     {
         var problems = new List<Diagnostic>();
-        reached = Plugin(reached);
         foreach (var r in reached.Where(r => r.NonPublic && r.Rule == null && r.Decision == null && shipped.Contains(r.DeclaringType)))
             problems.Add(new Diagnostic(Severity.Error, "SB052",
                 $"the {configuration} build ({dll}) registers {r.Kind} {r.DeclaringType}.{r.Name} ({r.Signature}) for scripts ({r.Via}): " +
@@ -159,16 +159,6 @@ internal static class BuiltSurface
         var md = pe.GetMetadataReader();
         return md.TypeDefinitions.Select(t => TypeName(md, t)).ToHashSet(StringComparer.Ordinal);
     }
-
-    /// <summary>The plugin's folder, as Godot names it: the classes the check covers (the demo and the samples are not the plugin).</summary>
-    public const string PluginScripts = "res://" + Generator.AddonRelative + "/";
-
-    /// <summary>
-    /// The members of the plugin's classes: a class whose script path is under the plugin's folder, and a class Godot
-    /// gives no script path (one outside a file of its name), which the check cannot place and so covers.
-    /// </summary>
-    public static List<Reached> Plugin(IEnumerable<Reached> reached)
-        => reached.Where(r => r.ScriptPath == null || r.ScriptPath.StartsWith(PluginScripts, StringComparison.Ordinal)).ToList();
 
     // Every method and field a method body calls, loads or stores (in this assembly or another), with its name.
     private static List<(EntityHandle Handle, string Name)> References(MetadataReader md, MethodBodyBlock body, string where)

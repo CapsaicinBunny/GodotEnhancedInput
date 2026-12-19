@@ -138,7 +138,7 @@ internal static class Program
         foreach (var (configuration, (image, shown)) in images)
         {
             List<BuiltSurface.Reached> reached;
-            try { reached = BuiltSurface.Plugin(BuiltSurface.Read(image)); }
+            try { reached = BuiltSurface.Read(image); }
             catch (InvalidDataException e)
             {
                 Error($"{shown}: the script surface cannot be read: {e.Message}");
@@ -151,7 +151,7 @@ internal static class Program
             var groups = nonPublic.GroupBy(r => r.Rule ?? (r.Decision != null ? "[ScriptReachable]" : shipped.Contains(r.DeclaringType) ? "unclassified" : "editor-only class"))
                 .OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Count()}: {g.Key}");
             var decided = reached.Where(r => r.Decision != null).Select(r => $"{r.DeclaringType}.{r.Name}").ToList();
-            Console.WriteLine($"{configuration.Name} ({shown}): {reached.Count} member(s) of the plugin's classes registered for scripts, {nonPublic.Count} nonpublic " +
+            Console.WriteLine($"{configuration.Name} ({shown}): {reached.Count} member(s) registered for scripts (plugin, demo and samples), {nonPublic.Count} nonpublic " +
                               $"({string.Join(", ", groups)}); kept by [ScriptReachable]: {(decided.Count > 0 ? string.Join("; ", decided) : "none")}.");
         }
         return errors > 0 ? Failed() : Passed();

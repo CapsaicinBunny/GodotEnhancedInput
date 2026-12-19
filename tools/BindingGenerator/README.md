@@ -87,7 +87,14 @@ script class whose types it can marshal, private ones included: a script could c
 fields. Scripts use the public API, so every nonpublic member Godot would register on a class the exported game has
 must be marked `[IgnoreMember]` (`SB052`; `--annotate` adds the mark). A private method the plugin calls by its Godot
 name (`CallDeferred(MethodName.X)`) then fails to compile (`SB050`): call it through a delegate instead
-(`Callable.From(X).CallDeferred()`). Editor-only classes are left out.
+(`Callable.From(X).CallDeferred()`). Editor-only classes are left out. A public property with a nonpublic accessor
+counts: Godot registers the property with both accessors, so a script could write it through its private setter.
+
+The rule covers the whole assembly a game builds, not only the plugin's folder: the demo
+(`addons/godot_enhanced_input_demo`) and the samples (`samples/`) compile into it too, so their classes follow
+`SB052` like the plugin's. The analysis adds every file `GodotEnhancedInput.csproj` compiles (everything but
+`GodotEnhancedInput.Tests/` and `tools/`; a generator test compares the list with MSBuild's) to the compilation the
+checks use; it generates bindings from the plugin's folder only, and `SB053` (below) covers only the plugin's classes.
 
 One rule keeps nonpublic members registered: the fields and properties of a `[Tool]` class (or of a class nested in
 one). When the editor rebuilds the C# assembly it saves and restores exactly the members Godot registers
@@ -110,7 +117,7 @@ engine test `ScriptBindingManifestTests` checks the running editor build against
 is loaded or run). Godot's generators give each script class a `GodotInternal` class with one trampoline per method,
 property and field scripts reach; the check reads which member each trampoline's IL calls or accesses, requires them to
 agree with the `MethodName` and `PropertyName` tables, and applies SB052 (classes the ExportRelease build has) and SB055
-(every class of the plugin's folder) to each configuration. A trampoline it cannot resolve, a missing configuration or a
+(every class) to each configuration, on everything the assembly compiles: the plugin, the demo and the samples. A trampoline it cannot resolve, a missing configuration or a
 DLL older than the source fails it (`SB056`). Lint builds the three configurations and runs it.
 
 On every shipped class Godot also registers the public C# members under their C# names, a second surface beside the

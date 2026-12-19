@@ -23,7 +23,8 @@ internal static class Generator
     /// Godot's source generators run on it: each must compile with no error (SB050), the export builds must give the
     /// same output (SB051), no nonpublic member of a class a game ships may be registered for scripts (SB052), and each
     /// member a [ScriptReachable] decision keeps registered, in any class, must be approved for that configuration in
-    /// the approved list (SB055, <see cref="Approvals"/>).
+    /// the approved list (SB055, <see cref="Approvals"/>). The build checks compile the whole game assembly: the plugin
+    /// with the demo and the samples (<see cref="SourceSet.Others"/>); SB052 and SB055 cover their classes too.
     /// </summary>
     public static GeneratorResult Run(string root, AnalyzerOptions options, IEnumerable<IScriptTarget> targets, string addonRelative = AddonRelative)
     {
@@ -39,7 +40,10 @@ internal static class Generator
             var (built, trees, godot) = source.AsBuilt(CSharpFiles(own));
             var found = CheckCompiles(source, SourceSet.ErrorsOf(built, godot)).ToList();
             if (configuration != BuildConfiguration.Editor) found.AddRange(CheckSameOutput(result, own, configuration));
-            var exposed = ScriptSurface.NonPublic(built, trees).Concat(ScriptSurface.SecondSurface(built, trees)).ToList();
+            // SB052 and SB055 cover every class the game's assembly compiles (the demo's and the samples' too); SB053, the
+            // public second surface, the plugin's own classes.
+            var exposed = ScriptSurface.NonPublic(built, trees)
+                .Concat(ScriptSurface.SecondSurface(built, trees).Where(e => e.Decided || InFolder(e.Type, addonRelative))).ToList();
             found.AddRange(CheckApprovals(exposed, approved, configuration));
             return (configuration, found, Exposed: exposed, Built: built);
         })).ToArray();
@@ -65,6 +69,9 @@ internal static class Generator
         var (built, trees, _) = source.AsBuilt(CSharpFiles(result));
         return CheckApprovals(ScriptSurface.NonPublic(built, trees).Concat(ScriptSurface.SecondSurface(built, trees)), approved, source.Configuration);
     }
+
+    private static bool InFolder(INamedTypeSymbol type, string folder)
+        => type.DeclaringSyntaxReferences.Any(r => r.SyntaxTree.FilePath.StartsWith(folder.TrimEnd('/') + "/", StringComparison.Ordinal));
 
     private static IEnumerable<(string, string)> CSharpFiles(GeneratorResult result)
         => result.Files.Where(f => f.Key.EndsWith(SourceSet.GeneratedSuffix, StringComparison.Ordinal)).Select(f => (f.Key, f.Value));
