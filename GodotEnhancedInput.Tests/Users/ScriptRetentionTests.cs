@@ -35,6 +35,8 @@ public sealed class ScriptRetentionTests
         Assert.DoesNotContain(PathOf(typeof(EnhancedInput)), paths);
         Assert.DoesNotContain(PathOf(typeof(InputUserNode)), paths);
         Assert.DoesNotContain(PathOf(typeof(InputTrigger)), paths);
+        // Not the internal class a game never makes (the plugin's own tests' error logger).
+        Assert.DoesNotContain(PathOf(typeof(EngineErrorLog)), paths);
         Assert.All(paths, p => Assert.StartsWith("res://addons/godot_enhanced_input/", p));
         Assert.Equal(paths.Count, paths.Distinct(StringComparer.Ordinal).Count());
         foreach (var path in paths)
@@ -43,6 +45,9 @@ public sealed class ScriptRetentionTests
                 t.GetCustomAttributes(typeof(ScriptPathAttribute), false).Cast<ScriptPathAttribute>().Any(a => a.Path == path));
             Assert.True(typeof(RefCounted).IsAssignableFrom(type), $"{type} is reference-counted");
             Assert.False(type.IsAbstract, $"{type} is concrete");
+            Assert.True(type.IsVisible, $"{type} is public");
+            // A game's code can make it with new: the construction that reaches Godot's lookup of its script.
+            Assert.Contains(type.GetConstructors(), c => c.IsPublic);
         }
     }
 

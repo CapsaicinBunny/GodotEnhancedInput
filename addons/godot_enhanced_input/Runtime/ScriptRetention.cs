@@ -21,8 +21,10 @@ namespace GodotEnhancedInput;
 /// of its own on each script, the count never reaches zero, so that window never opens.
 /// </para>
 /// <para>
-/// Scope: the concrete <see cref="RefCounted"/> (and so <see cref="Resource"/>) script classes of this plugin, found by
-/// their <see cref="ScriptPathAttribute"/> under the plugin's folder; editor-only classes are left out. A game's own
+/// Scope: the public, concrete <see cref="RefCounted"/> (and so <see cref="Resource"/>) script classes of this plugin,
+/// found by their <see cref="ScriptPathAttribute"/> under the plugin's folder. Each has a public constructor, so a game's
+/// code can make it with <c>new</c>, and the plugin itself makes many of them. Editor-only classes are left out, and so
+/// is the one internal class, which only the plugin's tests make. A game's own
 /// classes, and a game's subclasses of the plugin's classes, are not covered: their scripts are the game's.
 /// </para>
 /// <para>
@@ -71,7 +73,7 @@ internal sealed class ScriptRetention
     /// <summary>How many scripts are held now.</summary>
     internal int HeldCount => IsHeld ? Volatile.Read(ref _scripts)?.Count ?? 0 : 0;
 
-    /// <summary>The scripts held: one per concrete reference-counted runtime class of the plugin.</summary>
+    /// <summary>The scripts held: one per public, concrete, reference-counted runtime class of the plugin.</summary>
     internal static IReadOnlyList<string> Paths
     {
         get { lock (PathsGate) return _paths ??= FindPaths(); }
@@ -132,7 +134,7 @@ internal sealed class ScriptRetention
         return found;
     }
 
-    /// <summary>The plugin's concrete, non-generic, reference-counted runtime classes.</summary>
+    /// <summary>The plugin's public, concrete, non-generic, reference-counted runtime classes.</summary>
     internal static IEnumerable<Type> RetainedTypes()
     {
         Type[] types;
@@ -141,7 +143,9 @@ internal sealed class ScriptRetention
         foreach (var type in types)
         {
             if (type.IsAbstract || type.IsGenericTypeDefinition || !typeof(RefCounted).IsAssignableFrom(type)) continue;
-            if (IsEditorOnly(type)) continue;
+            // A game reaches only the public classes. The one internal class (the tests' error logger) is never made in
+            // a game: the plugin itself does not make it.
+            if (!type.IsVisible || IsEditorOnly(type)) continue;
             yield return type;
         }
     }

@@ -11,10 +11,6 @@ namespace GodotEnhancedInput;
 /// </summary>
 internal sealed partial class EngineErrorLog : Logger
 {
-    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
-    // a workaround for godotengine/godot#109711).
-    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
-
     /// <summary>
     /// One reported error: where it was raised, its code and its text, as Godot gives them, and whether it was raised on
     /// Godot's main thread. One raised elsewhere (the .NET finalizer releasing an object nobody disposed, say) is not
