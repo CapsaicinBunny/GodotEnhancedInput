@@ -36,6 +36,53 @@ platforms = linux, windows, macos
 - **Tools**: the GDScript binding generator (`tools/BindingGenerator`) is a development tool for working on the
   add-on. It is not shipped with it, and games do not need it.
 
+## Known engine defects
+
+### C# script lifetime abort (godotengine/godot#109711)
+
+Godot 4.8's C# bridge can end a game with:
+
+```text
+ERROR: FATAL: Condition "script.is_null()" is true.
+   at: tie_user_managed_to_unmanaged (modules/mono/csharp_script.cpp:1423)
+```
+
+This is an engine defect, not one of the add-on's. It is reported upstream as godotengine/godot#109711 and is not
+fixed in Godot 4.8. A C# class that derives from `RefCounted` (every `Resource` does) has a script resource, and
+nothing but the class's live instances holds that script. When the .NET finalizer releases the last instance, the
+script is destroyed on the finalizer thread. A `new` of the same class on the main thread at that moment gets no
+script, and Godot aborts the process. Any C# class can hit this, in any project. Ordinary allocation is enough to
+trigger it: no forced collection is needed.
+
+**What the add-on does.** It works around the defect for its own classes; it does not fix Godot. While at least one
+host (`EnhancedInput`) lives, the add-on keeps the scripts of its concrete reference-counted runtime classes loaded.
+These are found by their `[ScriptPath]`, and include `InputUserOptions`, `InputRoute`, `ContextHandle`, `InputUser`
+and its feature objects, actions, contexts, triggers and modifiers. A host takes its hold when it enters the tree, or
+when it creates its first user outside the tree. It gives the hold back when it is deleted. The last host to go
+releases the scripts on the main thread. Every host shares one hold count, so several hosts never hold a second copy.
+Nothing about the API, saved files or the garbage collector changes.
+
+**What remains exposed.** Each of these can still abort:
+
+- **Your game's own C# classes** that derive from `RefCounted` or `Resource`. This includes your own subclasses of
+  the add-on's classes, such as a custom trigger or modifier, because their scripts are your game's.
+- **Add-on objects made while no host is alive.** This covers objects created in a static initializer, or in the
+  constructor of an autoload that runs before the `EnhancedInput` autoload enters the tree. It also covers objects
+  created after the last host is deleted. A game that frees every host, for example one with a host per scene,
+  reopens the window each time the count of hosts reaches zero.
+- **The editor, after each C# rebuild.** A rebuild unloads the assembly and drops every hold. Hosts made before the
+  rebuild no longer run the add-on's code, so nothing holds the scripts again until a new host takes a hold.
+
+A game can protect a class of its own the same way. Keep a reference to the class's script for as long as instances
+may be created and dropped, for example `static readonly Script Keep = GD.Load<Script>("res://MyClass.cs");`. This
+is a workaround, and it is the game's choice to make.
+
+**How it is checked.** The tests cannot show the defect, because their fixture keeps every script loaded.
+`tools/script-lifetime/run.sh` plays ordinary gameplay with the add-on as shipped in the official Godot binary, and
+fails if the game aborts. `tools/script-lifetime/monitor.sh` runs a Godot-only reproduction with no add-on, and
+reports whether the engine defect is still present. When it reports the defect as no longer reproduced, the
+workaround can be reviewed for removal.
+
 ## Saving files
 
 Every file the plugin saves (profiles, recordings, touch layouts, profiler traces, input captures, diagnostics
