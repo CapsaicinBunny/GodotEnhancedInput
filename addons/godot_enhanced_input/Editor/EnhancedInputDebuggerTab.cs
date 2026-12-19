@@ -101,6 +101,9 @@ public partial class EnhancedInputDebuggerTab : VBoxContainer
         _toggle.Text = "Start profiling";
     }
 
+    /// <summary>Tests: the status line (ticks received, dropped ticks, arrivals).</summary>
+    internal string StatusText => _status.Text;
+
     /// <summary>Handles a message from the game; false when it is not one of ours.</summary>
     public bool Receive(string message, string payload)
     {
@@ -127,8 +130,9 @@ public partial class EnhancedInputDebuggerTab : VBoxContainer
                 foreach (var f in frames)
                     if (f is JsonObject o) profiler.AddFrame(InputProfiler.FrameFromJson(o));
             var status = $"{profiler.FrameCount} ticks";
-            int dropped = (int?)root["dropped"] ?? 0;
-            if (dropped > 0) status += $" ({dropped} dropped: the editor fell behind)";
+            int dropped = (int?)root["dropped"] ?? 0, tooLarge = (int?)root["too_large"] ?? 0;
+            if (dropped > 0)
+                status += tooLarge > 0 ? $" ({dropped} dropped, {tooLarge} of them too large to send)" : $" ({dropped} dropped: the editor fell behind)";
             if (root["arrivals"] is JsonArray arrivals && arrivals.Count > 0)
             {
                 status += "   measured event arrivals:";

@@ -85,7 +85,8 @@ destination as it was, and a file over the budget already at the destination is 
 | Limit | Value | What happens past it |
 |---|---|---|
 | `CaptureChannel.GapHistory` | 2,048 | Arrival gaps an input capture keeps for its gap statistics (`Gaps`, `GapCount`). Older gaps are forgotten. |
-| `EnhancedInput.MaxFramesPerMessage` | 120 | Profiled frames the editor debugger receives per message. Older frames are dropped and counted. |
+| `EnhancedInput.MaxFramesPerMessage` | 120 | Profiled frames the game sends the editor debugger each time it sends (every 0.1 s). Older frames are dropped and counted. |
+| `EnhancedInput.MaxMessageChars` | 1,048,576 | Characters of JSON text in one profiler message to the editor debugger. The frames due go in as many messages as they need, each whole; a frame larger on its own is not sent: it is dropped whole, counted (the Debugger tab says how many were too large) and logged once until profiling starts again. A frame takes about 600 characters per action it records (measured with every action recorded every tick: 12,000 for the largest sample, 252,000 for 400 actions), so a frame reaches the limit alone at about 1,700 actions recorded in one tick. |
 | `InputGlyphs.MaxCachedStrips` | 2048 | Cached prompt glyph strips. When full the cache starts over. |
 | `InputMapImportFiles.MaxBaseBytes` | 96 | The longest file name, in UTF-8 bytes before its suffix and `.tres`, that the dock's *Import InputMap* gives an action, so the file fits every file system. A longer action name is cut for its file name only (the action keeps its Godot name), and names that come out the same get the next free suffix (see [Godot's InputMap](godot-integration.md#godots-inputmap)). |
 
