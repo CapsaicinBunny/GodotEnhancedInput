@@ -71,7 +71,7 @@ Nothing about the API, saved files or the garbage collector changes.
 **Your subclasses of the add-on's classes.** The add-on supports writing your own triggers, modifiers, conditions,
 sequence nodes and other resources by deriving from its classes. Every add-on class a game can derive from (each
 public class that is not sealed) holds the script of a game's subclass from that subclass's first object, once, for
-the same session; deeper subclasses are held the same way. The add-on looks at no other game script and loads
+the same session. The add-on looks at no other game script and loads
 nothing for this: it keeps the script that the new object already uses. This happens after Godot's constructor,
 which is safe, because the defect needs an earlier object of the class to have been released, and the first object
 of a class has none. Later objects of a class already seen cost one dictionary lookup. The scripts are let go with
@@ -89,12 +89,13 @@ reference to the class's script for as long as instances may be created and drop
 choice to make.
 
 If the first add-on object of a session is made while Godot loads a resource on a background thread
-(`ResourceLoader.LoadThreadedRequest`), the scripts are loaded on that thread. Godot then reports some tens more
-"ObjectDB instances were leaked at exit" than it would without the hold (40 to 90 more in our runs). They are
-engine records of the nested loads (plain reference-counted objects with no references left), not add-on objects,
-and Godot reports the same, with no add-on at all, for any resource that loads others while it is itself loaded on
-a thread. The number is fixed once per session: it does not grow with later loads. The scripts themselves are let
-go, and nothing else changes. Making any add-on object on the main thread first avoids the message.
+(`ResourceLoader.LoadThreadedRequest`), the scripts are loaded on that thread. Godot then reports more "ObjectDB
+instances were leaked at exit" than it would without the hold: 45 to 120 more in our runs, never more than the
+number of scripts the hold loads, whether one threaded load followed or a thousand. They are plain reference-counted
+objects with no references left, most likely Godot's records of the nested loads, not add-on objects; Godot reports
+the same, with no add-on at all, for a resource that loads others while it is itself loaded on a thread. The scripts
+themselves are let go, and nothing else changes. Making any add-on object on the main thread first avoids the
+message.
 
 **How it is checked.** The tests cannot show the defect, because their fixture keeps every script loaded.
 `tools/script-lifetime/run.sh` plays ordinary gameplay with the add-on as shipped in the official Godot binary, and
