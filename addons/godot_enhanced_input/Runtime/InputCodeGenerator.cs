@@ -155,11 +155,17 @@ public static class InputCodeGenerator
         foreach (var action in actions) WriteReaders(w, action, actionNames[action], readerNames[action], tryReaderNames[action]);
         w.Line();
         w.Line("/// <summary>Loads the config from <see cref=\"ConfigPath\"/>.</summary>");
-        w.Line($"public {className}() : this(global::Godot.ResourceLoader.Load<EnhancedInputConfig>(ConfigPath)) {{ }}");
+        w.Line($"public {className}() : this(global::Godot.ResourceLoader.Load<EnhancedInputConfig>(ConfigPath), true) {{ }}");
         w.Line();
         w.Line("/// <summary>Resolves the members from a loaded config (one with the same ids, e.g. a modded copy).</summary>");
-        w.Line($"public {className}(EnhancedInputConfig config)");
+        w.Line($"public {className}(EnhancedInputConfig config) : this(config, false) {{ }}");
+        w.Line();
+        // A config that is not there is said once, as what it is; the members are then null, and Resolve says nothing more.
+        w.Line($"private {className}(EnhancedInputConfig config, bool loaded)");
         w.Open();
+        w.Line("if (config == null)");
+        w.Line($"    global::Godot.GD.PushError(loaded ? $\"{className}: the config at {{ConfigPath}} could not be loaded; every action and mapping context of {className} is null.\"");
+        w.Line($"        : \"{className}: no config was given; every action and mapping context of {className} is null.\");");
         w.Line("Config = config;");
         foreach (var action in actions) w.Line($"{actionNames[action]} = Resolve(config, {Literal(action.Id)});");
         for (int i = 0; i < contexts.Count; i++) w.Line($"{contextNames[i].Property} = new {contextNames[i].Type}(config);");
@@ -167,8 +173,9 @@ public static class InputCodeGenerator
         w.Line();
         w.Line("private static EnhancedInputAction Resolve(EnhancedInputConfig config, string id)");
         w.Open();
-        w.Line("var action = config?.FindAction(id);");
-        w.Line($"if (action == null) global::Godot.GD.PushError($\"{className}: no action '{{id}}' in {{config?.ResourcePath ?? \"the config\"}}; regenerate the class.\");");
+        w.Line("if (config == null) return null;");
+        w.Line("var action = config.FindAction(id);");
+        w.Line($"if (action == null) global::Godot.GD.PushError($\"{className}: no action '{{id}}' in {{(string.IsNullOrEmpty(config.ResourcePath) ? \"the config\" : config.ResourcePath)}}; regenerate the class.\");");
         w.Line("return action;");
         w.Close();
         w.Line();
@@ -177,8 +184,9 @@ public static class InputCodeGenerator
         w.Line();
         w.Line("private static EnhancedInputMappingContext ResolveContext(EnhancedInputConfig config, string id)");
         w.Open();
-        w.Line("var context = config?.FindContext(id);");
-        w.Line($"if (context == null) global::Godot.GD.PushError($\"{className}: no mapping context '{{id}}' in {{config?.ResourcePath ?? \"the config\"}}; regenerate the class.\");");
+        w.Line("if (config == null) return null;");
+        w.Line("var context = config.FindContext(id);");
+        w.Line($"if (context == null) global::Godot.GD.PushError($\"{className}: no mapping context '{{id}}' in {{(string.IsNullOrEmpty(config.ResourcePath) ? \"the config\" : config.ResourcePath)}}; regenerate the class.\");");
         w.Line("return context;");
         w.Close();
         WriteUserView(w, className, forName, boundType, findName, findContextName, ownedName, actions, actionNames, contexts, contextNames);

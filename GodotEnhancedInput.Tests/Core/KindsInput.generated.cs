@@ -442,11 +442,16 @@ public sealed partial class KindsInput
     }
 
     /// <summary>Loads the config from <see cref="ConfigPath"/>.</summary>
-    public KindsInput() : this(global::Godot.ResourceLoader.Load<EnhancedInputConfig>(ConfigPath)) { }
+    public KindsInput() : this(global::Godot.ResourceLoader.Load<EnhancedInputConfig>(ConfigPath), true) { }
 
     /// <summary>Resolves the members from a loaded config (one with the same ids, e.g. a modded copy).</summary>
-    public KindsInput(EnhancedInputConfig config)
+    public KindsInput(EnhancedInputConfig config) : this(config, false) { }
+
+    private KindsInput(EnhancedInputConfig config, bool loaded)
     {
+        if (config == null)
+            global::Godot.GD.PushError(loaded ? $"KindsInput: the config at {ConfigPath} could not be loaded; every action and mapping context of KindsInput is null."
+                : "KindsInput: no config was given; every action and mapping context of KindsInput is null.");
         Config = config;
         KindDigital = Resolve(config, "kind_digital");
         KindAxis1d = Resolve(config, "kind_axis1d");
@@ -468,8 +473,9 @@ public sealed partial class KindsInput
 
     private static EnhancedInputAction Resolve(EnhancedInputConfig config, string id)
     {
-        var action = config?.FindAction(id);
-        if (action == null) global::Godot.GD.PushError($"KindsInput: no action '{id}' in {config?.ResourcePath ?? "the config"}; regenerate the class.");
+        if (config == null) return null;
+        var action = config.FindAction(id);
+        if (action == null) global::Godot.GD.PushError($"KindsInput: no action '{id}' in {(string.IsNullOrEmpty(config.ResourcePath) ? "the config" : config.ResourcePath)}; regenerate the class.");
         return action;
     }
 
@@ -478,8 +484,9 @@ public sealed partial class KindsInput
 
     private static EnhancedInputMappingContext ResolveContext(EnhancedInputConfig config, string id)
     {
-        var context = config?.FindContext(id);
-        if (context == null) global::Godot.GD.PushError($"KindsInput: no mapping context '{id}' in {config?.ResourcePath ?? "the config"}; regenerate the class.");
+        if (config == null) return null;
+        var context = config.FindContext(id);
+        if (context == null) global::Godot.GD.PushError($"KindsInput: no mapping context '{id}' in {(string.IsNullOrEmpty(config.ResourcePath) ? "the config" : config.ResourcePath)}; regenerate the class.");
         return context;
     }
 

@@ -239,6 +239,55 @@ public class CodeGenTests
 
     private const string KindsClassFile = "res://GodotEnhancedInput.Tests/Core/KindsInput.generated.cs";
 
+    // The errors the generated class reports while run (the logger registered only around it).
+    private static List<string> Errors(System.Action run)
+    {
+        var log = new EngineErrorLog();
+        OS.AddLogger(log);
+        try { run(); }
+        finally { OS.RemoveLogger(log); }
+        return log.Entries.Where(e => e.OnMainThread).Select(e => e.Message).ToList();
+    }
+
+    /// <summary>
+    /// A config that did not load is said once, as what it is: the class names the file and does not call itself out of
+    /// date. Every member is null. (Godot reports the missing file too; KindsInput's ConfigPath names no file.)
+    /// </summary>
+    [Fact]
+    public void A_config_that_does_not_load_is_named_once_and_not_called_out_of_date()
+    {
+        KindsInput input = null;
+        var errors = Errors(() => input = new KindsInput());
+
+        errors.Where(e => e.StartsWith("KindsInput", System.StringComparison.Ordinal)).Should().Equal(
+            "KindsInput: the config at res://kinds.tres could not be loaded; every action and mapping context of KindsInput is null.");
+        errors.Should().NotContain(e => e.Contains("regenerate", System.StringComparison.Ordinal));
+        input.Config.Should().BeNull();
+        input.KindDigital.Should().BeNull();
+    }
+
+    /// <summary>A null config given is said once; the members are null.</summary>
+    [Fact]
+    public void A_null_config_given_is_said_once()
+    {
+        KindsInput input = null;
+        Errors(() => input = new KindsInput(null)).Should().Equal(
+            "KindsInput: no config was given; every action and mapping context of KindsInput is null.");
+        input.KindDigital.Should().BeNull();
+    }
+
+    /// <summary>A config that lacks one of the class's actions still says to regenerate the class, for that action only.</summary>
+    [Fact]
+    public void A_config_without_one_of_the_actions_says_to_regenerate_the_class()
+    {
+        var config = KindsConfig();
+        config.Actions.RemoveAt(0);
+        KindsInput input = null;
+        Errors(() => input = new KindsInput(config)).Should().Equal("KindsInput: no action 'kind_digital' in the config; regenerate the class.");
+        input.Config.Should().BeSameAs(config);
+        input.KindDigital.Should().BeNull();
+    }
+
     [Fact]
     public void KindsClass_IsUpToDate()
     {

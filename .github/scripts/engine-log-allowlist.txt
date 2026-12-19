@@ -35,6 +35,11 @@ GodotEnhancedInput.Tests.EditorResourceSaveTests | ^ERROR: Invalid string length
 GodotEnhancedInput.Tests.EditorInputMapImportTests | ^ERROR: .*[\\/]gei-inputmap-import-\d+-[0-9a-f]{32}[\\/](move_left|zzz|input_map|Input_Map_\d+|a|c)\.tres:\d+ - Parse Error: .*$
 GodotEnhancedInput.Tests.EditorInputMapImportTests | ^ERROR: Failed loading resource: .*[\\/]gei-inputmap-import-\d+-[0-9a-f]{32}[\\/](move_left|zzz|input_map|Input_Map_\d+|a|c)\.tres\.$
 GodotEnhancedInput.Tests.EditorInputMapImportTests | ^ERROR: Error loading resource: '.*[\\/]gei-inputmap-import-\d+-[0-9a-f]{32}[\\/](move_left|zzz|input_map|Input_Map_\d+|a|c)\.tres'\.$
+# A generated class whose config is missing or lacks an action: KindsInput's ConfigPath (res://kinds.tres) names no
+# file, so Godot reports the failed load, and the class says once what is missing.
+GodotEnhancedInput.Tests.Core.CodeGenTests | ^ERROR: (Cannot open file 'res://kinds\.tres'\.|Error loading resource: 'res://kinds\.tres'\.|Failed loading resource: res://kinds\.tres\.)$
+GodotEnhancedInput.Tests.Core.CodeGenTests | ^ERROR: KindsInput: (the config at res://kinds\.tres could not be loaded|no config was given); every action and mapping context of KindsInput is null\.$
+GodotEnhancedInput.Tests.Core.CodeGenTests | ^ERROR: KindsInput: no action 'kind_digital' in the config; regenerate the class\.$
 
 # Known defect, approved for Alpha 6 (owner, 2026-12-18); cause unconfirmed; Beta 1 issue: teardown disconnect.
 # A behaviour-parity world's explicit teardown now and then finds one of a user's C# event-signal middlemen already
