@@ -24,22 +24,16 @@ GodotEnhancedInput.Tests.Prompts.PromptChangeTests | ^ERROR: System\.InvalidOper
 # Saves into, and loads from, damaged files in the test's own temporary folders (gei-resource-save-*).
 GodotEnhancedInput.Tests.EditorResourceSaveTests | ^ERROR: .*gei-resource-save-[^\\/]+[\\/]action\.t?res\b
 GodotEnhancedInput.Tests.EditorResourceSaveTests | ^ERROR: Invalid string length, corrupt binary resource\.$
+# Import InputMap into folders holding damaged action files, in the test's own temporary folders
+# (gei-inputmap-import-<process>-<guid>): the preflight loads each one it would write over, and Godot reports why it
+# does not load (an empty file, text that is no resource, a broken header).
+GodotEnhancedInput.Tests.EditorInputMapImportTests | ^ERROR: .*[\\/]gei-inputmap-import-\d+-[0-9a-f]{32}[\\/](move_left|zzz|input_map|Input_Map_\d+|a|c)\.tres:\d+ - Parse Error: .*$
+GodotEnhancedInput.Tests.EditorInputMapImportTests | ^ERROR: Failed loading resource: .*[\\/]gei-inputmap-import-\d+-[0-9a-f]{32}[\\/](move_left|zzz|input_map|Input_Map_\d+|a|c)\.tres\.$
+GodotEnhancedInput.Tests.EditorInputMapImportTests | ^ERROR: Error loading resource: '.*[\\/]gei-inputmap-import-\d+-[0-9a-f]{32}[\\/](move_left|zzz|input_map|Input_Map_\d+|a|c)\.tres'\.$
 
-# Known defects: none approved. Errors seen at 186a65de that no test means to cause (each fails the check until fixed or
-# approved here with its issue):
-# - GdscriptUserParityTests.NewForms_OnAClosedUser_ReportAndReturnTheNeutralValue passes a mapping context where
-#   switch_context_at takes a ContextHandle: "ERROR: System.InvalidCastException: Unable to cast object of type
-#   'GodotEnhancedInput.EnhancedInputMappingContext' to type 'GodotEnhancedInput.ContextHandle'." The bridge returns
-#   null, which the test expects for a closed user, so the closed-user path is never reached.
-# - InputMapImportCoverageTests.CommandOrControl_BecomesThePlatformsKey_WithANote sets MetaPressed after
-#   CommandOrControlAutoremap: "ERROR: Command or Control autoremapping is enabled, cannot set Meta directly!" Meta is
-#   never pressed, so "Meta is never held twice" checks nothing.
-# - InputUIAdapterTests frees a menu inside the signal InputUIAdapter.Activate emits: "ERROR: Object '<Object#...>' was
-#   freed or unreferenced while a signal is being emitted from it."
-# - A TouchLayoutRoot outside the tree with no size (a C#-only behaviour row): Capture reads GetViewportRect():
-#   "ERROR: Condition "!is_inside_tree()" is true. Returning: Rect2()".
-# - At exit: "ERROR: Leaked unsafe reference to object: user ..." (5) and "ERROR: 1 resources still in use at exit",
-#   which EngineFixture.ReleaseUndisposedObjects is meant to prevent.
+# Known defects: none approved. Errors seen in a full run that no test means to cause fail the check until fixed or
+# approved here with their issue. The four seen at 186a65de from tests and TouchLayoutRoot are fixed; still seen:
+# - At exit: "ERROR: Leaked unsafe reference to object: user ..." and "ERROR: 1 resources still in use at exit".
 # - Now and then (finalizer timing): "ERROR: Attempt to disconnect a nonexistent connection from '<RefCounted#...>'.
 #   Signal: '...', callable: 'RefCounted(InputUser*.cs)::EventSignalMiddleman::...'" from GodotObject.Finalize, the
 #   bridge-lifetime class of #169.

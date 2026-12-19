@@ -235,6 +235,8 @@ esac
         '   at: GDScript::callp (modules/gdscript/gdscript.cpp:1)',
         'ERROR: System.InvalidOperationException: a failing prompt handler',
         "ERROR: Failed loading resource: /tmp/gei-resource-save-1-ab12/action.tres.",
+        "ERROR: /tmp/gei-inputmap-import-42-0718e02018e54d3c9889bff8fb7216f6/move_left.tres:1 - Parse Error: Expected '['.",
+        "ERROR: Error loading resource: 'C:/Temp/gei-inputmap-import-7-cb356c29d8114fd4b12fc08be517adcc/Input_Map_3.tres'.",
         "$([char]27)[31mERROR: Can't send message. No active debugger$([char]27)[0m",
         'ERROR: [GodotEnhancedInput] on: no action "jmup".')
     & $engineLog -Path $provoked -SourceRoot $checkout
@@ -244,6 +246,8 @@ esac
         "a bridge error inside the add-on's own diagnostic" = 'ERROR: [GodotEnhancedInput] PadSink: releasing an output failed: System.InvalidOperationException: Handle is not initialized.'
         'an engine error no test provokes' = 'ERROR: Leaked unsafe reference to object: user 0.1@1 (user 0.1@1)'
         'an allowed message from another folder' = 'ERROR: Failed loading resource: /tmp/some-other-test/action.tres.'
+        'an import error on a file no test damages' = 'ERROR: Failed loading resource: /tmp/gei-inputmap-import-42-0718e02018e54d3c9889bff8fb7216f6/jump.tres.'
+        'an import error below the test folder' = 'ERROR: Failed loading resource: /tmp/gei-inputmap-import-42-0718e02018e54d3c9889bff8fb7216f6/sub/a.tres.'
         'a script error on a type outside the parity list' = "SCRIPT ERROR: Invalid call. Nonexistent function 'jump' in base 'Node (Player.gd)'."
         'a colored engine error' = "$([char]27)[1;31mERROR: Condition `"!is_inside_tree()`" is true. Returning: Rect2()$([char]27)[0m"
         'a crash' = 'handle_crash: Program crashed with signal 11'
