@@ -32,7 +32,13 @@ public sealed class ScriptUserArrayStressTests(EngineFixture fixture)
 
     [Theory(Explicit = true)]
     [MemberData(nameof(Lists))]
-    public void UserLists_UnderConcurrentFinalization_LoseNoTypedCallback(string list)
+    public void UserLists_UnderConcurrentFinalization_LoseNoTypedCallback(string list) => Run(list, fixture.Tree, () => fixture.Frame(0));
+
+    /// <summary>
+    /// The run, in <paramref name="tree"/>, with <paramref name="frame"/> running an engine frame every 64 of the HUD's
+    /// (null where the caller cannot: the official player's runner, where only the next call releases a list).
+    /// </summary>
+    internal static void Run(string list, SceneTree tree, Action frame)
     {
         int frames = int.TryParse(System.Environment.GetEnvironmentVariable("GEI_LIFETIME_FRAMES"), out int f) ? f : 17000;
         string only = System.Environment.GetEnvironmentVariable("GEI_LISTS");
@@ -59,7 +65,7 @@ public sealed class ScriptUserArrayStressTests(EngineFixture fixture)
             host.NotifyJoypadConnection(3, false);
             host.NotifyJoypadConnection(2, true, XboxGuid, null, "Xbox Wireless Controller");
             var back = host.GetJoypadDevice(2);
-            fixture.Tree.Root.AddChild(join);
+            tree.Root.AddChild(join);
             host.FeedEvent(new InputEventJoypadButton { Device = 1, ButtonIndex = JoyButton.A, Pressed = true });
             var joined = join.Users.Single();
             // The user the polled list holds, whose signals the host raises.
@@ -95,7 +101,7 @@ public sealed class ScriptUserArrayStressTests(EngineFixture fixture)
             { IsBackground = true };
             collector.Start();
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            for (int frame = 0; frame < frames; frame++)
+            for (int index = 0; index < frames; index++)
             {
                 hud.Call("poll", listArg, hostArg, joinArg, padArg, backArg).Dispose();
                 for (int i = 0; i < 4; i++)
@@ -105,14 +111,15 @@ public sealed class ScriptUserArrayStressTests(EngineFixture fixture)
                     user.Feed(Rig.KeyEvent(Key.Space, false));
                     host.Tick(Rig.Dt);
                 }
-                if (frame % 64 == 0) fixture.Frame(0);   // the engine's frames, as a game's would come
+                if (index % 64 == 0) frame?.Invoke();   // the engine's frames, as a game's would come
             }
             Volatile.Write(ref stop, 1);
             collector.Join();
             int handles = errors.Entries.Count(e => e.Message.Contains("Handle is not initialized", StringComparison.Ordinal));
             Console.WriteLine($"GEI169-LIST-STRESS {list}: frames={frames} seconds={clock.Elapsed.TotalSeconds:F1} raised={raised} typed={typed} "
                               + $"direct={direct} lost={raised - typed} handle-errors={handles} errors={errors.Entries.Count} "
-                              + $"managed-MB={GC.GetTotalMemory(false) / (1024 * 1024)} objects={Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
+                              + $"managed-MB={GC.GetTotalMemory(false) / (1024 * 1024)} objects={Performance.GetMonitor(Performance.Monitor.ObjectCount)} "
+                              + $"peak-working-set-MB={System.Diagnostics.Process.GetCurrentProcess().PeakWorkingSet64 / (1024 * 1024)}");
             Assert.True(raised > 0);
             Assert.Equal(raised, typed);
             Assert.Equal(raised, direct);
