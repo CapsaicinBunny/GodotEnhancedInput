@@ -1233,7 +1233,26 @@ internal partial class InputPlayer
     {
         if (what == NotificationParented) _host = GetParent() as EnhancedInput;
         else if (what == NotificationUnparented) _host = null;
-        else if (what == NotificationPredelete) DetachProfile();   // a profile outliving the runtime keeps no listener of it
+        else if (what == NotificationPredelete)
+        {
+            DetachProfile();   // a profile outliving the runtime keeps no listener of it
+            ReleaseSignalArgs();
+        }
+    }
+
+    // Set once the runtime is being freed and its states' signal arguments are released (#169).
+    [IgnoreMember]
+    private bool _signalArgsReleased;
+
+    /// <summary>
+    /// Releases the cached signal argument of every action state, live and dormant, on the thread freeing the runtime,
+    /// so none is left for the .NET finalizer (#169). The actions are the game's and stay as they are.
+    /// </summary>
+    [IgnoreMember]
+    private void ReleaseSignalArgs()
+    {
+        _signalArgsReleased = true;
+        foreach (var state in GetAllStates()) state.ReleaseSignalArg();
     }
 
     /// <summary>The strongest channel an action's input comes from now, for its provenance (null when none).</summary>
@@ -1358,6 +1377,19 @@ internal partial class InputPlayer
         InputUser view = null;
         if (OwningUser != null && (view = OwningUser.ExistingView) == null) return;
         if (!((GodotObject)view ?? this).HasConnections(signal)) return;
+        if (_signalArgsReleased)
+        {
+            // The runtime is being freed while this step still emits (a callback closed its user): the cached
+            // arguments are gone, so this emission makes its own and releases it before returning.
+            var arg = Variant.From(action);
+            try
+            {
+                if (view != null) ActionSignals.EmitBorrowed(view, flag, arg);
+                else ActionSignals.EmitBorrowed(this, flag, arg);
+            }
+            finally { arg.Dispose(); }
+            return;
+        }
         // The action's variant is reused, so emitting does not allocate.
         if (!state.SignalArgReady)
         {
