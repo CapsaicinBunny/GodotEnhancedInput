@@ -13,7 +13,7 @@ one it must keep.
 |---|---|
 | `EnhancedInput.AddBackend(backend)` | sets `backend.Host` and calls `Attached()`. If `Attached` throws, the backend is removed again (its devices disconnected) and the exception is rethrown. A backend belongs to one host at a time. |
 | Every host tick | before any user is ticked: runs what the backend [posted](#threads), then calls `Poll(delta)`. An exception from `Poll` is logged ([once per run](#when-a-backend-call-fails)); the other backends are still polled, and this one is polled again next tick. A backend may remove itself from `Poll`. |
-| Every input event | `HandleEvent(event)`, once per event, before the users see it. Return true when the event was the backend's own (MIDI): the users then do not get it. One that throws has not taken the event: the other backends and the users still get it. A backend may remove itself, or add or remove another backend, from `HandleEvent`: a removed one is offered no more events, the event goes on to the backends still attached (one added there gets the next event), and what the removed backend returned for this event still counts. |
+| Every input event | `HandleEvent(event)`, once per event, before the users see it. Return true when the event was the backend's own (MIDI): the users then do not get it. One that throws has not taken the event: the other backends and the users still get it. A backend may remove itself, or add or remove another backend, from `HandleEvent`. The event goes on to the backends that were attached when it came and still are: one removed meanwhile is offered no more events, and one added meanwhile, or removed and added again (a new [attachment](#threads)), starts with the next event. What a backend that removed itself returned for the event still counts: true takes it. |
 | Haptics | `Rumble(device, weak, strong, seconds)`, `Rumble(..., frequency)` and `SetForceFeedback(device, force)` for its devices, when the user that owns the device plays them. |
 | `EnhancedInput.RemoveBackend(backend)` | disconnects each of its devices (actions reading them end), forgets its indices, calls `Detached()`, clears `Host` and drops what it posted and the host has not run yet. Freeing the host does the same, after stopping force feedback on its devices. |
 
@@ -216,7 +216,7 @@ rest goes on:
 | Call | When it throws |
 |---|---|
 | `Poll` | the other backends are polled; this one is polled again next tick |
-| `HandleEvent` | the event was not taken: the other backends and the users get it |
+| `HandleEvent` | the event was not taken: the other backends and the users get it. A backend that removed itself during the call is logged, and nothing of the failure is kept for a later attachment |
 | `DescribeDevice` | the device is not described (`Layout` is null, as for a backend that does not describe its devices) |
 | `Rumble`, `SetForceFeedback` | the command was not sent: `SetForceFeedback` does not count the device, and the next refresh sends rumble again; what was started is still stopped when it ends, and a stop that throws is tried again each tick while it is the same device connection |
 

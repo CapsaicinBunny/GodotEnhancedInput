@@ -15,8 +15,8 @@ public partial class EnhancedInput
         if (backend.Host != null) throw new InvalidOperationException("The backend is already attached to an input host.");
         backend.Host = this;
         _backends.Add(backend);
-        _eventBackends = null;
         backend.OpenPosts();
+        _eventBackends = null;   // after OpenPosts: the next copy has the new attachment
         try { backend.Attached(); }
         catch
         {

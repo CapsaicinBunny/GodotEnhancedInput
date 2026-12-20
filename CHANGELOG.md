@@ -6,7 +6,7 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 ## [Unreleased]
 
 ### Fixed
-- A backend that removes itself (or another backend) inside `HandleEvent` no longer makes `FeedEvent` throw `InvalidOperationException`, which skipped the other backends and kept the event from the users (#162). The host now offers an event to a copy of its backends, as `Poll` already did: a backend removed meanwhile gets no more events, the others and the users still get the event, and a backend added there gets the next one. A backend that throws after removing itself is logged once and not kept.
+- A backend that removes itself (or another backend) inside `HandleEvent` no longer makes `FeedEvent` throw `InvalidOperationException`, which skipped the other backends and kept the event from the users (#162). An event goes to the backend attachments current when it came, as `Poll` already does: a backend removed meanwhile gets no more events, one added meanwhile, or removed and added again, starts with the next event, and the others and the users still get it. A backend that removes itself and returns true still takes the event; one that removes itself and then throws is logged, and its failure is not kept for a later attachment. No allocation per event.
 
 ## [1.0.0-alpha.6] — Alpha 5 API review
 

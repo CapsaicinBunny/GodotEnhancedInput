@@ -166,6 +166,9 @@ public abstract class InputBackend
         }
     }
 
+    // The host's read of the current attachment (Attachment is the backend's own).
+    internal BackendAttachment HostAttachment => Attachment;
+
     // From AddBackend, before Attached: posting opens for a new attachment.
     internal void OpenPosts()
     {
