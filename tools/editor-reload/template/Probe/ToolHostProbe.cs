@@ -90,6 +90,39 @@ public partial class ToolHostProbe : Node
         catch (Exception e) { return "EX:" + (e.InnerException ?? e).GetType().Name + ":" + (e.InnerException ?? e).Message; }
     }
 
+    /// <summary>
+    /// Simulates what Godot's failed-unload path does to the plugin's private state: clears the plugin's reference to its
+    /// inspector plugin (field _inspector, or _inspectorId in the experiment) while the editor still has it registered.
+    /// The next EnsureInspector then decides whether a second one gets registered.
+    /// </summary>
+    public string ForgetInspector(Node plugin)
+    {
+        var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var t = plugin.GetType();
+        var f = t.GetField("_inspector", flags) ?? t.GetField("_inspectorId", flags);
+        if (f == null) return "no-field";
+        f.SetValue(plugin, f.FieldType.IsValueType ? Activator.CreateInstance(f.FieldType) : null);
+        var ensure = t.GetMethod("EnsureInspector", flags);
+        ensure?.Invoke(plugin, null);
+        return "forgot " + f.Name + (ensure == null ? " (no EnsureInspector)" : " then EnsureInspector");
+    }
+
+    /// <summary>
+    /// Simulates the same loss for the dock: clears the plugin's _dock, _content and the static _built marker while the
+    /// dock is still added, then calls EnsureBuilt, as the next frame after a recovered reload would.
+    /// </summary>
+    public string ForgetDock(Node plugin)
+    {
+        var inst = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var stat = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
+        var t = plugin.GetType();
+        t.GetField("_dock", inst)?.SetValue(plugin, null);
+        t.GetField("_content", inst)?.SetValue(plugin, null);
+        t.GetField("_built", stat)?.SetValue(null, null);
+        var ensure = t.GetMethod("EnsureBuilt", inst);
+        return ensure == null ? "no EnsureBuilt" : "forgot dock, EnsureBuilt=" + ensure.Invoke(plugin, null);
+    }
+
     /// <summary>The instance id of the inspector plugin the add-on's plugin holds (field _inspector, or the id field of the experiment).</summary>
     public ulong InspectorIdOf(Node plugin)
     {

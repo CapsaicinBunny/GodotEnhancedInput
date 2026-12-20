@@ -210,6 +210,16 @@ func _do(step: String) -> void:
 			EditorInterface.save_all_scenes()
 			await _frames(3)
 			_p("saved scenes")
+		"forget":
+			var pls := []
+			_count_script(get_tree().root, "EnhancedInputPlugin.cs", pls)
+			for pl in pls:
+				_p("forget %s" % str(_stamp_node.call("ForgetInspector", pl)))
+		"forget-dock":
+			var pls := []
+			_count_script(get_tree().root, "EnhancedInputPlugin.cs", pls)
+			for pl in pls:
+				_p("forget-dock %s" % str(_stamp_node.call("ForgetDock", pl)))
 		"gc":
 			_p("gc requested (diagnostic only)")
 		_:
