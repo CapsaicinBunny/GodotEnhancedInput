@@ -106,9 +106,10 @@ public class PerformanceTests
         return (times[Runs / 2], worstBytes);
     }
 
-    internal static void Report(string name, (double Us, long Bytes) result)
+    /// <param name="how">What the time is, in the parentheses; by default the median of the timed runs.</param>
+    internal static void Report(string name, (double Us, long Bytes) result, string how = null)
     {
-        string line = $"{name}: {result.Us:F2} µs per tick (median of {Runs}×{Ticks}), {result.Bytes} bytes per tick";
+        string line = $"{name}: {result.Us:F2} µs per tick ({how ?? $"median of {Runs}×{Ticks}"}), {result.Bytes} bytes per tick";
         Console.WriteLine(line);
         TestContext.Current.TestOutputHelper?.WriteLine(line);
         var file = System.Environment.GetEnvironmentVariable("GEI_BENCH_OUT");

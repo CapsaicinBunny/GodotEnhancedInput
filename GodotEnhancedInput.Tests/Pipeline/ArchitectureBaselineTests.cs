@@ -63,6 +63,22 @@ public class ArchitectureBaselineTests
                 for (int t = 0; t < 30; t++) system.Tick(Rig.Dt);
 
                 const int ticks = 400;
+                // The first ticks with input grow each user's per-action buffers to their bounded size (about 1.5 MB per
+                // user, all within the first 128 ticks) and tier up the JIT for the event path, which a warm-up without
+                // events does not reach. That run is reported on its own line, so the one-time growth stays visible, and
+                // is left out of the steady-state median and allocation below (it used to make the steady line read
+                // 3,778 bytes per user per tick, though every later run allocates nothing).
+                long firstBefore = GC.GetAllocatedBytesForCurrentThread();
+                var first = Stopwatch.StartNew();
+                for (int t = 0; t < ticks; t++)
+                {
+                    foreach (var player in runtimes) player.FeedEvent(PerformanceTests.Motion[t & 1]);
+                    system.Tick(Rig.Dt);
+                }
+                first.Stop();
+                PerformanceTests.Report($"users: {count} × 600 bindings, first {ticks} ticks with mouse motion (one-time buffer growth and JIT)",
+                    (first.Elapsed.TotalMilliseconds * 1000.0 / ticks, (GC.GetAllocatedBytesForCurrentThread() - firstBefore) / ticks), $"mean of one run of {ticks}");
+
                 var times = new double[7];
                 long bytes = 0;
                 for (int run = 0; run < times.Length; run++)
