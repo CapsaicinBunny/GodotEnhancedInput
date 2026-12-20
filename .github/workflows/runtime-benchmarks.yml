@@ -270,6 +270,9 @@ jobs:
             echo "engine=$(sed -nE 's/.*Include="2dog.engine" Version="([^"]+)".*/\1/p' "$TARGET_DIR/$TEST_PROJECT" | sed -n 1p)"
             # Changes to the measurement code make timings incomparable; the report flags a different hash.
             echo "fixtures=${FIXTURES_HASH:-$(cat "$pipeline/ArchitectureBaselineTests.cs" "$pipeline/LatencyTests.cs" "$pipeline/PerformanceTests.cs" | git hash-object --stdin)}"
+            # The stress wall-clock workloads live in StressTests.cs, the measured revision's own (not copied into an older
+            # checkout, not in the fixtures hash): they are compared only with a stored run of the same file.
+            echo "stress=$(git hash-object "$pipeline/StressTests.cs" 2> /dev/null || echo none)"
             cat "$raw/machine.txt"
           } > "$raw/measured.txt"
           cat "$raw/measured.txt"
@@ -375,8 +378,14 @@ jobs:
                 continue
               fi
               mkdir -p "$dir$sub"
+              same_stress=false
+              [[ "$(sed -n 's/^stress=//p' "$dir/stored/measured.txt")" == "$(sed -n 's/^stress=//p' "$raw/measured.txt")" ]] && same_stress=true
               for file in "$dir/stored/runs/$mode"/candidate-*.txt; do
                 name=$(basename "$file")
+                # Different stress code on the two sides: listed as one side only, never compared.
+                if [[ "$same_stress" != true && "$name" =~ -(ManyActionsAndContexts_WallClock|WorstCase_ManyEventsInOneFrame_WallClock)\.txt$ ]]; then
+                  continue
+                fi
                 cp "$file" "$dir$sub/baseline-${name#candidate-}"
               done
               cp "$raw/runs/$mode"/candidate-*.txt "$dir$sub/"
