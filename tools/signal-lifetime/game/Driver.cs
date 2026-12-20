@@ -45,6 +45,11 @@ public partial class Driver : Node
     private readonly System.Diagnostics.Stopwatch _clock = new();
     private readonly Key[] _rebindKeys = { Key.J, Key.K };
     private int _rebinds;
+    // The HUD scene (Hud.gd), replaced every HudFrames frames as a game changes scenes.
+    private const int HudFrames = 300;
+    private PackedScene _hudScene;
+    private Node _hud;
+    private long _hudCalls, _hudReads, _huds;
 
     private sealed class Player
     {
@@ -76,6 +81,7 @@ public partial class Driver : Node
         if (args.Length > 2) _players = int.Parse(args[2]);
         _host = EnhancedInput.Instance;
         _watcher = GetNode("Watcher");
+        _hudScene = GD.Load<PackedScene>("res://Hud.tscn");
         Listen(_host);
         for (int i = 0; i < _players; i++) AddPlayer(i);
         _host.NotifyJoypadConnection(UnclaimedPad, true, "guid-unclaimed", "serial-unclaimed", "Spare pad");
@@ -226,6 +232,7 @@ public partial class Driver : Node
         if (_frame < _frames)
         {
             Play();
+            if (_frame % HudFrames == 0) SwapHud();
             Garbage();
             _frame++;
             if (_frame % 500 == 0) Console.WriteLine($"GAME progress {_frame} gen0={GC.CollectionCount(0)} gen2={GC.CollectionCount(2)}");
@@ -292,6 +299,26 @@ public partial class Driver : Node
         }
     }
 
+    // A scene change: the old HUD, and every collection it kept, freed; a new one made.
+    private void SwapHud()
+    {
+        if (_hud != null) EndHud();
+        _hud = _hudScene.Instantiate();
+        AddChild(_hud);
+        _huds++;
+    }
+
+    private void EndHud()
+    {
+        using var counts = _hud.Call("counts");
+        var pair = counts.AsGodotArray();
+        _hudCalls += pair[0].AsInt64();
+        _hudReads += pair[1].AsInt64();
+        RemoveChild(_hud);
+        _hud.Free();
+        _hud = null;
+    }
+
     private void Garbage()
     {
         _ = new byte[_random.Next(1, 64) * 1024];
@@ -332,9 +359,10 @@ public partial class Driver : Node
             if (_expected.TryGetValue(signal, out e) && max != e) { unexpected++; notes.Add($"expected {e}"); }
             Console.WriteLine($"GAME signal {signal} direct={counts[0]} lambda={counts[1]} typed={counts[2]} gdscript={counts[3]} expected={expected} {(notes.Count == 0 ? "ok" : string.Join("; ", notes))}");
         }
+        if (_hud != null) EndHud();
         var polls = _watcher.Call("polls").AsInt64();
         var reads = _watcher.Call("reads").AsInt64();
-        Console.WriteLine($"GAME DONE gc={_gc} frames={_frames} players={_players} elapsedMs={elapsed} lost={lost} reordered={reordered} wrong={_wrong} badValues={_badValues} unexpected={unexpected} polls={polls} reads={reads} gen0={GC.CollectionCount(0)} gen2={GC.CollectionCount(2)} objects={Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
+        Console.WriteLine($"GAME DONE gc={_gc} frames={_frames} players={_players} elapsedMs={elapsed} lost={lost} reordered={reordered} wrong={_wrong} badValues={_badValues} unexpected={unexpected} polls={polls} reads={reads} huds={_huds} hudCalls={_hudCalls} hudReads={_hudReads} memMB={GC.GetTotalMemory(false) / (1024 * 1024)} gen0={GC.CollectionCount(0)} gen2={GC.CollectionCount(2)} objects={Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
         Console.Out.Flush();
         // The players leave before the game quits: their predicates call into the scene, which is freed first.
         foreach (var p in _users) p.User.Close();

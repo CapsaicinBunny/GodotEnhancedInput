@@ -9,6 +9,12 @@ Every add-on signal is heard four ways, in this order: a method of a node (a dir
 `Callable.From` lambda, the typed C# event, and GDScript (`game/Watcher.gd`). GDScript also polls the collection
 methods every frame for every player (`get_state`, `get_all_states`, `get_usable_devices`, `get_owned_devices`,
 `get_trigger_progress`, `get_contexts`, `layouts.get_bindings`, `EnhancedInput.get_devices`) and keeps the last results.
+A HUD scene (`game/Hud.gd`), replaced by a new instance every 300 frames as a game changes scenes, calls the other
+collection-returning methods for every open player every frame (rebinding slots and conflicts, layouts, prompts,
+control schemes, haptics, ownership, frames, routes, injections, a tester's captures), keeps what it read across
+frames, changes some of it and keeps nested parts after their parent. The verdict line counts its calls
+(`hudCalls`) and the reads through the objects it kept (`hudReads`), with the managed heap (`memMB`) and Godot's
+object count (`objects`) at the end.
 For each signal each listener keeps a count and an order-sensitive hash of the argument identities it received, and
 the driver knows how many emissions to expect of most of them.
 
