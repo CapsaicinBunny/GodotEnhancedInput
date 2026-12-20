@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 
 namespace GodotEnhancedInput;
 
@@ -84,5 +85,5 @@ public readonly struct TriggerProgress
 
     /// <inheritdoc/>
     public override string ToString()
-        => $"{Trigger?.GetType().Name ?? "trigger"}: {Phase} {Elapsed:0.###}/{Duration:0.###}s {Count}/{Target}";
+        => string.Create(CultureInfo.InvariantCulture, $"{Trigger?.GetType().Name ?? "trigger"}: {Phase} {Elapsed:0.###}/{Duration:0.###}s {Count}/{Target}");
 }

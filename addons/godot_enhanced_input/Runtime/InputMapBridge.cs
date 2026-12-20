@@ -9,11 +9,11 @@ namespace GodotEnhancedInput;
 /// code that read <c>Input.IsActionPressed("jump")</c> keep working next to the plugin. Missing Godot actions
 /// are created at run time (not saved).
 /// <list type="bullet">
-/// <item>Contributions are kept per player and per enhanced action; a Godot action gets the strongest.</item>
-/// <item>Each player replaces all its contributions at once every tick, so turning mirroring off (for the
-/// player or the project), renaming a target or removing it releases what was pressed.</item>
-/// <item>Feedback is prevented: the links "an action reads Godot action X and mirrors into Y" of every player
-/// form a graph, and an action on a cycle of it (direct, or through other actions and players) does not
+/// <item>Contributions are kept per user and per enhanced action; a Godot action gets the strongest.</item>
+/// <item>Each user replaces all its contributions at once every tick, so turning mirroring off (for the
+/// user or the project), renaming a target or removing it releases what was pressed.</item>
+/// <item>Feedback is prevented: the links "an action reads Godot action X and mirrors into Y" of every user
+/// form a graph, and an action on a cycle of it (direct, or through other actions and users) does not
 /// mirror.</item>
 /// <item>Only the action's state is set (<c>Input.ActionPress</c>); no events are sent.</item>
 /// </list>
@@ -38,7 +38,7 @@ public static class InputMapBridge
 
     private static bool _enabled = true;
 
-    /// <summary>Turns the bridge off for every player (the project setting <c>enhanced_input/input_map/mirror_actions</c>); turning it off releases everything it pressed. On by default.</summary>
+    /// <summary>Turns the bridge off for every user (the project setting <c>enhanced_input/input_map/mirror_actions</c>); turning it off releases everything it pressed. On by default.</summary>
     public static bool Enabled
     {
         get => _enabled;
@@ -53,7 +53,7 @@ public static class InputMapBridge
     /// <summary>How strongly a Godot action is currently pressed through the bridge (0 when released).</summary>
     public static float GetMirroredStrength(string action) => Entries.TryGetValue(action ?? string.Empty, out var e) ? e.Applied : 0f;
 
-    /// <summary>Replaces everything one player contributes, then applies the result to Godot.</summary>
+    /// <summary>Replaces everything one user contributes, then applies the result to Godot.</summary>
     internal static void SetContributions(InputPlayer player, List<(EnhancedInputAction Action, string Target, float Strength)> contributions)
     {
         foreach (var entry in Entries.Values)
@@ -73,7 +73,7 @@ public static class InputMapBridge
         Flush();
     }
 
-    /// <summary>Drops a player's contributions and links (a removed player releases what it pressed).</summary>
+    /// <summary>Drops a user's contributions and links (a removed user releases what it pressed).</summary>
     internal static void Forget(InputPlayer player)
     {
         if (Links.Remove(player)) _linksDirty = true;
@@ -81,7 +81,7 @@ public static class InputMapBridge
         SetContributions(player, null);
     }
 
-    /// <summary>Records which Godot actions a player's mirrored actions read and mirror into (for the feedback check).</summary>
+    /// <summary>Records which Godot actions a user's mirrored actions read and mirror into (for the feedback check).</summary>
     internal static void SetLinks(InputPlayer player, List<(EnhancedInputAction Action, string From, string To)> links)
     {
         if (links.Count == 0)
@@ -93,7 +93,7 @@ public static class InputMapBridge
         _linksDirty = true;
     }
 
-    /// <summary>Whether an action of a player sits on a feedback cycle and must not mirror.</summary>
+    /// <summary>Whether an action of a user sits on a feedback cycle and must not mirror.</summary>
     internal static bool IsBlocked(InputPlayer player, EnhancedInputAction action)
     {
         if (_linksDirty) FindCycles();
@@ -150,7 +150,7 @@ public static class InputMapBridge
     }
 
     /// <summary>Releases everything the bridge pressed and forgets every contribution (tests, shutting down).</summary>
-    public static void ReleaseAll()
+    internal static void ReleaseAll()
     {
         foreach (var entry in Entries.Values)
         {

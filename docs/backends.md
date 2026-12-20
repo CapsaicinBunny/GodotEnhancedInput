@@ -11,11 +11,11 @@ one it must keep.
 
 | When | What the host does |
 |---|---|
-| `EnhancedInput.AddBackend(backend)` | sets `backend.System` and calls `Attached()`. If `Attached` throws, the backend is removed again (its devices disconnected) and the exception is rethrown. A backend belongs to one host at a time. |
-| Every host tick | before any user is ticked: runs what the backend [posted](#threads), then calls `Poll(delta)`. An exception from `Poll` is reported with `GD.PushError`; the other backends are still polled, and this one is polled again next tick. A backend may remove itself from `Poll`. |
-| Every input event | `HandleEvent(event)`, once per event, before the users see it. Return true when the event was the backend's own (MIDI): the users then do not get it. |
+| `EnhancedInput.AddBackend(backend)` | sets `backend.Host` and calls `Attached()`. If `Attached` throws, the backend is removed again (its devices disconnected) and the exception is rethrown. A backend belongs to one host at a time. |
+| Every host tick | before any user is ticked: runs what the backend [posted](#threads), then calls `Poll(delta)`. An exception from `Poll` is logged ([once per run](#when-a-backend-call-fails)); the other backends are still polled, and this one is polled again next tick. A backend may remove itself from `Poll`. |
+| Every input event | `HandleEvent(event)`, once per event, before the users see it. Return true when the event was the backend's own (MIDI): the users then do not get it. One that throws has not taken the event: the other backends and the users still get it. |
 | Haptics | `Rumble(device, weak, strong, seconds)`, `Rumble(..., frequency)` and `SetForceFeedback(device, force)` for its devices, when the user that owns the device plays them. |
-| `EnhancedInput.RemoveBackend(backend)` | disconnects each of its devices (actions reading them end), forgets its indices, calls `Detached()`, clears `System` and drops what it posted and the host has not run yet. Freeing the host does the same, after stopping force feedback on its devices. |
+| `EnhancedInput.RemoveBackend(backend)` | disconnects each of its devices (actions reading them end), forgets its indices, calls `Detached()`, clears `Host` and drops what it posted and the host has not run yet. Freeing the host does the same, after stopping force feedback on its devices. |
 
 `Attached` usually registers the devices already plugged in; `Detached` closes the vendor library.
 
@@ -33,45 +33,87 @@ backend, just before `Poll`, in the order posted. A failing action is reported a
 from a posted action waits for the next poll.
 
 Posting is open only while the backend is attached: from `AddBackend` (`Attached` included) until `RemoveBackend`.
-What is posted outside that, and what is still waiting when the backend is removed, is dropped, so a reading taken
-during one attachment never runs during the next, even if the backend is added again at once.
-
-Stop your threads in `Detached`, and wait for them (join them) before it returns. Posting cannot tell an old
-attachment's thread from a new one: a thread still running after `Detached` returns could post into the next
-attachment if the backend is added again.
+Each attachment is an object of its own, `Attachment` (a `BackendAttachment`). When the backend is removed, that
+attachment ends before `Detached` is called: its `Token` is canceled, and every post through it is refused, even if
+the backend is added again at once. What is still waiting is dropped. A thread the backend starts takes the attachment
+along, posts through it and stops when its token is canceled, so it can never write into a later attachment.
+The backend extension type is C#. In this example the driver's blocking read
+accepts the cancellation token and throws when that token cancels. Its
+timestamps are unsigned microseconds, and each scalar reading goes in X of
+the vector passed to `SetControl`.
 
 ```csharp
 public override void Attached()
 {
-    _running = true;
-    _reader = new Thread(ReadLoop) { IsBackground = true };
+    var attachment = Attachment;   // this attachment's, not the next one's
+    _reader = new Thread(() => ReadLoop(attachment)) { IsBackground = true };
     _reader.Start();
 }
 
-public override void Detached()
+private void ReadLoop(BackendAttachment attachment)
 {
-    _running = false;   // ReadLoop checks it (a volatile field) and returns
-    _reader.Join();     // no post from this attachment after this
+    try
+    {
+        while (!attachment.Token.IsCancellationRequested)
+        {
+            var report = _driver.Read(attachment.Token);
+            attachment.PostLatest("steering", () =>
+                SetControl("wheel", 0, "steering", new Vector4(report.Steering, 0, 0, 0), report.TimestampUsec));
+            if (report.ButtonChanged)
+                attachment.Post(() =>
+                    SetControl("wheel", 0, "horn", new Vector4(report.Horn ? 1f : 0f, 0, 0, 0), report.TimestampUsec));
+        }
+    }
+    catch (OperationCanceledException) when (attachment.Token.IsCancellationRequested) { }
 }
+
+public override void Detached() => _reader.Join();   // the token is already canceled
 ```
 
-While attached, nothing posted is dropped, however much waits. A thread that posts faster than the host polls (a
-1 kHz device in a 60 Hz game) builds a backlog: `PendingPosts` says how many actions wait, and a poll that finds more
-than 4,096 warns once. Post every change of a button, so no press is lost, and only the latest value of a continuous
-control, or let the readings pile up in your own buffer and post one action that writes them all.
+`Post` and `PostLatest` on the backend post through the current attachment, and return false when it is not attached.
 
-```csharp
-// On the driver's thread.
-void OnDriverReport(float steering, ulong timestampUsec)
-    => Post(() => SetControl("wheel", 0, "steering", steering, timestampUsec));
-```
+### How much can wait
+
+A thread that posts faster than the host polls (a 1 kHz device in a 60 Hz game) builds a backlog. Choose per kind of
+reading:
+
+| Reading | Post with | What waits |
+| --- | --- | --- |
+| Button edges, connection changes, anything a trigger counts | `Post` | every action, in order |
+| An absolute value (a stick, a pose, a gaze point) | `PostLatest(key, action)` | only the latest per key, in the place of the first one still waiting |
+| Relative motion | your own accumulator, posted with `PostLatest` | one action that writes the sum |
+
+`PendingPosts` says how many actions wait, and a poll that finds more than 4,096 warns once. The backlog is bounded:
+once `MaxPendingPosts` actions (65,536 by default; override it) wait, a further post is refused. It returns false,
+`RefusedPosts` counts it, and the host warns once per attachment. Nothing already waiting is dropped, so a refused post
+is the only input a backlog can lose, and the backend can see it.
+
+A refused post may have been a release, so a backend that sees a refusal (`Post` returned false, or `RefusedPosts` grew)
+writes the current state of its controls at its next `Poll`: the latest reading of each control its thread knows, not a
+replay of what was refused. The host does not do this for it, because only the backend knows what the device reports
+now: this is an obligation of every backend that posts, a third-party one included, and no host API does it for
+it. Writing a value a control already has changes nothing, so this invents no input: a control the device released
+meanwhile ends with a real release, and one held all along stays held, without a second press or a cut-off. A backend
+that ignores refusals can leave a control held until the device next changes it.
+
+What that asks of a backend, case by case (each is tested in `BackendContractTests`):
+
+| Backend | What it does after a refusal |
+|---|---|
+| Writes its whole cached state in every `Poll` | Nothing more: the next poll writes the current state anyway. |
+| Posts only changes from its thread | In `Poll`, read `RefusedPosts` first; if it grew since the last poll, write the latest reading of every control. Many refusals in a row, or new ones after a recovery, need nothing more: each poll that sees the count grow writes the current state once. Reading the count before writing means a refusal that happens during the write is seen at the next poll. |
+| Is removed with a refusal not yet recovered | Nothing: the removal ends its devices' input as cut off (`DeviceDisconnected`), never as a release, and drops what was posted. Added again, it is a new attachment whose refusals count from zero, and its devices start at rest. |
+| Has a thread still holding an old `BackendAttachment` | Nothing: posts through it are refused, are not counted against the new attachment and never reach a device. |
+
+The built-in backends (XR, eye tracker, MIDI) write on the main thread in `Poll` or `HandleEvent` and never post, so a
+refused post cannot happen to them.
 
 A backend that only reads in `Poll` needs no `Post`.
 
 ## Time
 
 A control written during `Poll` arrives when it is written: just before the users are ticked. A user that places
-changes by their arrival (`UseEventTimes`, on unless the host is ticked manually) evaluates time up to each change,
+changes by their arrival (it does unless the host is ticked manually, `TickMode.Manual`) evaluates time up to each change,
 so a press and a release written in the same poll would be no time apart.
 
 When the hardware says when a change happened, pass it: `SetControl(type, index, control, value, timestampUsec)`,
@@ -104,6 +146,26 @@ An untracked control at zero is released. Write normalized values: the host does
 what the controls are in `DescribeDevice` (below): each `InputControlDescriptor` gives its value kind, range
 (`Minimum`, `Maximum`) and `Unit`.
 
+### Invalid samples and failing devices
+
+A sample that is not finite (NaN or infinite, in any component) is dropped where it arrives, and the control keeps
+its last valid value. This holds for Godot's own events, backend controls, poses and sensors; virtual controls and
+injections refuse such a value with an error instead. Validate skeleton joints
+and custom payload lanes in the backend before submitting them.
+
+The host never guesses that a device has failed: it has no timeout and no count of bad samples, because a quiet
+device and a broken one look the same from here, and noise must not become presses and releases. So a device that
+sends only invalid samples after a valid one keeps reading that valid value, and a button it held stays held. A
+backend that can tell its device has failed must say so with what it already has:
+
+| What happened | Write | Actions reading it |
+|---|---|---|
+| A tracked value, pose or skeleton lost its fix | `ClearControl`, `ClearPose`, `ClearSkeleton` | end canceled with `InputEndReason.TrackingLost` |
+| The device is gone or unusable | `RemoveDevice` | end canceled with `InputEndReason.DeviceDisconnected` |
+| Only some controls are unreliable | their resting value (`SetControl(..., 0)` for a button) | release as usual |
+
+Each case keeps its own reason, so a game can tell lost tracking from a disconnect.
+
 ## Identity
 
 `AddDevice(type, index, name, guid)` registers a device and returns its `InputDeviceInfo`:
@@ -129,7 +191,7 @@ what the controls are in `DescribeDevice` (below): each `InputControlDescriptor`
 - **Controls**: override `DescribeDevice(device)` to return an `InputDeviceLayout`. It is the device's
   `InputDeviceInfo.Layout`, which tools and rebinding menus list; `InputControlDescriptor.CreateSource()`
   makes a binding's source from one.
-- **Rebinding capture** (`user.Rebinding.StartCapture`) listens to keyboard, mouse and joypad events. It does not
+- **Rebinding capture** (`user.Rebinding.BeginCapture`) listens to keyboard, mouse and joypad events. It does not
   capture backend controls yet: a menu offers the controls of the device's layout instead.
 - **Profiles**: a `DeviceProfile` matched by name or guid sets the device's role and display name. Its axis
   calibration and inversion apply to joypad axes; calibrate a backend control in the backend, or with a
@@ -144,6 +206,31 @@ on its own.
 
 A backend device that no user's route takes still reaches the host: a control pushed past halfway raises
 `UnclaimedDeviceUsed`, for a "press a button to join" screen.
+
+### When a backend call fails
+
+The host calls a backend's `Poll`, `HandleEvent` and `DescribeDevice`, and a user's haptics call its `Rumble` and
+`SetForceFeedback`. When one of them throws, the call counts as not made, as each one's own convention says, and the
+rest goes on:
+
+| Call | When it throws |
+|---|---|
+| `Poll` | the other backends are polled; this one is polled again next tick |
+| `HandleEvent` | the event was not taken: the other backends and the users get it |
+| `DescribeDevice` | the device is not described (`Layout` is null, as for a backend that does not describe its devices) |
+| `Rumble`, `SetForceFeedback` | the command was not sent: `SetForceFeedback` does not count the device, and the next refresh sends rumble again; what was started is still stopped when it ends, and a stop that throws is tried again each tick while it is the same device connection |
+
+The same holds for a user's `HapticsOutput` (`IHapticsOutput`, `IForceFeedbackOutput`, `IAdaptiveTriggerOutput`): a
+command that throws counts as not sent (`SetTriggerResistance`, `SetForceFeedback` and `SetLight` count only the
+devices it went to, `VibrateHandheld` returns false), and the haptics go on with the next device.
+
+Each failure is logged once when a call starts failing, and once when that same call works again. The same failure
+coming back after that is logged once more, and then no longer; a different failure is logged as new. Calls are told
+apart by backend (or output) and by operation, so a `Poll` that fails is not taken for recovered because the same
+backend's `DescribeDevice` works. Removing the backend, or replacing the output, forgets them. `AddBackend` and
+`RemoveBackend` keep their own rule: an exception from `Attached` or `Detached` reaches their caller (see
+[lifecycle](#lifecycle)). There are no retries, timeouts or failure counts beyond this: a backend that can tell its
+device failed says so ([failing devices](#invalid-samples-and-failing-devices)).
 
 ## Recording and replay
 

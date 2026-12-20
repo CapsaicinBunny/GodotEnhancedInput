@@ -1,0 +1,11 @@
+# Parity rows by the owner's categories (Step 4 decision 5). Written by ParityCategoryTests: GEI_WRITE_API=1.
+rows: 1941 (1865 about the approved API, 76 in category 6 kept apart)
+snake_case members with a row about the approved API: 542 of 542
+1 agreement: 1820 of 1865 approved-API rows (97.6%)
+  1a exact C#/GDScript parity: 1802
+  1b independently verified script-specific behavior: 18 rows, 20 members (20 with no other approved-API row)
+2 necessary engine representation difference: 1 (S3 1)
+3 existing script-boundary validation difference: 38 (B1 38)
+4 intentional script-specific return contract: 6 (A1 6)
+5 genuine unresolved defect: 0
+6 unauthorized or nonexistent API proposals (outside the figures above): 76 (U1 48, U2 28)

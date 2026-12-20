@@ -1,0 +1,10 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/PointerSpaceModifier.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+Rect = Rect2(4, 8, 16, 32)
+Space = 3
+Field = 3
+Enabled = false

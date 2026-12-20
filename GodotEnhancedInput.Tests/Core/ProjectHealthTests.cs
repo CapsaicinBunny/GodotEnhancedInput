@@ -59,10 +59,10 @@ public class ProjectHealthTests
     [Fact]
     public void AModesOptionalDevices_KeepIt_InsteadOfSwitchingAway()
     {
-        var keyboard = InputMode.Create("keyboard", DeviceKinds.None, new[] { "kbm" }, switchOn: DeviceKinds.KeyboardMouse);
-        var pad = InputMode.Create("gamepad", DeviceKinds.None, new[] { "pad" }, switchOn: DeviceKinds.Joypad);
+        var keyboard = InputControlScheme.Create("keyboard", DeviceKinds.None, new[] { "kbm" }, switchOn: DeviceKinds.KeyboardMouse);
+        var pad = InputControlScheme.Create("gamepad", DeviceKinds.None, new[] { "pad" }, switchOn: DeviceKinds.Joypad);
         using var rig = new Rig();
-        rig.Player.Modes = new Godot.Collections.Array<InputMode> { keyboard, pad };
+        rig.Player.ControlSchemes = new Godot.Collections.Array<InputControlScheme> { keyboard, pad };
         rig.Player.ActiveMode = keyboard;
         rig.Player.FeedEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true, Device = 0 });
         rig.Tick();
@@ -93,16 +93,31 @@ public class ProjectHealthTests
     }
 
     [Fact]
+    public void ConfigFinders_NeverMatchABlankName()
+    {
+        var config = new EnhancedInputConfig { Name = "game" };
+        config.ControlSchemes.Add(new InputControlScheme());
+        config.HapticEffects.Add(new HapticEffect());
+        config.TouchLayouts.Add(new TouchLayout());
+        config.Actions.Add(new EnhancedInputAction());
+        config.FindAction("").Should().BeNull();
+        config.FindControlScheme("").Should().BeNull("as for actions and contexts, a blank name names nothing");
+        config.FindControlScheme(null).Should().BeNull();
+        config.FindHapticEffect("").Should().BeNull();
+        config.FindTouchLayout("").Should().BeNull();
+    }
+
+    [Fact]
     public void PublicHelpers_NothingInThePluginCalls_StillWork()
     {
-        var keyboard = InputMode.Create("keyboard", DeviceKinds.KeyboardMouse, new[] { "kbm" });
+        var keyboard = InputControlScheme.Create("keyboard", DeviceKinds.KeyboardMouse, new[] { "kbm" });
         var touch = new TouchLayout { ResourceName = "lefty" };
         var config = new EnhancedInputConfig { Name = "game" };
-        config.Modes.Add(keyboard);
+        config.ControlSchemes.Add(keyboard);
         config.TouchLayouts.Add(touch);
-        config.FindMode("keyboard").Should().BeSameAs(keyboard);
+        config.FindControlScheme("keyboard").Should().BeSameAs(keyboard);
         config.FindTouchLayout("lefty").Should().BeSameAs(touch);
-        config.FindMode("nope").Should().BeNull();
+        config.FindControlScheme("nope").Should().BeNull();
 
         var dir = Path.Combine(Path.GetTempPath(), "gei-touch-" + System.Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);

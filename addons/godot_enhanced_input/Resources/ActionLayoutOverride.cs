@@ -30,6 +30,14 @@ public enum ActionOverrideFields
 [GlobalClass]
 public partial class ActionLayoutOverride : Resource
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
+    /// <summary>Initializes a new instance of the <see cref="ActionLayoutOverride"/> class.</summary>
+    // A game's subclass holds its own script from its first object (godotengine/godot#109711 workaround).
+    public ActionLayoutOverride() => ScriptRetention.EnsureOwnScript(this);
+
     /// <summary>The action it changes (its id, name or a former id).</summary>
     [Export] public string ActionId { get; set; } = string.Empty;
 
@@ -43,38 +51,64 @@ public partial class ActionLayoutOverride : Resource
     [Export] public Array<InputTrigger> Triggers { get; set; } = new();
 
     /// <summary>The action's events in the layout (when overridden).</summary>
-    [Export] public Array<ActionEvent> Events { get; set; } = new();
+    [Export] public Array<ActionEventEffect> Events { get; set; } = new();
 
     /// <summary>How the action's bindings add up in the layout (when overridden).</summary>
     [Export] public ValueAccumulation Accumulation { get; set; } = ValueAccumulation.Strongest;
 
     /// <summary>Whether it is about an action.</summary>
-    public bool IsFor(EnhancedInputAction action) => action != null && action.Matches(ActionId);
+    [IgnoreMember]
+    internal bool IsFor(EnhancedInputAction action) => action != null && action.Matches(ActionId);
 
     /// <summary>Whether it overrides a setting.</summary>
-    public bool Overrides(ActionOverrideFields field) => (Fields & field) != 0;
+    [IgnoreMember]
+    internal bool Overrides(ActionOverrideFields field) => (Fields & field) != 0;
 
     /// <summary>Whether it overrides nothing (and can be removed).</summary>
-    public bool IsEmpty => Fields == ActionOverrideFields.None;
+    internal bool IsEmpty => Fields == ActionOverrideFields.None;
 
     /// <inheritdoc/>
     public override string ToString() => $"{ActionId}: {Fields}";
 }
 
-/// <summary>An action's settings as a layout resolves them (see <see cref="InputBindingLayout.ResolveAction"/>).</summary>
+/// <summary>An action's settings as a layout resolves them (see <see cref="InputBindingLayout.ResolveAction(EnhancedInputAction)"/>).</summary>
 public readonly struct ResolvedAction
 {
     /// <summary>The action.</summary>
     public EnhancedInputAction Action { get; init; }
 
-    /// <summary>Its modifier chain.</summary>
-    public Array<InputModifier> Modifiers { get; init; }
+    /// <summary>
+    /// Its modifier chain: a read-only copy of the list, taken when it was resolved, so changing what it holds is not
+    /// possible and later edits do not show in it. The modifiers in it are the authored resources themselves, not
+    /// copies: edit those through the action or the layout's override, then refresh the user's bindings (see "What a
+    /// read hands out" in the API tiers guide).
+    /// </summary>
+    public System.Collections.Generic.IReadOnlyList<InputModifier> Modifiers { get => _modifiers ?? ReadOnlyCopy.Of(ModifierList); private init => _modifiers = value; }
 
-    /// <summary>Its triggers.</summary>
-    public Array<InputTrigger> Triggers { get; init; }
+    /// <summary>Its triggers: a read-only copy of the list (its triggers are the authored resources, as for <see cref="Modifiers"/>).</summary>
+    public System.Collections.Generic.IReadOnlyList<InputTrigger> Triggers { get => _triggers ?? ReadOnlyCopy.Of(TriggerList); private init => _triggers = value; }
 
-    /// <summary>Its events.</summary>
-    public Array<ActionEvent> Events { get; init; }
+    /// <summary>Its events: a read-only copy of the list (its events are the authored resources, as for <see cref="Modifiers"/>).</summary>
+    public System.Collections.Generic.IReadOnlyList<ActionEventEffect> Events { get => _events ?? ReadOnlyCopy.Of(EventList); private init => _events = value; }
+
+    // The authored lists themselves (the action's or an override's), for the runtime: no copy, never handed out.
+    internal Array<InputModifier> ModifierList { get; init; }
+
+    internal Array<InputTrigger> TriggerList { get; init; }
+
+    internal Array<ActionEventEffect> EventList { get; init; }
+
+    private readonly System.Collections.Generic.IReadOnlyList<InputModifier> _modifiers;
+    private readonly System.Collections.Generic.IReadOnlyList<InputTrigger> _triggers;
+    private readonly System.Collections.Generic.IReadOnlyList<ActionEventEffect> _events;
+
+    // These settings as a public read hands them out: each list copied once, now.
+    internal ResolvedAction Snapshot() => this with
+    {
+        Modifiers = ReadOnlyCopy.Of(ModifierList),
+        Triggers = ReadOnlyCopy.Of(TriggerList),
+        Events = ReadOnlyCopy.Of(EventList),
+    };
 
     /// <summary>How its bindings add up.</summary>
     public ValueAccumulation Accumulation { get; init; }

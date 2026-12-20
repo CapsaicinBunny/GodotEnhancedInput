@@ -6,7 +6,11 @@ name: Weekly verification
 #   seed range on each platform and each week (the range is in the job summary; rerun one locally with GEI_FUZZ_START
 #   and GEI_FUZZ_RUNS).
 # - Package: main's add-on zipped as a release would be, installed in a fresh Godot project, C# and GDScript smoke tests
-#   (.github/consumer-smoke/run.sh), so a packaging problem shows before release day.
+#   in the editor and in the project exported as a Linux release game (.github/consumer-smoke/run.sh), so a packaging
+#   or export problem shows before release day.
+# - Engine defect monitor: whether godotengine/godot#109711 (the C# script lifetime abort the add-on works around) still
+#   reproduces in the pinned Godot, with no add-on (tools/script-lifetime/monitor.sh). Still present passes quietly;
+#   not reproduced passes with a notice to review the workaround; any other ending fails.
 # - Benchmark baselines: if main or the latest release tag has no stored benchmark results on some platform, or they
 #   expire within 14 days, starts Runtime benchmarks for it, so pull requests always have a baseline to compare with.
 #   Nothing is measured when the stored results are current.
@@ -36,6 +40,10 @@ jobs:
     name: Fuzz traces (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    # bash on every platform: in Windows' default pwsh "$TEST_PROJECT" was empty and `dotnet build ""` built the solution.
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
@@ -69,16 +77,26 @@ jobs:
           start=$(( day * 6000 + SLOT * GEI_FUZZ_RUNS ))
           export GEI_FUZZ_START="$start"
           echo "Seeds $start to $(( start + GEI_FUZZ_RUNS - 1 ))" | tee -a "$GITHUB_STEP_SUMMARY"
+          # --no-progress keeps the runner's progress line out of the output the engine-error check reads (tests.yml).
           runner=()
+          set -o pipefail
           if [[ "$RUNNER_OS" == "Linux" ]]; then runner=(xvfb-run --auto-servernum); fi
           "${runner[@]}" dotnet run --project "$TEST_PROJECT" --configuration Debug --no-build -- \
-            --explicit only --filter-method '*RotatingSeeds_KeepEveryProperty' --minimum-expected-tests 1
+            --explicit only --filter-method '*RotatingSeeds_KeepEveryProperty' --minimum-expected-tests 1 --no-progress \
+            2>&1 | tee fuzz.log
           echo "Reproduce locally: GEI_FUZZ_START=$start GEI_FUZZ_RUNS=$GEI_FUZZ_RUNS dotnet run --project $TEST_PROJECT -- --explicit only --filter-method '*RotatingSeeds_KeepEveryProperty'" >> "$GITHUB_STEP_SUMMARY"
+
+      # The fuzz test passed at 24d21a7b while Godot logged "Handle is not initialized" (1, 6 and 28 times on Linux,
+      # Windows and macOS) and "nonexistent connection" errors: they now fail the job unless a test provokes them on
+      # purpose (.github/scripts/engine-log-allowlist.txt).
+      - name: Check the fuzz output for unexpected engine errors
+        shell: pwsh
+        run: ./.github/scripts/Test-EngineLog.ps1 -Path fuzz.log -SourceRoot $env:GITHUB_WORKSPACE
 
   package:
     name: Package main and test it in a clean project
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -93,10 +111,36 @@ jobs:
         id: godot
         uses: ./.github/actions/setup-godot
 
-      - name: Install the package in a clean project and run the C# and GDScript smoke tests
+      - name: Set up the Godot .NET Linux export templates (cached, SHA-512 checked)
+        id: templates
+        uses: ./.github/actions/setup-godot-templates
+
+      - name: Install the package in a clean project, run the C# and GDScript smoke tests, export it and run them in the exported game
         env:
           GODOT: ${{ steps.godot.outputs.godot }}
-        run: bash .github/consumer-smoke/run.sh godot_enhanced_input-main.zip "$GODOT"
+          TEMPLATES: ${{ steps.templates.outputs.templates }}
+        run: bash .github/consumer-smoke/run.sh godot_enhanced_input-main.zip "$GODOT" "$TEMPLATES"
+
+  engine-defect-monitor:
+    name: Engine defect monitor (godotengine/godot#109711)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-dotnet
+
+      - name: Set up the Godot .NET editor (cached, SHA-512 checked)
+        id: godot
+        uses: ./.github/actions/setup-godot
+
+      - name: Run the engine-only reproduction
+        shell: bash   # -o pipefail: the monitor's own status, not tee's
+        env:
+          GODOT: ${{ steps.godot.outputs.godot }}
+        run: bash tools/script-lifetime/monitor.sh "$GODOT" 5 "$RUNNER_TEMP/engine-defect-monitor" | tee -a "$GITHUB_STEP_SUMMARY"
 
   benchmark-baselines:
     name: Keep benchmark baselines stored

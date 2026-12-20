@@ -132,6 +132,24 @@ internal partial class InputPlayer
 
     private IHapticsOutput _hapticsOutput = new GodotHapticsOutput();
 
+    // The failures of commands to the outputs (this player's HapticsOutput, its backend devices), logged once per run. A
+    // command that throws counts as not sent, as one to a device that cannot take it: the haptics go on with the next.
+    [IgnoreMember]
+    private FaultRuns _outputFaults;
+
+    [IgnoreMember]
+    private FaultRuns OutputFaults => _outputFaults ??= new FaultRuns(Who);
+
+    [IgnoreMember]
+    private void OutputWorked(object output, string operation) => _outputFaults?.Succeeded(output, operation);
+
+    [IgnoreMember]
+    private void OutputFailed(object output, string operation, Exception e) => OutputFaults.Failed(output, operation, e);
+
+    /// <summary>Tests: what the output failures logged.</summary>
+    [IgnoreMember]
+    internal FaultRuns OutputFaultLog => OutputFaults;
+
     /// <summary>Where this player's haptics go (Godot by default). Replacing it releases the old pad's outputs.</summary>
     public IHapticsOutput HapticsOutput
     {
@@ -141,6 +159,7 @@ internal partial class InputPlayer
             var previous = _hapticsOutput;
             if (ReferenceEquals(previous, value)) return;
             _hapticsOutput = value;
+            _outputFaults?.Forget(previous);
             if (_releasingHaptics) return;
 
             _releasingHaptics = true;
@@ -156,6 +175,7 @@ internal partial class InputPlayer
     /// Profile setting that scales all of this player's vibration (0 turns it off, also for effects that
     /// are already playing), for accessibility and comfort settings. Default "vibration_strength".
     /// </summary>
+    [IgnoreMember]
     public string VibrationStrengthSetting { get; set; } = "vibration_strength";
 
     /// <summary>
@@ -163,9 +183,11 @@ internal partial class InputPlayer
     /// motors stop on their own if the game stalls). Finite values are limited to 0.01–1 second.
     /// Invalid or non-positive values use the default 0.2 seconds.
     /// </summary>
+    [IgnoreMember]
     public float HapticRefreshSeconds { get; set; } = 0.2f;
 
-    private float VibrationScale => Mathf.Clamp((float)Profile.GetSetting(VibrationStrengthSetting, 1.0), 0f, 1f);
+    [IgnoreMember]
+    private float VibrationScale => Mathf.Clamp((float)GetSetting(VibrationStrengthSetting, 1.0), 0f, 1f);
 
     private readonly List<HapticHandle> _haptics = new();
     private readonly Dictionary<int, Vector4> _hapticMix = new();
@@ -177,6 +199,7 @@ internal partial class InputPlayer
     private readonly List<int> _hapticPads = new();
     private readonly List<int> _hapticStops = new();
     private readonly List<string> _customStops = new();
+    [IgnoreMember]
     private double _hapticSinceRefresh;
 
     /// <summary>The effects playing now.</summary>
@@ -222,6 +245,7 @@ internal partial class InputPlayer
     /// Starts a vibration effect on this player's joypads (or one of them) and backend devices. Motors
     /// are commanded at once, not on the next tick. Returns a handle to stop or adjust it.
     /// </summary>
+    [IgnoreMember]
     public HapticHandle PlayHaptic(HapticEffect effect, float strength = 1f, int device = SourceKey.AnyDevice, bool loop = false)
     {
         if (effect == null) return null;
@@ -235,6 +259,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Plays an effect on one backend device this player owns (e.g. one XR hand).</summary>
+    [IgnoreMember]
     public HapticHandle PlayHapticOn(string deviceId, HapticEffect effect, float strength = 1f, bool loop = false)
     {
         if (effect == null || string.IsNullOrEmpty(deviceId) || !OwnedCustomDevices.Contains(deviceId)) return null;
@@ -246,6 +271,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Plays an effect every time an action raises one of the given events (e.g. a click on each press).</summary>
+    [IgnoreMember]
     public ActionSubscription BindHaptic(EnhancedInputAction action, ActionEvents events, HapticEffect effect, float strength = 1f)
     {
         effect?.ThrowIfDurationsNotFinite(nameof(effect));
@@ -253,12 +279,14 @@ internal partial class InputPlayer
     }
 
     // Ends the effect at an index (loops that end some go back to front).
+    [IgnoreMember]
     private void EndHapticAt(int index)
     {
         _haptics[index].Playing = false;
         _haptics.RemoveAt(index);
     }
 
+    [IgnoreMember]
     private void EndAllHaptics()
     {
         foreach (var h in _haptics) h.Playing = false;
@@ -266,6 +294,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Stops one effect.</summary>
+    [IgnoreMember]
     public void StopHaptic(HapticHandle handle)
     {
         if (handle == null || !_haptics.Remove(handle)) return;
@@ -274,6 +303,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Stops every playing instance of an effect.</summary>
+    [IgnoreMember]
     public void StopHaptic(HapticEffect effect)
     {
         bool any = false;
@@ -287,6 +317,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Stops every effect of this player.</summary>
+    [IgnoreMember]
     public void StopAllHaptics()
     {
         EndAllHaptics();
@@ -298,6 +329,7 @@ internal partial class InputPlayer
     /// yourself only for players you tick by hand without <see cref="Tick"/>). Does nothing while no
     /// effect plays and no motor is running.
     /// </summary>
+    [IgnoreMember]
     public void UpdateHaptics(double delta)
     {
         if (_releasingHaptics || _updatingHaptics) return;
@@ -306,6 +338,7 @@ internal partial class InputPlayer
         finally { _updatingHaptics = false; }
     }
 
+    [IgnoreMember]
     private void UpdateHapticsCore(double delta)
     {
         RetryHapticStops();
@@ -380,9 +413,19 @@ internal partial class InputPlayer
             // Compared with what was last transmitted, so a slow ramp is sent once it has moved enough.
             if (known && !refresh && !Changed(sent, v)) continue;
             _hapticSent[pair.Key] = v;   // the driver can apply a command before reporting failure
-            output.StartJoypad(pair.Key, Mathf.Clamp(v.X, 0f, 1f), Mathf.Clamp(v.Y, 0f, 1f), hold);
+            try
+            {
+                output.StartJoypad(pair.Key, Mathf.Clamp(v.X, 0f, 1f), Mathf.Clamp(v.Y, 0f, 1f), hold);
+                OutputWorked(output, nameof(IHapticsOutput.StartJoypad));
+            }
+            catch (Exception e) when (FaultRuns.Recoverable(e)) { OutputFailed(output, nameof(IHapticsOutput.StartJoypad), e); }
             if ((v.Z > 0f || v.W > 0f || sent.Z > 0f || sent.W > 0f) && _hapticSent.ContainsKey(pair.Key))
-                output.StartTriggers(pair.Key, Mathf.Clamp(v.Z, 0f, 1f), Mathf.Clamp(v.W, 0f, 1f), hold);
+                try
+                {
+                    output.StartTriggers(pair.Key, Mathf.Clamp(v.Z, 0f, 1f), Mathf.Clamp(v.W, 0f, 1f), hold);
+                    OutputWorked(output, nameof(IHapticsOutput.StartTriggers));
+                }
+                catch (Exception e) when (FaultRuns.Recoverable(e)) { OutputFailed(output, nameof(IHapticsOutput.StartTriggers), e); }
             if (!ReferenceEquals(output, HapticsOutput)) break;
         }
         _hapticStops.Clear();
@@ -405,7 +448,12 @@ internal partial class InputPlayer
             var info = system.GetDevice(pair.Key);
             if (info?.Backend is not { } backend || !info.IsDeviceConnected) continue;
             _customSent[pair.Key] = pair.Value;
-            backend.Rumble(info, pair.Value.X, pair.Value.Y, hold, pair.Value.Z);
+            try
+            {
+                backend.Rumble(info, pair.Value.X, pair.Value.Y, hold, pair.Value.Z);
+                OutputWorked(backend, nameof(InputBackend.Rumble));
+            }
+            catch (Exception e) when (FaultRuns.Recoverable(e)) { OutputFailed(backend, nameof(InputBackend.Rumble), e); }
         }
         _customStops.Clear();
         foreach (var id in _customSent.Keys)
@@ -433,13 +481,16 @@ internal partial class InputPlayer
     internal HashSet<string> OutputCustomDevices;
 
     /// <summary>Whether this runtime commands a pad's outputs.</summary>
+    [IgnoreMember]
     internal bool DrivesJoypad(int device, EnhancedInput system = null)
         => OutputJoypads?.Contains(device) ?? MayUseJoypad(device, system);
 
     /// <summary>Whether this runtime commands a backend device's outputs.</summary>
+    [IgnoreMember]
     internal bool DrivesCustom(string id) => OutputCustomDevices?.Contains(id) ?? OwnedCustomDevices.Contains(id);
 
     /// <summary>Whether a pad has trigger motors (impulse triggers); unknown pads are given the benefit of the doubt.</summary>
+    [IgnoreMember]
     private static bool SupportsTriggerRumble(int device, EnhancedInput system)
     {
         var info = system?.GetJoypadDevice(device);
@@ -451,6 +502,7 @@ internal partial class InputPlayer
     /// Called when a device leaves this player (given to another player or unassigned): its motors are
     /// stopped now — before the new owner commands them — and this player never commands it again.
     /// </summary>
+    [IgnoreMember]
     internal void ReleaseHapticDevice(int joypad)
     {
         ReleasePadOutputs(joypad, HapticsOutput, stopEffects: true);
@@ -490,6 +542,7 @@ internal partial class InputPlayer
     /// A device left on a disconnect: the effects playing on every device of this player's leave it out from now on, so
     /// they do not resume on it when it reconnects, under any index (the ones aimed at it end when it is released).
     /// </summary>
+    [IgnoreMember]
     internal void LeaveOutOfHaptics(InputDeviceInfo device)
     {
         if (device == null) return;
@@ -502,6 +555,7 @@ internal partial class InputPlayer
     }
 
     /// <inheritdoc cref="ReleaseHapticDevice(int)"/>
+    [IgnoreMember]
     internal void ReleaseHapticDevice(InputDeviceInfo device)
     {
         if (device == null) return;
@@ -510,6 +564,7 @@ internal partial class InputPlayer
         RetryDepartingHapticStops(-1, device);
     }
 
+    [IgnoreMember]
     private void ReleaseCustomOutputs(InputDeviceInfo device)
     {
         if (device == null) return;
@@ -523,10 +578,12 @@ internal partial class InputPlayer
     }
 
     // A failed stop keeps the original command target. A device at a reused index must never receive a stale stop.
-    private sealed record PendingHapticStop(int Pad, InputDeviceInfo Device, int Connection, InputBackend Backend, Action Stop);
+    private sealed record PendingHapticStop(int Pad, InputDeviceInfo Device, int Connection, InputBackend Backend, Action Stop, object Target);
     private readonly List<PendingHapticStop> _pendingHapticStops = new();
+    [IgnoreMember]
     private bool _releasingHaptics, _retryingHapticStops, _updatingHaptics;
 
+    [IgnoreMember]
     private bool HasPendingHapticStop(int pad)
     {
         foreach (var stop in _pendingHapticStops)
@@ -534,6 +591,7 @@ internal partial class InputPlayer
         return false;
     }
 
+    [IgnoreMember]
     private bool HasPendingHapticStop(string id)
     {
         foreach (var stop in _pendingHapticStops)
@@ -546,10 +604,12 @@ internal partial class InputPlayer
         if (pad >= 0 && GetParent() is EnhancedInput host) device = host.GetJoypadDevice(pad);
         int connection = device?.ConnectionCount ?? 0;
         var backend = device?.Backend;
-        if (!TryReleaseHapticOutput(stop))
-            _pendingHapticStops.Add(new PendingHapticStop(pad, device, connection, backend, stop));
+        object target = pad >= 0 || backend == null ? (object)HapticsOutput ?? this : backend;   // what its failures are logged under
+        if (!TryReleaseHapticOutput(stop, target))
+            _pendingHapticStops.Add(new PendingHapticStop(pad, device, connection, backend, stop, target));
     }
 
+    [IgnoreMember]
     internal void RetryHapticStops()
     {
         if (_retryingHapticStops || _pendingHapticStops.Count == 0) return;
@@ -561,7 +621,7 @@ internal partial class InputPlayer
             {
                 if (!_pendingHapticStops.Contains(stop)) continue;
                 bool owned = stop.Pad >= 0 ? DrivesJoypad(stop.Pad, host) : DrivesCustom(stop.Device.Id);
-                if (!owned || !IsSameHapticConnection(stop, host) || TryReleaseHapticOutput(stop.Stop))
+                if (!owned || !IsSameHapticConnection(stop, host) || TryReleaseHapticOutput(stop.Stop, stop.Target))
                     _pendingHapticStops.Remove(stop);
             }
         }
@@ -569,6 +629,7 @@ internal partial class InputPlayer
     }
 
     // This is the last chance before the receiving owner or backend can start commanding the device.
+    [IgnoreMember]
     private void RetryDepartingHapticStops(int pad, InputDeviceInfo device)
     {
         if (_pendingHapticStops.Count == 0) return;
@@ -577,7 +638,7 @@ internal partial class InputPlayer
         {
             if (stop.Pad != pad || (pad < 0 && !ReferenceEquals(stop.Device, device))) continue;
             if (_pendingHapticStops.Remove(stop) && IsSameHapticConnection(stop, host))
-                TryReleaseHapticOutput(stop.Stop);
+                TryReleaseHapticOutput(stop.Stop, stop.Target);
         }
     }
 
@@ -590,12 +651,71 @@ internal partial class InputPlayer
     }
 
     // Release each output independently so a failed driver call cannot skip another stop or abort teardown.
-    private static bool TryReleaseHapticOutput(Action release)
+    private bool TryReleaseHapticOutput(Action release, object target)
     {
-        try { release(); return true; }
-        catch (Exception error)
+        try
         {
-            GD.PushError($"[GodotEnhancedInput] Failed to release haptic output: {error}");
+            release();
+            OutputWorked(target, ReleaseOperation);
+            return true;
+        }
+        catch (Exception error) when (FaultRuns.Recoverable(error))
+        {
+            OutputFailed(target, ReleaseOperation, error);
+            return false;
+        }
+    }
+
+    private const string ReleaseOperation = "releasing an output";
+
+    // One adaptive-trigger or force command: false when it threw (logged once per run).
+    [IgnoreMember]
+    private bool SendResistance(IAdaptiveTriggerOutput output, int pad, TriggerSide side, TriggerResistance resistance)
+    {
+        try
+        {
+            output.SetTriggerResistance(pad, side, resistance);
+            OutputWorked(output, nameof(IAdaptiveTriggerOutput.SetTriggerResistance));
+            return true;
+        }
+        catch (Exception e) when (FaultRuns.Recoverable(e))
+        {
+            OutputFailed(output, nameof(IAdaptiveTriggerOutput.SetTriggerResistance), e);
+            return false;
+        }
+    }
+
+    /// <inheritdoc cref="SendResistance"/>
+    [IgnoreMember]
+    internal bool SendForce(IForceFeedbackOutput output, int pad, ForceFeedback force)
+    {
+        try
+        {
+            output.SetForceFeedback(pad, force);
+            OutputWorked(output, nameof(IForceFeedbackOutput.SetForceFeedback));
+            return true;
+        }
+        catch (Exception e) when (FaultRuns.Recoverable(e))
+        {
+            OutputFailed(output, nameof(IForceFeedbackOutput.SetForceFeedback), e);
+            return false;
+        }
+    }
+
+    /// <inheritdoc cref="SendResistance"/>
+    [IgnoreMember]
+    internal bool SendForce(InputDeviceInfo device, ForceFeedback force)
+    {
+        var backend = device.Backend;
+        try
+        {
+            backend.SetForceFeedback(device, force);
+            OutputWorked(backend, nameof(InputBackend.SetForceFeedback));
+            return true;
+        }
+        catch (Exception e) when (FaultRuns.Recoverable(e))
+        {
+            OutputFailed(backend, nameof(InputBackend.SetForceFeedback), e);
             return false;
         }
     }
@@ -606,6 +726,7 @@ internal partial class InputPlayer
     /// <see cref="EnhancedInput.StopHapticsWhenInactive"/>). Resistance and forces are not restored on
     /// return; set them again.
     /// </summary>
+    [IgnoreMember]
     public void ReleaseAllHapticOutputs()
     {
         if (_releasingHaptics) return;
@@ -644,9 +765,11 @@ internal partial class InputPlayer
     private readonly Dictionary<int, (TriggerResistance Left, TriggerResistance Right)> _requestedResistance = new();
     internal readonly Dictionary<int, ForceFeedback> _padForces = new();
     internal readonly Dictionary<string, ForceFeedback> _deviceForces = new();
+    [IgnoreMember]
     private float _appliedVibrationScale = -1f, _appliedForceScale = -1f;
 
     /// <summary>When the player's vibration or force-feedback strength changes, persistent outputs follow at once.</summary>
+    [IgnoreMember]
     private void ReapplyPersistentOutputs()
     {
         float vibration = VibrationScale, force = ForceScale;
@@ -657,24 +780,25 @@ internal partial class InputPlayer
                 var left = pair.Value.Left.Scaled(vibration);
                 var right = pair.Value.Right.Scaled(vibration);
                 _triggerResistance[pair.Key] = (left, right);
-                triggers.SetTriggerResistance(pair.Key, TriggerSide.Left, left);
-                triggers.SetTriggerResistance(pair.Key, TriggerSide.Right, right);
+                SendResistance(triggers, pair.Key, TriggerSide.Left, left);
+                SendResistance(triggers, pair.Key, TriggerSide.Right, right);
             }
         if (force != _appliedForceScale && _appliedForceScale >= 0f)
         {
             if (HapticsOutput is IForceFeedbackOutput forces)
-                foreach (var pair in _padForces) forces.SetForceFeedback(pair.Key, pair.Value.Scaled(force));
+                foreach (var pair in _padForces) SendForce(forces, pair.Key, pair.Value.Scaled(force));
             if (GetParent() is EnhancedInput system)
                 foreach (var pair in _deviceForces)
                 {
                     var info = system.GetDevice(pair.Key);
-                    if (info?.Backend != null && info.IsDeviceConnected) info.Backend.SetForceFeedback(info, pair.Value.Scaled(force));
+                    if (info?.Backend != null && info.IsDeviceConnected) SendForce(info, pair.Value.Scaled(force));
                 }
         }
         _appliedVibrationScale = vibration;
         _appliedForceScale = force;
     }
 
+    [IgnoreMember]
     private void MixCustom(string id, HapticEffect e, Vector4 v)
     {
         if (_customTop.TryGetValue(id, out var top) && e.Priority < top) return;
@@ -689,10 +813,12 @@ internal partial class InputPlayer
         if (!top.TryGetValue(key, out var p) || priority > p) top[key] = priority;
     }
 
+    [IgnoreMember]
     private static Vector4 Combine(Vector4 a, Vector4 b, HapticBlend blend) => blend == HapticBlend.Add
         ? new Vector4(Mathf.Min(1f, a.X + b.X), Mathf.Min(1f, a.Y + b.Y), Mathf.Min(1f, a.Z + b.Z), Mathf.Min(1f, a.W + b.W))
         : new Vector4(Mathf.Max(a.X, b.X), Mathf.Max(a.Y, b.Y), Mathf.Max(a.Z, b.Z), Mathf.Max(a.W, b.W));
 
+    [IgnoreMember]
     private static bool Changed(Vector4 a, Vector4 b)
     {
         var d = (a - b).Abs();
@@ -705,6 +831,7 @@ internal partial class InputPlayer
     /// (0: until stopped; NaN and ±∞ throw <see cref="ArgumentOutOfRangeException"/>), scaled by the player's vibration
     /// strength setting. Mixes with playing effects.
     /// </summary>
+    [IgnoreMember]
     public HapticHandle Rumble(float weak, float strong, float seconds, int device = SourceKey.AnyDevice)
         => PlayHaptic(HapticEffect.Constant(HapticHandle.ClampStrength(weak), HapticHandle.ClampStrength(strong), HapticEffect.RumbleSeconds(seconds, nameof(seconds))), 1f, device);
 
@@ -712,6 +839,7 @@ internal partial class InputPlayer
     /// Stops vibration on one joypad, or everywhere. For one joypad: effects aimed at it stop, and effects
     /// playing on all of the player's devices leave it out from now on (they go on elsewhere).
     /// </summary>
+    [IgnoreMember]
     public void StopRumble(int device = SourceKey.AnyDevice)
     {
         for (int i = _haptics.Count - 1; i >= 0; i--)
@@ -726,10 +854,11 @@ internal partial class InputPlayer
         }
         UpdateHaptics(0);
         foreach (var d in HapticJoypads(device))
-            if (!_hapticSent.ContainsKey(d)) HapticsOutput?.StopJoypad(d);
+            if (!_hapticSent.ContainsKey(d) && HapticsOutput is { } output) StopHapticOutput(() => output.StopJoypad(d), pad: d);
     }
 
     /// <summary>Stops vibration on one backend device (e.g. one XR hand); other devices keep their effects.</summary>
+    [IgnoreMember]
     public void StopRumbleOn(string deviceId)
     {
         if (string.IsNullOrEmpty(deviceId)) return;
@@ -746,16 +875,27 @@ internal partial class InputPlayer
     /// Colours the light of this player's joypads (or one of them) — only connected pads the player may
     /// use that report a light (unknown pads are tried).
     /// </summary>
-    public void SetJoypadLight(Color color, int device = SourceKey.AnyDevice)
+    /// <returns>How many pads the command went to.</returns>
+    [IgnoreMember]
+    public int SetJoypadLight(Color color, int device = SourceKey.AnyDevice)
     {
+        if (HapticsOutput is not { } output) return 0;
         var system = GetParent() as EnhancedInput;
+        int sent = 0;
         foreach (var d in OutputPads(device))
         {
             if (!DrivesJoypad(d, system)) continue;
             var info = system?.GetJoypadDevice(d);
             if (info != null && (!info.IsDeviceConnected || !(info.HasLight || (info.HardwareFeatures & ControllerFeatures.Light) != 0))) continue;
-            HapticsOutput?.SetJoypadLight(d, color);
+            try
+            {
+                output.SetJoypadLight(d, color);
+                OutputWorked(output, nameof(IHapticsOutput.SetJoypadLight));
+                sent++;
+            }
+            catch (Exception e) when (FaultRuns.Recoverable(e)) { OutputFailed(output, nameof(IHapticsOutput.SetJoypadLight), e); }
         }
+        return sent;
     }
 
     // ------------------------------------------------------------------
@@ -771,9 +911,11 @@ internal partial class InputPlayer
     /// through a <see cref="HapticsOutput"/> that implements <see cref="IAdaptiveTriggerOutput"/> (Godot has
     /// no API for it). Scaled by the vibration strength setting; <see cref="TriggerResistance.Off"/> releases it.
     /// </summary>
-    public void SetTriggerResistance(TriggerSide side, TriggerResistance resistance, int device = SourceKey.AnyDevice)
+    /// <returns>How many pads the command went to.</returns>
+    public int SetTriggerResistance(TriggerSide side, TriggerResistance resistance, int device = SourceKey.AnyDevice)
     {
-        if (_releasingHaptics || HapticsOutput is not IAdaptiveTriggerOutput output) return;
+        if (_releasingHaptics || HapticsOutput is not IAdaptiveTriggerOutput output) return 0;
+        int sent = 0;
         RetryHapticStops();
         var system = GetParent() as EnhancedInput;
         var scaled = resistance.Scaled(VibrationScale);
@@ -788,18 +930,30 @@ internal partial class InputPlayer
             _triggerResistance[d] = side == TriggerSide.Left ? (scaled, current.Right) : (current.Left, scaled);
             _requestedResistance.TryGetValue(d, out var requested);
             _requestedResistance[d] = side == TriggerSide.Left ? (resistance, requested.Right) : (requested.Left, resistance);
-            output.SetTriggerResistance(d, side, scaled);
+            if (SendResistance(output, d, side, scaled)) sent++;   // still recorded when it fails: released at the end
         }
+        return sent;
     }
 
-    /// <summary>Vibrates the handheld device itself (phones), if this player uses the touchscreen.</summary>
-    public void VibrateHandheld(int milliseconds = 200, float amplitude = -1f)
+    /// <summary>Vibrates the handheld device itself (phones), if this player uses the touchscreen. True when the command went out.</summary>
+    [IgnoreMember]
+    public bool VibrateHandheld(int milliseconds = 200, float amplitude = -1f)
     {
-        if (!AcceptTouch) return;
+        if (!AcceptTouch || HapticsOutput is not { } output) return false;
         float scale = VibrationScale;
-        if (scale <= 0f) return;
+        if (scale <= 0f) return false;
         // −1 is the platform's default strength; scale only when a strength is given or the setting lowers it.
         float a = amplitude < 0f ? (scale < 1f ? scale : -1f) : Mathf.Clamp(amplitude * scale, 0f, 1f);
-        HapticsOutput?.VibrateHandheld(milliseconds, a);
+        try
+        {
+            output.VibrateHandheld(milliseconds, a);
+            OutputWorked(output, nameof(IHapticsOutput.VibrateHandheld));
+            return true;
+        }
+        catch (Exception e) when (FaultRuns.Recoverable(e))
+        {
+            OutputFailed(output, nameof(IHapticsOutput.VibrateHandheld), e);
+            return false;
+        }
     }
 }

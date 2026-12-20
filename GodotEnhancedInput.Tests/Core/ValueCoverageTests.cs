@@ -67,6 +67,22 @@ public class ValueCoverageTests
     public void AsInt_RoundsHalfAwayFromZero_AndSaturates(float raw, int expected)
         => new ActionValue(ActionValueKind.Integer, new Vector4(raw, 0f, 0f, 0f)).AsInt().Should().Be(expected);
 
+    // AsInt follows the value's kind like Read<int>: integers and enum option indices, nothing else.
+    [Fact]
+    public void AsInt_ReadsIntegersAndOptionIndices_AndThrowsForOtherKinds()
+    {
+        ActionValue.FromInt(7).AsInt().Should().Be(7);
+        ActionValue.FromInt(-EnhancedInputAction.IntegerLimit).AsInt().Should().Be(-EnhancedInputAction.IntegerLimit, "exact at the limit");
+        ActionValue.FromInt(int.MaxValue).AsInt().Should().Be(EnhancedInputAction.IntegerLimit, "FromInt clamps to ±2^24");
+        ActionValue.FromOption(2, actuated: true).AsInt().Should().Be(2);
+        ActionValue.FromOption(0, actuated: false).AsInt().Should().Be(0, "0 is a real option");
+        foreach (var kind in new[] { ActionValueKind.Digital, ActionValueKind.Axis1D, ActionValueKind.Axis2D, ActionValueKind.Axis3D,
+                     ActionValueKind.Axis4D, ActionValueKind.Quaternion, ActionValueKind.Euler })
+            new ActionValue(kind, new Vector4(2f, 0f, 0f, 0f)).Invoking(v => v.AsInt())
+                .Should().Throw<System.InvalidOperationException>($"a {kind} value is not a whole number");
+        ActionValue.FromInt(5).AsFloat().Should().Be(5f, "AsFloat still reads an integer");
+    }
+
     [Fact]
     public void AsQuaternion_OnAKindWithoutARotation_ThrowsWithTheKind_AndTryAsSaysNo()
     {
@@ -178,9 +194,9 @@ public class ValueCoverageTests
     public void PresenceValidityAndActuation_OfANumber_AreAllWhetherItIsNonZero()
     {
         var some = new ActionValue(ActionValueKind.Axis1D, new Vector3(-0.1f, 0f, 0f));
-        (some.IsPresent, some.IsValid, some.IsActuated, (bool)some).Should().Be((true, true, true, true));
+        (some.IsPresent, some.IsValid, some.IsActuated, some.AsBool()).Should().Be((true, true, true, true));
         var none = ActionValue.Zero(ActionValueKind.Axis1D);
-        (none.IsPresent, none.IsValid, none.IsActuated, (bool)none).Should().Be((false, false, false, false));
+        (none.IsPresent, none.IsValid, none.IsActuated, none.AsBool()).Should().Be((false, false, false, false));
         var option = ActionValue.FromOption(1, actuated: false, latched: true);
         (option.IsPresent, option.IsValid, option.IsActuated, option.Has(ActionValueFlags.Latched)).Should().Be((true, true, false, true));
     }

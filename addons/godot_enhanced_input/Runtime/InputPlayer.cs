@@ -35,6 +35,7 @@ internal partial class InputPlayer : Node, ISourceReader
     [Signal] public delegate void ContextRemovedEventHandler(EnhancedInputMappingContext context);
 
     /// <summary>Every action event of this player, in the order they are raised.</summary>
+    /// <remarks>A handler that throws is logged; the handlers added after it are not called for that event.</remarks>
     public event Action<ActionEventArgs> ActionEventRaised;
 
     // ------------------------------------------------------------------
@@ -42,6 +43,7 @@ internal partial class InputPlayer : Node, ISourceReader
     // ------------------------------------------------------------------
 
     /// <summary>This player's index, for diagnostics and warnings.</summary>
+    [IgnoreMember]
     public int PlayerIndex { get; internal set; }
 
     /// <summary>Whether keyboard and mouse events reach this player.</summary>
@@ -96,6 +98,7 @@ internal partial class InputPlayer : Node, ISourceReader
     public RawInputState Raw { get; } = new();
 
     /// <summary>How analog input between ticks is sampled (see <see cref="RawInputState.AnalogSampling"/>).</summary>
+    [IgnoreMember]
     public AnalogSampling AnalogSampling
     {
         get => Raw.AnalogSampling;
@@ -109,9 +112,11 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     /// <summary>Number of ticks so far.</summary>
+    [IgnoreMember]
     public ulong TickCount => _tick;
 
     /// <summary>Seconds passed to the current (or last) tick.</summary>
+    [IgnoreMember]
     public double LastDelta => _delta;
 
     // ------------------------------------------------------------------
@@ -126,6 +131,7 @@ internal partial class InputPlayer : Node, ISourceReader
         public ContextOptions Options;
         public int Rank;
         public readonly HashSet<SourceKey> Ignored = new();
+        public bool ClaimsAbove;   // a consuming binding is in a context above it (InputPlayer.Consumption.cs)
 
         // Who holds the activation: handles from PushContext, and AddContext called directly. The
         // context stays active while any holder remains; Removed ends the activation for every holder.
@@ -138,6 +144,7 @@ internal partial class InputPlayer : Node, ISourceReader
         // What the compiled plan saw of the context.
         public int PlanVersion = -1;
         public int PlanCount = -1;
+        public Godot.Collections.Array<ActionBinding> PlanItems;   // a copy of the handed-out list as compiled
 
         /// <summary>
         /// The binding's memory; a fresh one when the binding, its effective source, or its modifier or
@@ -170,14 +177,17 @@ internal partial class InputPlayer : Node, ISourceReader
         public EnhancedInputAction Action;
         public InputSource Source;
         public SourceKey[] Keys;
-        public ControllerTypes Controllers;   // the controllers it reads, as the layout has them
+        public ControllerFamilies Controllers;   // the controllers it reads, as the layout has them
         public InputModifier[] Modifiers;
         public InputTrigger[] Triggers;
         public bool HasTriggers;
         public float PairedTapDistance;
-        public ulong MaskVersion;
-        public int MaskPhysicalKeyVersion;
-        public bool FullySuppressed;
+        public bool ClaimAbove;   // a consuming binding in a context above reads one of its channels (InputPlayer.Consumption.cs)
+        public Claimant Claimant;        // as a consuming binding: its claim, or null
+        public Claimant ClaimantCache;   // kept for the next build of the claimants
+        public InputSource[] SourceNodes = System.Array.Empty<InputSource>();   // every source read, parts included
+        public int[] SourceVersions = System.Array.Empty<int>();                // their edit counts as compiled
+        public bool ListsWatched;                                               // its modifier and trigger lists are compared once a tick
     }
 
     private sealed class BindingMemory
@@ -217,14 +227,37 @@ internal partial class InputPlayer : Node, ISourceReader
         public void Reset()
         {
             foreach (var m in Modifiers) m?.Reset();
-            foreach (var t in Triggers) t?.Reset();
+            foreach (var t in Triggers) t?.ResetKeepingSpent();   // an idle one-shot stays spent (TriggerMemory.Spent)
         }
 
-        /// <summary>Set while the binding is hidden (blocked, consumed, paused); see <see cref="Resume"/>.</summary>
+        /// <summary>
+        /// Set while the binding is hidden (blocked, consumed, paused). When it is shown again, input held then was held
+        /// all along: its triggers start as actuated (InputPlayer.PrimeResumed), so a held key does not look freshly pressed.
+        /// </summary>
         public bool Suppressed;
+
+        /// <summary>
+        /// Set while the binding's stages are cut for their nesting (InputPlayer.CutTooDeep): when they run again, input
+        /// held then was held all along, as for a hidden binding shown again (no press edge, triggers primed as held).
+        /// </summary>
+        public bool CutForNesting;
+
+        /// <summary>
+        /// Set while the binding is refused because a stage of its failed (InputPlayer.KeepOnlyHeldClaims): it claims only
+        /// the channels (exact) in <see cref="HeldClaims"/>, what it held when the failure began and still holds.
+        /// </summary>
+        public bool ClaimsOnlyHeld;
+        public List<SourceKey> HeldClaims;
 
         /// <summary>Whether the binding's input was non-zero when it was last read (numeric bindings).</summary>
         public bool Held;
+
+        /// <summary>
+        /// The channels (exact) the binding had in use when last evaluated with claims above it: one claimed later was
+        /// taken from it; one claimed from its press never was its own (<see cref="HadTracked"/>: known).
+        /// </summary>
+        public List<SourceKey> Had;
+        public bool HadTracked;
 
         /// <summary>What a structured reading follows (a device, a finger); created on first use.</summary>
         public StructuredReadMemory Structured;
@@ -234,19 +267,6 @@ internal partial class InputPlayer : Node, ISourceReader
 
         /// <summary>The binding's current structured value, as its triggers see it (created on first use).</summary>
         public SampleBox Box;
-
-        /// <summary>
-        /// The binding is evaluated again after being hidden. If its input is held now, it was held all
-        /// along: its triggers start as already actuated, so a held key does not look freshly pressed
-        /// (closing a menu with Esc does not also press "pause"), while held actions simply continue.
-        /// </summary>
-        public void Resume(bool held)
-        {
-            Suppressed = false;
-            if (!held) return;
-            foreach (var t in Triggers)
-                if (t != null) t.WasActuated = true;
-        }
     }
 
     private sealed class Injection
@@ -420,6 +440,7 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     // Orders the updates of continuous contributors (newest wins among structured samples).
+    [IgnoreMember]
     private long _injectionSequence;
     private readonly List<ContextEntry> _entries = new();
     private readonly List<ContextEntry> _ordered = new();
@@ -429,6 +450,7 @@ internal partial class InputPlayer : Node, ISourceReader
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, ActionProgram> _programs = new();
     private readonly List<CompiledBinding> _plan = new();
     private readonly List<ActionProgram> _planActions = new();
+    [IgnoreMember]
     private int _plannedStateCount;
 
     private sealed class ActionProgram(EnhancedInputAction action)
@@ -445,17 +467,26 @@ internal partial class InputPlayer : Node, ISourceReader
         public bool SettledSuppressed;
         public ActionValueKind SettledKind;
     }
+    [IgnoreMember]
     private bool _planDirty = true;
+    [IgnoreMember]
     private InputEndReason _planChangeReason = InputEndReason.ContextRemoved;
     // Why a binding that is still bound but compiled differently (its memory replaced) is cut off: the layout switch
     // that caused the compile, else a binding change (a rebind, an edit). Set when the plan compiles.
+    [IgnoreMember]
     private InputEndReason _replacedReason = InputEndReason.BindingChanged;
+    // Actions a binding giving them input left the plan through (its groups are off with the control scheme, the layout
+    // disables it now, its context was removed): cut off with that reason (ControlSchemeChanged, LayoutChanged,
+    // BindingChanged, ContextRemoved) when they are next evaluated, unless another binding still gives them input. Never
+    // a release: the input was not let go. Recorded when the plan compiles, forgotten at the end of the tick.
+    private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, InputEndReason> _planCuts = new();
+    // Actions a removed context's binding was giving input: moved into _planCuts when the plan next compiles.
+    private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, InputEndReason> _removedCuts = new();
+    [IgnoreMember]
     private bool _layoutSwitched;
+    [IgnoreMember]
     private ulong _step;
     private readonly System.Collections.Generic.Dictionary<string, EnhancedInputAction> _actionsByName = new(StringComparer.Ordinal);
-    private readonly System.Collections.Generic.Dictionary<SourceKey, int> _consumedBy = new();
-    // Channels consumed by mappings limited to some controllers: hidden below only on those controllers.
-    private readonly List<LimitedConsumption> _limitedConsumption = new();
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, Injection> _injections = new();
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, List<ActionSubscription>> _subscriptions = new();
     private readonly System.Collections.Generic.Dictionary<string, StringName> _inputMapNames = new(StringComparer.Ordinal);
@@ -463,15 +494,21 @@ internal partial class InputPlayer : Node, ISourceReader
     private readonly HashSet<EnhancedInputAction> _extraTickActionSet = new();
     private readonly List<SourceKey> _keyScratch = new();
 
+    [IgnoreMember]
     private ulong _sequence;
+    [IgnoreMember]
     private ulong _tick;
+    [IgnoreMember]
     private double _delta;
+    [IgnoreMember]
     private bool _ticking;
 
     /// <summary>In its tick or dispatching its events: a change from a callback lands here.</summary>
+    [IgnoreMember]
     internal bool IsBusy => _ticking || _dispatching;
 
     /// <summary>No action callbacks are raised (an <see cref="InputUser"/> closing from its own callback).</summary>
+    [IgnoreMember]
     internal bool CallbacksSuspended;
 
     private List<Action> _afterStep;
@@ -490,6 +527,7 @@ internal partial class InputPlayer : Node, ISourceReader
         (_afterStep ??= new()).Add(work);
     }
 
+    [IgnoreMember]
     private void RunAfterStep()
     {
         while (_afterStep is { Count: > 0 })
@@ -499,12 +537,15 @@ internal partial class InputPlayer : Node, ISourceReader
             foreach (var item in work) item();
         }
     }
+    [IgnoreMember]
     private bool _dispatching;
+    [IgnoreMember]
     private int _blockRank = int.MaxValue;
 
     // Reader masking for the binding being read: its context entry, and the controllers it is limited to.
     private ContextEntry _readEntry;
-    private ControllerTypes _readControllers;
+    [IgnoreMember]
+    private ControllerFamilies _readControllers;
     private SourceKey[] _readKeys;   // the channels of the binding being evaluated (where its press came from)
     private SourceKey[] _actionKeys; // at an action's own stage: the channels of the binding its input came from
 
@@ -547,6 +588,7 @@ internal partial class InputPlayer : Node, ISourceReader
         entry.Priority = priority;
         entry.Options = options;
         entry.Sequence = ++_sequence;
+        if (_unboundBuffers.Count != 0) KeepBuffersBoundAgain(context);
         if (direct) entry.Direct = true;
         if (_profile?.Count > 0) MigrateFormerRebindIds(new[] { context });   // former rebind ids move when the profile meets the context
 
@@ -588,14 +630,36 @@ internal partial class InputPlayer : Node, ISourceReader
     /// become inactive (disposing them later does nothing). Its actions finish normally on the next
     /// tick. Returns false if it was not active.
     /// </summary>
+    [IgnoreMember]
     public bool ForceRemoveContext(EnhancedInputMappingContext context)
     {
         var entry = FindEntry(context);
         if (entry == null) return false;
         entry.Removed = true;
         _entries.Remove(entry);
+        // A binding of it giving its action input is cut off with it (ContextRemoved), also when the action is still
+        // bound in another active context and goes on being evaluated there: the input was not let go, so it is no
+        // release. Applied once the change takes effect (the plan compiles).
+        foreach (var memory in entry.Memories)
+            if (memory is { Suppressed: false, Binding.Action: { } held } && GivesInput(memory, held))
+                _removedCuts.TryAdd(held, InputEndReason.ContextRemoved);
+        // The context's actions are cut off with it, and their buffered activations with them: those still bound in another
+        // active context are not cut (they go on there), so their buffered activations stay.
         CollectContextBindings(context, _bindingScratch);
-        foreach (var binding in _bindingScratch) ForgetBuffered(binding?.Action);
+        if (_bindingScratch.Count != 0)
+        {
+            var removed = new HashSet<EnhancedInputAction>();
+            foreach (var binding in _bindingScratch)
+                if (binding?.Action is { } action) removed.Add(action);
+            foreach (var other in _entries)
+            {
+                if (removed.Count == 0) break;
+                CollectContextBindings(other.Context, _bindingScratch);
+                foreach (var binding in _bindingScratch)
+                    if (binding?.Action is { } action) removed.Remove(action);
+            }
+            foreach (var action in removed) ForgetBufferedWithContext(action, context);
+        }
         _bindingScratch.Clear();
         _planDirty = true;
         InvalidatePrompts();
@@ -605,7 +669,36 @@ internal partial class InputPlayer : Node, ISourceReader
         return true;
     }
 
+    // Buffered activations a context removal forgot, until the change takes effect (the plan compiles): a context added
+    // before then that binds the action again keeps it, as a switch (the old context out, the new one in, in one change)
+    // never leaves the action unbound. The removed context added back (a restart) does not: its actions are cut off.
+    private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, (EnhancedInputMappingContext From, ulong Consumed, ulong Count)> _unboundBuffers = new();
+
+    [IgnoreMember]
+    private void ForgetBufferedWithContext(EnhancedInputAction action, EnhancedInputMappingContext context)
+    {
+        if (action == null || action.KeepBufferedWhenCanceled || !TryPeekState(action, out var state)) return;
+        if (state.ConsumedActivation != state.TriggerCount) _unboundBuffers.TryAdd(action, (context, state.ConsumedActivation, state.TriggerCount));
+        state.ConsumedActivation = state.TriggerCount;
+    }
+
+    [IgnoreMember]
+    private void KeepBuffersBoundAgain(EnhancedInputMappingContext context)
+    {
+        var bindings = new List<ActionBinding>();
+        CollectContextBindings(context, bindings);
+        foreach (var binding in bindings)
+        {
+            if (binding?.Action is not { } action || !_unboundBuffers.TryGetValue(action, out var forgotten)) continue;
+            if (ReferenceEquals(forgotten.From, context)) continue;
+            _unboundBuffers.Remove(action);
+            if (TryPeekState(action, out var state) && state.TriggerCount == forgotten.Count && state.ConsumedActivation == forgotten.Count)
+                state.ConsumedActivation = forgotten.Consumed;
+        }
+    }
+
     /// <summary>Removes every context.</summary>
+    [IgnoreMember]
     public void ClearAllContexts()
     {
         // A ContextRemoved handler may remove (or add) other contexts: re-check the index every time.
@@ -613,6 +706,7 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     /// <summary>Whether a context is active.</summary>
+    [IgnoreMember]
     public bool HasContext(EnhancedInputMappingContext context) => FindEntry(context) != null;
 
     /// <summary>The priority of an active context, or null.</summary>
@@ -640,6 +734,7 @@ internal partial class InputPlayer : Node, ISourceReader
         return null;
     }
 
+    [IgnoreMember]
     private void OrderEntries()
     {
         _ordered.Clear();
@@ -651,6 +746,7 @@ internal partial class InputPlayer : Node, ISourceReader
     private readonly List<ActionBinding> _bindingScratch = new();
     private readonly HashSet<EnhancedInputAction> _indexedActions = new();
 
+    [IgnoreMember]
     private void RebuildNameIndex()
     {
         _actionsByName.Clear();
@@ -687,6 +783,7 @@ internal partial class InputPlayer : Node, ISourceReader
         return !ambiguous && _actionsByOwnName.TryGetValue(key, out var byName) ? byName : null;
     }
 
+    [IgnoreMember]
     private void IndexAction(EnhancedInputAction action)
     {
         if (action == null || !_indexedActions.Add(action)) return;
@@ -706,6 +803,7 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     /// <summary>Finds an action by id, name or former id among the active contexts and the loaded configuration.</summary>
+    [IgnoreMember]
     public EnhancedInputAction FindAction(string idOrName)
         => idOrName != null && _actionsByName.TryGetValue(idOrName, out var action) ? action : null;
 
@@ -714,6 +812,7 @@ internal partial class InputPlayer : Node, ISourceReader
     // ------------------------------------------------------------------
 
     /// <summary>Whether this player listens to the device that produced <paramref name="event"/>.</summary>
+    [IgnoreMember]
     public bool Accepts(InputEvent @event) => @event switch
     {
         InputEventKey or InputEventMouse => AcceptKeyboardMouse,
@@ -727,12 +826,14 @@ internal partial class InputPlayer : Node, ISourceReader
     /// Applies an event to this player's raw state right away (tests, replays, custom routing).
     /// Returns true when a running capture took the event instead.
     /// </summary>
+    [IgnoreMember]
     public bool FeedEvent(InputEvent @event) => FeedEvent(@event, IntakeStage.Direct);
 
     /// <summary>
     /// Applies an event as offered from one stage of Godot's input propagation. Returns true when a
     /// running capture took the event instead (it then does not reach any action).
     /// </summary>
+    [IgnoreMember]
     public bool FeedEvent(InputEvent @event, IntakeStage stage)
     {
         if (@event == null || LiveInputBlocked) return false;
@@ -782,9 +883,10 @@ internal partial class InputPlayer : Node, ISourceReader
     /// Sets a named virtual control (on-screen sticks, touch, tests). With handles holding the name
     /// (<see cref="HoldVirtualControl"/>), this is one more contributor: the control gives the strongest of them.
     /// </summary>
+    [IgnoreMember]
     public void SetVirtualControl(string name, Vector4 value)
     {
-        if (LiveInputBlocked) return;
+        if (LiveInputBlocked || Refused(value, "SetVirtualControl")) return;
         name ??= string.Empty;
         if (_virtualHolds.Count != 0 && _virtualHolds.TryGetValue(name, out var hold))
         {
@@ -818,11 +920,12 @@ internal partial class InputPlayer : Node, ISourceReader
     /// canceled. Several handles (and <see cref="SetVirtualControl(string, Vector4)"/>) can hold one name: the control gives
     /// the strongest, and one letting go leaves the others' input alone. While a replay plays, the handle comes back inactive.
     /// </summary>
+    [IgnoreMember]
     internal VirtualControlHandle HoldVirtualControl(string name, Vector4 value)
     {
         name ??= string.Empty;
         var handle = new VirtualControlHandle(this, name, value);
-        if (LiveInputBlocked)
+        if (LiveInputBlocked || FiniteInput.Refuses(value, "HoldVirtualControl"))
         {
             handle.Ended = true;
             return handle;
@@ -835,9 +938,11 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     /// <summary>A handle's new value; false (and nothing changes) when it no longer holds the control.</summary>
+    [IgnoreMember]
     internal bool UpdateVirtualHold(VirtualControlHandle handle, Vector4 value)
     {
         if (handle.Ended || LiveInputBlocked || !_virtualHolds.TryGetValue(handle.ControlKey, out var hold)) return false;
+        if (FiniteInput.Refuses(value, "VirtualControlHandle.SetValue")) return false;
         handle.HeldValue = value;
         WriteVirtual(handle.ControlKey, hold.Combined());
         return true;
@@ -864,6 +969,7 @@ internal partial class InputPlayer : Node, ISourceReader
         else if (left != before) WriteVirtual(name, left);
     }
 
+    [IgnoreMember]
     private void WriteVirtual(string name, Vector4 value)
     {
         if (IsRecording) Record(new RecordedInput { Kind = RecordedInputKind.Virtual, Name = name, Value = value });
@@ -871,6 +977,7 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     // Every handle on the virtual controls ends (the raw input they wrote is being cut off).
+    [IgnoreMember]
     private void EndVirtualHolds(string name = null)
     {
         if (_virtualHolds.Count == 0) return;
@@ -890,21 +997,26 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     /// <summary>Sets a named virtual control.</summary>
+    [IgnoreMember]
     public void SetVirtualControl(string name, Vector3 value) => SetVirtualControl(name, Lanes.Of(value));
 
     /// <summary>Sets a named virtual control to a rotation (stored as x, y, z, w).</summary>
+    [IgnoreMember]
     public void SetVirtualControl(string name, Quaternion value) => SetVirtualControl(name, Lanes.Of(value));
 
     /// <summary>Sets a named virtual control.</summary>
+    [IgnoreMember]
     public void SetVirtualControl(string name, Vector2 value) => SetVirtualControl(name, Lanes.Of(value));
 
     /// <summary>Sets a named virtual control.</summary>
+    [IgnoreMember]
     public void SetVirtualControl(string name, float value) => SetVirtualControl(name, Lanes.Of(value));
 
     /// <summary>
     /// Sets a virtual control to zero as cut off (not released): release-based triggers do not fire. Every handle holding
     /// it ends too (to let one contributor go, cancel its handle instead).
     /// </summary>
+    [IgnoreMember]
     public void CancelVirtualControl(string name, InputEndReason reason = InputEndReason.Cleared)
     {
         if (LiveInputBlocked) return;
@@ -913,23 +1025,27 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     /// <summary>Adds to a named virtual control for the next tick only, on top of its held value (drags, flicks).</summary>
+    [IgnoreMember]
     public void AddToVirtualControl(string name, Vector4 delta)
     {
-        if (LiveInputBlocked) return;
+        if (LiveInputBlocked || Refused(delta, "AddToVirtualControl")) return;
         if (IsRecording) Record(new RecordedInput { Kind = RecordedInputKind.VirtualDelta, Name = name ?? string.Empty, Value = delta });
         Raw.AddVirtualDelta(name, delta);
     }
 
     /// <summary>Adds to a named virtual control for the next tick only.</summary>
+    [IgnoreMember]
     public void AddToVirtualControl(string name, Vector3 delta) => AddToVirtualControl(name, Lanes.Of(delta));
 
     /// <summary>Adds to a named virtual control for the next tick only.</summary>
+    [IgnoreMember]
     public void AddToVirtualControl(string name, Vector2 delta) => AddToVirtualControl(name, Lanes.Of(delta));
 
     /// <summary>
     /// Forgets all raw input. Held actions end on the next tick as cut off (<see cref="ActionEvents.Canceled"/>
     /// with <paramref name="reason"/>), so release-based triggers do not fire.
     /// </summary>
+    [IgnoreMember]
     public void ClearRawInput(InputEndReason reason = InputEndReason.Cleared)
     {
         bool replayOwnsIt = _replay != null && !_replayFeeding && reason != InputEndReason.Replay;
@@ -960,19 +1076,26 @@ internal partial class InputPlayer : Node, ISourceReader
     /// Cuts off what is held through polling Godot's InputMap, then stops polling (a user whose route no longer
     /// polls it).
     /// </summary>
+    [IgnoreMember]
     internal void StopPollingInputMap(InputEndReason reason)
     {
-        // A polled action is not in the raw state: put each one held now there, then cut it, so the action ends
-        // canceled rather than released when polling stops.
-        foreach (var (key, name) in _inputMapNames)
+        // A polled action is not in the raw state: put each one held now there (held already: no input event), then
+        // cut it, so the action ends canceled rather than released when polling stops. The cuts are one input event
+        // (one loss): no step sees part of a chord of polled actions let go first.
+        Raw.BeginEventGroup();
+        try
         {
-            if (!InputMap.HasAction(name)) continue;
-            float held = Input.GetActionRawStrength(name);
-            if (held <= 0f) continue;
-            var channel = SourceKey.ForInputMapAction(key);
-            if (Raw.GetCurrent(channel).X < held) Raw.Set(channel, held);
-            Raw.Cancel(channel, reason);
+            foreach (var (key, name) in _inputMapNames)
+            {
+                if (!InputMap.HasAction(name)) continue;
+                float held = Input.GetActionRawStrength(name);
+                if (held <= 0f) continue;
+                var channel = SourceKey.ForInputMapAction(key);
+                if (Raw.GetCurrent(channel).X < held && !Raw.Adopt(channel, new Vector4(held, 0f, 0f, 0f))) Raw.Set(channel, held);
+                Raw.Cancel(channel, reason);
+            }
         }
+        finally { Raw.EndEventGroup(); }
         PollInputMap = false;
     }
 
@@ -982,11 +1105,19 @@ internal partial class InputPlayer : Node, ISourceReader
     /// Game action channels are shared with InputMap polling, so a user that loses its window while polling the
     /// InputMap has polled actions cut too.
     /// </summary>
+    [IgnoreMember]
     internal void ClearWindowInput(InputEndReason reason)
     {
-        Raw.ClearKeyboardMouse(reason);
-        Raw.ClearTouch(reason);
-        Raw.ClearInputMapActions(reason);
+        // The window's whole input is one loss: one input event, so no step sees its keys gone while its touches or game
+        // actions are still held (a chord of a key and a game action let go of one part first).
+        Raw.BeginEventGroup();
+        try
+        {
+            Raw.ClearKeyboardMouse(reason);
+            Raw.ClearTouch(reason);
+            Raw.ClearInputMapActions(reason);
+        }
+        finally { Raw.EndEventGroup(); }
         foreach (var action in _heldByActionEvents)
         {
             if (!_injections.TryGetValue(action, out var injection)) continue;
@@ -1006,6 +1137,7 @@ internal partial class InputPlayer : Node, ISourceReader
     /// The viewport whose pixels pointer positions are in (for <see cref="PointerSpaceModifier"/>).
     /// Defaults to this player's own viewport; set it for split screen or a SubViewport.
     /// </summary>
+    [IgnoreMember]
     public Viewport PointerViewport { get; set; }
 
     /// <summary>Overrides the pointer viewport's size, in pixels (tests, custom layouts).</summary>

@@ -32,7 +32,7 @@ public interface IEyeTracker
 /// "head/position", "head/orientation" (quaternion) and "head/rotation" (Euler). Bind with
 /// <c>@eye:gaze</c> or <c>InputSource.ForDeviceControl("eye", "gaze_centered")</c>; pair with a
 /// <see cref="DwellTrigger"/> for look-to-select. With no tracker connected the device disconnects,
-/// so input modes and prompts fall back to other devices.
+/// so control schemes and prompts fall back to other devices.
 /// </summary>
 public sealed class EyeTrackerBackend : InputBackend
 {

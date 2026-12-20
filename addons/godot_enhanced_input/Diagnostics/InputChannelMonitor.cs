@@ -6,7 +6,7 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-/// <summary>Receives every value written to a player's raw input channels (<see cref="InputUserDiagnostics.StartHardwareMonitor"/> attaches one).</summary>
+/// <summary>Receives every value written to a user's raw input channels (<see cref="InputUserDiagnostics.StartHardwareMonitor"/> attaches one).</summary>
 public interface IRawInputObserver
 {
     /// <summary>A channel was set to <paramref name="value"/> at <paramref name="usec"/> (microseconds on the state's clock).</summary>
@@ -16,7 +16,7 @@ public interface IRawInputObserver
 /// <summary>
 /// What an <see cref="InputChannelMonitor"/> measured for one control: the range it reached, where it rests
 /// and how much it jitters there (drift and noise), and how often new values arrived.
-/// <para>The sample rate is the rate at which <i>changed</i> values reached the player (Godot reports a
+/// <para>The sample rate is the rate at which <i>changed</i> values reached the user (Godot reports a
 /// joypad axis only when it changes, and delivers events once per frame unless agile event flushing is
 /// on): it is a lower bound of the hardware polling rate, not the polling rate itself, and says nothing
 /// about end-to-end latency.</para>
@@ -152,10 +152,10 @@ public sealed class ControlStatistics
 }
 
 /// <summary>
-/// Hardware diagnostics: watches every value a player's devices write (attach with
-/// <see cref="InputPlayer.StartHardwareMonitor"/>, or feed it yourself with <see cref="Observe"/>) and keeps
+/// Hardware diagnostics: watches every value a user's devices write (attach with
+/// <see cref="InputUserDiagnostics.StartHardwareMonitor"/>, or feed it yourself with <see cref="Observe(InputEvent, ulong)"/>) and keeps
 /// per-control statistics — range reached, resting offset (drift), noise and jitter at rest, and the
-/// measured rate new values arrived at — plus a list of <see cref="Findings"/> (a drifting stick, a noisy
+/// measured rate new values arrived at — plus a list of <see cref="Findings()"/> (a drifting stick, a noisy
 /// axis, a pedal that never reached its end).
 /// </summary>
 public sealed class InputChannelMonitor : IRawInputObserver
@@ -200,7 +200,7 @@ public sealed class InputChannelMonitor : IRawInputObserver
         stats.Add(value, usec, RestRadius, JitterBand);
     }
 
-    /// <summary>Feeds a Godot event (joypad axes and buttons, keys, mouse buttons) — for tools without a player.</summary>
+    /// <summary>Feeds a Godot event (joypad axes and buttons, keys, mouse buttons) — for tools without a user.</summary>
     public void Observe(InputEvent @event, ulong usec)
     {
         switch (@event)

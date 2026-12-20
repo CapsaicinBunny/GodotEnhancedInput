@@ -20,7 +20,7 @@ namespace GodotEnhancedInput;
 public abstract class InputBackend
 {
     /// <summary>The system this backend is attached to (set by <see cref="EnhancedInput.AddBackend"/>).</summary>
-    public EnhancedInput System { get; internal set; }
+    public EnhancedInput Host { get; internal set; }
 
     /// <summary>A short name for logs and debug views.</summary>
     public abstract string Name { get; }
@@ -29,53 +29,120 @@ public abstract class InputBackend
     public virtual void Attached() { }
 
     /// <summary>
-    /// Called once when the backend is removed. A backend with threads of its own stops them here and waits for them
-    /// (joins them) before returning: posting closes when this returns, and a thread still running then could post
-    /// into the next attachment if the backend is added again.
+    /// Called once when the backend is removed, after its <see cref="Attachment"/> ended (its token is canceled and it
+    /// refuses posts). A backend with threads of its own stops them here; a thread that posts through the attachment it
+    /// was started with can never reach a later attachment, even if it is not joined.
     /// </summary>
     public virtual void Detached() { }
 
-    /// <summary>Called every tick before the players are evaluated: read the hardware and write control values.</summary>
+    /// <summary>Called every tick before the users are evaluated: read the hardware and write control values.</summary>
     public virtual void Poll(double delta) { }
 
     // Work handed over by the backend's own threads. Posting is open only while the backend is attached, and the lock
     // makes opening, posting and dropping one at a time: a thread that posts just as the backend is removed either gets
-    // in before the drop (and is dropped with the rest) or finds posting closed. Each attachment has its own
-    // generation, so nothing posted during one runs during the next, even when it is re-added from a posted action.
+    // in before the drop (and is dropped with the rest) or finds posting closed. Each attachment is its own object
+    // (BackendAttachment): a post made through an old one is refused, so nothing from one attachment runs during the
+    // next, even when the backend is re-added from a posted action or an old thread is still running.
     private readonly object _postLock = new();
-    private Queue<Action> _posted = new(), _running = new();
-    private bool _accepting;
-    private int _generation;
-    private bool _warnedBacklog, _runningPosts;
+    private Queue<PostedWrite> _posted = new(), _running = new();
+    private readonly Dictionary<object, PostedWrite> _latest = new();   // waiting coalesced writes, by key
+    private BackendAttachment _attachment;
+    private bool _warnedBacklog, _warnedRefused, _runningPosts;
+    private long _refusedPosts;
+
+    private sealed class PostedWrite
+    {
+        public Action Write;
+        public object Key;
+    }
 
     // A poll finding more than this many waiting says so once per attachment: the backend posts faster than it is
-    // polled. Nothing is dropped for it.
+    // polled.
     internal const int PostBacklogWarning = 4096;
 
     /// <summary>
-    /// Hands work to the main thread: <paramref name="write"/> runs there when the host next polls this backend, just
-    /// before <see cref="Poll"/>, in the order posted. Safe from any thread: a backend reading hardware on a thread of
-    /// its own posts what it read (<c>Post(() =&gt; SetControl(...))</c>) instead of writing from that thread. A failing
-    /// action is reported and the others still run. Posting works only while the backend is attached (from
-    /// <see cref="EnhancedInput.AddBackend"/>, <see cref="Attached"/> included, until it is removed): what is posted
-    /// before that or after it, and what is still waiting when the backend is removed, is dropped, so a reading from
-    /// one attachment never reaches the next, provided the threads of that attachment are stopped and joined in
-    /// <see cref="Detached"/> (posting cannot tell an old thread from a new one). Nothing is dropped while attached,
-    /// however much waits: see <see cref="PendingPosts"/>.
+    /// The most posted actions that may wait for one poll (default 65,536). A post beyond it is refused: <see cref="Post"/>
+    /// returns false, <see cref="RefusedPosts"/> counts it and the host warns once per attachment. Coalesced posts
+    /// (<see cref="PostLatest"/>) that replace a waiting one never count twice. Override it to allow more, or fewer.
     /// </summary>
-    protected void Post(Action write)
+    protected virtual int MaxPendingPosts => 65_536;
+
+    /// <summary>
+    /// The current attachment: from <see cref="EnhancedInput.AddBackend"/> (<see cref="Attached"/> included) until the
+    /// backend is removed; null while detached. A thread the backend starts takes it along and posts through it
+    /// (<see cref="BackendAttachment.Post"/>) and watches its <see cref="BackendAttachment.Token"/>: once the backend is
+    /// removed, that attachment refuses posts and its token is canceled, even if the backend is added again at once.
+    /// </summary>
+    protected BackendAttachment Attachment
     {
-        ArgumentNullException.ThrowIfNull(write);
-        lock (_postLock)
+        get
         {
-            if (_accepting) _posted.Enqueue(write);
+            lock (_postLock) return _attachment;
         }
     }
 
     /// <summary>
+    /// Hands work to the main thread through the current <see cref="Attachment"/>: <paramref name="write"/> runs there
+    /// when the host next polls this backend, just before <see cref="Poll"/>, in the order posted. Safe from any thread:
+    /// a backend reading hardware on a thread of its own posts what it read (<c>Post(() =&gt; SetControl(...))</c>)
+    /// instead of writing from that thread. A failing action is reported and the others still run. False when the
+    /// backend is not attached, or when <see cref="MaxPendingPosts"/> actions already wait (see <see cref="RefusedPosts"/>).
+    /// A thread that may outlive its attachment posts through the <see cref="BackendAttachment"/> it was started with.
+    /// </summary>
+    protected bool Post(Action write)
+    {
+        ArgumentNullException.ThrowIfNull(write);
+        lock (_postLock) return _attachment != null && Enqueue(_attachment, write, null);
+    }
+
+    /// <summary>
+    /// <see cref="Post"/> for a continuous reading whose latest value is all that matters (a stick, a pose, a gaze
+    /// point): when an action posted with the same <paramref name="key"/> still waits, this one replaces it, in its place
+    /// in the order. Post every change of a button with <see cref="Post"/> instead, so every press is posted.
+    /// </summary>
+    protected bool PostLatest(object key, Action write)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(write);
+        lock (_postLock) return _attachment != null && Enqueue(_attachment, write, key);
+    }
+
+    // Under the lock: queues a write for the attachment that is current, coalescing by key.
+    private bool Enqueue(BackendAttachment attachment, Action write, object key)
+    {
+        if (attachment == null || !ReferenceEquals(attachment, _attachment)) return false;
+        if (key != null && _latest.TryGetValue(key, out var waiting))
+        {
+            waiting.Write = write;
+            return true;
+        }
+        if (_posted.Count >= Math.Max(1, MaxPendingPosts))
+        {
+            _refusedPosts++;
+            if (!_warnedRefused)
+            {
+                _warnedRefused = true;
+                GD.PushWarning($"[GodotEnhancedInput] backend {Name}: {_posted.Count} posted actions already wait; further posts are refused until the host polls (MaxPendingPosts). A refused post may have been a release: write the current state of your controls at the next Poll (RefusedPosts counts refusals).");
+            }
+            return false;
+        }
+        var entry = new PostedWrite { Write = write, Key = key };
+        _posted.Enqueue(entry);
+        if (key != null) _latest[key] = entry;
+        return true;
+    }
+
+    // Through an attachment object: refused once it is no longer the current one.
+    internal bool PostThrough(BackendAttachment attachment, Action write, object key)
+    {
+        ArgumentNullException.ThrowIfNull(write);
+        lock (_postLock) return Enqueue(attachment, write, key);
+    }
+
+    /// <summary>
     /// How many posted actions are waiting for the next poll (safe from any thread). A reading thread that finds it
-    /// growing posts faster than the host polls: post only the latest value of a continuous control, and every change
-    /// of a button, rather than every report.
+    /// growing posts faster than the host polls: post continuous readings with <see cref="PostLatest"/>, and every change
+    /// of a button with <see cref="Post"/>, rather than every report.
     /// </summary>
     protected int PendingPosts
     {
@@ -85,13 +152,29 @@ public abstract class InputBackend
         }
     }
 
-    // From AddBackend, before Attached: posting opens for this attachment.
+    /// <summary>
+    /// How many posts <see cref="MaxPendingPosts"/> refused during the current attachment (safe from any thread). A refused
+    /// post may have been a release: when this grows, write the current state of the backend's controls at the next
+    /// <see cref="Poll"/>, so nothing stays held that the device released (writing a value a control already has changes
+    /// nothing, so a control held all along stays held without a new press).
+    /// </summary>
+    protected long RefusedPosts
+    {
+        get
+        {
+            lock (_postLock) return _refusedPosts;
+        }
+    }
+
+    // From AddBackend, before Attached: posting opens for a new attachment.
     internal void OpenPosts()
     {
         lock (_postLock)
         {
-            _accepting = true;
+            _attachment = new BackendAttachment(this);
             _warnedBacklog = false;
+            _warnedRefused = false;
+            _refusedPosts = 0;
         }
     }
 
@@ -99,25 +182,26 @@ public abstract class InputBackend
     internal void RunPosted()
     {
         if (_runningPosts) return;   // a posted action that ticks the host: the rest still run, in order, after it
-        int generation;
+        BackendAttachment attachment;
         lock (_postLock)
         {
             if (_posted.Count == 0) return;
             (_posted, _running) = (_running, _posted);
-            generation = _generation;
+            _latest.Clear();
+            attachment = _attachment;
         }
         if (_running.Count > PostBacklogWarning && !_warnedBacklog)
         {
             _warnedBacklog = true;
-            GD.PushWarning($"[GodotEnhancedInput] backend {Name}: {_running.Count} posted actions waited for one poll; post only what changed.");
+            GD.PushWarning($"[GodotEnhancedInput] backend {Name}: {_running.Count} posted actions waited for one poll; post only what changed (PostLatest for continuous readings).");
         }
         _runningPosts = true;
         try
         {
-            while (_running.TryDequeue(out var write))
+            while (_running.TryDequeue(out var entry))
             {
-                if (System == null || Volatile.Read(ref _generation) != generation) break;   // removed by a posted action
-                try { write(); }
+                if (Host == null || attachment == null || !attachment.IsActive) break;   // removed by a posted action
+                try { entry.Write(); }
                 catch (Exception e) { GD.PushError($"[GodotEnhancedInput] backend {Name}: a posted action failed: {e}"); }
             }
         }
@@ -128,21 +212,27 @@ public abstract class InputBackend
         }
     }
 
-    // From RemoveBackend: posting closes, and what waits is dropped.
-    internal void DropPosted()
+    // From RemoveBackend, before Detached: the attachment ends (its token is canceled, posting through it closes).
+    internal void EndAttachment()
     {
+        BackendAttachment ended;
         lock (_postLock)
         {
-            _accepting = false;
-            _generation++;
+            ended = _attachment;
+            _attachment = null;
             _posted.Clear();
+            _latest.Clear();
         }
+        ended?.End();
     }
 
+    // From RemoveBackend, after Detached: what was posted in the meantime is dropped too.
+    internal void DropPosted() => EndAttachment();
+
     /// <summary>
-    /// Offered every input event the system receives, before the players see it (once per event): a backend whose
+    /// Offered every input event the system receives, before the users see it (once per event): a backend whose
     /// hardware Godot reports as events (MIDI) writes its controls here. True when the event was this backend's, so the
-    /// players do not get it.
+    /// users do not get it.
     /// </summary>
     public virtual bool HandleEvent(InputEvent @event) => false;
 
@@ -175,7 +265,7 @@ public abstract class InputBackend
     /// runtime index (<see cref="InputDeviceInfo.Index"/>), and this backend keeps using its own.
     /// </summary>
     protected InputDeviceInfo AddDevice(string deviceType, int index, string name, string guid = null)
-        => System?.RegisterCustomDevice(this, deviceType, index, name, guid, null);
+        => Host?.RegisterCustomDevice(this, deviceType, index, name, guid, null);
 
     /// <summary>
     /// Registers (or re-connects) a device of this backend with what it has (see <see cref="SetDeviceFeatures"/>), so
@@ -183,7 +273,7 @@ public abstract class InputBackend
     /// from the start. Otherwise as <see cref="AddDevice(string, int, string, string)"/>.
     /// </summary>
     protected InputDeviceInfo AddDevice(string deviceType, int index, string name, string guid, ControllerFeatures features)
-        => System?.RegisterCustomDevice(this, deviceType, index, name, guid, features);
+        => Host?.RegisterCustomDevice(this, deviceType, index, name, guid, features);
 
     /// <summary>
     /// Says what one of this backend's devices has: <see cref="ControllerFeatures.Rumble"/> (or trigger or HD rumble),
@@ -195,10 +285,10 @@ public abstract class InputBackend
     /// call this for a device whose features change once connected (no event says so).
     /// </summary>
     protected void SetDeviceFeatures(string deviceType, int index, ControllerFeatures features)
-        => System?.SetCustomDeviceFeatures(this, deviceType, index, features);
+        => Host?.SetCustomDeviceFeatures(this, deviceType, index, features);
 
     /// <summary>Marks a device as disconnected and releases its controls.</summary>
-    protected void RemoveDevice(string deviceType, int index) => System?.UnregisterCustomDevice(this, deviceType, index);
+    protected void RemoveDevice(string deviceType, int index) => Host?.UnregisterCustomDevice(this, deviceType, index);
 
     /// <summary>Writes a control value (buttons 0/1, axes, vectors, positions).</summary>
     protected void SetControl(string deviceType, int index, string control, Vector3 value)
@@ -210,7 +300,7 @@ public abstract class InputBackend
 
     /// <summary>Sets a control of one of this backend's devices (up to four components).</summary>
     protected void SetControl(string deviceType, int index, string control, Vector4 value)
-        => System?.SetDeviceControl(this, deviceType, index, control, value, tracked: false);
+        => Host?.SetDeviceControl(this, deviceType, index, control, value, tracked: false);
 
     /// <summary>
     /// Sets a control with the moment the hardware reported the change: <paramref name="timestampUsec"/> in
@@ -220,7 +310,7 @@ public abstract class InputBackend
     /// before the tick's start counts as its start; 0 is the same as no timestamp.
     /// </summary>
     protected void SetControl(string deviceType, int index, string control, Vector4 value, ulong timestampUsec)
-        => System?.SetDeviceControl(this, deviceType, index, control, value, tracked: false, timestampUsec);
+        => Host?.SetDeviceControl(this, deviceType, index, control, value, tracked: false, timestampUsec);
 
     /// <inheritdoc cref="SetControl(string, int, string, Vector4, ulong)"/>
     protected void SetControl(string deviceType, int index, string control, float value, ulong timestampUsec)
@@ -232,7 +322,7 @@ public abstract class InputBackend
     /// <see cref="ClearControl"/> when tracking is lost.
     /// </summary>
     protected void SetTrackedControl(string deviceType, int index, string control, Vector4 value)
-        => System?.SetDeviceControl(this, deviceType, index, control, value, tracked: true);
+        => Host?.SetDeviceControl(this, deviceType, index, control, value, tracked: true);
 
     /// <inheritdoc cref="SetTrackedControl(string, int, string, Vector4)"/>
     protected void SetTrackedControl(string deviceType, int index, string control, Vector3 value)
@@ -244,7 +334,7 @@ public abstract class InputBackend
 
     /// <summary>A control has no value any more (tracking lost): actions reading it end canceled with <see cref="InputEndReason.TrackingLost"/>.</summary>
     protected void ClearControl(string deviceType, int index, string control)
-        => System?.ClearDeviceControl(this, deviceType, index, control);
+        => Host?.ClearDeviceControl(this, deviceType, index, control);
 
     /// <summary>
     /// Commits a whole pose of one of this backend's devices at once: "&lt;pose&gt;/position", "/orientation"
@@ -253,11 +343,11 @@ public abstract class InputBackend
     /// <see cref="ActionValueKind.Pose3D"/> reading knows its fields belong together. Untracked parts are cleared.
     /// </summary>
     protected void SetPose(string deviceType, int index, string poseName, in InputPose pose)
-        => System?.SetDevicePose(this, deviceType, index, poseName, pose);
+        => Host?.SetDevicePose(this, deviceType, index, poseName, pose);
 
     /// <summary>A pose lost tracking: every part is cleared at once (actions reading it end canceled with <see cref="InputEndReason.TrackingLost"/>).</summary>
     protected void ClearPose(string deviceType, int index, string poseName)
-        => System?.SetDevicePose(this, deviceType, index, poseName, default);
+        => Host?.SetDevicePose(this, deviceType, index, poseName, default);
 
     /// <summary>
     /// Commits a whole skeleton (a hand, a body) of one of this backend's devices as one sample: the control
@@ -266,24 +356,62 @@ public abstract class InputBackend
     /// skeleton clears it.
     /// </summary>
     protected void SetSkeleton(string deviceType, int index, string name, InputSkeleton skeleton)
-        => System?.SetDeviceSkeleton(this, deviceType, index, name, skeleton);
+        => Host?.SetDeviceSkeleton(this, deviceType, index, name, skeleton);
 
     /// <summary>A skeleton lost tracking: actions reading it end canceled with <see cref="InputEndReason.TrackingLost"/>.</summary>
     protected void ClearSkeleton(string deviceType, int index, string name)
-        => System?.SetDeviceSkeleton(this, deviceType, index, name, null);
+        => Host?.SetDeviceSkeleton(this, deviceType, index, name, null);
 
     /// <summary>
     /// Commits a custom value (<see cref="ActionValue.FromCustom"/>: its record, four numeric lanes, its flags) of a
     /// control of one of this backend's devices as one sample. A value without <see cref="ActionValueFlags.Present"/> clears it.
     /// </summary>
     protected void SetCustom(string deviceType, int index, string control, in ActionValue sample)
-        => System?.SetDeviceCustom(this, deviceType, index, control, sample);
+        => Host?.SetDeviceCustom(this, deviceType, index, control, sample);
 
     /// <summary>A custom control has no reading any more.</summary>
     protected void ClearCustom(string deviceType, int index, string control)
-        => System?.SetDeviceCustom(this, deviceType, index, control, default);
+        => Host?.SetDeviceCustom(this, deviceType, index, control, default);
 
     /// <summary>Writes a scalar control value.</summary>
     protected void SetControl(string deviceType, int index, string control, float value)
         => SetControl(deviceType, index, control, Lanes.Of(value));
+}
+
+/// <summary>
+/// One attachment of an <see cref="InputBackend"/> to a host: from <see cref="EnhancedInput.AddBackend"/> until the backend
+/// is removed. A thread the backend starts takes the attachment along, posts through it and stops when its
+/// <see cref="Token"/> is canceled: an attachment that ended refuses every post, so an old thread never writes into a
+/// later attachment of the same backend. Safe from any thread.
+/// </summary>
+public sealed class BackendAttachment
+{
+    private readonly InputBackend _backend;
+    private readonly CancellationTokenSource _ending = new();
+    private volatile bool _active = true;
+
+    internal BackendAttachment(InputBackend backend) => _backend = backend;
+
+    /// <summary>Canceled when the attachment ends, before <see cref="InputBackend.Detached"/> is called.</summary>
+    public CancellationToken Token => _ending.Token;
+
+    /// <summary>True until the backend is removed.</summary>
+    public bool IsActive => _active;
+
+    /// <summary>Like the backend's own <c>Post</c>, for this attachment only: false once it ended.</summary>
+    public bool Post(Action write) => _active && _backend.PostThrough(this, write, null);
+
+    /// <summary>Like the backend's own <c>PostLatest</c>, for this attachment only: false once it ended.</summary>
+    public bool PostLatest(object key, Action write)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        return _active && _backend.PostThrough(this, write, key);
+    }
+
+    internal void End()
+    {
+        if (!_active) return;
+        _active = false;
+        _ending.Cancel();
+    }
 }

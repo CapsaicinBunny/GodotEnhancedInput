@@ -62,6 +62,7 @@ public partial class ActionStatusCondition : InputCondition
     [Export] public string Joint { get; set; } = string.Empty;
 
     /// <summary>A condition asking about an action's reading.</summary>
+    [IgnoreMember]
     public static ActionStatusCondition Of(EnhancedInputAction action, ActionStatus status, string joint = "")
         => new() { Action = action, Status = status, Joint = joint ?? string.Empty };
 
@@ -73,7 +74,7 @@ public partial class ActionStatusCondition : InputCondition
     }
 
     /// <summary>Whether a value has a status (the joint for <see cref="ActionStatus.JointTracked"/>).</summary>
-    public static bool Holds(in ActionValue value, ActionStatus status, string joint = null) => status switch
+    internal static bool Holds(in ActionValue value, ActionStatus status, string joint = null) => status switch
     {
         ActionStatus.Present => value.IsPresent,
         ActionStatus.Valid => value.IsValid,
@@ -93,11 +94,12 @@ public partial class ActionStatusCondition : InputCondition
     };
 
     /// <summary>A status by name, as rules spell it ("hovering", "rotation_tracked"); false when there is none.</summary>
-    public static bool TryParse(string name, out ActionStatus status)
+    internal static bool TryParse(string name, out ActionStatus status)
         => Enum.TryParse((name ?? string.Empty).Replace("_", string.Empty), ignoreCase: true, out status) && Enum.IsDefined(status);
 
     /// <summary>Whether a status can ever hold for a kind (the validator warns when it cannot).</summary>
-    public static bool AppliesTo(ActionStatus status, ActionValueKind kind) => status switch
+    [IgnoreMember]
+    internal static bool AppliesTo(ActionStatus status, ActionValueKind kind) => status switch
     {
         ActionStatus.Present or ActionStatus.Valid or ActionStatus.Actuated => true,
         ActionStatus.Tracked => kind is ActionValueKind.Pose3D or ActionValueKind.Pose2D or ActionValueKind.Skeleton,
@@ -119,7 +121,7 @@ public partial class ActionStatusCondition : InputCondition
     public override string Describe() => $"{NameOf(Action)} {StatusWords}";
 
     /// <summary>The status in words: "hovering", "rotation tracked", "joint index_tip tracked".</summary>
-    public string StatusWords => _status switch
+    internal string StatusWords => _status switch
     {
         ActionStatus.PositionTracked => "position tracked",
         ActionStatus.RotationTracked => "rotation tracked",

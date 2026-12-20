@@ -76,19 +76,21 @@ public partial class EnhancedInputDock : VBoxContainer
         Name = "Enhanced Input";
         CustomMinimumSize = new Vector2(0, 260);
         _theme = EditorInterface.Singleton.GetEditorTheme();
+        // First in every frame, so that after a C# reload the plugin replaces the dock before other parts process.
+        ProcessPriority = int.MinValue;
         BuildUi();
     }
 
     /// <inheritdoc/>
     public override void _Ready()
     {
-        Input.Singleton.JoyConnectionChanged += OnJoyConnectionChanged;
-        EditorInterface.Singleton.GetResourceFilesystem().FilesystemChanged += OnFilesystemChanged;
-        EditorInterface.Singleton.GetInspector().PropertyEdited += OnInspectorPropertyEdited;
-        if (_plugin != null) _plugin.ResourceSaved += OnResourceSaved;
+        Listen(Input.Singleton, Input.SignalName.JoyConnectionChanged, MethodName.OnJoyConnectionChanged);
+        Listen(EditorInterface.Singleton.GetResourceFilesystem(), EditorFileSystem.SignalName.FilesystemChanged, MethodName.OnFilesystemChanged);
+        Listen(EditorInterface.Singleton.GetInspector(), EditorInspector.SignalName.PropertyEdited, MethodName.OnInspectorPropertyEdited);
+        Listen(_plugin, EditorPlugin.SignalName.ResourceSaved, MethodName.OnResourceSaved);
         // Long tooltips break into lines: the ones built already, and those of every control added later.
         DockUi.WrapTooltips(this);
-        GetTree().NodeAdded += OnNodeAdded;
+        Listen(GetTree(), SceneTree.SignalName.NodeAdded, MethodName.OnNodeAdded);
         Refresh();
     }
 
@@ -102,15 +104,32 @@ public partial class EnhancedInputDock : VBoxContainer
     /// <inheritdoc/>
     public override void _ExitTree()
     {
-        Input.Singleton.JoyConnectionChanged -= OnJoyConnectionChanged;
-        if (IsInsideTree()) GetTree().NodeAdded -= OnNodeAdded;
-        var fs = EditorInterface.Singleton.GetResourceFilesystem();
-        if (fs != null) fs.FilesystemChanged -= OnFilesystemChanged;
-        var inspector = EditorInterface.Singleton.GetInspector();
-        if (inspector != null) inspector.PropertyEdited -= OnInspectorPropertyEdited;
-        if (_plugin != null && IsInstanceValid(_plugin)) _plugin.ResourceSaved -= OnResourceSaved;
+        Unlisten(Input.Singleton, Input.SignalName.JoyConnectionChanged, MethodName.OnJoyConnectionChanged);
+        if (IsInsideTree()) Unlisten(GetTree(), SceneTree.SignalName.NodeAdded, MethodName.OnNodeAdded);
+        Unlisten(EditorInterface.Singleton.GetResourceFilesystem(), EditorFileSystem.SignalName.FilesystemChanged, MethodName.OnFilesystemChanged);
+        Unlisten(EditorInterface.Singleton.GetInspector(), EditorInspector.SignalName.PropertyEdited, MethodName.OnInspectorPropertyEdited);
+        Unlisten(_plugin, EditorPlugin.SignalName.ResourceSaved, MethodName.OnResourceSaved);
         ExitTools();
     }
+
+    // The dock listens to editor-wide signals by method name, not with C# delegates: when the editor reloads the C#
+    // assembly (a rebuild) it keeps this dock until the plugin replaces it, and a delegate connection would come
+    // back broken, failing on every emission and on disconnect, where a connection by name keeps working (#172).
+    private void Listen(GodotObject source, StringName signal, StringName method)
+    {
+        var callable = new Callable(this, method);
+        if (source != null && !source.IsConnected(signal, callable)) source.Connect(signal, callable);
+    }
+
+    private void Unlisten(GodotObject source, StringName signal, StringName method)
+    {
+        var callable = new Callable(this, method);
+        if (source != null && IsInstanceValid(source) && source.IsConnected(signal, callable)) source.Disconnect(signal, callable);
+    }
+
+    // After a C# reload the editor keeps this dock without its C# state until the plugin replaces it on its next
+    // frame (#172); signals, deferred calls and input that reach it before then are ignored.
+    private bool Stale => _ui == null;
 
     private static bool IsOurs(GodotObject o)
         => o is EnhancedInputAction or EnhancedInputMappingContext or EnhancedInputConfig or ActionBinding or InputSource or InputModifier or InputTrigger
@@ -119,6 +138,7 @@ public partial class EnhancedInputDock : VBoxContainer
     // Edits made in the Inspector show up here at once.
     private void OnInspectorPropertyEdited(string property)
     {
+        if (Stale) return;
         var edited = EditorInterface.Singleton.GetInspector().GetEditedObject();
         if (ConfigOwningLayoutPart(edited) is { } config)
         {
@@ -131,6 +151,7 @@ public partial class EnhancedInputDock : VBoxContainer
 
     private void OnResourceSaved(Resource resource)
     {
+        if (Stale) return;
         if (resource is EnhancedInputAction action && _actionFiles.All(a => a.Action != action)
             || resource is EnhancedInputMappingContext context && _contexts.All(c => c.Context != context)
             || resource is EnhancedInputConfig config && _configs.All(c => c.Config != config))
@@ -147,12 +168,14 @@ public partial class EnhancedInputDock : VBoxContainer
 
     private void DeferredRevalidate()
     {
+        if (Stale) return;
         _revalidateQueued = false;
         Revalidate();
     }
 
     private void OnJoyConnectionChanged(long device, bool connected)
     {
+        if (Stale) return;
         RefreshPads();
         if (GlyphChoice == GlyphsAuto) RebuildBindings();   // the glyphs follow the connected pad
     }
@@ -168,6 +191,7 @@ public partial class EnhancedInputDock : VBoxContainer
 
     private void DeferredRefresh()
     {
+        if (Stale) return;
         _refreshQueued = false;
         Refresh();
     }
@@ -214,7 +238,7 @@ public partial class EnhancedInputDock : VBoxContainer
         var row = _ui.Row(8);
         panel.AddChild(row);
 
-        var logo = AssetIcon("res://addons/godot_enhanced_input/icon.svg", "InputEventAction");
+        var logo = AssetIcon("res://addons/godot_enhanced_input/project-icon.png", "InputEventAction");
         if (logo != null)
             row.AddChild(new TextureRect { Texture = logo, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, CustomMinimumSize = new Vector2(_ui.Px(18), _ui.Px(18)) });
         var brand = new Label { Text = "Enhanced Input" };
@@ -513,7 +537,46 @@ public partial class EnhancedInputDock : VBoxContainer
     // ------------------------------------------------------------------
 
     private void Change(string label, GodotObject target, StringName property, Variant value)
-        => _plugin.GetUndoRedo().Commit(label, undo => undo.SetProperty(target, property, value), this, MethodName.SaveContext, _selectedPath);
+        => Commit(label, undo => undo.SetProperty(target, property, value), MethodName.SaveContext, _selectedPath);
+
+    // An undo step runs the dock's method (a save) through the plugin, never on this dock: every C# rebuild frees the
+    // dock and the plugin builds another (#172), and Godot's UndoRedo skips a method of an object that is gone, so
+    // undoing or redoing an edit made before a rebuild set the value back but saved nothing.
+    // EnhancedInputPlugin.RunOnDock passes the call to whichever dock is current when the step runs.
+
+    /// <summary>One undo step named <paramref name="label"/>: <paramref name="fill"/> adds its changes, then this dock's
+    /// <paramref name="method"/> runs after doing and after undoing it.</summary>
+    private void Commit(string label, Action<EditorUndoRedoManager> fill, StringName method, params Variant[] args)
+    {
+        var undo = _plugin.GetUndoRedo();
+        undo.CreateAction(label);
+        fill(undo);
+        CallAfter(undo, method, args);
+        undo.CommitAction();
+    }
+
+    private void CallAfter(EditorUndoRedoManager undo, StringName method, params Variant[] args)
+    {
+        AddDo(undo, method, args);
+        AddUndo(undo, method, args);
+    }
+
+    private void AddDo(EditorUndoRedoManager undo, StringName method, params Variant[] args)
+        => undo.AddDoMethod(_plugin, EnhancedInputPlugin.MethodName.RunOnDock, method, new Godot.Collections.Array(args));
+
+    private void AddUndo(EditorUndoRedoManager undo, StringName method, params Variant[] args)
+        => undo.AddUndoMethod(_plugin, EnhancedInputPlugin.MethodName.RunOnDock, method, new Godot.Collections.Array(args));
+
+    /// <summary>
+    /// Runs the dock <paramref name="method"/> of an undo step (see <see cref="Commit"/>). A dock the plugin has just
+    /// built outside the tree (a closed dock) has not read the project yet; it reads it first.
+    /// </summary>
+    internal void RunUndoStep(StringName method, Godot.Collections.Array args)
+    {
+        if (Stale) return;
+        if (!IsNodeReady()) Refresh();
+        Callv(method, args);
+    }
 
     private void OnActionPicked(long index)
     {
@@ -534,8 +597,8 @@ public partial class EnhancedInputDock : VBoxContainer
         var folder = _selectedPath.GetBaseDir();
         var path = $"{folder}/{name.ToLowerInvariant().Replace(' ', '_')}.tres";
         if (FileAccess.FileExists(path)) { SetStatus($"{path} already exists."); return; }
-        var error = ResourceSaver.Save(action, path);
-        if (error != Error.Ok) { SetStatus($"Could not save {path}: {error}"); return; }
+        var error = SafeResourceSave.Save(action, path);
+        if (error != Error.Ok) { SetStatus(SafeResourceSave.Failure(path, error, edit: false)); return; }
         var saved = ResourceLoader.Load<EnhancedInputAction>(path);
         _newActionName.Text = string.Empty;
         Change("Create action", binding, ActionBinding.PropertyName.Action, saved);
@@ -813,8 +876,8 @@ public partial class EnhancedInputDock : VBoxContainer
             foreach (var m in moving)
                 if (m != null && m.Action != targetAction)
                     undo.SetProperty(m, ActionBinding.PropertyName.Action, targetAction, m.Action);
-        if (from != to) undo.CallAfter(this, MethodName.SaveContext, toPath);
-        undo.CallAfter(this, MethodName.SaveContext, fromPath);
+        if (from != to) CallAfter(undo, MethodName.SaveContext, toPath);
+        CallAfter(undo, MethodName.SaveContext, fromPath);
 
         _selectedPath = toPath;
         _groupSelected = !joinGroup;
@@ -891,8 +954,8 @@ public partial class EnhancedInputDock : VBoxContainer
             new[] { ("*.tres", "Input mapping context") }, path =>
             {
                 var context = EnhancedInputMappingContext.Create(path.GetFile().GetBaseName());
-                var error = ResourceSaver.Save(context, path);
-                SetStatus(error == Error.Ok ? $"Created {path}" : $"Could not save {path}: {error}");
+                var error = SafeResourceSave.Save(context, path);
+                SetStatus(error == Error.Ok ? $"Created {path}" : SafeResourceSave.Failure(path, error, edit: false));
                 EditorInterface.Singleton.GetResourceFilesystem().UpdateFile(path);
                 _selectedPath = path;
                 _selectedIndex = -1;
@@ -909,47 +972,101 @@ public partial class EnhancedInputDock : VBoxContainer
             });
 
     /// <summary>
-    /// Saves the project's Input Map as action files and one mapping context in a folder; existing action
-    /// files of the same name are used as they are, never overwritten. Returns what happened.
+    /// Saves the project's Input Map as action files and one mapping context in a folder. Every file is planned before
+    /// anything is written (<see cref="InputMapImportFiles"/>): an action file already there that holds the action of
+    /// exactly the same name is used as it is, never written; every other action gets a file name nothing in the folder
+    /// and no other action has (<c>jump.tres</c>, else <c>jump_2.tres</c>…), so no action is merged with another and no
+    /// file that is there is overwritten. Only an action found in more than one file stops the import, with nothing
+    /// written. A save that fails part way stops it there: the files it created are kept and named, and no file that was
+    /// there before is changed or removed; importing again uses them. Returns what happened.
     /// </summary>
-    internal static string SaveImportedInputMap(string dir)
+    internal static string SaveImportedInputMap(string dir) => SaveImportedInputMap(dir, SafeResourceSave.Save);
+
+    /// <summary>
+    /// <see cref="SaveImportedInputMap(string)"/> with the save step given: the tests pass one that fails the ways a full
+    /// disk does. The plugin always saves with <see cref="SafeResourceSave.Save(Resource, string)"/>.
+    /// </summary>
+    internal static string SaveImportedInputMap(string dir, Func<Resource, string, Error> save)
+        => SaveImportedInputMap(dir, save, InputMapImportFiles.Reader.Editor);
+
+    /// <summary>
+    /// <see cref="SaveImportedInputMap(string, Func{Resource, string, Error})"/> with the way files are read given: the
+    /// tests pass one whose cache gives nothing back for a file, as after a collection (<see cref="InputMapImportFiles.At(string, InputMapImportFiles.Reader)"/>).
+    /// </summary>
+    internal static string SaveImportedInputMap(string dir, Func<Resource, string, Error> save, InputMapImportFiles.Reader reader)
     {
         var imported = InputMapImporter.FromProjectSettings();
         if (imported.Actions.Count == 0) return "The Input Map has no actions of its own (Godot's built-in ui_* actions are left out).";
-        DirAccess.MakeDirRecursiveAbsolute(dir);
-        var saved = new Dictionary<EnhancedInputAction, EnhancedInputAction>();
-        int created = 0, reused = 0;
-        foreach (var action in imported.Actions)
+        if (!DirAccess.DirExistsAbsolute(dir))
         {
-            var path = dir.PathJoin(FileNameFor(action.Name) + ".tres");
-            if (FileAccess.FileExists(path) && ResourceLoader.Load(path) is EnhancedInputAction existing)
+            var made = DirAccess.MakeDirRecursiveAbsolute(dir);
+            if (made != Error.Ok) return $"Nothing was imported: the folder {dir} could not be made ({made}).";
+        }
+        string[] entries;
+        using (var folder = DirAccess.Open(dir))
+        {
+            if (folder == null) return $"Nothing was imported: the folder {dir} could not be read ({DirAccess.GetOpenError()}).";
+            folder.IncludeHidden = true;
+            entries = folder.GetFiles().Concat(folder.GetDirectories()).ToArray();
+        }
+        var plan = InputMapImportFiles.Make(imported.Actions.Select(a => a.Name).ToList(), entries, file => InputMapImportFiles.At(dir.PathJoin(file), reader));
+        if (plan.Unidentified.Count > 0)
+            return $"Nothing was imported, and no file was written or changed: Godot gave nothing back for "
+                + $"{string.Join(", ", plan.Unidentified.Select(dir.PathJoin))}, a file it still holds, so the import cannot tell "
+                + "which action it holds. This is a Godot 4.8 resource-lifetime defect, and the editor may close unexpectedly "
+                + "soon after it. Save your work, restart the editor, and import again.";
+        if (plan.Ambiguities.Count > 0)
+            return $"Nothing was imported into {dir}: {string.Join("; ", plan.Ambiguities)}. Each action is used from one file: "
+                + "delete or move the extra files, or rename the action they hold, and import again.";
+
+        var saved = new Dictionary<EnhancedInputAction, EnhancedInputAction>();
+        var created = new List<string>();
+        int reused = 0;
+        string Stopped(string failure, int from)
+        {
+            int unsaved = Enumerable.Range(from, imported.Actions.Count - from).Count(n => plan.Reused[n] == null);
+            var text = $"{failure} The import stopped there. "
+                + (created.Count == 0 ? "No file was created" : $"Created and kept: {string.Join(", ", created)}")
+                + (reused > 0 ? $"; {reused} existing action file(s) used as they were" : "")
+                + $". Not saved: {(unsaved > 0 ? $"{unsaved} action(s) and " : "")}the mapping context. No file that was there before was changed or removed; "
+                + "importing again uses the files created.";
+            GD.PushError($"[GodotEnhancedInput] Import InputMap: {text}");
+            return text;
+        }
+        for (int i = 0; i < imported.Actions.Count; i++)
+        {
+            var action = imported.Actions[i];
+            if (plan.Reused[i] is { } existing)
             {
                 saved[action] = existing;
                 reused++;
                 continue;
             }
-            var error = ResourceSaver.Save(action, path);
-            if (error != Error.Ok) return $"Could not save {path}: {error}";
-            saved[action] = ResourceLoader.Load<EnhancedInputAction>(path);
-            created++;
+            var path = dir.PathJoin(plan.Files[i]);
+            if (InputMapImportFiles.Exists(path)) return Stopped($"{path} appeared during the import and was left as it is.", i);
+            var error = save(action, path);
+            if (error != Error.Ok) return Stopped(SafeResourceSave.Failure(path, error, edit: false), i);
+            created.Add(path);
+            // The editor may still hold another resource for a path whose file was deleted: then the mappings cannot
+            // point at the new file, so the import stops (a cast here threw before, part way through).
+            if (ResourceLoader.Load(path) is not EnhancedInputAction loaded)
+                return Stopped($"{path} was saved, but the editor holds another resource for that path.", i + 1);
+            saved[action] = loaded;
         }
         foreach (var binding in imported.Context.Bindings) binding.Action = saved[binding.Action];
-        var contextPath = dir.PathJoin("input_map.tres");
-        for (int n = 2; FileAccess.FileExists(contextPath); n++) contextPath = dir.PathJoin($"input_map_{n}.tres");
-        var contextError = ResourceSaver.Save(imported.Context, contextPath);
-        if (contextError != Error.Ok) return $"Could not save {contextPath}: {contextError}";
-        var text = $"Imported {imported.Actions.Count} action(s) ({created} new, {reused} existing) and {imported.Context.Bindings.Count} mapping(s) into {contextPath}.";
-        if (imported.Skipped.Count > 0) text += $" Skipped {imported.Skipped.Count} event(s) without an equivalent: {string.Join("; ", imported.Skipped)}.";
-        if (imported.Approximated.Count > 0) text += $" Approximated {imported.Approximated.Count}: {string.Join("; ", imported.Approximated)}.";
-        return text;
-    }
-
-    private static string FileNameFor(string name)
-    {
-        var chars = (name ?? "action").ToCharArray();
-        for (int i = 0; i < chars.Length; i++)
-            if (!char.IsLetterOrDigit(chars[i]) && chars[i] != '_' && chars[i] != '-') chars[i] = '_';
-        return chars.Length == 0 ? "action" : new string(chars);
+        var contextPath = dir.PathJoin(plan.ContextFile);
+        if (InputMapImportFiles.Exists(contextPath)) return Stopped($"{contextPath} appeared during the import and was left as it is.", imported.Actions.Count);
+        var contextError = save(imported.Context, contextPath);
+        if (contextError != Error.Ok) return Stopped(SafeResourceSave.Failure(contextPath, contextError, edit: false), imported.Actions.Count);
+        var report = $"Imported {imported.Actions.Count} action(s) ({created.Count} new, {reused} existing) and {imported.Context.Bindings.Count} mapping(s) into {contextPath}.";
+        if (plan.Resolved.Count > 0)
+            report += $" {plan.Resolved.Count} file name conflict(s) resolved: {string.Join("; ", plan.Resolved.Select(r => $"\"{r.Action}\" → {r.File}"))}.";
+        if (plan.Preserved.Count > 0)
+            report += $" {plan.Preserved.Count} file(s) at those names kept as they are: "
+                + (plan.Preserved.Count <= 5 ? string.Join("; ", plan.Preserved) : string.Join("; ", plan.Preserved.Take(5)) + $"; and {plan.Preserved.Count - 5} more") + ".";
+        if (imported.Skipped.Count > 0) report += $" Skipped {imported.Skipped.Count} event(s) without an equivalent: {string.Join("; ", imported.Skipped)}.";
+        if (imported.Approximated.Count > 0) report += $" Approximated {imported.Approximated.Count}: {string.Join("; ", imported.Approximated)}.";
+        return report;
     }
 
     private void NewAction()
@@ -957,8 +1074,8 @@ public partial class EnhancedInputDock : VBoxContainer
             new[] { ("*.tres", "Input action") }, path =>
             {
                 var action = EnhancedInputAction.Create(path.GetFile().GetBaseName(), ActionValueKind.Digital);
-                var error = ResourceSaver.Save(action, path);
-                SetStatus(error == Error.Ok ? $"Created {path}. Drag it from the Actions tab onto a mapping context." : $"Could not save {path}: {error}");
+                var error = SafeResourceSave.Save(action, path);
+                SetStatus(error == Error.Ok ? $"Created {path}. Drag it from the Actions tab onto a mapping context." : SafeResourceSave.Failure(path, error, edit: false));
                 EditorInterface.Singleton.GetResourceFilesystem().UpdateFile(path);
                 Refresh();
                 if (error == Error.Ok && ResourceLoader.Load(path) is EnhancedInputAction saved)
@@ -974,8 +1091,8 @@ public partial class EnhancedInputDock : VBoxContainer
         var entry = _contexts.FirstOrDefault(c => c.Path == path);
         if (entry.Context == null) return;
         entry.Context.NotifyBindingsChanged();
-        var error = ResourceSaver.Save(entry.Context, path);
-        if (error != Error.Ok) SetStatus($"Could not save {path}: {error}");
+        var error = SafeResourceSave.Save(entry.Context, path);
+        if (error != Error.Ok) SetStatus(SafeResourceSave.Failure(path, error, edit: true));
         Revalidate();
     }
 
@@ -1009,6 +1126,7 @@ public partial class EnhancedInputDock : VBoxContainer
     /// <inheritdoc/>
     public override void _Input(InputEvent @event)
     {
+        if (Stale) return;
         ObserveForDiagnostics(@event);
         FeedLiveProfiler(@event);
         if (_compoundNeeded > 0)
@@ -1054,7 +1172,8 @@ public partial class EnhancedInputDock : VBoxContainer
     /// <inheritdoc/>
     public override void _Process(double delta)
     {
-        (_plugin as EnhancedInputPlugin)?.EnsureInspector();
+        // After a C# reload the plugin replaces this dock here (#172).
+        if ((_plugin as EnhancedInputPlugin)?.EnsureBuilt() == true || Stale) return;
         ProcessTools(delta);
     }
 
@@ -1070,5 +1189,256 @@ public partial class EnhancedInputDock : VBoxContainer
         _inputHint.Text = text ?? string.Empty;
         _inputHint.Visible = text != null;
     }
+}
+
+/// <summary>
+/// Which files the dock's <i>Import InputMap</i> writes, decided before it writes one. An action's identity is its Godot
+/// name, kept exactly as it is (<see cref="EnhancedInputAction.Name"/>); its file name is only where it is kept.
+/// <para>
+/// <b>File names.</b> An action's file names are <c>&lt;base&gt;.tres</c>, <c>&lt;base&gt;_2.tres</c>,
+/// <c>&lt;base&gt;_3.tres</c>…, where the base is the action's name with every character other than a letter, a digit,
+/// <c>_</c> or <c>-</c> turned into <c>_</c>, cut to <see cref="MaxBaseBytes"/> bytes of UTF-8, <c>action</c> when empty,
+/// and with <c>_</c> added to a name Windows reserves for a device (<c>CON</c>, <c>NUL</c>, <c>COM1</c>…). Two names are
+/// one file when they differ only by case (compared after Unicode normalization to form C): Windows and macOS keep them
+/// as one file and a project moves between systems, so the plan is the same on every file system.
+/// </para>
+/// <para>
+/// <b>Reuse.</b> A file among an action's names (under any case) that loads as an <see cref="EnhancedInputAction"/> whose
+/// name is exactly the Godot action's is that action, from an earlier import: it is used as it is, so what the user
+/// changed in it stays. An action found in more than one such file is an ambiguity the import does not decide: nothing
+/// is written, and each file is named.
+/// </para>
+/// <para>
+/// <b>New files.</b> Every other action gets its first name that nothing in the folder has (a file of any kind, loading
+/// or not, or a folder) and that no other action of the import takes. Whatever is at an action's names and is not used is
+/// left as it is and reported. Names are given in a fixed order, whatever order the Input Map lists the actions in:
+/// first every action that can have its unsuffixed name takes it, then the rest take suffixed names; within each round,
+/// actions whose name is already a file name go first, then the rest, each by ordinal name. So <c>move_left</c> gets
+/// <c>move_left.tres</c>, an action <c>move_left_2</c> keeps <c>move_left_2.tres</c>, and <c>move left</c> gets
+/// <c>move_left_3.tres</c>. The mapping context then gets the first of <c>input_map.tres</c>, <c>input_map_2.tres</c>…
+/// that nothing has.
+/// </para>
+/// </summary>
+internal static class InputMapImportFiles
+{
+    /// <summary>The longest file name base, in UTF-8 bytes: with a suffix and <c>.tres</c>, well inside the 255 every system allows.</summary>
+    internal const int MaxBaseBytes = 96;
+
+    /// <summary>
+    /// What is at a path: a folder, or a file and the resource it loads as (null when it does not load).
+    /// <paramref name="Unidentified"/>: the file is in Godot's cache but loaded as nothing, so what it holds is not known
+    /// (see <see cref="At(string, Reader)"/>); the import then writes nothing.
+    /// </summary>
+    internal readonly record struct Found(bool IsFolder, Resource Resource, bool Unidentified = false);
+
+    /// <summary>How <see cref="At(string, Reader)"/> reads a file, and whether Godot's cache holds a resource for the path.</summary>
+    internal sealed record Reader(Func<string, Resource> Load, Func<string, bool> Cached)
+    {
+        /// <summary>The editor's own: <see cref="ResourceLoader.Load"/> and <see cref="ResourceLoader.HasCached"/>.</summary>
+        internal static readonly Reader Editor = new(path => ResourceLoader.Load(path), ResourceLoader.HasCached);
+    }
+
+    /// <summary>The files of one import, or why it cannot be done.</summary>
+    internal sealed class Plan
+    {
+        /// <summary>Each action's file name, in the order of the actions (null for an ambiguous action).</summary>
+        internal List<string> Files { get; } = new();
+
+        /// <summary>Each action's existing action to use as it is, or null when its file is to be created.</summary>
+        internal List<EnhancedInputAction> Reused { get; } = new();
+
+        /// <summary>The mapping context's file name: one that is not in the folder and that no action uses.</summary>
+        internal string ContextFile { get; set; }
+
+        /// <summary>The actions given a file other than their first name, with that file, in the order names were given.</summary>
+        internal List<(string Action, string File)> Resolved { get; } = new();
+
+        /// <summary>What is at the names passed over, kept as it is (file name and what it holds), by ordinal name.</summary>
+        internal List<string> Preserved { get; } = new();
+
+        /// <summary>Each action found in more than one file, with the files; the import writes nothing while there is one.</summary>
+        internal List<string> Ambiguities { get; } = new();
+
+        /// <summary>The files the plan looked at that are cached but loaded as nothing, by ordinal name; the import writes nothing while there is one.</summary>
+        internal List<string> Unidentified { get; } = new();
+    }
+
+    private static readonly HashSet<string> Reserved = new(StringComparer.Ordinal)
+    {
+        "CON", "PRN", "AUX", "NUL",
+        "COM0", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT0", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    };
+
+    /// <summary>The base of the file names (without suffix or <c>.tres</c>) of a Godot action of that name.</summary>
+    internal static string FileNameFor(string name)
+    {
+        var chars = (name ?? string.Empty).ToCharArray();
+        for (int i = 0; i < chars.Length; i++)
+            if (!char.IsLetterOrDigit(chars[i]) && chars[i] != '_' && chars[i] != '-') chars[i] = '_';   // surrogates too: no pair is split
+        var text = new System.Text.StringBuilder(chars.Length);
+        int bytes = 0;
+        foreach (var c in chars)
+        {
+            bytes += System.Text.Encoding.UTF8.GetByteCount(new[] { c });
+            if (bytes > MaxBaseBytes) break;
+            text.Append(c);
+        }
+        var fileBase = text.Length == 0 ? "action" : text.ToString();
+        return Reserved.Contains(fileBase.ToUpperInvariant()) ? fileBase + "_" : fileBase;
+    }
+
+    /// <summary>The <paramref name="n"/>th file name for a base: <c>base.tres</c>, then <c>base_2.tres</c>…</summary>
+    internal static string Candidate(string fileBase, int n) => n == 1 ? fileBase + ".tres" : $"{fileBase}_{n}.tres";
+
+    /// <summary>The same for two file names that are one file on Windows or macOS.</summary>
+    internal static string Key(string file) => file.Normalize(System.Text.NormalizationForm.FormC).ToUpperInvariant();
+
+    /// <summary>Whether a file or a folder is at <paramref name="path"/>.</summary>
+    internal static bool Exists(string path) => FileAccess.FileExists(path) || DirAccess.DirExistsAbsolute(path);
+
+    /// <summary>What is at <paramref name="path"/>, loaded as the editor would load it; null when nothing is.</summary>
+    internal static Found? At(string path) => At(path, Reader.Editor);
+
+    /// <summary>
+    /// What is at <paramref name="path"/>, read once with <paramref name="reader"/>; null when nothing is. A file that loads
+    /// as nothing while Godot's cache still holds a resource for it is <see cref="Found.Unidentified"/>: in Godot 4.8 that
+    /// happens when the resource's C# object was collected and not yet released (a resource-lifetime defect in the
+    /// engine), and the file is not read again. The import then stops before writing, so it cannot make a second file
+    /// for an action that file holds. That is all it can do: the load that came back as nothing may already have set up
+    /// the engine's later crash, which nothing here can undo or prevent. A file that does not load and is not in the
+    /// cache (a damaged file) is passed over, as before.
+    /// </summary>
+    internal static Found? At(string path, Reader reader)
+    {
+        if (DirAccess.DirExistsAbsolute(path)) return new Found(true, null);
+        if (!FileAccess.FileExists(path)) return null;
+        var resource = reader.Load(path);
+        return new Found(false, resource, Unidentified: resource == null && reader.Cached(path));
+    }
+
+    /// <summary>
+    /// The files for <paramref name="actions"/> (the Godot action names, in the Input Map's order), given the names in
+    /// the folder (<paramref name="entries"/>, files and folders as the file system spells them) and
+    /// <paramref name="at"/>, which says what is at a name in the folder. Writes nothing.
+    /// </summary>
+    internal static Plan Make(IReadOnlyList<string> actions, IReadOnlyCollection<string> entries, Func<string, Found?> at)
+    {
+        var plan = new Plan();
+        var seen = new Dictionary<string, Found?>(StringComparer.Ordinal);
+        Found? Look(string name)
+        {
+            if (seen.TryGetValue(name, out var found)) return found;
+            found = seen[name] = at(name);
+            if (found is { Unidentified: true }) plan.Unidentified.Add(name);
+            return found;
+        }
+        var onDisk = entries.GroupBy(Key).ToDictionary(g => g.Key, g => g.Order(StringComparer.Ordinal).ToList());
+        var bases = actions.Select(FileNameFor).ToList();
+        foreach (var _ in actions)
+        {
+            plan.Files.Add(null);
+            plan.Reused.Add(null);
+        }
+
+        // Reuse: the files among an action's names that hold exactly that action.
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        var ambiguous = new List<(string Action, List<string> Files)>();
+        for (int i = 0; i < actions.Count; i++)
+        {
+            var family = Key(bases[i]);
+            var matches = entries.Where(e => InFamily(Key(e), family))
+                .Where(e => Look(e) is { IsFolder: false, Resource: EnhancedInputAction a } && a.Name == actions[i])
+                .Order(StringComparer.Ordinal).ToList();
+            if (matches.Count > 1) ambiguous.Add((actions[i], matches));
+            else if (matches.Count == 1)
+            {
+                plan.Files[i] = matches[0];
+                plan.Reused[i] = (EnhancedInputAction)Look(matches[0])!.Value.Resource;
+                used.Add(matches[0]);
+            }
+        }
+        foreach (var (action, files) in ambiguous.OrderBy(a => a.Action, StringComparer.Ordinal))
+            plan.Ambiguities.Add($"the action \"{action}\" is in {Listed(files)}");
+
+        // New files: in a fixed order, each action's first name that nothing has.
+        var taken = new HashSet<string>(StringComparer.Ordinal);
+        var passed = new SortedSet<string>(StringComparer.Ordinal);
+        bool Free(string file)
+        {
+            var key = Key(file);
+            if (taken.Contains(key)) return false;
+            if (onDisk.TryGetValue(key, out var there))
+            {
+                foreach (var e in there) passed.Add(e);
+                return false;
+            }
+            if (Look(file) != null)   // not in the listing, but there
+            {
+                passed.Add(file);
+                return false;
+            }
+            return true;
+        }
+        var order = Enumerable.Range(0, actions.Count)
+            .Where(i => plan.Reused[i] == null && !ambiguous.Any(a => a.Action == actions[i]))
+            .OrderBy(i => bases[i] == actions[i] ? 0 : 1).ThenBy(i => actions[i], StringComparer.Ordinal).ToList();
+        // First every action that can have its own first name takes it, so that an action named move_left_2 is not
+        // pushed aside by move_left's second name; then the rest take suffixed names, in the same order.
+        foreach (var i in order)
+            if (Free(Candidate(bases[i], 1)))
+            {
+                plan.Files[i] = Candidate(bases[i], 1);
+                taken.Add(Key(plan.Files[i]));
+            }
+        foreach (var i in order.Where(i => plan.Files[i] == null))
+        {
+            int n = 2;
+            while (!Free(Candidate(bases[i], n))) n++;
+            plan.Files[i] = Candidate(bases[i], n);
+            taken.Add(Key(plan.Files[i]));
+            plan.Resolved.Add((actions[i], plan.Files[i]));
+        }
+        // Kept as they are: whatever is at an action's names (or was passed over) and is not used.
+        foreach (var family in bases.Select(Key).Distinct())
+            foreach (var e in entries.Where(e => InFamily(Key(e), family))) passed.Add(e);
+        foreach (var e in passed)
+            if (!used.Contains(e)) plan.Preserved.Add($"{e} ({Holds(Look(e))})");
+
+        int c = 1;
+        while (!FreeForContext(Candidate("input_map", c))) c++;
+        plan.ContextFile = Candidate("input_map", c);
+        plan.Unidentified.Sort(StringComparer.Ordinal);
+        return plan;
+
+        bool FreeForContext(string file) => !taken.Contains(Key(file)) && !onDisk.ContainsKey(Key(file)) && Look(file) == null;
+    }
+
+    // A file name key that is the family's base, or the base with a suffix the import gives (_2, _3…).
+    private static bool InFamily(string key, string family)
+    {
+        const string Extension = ".TRES";
+        if (!key.EndsWith(Extension, StringComparison.Ordinal) || !key.StartsWith(family, StringComparison.Ordinal)) return false;
+        var rest = key.AsSpan(family.Length, key.Length - family.Length - Extension.Length);
+        if (rest.IsEmpty) return true;
+        if (rest.Length < 2 || rest[0] != '_' || rest[1] == '0') return false;
+        foreach (var ch in rest[1..]) if (ch is < '0' or > '9') return false;
+        return int.TryParse(rest[1..], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) && n >= 2;
+    }
+
+    // "a", "a and b", "a, b and c".
+    private static string Listed(List<string> items)
+        => items.Count == 1 ? items[0] : string.Join(", ", items.Take(items.Count - 1)) + " and " + items[^1];
+
+    private static string Holds(Found? found) => found switch
+    {
+        null => "could not be read",
+        { IsFolder: true } => "a folder",
+        { Resource: null } => "does not load as a resource",
+        { Resource: EnhancedInputAction other } => $"holds the action \"{other.Name}\"",
+        { Resource: var resource } => $"holds a {TypeName(resource)}",
+    };
+
+    private static string TypeName(Resource resource) => resource.GetType() == typeof(Resource) ? resource.GetClass() : resource.GetType().Name;
 }
 #endif

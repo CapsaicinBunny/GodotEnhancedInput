@@ -1,0 +1,80 @@
+# Parity category 6 (owner's Step 4 decision 5): rows that cover an API the owner has not approved (U1) or set up
+# through one (U2). They are PR 100's proposals, not findings about the approved API: they still run, each must still
+# differ by exactly the kinds recorded, and they count in no coverage or agreement figure (ParitySummary.txt).
+# row<TAB>class<TAB>kinds<TAB>reason
+add_backend is case-sensitive, as source paths are	U1	engine-error,error-name	covers a member not in the approved API: EnhancedInput.add_backend
+add_backend of an empty kind	U1	engine-error,error-name	covers a member not in the approved API: EnhancedInput.add_backend
+add_backend of an unknown kind	U1	engine-error,error-name	covers a member not in the approved API: EnhancedInput.add_backend
+add_backend twice adds another, as AddBackend of a new one does	U1	engine-error,observed,returned,script-refused	covers a member not in the approved API: EnhancedInput.add_backend
+capture.get_result after the user closed	U1	engine-error,returned,script-refused	covers a member not in the approved API: RebindCapture.get_result
+capture.get_result of a canceled capture	U1	engine-error,script-refused	covers a member not in the approved API: RebindCapture.get_result
+capture.get_result of a captured press	U1	engine-error,returned,script-refused	covers a member not in the approved API: RebindCapture.get_result
+capture.get_result of a press refused by a conflict	U1	engine-error,returned,script-refused	covers a member not in the approved API: RebindCapture.get_result
+capture.get_result of a press that swapped on a conflict	U1	engine-error,returned,script-refused	covers a member not in the approved API: RebindCapture.get_result
+capture.get_result while it waits	U1	engine-error,script-refused	covers a member not in the approved API: RebindCapture.get_result
+diagnostics.get_hardware_monitor_text on a closed user	U1	engine-error,returned,script-refused	covers a member not in the approved API: InputUserDiagnostics.get_hardware_monitor_text
+diagnostics.get_hardware_monitor_text while it measures	U1	engine-error,returned,script-refused	covers a member not in the approved API: InputUserDiagnostics.get_hardware_monitor_text
+diagnostics.get_hardware_monitor_text while none runs	U1	engine-error,returned,script-refused	covers a member not in the approved API: InputUserDiagnostics.get_hardware_monitor_text
+get_backends with none added	U1	engine-error,returned,script-refused	covers a member not in the approved API: EnhancedInput.get_backends
+get_backends with two added	U1	engine-error,returned,script-refused	covers a member not in the approved API: EnhancedInput.get_backends
+haptics.get_output is the object set_output took	U1	engine-error,returned,script-refused	covers a member not in the approved API: InputUserHaptics.get_output
+haptics.get_output of the default output	U1	engine-error,script-refused	covers a member not in the approved API: InputUserHaptics.get_output
+haptics.get_output on a closed user	U1	engine-error,script-refused	covers a member not in the approved API: InputUserHaptics.get_output
+haptics.set_output of an object without the output's methods	U1	engine-error,error-name	covers a member not in the approved API: InputUserHaptics.set_output
+haptics.set_output on a closed user	U1	engine-error,error-name	covers a member not in the approved API: InputUserHaptics.set_output
+haptics.set_output receives what a C# output with triggers and forces receives	U1	engine-error,returned,script-refused,state	covers a member not in the approved API: InputUserHaptics.set_output
+haptics.set_output without the optional methods receives what a plain C# output receives	U1	engine-error,returned,script-refused,state	covers a member not in the approved API: InputUserHaptics.set_output
+haptics.set_output(null) goes back to Godot's joypad vibration	U1	engine-error,observed,returned,script-refused	covers a member not in the approved API: InputUserHaptics.set_output
+haptics.set_output, the results of the commands	U1	engine-error,returned,script-refused	covers a member not in the approved API: InputUserHaptics.set_output
+predicate set_callable: a lambda decides	U1	engine-error,returned,script-refused,signals,state	covers a member not in the approved API: PredicateCondition.set_callable
+predicate set_callable: not a callable	U1	engine-error,error-name	covers a member not in the approved API: PredicateCondition.set_callable
+predicate set_callable: null clears it	U1	engine-error,returned,script-refused,signals,state	covers a member not in the approved API: PredicateCondition.set_callable
+profiles.get_current_json after a rebind	U1	engine-error,returned,script-refused	covers a member not in the approved API: InputUserProfiles.get_current_json
+profiles.get_current_json on a closed user	U1	engine-error,returned,script-refused	covers a member not in the approved API: InputUserProfiles.get_current_json
+profiles.set_current_json of another user's profile	U1	engine-error,observed,returned,script-refused,signals	covers a member not in the approved API: InputUserProfiles.set_current_json
+profiles.set_current_json of empty text	U1	engine-error,returned,script-refused	covers a member not in the approved API: InputUserProfiles.set_current_json
+profiles.set_current_json of text that is not a profile keeps the current one	U1	engine-error,returned,script-refused	covers a member not in the approved API: InputUserProfiles.set_current_json
+profiles.set_current_json on a closed user	U1	engine-error,error-name	covers a member not in the approved API: InputUserProfiles.set_current_json
+profiles.set_current_json round trip of its own text	U1	engine-error,returned,script-refused,signals	covers a member not in the approved API: InputUserProfiles.set_current_json
+remove_backend of a kind not added	U1	engine-error,returned,script-refused	covers a member not in the approved API: EnhancedInput.remove_backend
+remove_backend of an unknown kind	U1	engine-error,error-name	covers a member not in the approved API: EnhancedInput.remove_backend
+touch_root.apply places what its layout names	U1	engine-error,observed,script-refused	covers a member not in the approved API: TouchLayoutRoot.apply
+touch_root.apply without a layout	U1	engine-error,script-refused	covers a member not in the approved API: TouchLayoutRoot.apply
+touch_root.capture into its own layout	U1	engine-error,observed,returned,script-refused	covers a member not in the approved API: TouchLayoutRoot.capture
+touch_root.capture makes a layout of where the controls are	U1	engine-error,observed,returned,script-refused	covers a member not in the approved API: TouchLayoutRoot.capture
+touch_root.capture out of the tree, with no size, captures nothing	U1	engine-error,observed,returned,script-refused	covers a member not in the approved API: TouchLayoutRoot.capture
+touch_root.controls lists its touch controls only	U1	engine-error,returned,script-refused	covers a member not in the approved API: TouchLayoutRoot.controls
+touch_root.handle_edit_event drags a control	U1	engine-error,observed,returned,script-refused	covers a member not in the approved API: TouchLayoutRoot.handle_edit_event
+touch_root.handle_edit_event of a press on no control	U1	engine-error,returned,script-refused	covers a member not in the approved API: TouchLayoutRoot.handle_edit_event
+touch_root.handle_edit_event out of edit mode	U1	engine-error,returned,script-refused	covers a member not in the approved API: TouchLayoutRoot.handle_edit_event
+touch_root.handle_edit_event(null)	U1	engine-error,returned,script-refused	covers a member not in the approved API: TouchLayoutRoot.handle_edit_event
+rule scope axis: each component, and out of range	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope context: active, not active, unknown	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope device: the kind last used	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope family: the controller in use	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope field: a pen's pressure and a pose's position	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope field_axis: a pose's height	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope flag: on, and not set	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope has: an unknown status, and joint_tracked	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope has: statuses of a pen and a pose	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope held: a held action	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope held: an action not held	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope held: an unknown action	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope held_for: idle	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope held_for: under way	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope joint_tracked: a tracked joint and an untracked one	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope option: an Enum action's option	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope option: not an Enum action	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope scheme: none active	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope setting: set, and not set	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope since_triggered: triggered, and never	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope time: the input time	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope triggered: an axis	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope triggered: by name	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope triggered_for: not triggered	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope triggered_for: triggered	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope user: the user asked about	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope value: a stick's length	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+rule scope value: an unknown action	U2	engine-error,returned,script-refused,signals,state	its script sets up through a member not in the approved API: set_callable
+add_backend("xr")	U1	engine-error,observed,returned,script-refused	covers a member not in the approved API: EnhancedInput.add_backend
+remove_backend("xr") removes every XR backend	U1	engine-error,observed,returned,script-refused	covers a member not in the approved API: EnhancedInput.remove_backend

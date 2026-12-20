@@ -245,16 +245,17 @@ public class ApiBoundaryTests
     [Fact]
     public void TheHostsScriptForms_TakeNoPlayer()
     {
-        var names = typeof(EnhancedInput).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly)
-            .Where(m => !m.IsSpecialName && char.IsLower(m.Name[0]) && m.Name.All(c => char.IsLower(c) || char.IsDigit(c) || c == '_'))
+        var names = typeof(EnhancedInput).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly)
+            .Where(m => GodotEnhancedInput.Tests.Api.GdscriptValidationTests.IsScriptForm(m) && !m.IsSpecialName && char.IsLower(m.Name[0]) && m.Name.All(c => char.IsLower(c) || char.IsDigit(c) || c == '_'))
             .Select(m => m.Name).ToHashSet();
         names.Should().BeEquivalentTo(new[]
         {
             "create_user", "get_users", "get_device_users", "transfer_device", "window_route", "device_route", "manual_route",
             "get_devices", "get_device", "find_action", "feed_event", "tick",
             "get_reconnect_candidates", "is_joypad_reconnect_pending", "is_joypad_reconnect_correctable", "resolve_joypad_reconnect",
-            "get_user", "get_joypad_device", "get_custom_device", "get_connected_joypads", "get_stuck_input_released", "describe_state",
+            "get_user", "get_joypad_device", "get_custom_device", "get_stuck_input_released", "describe_state",
             "publish_frames", "reset_all_input", "verify_connected_devices", "notify_joypad_connection", "set_device_control", "set_device_pose",
+            "is_input_map_mirroring", "set_input_map_mirroring", "get_mirrored_strength",
         });
     }
 

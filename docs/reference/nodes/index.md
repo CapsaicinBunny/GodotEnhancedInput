@@ -43,3 +43,9 @@ Choose the scene node or visual control that matches the lifetime, input, or dia
 - [TouchZone](TouchZone.md)
 - [VirtualButton](VirtualButton.md)
 - [VirtualJoystick](VirtualJoystick.md)
+# Scene configuration
+
+The [`InputUserNodeRoute`](xref:GodotEnhancedInput.InputUserNodeRoute) preset
+chooses where a scene-owned user's input comes from.
+[`TouchControlVisibility`](xref:GodotEnhancedInput.TouchControlVisibility)
+controls when virtual controls appear.

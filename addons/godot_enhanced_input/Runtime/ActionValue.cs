@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using System.Globalization;
 
 namespace GodotEnhancedInput;
 
@@ -51,6 +52,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     public object Payload { get; }
 
     /// <summary>A value of a kind from four components, stored as given.</summary>
+    [ApiTier(ApiTier.Extension)]
     public ActionValue(ActionValueKind kind, Vector4 raw)
     {
         Kind = kind;
@@ -63,6 +65,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     }
 
     /// <summary>A value with every part given (structured kinds; tools, tests and injection).</summary>
+    [ApiTier(ApiTier.Extension)]
     public ActionValue(ActionValueKind kind, Vector4 raw, Vector4 lane1, Vector4 lane2, Vector4 lane3,
         ActionValueFlags flags, ContactPhase phase = ContactPhase.None, InputSampleInfo sample = default, object payload = null)
     {
@@ -78,6 +81,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     }
 
     /// <summary>A value of a kind from three components.</summary>
+    [ApiTier(ApiTier.Extension)]
     public ActionValue(ActionValueKind kind, Vector3 raw) : this(kind, new Vector4(raw.X, raw.Y, raw.Z, 0f)) { }
 
     /// <summary>A quaternion value.</summary>
@@ -99,6 +103,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     /// Keeps only the components <paramref name="kind"/> has in its primary lane (see
     /// <see cref="From(ActionValueKind, Vector4)"/>): one for Integer and Enum, two for 2D positions, three for 3D ones.
     /// </summary>
+    [ApiTier(ApiTier.Extension)]
     public static Vector4 Shape(ActionValueKind kind, Vector4 raw) => kind switch
     {
         ActionValueKind.Digital => new Vector4(raw.Length(), 0f, 0f, 0f),
@@ -109,6 +114,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     };
 
     /// <summary>Keeps only the components <paramref name="kind"/> has, for a three-component value.</summary>
+    [ApiTier(ApiTier.Extension)]
     public static Vector3 Shape(ActionValueKind kind, Vector3 raw)
     {
         var shaped = Shape(kind, new Vector4(raw.X, raw.Y, raw.Z, 0f));
@@ -120,6 +126,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     /// rotation angle away from the identity as a fraction of half a turn (0…1). For structured kinds this is
     /// the length of the primary field and only informational: their actuation is <see cref="IsActuated"/>.
     /// </summary>
+    [ApiTier(ApiTier.Extension)]
     public static float MagnitudeOf(ActionValueKind kind, Vector4 raw)
     {
         if (kind != ActionValueKind.Quaternion) return raw.Length();
@@ -130,6 +137,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     }
 
     /// <summary>True when a value of this kind means "no input" (zero; for a quaternion also the identity). Numbers only: structured kinds use their flags.</summary>
+    [ApiTier(ApiTier.Extension)]
     public static bool IsZeroOf(ActionValueKind kind, Vector4 raw)
         => raw == Vector4.Zero || (kind == ActionValueKind.Quaternion && raw.X == 0f && raw.Y == 0f && raw.Z == 0f);
 
@@ -147,7 +155,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     /// True when the value means input: for numeric kinds any component non-zero (a quaternion other than the
     /// identity); for structured kinds <see cref="IsActuated"/>.
     /// </summary>
-    public bool IsNonZero => ValueFields.IsStructured(Kind) ? (Flags & ActionValueFlags.Actuated) != 0 : !IsZeroOf(Kind, Raw);
+    internal bool IsNonZero => ValueFields.IsStructured(Kind) ? (Flags & ActionValueFlags.Actuated) != 0 : !IsZeroOf(Kind, Raw);
 
     /// <summary>
     /// The length of the primary field (digital: its strength; quaternion: its angle, see <see cref="MagnitudeOf"/>).
@@ -184,34 +192,53 @@ public readonly struct ActionValue : IEquatable<ActionValue>
         }
     }
 
-    /// <summary>A reading exists (structured kinds, see <see cref="ActionValueFlags.Present"/>); numeric kinds: <see cref="IsNonZero"/>.</summary>
+    /// <summary>A reading exists (structured kinds, see <see cref="ActionValueFlags.Present"/>); numeric kinds: whether the value is not zero.</summary>
     public bool IsPresent => ValueFields.IsStructured(Kind) ? (Flags & ActionValueFlags.Present) != 0 : !IsZeroOf(Kind, Raw);
 
-    /// <summary>Present, and its fields are real readings (structured kinds, see <see cref="ActionValueFlags.Valid"/>); numeric kinds: <see cref="IsNonZero"/>.</summary>
+    /// <summary>Present, and its fields are real readings (structured kinds, see <see cref="ActionValueFlags.Valid"/>); numeric kinds: whether the value is not zero.</summary>
     public bool IsValid => ValueFields.IsStructured(Kind) ? (Flags & ActionValueFlags.Valid) != 0 : !IsZeroOf(Kind, Raw);
 
-    /// <summary>The kind's own actuation, which triggers use (structured kinds, see <see cref="ActionValueFlags.Actuated"/>); numeric kinds: <see cref="IsNonZero"/>.</summary>
+    /// <summary>The kind's own actuation, which triggers use: for structured kinds <see cref="ActionValueFlags.Actuated"/>; for numeric kinds any component non-zero (a quaternion other than the identity).</summary>
     public bool IsActuated => IsNonZero;
 
     /// <summary>True when the value has any of these flags.</summary>
     public bool Has(ActionValueFlags flags) => (Flags & flags) != 0;
 
-    /// <summary>On/off reading: true when the value is non-zero (structured kinds: actuated).</summary>
+    // The As… readers follow the value's kind, like Read<T> follows the action's: a kind converts only to the types that
+    // keep its meaning, and the others throw. Raw, Lane1…Lane3 and GetField are the unchecked components.
+
+    /// <summary>On/off reading, for every kind: true when the value is non-zero (structured kinds: actuated).</summary>
     public bool AsBool() => IsNonZero;
 
-    /// <summary>The first axis.</summary>
-    public float AsFloat() => Raw.X;
+    /// <summary>
+    /// The value as a number: a digital value's strength, a 1D axis as it is, an integer as a whole number. Other kinds
+    /// throw <see cref="InvalidOperationException"/>; <see cref="Raw"/> gives the components unchecked. (An action's
+    /// <c>Read&lt;float&gt;</c> reads a digital action as 0 or 1: it answers "is it on", this gives the value's number.)
+    /// </summary>
+    public float AsFloat() => Kind switch
+    {
+        ActionValueKind.Digital or ActionValueKind.Axis1D => Raw.X,
+        ActionValueKind.Integer => WholeX(),
+        _ => throw NotA("a number", "AsFloat"),
+    };
 
-    /// <summary>The first two axes.</summary>
-    public Vector2 AsVector2() => new(Raw.X, Raw.Y);
+    /// <summary>The value as a 2D vector: a 1D or 2D axis. Other kinds throw <see cref="InvalidOperationException"/> (see <see cref="AsFloat"/>).</summary>
+    public Vector2 AsVector2() => Kind is ActionValueKind.Axis1D or ActionValueKind.Axis2D
+        ? new Vector2(Raw.X, Raw.Y)
+        : throw NotA("a 2D vector", "AsVector2");
 
-    /// <summary>The first three axes.</summary>
-    public Vector3 AsVector3() => new(Raw.X, Raw.Y, Raw.Z);
+    /// <summary>The value as a 3D vector: a 1D, 2D or 3D axis, or Euler angles. Other kinds throw <see cref="InvalidOperationException"/>.</summary>
+    public Vector3 AsVector3() => Kind is ActionValueKind.Axis1D or ActionValueKind.Axis2D or ActionValueKind.Axis3D or ActionValueKind.Euler
+        ? new Vector3(Raw.X, Raw.Y, Raw.Z)
+        : throw NotA("a 3D vector", "AsVector3");
 
-    /// <summary>All four components, unconverted.</summary>
-    public Vector4 AsVector4() => Raw;
+    /// <summary>The value as a 4D vector: an axis of any size. Other kinds throw <see cref="InvalidOperationException"/>.</summary>
+    public Vector4 AsVector4() => Kind is ActionValueKind.Axis1D or ActionValueKind.Axis2D or ActionValueKind.Axis3D or ActionValueKind.Axis4D
+        ? Raw
+        : throw NotA("a 4D vector", "AsVector4");
 
     /// <summary>True for the kinds that hold a rotation: <see cref="ActionValueKind.Quaternion"/>, <see cref="ActionValueKind.Euler"/> and <see cref="ActionValueKind.Pose3D"/>.</summary>
+    [ApiTier(ApiTier.Extension)]
     public static bool HoldsRotation(ActionValueKind kind) => kind is ActionValueKind.Quaternion or ActionValueKind.Euler or ActionValueKind.Pose3D;
 
     /// <summary>
@@ -239,7 +266,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
                 rotation = ToQuaternion(Raw);
                 return true;
             case ActionValueKind.Euler:
-                rotation = Quaternion.FromEuler(AsVector3());
+                rotation = Quaternion.FromEuler(new Vector3(Raw.X, Raw.Y, Raw.Z));
                 return true;
             case ActionValueKind.Pose3D:
                 bool tracked = Has(ActionValueFlags.RotationTracked);
@@ -268,7 +295,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     {
         if (Kind == ActionValueKind.Euler)
         {
-            angles = AsVector3();
+            angles = new Vector3(Raw.X, Raw.Y, Raw.Z);
             return true;
         }
         bool ok = TryAsQuaternion(out var rotation);
@@ -283,6 +310,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
         => new($"A {Kind} value is not {what}: {accessor} reads only the kinds that hold one (use TryAs… to check, or read the value as its own kind).");
 
     /// <summary>A stored (x, y, z, w) quaternion, normalized; zero reads as the identity.</summary>
+    [ApiTier(ApiTier.Extension)]
     public static Quaternion ToQuaternion(Vector4 raw)
     {
         if (raw == Vector4.Zero) return Quaternion.Identity;
@@ -302,6 +330,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     /// A stored rotation with its angle multiplied by <paramref name="factor"/> (same axis). Zero and the
     /// identity stay as they are.
     /// </summary>
+    [ApiTier(ApiTier.Extension)]
     public static Vector4 ScaleRotation(Vector4 raw, float factor)
     {
         if (raw == Vector4.Zero) return raw;
@@ -313,6 +342,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     }
 
     /// <summary>A quaternion stored as (x, y, z, w).</summary>
+    [ApiTier(ApiTier.Extension)]
     public static Vector4 FromQuaternion(Quaternion q) => new(q.X, q.Y, q.Z, q.W);
 
     // ------------------------------------------------------------------
@@ -389,17 +419,28 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     //  Structured readings
     // ------------------------------------------------------------------
 
-    /// <summary>A whole number: X rounded to the nearest, halves away from zero (an Integer action has already rounded it its own way).</summary>
-    public int AsInt()
+    /// <summary>
+    /// The value as a whole number, for the kinds that hold one (as <c>Read&lt;int&gt;</c> reads them): an
+    /// <see cref="ActionValueKind.Integer"/> value, or an <see cref="ActionValueKind.Enum"/> value's option index (0 is a
+    /// real option; see <see cref="IsPresent"/>). Other kinds throw <see cref="InvalidOperationException"/>: an axis or a
+    /// digital strength is not a count (use <see cref="AsFloat"/>, or <see cref="Raw"/> for the unchecked components).
+    /// X is rounded to the nearest, halves away from zero (an Integer action has already rounded it its own way); an
+    /// integer is exact within ±<see cref="EnhancedInputAction.IntegerLimit"/> (2^24, the range <see cref="FromInt"/> keeps),
+    /// a stored number beyond the int range saturates and NaN reads as 0.
+    /// </summary>
+    public int AsInt() => Kind is ActionValueKind.Integer or ActionValueKind.Enum ? WholeX() : throw NotA("a whole number", "AsInt");
+
+    /// <summary>An enum action's option index (0 is a real option; see <see cref="IsPresent"/>).</summary>
+    internal int AsOptionIndex() => WholeX();
+
+    // X as a whole number, unchecked.
+    private int WholeX()
     {
         // Compared in double: as a float, int.MaxValue rounds up to 2^31, which would overflow to int.MinValue.
         double x = Math.Round((double)Raw.X, MidpointRounding.AwayFromZero);
         if (double.IsNaN(x)) return 0;
         return (int)Math.Clamp(x, int.MinValue, int.MaxValue);
     }
-
-    /// <summary>An enum action's option index (0 is a real option; see <see cref="IsPresent"/>).</summary>
-    public int AsOptionIndex() => AsInt();
 
     /// <summary>
     /// The value as a 3D pose: a 3D pose as it is, a 2D pose lifted onto the XY plane (its heading a rotation around Z),
@@ -678,23 +719,14 @@ public readonly struct ActionValue : IEquatable<ActionValue>
         return new ActionValue(ActionValueKind.Enum, new Vector4(index, 0f, 0f, 0f), Vector4.Zero, Vector4.Zero, Vector4.Zero, flags);
     }
 
-    /// <summary>An integer value.</summary>
-    public static ActionValue FromInt(int value) => new(ActionValueKind.Integer, new Vector4(value, 0f, 0f, 0f));
+    /// <summary>
+    /// An integer value, clamped to ±<see cref="EnhancedInputAction.IntegerLimit"/> (2^24): integer actions are counters,
+    /// steps and indices, and every whole number in that range is stored exactly. Larger magnitudes are not supported.
+    /// </summary>
+    public static ActionValue FromInt(int value)
+        => new(ActionValueKind.Integer, new Vector4(Math.Clamp(value, -EnhancedInputAction.IntegerLimit, EnhancedInputAction.IntegerLimit), 0f, 0f, 0f));
 
     private static Vector4 V(Vector3 v) => new(v.X, v.Y, v.Z, 0f);
-
-    /// <summary><see cref="AsBool"/>.</summary>
-    public static implicit operator bool(ActionValue v) => v.AsBool();
-    /// <summary><see cref="AsFloat"/>.</summary>
-    public static implicit operator float(ActionValue v) => v.AsFloat();
-    /// <summary><see cref="AsVector2"/>.</summary>
-    public static implicit operator Vector2(ActionValue v) => v.AsVector2();
-    /// <summary><see cref="AsVector3"/>.</summary>
-    public static implicit operator Vector3(ActionValue v) => v.AsVector3();
-    /// <summary><see cref="AsVector4"/>.</summary>
-    public static implicit operator Vector4(ActionValue v) => v.AsVector4();
-    /// <summary><see cref="AsQuaternion"/>.</summary>
-    public static implicit operator Quaternion(ActionValue v) => v.AsQuaternion();
 
     /// <summary>Same kind, numbers, flags, phase and sample (numeric kinds: same kind and components).</summary>
     public bool Equals(ActionValue other) => ContentEquals(other) && Sample.Equals(other.Sample);
@@ -711,21 +743,21 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     /// <inheritdoc/>
     public override string ToString() => Kind switch
     {
-        ActionValueKind.Digital => $"{AsBool()} ({Raw.X:0.###})",
-        ActionValueKind.Axis1D => $"{Raw.X:0.###}",
-        ActionValueKind.Axis2D => $"({Raw.X:0.###}, {Raw.Y:0.###})",
-        ActionValueKind.Axis3D => $"({Raw.X:0.###}, {Raw.Y:0.###}, {Raw.Z:0.###})",
-        ActionValueKind.Euler => $"euler ({Mathf.RadToDeg(Raw.X):0.#}°, {Mathf.RadToDeg(Raw.Y):0.#}°, {Mathf.RadToDeg(Raw.Z):0.#}°)",
-        ActionValueKind.Quaternion => $"quat ({AsQuaternion().X:0.###}, {AsQuaternion().Y:0.###}, {AsQuaternion().Z:0.###}, {AsQuaternion().W:0.###})",
-        ActionValueKind.Integer => $"{AsInt()}",
-        ActionValueKind.Enum => IsPresent ? $"option {AsOptionIndex()}{(Has(ActionValueFlags.Latched) ? " (latched)" : "")}" : "no option",
+        ActionValueKind.Digital => string.Create(CultureInfo.InvariantCulture, $"{AsBool()} ({Raw.X:0.###})"),
+        ActionValueKind.Axis1D => string.Create(CultureInfo.InvariantCulture, $"{Raw.X:0.###}"),
+        ActionValueKind.Axis2D => string.Create(CultureInfo.InvariantCulture, $"({Raw.X:0.###}, {Raw.Y:0.###})"),
+        ActionValueKind.Axis3D => string.Create(CultureInfo.InvariantCulture, $"({Raw.X:0.###}, {Raw.Y:0.###}, {Raw.Z:0.###})"),
+        ActionValueKind.Euler => string.Create(CultureInfo.InvariantCulture, $"euler ({Mathf.RadToDeg(Raw.X):0.#}°, {Mathf.RadToDeg(Raw.Y):0.#}°, {Mathf.RadToDeg(Raw.Z):0.#}°)"),
+        ActionValueKind.Quaternion => string.Create(CultureInfo.InvariantCulture, $"quat ({AsQuaternion().X:0.###}, {AsQuaternion().Y:0.###}, {AsQuaternion().Z:0.###}, {AsQuaternion().W:0.###})"),
+        ActionValueKind.Integer => string.Create(CultureInfo.InvariantCulture, $"{AsInt()}"),
+        ActionValueKind.Enum => IsPresent ? string.Create(CultureInfo.InvariantCulture, $"option {AsOptionIndex()}{(Has(ActionValueFlags.Latched) ? " (latched)" : "")}") : "no option",
         ActionValueKind.Pose3D => IsPresent ? AsPose().ToString() : "no pose",
         ActionValueKind.Pose2D => IsPresent ? AsPose2D().ToString() : "no pose",
         ActionValueKind.Ray3D => IsPresent ? AsRay().ToString() : "no ray",
         ActionValueKind.TouchContact => IsPresent ? AsTouch().ToString() : "no contact",
         ActionValueKind.PenSample => IsPresent ? AsPen().ToString() : "no pen",
         ActionValueKind.Skeleton => AsSkeleton()?.ToString() ?? "no skeleton",
-        ActionValueKind.Custom => IsPresent ? $"custom {(Payload as ICustomInputPayload)?.TypeId ?? Payload?.GetType().Name ?? "-"} ({Raw.X:0.###}, {Raw.Y:0.###}, {Raw.Z:0.###}, {Raw.W:0.###})" : "no reading",
-        _ => $"({Raw.X:0.###}, {Raw.Y:0.###}, {Raw.Z:0.###}, {Raw.W:0.###})",
+        ActionValueKind.Custom => IsPresent ? string.Create(CultureInfo.InvariantCulture, $"custom {CustomPayloads.DisplayType(Payload)} ({Raw.X:0.###}, {Raw.Y:0.###}, {Raw.Z:0.###}, {Raw.W:0.###})") : "no reading",
+        _ => string.Create(CultureInfo.InvariantCulture, $"({Raw.X:0.###}, {Raw.Y:0.###}, {Raw.Z:0.###}, {Raw.W:0.###})"),
     };
 }

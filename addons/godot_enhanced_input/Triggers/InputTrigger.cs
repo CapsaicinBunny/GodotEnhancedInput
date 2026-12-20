@@ -26,6 +26,12 @@ public sealed class TriggerMemory
     /// <summary>A general-purpose flag.</summary>
     internal bool Flag;
 
+    /// <summary>
+    /// A one-shot that fired in this pause of input (<see cref="IdleTrigger"/>): kept when the binding is hidden or cut
+    /// off and its memory starts over (<see cref="ResetKeepingSpent"/>), so it does not fire again before new input.
+    /// </summary>
+    internal bool Spent;
+
     /// <summary>Whether the value was actuated last tick (kept up to date by <see cref="InputTrigger.Evaluate"/>).</summary>
     internal bool WasActuated;
 
@@ -47,7 +53,7 @@ public sealed class TriggerMemory
     /// modifier does with <see cref="ModifierMemory.GetCustom{T}"/>.
     /// </summary>
     /// <remarks>
-    /// A <see cref="Custom"/> of another type is replaced: one trigger owns its memory. A dropped or replaced state is
+    /// Custom state of another type is replaced: one trigger owns its memory. A dropped or replaced state is
     /// not disposed; hold nothing in it that needs releasing.
     /// </remarks>
     public T GetCustom<T>() where T : class, new() => CustomSlot.Get<T>(ref Custom);
@@ -70,6 +76,7 @@ public sealed class TriggerMemory
         Timer2 = other.Timer2;
         Count = other.Count;
         Flag = other.Flag;
+        Spent = other.Spent;
         WasActuated = other.WasActuated;
         LastPhase = other.LastPhase;
         PreviousValue = other.PreviousValue;
@@ -86,11 +93,21 @@ public sealed class TriggerMemory
         Timer2 = 0;
         Count = 0;
         Flag = false;
+        Spent = false;
         WasActuated = false;
         LastPhase = TriggerPhase.Idle;
         PreviousValue = Vector3.Zero;
         PreviousValue4 = Vector4.Zero;
         Custom = null;
+    }
+
+    // Starts over when the binding is hidden or its input cut off, all but Spent: hiding a binding is no input, so a
+    // one-shot that fired in the pause stays spent until input comes. Disabling the trigger resets it fully.
+    internal void ResetKeepingSpent()
+    {
+        bool spent = Spent;
+        Reset();
+        Spent = spent;
     }
 }
 
@@ -220,7 +237,7 @@ public readonly struct TriggerContext
     /// <exception cref="ArgumentNullException">No action.</exception>
     public bool IsInputDown(EnhancedInputAction action) => StepReads.InputDown(Player, action);
 
-    /// <summary>One of the user's settings (<see cref="InputUserModes.SetSetting"/>), or <paramref name="fallback"/>.</summary>
+    /// <summary>One of the user's settings (<see cref="InputUserSettings.SetValue"/>), or <paramref name="fallback"/>.</summary>
     public double GetSetting(string name, double fallback = 0) => StepReads.Setting(Player, name, fallback);
 
 }
@@ -233,6 +250,14 @@ public readonly struct TriggerContext
 [Icon("res://addons/godot_enhanced_input/Icons/InputTrigger.svg")]
 public abstract partial class InputTrigger : Resource
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
+    /// <summary>Initializes a new instance of the <see cref="InputTrigger"/> class.</summary>
+    // A game's subclass holds its own script from its first object (godotengine/godot#109711 workaround).
+    protected InputTrigger() => ScriptRetention.EnsureOwnScript(this);
+
     /// <summary>Tiny tolerance for comparing accumulated tick times against configured durations.</summary>
     protected const double TimeEpsilon = 1e-6;
 
@@ -293,16 +318,16 @@ public abstract partial class InputTrigger : Resource
             property["usage"] = (int)PropertyUsageFlags.NoEditor;
     }
 
-    /// <summary>Player setting that scales hold times (hold, hold-release, long presses). 1 when not set.</summary>
+    /// <summary>User setting that scales hold times (hold, hold-release, long presses). 1 when not set.</summary>
     public const string HoldTimeScaleSetting = "hold_time_scale";
 
-    /// <summary>Player setting that scales tap windows (tap, multi-tap). 1 when not set.</summary>
+    /// <summary>User setting that scales tap windows (tap, multi-tap). 1 when not set.</summary>
     public const string TapTimeScaleSetting = "tap_time_scale";
 
-    /// <summary>Player setting that scales repeat and pulse intervals. 1 when not set.</summary>
+    /// <summary>User setting that scales repeat and pulse intervals. 1 when not set.</summary>
     public const string RepeatTimeScaleSetting = "repeat_time_scale";
 
-    /// <summary>A duration scaled by one of the player's timing settings (accessibility, comfort).</summary>
+    /// <summary>A duration scaled by one of the user's timing settings (accessibility, comfort).</summary>
     protected static double Scaled(in TriggerContext context, double seconds, string setting)
         => seconds * (context.Player?.GetSetting(setting, 1.0) ?? 1.0);
 
@@ -319,6 +344,17 @@ public abstract partial class InputTrigger : Resource
     /// </summary>
     public virtual bool ReadsOtherActions => BuiltInTypes.MayReadOtherActions(this);
 
+    // The plugin reads this trigger's overridable members through these: a project's that throws there is put down to
+    // it (StageGuard.Read), refusing the evaluation, or the binding while the plan is compiled or validated.
+    [IgnoreMember]
+    internal bool ReadsActions() => StageGuard.Read(this, ref _origin, nameof(ReadsOtherActions), static s => ((InputTrigger)s).ReadsOtherActions, true);
+
+    [IgnoreMember]
+    internal TriggerRole ReadRole() => StageGuard.Read(this, ref _origin, nameof(Role), static s => ((InputTrigger)s).Role, TriggerRole.Explicit);
+
+    [IgnoreMember]
+    internal bool TargetsFields() => StageGuard.Read(this, ref _origin, nameof(SupportsFieldTargeting), static s => ((InputTrigger)s).SupportsFieldTargeting, false);
+
     /// <summary>
     /// Adds the raw inputs the trigger reads itself, apart from the value it is given (a macro's keys and sticks), so the
     /// mapping's context can ignore those already held when it opens. Most triggers read none.
@@ -326,21 +362,74 @@ public abstract partial class InputTrigger : Resource
     internal virtual void CollectInputs(System.Collections.Generic.List<InputSource> into, System.Collections.Generic.HashSet<InputSequence> visiting) { }
 
     /// <summary>
-    /// Evaluates this trigger for one tick. Keeps <see cref="TriggerMemory.WasActuated"/> and
+    /// Evaluates this trigger for one tick. Keeps the memory's record of whether the value was actuated and
     /// <see cref="TriggerMemory.LastPhase"/> up to date around <see cref="Update"/>.
     /// </summary>
+    /// <remarks>
+    /// While an action is evaluated, a trigger of your own whose <see cref="Update"/> throws, or returns a value that is
+    /// not a <see cref="TriggerPhase"/>, refuses the evaluation of the binding (or action) it belongs to: the binding gives
+    /// no input that step, the triggers after it do not run, its stage memories start over, and an action it was holding
+    /// ends canceled (<see cref="InputEndReason.BindingChanged"/>), never released or fired. Called from code outside an
+    /// evaluation, an exception reaches the caller.
+    /// </remarks>
     public TriggerPhase Evaluate(in TriggerContext context)
     {
         // Structured values are actuated by their own flags (a contact down, a pose tracked), never by a magnitude.
         bool actuated = context.IsStructured ? context.Sample.IsActuated : IsActuated(context.Magnitude, context.Memory.WasActuated);
-        var phase = Update(context, actuated, context.Memory.WasActuated);
+        TriggerPhase phase;
+        if (!StageGuard.Evaluating) phase = Update(context, actuated, context.Memory.WasActuated);
+        else if (!TryUpdateEvaluating(context, actuated, out phase)) return TriggerPhase.Idle;
         context.Memory.WasActuated = actuated;
         context.Memory.LastPhase = phase;
         return phase;
     }
 
+    // Whether this trigger's type is the plugin's or a project's (null until first asked).
+    private StageGuard.Origin _origin;
+
+    // Inside an evaluation: a refused evaluation runs no further trigger; a project's trigger is guarded and its phase
+    // checked. False when the evaluation is (or now was) refused: nothing of this trigger's is kept.
+    private bool TryUpdateEvaluating(in TriggerContext context, bool actuated, out TriggerPhase phase)
+    {
+        phase = TriggerPhase.Idle;
+        if (StageGuard.Refused) return false;
+        if (StageGuard.IsProjects(this, ref _origin))
+        {
+            StageGuard.Enter();
+            try { phase = Update(context, actuated, context.Memory.WasActuated); }
+            catch (Exception e) when (StageGuard.Refusable(e))
+            {
+                StageGuard.Refuse(this, nameof(Update), e);
+                phase = TriggerPhase.Idle;
+                return false;
+            }
+            finally { StageGuard.Leave(); }
+            if ((uint)phase > (uint)TriggerPhase.Triggered)
+            {
+                StageGuard.RefuseResult(this, nameof(Update), $"returned {(int)phase}, which is not a TriggerPhase");
+                phase = TriggerPhase.Idle;
+                return false;
+            }
+            return true;
+        }
+        if (StageGuard.InProjectCode)
+        {
+            try { phase = Update(context, actuated, context.Memory.WasActuated); }
+            catch (Exception e) when (StageGuard.MarkInternal(e)) { throw; }
+        }
+        else phase = Update(context, actuated, context.Memory.WasActuated);
+        return true;
+    }
+
+    /// <summary>
+    /// After <see cref="TriggerMemory.WasActuated"/> is primed for input held all along while the binding was hidden (its
+    /// memory reset): a trigger that keeps an edge of its own in its memory sets it as if the value had been there all
+    /// along, so it reports no fresh edge. <paramref name="value"/> and <paramref name="magnitude"/> are what it sees now.
+    /// </summary>
+    internal virtual void PrimeHeld(TriggerMemory memory, Vector4 value, float magnitude) { }
+
     /// <summary>The trigger's logic for one tick.</summary>
-    /// <param name="context">Value, timing, player and memory.</param>
+    /// <param name="context">Value, timing, user and memory.</param>
     /// <param name="actuated">Whether the value is actuated this tick.</param>
     /// <param name="wasActuated">Whether it was actuated last tick.</param>
     protected abstract TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated);
@@ -350,7 +439,7 @@ public abstract partial class InputTrigger : Resource
     /// are zero): override it in a trigger with a timer or a count to show. False (the default) for a trigger with
     /// nothing to show; it is then left out of <see cref="InputUser.GetTriggerProgress(EnhancedInputAction)"/>.
     /// The memory is a copy of the trigger's own, so writing to its fields changes nothing the evaluator keeps; its
-    /// <see cref="TriggerMemory.Custom"/> state is the trigger's own object, though, shared by reference: read it with
+    /// custom state (<see cref="TriggerMemory.GetCustom{T}"/>) is the trigger's own object, though, shared by reference: read it with
     /// <see cref="TriggerMemory.TryGetCustom{T}"/> and change nothing in it. Reading progress again from here (of
     /// any action) works and leaves the outer read alone; an exception reaches the caller of
     /// <see cref="InputUser.GetTriggerProgress(EnhancedInputAction)"/>.
@@ -362,15 +451,18 @@ public abstract partial class InputTrigger : Resource
     }
 
     /// <summary>Whether a value reaches <see cref="ActuationThreshold"/> (and is non-zero).</summary>
+    [IgnoreMember]
     public bool IsActuated(Vector3 value) => IsActuated(value.Length());
 
     /// <summary>Whether a magnitude reaches <see cref="ActuationThreshold"/> (and is non-zero).</summary>
+    [IgnoreMember]
     public bool IsActuated(float magnitude) => magnitude > 0f && magnitude >= ActuationThreshold;
 
     /// <summary>
     /// Whether a magnitude counts as actuated, given whether it was: a pressed value stays pressed down to
     /// <see cref="ReleaseThreshold"/> when that is set below <see cref="ActuationThreshold"/>.
     /// </summary>
+    [IgnoreMember]
     public bool IsActuated(float magnitude, bool wasActuated)
     {
         if (magnitude <= 0f) return false;

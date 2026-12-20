@@ -54,7 +54,7 @@ public static class InputPrompts
     //  Names
     // ------------------------------------------------------------------
 
-    /// <summary>A short name for a source, as a player would read it.</summary>
+    /// <summary>A short name for a source, as a user would read it.</summary>
     public static string GetName(InputSource source, JoypadStyle style = JoypadStyle.Generic)
     {
         if (source == null) return string.Empty;
@@ -107,7 +107,7 @@ public static class InputPrompts
                     _ => "Touchpad",
                 };
             case SourceKind.DeviceControl:
-                return source.DeviceType == MidiInputBackend.DeviceType ? MidiInputBackend.NameOf(source.ControlName) : source.ControlName.Replace('_', ' ');
+                return source.DeviceType == MidiInputBackend.DeviceType ? MidiInputBackend.NameOf(source.ControlName) : (source.ControlName ?? string.Empty).Replace('_', ' ');
             case SourceKind.Composite:
             {
                 var names = new List<string>();
@@ -180,7 +180,7 @@ public static class InputPrompts
     /// Whether the display server can say what the keyboard layout prints on a physical key. Headless
     /// runs cannot; physical keys are then named by their position (US layout).
     /// </summary>
-    public static bool LayoutLabelsSupported
+    internal static bool LayoutLabelsSupported
     {
         get => _layoutLabelsSupported ??= DisplayServer.GetName() is not ("headless" or "dummy" or "");
         set => _layoutLabelsSupported = value;
@@ -285,7 +285,7 @@ public static class InputPrompts
     }
 
     /// <summary>The name of a Godot input event (for InputMap actions).</summary>
-    public static string EventName(InputEvent @event, JoypadStyle style = JoypadStyle.Generic) => @event switch
+    internal static string EventName(InputEvent @event, JoypadStyle style = JoypadStyle.Generic) => @event switch
     {
         InputEventKey key => KeyName(InputEvents.EffectiveKey(key), InputEvents.EffectiveMatch(key), key.Location),
         InputEventMouseButton mouse => MouseButtonName(mouse.ButtonIndex),
@@ -351,14 +351,14 @@ public static class InputPrompts
     }
 
     /// <summary>Lower-case words joined with underscores: "LeftShoulder" → "left_shoulder", "Page Up" → "page_up".</summary>
-    public static string Snake(string text) => NameStyle.Snake(text);
+    internal static string Snake(string text) => NameStyle.Snake(text);
 }
 
 /// <summary>One prompt for an action: a source that currently drives it, with its text and icon key.</summary>
 public readonly struct ActionPrompt
 {
-    /// <summary>Creates a prompt (the player builds these; see <see cref="InputPlayer.GetPrompts(EnhancedInputAction, InputDeviceKind?, JoypadStyle?)"/>).</summary>
-    public ActionPrompt(EnhancedInputAction action, ActionBinding binding, EnhancedInputMappingContext context, InputSource source, JoypadStyle style, string chordText = null, string sourceText = null)
+    /// <summary>Creates a prompt (the user builds these; see <see cref="InputUserPrompts.List(EnhancedInputAction, InputDeviceKind?, JoypadStyle?)"/>).</summary>
+    internal ActionPrompt(EnhancedInputAction action, ActionBinding binding, EnhancedInputMappingContext context, InputSource source, JoypadStyle style, string chordText = null, string sourceText = null)
     {
         Action = action;
         Binding = binding;
@@ -370,13 +370,13 @@ public readonly struct ActionPrompt
         ChordText = chordText ?? string.Empty;
         Text = string.IsNullOrEmpty(ChordText) ? SourceText : $"{ChordText} + {SourceText}";
         IconKey = InputPrompts.GetIconKey(source);
-        Controllers = binding?.Controllers ?? ControllerTypes.None;
+        Controllers = binding?.Controllers ?? ControllerFamilies.None;
     }
 
     /// <summary>The source's own name, without a chord.</summary>
     public string SourceText { get; }
 
-    /// <summary>The prompt of the action the binding is chorded with (see <see cref="ConditionTrigger.RequiredAction"/>), or empty.</summary>
+    /// <summary>The prompt of the action the binding is chorded with (an implicit <see cref="ConditionTrigger"/>'s action), or empty.</summary>
     public string ChordText { get; }
 
     /// <summary>The action the prompt is for.</summary>
@@ -402,21 +402,20 @@ public readonly struct ActionPrompt
     public string IconKey { get; }
 
     /// <summary>
-    /// The controllers the binding is limited to, as the player's layout has them in <see cref="Context"/>
-    /// (<see cref="InputPlayer.GetEffectiveControllers"/>); an XR mapping's glyphs are drawn for them. A prompt built by
-    /// hand starts with the binding's own <see cref="ActionBinding.Controllers"/>.
+    /// The controllers the binding is limited to, as the user's layout has them in <see cref="Context"/>
+    /// (<see cref="ResolvedBinding.Controllers"/> of <see cref="InputUserLayouts.Resolve"/>); an XR mapping's glyphs are drawn for them.
     /// </summary>
-    public ControllerTypes Controllers { get; init; }
+    public ControllerFamilies Controllers { get; internal init; }
 
     /// <summary>
-    /// Whether the player's binding layout sets the glyph of this binding (<see cref="BindingOverrideFields.Glyph"/>):
+    /// Whether the user's binding layout sets the glyph of this binding (<see cref="BindingOverrideFields.Glyph"/>):
     /// then <see cref="LayoutGlyph"/> is shown (null: the automatic glyph of the source) instead of the binding's own.
-    /// False once the player rebinds it.
+    /// False once the user rebinds it.
     /// </summary>
-    public bool LayoutSetsGlyph { get; init; }
+    public bool LayoutSetsGlyph { get; internal init; }
 
-    /// <summary>The glyph the player's layout gives the binding (see <see cref="LayoutSetsGlyph"/>), or null.</summary>
-    public Texture2D LayoutGlyph { get; init; }
+    /// <summary>The glyph the user's layout gives the binding (see <see cref="LayoutSetsGlyph"/>), or null.</summary>
+    public Texture2D LayoutGlyph { get; internal init; }
 
     /// <inheritdoc/>
     public override string ToString() => Text;

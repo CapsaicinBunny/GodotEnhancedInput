@@ -463,8 +463,8 @@ public sealed class InputRouteDeviceTests(EngineFixture fixture)
             var seenA = new List<Seen>();
             var a = User(host, InputRoute.ForDevices(padA), seenA);
             var b = User(host, InputRoute.ForDevices(padB));
-            var questions = new List<(InputDeviceInfo Device, InputUser[] Candidates, InputUser Chosen)>();
-            host.JoypadReconnectAmbiguous += (device, candidates, chosen) => questions.Add((device, candidates.ToArray(), chosen));
+            var questions = new List<(InputDeviceInfo Device, Godot.Collections.Array<InputUser> Candidates, InputUser Chosen)>();
+            host.JoypadReconnectAmbiguous += (device, candidates, chosen) => questions.Add((device, candidates, chosen));
             var lost = new List<string>();
             a.DeviceLost += d => lost.Add($"a {d.Id}");
             host.NotifyJoypadConnection(0, false);   // a's pad is lost first
@@ -476,6 +476,7 @@ public sealed class InputRouteDeviceTests(EngineFixture fixture)
             Assert.Same(padA, back);
             Assert.True(a.HasDevices);
             var question = Assert.Single(questions);
+            using var retainedCandidates = (Godot.Collections.Array)question.Candidates;
             Assert.Same(padA, question.Device);
             Assert.Equal(new[] { a, b }, question.Candidates);
             Assert.Same(a, question.Chosen);

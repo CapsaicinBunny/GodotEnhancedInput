@@ -81,6 +81,13 @@ public class TouchTests
         rig.Player.FeedEvent(new InputEventScreenTouch { Index = 0, Pressed = true }, IntakeStage.Early);
         rig.Tick();
         rig.Player.IsTriggered(tap).Should().BeFalse("a touch the GUI accepted is not gameplay input");
+
+        // The binding itself works: a touch no control accepted reaches _UnhandledInput and is read.
+        rig.Player.FeedEvent(new InputEventScreenTouch { Index = 0, Pressed = false }, IntakeStage.Early);
+        rig.Tick();
+        rig.Player.FeedEvent(new InputEventScreenTouch { Index = 0, Pressed = true }, IntakeStage.Unhandled);
+        rig.Tick();
+        rig.Player.IsTriggered(tap).Should().BeTrue("a touch the GUI left alone is gameplay input");
     }
 
     [Fact]

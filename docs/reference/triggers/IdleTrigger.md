@@ -6,6 +6,8 @@ Triggered once the value has stayed at rest (not actuated) for `IdleTrigger.Idle
 
 ## Inspector settings
 
+![Idle Trigger settings in the Godot Inspector](../../assets/editor/IdleTrigger.png)
+
 - **IdleSeconds**. How long without input before it fires.
 - **OneShot**. Fire once per pause; off: stay triggered for as long as the pause lasts.
 

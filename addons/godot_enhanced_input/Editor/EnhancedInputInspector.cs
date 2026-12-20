@@ -76,11 +76,9 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
             if (match.Success) @namespace = match.Groups[1].Value;
         }
         var code = InputCodeGenerator.Generate(config, className, @namespace, path);
-        using (var file = FileAccess.Open(target, FileAccess.ModeFlags.Write))
-        {
-            if (file == null) return $"Could not write {target}: {FileAccess.GetOpenError()}";
-            file.StoreString(code);
-        }
+        // Through the plugin's safe writer: a failed write leaves the class that was there as it was.
+        var written = TextFiles.Write(target, code);
+        if (written != Error.Ok) return $"Could not write {target}: {written}";
         EditorInterface.Singleton.GetResourceFilesystem().UpdateFile(target);
         return $"Wrote {target} (class {className}). Build the project to use it.";
     }
@@ -191,7 +189,7 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
     internal static string FriendlyName(Type type)
     {
         if (type == typeof(ActionBinding)) return "Mapping";
-        if (type == typeof(InputMode)) return "Control Scheme";
+        if (type == typeof(InputControlScheme)) return "Control Scheme";
         if (type == typeof(InputSource)) return "Input Source";
         if (type == typeof(InputModifier)) return "Modifier";
         if (type == typeof(InputTrigger)) return "Trigger";
@@ -383,12 +381,12 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
             NotifyChanged(edited);
             return;
         }
-        undo.Commit(label, u => u.SetProperty(target, property, value), this, MethodName.NotifyChanged, edited);
+        undo.Commit(label, u => u.SetProperty(target, property, value), _plugin, EnhancedInputPlugin.MethodName.NotifyResourceChanged, edited);
     }
 
     private void Change(GodotObject target, string property, Variant value, string label) => ChangeNested(target, target, property, value, label);
 
-    private void NotifyChanged(GodotObject target)
+    internal static void NotifyChanged(GodotObject target)
     {
         if (target is EnhancedInputMappingContext context) context.NotifyBindingsChanged();
         target.NotifyPropertyListChanged();

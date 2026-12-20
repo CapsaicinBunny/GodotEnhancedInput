@@ -34,13 +34,13 @@ public sealed class InputUserFeatureLifecycleTests
     private static bool IsChange(MethodInfo m) => m.GetCustomAttribute(ChangeMark) != null;
 
     // Real arguments: the members check the user before or after their arguments, and either way must be reached.
-    private sealed record Arguments(EnhancedInputAction Action, EnhancedInputMappingContext Context, ActionBinding Binding, InputMode Mode, InputBindingLayout Layout);
+    private sealed record Arguments(EnhancedInputAction Action, EnhancedInputMappingContext Context, ActionBinding Binding, InputControlScheme Mode, InputBindingLayout Layout);
 
     private static Arguments MakeArguments()
     {
         var action = Make.Action("jump");
         var binding = Make.Bind(action, Key.Space);
-        return new Arguments(action, Make.Context("game", binding), binding, new InputMode { Id = "pad" }, new InputBindingLayout { Id = "alt" });
+        return new Arguments(action, Make.Context("game", binding), binding, new InputControlScheme { Id = "pad" }, new InputBindingLayout { Id = "alt" });
     }
 
     private static object Argument(ParameterInfo p, Arguments a)
@@ -49,7 +49,7 @@ public sealed class InputUserFeatureLifecycleTests
         if (t == typeof(EnhancedInputAction)) return a.Action;
         if (t == typeof(EnhancedInputMappingContext)) return a.Context;
         if (t == typeof(ActionBinding)) return a.Binding;
-        if (t == typeof(InputMode)) return a.Mode;
+        if (t == typeof(InputControlScheme)) return a.Mode;
         if (t == typeof(InputBindingLayout)) return a.Layout;
         if (t == typeof(HapticEffect)) return HapticEffect.Constant(0.5f, 0.5f, 0.1f);
         if (t == typeof(InputRecording)) return new InputRecording();
@@ -77,14 +77,15 @@ public sealed class InputUserFeatureLifecycleTests
     [Fact]
     public void TheFeatureObjects_AreFound_AndEveryMethodIsAReadOrAChange()
     {
-        Assert.Superset(new HashSet<string> { "Layouts", "Prompts", "Modes", "View", "Sensors", "Rebinding", "Profiles", "Ownership", "Haptics", "Recording", "Diagnostics" },
+        Assert.Superset(new HashSet<string> { "Layouts", "Prompts", "ControlSchemes", "Settings", "View", "Sensors", "Rebinding", "Profiles", "Ownership", "Haptics", "Recording", "Diagnostics" },
             FeatureProperties.Select(p => p.Name).ToHashSet());
         foreach (var property in FeatureProperties)
         {
             var type = property.PropertyType;
             Assert.True(type.IsSealed && type.BaseType == typeof(RefCounted), $"{type.Name} is a sealed RefCounted: no public base class");
-            var lower = typeof(InputUser).GetProperty(property.Name.ToLowerInvariant());
-            Assert.True(lower != null && lower.PropertyType == type, $"GDScript reads it as user.{property.Name.ToLowerInvariant()}");
+            var script = System.Text.RegularExpressions.Regex.Replace(property.Name, "(?<=.)([A-Z])", "_$1").ToLowerInvariant();
+            var lower = typeof(InputUser).GetProperty(script);
+            Assert.True(lower != null && lower.PropertyType == type, $"GDScript reads it as user.{script}");
             foreach (var m in Methods(type))
                 Assert.True((m.GetCustomAttribute(ReadMark) != null) ^ IsChange(m), $"{type.Name}.{m.Name} is marked as a read or a change, not both");
         }
@@ -97,7 +98,7 @@ public sealed class InputUserFeatureLifecycleTests
         ["InputUserPrompts.BBCode"] = "bbcode",
         ["InputUserPrompts.DeviceSwitched"] = "",            // a C# event: GDScript has the InputDeviceChanged signal
         ["InputUserView.PointerRayProjector"] = "",          // a C# delegate
-        ["InputUserModes.Lock"] = "lock",
+        ["InputUserControlSchemes.Lock"] = "lock",
         ["InputUserLayouts.Set"] = "set_layout",                // `set` would hide Object.set from typed GDScript
         ["InputUserLayouts.TrySet"] = "set_layout",             // GDScript reports a failure the Try way already
         ["InputUserOwnership.Get"] = "get_owner",              // `get` would hide Object.get from typed GDScript
@@ -119,7 +120,7 @@ public sealed class InputUserFeatureLifecycleTests
         => type.GetEvents(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).Where(e => !IsSignalEvent(e));
 
     private static bool LoadsAProfile(MethodInfo m)
-        => m.DeclaringType == typeof(InputUserProfiles) && m.Name is "load" or "load_named" or "import_preset" or "apply_preset";
+        => m.DeclaringType == typeof(InputUserProfiles) && m.Name is "load" or "load_named" or "apply_preset";
 
     private static string Snake(string name) => string.Concat(name.Select((c, i) => char.IsUpper(c) ? (i > 0 ? "_" : "") + char.ToLowerInvariant(c) : c.ToString()));
 
@@ -189,8 +190,8 @@ public sealed class InputUserFeatureLifecycleTests
                         Assert.True(error is ObjectDisposedException, $"{Name(feature, m)}, a change, on a closed user: {error?.GetType().Name ?? "no error"}");
                     else
                         // The neutral result: false, null, ERR_UNAVAILABLE (a GDScript save returns Godot's Error), or
-                        // ProfileLoadStatus.None (a GDScript load returns how it went).
-                        Assert.True(error == null && (result is null or false || result is int code
+                        // ProfileLoadStatus.None (a GDScript load returns how it went); scripts get either as an int.
+                        Assert.True(error == null && (result is null or false || result is int or Error or ProfileLoadStatus && Convert.ToInt32(result) is var code
                                 && (code == (int)Error.Unavailable || (LoadsAProfile(m) && code == (int)ProfileLoadStatus.None))),
                             $"{Name(feature, m)}, a GDScript change, on a closed user gave {result} / {error}");
                 }
@@ -244,7 +245,7 @@ public sealed class InputUserFeatureLifecycleTests
         host.Free();
         Assert.All(features, f => Assert.Null(((IUserFeature)f).Access.State.Runtime));
         Assert.Equal(string.Empty, user.Layouts.Id);
-        Assert.Null(user.Modes.Active);
+        Assert.Null(user.ControlSchemes.Active);
         Assert.Throws<ObjectDisposedException>(() => user.Layouts.Set("any"));
     }
 
@@ -307,5 +308,234 @@ public sealed class InputUserFeatureLifecycleTests
             }
             finally { host.Free(); }
         }
+    }
+
+    private const string BridgeConnections = @"
+extends RefCounted
+func on_signal(_a = null) -> void: pass
+func run(o: Object, s: String) -> void:
+	o.connect(s, func(_a = null): pass)
+	o.connect(s, on_signal)
+";
+
+    // Closing keeps each owner's own bridge to its C# event handlers and ends every other connection. The bridge's
+    // target can read back from the engine as null or as another wrapper of the same object, and is still the bridge:
+    // ending it made the owner's disposal log "Attempt to disconnect a nonexistent connection".
+    [Fact]
+    public void OwnBridge_IsKnownHoweverItsTargetReadsBack()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        var runner = new RefCounted();
+        try
+        {
+            var user = host.CreateUser(InputRoute.Manual());
+            var schemes = user.ControlSchemes;
+            var other = new RefCounted();
+            foreach (var (owner, signal) in new (GodotObject, StringName)[]
+                     { (user, InputUser.SignalName.ActionStarted), (schemes, InputUserControlSchemes.SignalName.ControlSchemeChanged) })
+            {
+                var script = new GDScript { SourceCode = BridgeConnections };
+                script.Reload();
+                runner.SetScript(script);
+                runner.Call("run", owner, signal);
+                owner.Connect(signal, Callable.From<Variant>(_ => { }));
+                var kinds = new List<string>();
+                foreach (var connection in owner.GetSignalConnectionList(signal))
+                {
+                    var callable = connection["callable"].AsCallable();
+                    kinds.Add($"{(callable.Delegate != null ? "delegate" : callable.Target == owner ? "bridge" : callable.Target == null ? "lambda" : "method")}={EnhancedInput.IsOwnBridge(owner, signal, callable)}");
+                }
+                Assert.Equal(new[] { "bridge=True", "delegate=False", "lambda=False", "method=False" }, kinds.Order().ToArray());
+
+                Assert.True(EnhancedInput.IsOwnBridge(owner, signal, new Callable(null, signal)), "a bridge whose target read back as null");
+                Assert.False(EnhancedInput.IsOwnBridge(owner, signal, new Callable(other, signal)), "another object's method of that name");
+                Assert.False(EnhancedInput.IsOwnBridge(owner, signal, new Callable(null, "on_signal")), "another name, no target");
+            }
+            other.Dispose();
+            runner.SetScript(default);
+
+            user.Close();
+            Assert.Single(user.GetSignalConnectionList(InputUser.SignalName.ActionStarted));   // the bridge alone stays
+            Assert.Single(schemes.GetSignalConnectionList(InputUserControlSchemes.SignalName.ControlSchemeChanged));
+        }
+        finally
+        {
+            runner.Dispose();
+            host.Free();
+        }
+    }
+
+    private const string CountingConnections = @"
+extends RefCounted
+var counts := {}
+func watch(o: Object, s: String) -> void:
+	counts[s] = 0
+	o.connect(s, func(_a = null, _b = null): counts[s] += 1)
+func count(s: String) -> int:
+	return counts[s]
+";
+
+    private static bool IsBridgeText(Variant callable, StringName signal) => callable.ToString().EndsWith($"::EventSignalMiddleman::{signal}", StringComparison.Ordinal);
+
+    // Each owner's connections of a signal, as (own bridges by Godot's own name for them, everything else).
+    private static (int Bridges, int Others) ConnectionsOf(GodotObject owner, StringName signal)
+    {
+        int bridges = 0, others = 0;
+        foreach (var connection in owner.GetSignalConnectionList(signal))
+            if (IsBridgeText(connection["callable"], signal)) bridges++;
+            else others++;
+        return (bridges, others);
+    }
+
+    private static IEnumerable<(GodotObject Owner, StringName Signal)> EveryBridgedSignal(InputUser user)
+    {
+        foreach (var signal in EnhancedInput.UserSignals) yield return (user, signal);
+        foreach (var property in FeatureProperties)
+        {
+            var feature = FeatureOf(user, property);
+            foreach (var signal in ((IUserFeature)feature).Signals) yield return (feature, signal);
+        }
+    }
+
+    private static int DisconnectErrors(EngineErrorLog log)
+        => log.Entries.Count(e => e.Message.Contains("Attempt to disconnect a nonexistent connection", StringComparison.Ordinal));
+
+    // One user of two closes. Its own bridges stay on the user and on every feature, and its other connections end;
+    // the other user's C# events and GDScript connections keep receiving. Disposing the closed user's features and
+    // handle afterwards finds every bridge in place: no engine error.
+    [Fact]
+    public void OwnBridges_DeliverWhileOpen_StayAtClose_AndDisposeCleanly_ForEachUser()
+    {
+        var log = new EngineErrorLog();
+        OS.AddLogger(log);
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        var runners = new List<RefCounted>();
+        try
+        {
+            var jump = Make.Action("jump");
+            var context = Make.Context("game");
+            context.Add(jump, InputSource.ForKey(Key.Space)).Rebindable("jump_key");
+            var keys = InputControlScheme.Create("Keys", DeviceKinds.KeyboardMouse, new[] { "kbm" }, DeviceKinds.KeyboardMouse);
+            var pad = InputControlScheme.Create("Pad", DeviceKinds.Joypad, new[] { "pad" }, DeviceKinds.Joypad);
+            var config = new EnhancedInputConfig();
+            config.Contexts.Add(context);
+            config.ControlSchemes.Add(keys);
+            config.ControlSchemes.Add(pad);
+            var users = new[] { host.CreateUser(InputRoute.Manual(), new InputUserOptions { Configuration = config }), host.CreateUser(InputRoute.Manual(), new InputUserOptions { Configuration = config }) };
+            var csharp = new Dictionary<string, int>();
+            void Count(string key) => csharp[key] = csharp.GetValueOrDefault(key) + 1;
+            var watched = new List<(InputUser User, GodotObject Owner, StringName Signal, RefCounted Runner)>();
+            for (int u = 0; u < users.Length; u++)
+            {
+                var user = users[u];
+                string tag = $"u{u}";
+                user.ContextsChanged += () => Count($"{tag} contexts");
+                user.ControlSchemes.ControlSchemeChanged += _ => Count($"{tag} schemes");
+                user.Rebinding.BindingsChanged += () => Count($"{tag} bindings");
+                foreach (var (owner, signal) in new (GodotObject, StringName)[]
+                         {
+                             (user, InputUser.SignalName.ContextsChanged),
+                             (user.ControlSchemes, InputUserControlSchemes.SignalName.ControlSchemeChanged),
+                             (user.Rebinding, InputUserRebinding.SignalName.BindingsChanged),
+                         })
+                {
+                    var script = new GDScript { SourceCode = CountingConnections };
+                    script.Reload();
+                    var runner = new RefCounted();
+                    runner.SetScript(script);
+                    runner.Call("watch", owner, signal);
+                    runners.Add(runner);
+                    string key = $"{tag} delegate {signal}";
+                    owner.Connect(signal, signal == InputUserControlSchemes.SignalName.ControlSchemeChanged
+                        ? Callable.From<Variant>(_ => Count(key))   // the signal's one argument
+                        : Callable.From(() => Count(key)));
+                    watched.Add((user, owner, signal, runner));
+                }
+            }
+
+            int pushed = 0;
+            void Raise(InputUser user)
+            {
+                user.PushContext(Make.Context($"extra{pushed++}"));          // ContextsChanged: a context not yet active
+                user.ControlSchemes.Active = user.ControlSchemes.Active == pad ? keys : pad;   // ControlSchemeChanged, through the relay
+                user.Rebinding.Rebind("jump_key", InputSource.ForKey(Key.J)); // BindingsChanged, through the relay
+            }
+            foreach (var user in users) Raise(user);
+            for (int u = 0; u < users.Length; u++)
+                foreach (var kind in new[] { "contexts", "schemes", "bindings" })
+                    Assert.True(csharp.GetValueOrDefault($"u{u} {kind}") > 0, $"u{u}: the C# {kind} event is delivered through the bridge");
+            foreach (var (user, owner, signal, runner) in watched)
+            {
+                Assert.True(runner.Call("count", signal).AsInt32() > 0, $"{signal}: the GDScript connection receives");
+                Assert.True(csharp.GetValueOrDefault($"u{Array.IndexOf(users, user)} delegate {signal}") > 0, $"{signal}: the C# delegate connection receives");
+            }
+            foreach (var user in users)
+                foreach (var (owner, signal) in EveryBridgedSignal(user))
+                    Assert.Equal(1, ConnectionsOf(owner, signal).Bridges);
+
+            var closed = users[0];
+            var features = FeatureProperties.Select(p => FeatureOf(closed, p)).ToList();
+            closed.Close();
+            foreach (var (owner, signal) in EveryBridgedSignal(closed))
+                Assert.Equal((1, 0), ConnectionsOf(owner, signal));   // the bridge alone
+
+            var open = users[1];
+            var before = new Dictionary<string, int>(csharp);
+            var gdBefore = watched.Where(w => w.User == open).ToDictionary(w => w.Signal.ToString(), w => w.Runner.Call("count", w.Signal).AsInt32());
+            Raise(open);
+            foreach (var kind in new[] { "contexts", "schemes", "bindings" })
+                Assert.True(csharp.GetValueOrDefault($"u1 {kind}") > before.GetValueOrDefault($"u1 {kind}"), $"the open user's C# {kind} event still arrives");
+            foreach (var w in watched.Where(w => w.User == open))
+                Assert.True(w.Runner.Call("count", w.Signal).AsInt32() > gdBefore[w.Signal.ToString()], $"{w.Signal}: the open user's GDScript connection still receives");
+
+            log.Clear();
+            foreach (var feature in features) feature.Dispose();
+            closed.Dispose();
+            Assert.Equal(0, DisconnectErrors(log));
+        }
+        finally
+        {
+            foreach (var runner in runners) runner.Dispose();
+            host.Free();
+            OS.RemoveLogger(log);
+        }
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static List<string> CloseHostWithUsers(int count)
+    {
+        var problems = new List<string>();
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        var users = Enumerable.Range(0, count).Select(_ => host.CreateUser(InputRoute.Manual())).ToList();
+        foreach (var user in users)
+        {
+            user.ActionStarted += _ => { };
+            user.ControlSchemes.ControlSchemeChanged += _ => { };
+            user.Rebinding.RebindCaptureCanceled += (_, _) => { };
+            user.ControlSchemes.Connect(InputUserControlSchemes.SignalName.ControlSchemeChanged, Callable.From<Variant>(_ => { }));
+        }
+        host.Free();   // host closure closes every user
+        foreach (var user in users)
+            foreach (var (owner, signal) in EveryBridgedSignal(user))
+                if (ConnectionsOf(owner, signal) != (1, 0)) problems.Add($"{owner.GetClass()} {signal}: {ConnectionsOf(owner, signal)}");
+        return problems;   // every handle and feature is left to the .NET collector
+    }
+
+    // Closing the host closes its users. Each keeps only its bridges, and handles and features left to the .NET
+    // collector are finalized without a disconnect error (the finalizer form the engine-log gate failed on).
+    [Fact]
+    public void OwnBridges_StayAtHostClosure_AndFinalizeCleanly()
+    {
+        var log = new EngineErrorLog();
+        OS.AddLogger(log);
+        try
+        {
+            var problems = new List<string>();
+            for (int round = 0; round < 5; round++) problems.AddRange(CloseHostWithUsers(3));
+            LifecycleBoundsTests.Collect();
+            Assert.Empty(problems);
+            Assert.Equal(0, DisconnectErrors(log));
+        }
+        finally { OS.RemoveLogger(log); }
     }
 }

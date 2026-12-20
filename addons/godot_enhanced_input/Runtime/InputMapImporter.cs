@@ -127,15 +127,15 @@ public static class InputMapImporter
                 else if (key.Keycode != Key.None) { code = key.Keycode; match = KeyMatch.Logical; }
                 else if (key.KeyLabel != Key.None) { code = key.KeyLabel; match = KeyMatch.Label; }
                 else return null;
-                var main = key.Location != KeyLocation.Unspecified ? InputSource.ForKey(code, key.Location, match) : InputSource.ForKey(code, match);
+                var main = InputSource.ForKeyEvent(code, key.Location, match);
                 return WithModifiers(key, main, match, ref note);
             }
             case InputEventMouseButton mouse:
                 return WithModifiers(mouse, InputSource.ForMouseButton(mouse.ButtonIndex), KeyMatch.Physical, ref note);
             case InputEventJoypadButton button:
-                return InputSource.ForJoyButton(button.ButtonIndex, device);
+                return InputSource.ForJoyButtonEvent(button.ButtonIndex, device);
             case InputEventJoypadMotion motion:
-                return InputSource.ForJoyAxis(motion.Axis, device, motion.AxisValue < 0 ? JoyAxisRange.Negative : JoyAxisRange.Positive);
+                return InputSource.ForJoyAxisEvent(motion.Axis, device, motion.AxisValue < 0 ? JoyAxisRange.Negative : JoyAxisRange.Positive);
             default:
                 return null;
         }

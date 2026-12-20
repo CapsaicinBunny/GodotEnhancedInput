@@ -13,6 +13,7 @@ public partial class EnhancedInput
     [Signal] public delegate void DeviceConnectionChangedEventHandler(InputDeviceInfo device, bool connected);
 
     // A device came or went: every user's prompts may name it (its style, its profile's button names) differently now.
+    [IgnoreMember]
     private void RaiseDeviceConnectionChanged(InputDeviceInfo device, bool connected)
     {
         var open = _world.Open;
@@ -26,8 +27,10 @@ public partial class EnhancedInput
     private readonly List<InputDeviceInfo> _devices = new();
 
     // Whether a device object is one of this host's (another host's can carry the same index or id).
+    [IgnoreMember]
     internal bool IsOwnDevice(InputDeviceInfo device) => device != null && _devices.Contains(device);
     private readonly List<InputBackend> _backends = new();
+    [IgnoreMember]
     private bool _builtinDevicesAdded;
 
     /// <summary>Every device known so far, connected or not: keyboard and mouse, touchscreen, pen, joypads, backend devices.</summary>
@@ -41,11 +44,13 @@ public partial class EnhancedInput
     }
 
     private readonly List<int> _connectedJoypads = new();
+    [IgnoreMember]
     private bool _connectedJoypadsValid;
+    [IgnoreMember]
     private double _joypadCheckTimer;
 
     /// <summary>The joypad indices connected now (cached; refreshed on connection changes and checked every few seconds).</summary>
-    public List<int> ConnectedJoypads
+    internal List<int> ConnectedJoypads
     {
         get
         {
@@ -62,6 +67,7 @@ public partial class EnhancedInput
     /// <summary>The backends added with <see cref="AddBackend"/>.</summary>
     public IReadOnlyList<InputBackend> Backends => _backends;
 
+    [IgnoreMember]
     private void EnsureBuiltinDevices()
     {
         if (_builtinDevicesAdded) return;
@@ -77,6 +83,7 @@ public partial class EnhancedInput
     }
 
     /// <summary>The device with an id, or null.</summary>
+    [IgnoreMember]
     public InputDeviceInfo GetDevice(string id)
     {
         EnsureBuiltinDevices();
@@ -86,6 +93,7 @@ public partial class EnhancedInput
     }
 
     /// <summary>The joypad device currently at a Godot device index, or null.</summary>
+    [IgnoreMember]
     public InputDeviceInfo GetJoypadDevice(int index)
     {
         EnsureBuiltinDevices();
@@ -95,13 +103,14 @@ public partial class EnhancedInput
         return found;
     }
 
+    [IgnoreMember]
     private DeviceProfile FindProfile(string name, string guid, string serial = null) => DeviceProfile.Find(DeviceProfiles, name, guid, serial);
 
     /// <summary>
     /// The device a raw channel belongs to: a joypad (by index), the keyboard and mouse, touch, the pen, or a
     /// backend device. Null when the channel names no device (an "any pad" channel, a virtual control).
     /// </summary>
-    public InputDeviceInfo GetDeviceForChannel(SourceKey channel)
+    internal InputDeviceInfo GetDeviceForChannel(SourceKey channel)
     {
         EnsureBuiltinDevices();
         if (channel.IsKeyboardMouse) return GetDevice("keyboard_mouse");
@@ -141,6 +150,7 @@ public partial class EnhancedInput
     // ------------------------------------------------------------------
 
     /// <summary>A copy of a joypad axis event with the device profile's calibration and inversion applied, or the event itself.</summary>
+    [IgnoreMember]
     private InputEvent ApplyDeviceProfile(InputEvent @event)
     {
         if (@event is not InputEventJoypadMotion motion || DeviceProfiles.Count == 0) return @event;

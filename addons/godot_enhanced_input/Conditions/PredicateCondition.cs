@@ -36,7 +36,24 @@ public partial class PredicateCondition : InputCondition
         => new() { Evaluator = evaluator, Label = label ?? string.Empty };
 
     /// <inheritdoc/>
+    /// <remarks>
+    /// The function is the game's own code: while an action is evaluated, one that throws refuses the evaluation of the
+    /// binding (or action) asking, as a custom condition that throws does (see <see cref="InputCondition"/>).
+    /// </remarks>
     public override bool Evaluate(in ConditionContext context)
+    {
+        if (!StageGuard.Evaluating) return Ask(context);
+        StageGuard.Enter();
+        try { return Ask(context); }
+        catch (Exception e) when (StageGuard.Refusable(e))
+        {
+            StageGuard.Refuse(this, Evaluator != null ? nameof(Evaluator) : nameof(Callable), e);
+            return false;
+        }
+        finally { StageGuard.Leave(); }
+    }
+
+    private bool Ask(in ConditionContext context)
     {
         if (Evaluator != null) return Evaluator(context);
         if (Callable.Delegate == null && Callable.Target == null) return false;   // not set

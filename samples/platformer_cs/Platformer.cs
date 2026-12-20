@@ -19,17 +19,26 @@ public partial class Platformer : Node2D
     public const double JumpBufferSeconds = 0.15;
 
     public PlatformerInput Input { get; private set; }
+    [IgnoreMember]
     public InputUserNode Player { get; private set; }
+    [IgnoreMember]
     public Hero Hero { get; private set; }
+    [IgnoreMember]
     public Label Hud { get; private set; }
 
+    [IgnoreMember]
     public bool Paused { get; private set; }
+    [IgnoreMember]
     public int Inspections { get; private set; }
+    [IgnoreMember]
     public int PickUps { get; private set; }
+    [IgnoreMember]
     public int ChargeShots { get; private set; }
     /// <summary>0..1 while Charge is held; drawn as a bar.</summary>
+    [IgnoreMember]
     public float ChargeFraction { get; private set; }
 
+    [IgnoreMember]
     private ContextHandle _pauseMenu;
     private readonly System.Collections.Generic.List<TriggerProgress> _progress = new();
 
@@ -57,23 +66,8 @@ public partial class Platformer : Node2D
         scope.OnTriggered(Input.Resume, ClosePauseMenu);
         user.Prompts.Changed += UpdateHud;
         UpdateHud();
-
-        // A main-window route takes the keyboard and mouse only, and the user node cannot add "any pad" to it:
-        // give this one player every pad they pick up.
-        user.Host.UnclaimedDeviceUsed += TakePad;
-    }
-
-    public override void _ExitTree()
-    {
-        if (Player.User is { } user) user.Host.UnclaimedDeviceUsed -= TakePad;
-    }
-
-    private void TakePad(InputDeviceInfo device, InputEvent @event)
-    {
-        var user = Player.User;
-        if (user == null || !device.IsJoypad) return;
-        user.SetRoute(user.Route.WithDevices(device));
-        if (@event != null) user.Feed(@event);   // the press that picked the pad up counts
+        // The user node's default route (Single Player) takes the main window and every pad no other route claims,
+        // so a pad picked up mid-game plays at once.
     }
 
     public override void _Process(double delta)
@@ -84,6 +78,7 @@ public partial class Platformer : Node2D
         ChargeFraction = _progress.Count > 0 ? (float)_progress.Max(p => p.Fraction) : 0f;
     }
 
+    [IgnoreMember]
     private void OpenPauseMenu()
     {
         if (Paused) return;
@@ -92,6 +87,7 @@ public partial class Platformer : Node2D
         _pauseMenu = Player.User.PushContext(Input.PauseMenu, options: new ContextOptions { IgnoreHeldSourcesUntilReleased = true });
     }
 
+    [IgnoreMember]
     private void ClosePauseMenu()
     {
         if (!Paused) return;
@@ -100,6 +96,7 @@ public partial class Platformer : Node2D
         _pauseMenu = null;
     }
 
+    [IgnoreMember]
     private void UpdateHud()
     {
         var prompts = Player.User.Prompts;

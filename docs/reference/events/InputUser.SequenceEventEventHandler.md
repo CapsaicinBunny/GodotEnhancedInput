@@ -1,6 +1,6 @@
 # InputUser.SequenceEvent
 
-Raised when an event named  runs for  (a macro step, or the action's event at a moment).
+Raised when an event named `name` runs for `action` (a macro step, or the action's event at a moment).
 
 Publisher: [InputUser](../runtime/InputUser.md).
 

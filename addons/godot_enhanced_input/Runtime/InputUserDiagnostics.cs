@@ -4,13 +4,17 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// A user's diagnostics (api-proposal.md §2.3, module "Profiler &amp; debug"): it observes and never steers. Its state as
+/// A user's diagnostics: it observes and never steers. Its state as
 /// text, the opt-in profiler and hardware monitor, a binding's modifier memory, the tick counters and the raw input
 /// as read. A handle under the lifecycle contract of the user's feature objects.
 /// </summary>
 [GlobalClass]
 public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     private readonly FeatureAccess _a;
 
     /// <summary>For Godot only: belongs to no user.</summary>
@@ -23,9 +27,11 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
     StringName[] IUserFeature.Signals => Array.Empty<StringName>();
 
     /// <summary>The user (its tombstone once closed).</summary>
+    [IgnoreMember]
     public InputUser User => _a.User;
 
     /// <summary>The user's state as text: devices, contexts, a running capture, profile overrides and every action.</summary>
+    [IgnoreMember]
     [UserRead]
     public string DescribeState(bool onlyActive = false) => _a.Reading?.DescribeState(onlyActive) ?? $"{_a.User} (closed)";
 
@@ -33,6 +39,7 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
     public InputProfiler Profiler => _a.Reading?.Profiler;
 
     /// <summary>Whether a profiler is attached and recording.</summary>
+    [IgnoreMember]
     public bool IsProfiling => _a.Reading?.IsProfiling ?? false;
 
     /// <summary>Attaches a profiler keeping the last <paramref name="capacity"/> ticks and starts it.</summary>
@@ -41,6 +48,7 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
 
     /// <summary>Stops profiling and returns the profiler with what it kept.</summary>
     [UserChange]
+    [ScriptBind("stop_profiling", Via = nameof(ScriptStopProfiling), Refused = "Error.Unavailable")]
     public InputProfiler StopProfiling() => _a.Changing().StopProfiling();
 
     /// <summary>The attached hardware monitor, or null. C# only.</summary>
@@ -50,13 +58,16 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
     [UserChange]
     public InputChannelMonitor StartHardwareMonitor() => _a.Changing().StartHardwareMonitor();
 
-    /// <summary>Stops the hardware monitor and returns it with what it measured.</summary>
+    /// <summary>
+    /// Stops the hardware monitor and returns it with what it measured (null when none ran). The monitor is C# only:
+    /// GDScript's <c>stop_hardware_monitor</c> returns true once the call ran, with or without a monitor.
+    /// </summary>
     [UserChange]
     public InputChannelMonitor StopHardwareMonitor() => _a.Changing().StopHardwareMonitor();
 
     /// <summary>
     /// A copy of a modifier's memory for one binding (smoothing histories and the like), or null: changing it changes
-    /// nothing (diagnostics observe, never steer). A custom modifier's own <see cref="ModifierMemory.Custom"/> object is
+    /// nothing (diagnostics observe, never steer). A custom modifier's own custom state (<see cref="ModifierMemory.GetCustom{T}"/>) is
     /// cloned when it implements <see cref="ICloneable"/>, and otherwise shared: change it and the modifier sees it.
     /// </summary>
     [UserRead]
@@ -72,91 +83,56 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
     public Vector4 ReadRaw(SourceKey key) => _a.Reading?.Raw.GetCurrent(key) ?? Vector4.Zero;
 
     /// <summary>How many ticks the user has run.</summary>
+    [IgnoreMember]
     public ulong TickCount => _a.Reading?.TickCount ?? 0;
 
     /// <summary>The last tick's delta, in seconds.</summary>
+    [IgnoreMember]
     public double LastDelta => _a.Reading?.LastDelta ?? 0;
 
     /// <summary>The evaluation steps the last tick ran.</summary>
+    [IgnoreMember]
     public int LastTickSteps => _a.Reading?.LastTickSteps ?? 0;
 
     /// <summary>How many times the user's bindings were compiled.</summary>
+    [IgnoreMember]
     public int PlanCompileCount => _a.Reading?.PlanCompileCount ?? 0;
 
     /// <summary>How many ticks started from inside a tick were ignored.</summary>
+    [IgnoreMember]
     public int ReentrantTicksIgnored => _a.Reading?.ReentrantTicksIgnored ?? 0;
 
     /// <summary>The user's input time, in seconds.</summary>
+    [IgnoreMember]
     public double InputTime => _a.Reading?.InputTime ?? 0;
 
     /// <summary>Whether the scene tree is paused for the user's runtime.</summary>
+    [IgnoreMember]
     public bool IsTreePaused => _a.Reading?.IsTreePaused ?? false;
 
-    // ------------------------------------------------------------------
-    //  GDScript: the profiler and monitor are C# objects; the counters and the text are not
-    // ------------------------------------------------------------------
-
-    /// <summary>GDScript: the user.</summary>
-    [UserRead]
-    public InputUser get_user() => User;
-
-    /// <summary>GDScript: the user's state as text.</summary>
-    [UserRead]
-    public string describe_state(bool only_active) => DescribeState(only_active);
-
-    /// <summary>GDScript: whether profiling runs.</summary>
-    [UserRead]
-    public bool is_profiling() => IsProfiling;
-
-    /// <summary>GDScript: starts profiling. False, with an error, on a closed user.</summary>
-    [UserChange]
-    public bool start_profiling(int capacity) => _a.Change("start_profiling", () => StartProfiling(capacity));
-
-    /// <summary>GDScript: stops profiling and saves what it kept as JSON to <paramref name="path"/> ("" to drop it); Godot's error code.</summary>
-    [UserChange]
-    public int stop_profiling(string path)
+    // GDScript: InputProfiler is a plain C# object, so stop_profiling saves what it kept as JSON to path ("" to drop it)
+    // and answers Godot's error code (ERR_DOES_NOT_EXIST when nothing was profiled; ERR_UNAVAILABLE on a closed user).
+    [IgnoreMember]
+    private Error ScriptStopProfiling(string path, string method)
     {
-        if (!_a.Open("stop_profiling")) return (int)Error.Unavailable;
         var profiler = StopProfiling();
-        if (profiler == null) return (int)Error.DoesNotExist;
-        if (string.IsNullOrEmpty(path)) return (int)Error.Ok;
-        // Written beside the target, then renamed over it: a crash mid-write never leaves a half-written profile.
-        return (int)TextFiles.Write(path, profiler.ToJson(), atomic: true);
+        if (profiler == null) return Error.DoesNotExist;
+        if (string.IsNullOrEmpty(path)) return Error.Ok;
+        string json;
+        try { json = profiler.ToJson(); }
+        catch (System.Exception e) when (CustomPayloads.PayloadFailed(e, out var payload))   // a custom payload's own ToJson
+        {
+            _a.Error(method, $"the trace could not be written: {CustomPayloads.RefusedSave(payload, e)}");
+            return Error.InvalidData;
+        }
+        // What the writer cannot write: a NaN or infinity it kept (ArgumentException), more nesting than a saved file may have.
+        catch (System.Exception e) when (FaultRuns.Recoverable(e))
+        {
+            _a.Error(method, $"the trace could not be written: {e.Message}");
+            return Error.InvalidData;
+        }
+        // Written beside the target, checked, then renamed over it (TextFiles.Write): a failed save leaves the old file.
+        // A file there that this version cannot read is kept first (SavedFileBackups).
+        return SavedFileBackups.Save(SavedJsonFormats.ProfilerTrace, path, json);
     }
-
-    /// <summary>GDScript: starts the hardware monitor.</summary>
-    [UserChange]
-    public bool start_hardware_monitor() => _a.Change("start_hardware_monitor", () => StartHardwareMonitor());
-
-    /// <summary>GDScript: stops the hardware monitor.</summary>
-    [UserChange]
-    public bool stop_hardware_monitor() => _a.Change("stop_hardware_monitor", () => StopHardwareMonitor());
-
-    /// <summary>GDScript: how many ticks the user has run.</summary>
-    [UserRead]
-    public long get_tick_count() => (long)TickCount;
-
-    /// <summary>GDScript: the last tick's delta.</summary>
-    [UserRead]
-    public double get_last_delta() => LastDelta;
-
-    /// <summary>GDScript: the steps the last tick ran.</summary>
-    [UserRead]
-    public int get_last_tick_steps() => LastTickSteps;
-
-    /// <summary>GDScript: how many times the bindings were compiled.</summary>
-    [UserRead]
-    public int get_plan_compile_count() => PlanCompileCount;
-
-    /// <summary>GDScript: how many nested ticks were ignored.</summary>
-    [UserRead]
-    public int get_reentrant_ticks_ignored() => ReentrantTicksIgnored;
-
-    /// <summary>GDScript: the user's input time.</summary>
-    [UserRead]
-    public double get_input_time() => InputTime;
-
-    /// <summary>GDScript: whether the tree is paused for the user's runtime.</summary>
-    [UserRead]
-    public bool is_tree_paused() => IsTreePaused;
 }

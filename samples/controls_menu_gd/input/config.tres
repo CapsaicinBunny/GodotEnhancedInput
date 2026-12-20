@@ -8,7 +8,7 @@
 [ext_resource type="Resource" path="res://samples/controls_menu_gd/input/gameplay.tres" id="6"]
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Devices/HapticEffect.cs" id="7"]
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputBindingLayout.cs" id="8"]
-[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputMode.cs" id="9"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputControlScheme.cs" id="9"]
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Touch/TouchLayout.cs" id="10"]
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputConfig.cs" id="11"]
 
@@ -20,7 +20,7 @@ Layouts = Array[ExtResource("8")]([])
 TouchLayouts = Array[ExtResource("10")]([])
 HapticEffects = Array[ExtResource("7")]([])
 DefaultSettings = Dictionary[String, float]({})
-Modes = Array[ExtResource("9")]([])
+ControlSchemes = Array[ExtResource("9")]([])
 StartupContexts = Array[ExtResource("5")]([ExtResource("6")])
 Contexts = Array[ExtResource("5")]([ExtResource("6")])
 Actions = Array[ExtResource("1")]([ExtResource("2"), ExtResource("3"), ExtResource("4")])

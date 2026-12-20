@@ -23,7 +23,7 @@ var subscription = user.OnTriggered(jump, () => GD.Print("Jump"));
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-var subscription := user.on_triggered(jump, func(): print("Jump"))
+var subscription: ActionSubscription = user.on_triggered(jump, func(): print("Jump"))
 ```
 
 ---

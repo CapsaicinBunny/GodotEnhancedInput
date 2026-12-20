@@ -7,13 +7,50 @@ namespace GodotEnhancedInput;
 /// One physical or virtual input that can drive a game action: a key, a key composite, a mouse
 /// button or the mouse itself, a joypad button, axis or stick, a Godot InputMap action, or a named
 /// virtual control. A source only describes what to read; it holds no runtime state, so one
-/// resource can be shared by many bindings and players.
+/// resource can be shared by many bindings and users.
 /// </summary>
 [Tool]
 [Icon("res://addons/godot_enhanced_input/Icons/InputSource.svg")]
 public partial class InputSource : Resource
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
+    /// <summary>Initializes a new instance of the <see cref="InputSource"/> class.</summary>
+    // A game's subclass holds its own script from its first object (godotengine/godot#109711 workaround).
+    public InputSource() => ScriptRetention.EnsureOwnScript(this);
+
     private SourceKind _kind = SourceKind.Key;
+
+    /// <summary>
+    /// Counts edits to any source's fields. A source is read live, but the channels it reads are compiled into the
+    /// player's plan (what wakes a binding, what a higher context consumes), so the player rechecks them when this moves.
+    /// </summary>
+    internal static int EditVersion => System.Threading.Volatile.Read(ref _editVersion);
+
+    private static int _editVersion;
+
+    /// <summary>
+    /// Counts edits to this source's own fields. A player keeps the versions of every source it compiled (a composite's
+    /// parts too) and, when <see cref="EditVersion"/> moves, compiles again only if one of its own sources moved.
+    /// </summary>
+    internal int Version { get; private set; }
+
+    [IgnoreMember]
+    private void Edited()
+    {
+        Version++;
+        System.Threading.Interlocked.Increment(ref _editVersion);
+        ActionEvaluationStages.Invalidate();
+    }
+
+    private void Edit<T>(ref T field, T value)
+    {
+        if (System.Collections.Generic.EqualityComparer<T>.Default.Equals(field, value)) return;
+        field = value;
+        Edited();
+    }
     private string _inputMapAction = string.Empty;
 
     /// <summary>What this source reads. The Inspector only shows the fields that apply.</summary>
@@ -23,7 +60,7 @@ public partial class InputSource : Resource
         get => _kind;
         set
         {
-            if (_kind != value) ActionEvaluationStages.Invalidate();
+            if (_kind != value) Edited();
             _kind = value;
             NotifyPropertyListChanged();
         }
@@ -38,7 +75,7 @@ public partial class InputSource : Resource
         {
             if (_keySettings.Match == value) return;
             _keySettings.Match = value;
-            if (_kind == SourceKind.Key) ActionEvaluationStages.Invalidate();
+            Edited();
         }
     }
 
@@ -56,10 +93,12 @@ public partial class InputSource : Resource
     /// <see cref="SourceKind.KeyAxis2D"/>, the two parts of an Axis1D composite, left/right of an Axis2D one, X, Z
     /// and W of an Axis3D or Axis4D one): what the axis reads while both are held. Neutral (0) by default.
     /// </summary>
-    [Export] public OpposingInputs Opposing { get; set; } = OpposingInputs.Neutral;
+    [Export] public OpposingInputs Opposing { get => _opposing; set => Edit(ref _opposing, value); }
+    private OpposingInputs _opposing = OpposingInputs.Neutral;
 
     /// <summary>The same for the vertical axis of a 2D source (up/down; up is the negative side) and for Y of a 3D or 4D composite.</summary>
-    [Export] public OpposingInputs OpposingVertical { get; set; } = OpposingInputs.Neutral;
+    [Export] public OpposingInputs OpposingVertical { get => _opposingVertical; set => Edit(ref _opposingVertical, value); }
+    private OpposingInputs _opposingVertical = OpposingInputs.Neutral;
 
     /// <summary>The key for <see cref="SourceKind.Key"/>.</summary>
     [Export]
@@ -71,12 +110,13 @@ public partial class InputSource : Resource
             if (_key == value) return;
             bool sidedChanged = IsSidedKey(_key) != IsSidedKey(value);
             _key = value;
-            if (_kind == SourceKind.Key) ActionEvaluationStages.Invalidate();
+            Edited();
             if (sidedChanged) NotifyPropertyListChanged();
         }
     }
 
     /// <summary>True for the keys that come in a left and a right one: Shift, Ctrl, Alt and Meta.</summary>
+    [IgnoreMember]
     public static bool IsSidedKey(Key key) => key is Key.Shift or Key.Ctrl or Key.Alt or Key.Meta;
 
     /// <summary>
@@ -91,88 +131,123 @@ public partial class InputSource : Resource
         {
             if (_keySettings.Side == value) return;
             _keySettings.Side = value;
-            if (_kind == SourceKind.Key) ActionEvaluationStages.Invalidate();
+            Edited();
         }
     }
 
     /// <summary>Key giving +1 for <see cref="SourceKind.KeyAxis1D"/>, or +X for <see cref="SourceKind.KeyAxis2D"/>.</summary>
-    [Export] public Key PositiveKey { get; set; } = Key.D;
+    [Export] public Key PositiveKey { get => _positiveKey; set => Edit(ref _positiveKey, value); }
+    private Key _positiveKey = Key.D;
 
     /// <summary>Key giving −1 for <see cref="SourceKind.KeyAxis1D"/>, or −X for <see cref="SourceKind.KeyAxis2D"/>.</summary>
-    [Export] public Key NegativeKey { get; set; } = Key.A;
+    [Export] public Key NegativeKey { get => _negativeKey; set => Edit(ref _negativeKey, value); }
+    private Key _negativeKey = Key.A;
 
     /// <summary>Key giving −Y (up, as in Godot's screen convention) for <see cref="SourceKind.KeyAxis2D"/>.</summary>
-    [Export] public Key UpKey { get; set; } = Key.W;
+    [Export] public Key UpKey { get => _upKey; set => Edit(ref _upKey, value); }
+    private Key _upKey = Key.W;
 
     /// <summary>Key giving +Y (down) for <see cref="SourceKind.KeyAxis2D"/>.</summary>
-    [Export] public Key DownKey { get; set; } = Key.S;
+    [Export] public Key DownKey { get => _downKey; set => Edit(ref _downKey, value); }
+    private Key _downKey = Key.S;
 
     /// <summary>The mouse button (including wheel directions) for <see cref="SourceKind.MouseButton"/>.</summary>
-    [Export] public MouseButton MouseButton { get; set; } = MouseButton.Left;
+    [Export] public MouseButton MouseButton { get => _mouseButton; set => Edit(ref _mouseButton, value); }
+    private MouseButton _mouseButton = MouseButton.Left;
 
     /// <summary>The joypad button for <see cref="SourceKind.JoyButton"/>.</summary>
-    [Export] public JoyButton JoyButton { get; set; } = JoyButton.A;
+    [Export] public JoyButton JoyButton { get => _joyButton; set => Edit(ref _joyButton, value); }
+    private JoyButton _joyButton = JoyButton.A;
 
     /// <summary>The joypad axis for <see cref="SourceKind.JoyAxis"/>.</summary>
-    [Export] public JoyAxis JoyAxis { get; set; } = JoyAxis.LeftX;
+    [Export] public JoyAxis JoyAxis { get => _joyAxis; set => Edit(ref _joyAxis, value); }
+    private JoyAxis _joyAxis = JoyAxis.LeftX;
 
     /// <summary>Which part of the axis <see cref="SourceKind.JoyAxis"/> reads: all of it, or one half as 0…1.</summary>
-    [Export] public JoyAxisRange AxisRange { get; set; } = JoyAxisRange.Full;
+    [Export] public JoyAxisRange AxisRange { get => _axisRange; set => Edit(ref _axisRange, value); }
+    private JoyAxisRange _axisRange = JoyAxisRange.Full;
 
     /// <summary>The stick for <see cref="SourceKind.JoyStick"/>.</summary>
-    [Export] public JoyStickSide JoyStick { get; set; } = JoyStickSide.Left;
+    [Export] public JoyStickSide JoyStick { get => _joyStick; set => Edit(ref _joyStick, value); }
+    private JoyStickSide _joyStick = JoyStickSide.Left;
 
-    /// <summary>Joypad device index, or −1 for any joypad the player owns.</summary>
-    [Export(PropertyHint.Range, "-1,15,1")] public int Device { get; set; } = SourceKey.AnyDevice;
+    /// <summary>Joypad device index, or −1 for any joypad the user owns.</summary>
+    [Export(PropertyHint.Range, "-1,15,1")] public int Device { get => _device; set => Edit(ref _device, value); }
+    private int _device = SourceKey.AnyDevice;
 
     /// <summary>The InputMap action name for <see cref="SourceKind.InputMapAction"/>.</summary>
     [Export]
     public string InputMapAction
     {
         get => _inputMapAction;
-        set => _inputMapAction = value ?? string.Empty;
+        set => Edit(ref _inputMapAction, value ?? string.Empty);
     }
 
     /// <summary>The control name for <see cref="SourceKind.Virtual"/>.</summary>
-    [Export] public string VirtualName { get; set; } = string.Empty;
+    [Export] public string VirtualName { get => _virtualName; set => Edit(ref _virtualName, value ?? string.Empty); }
+    private string _virtualName = string.Empty;
 
     /// <summary>What a <see cref="SourceKind.Touch"/> source reads.</summary>
-    [Export] public TouchChannel TouchChannel { get; set; } = TouchChannel.Pressed;
+    [Export] public TouchChannel TouchChannel { get => _touchChannel; set => Edit(ref _touchChannel, value); }
+    private TouchChannel _touchChannel = TouchChannel.Pressed;
 
     /// <summary>The finger index for <see cref="SourceKind.Touch"/>, or −1 for any finger.</summary>
-    [Export(PropertyHint.Range, "-1,9,1")] public int TouchIndex { get; set; } = SourceKey.AnyDevice;
+    [Export(PropertyHint.Range, "-1,9,1")] public int TouchIndex { get => _touchIndex; set => Edit(ref _touchIndex, value); }
+    private int _touchIndex = SourceKey.AnyDevice;
 
     /// <summary>
     /// Joypad button or axis by number (0…127 buttons, 0…9 axes) instead of by name, for wheels, pedals,
     /// flight sticks and other pads whose controls have no standard name. −1: use the named one.
     /// </summary>
-    [Export(PropertyHint.Range, "-1,127,1")] public int RawIndex { get; set; } = -1;
+    [Export(PropertyHint.Range, "-1,127,1")] public int RawIndex { get => _rawIndex; set => Edit(ref _rawIndex, value); }
+    private int _rawIndex = -1;
 
     /// <summary>What a <see cref="SourceKind.Pen"/> source reads.</summary>
-    [Export] public PenChannel PenChannel { get; set; } = PenChannel.Pressure;
+    [Export] public PenChannel PenChannel { get => _penChannel; set => Edit(ref _penChannel, value); }
+    private PenChannel _penChannel = PenChannel.Pressure;
 
     /// <summary>What a <see cref="SourceKind.JoyTouchpad"/> source reads.</summary>
-    [Export] public TouchpadChannel TouchpadChannel { get; set; } = TouchpadChannel.Position;
+    [Export] public TouchpadChannel TouchpadChannel { get => _touchpadChannel; set => Edit(ref _touchpadChannel, value); }
+    private TouchpadChannel _touchpadChannel = TouchpadChannel.Position;
 
     /// <summary>Which touchpad of the joypad a <see cref="SourceKind.JoyTouchpad"/> source reads (pads have one).</summary>
-    [Export(PropertyHint.Range, "0,3,1")] public int TouchpadIndex { get; set; }
+    [Export(PropertyHint.Range, "0,3,1")] public int TouchpadIndex { get => _touchpadIndex; set => Edit(ref _touchpadIndex, value); }
+    private int _touchpadIndex;
 
     /// <summary>Which sensor a <see cref="SourceKind.Motion"/> source reads.</summary>
-    [Export] public MotionSensor MotionSensor { get; set; } = MotionSensor.Gyroscope;
+    [Export] public MotionSensor MotionSensor { get => _motionSensor; set => Edit(ref _motionSensor, value); }
+    private MotionSensor _motionSensor = MotionSensor.Gyroscope;
 
     /// <summary>Read the handheld device's own sensor (phone, tablet) instead of a joypad's.</summary>
-    [Export] public bool MotionOfHandheld { get; set; } = true;
+    [Export] public bool MotionOfHandheld { get => _motionOfHandheld; set => Edit(ref _motionOfHandheld, value); }
+    private bool _motionOfHandheld = true;
 
     /// <summary>How a <see cref="SourceKind.Composite"/> source combines <see cref="Parts"/>.</summary>
-    [Export] public CompositeMode CompositeMode { get; set; } = CompositeMode.WithModifiers;
+    [Export] public CompositeMode CompositeMode { get => _compositeMode; set => Edit(ref _compositeMode, value); }
+    private CompositeMode _compositeMode = CompositeMode.WithModifiers;
 
-    /// <summary>The parts of a <see cref="SourceKind.Composite"/> source, in the order the mode describes.</summary>
+    /// <summary>
+    /// The parts of a <see cref="SourceKind.Composite"/> source, in the order the mode describes. Replacing the list, or
+    /// editing it in place, on a source in use takes effect at the next tick.
+    /// </summary>
     [Export]
     public Godot.Collections.Array<InputSource> Parts
     {
-        get => _parts ??= new();
-        set => _parts = value;
+        get
+        {
+            if (_parts == null)
+            {
+                // A new list, which may be edited through this alias: players reading this source watch it from now on.
+                _parts = new();
+                Edited();
+            }
+            return _parts;
+        }
+        set => Edit(ref _parts, value);
     }
+
+    /// <summary>The parts list without making one (null until a list is read or set).</summary>
+    internal Godot.Collections.Array<InputSource> PartList => _parts;
 
     // Made on first read: most sources are not composites. A typed array holds this script, and its C# wrapper keeps it
     // until the garbage collector runs, so one made for every source left the editor reporting the script still in use
@@ -181,39 +256,145 @@ public partial class InputSource : Resource
     private Godot.Collections.Array<InputSource> _parts;
 
     /// <summary>Whether putting <paramref name="child"/> among <paramref name="parent"/>'s parts would make it hold itself.</summary>
+    [IgnoreMember]
+    [ApiTier(ApiTier.Tooling)]
     public static bool WouldCycle(InputSource parent, InputSource child) => ResourceGraph.WouldCycle(parent, child, PartsOf);
 
     // The parts a source holds directly: a composite's, in order; other sources hold none.
     private static IEnumerable<InputSource> PartsOf(InputSource source) => source._kind == SourceKind.Composite ? source.Parts : null;
 
     /// <summary>
-    /// How deep composites inside composites are followed: players read parts down to this many composites. Deeper parts
+    /// How deep composites inside composites are followed: users read parts down to this many composites. Deeper parts
     /// are left out, so a source nesting deeper (<see cref="CompositeDepth"/>) is invalid: the validator reports it and
     /// saving refuses it.
     /// </summary>
+    [ApiTier(ApiTier.Tooling)]
     public const int MaxCompositeDepth = 8;
 
     /// <summary>
     /// How many composites deep this source goes (0: not a composite; 1: a composite of plain inputs), or null when it
     /// holds itself (<see cref="FindPartCycle"/>). Above <see cref="MaxCompositeDepth"/> its deepest parts are never read.
     /// </summary>
+    [ApiTier(ApiTier.Tooling)]
     public int? CompositeDepth => FindPartCycle() != null ? null : DepthOf(this);
 
+    [IgnoreMember]
     private static int DepthOf(InputSource source)
     {
-        if (source == null || source._kind != SourceKind.Composite || source.Parts == null) return 0;
-        int deepest = 0;
-        foreach (var part in source.Parts) deepest = System.Math.Max(deepest, DepthOf(part));
-        return deepest + 1;
+        // Without recursion, and each shared part once: called only on a source that holds no cycle (CompositeDepth),
+        // which may still nest deeper than the thread's stack or share parts at every level.
+        if (!IsComposite(source)) return 0;
+        var depth = new System.Collections.Generic.Dictionary<InputSource, int>(ReferenceEqualityComparer.Instance);
+        var pending = new System.Collections.Generic.Stack<(InputSource Node, bool PartsDone)>();
+        pending.Push((source, false));
+        while (pending.Count > 0)
+        {
+            var (node, partsDone) = pending.Pop();
+            if (depth.ContainsKey(node)) continue;
+            if (!partsDone)
+            {
+                pending.Push((node, true));
+                foreach (var part in node._parts)
+                    if (IsComposite(part) && !depth.ContainsKey(part)) pending.Push((part, false));
+                continue;
+            }
+            int deepest = 0;
+            foreach (var part in node._parts)
+                if (IsComposite(part)) deepest = System.Math.Max(deepest, depth[part]);
+            depth[node] = deepest + 1;
+        }
+        return depth[source];
+
+        static bool IsComposite(InputSource s) => s != null && s._kind == SourceKind.Composite && s._parts != null;
     }
 
     /// <summary>Why a source cannot be saved or used whole (it holds itself, or nests too deep), or null when it can.</summary>
+    [IgnoreMember]
     internal static string WhyUnsaveable(InputSource source)
     {
         if (source?.FindPartCycle() is { } cycle) return $"it contains itself through its parts ({cycle.Count} deep)";
         return source?.CompositeDepth is int depth && depth > MaxCompositeDepth
             ? $"it nests composites {depth} deep, and only {MaxCompositeDepth} are read"
             : null;
+    }
+
+    /// <summary>
+    /// Why a source is not an input at all, or null when it is one: a sentinel joypad button or axis (Invalid, SdlMax,
+    /// Max) or another value with no name, a side on a key that has none, an index below −1 (any), a value outside its
+    /// enum, or a composite whose part count does not fit its mode (Axis1D 2 … Axis4D 8, Pose and Pose2D 1 to 4, Ray 1
+    /// or 2). Such a source has no path (<see cref="InputSourcePath.Format"/>) and the validator reports it
+    /// (<c>invalid-source</c>). Cycles and depth are <see cref="WhyUnsaveable"/>'s.
+    /// </summary>
+    [IgnoreMember]
+    internal static string WhyInvalid(InputSource source) => WhyInvalid(source, 0);
+
+    [IgnoreMember]
+    private static string WhyInvalid(InputSource s, int depth)
+    {
+        if (s == null) return null;
+        static bool Defined<T>(T value) where T : struct, System.Enum => System.Enum.IsDefined(value);
+        string Device(int device) => device < SourceKey.AnyDevice ? $"its device index {device} is below −1 (any)" : null;
+        string Keys(params Key[] keys)
+        {
+            if (!Defined(s.KeyMatch)) return $"its key match {(int)s.KeyMatch} is not one";
+            foreach (var key in keys) if (key < 0) return $"its key code {(long)key} is negative";
+            return null;
+        }
+        switch (s._kind)
+        {
+            case SourceKind.None or SourceKind.MouseMotion or SourceKind.MouseScreenMotion or SourceKind.MousePosition or SourceKind.MouseWheel
+                or SourceKind.InputMapAction or SourceKind.Virtual:
+                return null;
+            case SourceKind.Key:
+                if (!Defined(s.KeySide)) return $"its key side {(int)s.KeySide} is not one";
+                if (s.KeySide != KeyLocation.Unspecified && !IsSidedKey(s.Key))
+                    return $"{s.Key} has no left and right one (only Shift, Ctrl, Alt and Meta do): set Key Side to Unspecified";
+                return Keys(s.Key);
+            case SourceKind.KeyAxis1D: return Keys(s.NegativeKey, s.PositiveKey);
+            case SourceKind.KeyAxis2D: return Keys(s.UpKey, s.DownKey, s.NegativeKey, s.PositiveKey);
+            case SourceKind.MouseButton: return s.MouseButton < 0 ? $"mouse button {(long)s.MouseButton} is negative" : null;
+            case SourceKind.JoyButton:
+                if (s.RawIndex < -1) return $"its button number {s.RawIndex} is below −1 (by name)";
+                if (s.RawIndex < 0 && !IsNamedJoyButton(s.JoyButton))
+                    return $"{s.JoyButton} is not a joypad button (Invalid, SdlMax and Max mark the ends of Godot's list; a button by number is Raw Index)";
+                return Device(s.Device);
+            case SourceKind.JoyAxis:
+                if (s.RawIndex < -1) return $"its axis number {s.RawIndex} is below −1 (by name)";
+                if (s.RawIndex < 0 && !IsNamedJoyAxis(s.JoyAxis))
+                    return $"{s.JoyAxis} is not a joypad axis (Invalid, SdlMax and Max mark the ends of Godot's list; an axis by number is Raw Index)";
+                if (!Defined(s.AxisRange)) return $"its axis range {(int)s.AxisRange} is not one";
+                return Device(s.Device);
+            case SourceKind.JoyStick: return Defined(s.JoyStick) ? Device(s.Device) : $"its stick {(int)s.JoyStick} is not one";
+            case SourceKind.Motion:
+                if (!Defined(s.MotionSensor)) return $"its sensor {(int)s.MotionSensor} is not one";
+                return s.MotionOfHandheld ? null : Device(s.Device);
+            case SourceKind.JoyTouchpad:
+                if (!Defined(s.TouchpadChannel)) return $"its touchpad channel {(int)s.TouchpadChannel} is not one";
+                if (s.TouchpadIndex < 0) return $"its touchpad index {s.TouchpadIndex} is negative";
+                return Device(s.Device);
+            case SourceKind.Touch:
+                if (!Defined(s.TouchChannel)) return $"its touch channel {(int)s.TouchChannel} is not one";
+                return s.TouchIndex < SourceKey.AnyDevice ? $"its finger index {s.TouchIndex} is below −1 (any)" : null;
+            case SourceKind.Pen: return Defined(s.PenChannel) ? null : $"its pen channel {(int)s.PenChannel} is not one";
+            case SourceKind.Gesture: return Defined(s.GestureChannel) ? null : $"its gesture {(int)s.GestureChannel} is not one";
+            case SourceKind.DeviceControl: return Device(s.Device);
+            case SourceKind.Composite:
+            {
+                if (InputSourcePath.PartCounts(s.CompositeMode) is not { } counts) return $"its composite mode {(int)s.CompositeMode} is not one";
+                var (min, max) = counts;
+                int count = s.Parts.Count;
+                if (count < min || count > max)
+                    return min == max ? $"a {s.CompositeMode} composite has {min} parts, not {count}"
+                        : max == min + 1 ? $"a {s.CompositeMode} composite has {min} or {max} parts, not {count}"
+                        : $"a {s.CompositeMode} composite has {min} to {max} parts, not {count}";
+                if (depth >= MaxCompositeDepth) return null;   // deeper is WhyUnsaveable's (a cycle, or too deep)
+                for (int i = 0; i < count; i++)
+                    if (WhyInvalid(s.Parts[i], depth + 1) is { } why) return $"part {i + 1}: {why}";
+                return null;
+            }
+            default:
+                return $"its kind {(int)s._kind} is not one";
+        }
     }
 
     [System.ThreadStatic] private static int _partWalkDepth;
@@ -223,6 +404,7 @@ public partial class InputSource : Resource
     /// False beyond <see cref="MaxCompositeDepth"/> — only a composite holding itself goes there — and then the walk
     /// must stop there (without <see cref="LeaveParts"/>). Otherwise pair it with <see cref="LeaveParts"/> in a finally.
     /// </summary>
+    [IgnoreMember]
     internal static bool EnterParts()
     {
         if (_partWalkDepth >= MaxCompositeDepth) return false;
@@ -231,30 +413,35 @@ public partial class InputSource : Resource
     }
 
     /// <summary>Leaves a level entered with <see cref="EnterParts"/>.</summary>
+    [IgnoreMember]
     internal static void LeaveParts() => _partWalkDepth--;
 
     /// <summary>
     /// When this source holds a composite that contains itself through its parts (directly or deeper): the way there,
     /// from this source to the repeated one; null when there is none. Found by identity, so a part shared by two
-    /// composites is not a cycle. Such a source is invalid: players read nothing from it, and the validator reports it
+    /// composites is not a cycle. Such a source is invalid: users read nothing from it, and the validator reports it
     /// (<c>source-cycle</c>).
     /// </summary>
+    [ApiTier(ApiTier.Tooling)]
     public List<InputSource> FindPartCycle() => ResourceGraph.FindCycle(this, PartsOf);
 
     /// <summary>The device type of a <see cref="SourceKind.DeviceControl"/> source, as its backend registers it (e.g. "wheel", "xr").</summary>
-    [Export] public string DeviceType { get; set; } = string.Empty;
+    [Export] public string DeviceType { get => _deviceType; set => Edit(ref _deviceType, value ?? string.Empty); }
+    private string _deviceType = string.Empty;
 
     /// <summary>What a <see cref="SourceKind.Gesture"/> source reads.</summary>
-    [Export] public GestureChannel GestureChannel { get; set; } = GestureChannel.Pinch;
+    [Export] public GestureChannel GestureChannel { get => _gestureChannel; set => Edit(ref _gestureChannel, value); }
+    private GestureChannel _gestureChannel = GestureChannel.Pinch;
 
     /// <summary>The control name of a <see cref="SourceKind.DeviceControl"/> source (e.g. "steering", "left_hand/trigger").</summary>
-    [Export] public string ControlName { get; set; } = string.Empty;
+    [Export] public string ControlName { get => _controlName; set => Edit(ref _controlName, value ?? string.Empty); }
+    private string _controlName = string.Empty;
 
     /// <summary>The joypad button read, honouring <see cref="RawIndex"/>.</summary>
-    public JoyButton EffectiveJoyButton => RawIndex >= 0 ? (JoyButton)RawIndex : JoyButton;
+    internal JoyButton EffectiveJoyButton => RawIndex >= 0 ? (JoyButton)RawIndex : JoyButton;
 
     /// <summary>The joypad axis read, honouring <see cref="RawIndex"/>.</summary>
-    public JoyAxis EffectiveJoyAxis => RawIndex >= 0 ? (JoyAxis)RawIndex : JoyAxis;
+    internal JoyAxis EffectiveJoyAxis => RawIndex >= 0 ? (JoyAxis)RawIndex : JoyAxis;
 
     private int MotionDevice => MotionOfHandheld ? SourceKey.Handheld : Device;
 
@@ -263,52 +450,101 @@ public partial class InputSource : Resource
     // ------------------------------------------------------------------
 
     /// <summary>A key (its physical position by default, like WASD on any layout).</summary>
+    [IgnoreMember]
     public static InputSource ForKey(Key key, KeyMatch match = KeyMatch.Physical)
         => new() { Kind = SourceKind.Key, Key = key, KeyMatch = match };
 
-    /// <summary>One side's Shift, Ctrl, Alt or Meta (<c>ForKey(Key.Shift, KeyLocation.Left)</c>).</summary>
+    /// <summary>
+    /// One side's Shift, Ctrl, Alt or Meta (<c>ForKey(Key.Shift, KeyLocation.Left)</c>). Only those keys come in a left
+    /// and a right one: a side on any other key is no input (it would never be pressed), and the validator reports it
+    /// (<c>invalid-source</c>).
+    /// </summary>
+    [IgnoreMember]
     public static InputSource ForKey(Key key, KeyLocation side, KeyMatch match = KeyMatch.Physical)
         => new() { Kind = SourceKind.Key, Key = key, KeySide = side, KeyMatch = match };
 
+    /// <summary>A key from an event: the event's side for Shift, Ctrl, Alt and Meta, none for other keys.</summary>
+    [IgnoreMember]
+    internal static InputSource ForKeyEvent(Key key, KeyLocation side, KeyMatch match)
+        => ForKey(key, IsSidedKey(key) && System.Enum.IsDefined(side) ? side : KeyLocation.Unspecified, match);
+
     /// <summary>Two keys as one axis: positive minus negative.</summary>
+    [IgnoreMember]
     public static InputSource ForKeyAxis1D(Key positive, Key negative, KeyMatch match = KeyMatch.Physical)
         => new() { Kind = SourceKind.KeyAxis1D, PositiveKey = positive, NegativeKey = negative, KeyMatch = match };
 
     /// <summary>Four keys as a 2D axis (up is −Y, like sticks).</summary>
+    [IgnoreMember]
     public static InputSource ForKeyAxis2D(Key up, Key down, Key left, Key right, KeyMatch match = KeyMatch.Physical)
         => new() { Kind = SourceKind.KeyAxis2D, UpKey = up, DownKey = down, NegativeKey = left, PositiveKey = right, KeyMatch = match };
 
     /// <summary>A mouse button (wheel directions included).</summary>
+    [IgnoreMember]
     public static InputSource ForMouseButton(MouseButton button) => new() { Kind = SourceKind.MouseButton, MouseButton = button };
     /// <summary>Mouse movement in viewport pixels, summed over the tick.</summary>
+    [IgnoreMember]
     public static InputSource ForMouseMotion() => new() { Kind = SourceKind.MouseMotion };
     /// <summary>Mouse movement in unscaled screen coordinates, summed over the tick. Suitable for captured mouse aim.</summary>
+    [IgnoreMember]
     public static InputSource ForMouseScreenMotion() => new() { Kind = SourceKind.MouseScreenMotion };
     /// <summary>The mouse position in viewport pixels.</summary>
+    [IgnoreMember]
     public static InputSource ForMousePosition() => new() { Kind = SourceKind.MousePosition };
 
-    /// <summary>A joypad button (any pad the player uses, or one).</summary>
+    /// <summary>
+    /// A joypad button (any pad the user uses, or one). Godot's sentinels (<see cref="JoyButton.Invalid"/>,
+    /// <see cref="JoyButton.SdlMax"/>, <see cref="JoyButton.Max"/>) and other values with no name are not buttons: such a
+    /// source is no input, and the validator reports it (<c>invalid-source</c>); a button by number is
+    /// <see cref="ForJoyButtonIndex"/>.
+    /// </summary>
+    [IgnoreMember]
     public static InputSource ForJoyButton(JoyButton button, int device = SourceKey.AnyDevice)
         => new() { Kind = SourceKind.JoyButton, JoyButton = button, Device = device };
 
-    /// <summary>A joypad axis, or one half of it.</summary>
+    /// <summary>
+    /// A joypad axis, or one half of it. Godot's sentinels (<see cref="JoyAxis.Invalid"/>, <see cref="JoyAxis.SdlMax"/>,
+    /// <see cref="JoyAxis.Max"/>) and other values with no name are not axes: such a source is no input, and the
+    /// validator reports it (<c>invalid-source</c>); an axis by number is <see cref="ForJoyAxisIndex"/>.
+    /// </summary>
+    [IgnoreMember]
     public static InputSource ForJoyAxis(JoyAxis axis, int device = SourceKey.AnyDevice, JoyAxisRange range = JoyAxisRange.Full)
         => new() { Kind = SourceKind.JoyAxis, JoyAxis = axis, Device = device, AxisRange = range };
 
+    // The named buttons and axes: A … Touchpad, LeftX … TriggerRight (below Godot's SdlMax sentinel).
+    [IgnoreMember]
+    internal static bool IsNamedJoyButton(JoyButton button) => button >= JoyButton.A && button < JoyButton.SdlMax;
+    [IgnoreMember]
+    internal static bool IsNamedJoyAxis(JoyAxis axis) => axis >= JoyAxis.LeftX && axis < JoyAxis.SdlMax;
+
+    /// <summary>A joypad button from an event: by name when it has one, else by number; null for none (Invalid).</summary>
+    [IgnoreMember]
+    internal static InputSource ForJoyButtonEvent(JoyButton button, int device)
+        => IsNamedJoyButton(button) ? ForJoyButton(button, device) : button >= 0 ? ForJoyButtonIndex((int)button, device) : null;
+
+    /// <summary>A joypad axis (or half) from an event: by name when it has one, else by number; null for none (Invalid).</summary>
+    [IgnoreMember]
+    internal static InputSource ForJoyAxisEvent(JoyAxis axis, int device, JoyAxisRange range)
+        => IsNamedJoyAxis(axis) ? ForJoyAxis(axis, device, range) : axis >= 0 ? ForJoyAxisIndex((int)axis, device, range) : null;
+
     /// <summary>Both axes of a stick, from one pad.</summary>
+    [IgnoreMember]
     public static InputSource ForJoyStick(JoyStickSide side, int device = SourceKey.AnyDevice)
         => new() { Kind = SourceKind.JoyStick, JoyStick = side, Device = device };
 
     /// <summary>A Godot InputMap action, by name.</summary>
+    [IgnoreMember]
     public static InputSource ForInputMapAction(string action) => new() { Kind = SourceKind.InputMapAction, InputMapAction = action };
     /// <summary>A named virtual control, set from code or on-screen controls.</summary>
+    [IgnoreMember]
     public static InputSource ForVirtual(string name) => new() { Kind = SourceKind.Virtual, VirtualName = name };
     /// <summary>No input (for bindings driven only by triggers, like macros).</summary>
+    [IgnoreMember]
     public static InputSource Nothing() => new() { Kind = SourceKind.None };
 
     /// <summary>What kind of quantity this source produces.</summary>
     public ValueNature Nature => NatureAt(0);
 
+    [IgnoreMember]
     private ValueNature NatureAt(int depth) => _kind switch
     {
         SourceKind.MouseMotion or SourceKind.MouseScreenMotion or SourceKind.MouseWheel or SourceKind.Gesture => ValueNature.Delta,
@@ -395,14 +631,18 @@ public partial class InputSource : Resource
     }
 
     /// <summary>A touch channel of any finger or one finger.</summary>
+    [IgnoreMember]
     public static InputSource ForTouch(TouchChannel channel, int finger = SourceKey.AnyDevice)
         => new() { Kind = SourceKind.Touch, TouchChannel = channel, TouchIndex = finger };
 
     /// <summary>Scrolling per tick, wheel and trackpad (down and right positive).</summary>
+    [IgnoreMember]
     public static InputSource ForMouseWheel() => new() { Kind = SourceKind.MouseWheel };
     /// <summary>A touch or trackpad gesture.</summary>
+    [IgnoreMember]
     public static InputSource ForGesture(GestureChannel channel) => new() { Kind = SourceKind.Gesture, GestureChannel = channel };
     /// <summary>A pen channel.</summary>
+    [IgnoreMember]
     public static InputSource ForPen(PenChannel channel) => new() { Kind = SourceKind.Pen, PenChannel = channel };
 
     /// <summary>A motion sensor of the handheld device (<paramref name="joypad"/> null) or of a joypad (an index, or −1 for any).</summary>
@@ -410,22 +650,27 @@ public partial class InputSource : Resource
         => new() { Kind = SourceKind.Motion, MotionSensor = sensor, MotionOfHandheld = joypad == null, Device = joypad ?? SourceKey.AnyDevice };
 
     /// <summary>A channel of a joypad's touchpad (any pad, or one).</summary>
+    [IgnoreMember]
     public static InputSource ForJoyTouchpad(TouchpadChannel channel, int device = SourceKey.AnyDevice, int touchpad = 0)
         => new() { Kind = SourceKind.JoyTouchpad, TouchpadChannel = channel, Device = device, TouchpadIndex = touchpad };
 
     /// <summary>A joypad button by number (any pad, or one).</summary>
+    [IgnoreMember]
     public static InputSource ForJoyButtonIndex(int index, int device = SourceKey.AnyDevice)
         => new() { Kind = SourceKind.JoyButton, RawIndex = index, Device = device };
 
     /// <summary>A joypad axis by number (any pad, or one).</summary>
+    [IgnoreMember]
     public static InputSource ForJoyAxisIndex(int index, int device = SourceKey.AnyDevice, JoyAxisRange range = JoyAxisRange.Full)
         => new() { Kind = SourceKind.JoyAxis, RawIndex = index, Device = device, AxisRange = range };
 
     /// <summary>A named control of a custom device (see <see cref="InputBackend"/>).</summary>
+    [IgnoreMember]
     public static InputSource ForDeviceControl(string deviceType, string control, int device = SourceKey.AnyDevice)
         => new() { Kind = SourceKind.DeviceControl, DeviceType = deviceType, ControlName = control, Device = device };
 
     /// <summary>A composite of other sources.</summary>
+    [IgnoreMember]
     public static InputSource Composite(CompositeMode mode, params InputSource[] parts)
     {
         var source = new InputSource { Kind = SourceKind.Composite, CompositeMode = mode };
@@ -449,11 +694,12 @@ public partial class InputSource : Resource
     //  Reading
     // ------------------------------------------------------------------
 
-    /// <summary>Reads this source's value through a reader (normally the player's masked raw state).</summary>
+    /// <summary>Reads this source's value through a reader (normally the user's masked raw state).</summary>
+    [IgnoreMember]
     private static Vector4 V4(float x, float y, float z) => new(x, y, z, 0f);
 
     /// <summary>Reads the source's value (up to four components) through a reader.</summary>
-    public Vector4 Read(ISourceReader reader)
+    internal Vector4 Read(ISourceReader reader)
     {
         switch (_kind)
         {
@@ -536,7 +782,7 @@ public partial class InputSource : Resource
     }
 
     /// <summary>Adds every raw channel this source reads to <paramref name="keys"/>.</summary>
-    public void CollectKeys(List<SourceKey> keys) => CollectKeys(keys, 0);
+    internal void CollectKeys(List<SourceKey> keys) => CollectKeys(keys, 0);
 
     private void CollectKeys(List<SourceKey> keys, int depth)
     {
@@ -633,6 +879,7 @@ public partial class InputSource : Resource
     /// button, or a joypad axis pushed at least <paramref name="axisThreshold"/> (as the half axis in
     /// the pushed direction). Joypad sources take the event's device unless <paramref name="anyJoypad"/>.
     /// </summary>
+    [IgnoreMember]
     public static InputSource FromEvent(InputEvent @event, KeyMatch keyMatch = KeyMatch.Physical, float axisThreshold = 0.5f, bool anyJoypad = true)
     {
         int device = anyJoypad ? SourceKey.AnyDevice : @event?.Device ?? SourceKey.AnyDevice;
@@ -646,16 +893,16 @@ public partial class InputSource : Resource
                     KeyMatch.Label => key.KeyLabel,
                     _ => key.PhysicalKeycode,
                 };
-                if (code != Key.None) return ForKey(code, key.Location, keyMatch);
+                if (code != Key.None) return ForKeyEvent(code, key.Location, keyMatch);
                 // Hand-made events may only carry the logical code.
-                return key.Keycode != Key.None ? ForKey(key.Keycode, key.Location, KeyMatch.Logical) : null;
+                return key.Keycode != Key.None ? ForKeyEvent(key.Keycode, key.Location, KeyMatch.Logical) : null;
             }
             case InputEventMouseButton mouse when mouse.Pressed:
                 return ForMouseButton(mouse.ButtonIndex);
             case InputEventJoypadButton button when button.Pressed:
-                return ForJoyButton(button.ButtonIndex, device);
+                return ForJoyButtonEvent(button.ButtonIndex, device);
             case InputEventJoypadMotion motion when Mathf.Abs(motion.AxisValue) >= Mathf.Max(axisThreshold, 0.01f):
-                return ForJoyAxis(motion.Axis, device, motion.AxisValue > 0f ? JoyAxisRange.Positive : JoyAxisRange.Negative);
+                return ForJoyAxisEvent(motion.Axis, device, motion.AxisValue > 0f ? JoyAxisRange.Positive : JoyAxisRange.Negative);
             default:
                 return null;
         }
@@ -665,6 +912,7 @@ public partial class InputSource : Resource
     /// Whether two sources read any of the same input channels on the same device (a source reading
     /// any device overlaps every device). Opposite halves of one joypad axis do not overlap.
     /// </summary>
+    [IgnoreMember]
     public bool Overlaps(InputSource other)
     {
         if (other == null) return false;
@@ -676,9 +924,10 @@ public partial class InputSource : Resource
     }
 
     /// <summary>
-    /// <see cref="Overlaps(InputSource)"/> for two sources whose channels were collected already (<see cref="CollectKeys"/>),
+    /// <see cref="Overlaps(InputSource)"/> for two sources whose channels were collected already (<see cref="CollectKeys(List{SourceKey})"/>),
     /// so checking many pairs reads each source once.
     /// </summary>
+    [IgnoreMember]
     internal static bool Overlaps(InputSource a, List<SourceKey> aKeys, InputSource b, List<SourceKey> bKeys)
     {
         if (a == null || b == null || aKeys == null || bKeys == null) return false;
@@ -695,7 +944,75 @@ public partial class InputSource : Resource
     }
 
     /// <summary>
-    /// The parts a player can rebind one by one: the keys of a key composite (negative, positive / up,
+    /// Whether two sources are a rebinding conflict: the same input, or one press that fires both. A chord
+    /// (<see cref="CompositeMode.WithModifiers"/>) is its main input (its last part) and its modifiers (the other parts);
+    /// any other source is its own main input, with no modifiers. Two sources conflict when their main inputs overlap
+    /// (<see cref="Overlaps(InputSource)"/>) and the modifiers of one are all among the other's: S and Ctrl + S (pressing
+    /// Ctrl + S fires S too, as every binding whose inputs are held fires), Ctrl + S and Ctrl + Shift + S, Ctrl + S twice.
+    /// Two chords of the same parts in another order conflict too (Ctrl + Shift and Shift + Ctrl). A chord's modifier that
+    /// is another source's main input is no conflict (Ctrl alone and Ctrl + S), nor are chords whose modifiers differ
+    /// (Ctrl + S and Shift + S). Any other composite conflicts where one of its parts does. Across contexts a consuming higher-priority context still hides every input its
+    /// bindings read from the contexts below, modifiers included.
+    /// </summary>
+    [IgnoreMember]
+    internal static bool Conflicts(InputSource a, InputSource b) => Conflicts(a, b, 0);
+
+    [IgnoreMember]
+    private static bool Conflicts(InputSource a, InputSource b, int depth)
+    {
+        if (a == null || b == null || a._kind == SourceKind.None || b._kind == SourceKind.None || depth >= MaxCompositeDepth) return false;
+        // Any other composite (axes from parts, the strongest of several, a pose) conflicts where one of its parts does:
+        // a four-way composite with a chord for a part is that chord there.
+        if (IsCompositeOfParts(a))
+        {
+            foreach (var part in a.Parts)
+                if (Conflicts(part, b, depth + 1)) return true;
+            return false;
+        }
+        if (IsCompositeOfParts(b)) return Conflicts(b, a, depth);
+        var (aMain, aModifiers) = SplitChord(a);
+        var (bMain, bModifiers) = SplitChord(b);
+        if (aMain == null || bMain == null) return false;
+        if (aMain.Overlaps(bMain) && (AllAmong(aModifiers, bModifiers) || AllAmong(bModifiers, aModifiers))) return true;
+        // The same parts in another order: Ctrl + Shift and Shift + Ctrl read the same, whichever is last.
+        if (aModifiers.Count == 0 || bModifiers.Count == 0 || aModifiers.Count != bModifiers.Count) return false;
+        aModifiers.Add(aMain);
+        bModifiers.Add(bMain);
+        return AllAmong(aModifiers, bModifiers) && AllAmong(bModifiers, aModifiers);
+
+        static bool AllAmong(List<InputSource> these, List<InputSource> those)
+        {
+            foreach (var x in these)
+            {
+                bool found = false;
+                foreach (var y in those)
+                    if (x.Overlaps(y)) { found = true; break; }
+                if (!found) return false;
+            }
+            return true;
+        }
+    }
+
+    [IgnoreMember]
+    private static bool IsCompositeOfParts(InputSource source) => source._kind == SourceKind.Composite && source.CompositeMode != CompositeMode.WithModifiers;
+
+    // A chord's main input (its last part, through nested chords) and its modifiers (every other part; empty parts read
+    // nothing and are left out). Any other source is its own main input.
+    private static (InputSource Main, List<InputSource> Modifiers) SplitChord(InputSource source)
+    {
+        var modifiers = new List<InputSource>();
+        for (int depth = 0; depth < MaxCompositeDepth && source is { _kind: SourceKind.Composite, CompositeMode: CompositeMode.WithModifiers }
+            && source.Parts.Count > 0; depth++)
+        {
+            for (int i = 0; i < source.Parts.Count - 1; i++)
+                if (source.Parts[i] is { } part && part._kind != SourceKind.None) modifiers.Add(part);
+            source = source.Parts[^1];
+        }
+        return (source, modifiers);
+    }
+
+    /// <summary>
+    /// The parts a user can rebind one by one: the keys of a key composite (negative, positive / up,
     /// down, left, right), or the parts of a composite. A plain source has itself as its only part.
     /// </summary>
     public System.Collections.Generic.List<InputSource> GetParts()
@@ -727,6 +1044,7 @@ public partial class InputSource : Resource
     /// A copy of this source with one part replaced. Key composites stay key composites when the new
     /// part is a key with the same matching; otherwise they become a composite of sources.
     /// </summary>
+    [IgnoreMember]
     public InputSource WithPart(int index, InputSource part)
     {
         var parts = GetParts();
@@ -767,8 +1085,10 @@ public partial class InputSource : Resource
     }
 
     /// <summary>A short human-readable description, e.g. "Key Space" or "Joy LeftX".</summary>
+    [IgnoreMember]
     public string Describe() => Describe(0);
 
+    [IgnoreMember]
     private string Describe(int depth) => _kind switch
     {
         SourceKind.None => "None",
@@ -891,6 +1211,7 @@ public partial class InputSource : Resource
         }
     }
 
+    [IgnoreMember]
     private string DescribeComposite(int depth)
     {
         if (depth >= MaxCompositeDepth) return "…";   // a composite holding itself (see FindPartCycle)
@@ -928,7 +1249,8 @@ public partial class InputSource : Resource
             nameof(Key) => _kind == SourceKind.Key,
             nameof(Opposing) => _kind is SourceKind.KeyAxis1D or SourceKind.KeyAxis2D || IsAxisComposite,
             nameof(OpposingVertical) => _kind == SourceKind.KeyAxis2D || IsAxisComposite && CompositeMode != CompositeMode.Axis1D,
-            nameof(KeySide) => _kind == SourceKind.Key && IsSidedKey(Key),
+            // A side left on a key that has none (the key was changed) stays shown, so the validator's error can be fixed.
+            nameof(KeySide) => _kind == SourceKind.Key && (IsSidedKey(Key) || KeySide != KeyLocation.Unspecified),
             nameof(PositiveKey) or nameof(NegativeKey) => _kind is SourceKind.KeyAxis1D or SourceKind.KeyAxis2D,
             nameof(UpKey) or nameof(DownKey) => _kind == SourceKind.KeyAxis2D,
             nameof(MouseButton) => _kind == SourceKind.MouseButton,

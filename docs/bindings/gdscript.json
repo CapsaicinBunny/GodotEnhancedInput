@@ -1,0 +1,6446 @@
+{
+  "$comment": "Written by tools/BindingGenerator (--write) from the C# API; checked by --check. Do not edit.",
+  "language": "gdscript",
+  "types": [
+    {
+      "name": "ActionSubscription",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "get_action",
+          "parameters": [],
+          "returns": "EnhancedInputAction",
+          "binding": "generated",
+          "member": "Action"
+        },
+        {
+          "name": "get_events",
+          "parameters": [],
+          "returns": "int",
+          "returnsEnum": "GEI.ActionEvents",
+          "binding": "generated",
+          "member": "Events"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        },
+        {
+          "name": "is_active",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsActive"
+        },
+        {
+          "name": "release",
+          "parameters": [],
+          "returns": "void",
+          "binding": "generated",
+          "member": "Release"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
+      "name": "ContextHandle",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "get_conflict",
+          "parameters": [],
+          "returns": "int",
+          "returnsEnum": "GEI.ContextConflict",
+          "binding": "generated",
+          "member": "Conflict"
+        },
+        {
+          "name": "get_context",
+          "parameters": [],
+          "returns": "EnhancedInputMappingContext",
+          "binding": "generated",
+          "member": "Context"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        },
+        {
+          "name": "is_active",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsActive"
+        },
+        {
+          "name": "release",
+          "parameters": [],
+          "returns": "void",
+          "binding": "generated",
+          "member": "Release"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
+      "name": "EnhancedInput",
+      "extends": "Node",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "create_user",
+          "parameters": [
+            {
+              "name": "route",
+              "type": "InputRoute"
+            },
+            {
+              "name": "options",
+              "type": "InputUserOptions"
+            }
+          ],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "CreateUser"
+        },
+        {
+          "name": "describe_state",
+          "parameters": [
+            {
+              "name": "only_active",
+              "type": "bool"
+            }
+          ],
+          "returns": "String",
+          "binding": "generated",
+          "tier": "Tooling",
+          "member": "DescribeState"
+        },
+        {
+          "name": "device_route",
+          "parameters": [
+            {
+              "name": "devices_or_filter",
+              "type": "Variant"
+            }
+          ],
+          "returns": "InputRoute",
+          "binding": "generated",
+          "member": "ForDevices"
+        },
+        {
+          "name": "feed_event",
+          "parameters": [
+            {
+              "name": "event",
+              "type": "InputEvent"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "FeedEvent"
+        },
+        {
+          "name": "find_action",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant"
+            }
+          ],
+          "returns": "EnhancedInputAction",
+          "binding": "generated",
+          "member": "FindAction"
+        },
+        {
+          "name": "get_custom_device",
+          "parameters": [
+            {
+              "name": "device_type",
+              "type": "String"
+            },
+            {
+              "name": "index",
+              "type": "int"
+            }
+          ],
+          "returns": "InputDeviceInfo",
+          "binding": "generated",
+          "member": "GetCustomDevice"
+        },
+        {
+          "name": "get_device",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "String"
+            }
+          ],
+          "returns": "InputDeviceInfo",
+          "binding": "generated",
+          "member": "GetDevice"
+        },
+        {
+          "name": "get_device_users",
+          "parameters": [
+            {
+              "name": "device",
+              "type": "InputDeviceInfo"
+            }
+          ],
+          "returns": "Array[InputUser]",
+          "binding": "generated",
+          "member": "GetDeviceUsers"
+        },
+        {
+          "name": "get_devices",
+          "parameters": [],
+          "returns": "Array[InputDeviceInfo]",
+          "binding": "generated",
+          "member": "Devices"
+        },
+        {
+          "name": "get_joypad_device",
+          "parameters": [
+            {
+              "name": "index",
+              "type": "int"
+            }
+          ],
+          "returns": "InputDeviceInfo",
+          "binding": "generated",
+          "member": "GetJoypadDevice"
+        },
+        {
+          "name": "get_mirrored_strength",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "String"
+            }
+          ],
+          "returns": "float",
+          "binding": "generated",
+          "member": "GetMirroredStrength"
+        },
+        {
+          "name": "get_reconnect_candidates",
+          "parameters": [
+            {
+              "name": "device",
+              "type": "InputDeviceInfo"
+            }
+          ],
+          "returns": "Array[InputUser]",
+          "binding": "generated",
+          "member": "GetReconnectCandidates"
+        },
+        {
+          "name": "get_stuck_input_released",
+          "parameters": [],
+          "returns": "int",
+          "binding": "generated",
+          "tier": "Tooling",
+          "member": "StuckInputReleased"
+        },
+        {
+          "name": "get_user",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "String"
+            }
+          ],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "GetUser"
+        },
+        {
+          "name": "get_users",
+          "parameters": [],
+          "returns": "Array[InputUser]",
+          "binding": "generated",
+          "member": "Users"
+        },
+        {
+          "name": "is_input_map_mirroring",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Enabled"
+        },
+        {
+          "name": "is_joypad_reconnect_correctable",
+          "parameters": [
+            {
+              "name": "device",
+              "type": "InputDeviceInfo"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsJoypadReconnectCorrectable"
+        },
+        {
+          "name": "is_joypad_reconnect_pending",
+          "parameters": [
+            {
+              "name": "device",
+              "type": "InputDeviceInfo"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsJoypadReconnectPending"
+        },
+        {
+          "name": "manual_route",
+          "parameters": [],
+          "returns": "InputRoute",
+          "binding": "generated",
+          "member": "Manual"
+        },
+        {
+          "name": "notify_joypad_connection",
+          "parameters": [
+            {
+              "name": "device",
+              "type": "int"
+            },
+            {
+              "name": "connected",
+              "type": "bool"
+            },
+            {
+              "name": "guid",
+              "type": "String"
+            },
+            {
+              "name": "serial",
+              "type": "String"
+            },
+            {
+              "name": "name",
+              "type": "String"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "tier": "Extension",
+          "member": "NotifyJoypadConnection"
+        },
+        {
+          "name": "publish_frames",
+          "parameters": [
+            {
+              "name": "loop",
+              "type": "int",
+              "enum": "GEI.InputLoop"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "PublishFrames"
+        },
+        {
+          "name": "reset_all_input",
+          "parameters": [
+            {
+              "name": "reason",
+              "type": "Variant"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "ResetAllInput"
+        },
+        {
+          "name": "resolve_joypad_reconnect",
+          "parameters": [
+            {
+              "name": "device",
+              "type": "InputDeviceInfo"
+            },
+            {
+              "name": "user",
+              "type": "InputUser"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "ResolveJoypadReconnect"
+        },
+        {
+          "name": "set_device_control",
+          "parameters": [
+            {
+              "name": "device_type",
+              "type": "String"
+            },
+            {
+              "name": "index",
+              "type": "int"
+            },
+            {
+              "name": "control",
+              "type": "String"
+            },
+            {
+              "name": "value",
+              "type": "Variant"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "tier": "Extension",
+          "member": "SetDeviceControl"
+        },
+        {
+          "name": "set_device_pose",
+          "parameters": [
+            {
+              "name": "device_type",
+              "type": "String"
+            },
+            {
+              "name": "index",
+              "type": "int"
+            },
+            {
+              "name": "pose_name",
+              "type": "String"
+            },
+            {
+              "name": "pose",
+              "type": "Dictionary"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "tier": "Extension",
+          "member": "SetDevicePose"
+        },
+        {
+          "name": "set_input_map_mirroring",
+          "parameters": [
+            {
+              "name": "enabled",
+              "type": "bool"
+            }
+          ],
+          "returns": "void",
+          "binding": "generated",
+          "member": "Enabled"
+        },
+        {
+          "name": "tick",
+          "parameters": [
+            {
+              "name": "delta",
+              "type": "float"
+            }
+          ],
+          "returns": "void",
+          "binding": "generated",
+          "member": "Tick"
+        },
+        {
+          "name": "transfer_device",
+          "parameters": [
+            {
+              "name": "device",
+              "type": "InputDeviceInfo"
+            },
+            {
+              "name": "to",
+              "type": "InputUser"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "TransferDevice"
+        },
+        {
+          "name": "verify_connected_devices",
+          "parameters": [],
+          "returns": "void",
+          "binding": "generated",
+          "member": "VerifyConnectedDevices"
+        },
+        {
+          "name": "window_route",
+          "parameters": [
+            {
+              "name": "window",
+              "type": "Window"
+            }
+          ],
+          "returns": "InputRoute",
+          "binding": "generated",
+          "member": "ForWindow"
+        }
+      ],
+      "csharpOnly": [
+        {
+          "member": "AddBackend",
+          "reason": "InputBackend is a plain C# class"
+        },
+        {
+          "member": "Backends",
+          "reason": "InputBackend is a plain C# class"
+        },
+        {
+          "member": "Instance",
+          "reason": "static; scripts use the autoload by name"
+        },
+        {
+          "member": "RemoveBackend",
+          "reason": "InputBackend is a plain C# class"
+        },
+        {
+          "member": "SetDeviceCustom",
+          "reason": "custom payloads come from C#, as for inject"
+        },
+        {
+          "member": "SetDeviceSkeleton",
+          "reason": "skeletons come from C#, as for inject"
+        }
+      ]
+    },
+    {
+      "name": "EnhancedInputContextNode",
+      "extends": "Node",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "get_target_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "TargetUser"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        },
+        {
+          "name": "is_holding",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsHolding"
+        },
+        {
+          "name": "refresh",
+          "parameters": [],
+          "returns": "void",
+          "binding": "generated",
+          "member": "Refresh"
+        },
+        {
+          "name": "set_user",
+          "parameters": [
+            {
+              "name": "user",
+              "type": "InputUser"
+            }
+          ],
+          "returns": "void",
+          "binding": "generated",
+          "member": "User"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
+      "name": "HapticHandle",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "get_device",
+          "parameters": [],
+          "returns": "InputDeviceInfo",
+          "binding": "generated",
+          "member": "Device"
+        },
+        {
+          "name": "get_effect",
+          "parameters": [],
+          "returns": "HapticEffect",
+          "binding": "generated",
+          "member": "Effect"
+        },
+        {
+          "name": "get_strength",
+          "parameters": [],
+          "returns": "float",
+          "binding": "generated",
+          "member": "Strength"
+        },
+        {
+          "name": "get_time",
+          "parameters": [],
+          "returns": "float",
+          "binding": "generated",
+          "member": "Time"
+        },
+        {
+          "name": "is_looping",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsLooping"
+        },
+        {
+          "name": "is_playing",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsPlaying"
+        },
+        {
+          "name": "set_strength",
+          "parameters": [
+            {
+              "name": "strength",
+              "type": "float"
+            }
+          ],
+          "returns": "void",
+          "binding": "generated",
+          "member": "Strength"
+        },
+        {
+          "name": "stop",
+          "parameters": [],
+          "returns": "void",
+          "binding": "generated",
+          "member": "Stop"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
+      "name": "InjectionHandle",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "cancel",
+          "parameters": [],
+          "returns": "void",
+          "binding": "generated",
+          "member": "Cancel"
+        },
+        {
+          "name": "cancel_with_reason",
+          "parameters": [
+            {
+              "name": "reason",
+              "type": "Variant"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Cancel"
+        },
+        {
+          "name": "get_action",
+          "parameters": [],
+          "returns": "EnhancedInputAction",
+          "binding": "generated",
+          "member": "Action"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        },
+        {
+          "name": "get_value",
+          "parameters": [],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "Value"
+        },
+        {
+          "name": "is_active",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsActive"
+        },
+        {
+          "name": "release",
+          "parameters": [],
+          "returns": "void",
+          "binding": "generated",
+          "member": "Release"
+        },
+        {
+          "name": "update",
+          "parameters": [
+            {
+              "name": "value",
+              "type": "Variant"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Update"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
+      "name": "InputDebugOverlay",
+      "extends": "CanvasLayer",
+      "tier": "Tooling",
+      "methods": [
+        {
+          "name": "get_history",
+          "parameters": [],
+          "returns": "PackedStringArray",
+          "binding": "generated",
+          "member": "History"
+        },
+        {
+          "name": "get_host",
+          "parameters": [],
+          "returns": "EnhancedInput",
+          "binding": "generated",
+          "member": "Host"
+        },
+        {
+          "name": "get_text",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "Text"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        },
+        {
+          "name": "refresh",
+          "parameters": [],
+          "returns": "void",
+          "binding": "generated",
+          "member": "Refresh"
+        },
+        {
+          "name": "set_host",
+          "parameters": [
+            {
+              "name": "host",
+              "type": "EnhancedInput"
+            }
+          ],
+          "returns": "void",
+          "binding": "generated",
+          "member": "Host"
+        },
+        {
+          "name": "set_user",
+          "parameters": [
+            {
+              "name": "user",
+              "type": "InputUser"
+            }
+          ],
+          "returns": "void",
+          "binding": "generated",
+          "member": "User"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
+      "name": "InputDeviceInfo",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "can_vibrate",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "CanVibrate"
+        },
+        {
+          "name": "get_connected_at_ms",
+          "parameters": [],
+          "returns": "int",
+          "binding": "generated",
+          "member": "ConnectedAtMs"
+        },
+        {
+          "name": "get_connection_count",
+          "parameters": [],
+          "returns": "int",
+          "binding": "generated",
+          "member": "ConnectionCount"
+        },
+        {
+          "name": "get_device_type",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "DeviceType"
+        },
+        {
+          "name": "get_display_name",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "DisplayName"
+        },
+        {
+          "name": "get_family",
+          "parameters": [],
+          "returns": "int",
+          "returnsEnum": "GEI.ControllerFamily",
+          "binding": "generated",
+          "member": "Family"
+        },
+        {
+          "name": "get_features",
+          "parameters": [],
+          "returns": "int",
+          "returnsEnum": "GEI.ControllerFeatures",
+          "binding": "generated",
+          "member": "Features"
+        },
+        {
+          "name": "get_guid",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "Guid"
+        },
+        {
+          "name": "get_hardware_features",
+          "parameters": [],
+          "returns": "int",
+          "returnsEnum": "GEI.ControllerFeatures",
+          "binding": "generated",
+          "member": "HardwareFeatures"
+        },
+        {
+          "name": "get_id",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "Id"
+        },
+        {
+          "name": "get_index",
+          "parameters": [],
+          "returns": "int",
+          "binding": "generated",
+          "member": "Index"
+        },
+        {
+          "name": "get_kind",
+          "parameters": [],
+          "returns": "int",
+          "returnsEnum": "GEI.DeviceKind",
+          "binding": "generated",
+          "member": "Kind"
+        },
+        {
+          "name": "get_model_key",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "ModelKey"
+        },
+        {
+          "name": "get_name",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "Name"
+        },
+        {
+          "name": "get_previous_index",
+          "parameters": [],
+          "returns": "int",
+          "binding": "generated",
+          "member": "PreviousIndex"
+        },
+        {
+          "name": "get_product_id",
+          "parameters": [],
+          "returns": "int",
+          "binding": "generated",
+          "member": "ProductId"
+        },
+        {
+          "name": "get_profile",
+          "parameters": [],
+          "returns": "DeviceProfile",
+          "binding": "generated",
+          "member": "Profile"
+        },
+        {
+          "name": "get_role",
+          "parameters": [],
+          "returns": "int",
+          "returnsEnum": "GEI.DeviceRole",
+          "binding": "generated",
+          "member": "Role"
+        },
+        {
+          "name": "get_serial",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "Serial"
+        },
+        {
+          "name": "get_style",
+          "parameters": [],
+          "returns": "int",
+          "returnsEnum": "GEI.JoypadStyle",
+          "binding": "generated",
+          "member": "Style"
+        },
+        {
+          "name": "get_vendor_id",
+          "parameters": [],
+          "returns": "int",
+          "binding": "generated",
+          "member": "VendorId"
+        },
+        {
+          "name": "has_light",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "HasLight"
+        },
+        {
+          "name": "has_motion_sensors",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "HasMotionSensors"
+        },
+        {
+          "name": "is_device_connected",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsDeviceConnected"
+        },
+        {
+          "name": "is_joypad",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsJoypad"
+        }
+      ],
+      "csharpOnly": [
+        {
+          "member": "Backend",
+          "reason": "InputBackend is a plain C# class"
+        },
+        {
+          "member": "Layout",
+          "reason": "InputDeviceLayout is a plain C# class"
+        }
+      ]
+    },
+    {
+      "name": "InputFrame",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "capture",
+          "parameters": [],
+          "returns": "InputFrameSnapshot",
+          "binding": "generated",
+          "member": "Capture"
+        },
+        {
+          "name": "get_bool",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_custom",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_epoch",
+          "parameters": [],
+          "returns": "int",
+          "binding": "generated",
+          "member": "Epoch"
+        },
+        {
+          "name": "get_float",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "float",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_int",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "int",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_loop",
+          "parameters": [],
+          "returns": "int",
+          "returnsEnum": "GEI.InputLoop",
+          "binding": "generated",
+          "member": "Loop"
+        },
+        {
+          "name": "get_option_id",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "String",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_pen",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_phase",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "int",
+          "returnsEnum": "GEI.TriggerPhase",
+          "binding": "generated",
+          "member": "GetPhase"
+        },
+        {
+          "name": "get_pose",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_pose2d",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_ray",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_read_status",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "int",
+          "returnsEnum": "GEI.ReadStatus",
+          "binding": "generated",
+          "member": "TryRead"
+        },
+        {
+          "name": "get_rotation",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Quaternion",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_sample",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_skeleton",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_state",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "GetState"
+        },
+        {
+          "name": "get_touch",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        },
+        {
+          "name": "get_vector2",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Vector2",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_vector3",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Vector3",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_vector4",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Vector4",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "has_buffered_trigger",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "within_seconds",
+              "type": "float"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "HasBufferedTrigger"
+        },
+        {
+          "name": "has_value",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "TryRead"
+        },
+        {
+          "name": "is_input_down",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsInputDown"
+        },
+        {
+          "name": "is_triggered",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsTriggered"
+        },
+        {
+          "name": "read",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "try_consume_buffered_trigger",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "within_seconds",
+              "type": "float"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "TryConsumeBufferedTrigger"
+        },
+        {
+          "name": "was_canceled",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "WasCanceled"
+        },
+        {
+          "name": "was_completed",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "WasCompleted"
+        },
+        {
+          "name": "was_pressed",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "WasPressed"
+        },
+        {
+          "name": "was_released",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "WasReleased"
+        },
+        {
+          "name": "was_started",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "WasStarted"
+        },
+        {
+          "name": "was_triggered",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "WasTriggered"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
+      "name": "InputFrameSnapshot",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "get_actions",
+          "parameters": [],
+          "returns": "Array",
+          "binding": "generated",
+          "member": "Actions"
+        },
+        {
+          "name": "get_delta",
+          "parameters": [],
+          "returns": "float",
+          "binding": "generated",
+          "member": "Delta"
+        },
+        {
+          "name": "get_epoch",
+          "parameters": [],
+          "returns": "int",
+          "binding": "generated",
+          "member": "Epoch"
+        },
+        {
+          "name": "get_input_time",
+          "parameters": [],
+          "returns": "float",
+          "binding": "generated",
+          "member": "InputTime"
+        },
+        {
+          "name": "get_loop",
+          "parameters": [],
+          "returns": "int",
+          "returnsEnum": "GEI.InputLoop",
+          "binding": "generated",
+          "member": "Loop"
+        },
+        {
+          "name": "get_state",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "GetState"
+        },
+        {
+          "name": "get_tick",
+          "parameters": [],
+          "returns": "int",
+          "binding": "generated",
+          "member": "Tick"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        },
+        {
+          "name": "is_publication",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsPublication"
+        },
+        {
+          "name": "to_text",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "ToText"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
+      "name": "InputJoinAdapter",
+      "extends": "Node",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "get_host",
+          "parameters": [],
+          "returns": "EnhancedInput",
+          "binding": "generated",
+          "member": "Host"
+        },
+        {
+          "name": "get_users",
+          "parameters": [],
+          "returns": "Array[InputUser]",
+          "binding": "generated",
+          "member": "Users"
+        },
+        {
+          "name": "set_host",
+          "parameters": [
+            {
+              "name": "host",
+              "type": "EnhancedInput"
+            }
+          ],
+          "returns": "void",
+          "binding": "generated",
+          "member": "Host"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
+      "name": "InputRebindSession",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "cancel",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Cancel"
+        },
+        {
+          "name": "commit",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Commit"
+        },
+        {
+          "name": "get_changed_slots",
+          "parameters": [],
+          "returns": "PackedStringArray",
+          "binding": "generated",
+          "member": "GetChangedSlots"
+        },
+        {
+          "name": "get_undo_count",
+          "parameters": [],
+          "returns": "int",
+          "binding": "generated",
+          "member": "UndoCount"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        },
+        {
+          "name": "has_changes",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "HasChanges"
+        },
+        {
+          "name": "is_open",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsOpen"
+        },
+        {
+          "name": "undo",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Undo"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
+      "name": "InputRoute",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "get_devices",
+          "parameters": [],
+          "returns": "Array[InputDeviceInfo]",
+          "binding": "generated",
+          "member": "Devices"
+        },
+        {
+          "name": "get_filter",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "Filter"
+        },
+        {
+          "name": "get_pointer_region",
+          "parameters": [],
+          "returns": "Control",
+          "binding": "generated",
+          "member": "PointerRegion"
+        },
+        {
+          "name": "get_window",
+          "parameters": [],
+          "returns": "Window",
+          "binding": "generated",
+          "member": "Window"
+        },
+        {
+          "name": "is_manual",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsManual"
+        },
+        {
+          "name": "is_shared",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsShared"
+        },
+        {
+          "name": "polls_input_map",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "PollsInputMap"
+        },
+        {
+          "name": "replace",
+          "parameters": [
+            {
+              "name": "from",
+              "type": "InputDeviceInfo"
+            },
+            {
+              "name": "to",
+              "type": "InputDeviceInfo"
+            }
+          ],
+          "returns": "InputRoute",
+          "binding": "generated",
+          "member": "Replace"
+        },
+        {
+          "name": "shared",
+          "parameters": [],
+          "returns": "InputRoute",
+          "binding": "generated",
+          "member": "Shared"
+        },
+        {
+          "name": "with_devices",
+          "parameters": [
+            {
+              "name": "devices",
+              "type": "Array"
+            }
+          ],
+          "returns": "InputRoute",
+          "binding": "generated",
+          "member": "WithDevices"
+        },
+        {
+          "name": "with_filter",
+          "parameters": [
+            {
+              "name": "filter",
+              "type": "String"
+            }
+          ],
+          "returns": "InputRoute",
+          "binding": "generated",
+          "member": "WithDevices"
+        },
+        {
+          "name": "with_input_map",
+          "parameters": [],
+          "returns": "InputRoute",
+          "binding": "generated",
+          "member": "WithInputMap"
+        },
+        {
+          "name": "with_pointer_region",
+          "parameters": [
+            {
+              "name": "region",
+              "type": "Control"
+            }
+          ],
+          "returns": "InputRoute",
+          "binding": "generated",
+          "member": "WithPointerRegion"
+        },
+        {
+          "name": "without_devices",
+          "parameters": [
+            {
+              "name": "devices",
+              "type": "Array"
+            }
+          ],
+          "returns": "InputRoute",
+          "binding": "generated",
+          "member": "WithoutDevices"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
+      "name": "InputRouteConflict",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "get_device",
+          "parameters": [],
+          "returns": "InputDeviceInfo",
+          "binding": "generated",
+          "member": "Device"
+        },
+        {
+          "name": "get_filter",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "Filter"
+        },
+        {
+          "name": "get_holder",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "Holder"
+        },
+        {
+          "name": "get_message",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "reason": "GDScript: a sentence saying what conflicts with what (ToString in C#)."
+        },
+        {
+          "name": "get_reason",
+          "parameters": [],
+          "returns": "int",
+          "returnsEnum": "GEI.RouteConflictReason",
+          "binding": "generated",
+          "member": "Reason"
+        },
+        {
+          "name": "get_what",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "What"
+        },
+        {
+          "name": "get_window",
+          "parameters": [],
+          "returns": "Window",
+          "binding": "generated",
+          "member": "Window"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
+      "name": "InputScope",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "begin_injection",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "value",
+              "type": "Variant"
+            }
+          ],
+          "returns": "InjectionHandle",
+          "binding": "generated",
+          "member": "BeginInjection"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        },
+        {
+          "name": "hold_virtual_control",
+          "parameters": [
+            {
+              "name": "name",
+              "type": "String"
+            },
+            {
+              "name": "value",
+              "type": "Variant"
+            }
+          ],
+          "returns": "VirtualControlHandle",
+          "binding": "generated",
+          "member": "HoldVirtualControl"
+        },
+        {
+          "name": "is_active",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsActive"
+        },
+        {
+          "name": "keep",
+          "parameters": [
+            {
+              "name": "item",
+              "type": "GodotObject"
+            }
+          ],
+          "returns": "GodotObject",
+          "binding": "generated",
+          "member": "Keep"
+        },
+        {
+          "name": "on",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "events",
+              "type": "Variant"
+            },
+            {
+              "name": "callable",
+              "type": "Variant"
+            }
+          ],
+          "returns": "ActionSubscription",
+          "binding": "generated",
+          "member": "On"
+        },
+        {
+          "name": "on_canceled",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "callable",
+              "type": "Variant"
+            }
+          ],
+          "returns": "ActionSubscription",
+          "binding": "generated",
+          "member": "OnCanceled"
+        },
+        {
+          "name": "on_completed",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "callable",
+              "type": "Variant"
+            }
+          ],
+          "returns": "ActionSubscription",
+          "binding": "generated",
+          "member": "OnCompleted"
+        },
+        {
+          "name": "on_ongoing",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "callable",
+              "type": "Variant"
+            }
+          ],
+          "returns": "ActionSubscription",
+          "binding": "generated",
+          "member": "OnOngoing"
+        },
+        {
+          "name": "on_started",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "callable",
+              "type": "Variant"
+            }
+          ],
+          "returns": "ActionSubscription",
+          "binding": "generated",
+          "member": "OnStarted"
+        },
+        {
+          "name": "on_triggered",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "callable",
+              "type": "Variant"
+            }
+          ],
+          "returns": "ActionSubscription",
+          "binding": "generated",
+          "member": "OnTriggered"
+        },
+        {
+          "name": "play_haptic",
+          "parameters": [
+            {
+              "name": "effect",
+              "type": "HapticEffect"
+            },
+            {
+              "name": "strength",
+              "type": "float"
+            },
+            {
+              "name": "loop",
+              "type": "bool"
+            }
+          ],
+          "returns": "HapticHandle",
+          "binding": "generated",
+          "member": "PlayHaptic"
+        },
+        {
+          "name": "play_haptic_on",
+          "parameters": [
+            {
+              "name": "device",
+              "type": "InputDeviceInfo"
+            },
+            {
+              "name": "effect",
+              "type": "HapticEffect"
+            },
+            {
+              "name": "strength",
+              "type": "float"
+            },
+            {
+              "name": "loop",
+              "type": "bool"
+            }
+          ],
+          "returns": "HapticHandle",
+          "binding": "generated",
+          "member": "PlayHaptic"
+        },
+        {
+          "name": "push_context",
+          "parameters": [
+            {
+              "name": "context",
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
+            }
+          ],
+          "returns": "ContextHandle",
+          "binding": "generated",
+          "member": "PushContext"
+        },
+        {
+          "name": "push_context_at",
+          "parameters": [
+            {
+              "name": "context",
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
+            },
+            {
+              "name": "priority",
+              "type": "Variant"
+            },
+            {
+              "name": "options",
+              "type": "Variant"
+            }
+          ],
+          "returns": "ContextHandle",
+          "binding": "generated",
+          "member": "PushContext"
+        },
+        {
+          "name": "release",
+          "parameters": [],
+          "returns": "void",
+          "binding": "generated",
+          "member": "Release"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
+      "name": "InputTester",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "add_device",
+          "parameters": [
+            {
+              "name": "device_type",
+              "type": "String"
+            },
+            {
+              "name": "name",
+              "type": "String"
+            },
+            {
+              "name": "guid",
+              "type": "String"
+            }
+          ],
+          "returns": "InputDeviceInfo",
+          "binding": "generated",
+          "member": "AddDevice"
+        },
+        {
+          "name": "clear_captures",
+          "parameters": [],
+          "returns": "void",
+          "binding": "generated",
+          "member": "ClearCaptures"
+        },
+        {
+          "name": "close",
+          "parameters": [],
+          "returns": "void",
+          "binding": "generated",
+          "member": "Close"
+        },
+        {
+          "name": "feed",
+          "parameters": [
+            {
+              "name": "event",
+              "type": "InputEvent"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Feed"
+        },
+        {
+          "name": "get_capture_every_tick",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "CaptureEveryTick"
+        },
+        {
+          "name": "get_captures",
+          "parameters": [],
+          "returns": "Array[InputFrameSnapshot]",
+          "binding": "generated",
+          "member": "Captures"
+        },
+        {
+          "name": "get_host",
+          "parameters": [],
+          "returns": "EnhancedInput",
+          "binding": "generated",
+          "member": "Host"
+        },
+        {
+          "name": "get_step_seconds",
+          "parameters": [],
+          "returns": "float",
+          "binding": "generated",
+          "member": "StepSeconds"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        },
+        {
+          "name": "load_configuration",
+          "parameters": [
+            {
+              "name": "configuration",
+              "type": "EnhancedInputConfig"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "reason": "GDScript: loads a configuration on the tester's user (its startup contexts become active); C# calls the user's <see cref=\"InputUser.LoadConfiguration\"/>. False, with an error, once closed."
+        },
+        {
+          "name": "move_mouse",
+          "parameters": [
+            {
+              "name": "relative",
+              "type": "Vector2"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "MoveMouse"
+        },
+        {
+          "name": "press_button",
+          "parameters": [
+            {
+              "name": "button",
+              "type": "int",
+              "enum": "JoyButton"
+            },
+            {
+              "name": "pad",
+              "type": "int"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Press"
+        },
+        {
+          "name": "press_key",
+          "parameters": [
+            {
+              "name": "key",
+              "type": "int",
+              "enum": "Key"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Press"
+        },
+        {
+          "name": "press_mouse",
+          "parameters": [
+            {
+              "name": "button",
+              "type": "int",
+              "enum": "MouseButton"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Press"
+        },
+        {
+          "name": "release_button",
+          "parameters": [
+            {
+              "name": "button",
+              "type": "int",
+              "enum": "JoyButton"
+            },
+            {
+              "name": "pad",
+              "type": "int"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Release"
+        },
+        {
+          "name": "release_key",
+          "parameters": [
+            {
+              "name": "key",
+              "type": "int",
+              "enum": "Key"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Release"
+        },
+        {
+          "name": "release_mouse",
+          "parameters": [
+            {
+              "name": "button",
+              "type": "int",
+              "enum": "MouseButton"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Release"
+        },
+        {
+          "name": "remove_device",
+          "parameters": [
+            {
+              "name": "device",
+              "type": "InputDeviceInfo"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "RemoveDevice"
+        },
+        {
+          "name": "set_axis",
+          "parameters": [
+            {
+              "name": "axis",
+              "type": "int",
+              "enum": "JoyAxis"
+            },
+            {
+              "name": "value",
+              "type": "float"
+            },
+            {
+              "name": "pad",
+              "type": "int"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "SetAxis"
+        },
+        {
+          "name": "set_capture_every_tick",
+          "parameters": [
+            {
+              "name": "capture_every_tick",
+              "type": "bool"
+            }
+          ],
+          "returns": "void",
+          "binding": "generated",
+          "member": "CaptureEveryTick"
+        },
+        {
+          "name": "set_control",
+          "parameters": [
+            {
+              "name": "device",
+              "type": "InputDeviceInfo"
+            },
+            {
+              "name": "control",
+              "type": "String"
+            },
+            {
+              "name": "value",
+              "type": "Variant"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "SetControl"
+        },
+        {
+          "name": "set_step_seconds",
+          "parameters": [
+            {
+              "name": "step_seconds",
+              "type": "float"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "StepSeconds"
+        },
+        {
+          "name": "tap_key",
+          "parameters": [
+            {
+              "name": "key",
+              "type": "int",
+              "enum": "Key"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Tap"
+        },
+        {
+          "name": "tick",
+          "parameters": [
+            {
+              "name": "ticks",
+              "type": "int"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Tick"
+        },
+        {
+          "name": "tick_for",
+          "parameters": [
+            {
+              "name": "seconds",
+              "type": "float"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "TickFor"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
+      "name": "InputUIAdapter",
+      "extends": "Node",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "create_context",
+          "parameters": [
+            {
+              "name": "navigate",
+              "type": "EnhancedInputAction"
+            },
+            {
+              "name": "submit",
+              "type": "EnhancedInputAction"
+            },
+            {
+              "name": "cancel",
+              "type": "EnhancedInputAction"
+            },
+            {
+              "name": "scroll",
+              "type": "EnhancedInputAction"
+            }
+          ],
+          "returns": "EnhancedInputMappingContext",
+          "binding": "generated",
+          "member": "CreateContext"
+        },
+        {
+          "name": "focus_control",
+          "parameters": [
+            {
+              "name": "control",
+              "type": "Control"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "FocusControl"
+        },
+        {
+          "name": "get_focus_root",
+          "parameters": [],
+          "returns": "Control",
+          "binding": "generated",
+          "member": "FocusRoot"
+        },
+        {
+          "name": "get_focused",
+          "parameters": [],
+          "returns": "Control",
+          "binding": "generated",
+          "member": "Focused"
+        },
+        {
+          "name": "get_target_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "TargetUser"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        },
+        {
+          "name": "is_listening",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsListening"
+        },
+        {
+          "name": "move_focus",
+          "parameters": [
+            {
+              "name": "side",
+              "type": "int",
+              "enum": "Side"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "MoveFocus"
+        },
+        {
+          "name": "refresh",
+          "parameters": [],
+          "returns": "void",
+          "binding": "generated",
+          "member": "Refresh"
+        },
+        {
+          "name": "set_user",
+          "parameters": [
+            {
+              "name": "user",
+              "type": "InputUser"
+            }
+          ],
+          "returns": "void",
+          "binding": "generated",
+          "member": "User"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
+      "name": "InputUser",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "add_to_virtual_control",
+          "parameters": [
+            {
+              "name": "name",
+              "type": "String"
+            },
+            {
+              "name": "delta",
+              "type": "Variant"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "AddToVirtualControl"
+        },
+        {
+          "name": "begin_injection",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "value",
+              "type": "Variant"
+            }
+          ],
+          "returns": "InjectionHandle",
+          "binding": "generated",
+          "member": "BeginInjection"
+        },
+        {
+          "name": "cancel_virtual_control",
+          "parameters": [
+            {
+              "name": "name",
+              "type": "String"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "CancelVirtualControl"
+        },
+        {
+          "name": "cancel_virtual_control_with_reason",
+          "parameters": [
+            {
+              "name": "name",
+              "type": "String"
+            },
+            {
+              "name": "reason",
+              "type": "Variant",
+              "accepts": "InputEndReason"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "CancelVirtualControl"
+        },
+        {
+          "name": "capture_tick",
+          "parameters": [],
+          "returns": "InputFrameSnapshot",
+          "binding": "generated",
+          "member": "CaptureTick"
+        },
+        {
+          "name": "clear_all_contexts",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "ClearAllContexts"
+        },
+        {
+          "name": "clear_input",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "ClearInput"
+        },
+        {
+          "name": "clear_input_with_reason",
+          "parameters": [
+            {
+              "name": "reason",
+              "type": "Variant",
+              "accepts": "InputEndReason"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "ClearInput"
+        },
+        {
+          "name": "close",
+          "parameters": [],
+          "returns": "void",
+          "binding": "generated",
+          "member": "Close"
+        },
+        {
+          "name": "control_schemes",
+          "kind": "read-only property",
+          "parameters": [],
+          "returns": "InputUserControlSchemes",
+          "binding": "generated",
+          "member": "ControlSchemes"
+        },
+        {
+          "name": "create_scope",
+          "parameters": [
+            {
+              "name": "owner",
+              "type": "Node"
+            }
+          ],
+          "returns": "InputScope",
+          "binding": "generated",
+          "member": "CreateScope"
+        },
+        {
+          "name": "diagnostics",
+          "kind": "read-only property",
+          "parameters": [],
+          "returns": "InputUserDiagnostics",
+          "binding": "generated",
+          "tier": "Tooling",
+          "member": "Diagnostics"
+        },
+        {
+          "name": "feed",
+          "parameters": [
+            {
+              "name": "event",
+              "type": "InputEvent"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Feed"
+        },
+        {
+          "name": "feed_at_stage",
+          "parameters": [
+            {
+              "name": "event",
+              "type": "InputEvent"
+            },
+            {
+              "name": "stage",
+              "type": "int",
+              "enum": "GEI.IntakeStage"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Feed"
+        },
+        {
+          "name": "find_action",
+          "parameters": [
+            {
+              "name": "id_or_name",
+              "type": "String"
+            }
+          ],
+          "returns": "EnhancedInputAction",
+          "binding": "generated",
+          "member": "FindAction"
+        },
+        {
+          "name": "find_context",
+          "parameters": [
+            {
+              "name": "id_or_name",
+              "type": "String"
+            }
+          ],
+          "returns": "EnhancedInputMappingContext",
+          "binding": "generated",
+          "member": "FindContext"
+        },
+        {
+          "name": "force_remove_context",
+          "parameters": [
+            {
+              "name": "context",
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "ForceRemoveContext"
+        },
+        {
+          "name": "force_switch_context",
+          "parameters": [
+            {
+              "name": "from",
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
+            },
+            {
+              "name": "to",
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
+            }
+          ],
+          "returns": "ContextHandle",
+          "binding": "generated",
+          "member": "ForceSwitchContext"
+        },
+        {
+          "name": "force_switch_context_at",
+          "parameters": [
+            {
+              "name": "from",
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
+            },
+            {
+              "name": "to",
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
+            },
+            {
+              "name": "priority",
+              "type": "Variant",
+              "accepts": "int?"
+            },
+            {
+              "name": "options",
+              "type": "Variant",
+              "accepts": "ContextOptions?"
+            }
+          ],
+          "returns": "ContextHandle",
+          "binding": "generated",
+          "member": "ForceSwitchContext"
+        },
+        {
+          "name": "force_unbind_all",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "ForceUnbindAll"
+        },
+        {
+          "name": "get_all_states",
+          "parameters": [],
+          "returns": "Array",
+          "binding": "generated",
+          "member": "GetAllStates"
+        },
+        {
+          "name": "get_bool",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_configuration",
+          "parameters": [],
+          "returns": "EnhancedInputConfig",
+          "binding": "generated",
+          "member": "Configuration"
+        },
+        {
+          "name": "get_context_priority",
+          "parameters": [
+            {
+              "name": "context",
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
+            }
+          ],
+          "returns": "Variant",
+          "binding": "generated",
+          "member": "GetContextPriority"
+        },
+        {
+          "name": "get_contexts",
+          "parameters": [],
+          "returns": "Array[EnhancedInputMappingContext]",
+          "binding": "generated",
+          "member": "Contexts"
+        },
+        {
+          "name": "get_custom",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_emit_action_signals",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "EmitActionSignals"
+        },
+        {
+          "name": "get_float",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "float",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_host",
+          "parameters": [],
+          "returns": "EnhancedInput",
+          "binding": "generated",
+          "member": "Host"
+        },
+        {
+          "name": "get_id",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "Id"
+        },
+        {
+          "name": "get_int",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "int",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_name",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "Name"
+        },
+        {
+          "name": "get_option_id",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "String",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_owned_devices",
+          "parameters": [],
+          "returns": "Array[InputDeviceInfo]",
+          "binding": "generated",
+          "member": "GetOwnedDevices"
+        },
+        {
+          "name": "get_pen",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_phase",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "int",
+          "returnsEnum": "GEI.TriggerPhase",
+          "binding": "generated",
+          "member": "GetPhase"
+        },
+        {
+          "name": "get_pose",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_pose2d",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_ray",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_read_status",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "int",
+          "returnsEnum": "GEI.ReadStatus",
+          "binding": "generated",
+          "member": "TryRead"
+        },
+        {
+          "name": "get_rotation",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Quaternion",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_route",
+          "parameters": [],
+          "returns": "InputRoute",
+          "binding": "generated",
+          "member": "Route"
+        },
+        {
+          "name": "get_sample",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_skeleton",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_state",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "GetState"
+        },
+        {
+          "name": "get_touch",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_trigger_progress",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Array",
+          "binding": "generated",
+          "member": "GetTriggerProgress"
+        },
+        {
+          "name": "get_usable_devices",
+          "parameters": [],
+          "returns": "Array[InputDeviceInfo]",
+          "binding": "generated",
+          "member": "GetUsableDevices"
+        },
+        {
+          "name": "get_vector2",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Vector2",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_vector3",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Vector3",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "get_vector4",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Vector4",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "haptics",
+          "kind": "read-only property",
+          "parameters": [],
+          "returns": "InputUserHaptics",
+          "binding": "generated",
+          "member": "Haptics"
+        },
+        {
+          "name": "has_buffered_trigger",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "within_seconds",
+              "type": "float"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "HasBufferedTrigger"
+        },
+        {
+          "name": "has_devices",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "HasDevices"
+        },
+        {
+          "name": "has_value",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "TryRead"
+        },
+        {
+          "name": "hold_virtual_control",
+          "parameters": [
+            {
+              "name": "name",
+              "type": "String"
+            },
+            {
+              "name": "value",
+              "type": "Variant"
+            }
+          ],
+          "returns": "VirtualControlHandle",
+          "binding": "generated",
+          "member": "HoldVirtualControl"
+        },
+        {
+          "name": "inject",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "value",
+              "type": "Variant"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Inject"
+        },
+        {
+          "name": "is_action_enabled",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsActionEnabled"
+        },
+        {
+          "name": "is_input_down",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsInputDown"
+        },
+        {
+          "name": "is_open",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsOpen"
+        },
+        {
+          "name": "is_triggered",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsTriggered"
+        },
+        {
+          "name": "layouts",
+          "kind": "read-only property",
+          "parameters": [],
+          "returns": "InputUserLayouts",
+          "binding": "generated",
+          "member": "Layouts"
+        },
+        {
+          "name": "load_configuration",
+          "parameters": [
+            {
+              "name": "config",
+              "type": "EnhancedInputConfig"
+            },
+            {
+              "name": "activate_startup_contexts",
+              "type": "bool"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "LoadConfiguration"
+        },
+        {
+          "name": "on",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "events",
+              "type": "Variant"
+            },
+            {
+              "name": "callable",
+              "type": "Variant"
+            }
+          ],
+          "returns": "ActionSubscription",
+          "binding": "generated",
+          "member": "On"
+        },
+        {
+          "name": "on_canceled",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "callable",
+              "type": "Variant"
+            }
+          ],
+          "returns": "ActionSubscription",
+          "binding": "generated",
+          "member": "OnCanceled"
+        },
+        {
+          "name": "on_completed",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "callable",
+              "type": "Variant"
+            }
+          ],
+          "returns": "ActionSubscription",
+          "binding": "generated",
+          "member": "OnCompleted"
+        },
+        {
+          "name": "on_ongoing",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "callable",
+              "type": "Variant"
+            }
+          ],
+          "returns": "ActionSubscription",
+          "binding": "generated",
+          "member": "OnOngoing"
+        },
+        {
+          "name": "on_started",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "callable",
+              "type": "Variant"
+            }
+          ],
+          "returns": "ActionSubscription",
+          "binding": "generated",
+          "member": "OnStarted"
+        },
+        {
+          "name": "on_triggered",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "callable",
+              "type": "Variant"
+            }
+          ],
+          "returns": "ActionSubscription",
+          "binding": "generated",
+          "member": "OnTriggered"
+        },
+        {
+          "name": "ownership",
+          "kind": "read-only property",
+          "parameters": [],
+          "returns": "InputUserOwnership",
+          "binding": "generated",
+          "member": "Ownership"
+        },
+        {
+          "name": "physics",
+          "kind": "read-only property",
+          "parameters": [],
+          "returns": "InputFrame",
+          "binding": "generated",
+          "member": "Physics"
+        },
+        {
+          "name": "process",
+          "kind": "read-only property",
+          "parameters": [],
+          "returns": "InputFrame",
+          "binding": "generated",
+          "member": "Process"
+        },
+        {
+          "name": "profiles",
+          "kind": "read-only property",
+          "parameters": [],
+          "returns": "InputUserProfiles",
+          "binding": "generated",
+          "member": "Profiles"
+        },
+        {
+          "name": "prompts",
+          "kind": "read-only property",
+          "parameters": [],
+          "returns": "InputUserPrompts",
+          "binding": "generated",
+          "member": "Prompts"
+        },
+        {
+          "name": "push_context",
+          "parameters": [
+            {
+              "name": "context",
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
+            }
+          ],
+          "returns": "ContextHandle",
+          "binding": "generated",
+          "member": "PushContext"
+        },
+        {
+          "name": "push_context_at",
+          "parameters": [
+            {
+              "name": "context",
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
+            },
+            {
+              "name": "priority",
+              "type": "Variant",
+              "accepts": "int?"
+            },
+            {
+              "name": "options",
+              "type": "Variant",
+              "accepts": "ContextOptions?"
+            }
+          ],
+          "returns": "ContextHandle",
+          "binding": "generated",
+          "member": "PushContext"
+        },
+        {
+          "name": "read",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "Read"
+        },
+        {
+          "name": "rebinding",
+          "kind": "read-only property",
+          "parameters": [],
+          "returns": "InputUserRebinding",
+          "binding": "generated",
+          "member": "Rebinding"
+        },
+        {
+          "name": "recording",
+          "kind": "read-only property",
+          "parameters": [],
+          "returns": "InputUserRecording",
+          "binding": "generated",
+          "member": "Recording"
+        },
+        {
+          "name": "refresh_bindings",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "RefreshBindings"
+        },
+        {
+          "name": "sensors",
+          "kind": "read-only property",
+          "parameters": [],
+          "returns": "InputUserSensors",
+          "binding": "generated",
+          "member": "Sensors"
+        },
+        {
+          "name": "set_action_enabled",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "enabled",
+              "type": "bool"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "SetActionEnabled"
+        },
+        {
+          "name": "set_context_priority",
+          "parameters": [
+            {
+              "name": "context",
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
+            },
+            {
+              "name": "priority",
+              "type": "Variant"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "SetContextPriority"
+        },
+        {
+          "name": "set_emit_action_signals",
+          "parameters": [
+            {
+              "name": "emit_action_signals",
+              "type": "bool"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "EmitActionSignals"
+        },
+        {
+          "name": "set_name",
+          "parameters": [
+            {
+              "name": "name",
+              "type": "String"
+            }
+          ],
+          "returns": "void",
+          "binding": "generated",
+          "member": "Name"
+        },
+        {
+          "name": "set_route",
+          "parameters": [
+            {
+              "name": "route",
+              "type": "InputRoute"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "SetRoute"
+        },
+        {
+          "name": "set_virtual_control",
+          "parameters": [
+            {
+              "name": "name",
+              "type": "String"
+            },
+            {
+              "name": "value",
+              "type": "Variant"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "SetVirtualControl"
+        },
+        {
+          "name": "settings",
+          "kind": "read-only property",
+          "parameters": [],
+          "returns": "InputUserSettings",
+          "binding": "generated",
+          "member": "Settings"
+        },
+        {
+          "name": "switch_context",
+          "parameters": [
+            {
+              "name": "from",
+              "type": "ContextHandle"
+            },
+            {
+              "name": "to",
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
+            }
+          ],
+          "returns": "ContextHandle",
+          "binding": "generated",
+          "member": "SwitchContext"
+        },
+        {
+          "name": "switch_context_at",
+          "parameters": [
+            {
+              "name": "from",
+              "type": "ContextHandle"
+            },
+            {
+              "name": "to",
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
+            },
+            {
+              "name": "priority",
+              "type": "Variant",
+              "accepts": "int?"
+            },
+            {
+              "name": "options",
+              "type": "Variant",
+              "accepts": "ContextOptions?"
+            }
+          ],
+          "returns": "ContextHandle",
+          "binding": "generated",
+          "member": "SwitchContext"
+        },
+        {
+          "name": "try_consume_buffered_trigger",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "within_seconds",
+              "type": "float"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "TryConsumeBufferedTrigger"
+        },
+        {
+          "name": "try_set_route",
+          "parameters": [
+            {
+              "name": "route",
+              "type": "InputRoute"
+            }
+          ],
+          "returns": "Array[InputRouteConflict]",
+          "binding": "generated",
+          "member": "TrySetRoute"
+        },
+        {
+          "name": "view",
+          "kind": "read-only property",
+          "parameters": [],
+          "returns": "InputUserView",
+          "binding": "generated",
+          "member": "View"
+        },
+        {
+          "name": "was_canceled",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "WasCanceled"
+        },
+        {
+          "name": "was_completed",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "WasCompleted"
+        },
+        {
+          "name": "was_pressed",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "WasPressed"
+        },
+        {
+          "name": "was_released",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "WasReleased"
+        },
+        {
+          "name": "was_started",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "WasStarted"
+        },
+        {
+          "name": "was_triggered",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "WasTriggered"
+        }
+      ],
+      "csharpOnly": [
+        {
+          "member": "ActionEvent",
+          "reason": "a C# event; scripts have the Action* signals and on(…)"
+        },
+        {
+          "member": "SequenceEventRaised",
+          "reason": "a C# event; scripts have the SequenceEvent signal"
+        }
+      ]
+    },
+    {
+      "name": "InputUserControlSchemes",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "get_active",
+          "parameters": [],
+          "returns": "InputControlScheme",
+          "binding": "generated",
+          "member": "Active"
+        },
+        {
+          "name": "get_auto_switch",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "AutoSwitch"
+        },
+        {
+          "name": "get_available",
+          "parameters": [],
+          "returns": "Array[InputControlScheme]",
+          "binding": "generated",
+          "member": "Available"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        },
+        {
+          "name": "is_binding_active",
+          "parameters": [
+            {
+              "name": "context",
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
+            },
+            {
+              "name": "binding",
+              "type": "ActionBinding"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsBindingActive"
+        },
+        {
+          "name": "is_locked",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsLocked"
+        },
+        {
+          "name": "lock",
+          "parameters": [
+            {
+              "name": "scheme",
+              "type": "InputControlScheme"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Lock"
+        },
+        {
+          "name": "required_devices_available",
+          "parameters": [
+            {
+              "name": "scheme",
+              "type": "InputControlScheme"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "RequiredDevicesAvailable"
+        },
+        {
+          "name": "set_active",
+          "parameters": [
+            {
+              "name": "active",
+              "type": "InputControlScheme"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Active"
+        },
+        {
+          "name": "set_auto_switch",
+          "parameters": [
+            {
+              "name": "auto_switch",
+              "type": "bool"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "AutoSwitch"
+        },
+        {
+          "name": "unlock",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Unlock"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
+      "name": "InputUserDiagnostics",
+      "extends": "RefCounted",
+      "tier": "Tooling",
+      "methods": [
+        {
+          "name": "describe_state",
+          "parameters": [
+            {
+              "name": "only_active",
+              "type": "bool"
+            }
+          ],
+          "returns": "String",
+          "binding": "generated",
+          "member": "DescribeState"
+        },
+        {
+          "name": "get_input_time",
+          "parameters": [],
+          "returns": "float",
+          "binding": "generated",
+          "member": "InputTime"
+        },
+        {
+          "name": "get_last_delta",
+          "parameters": [],
+          "returns": "float",
+          "binding": "generated",
+          "member": "LastDelta"
+        },
+        {
+          "name": "get_last_tick_steps",
+          "parameters": [],
+          "returns": "int",
+          "binding": "generated",
+          "member": "LastTickSteps"
+        },
+        {
+          "name": "get_plan_compile_count",
+          "parameters": [],
+          "returns": "int",
+          "binding": "generated",
+          "member": "PlanCompileCount"
+        },
+        {
+          "name": "get_reentrant_ticks_ignored",
+          "parameters": [],
+          "returns": "int",
+          "binding": "generated",
+          "member": "ReentrantTicksIgnored"
+        },
+        {
+          "name": "get_tick_count",
+          "parameters": [],
+          "returns": "int",
+          "binding": "generated",
+          "member": "TickCount"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        },
+        {
+          "name": "is_profiling",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsProfiling"
+        },
+        {
+          "name": "is_tree_paused",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsTreePaused"
+        },
+        {
+          "name": "start_hardware_monitor",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "StartHardwareMonitor"
+        },
+        {
+          "name": "start_profiling",
+          "parameters": [
+            {
+              "name": "capacity",
+              "type": "int"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "StartProfiling"
+        },
+        {
+          "name": "stop_hardware_monitor",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "StopHardwareMonitor"
+        },
+        {
+          "name": "stop_profiling",
+          "parameters": [
+            {
+              "name": "path",
+              "type": "String"
+            }
+          ],
+          "returns": "int",
+          "returnsEnum": "Error",
+          "binding": "generated",
+          "member": "StopProfiling"
+        }
+      ],
+      "csharpOnly": [
+        {
+          "member": "GetModifierMemory",
+          "reason": "ModifierMemory is a plain C# object"
+        },
+        {
+          "member": "HardwareMonitor",
+          "reason": "InputChannelMonitor is a plain C# object; scripts start and stop it"
+        },
+        {
+          "member": "Profiler",
+          "reason": "InputProfiler is a plain C# object; scripts save its profile (stop_profiling(path))"
+        },
+        {
+          "member": "ReadRaw",
+          "reason": "SourceKey is a C# struct"
+        }
+      ]
+    },
+    {
+      "name": "InputUserHaptics",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "bind",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "events",
+              "type": "Variant"
+            },
+            {
+              "name": "effect",
+              "type": "HapticEffect"
+            },
+            {
+              "name": "strength",
+              "type": "float"
+            }
+          ],
+          "returns": "ActionSubscription",
+          "binding": "generated",
+          "member": "Bind"
+        },
+        {
+          "name": "get_force_feedback_strength_setting",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "ForceFeedbackStrengthSetting"
+        },
+        {
+          "name": "get_playing",
+          "parameters": [],
+          "returns": "Array[HapticHandle]",
+          "binding": "generated",
+          "member": "Playing"
+        },
+        {
+          "name": "get_refresh_seconds",
+          "parameters": [],
+          "returns": "float",
+          "binding": "generated",
+          "member": "RefreshSeconds"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        },
+        {
+          "name": "get_vibration_strength_setting",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "VibrationStrengthSetting"
+        },
+        {
+          "name": "play",
+          "parameters": [
+            {
+              "name": "effect",
+              "type": "HapticEffect"
+            },
+            {
+              "name": "strength",
+              "type": "float"
+            },
+            {
+              "name": "loop",
+              "type": "bool"
+            }
+          ],
+          "returns": "HapticHandle",
+          "binding": "generated",
+          "member": "Play"
+        },
+        {
+          "name": "play_on",
+          "parameters": [
+            {
+              "name": "device",
+              "type": "InputDeviceInfo"
+            },
+            {
+              "name": "effect",
+              "type": "HapticEffect"
+            },
+            {
+              "name": "strength",
+              "type": "float"
+            },
+            {
+              "name": "loop",
+              "type": "bool"
+            }
+          ],
+          "returns": "HapticHandle",
+          "binding": "generated",
+          "member": "Play"
+        },
+        {
+          "name": "rumble",
+          "parameters": [
+            {
+              "name": "weak",
+              "type": "float"
+            },
+            {
+              "name": "strong",
+              "type": "float"
+            },
+            {
+              "name": "seconds",
+              "type": "float"
+            }
+          ],
+          "returns": "HapticHandle",
+          "binding": "generated",
+          "member": "Rumble"
+        },
+        {
+          "name": "rumble_on",
+          "parameters": [
+            {
+              "name": "device",
+              "type": "InputDeviceInfo"
+            },
+            {
+              "name": "weak",
+              "type": "float"
+            },
+            {
+              "name": "strong",
+              "type": "float"
+            },
+            {
+              "name": "seconds",
+              "type": "float"
+            }
+          ],
+          "returns": "HapticHandle",
+          "binding": "generated",
+          "member": "Rumble"
+        },
+        {
+          "name": "set_force_feedback",
+          "parameters": [
+            {
+              "name": "force",
+              "type": "Variant"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "SetForceFeedback"
+        },
+        {
+          "name": "set_force_feedback_on",
+          "parameters": [
+            {
+              "name": "device",
+              "type": "InputDeviceInfo"
+            },
+            {
+              "name": "force",
+              "type": "Variant"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "SetForceFeedback"
+        },
+        {
+          "name": "set_force_feedback_strength_setting",
+          "parameters": [
+            {
+              "name": "force_feedback_strength_setting",
+              "type": "String"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "ForceFeedbackStrengthSetting"
+        },
+        {
+          "name": "set_light",
+          "parameters": [
+            {
+              "name": "color",
+              "type": "Color"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "SetLight"
+        },
+        {
+          "name": "set_light_on",
+          "parameters": [
+            {
+              "name": "device",
+              "type": "InputDeviceInfo"
+            },
+            {
+              "name": "color",
+              "type": "Color"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "SetLight"
+        },
+        {
+          "name": "set_refresh_seconds",
+          "parameters": [
+            {
+              "name": "refresh_seconds",
+              "type": "float"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "RefreshSeconds"
+        },
+        {
+          "name": "set_trigger_resistance",
+          "parameters": [
+            {
+              "name": "side",
+              "type": "int",
+              "enum": "GEI.TriggerSide"
+            },
+            {
+              "name": "resistance",
+              "type": "Variant"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "SetTriggerResistance"
+        },
+        {
+          "name": "set_trigger_resistance_on",
+          "parameters": [
+            {
+              "name": "device",
+              "type": "InputDeviceInfo"
+            },
+            {
+              "name": "side",
+              "type": "int",
+              "enum": "GEI.TriggerSide"
+            },
+            {
+              "name": "resistance",
+              "type": "Variant"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "SetTriggerResistance"
+        },
+        {
+          "name": "set_vibration_strength_setting",
+          "parameters": [
+            {
+              "name": "vibration_strength_setting",
+              "type": "String"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "VibrationStrengthSetting"
+        },
+        {
+          "name": "stop",
+          "parameters": [
+            {
+              "name": "handle",
+              "type": "HapticHandle"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Stop"
+        },
+        {
+          "name": "stop_all",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "StopAll"
+        },
+        {
+          "name": "stop_effect",
+          "parameters": [
+            {
+              "name": "effect",
+              "type": "HapticEffect"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "StopEffect"
+        },
+        {
+          "name": "stop_rumble",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "StopRumble"
+        },
+        {
+          "name": "stop_rumble_on",
+          "parameters": [
+            {
+              "name": "device",
+              "type": "InputDeviceInfo"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "StopRumble"
+        },
+        {
+          "name": "vibrate_handheld",
+          "parameters": [
+            {
+              "name": "milliseconds",
+              "type": "int"
+            },
+            {
+              "name": "amplitude",
+              "type": "float"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "VibrateHandheld"
+        }
+      ],
+      "csharpOnly": [
+        {
+          "member": "Output",
+          "reason": "IHapticsOutput is a C# interface (tests and tools capture output in C#)"
+        }
+      ]
+    },
+    {
+      "name": "InputUserLayouts",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "get_available",
+          "parameters": [],
+          "returns": "Array[InputBindingLayout]",
+          "binding": "generated",
+          "member": "Available"
+        },
+        {
+          "name": "get_bindings",
+          "parameters": [
+            {
+              "name": "context",
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
+            }
+          ],
+          "returns": "Array[ActionBinding]",
+          "binding": "generated",
+          "member": "GetBindings"
+        },
+        {
+          "name": "get_id",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "Id"
+        },
+        {
+          "name": "get_layout",
+          "parameters": [],
+          "returns": "InputBindingLayout",
+          "binding": "generated",
+          "member": "Layout"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        },
+        {
+          "name": "resolve",
+          "parameters": [
+            {
+              "name": "context",
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
+            },
+            {
+              "name": "binding",
+              "type": "ActionBinding"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "Resolve"
+        },
+        {
+          "name": "resolve_action",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "ResolveAction"
+        },
+        {
+          "name": "set_layout",
+          "parameters": [
+            {
+              "name": "layout",
+              "type": "Variant"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Set"
+        },
+        {
+          "name": "use_base",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "UseBase"
+        }
+      ],
+      "csharpOnly": [
+        {
+          "member": "TrySet",
+          "reason": "set_layout takes an id or a name and answers false where TrySet does"
+        }
+      ]
+    },
+    {
+      "name": "InputUserNode",
+      "extends": "Node",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "get_host",
+          "parameters": [],
+          "returns": "EnhancedInput",
+          "binding": "generated",
+          "member": "Host"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
+      "name": "InputUserOptions",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "activate_startup_contexts",
+          "kind": "property",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "ActivateStartupContexts"
+        },
+        {
+          "name": "analog_sampling",
+          "kind": "property",
+          "parameters": [],
+          "returns": "int",
+          "returnsEnum": "GEI.AnalogSampling",
+          "binding": "generated",
+          "member": "AnalogSampling"
+        },
+        {
+          "name": "configuration",
+          "kind": "property",
+          "parameters": [],
+          "returns": "EnhancedInputConfig",
+          "binding": "generated",
+          "member": "Configuration"
+        },
+        {
+          "name": "mirrors_to_input_map",
+          "kind": "property",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "MirrorsToInputMap"
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "Name"
+        },
+        {
+          "name": "profile_id",
+          "kind": "property",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "ProfileId"
+        },
+        {
+          "name": "route_game_action_events",
+          "kind": "property",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "RouteGameActionEvents"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
+      "name": "InputUserOwnership",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "clear",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Clear"
+        },
+        {
+          "name": "get_owner",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "Get"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        },
+        {
+          "name": "select_binding",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "context",
+              "type": "Variant"
+            },
+            {
+              "name": "binding_id",
+              "type": "String"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "SelectBinding"
+        },
+        {
+          "name": "select_injection",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "SelectInjection"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
+      "name": "InputUserProfiles",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "apply_preset",
+          "parameters": [
+            {
+              "name": "name_or_path",
+              "type": "String"
+            },
+            {
+              "name": "replace",
+              "type": "bool"
+            }
+          ],
+          "returns": "int",
+          "returnsEnum": "GEI.ProfileLoadStatus",
+          "binding": "generated",
+          "member": "ApplyPreset"
+        },
+        {
+          "name": "delete",
+          "parameters": [
+            {
+              "name": "name",
+              "type": "String"
+            }
+          ],
+          "returns": "int",
+          "returnsEnum": "Error",
+          "binding": "generated",
+          "member": "Delete"
+        },
+        {
+          "name": "get_default_path",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "DefaultPath"
+        },
+        {
+          "name": "get_folder",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "Folder"
+        },
+        {
+          "name": "get_id",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "Id"
+        },
+        {
+          "name": "get_last_load_status",
+          "parameters": [],
+          "returns": "int",
+          "returnsEnum": "GEI.ProfileLoadStatus",
+          "binding": "generated",
+          "member": "LastLoadStatus"
+        },
+        {
+          "name": "get_last_load_warnings",
+          "parameters": [],
+          "returns": "PackedStringArray",
+          "binding": "generated",
+          "member": "LastLoadWarnings"
+        },
+        {
+          "name": "get_presets",
+          "parameters": [],
+          "returns": "PackedStringArray",
+          "binding": "generated",
+          "member": "GetPresets"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        },
+        {
+          "name": "is_id_persistent",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsIdPersistent"
+        },
+        {
+          "name": "list",
+          "parameters": [],
+          "returns": "PackedStringArray",
+          "binding": "generated",
+          "member": "List"
+        },
+        {
+          "name": "load",
+          "parameters": [
+            {
+              "name": "path",
+              "type": "String"
+            }
+          ],
+          "returns": "int",
+          "returnsEnum": "GEI.ProfileLoadStatus",
+          "binding": "generated",
+          "member": "Load"
+        },
+        {
+          "name": "load_named",
+          "parameters": [
+            {
+              "name": "name",
+              "type": "String"
+            }
+          ],
+          "returns": "int",
+          "returnsEnum": "GEI.ProfileLoadStatus",
+          "binding": "generated",
+          "member": "LoadNamed"
+        },
+        {
+          "name": "save",
+          "parameters": [
+            {
+              "name": "path",
+              "type": "String"
+            }
+          ],
+          "returns": "int",
+          "returnsEnum": "Error",
+          "binding": "generated",
+          "member": "Save"
+        },
+        {
+          "name": "save_as",
+          "parameters": [
+            {
+              "name": "name",
+              "type": "String"
+            }
+          ],
+          "returns": "int",
+          "returnsEnum": "Error",
+          "binding": "generated",
+          "member": "SaveAs"
+        }
+      ],
+      "csharpOnly": [
+        {
+          "member": "Current",
+          "reason": "InputProfile is a plain C# object; scripts save, load and apply profiles by path or name"
+        }
+      ]
+    },
+    {
+      "name": "InputUserPrompts",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "bbcode",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "height",
+              "type": "int"
+            }
+          ],
+          "returns": "String",
+          "binding": "generated",
+          "member": "BBCode"
+        },
+        {
+          "name": "bbcode_for",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "kind",
+              "type": "int",
+              "accepts": "InputDeviceKind?"
+            },
+            {
+              "name": "separator",
+              "type": "String"
+            },
+            {
+              "name": "height",
+              "type": "int"
+            }
+          ],
+          "returns": "String",
+          "binding": "generated",
+          "member": "BBCode"
+        },
+        {
+          "name": "get_current_device",
+          "parameters": [],
+          "returns": "InputDeviceInfo",
+          "binding": "generated",
+          "member": "CurrentDevice"
+        },
+        {
+          "name": "get_icon_set",
+          "parameters": [],
+          "returns": "PromptIconSet",
+          "binding": "generated",
+          "member": "IconSet"
+        },
+        {
+          "name": "get_joy_axis_threshold",
+          "parameters": [],
+          "returns": "float",
+          "binding": "generated",
+          "member": "JoyAxisThreshold"
+        },
+        {
+          "name": "get_joypad_style",
+          "parameters": [],
+          "returns": "int",
+          "returnsEnum": "GEI.JoypadStyle",
+          "binding": "generated",
+          "member": "JoypadStyle"
+        },
+        {
+          "name": "get_joypad_style_override",
+          "parameters": [],
+          "returns": "Variant",
+          "binding": "generated",
+          "member": "JoypadStyleOverride"
+        },
+        {
+          "name": "get_last_device_kind",
+          "parameters": [],
+          "returns": "int",
+          "returnsEnum": "GEI.DeviceKind",
+          "binding": "generated",
+          "member": "LastDeviceKind"
+        },
+        {
+          "name": "get_last_joypad",
+          "parameters": [],
+          "returns": "int",
+          "binding": "generated",
+          "member": "LastJoypad"
+        },
+        {
+          "name": "get_mouse_motion_threshold",
+          "parameters": [],
+          "returns": "float",
+          "binding": "generated",
+          "member": "MouseMotionThreshold"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        },
+        {
+          "name": "get_version",
+          "parameters": [],
+          "returns": "int",
+          "binding": "generated",
+          "member": "Version"
+        },
+        {
+          "name": "icon",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "Texture2D",
+          "binding": "generated",
+          "member": "Icon"
+        },
+        {
+          "name": "icon_for",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "kind",
+              "type": "int",
+              "accepts": "InputDeviceKind?"
+            }
+          ],
+          "returns": "Texture2D",
+          "binding": "generated",
+          "member": "Icon"
+        },
+        {
+          "name": "list",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "kind",
+              "type": "int"
+            }
+          ],
+          "returns": "Array[Dictionary]",
+          "binding": "generated",
+          "member": "List"
+        },
+        {
+          "name": "list_for",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "kind",
+              "type": "int"
+            },
+            {
+              "name": "style",
+              "type": "int"
+            }
+          ],
+          "returns": "Array[Dictionary]",
+          "binding": "generated",
+          "member": "List"
+        },
+        {
+          "name": "refresh",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Refresh"
+        },
+        {
+          "name": "set_icon_set",
+          "parameters": [
+            {
+              "name": "icon_set",
+              "type": "PromptIconSet"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IconSet"
+        },
+        {
+          "name": "set_joy_axis_threshold",
+          "parameters": [
+            {
+              "name": "joy_axis_threshold",
+              "type": "float"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "JoyAxisThreshold"
+        },
+        {
+          "name": "set_joypad_style_override",
+          "parameters": [
+            {
+              "name": "joypad_style_override",
+              "type": "Variant",
+              "accepts": "JoypadStyle?"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "JoypadStyleOverride"
+        },
+        {
+          "name": "set_mouse_motion_threshold",
+          "parameters": [
+            {
+              "name": "mouse_motion_threshold",
+              "type": "float"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "MouseMotionThreshold"
+        },
+        {
+          "name": "text",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "String",
+          "binding": "generated",
+          "member": "Text"
+        },
+        {
+          "name": "text_for",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "kind",
+              "type": "int",
+              "accepts": "InputDeviceKind?"
+            },
+            {
+              "name": "separator",
+              "type": "String"
+            }
+          ],
+          "returns": "String",
+          "binding": "generated",
+          "member": "Text"
+        }
+      ],
+      "csharpOnly": [
+        {
+          "member": "DeviceSwitched",
+          "reason": "a C# event; scripts have the InputDeviceChanged signal"
+        }
+      ]
+    },
+    {
+      "name": "InputUserRebinding",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "begin_capture",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "String"
+            },
+            {
+              "name": "options",
+              "type": "Variant"
+            },
+            {
+              "name": "part",
+              "type": "int"
+            }
+          ],
+          "returns": "RebindCapture",
+          "binding": "generated",
+          "member": "BeginCapture"
+        },
+        {
+          "name": "begin_session",
+          "parameters": [
+            {
+              "name": "close_with",
+              "type": "Node"
+            }
+          ],
+          "returns": "InputRebindSession",
+          "binding": "generated",
+          "member": "BeginSession"
+        },
+        {
+          "name": "clear",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "String"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "Clear"
+        },
+        {
+          "name": "find_conflicts",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "String"
+            },
+            {
+              "name": "source",
+              "type": "Variant"
+            },
+            {
+              "name": "scope",
+              "type": "int",
+              "enum": "GEI.ConflictScope"
+            }
+          ],
+          "returns": "Array[Dictionary]",
+          "binding": "generated",
+          "member": "FindConflicts"
+        },
+        {
+          "name": "force_cancel_capture",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "ForceCancelCapture"
+        },
+        {
+          "name": "get_current_capture",
+          "parameters": [],
+          "returns": "RebindCapture",
+          "binding": "generated",
+          "member": "CurrentCapture"
+        },
+        {
+          "name": "get_known_contexts",
+          "parameters": [],
+          "returns": "Array[EnhancedInputMappingContext]",
+          "binding": "generated",
+          "member": "GetKnownContexts"
+        },
+        {
+          "name": "get_session",
+          "parameters": [],
+          "returns": "InputRebindSession",
+          "binding": "generated",
+          "member": "Session"
+        },
+        {
+          "name": "get_slot",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "String"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "GetSlot"
+        },
+        {
+          "name": "get_slots",
+          "parameters": [],
+          "returns": "Array[Dictionary]",
+          "binding": "generated",
+          "member": "GetSlots"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        },
+        {
+          "name": "rebind",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "String"
+            },
+            {
+              "name": "source",
+              "type": "Variant"
+            },
+            {
+              "name": "policy",
+              "type": "int",
+              "enum": "GEI.ConflictPolicy"
+            },
+            {
+              "name": "scope",
+              "type": "int",
+              "enum": "GEI.ConflictScope"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "Rebind"
+        },
+        {
+          "name": "rebind_part",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "String"
+            },
+            {
+              "name": "part",
+              "type": "int"
+            },
+            {
+              "name": "source",
+              "type": "Variant"
+            },
+            {
+              "name": "policy",
+              "type": "int",
+              "enum": "GEI.ConflictPolicy"
+            },
+            {
+              "name": "scope",
+              "type": "int",
+              "enum": "GEI.ConflictScope"
+            }
+          ],
+          "returns": "Dictionary",
+          "binding": "generated",
+          "member": "RebindPart"
+        },
+        {
+          "name": "register_context",
+          "parameters": [
+            {
+              "name": "context",
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "RegisterContext"
+        },
+        {
+          "name": "reset",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "String"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Reset"
+        },
+        {
+          "name": "reset_all",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "ResetAll"
+        },
+        {
+          "name": "unregister_context",
+          "parameters": [
+            {
+              "name": "context",
+              "type": "Variant",
+              "accepts": "EnhancedInputMappingContext"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "UnregisterContext"
+        }
+      ],
+      "csharpOnly": [
+        {
+          "member": "RebindCompleted",
+          "reason": "a C# event; scripts get each result from its call"
+        }
+      ]
+    },
+    {
+      "name": "InputUserRecording",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "get_replay_position",
+          "parameters": [],
+          "returns": "int",
+          "binding": "generated",
+          "member": "ReplayPosition"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        },
+        {
+          "name": "is_recording",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsRecording"
+        },
+        {
+          "name": "is_replaying",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsReplaying"
+        },
+        {
+          "name": "replay_file",
+          "parameters": [
+            {
+              "name": "path",
+              "type": "String"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "StartReplay"
+        },
+        {
+          "name": "start",
+          "parameters": [
+            {
+              "name": "notes",
+              "type": "String"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Start"
+        },
+        {
+          "name": "stop",
+          "parameters": [
+            {
+              "name": "path",
+              "type": "String"
+            }
+          ],
+          "returns": "int",
+          "returnsEnum": "Error",
+          "binding": "generated",
+          "member": "Stop"
+        },
+        {
+          "name": "stop_replay",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "StopReplay"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
+      "name": "InputUserSensors",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "get_orientation",
+          "parameters": [
+            {
+              "name": "device",
+              "type": "int"
+            }
+          ],
+          "returns": "Quaternion",
+          "binding": "generated",
+          "member": "GetOrientation"
+        },
+        {
+          "name": "get_orientation_gravity_rate",
+          "parameters": [],
+          "returns": "float",
+          "binding": "generated",
+          "member": "OrientationGravityRate"
+        },
+        {
+          "name": "get_poll",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Poll"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        },
+        {
+          "name": "reset_orientation",
+          "parameters": [
+            {
+              "name": "device",
+              "type": "int"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "ResetOrientation"
+        },
+        {
+          "name": "set_orientation_gravity_rate",
+          "parameters": [
+            {
+              "name": "orientation_gravity_rate",
+              "type": "float"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "OrientationGravityRate"
+        },
+        {
+          "name": "set_poll",
+          "parameters": [
+            {
+              "name": "poll",
+              "type": "bool"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Poll"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
+      "name": "InputUserSettings",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "get_flag",
+          "parameters": [
+            {
+              "name": "name",
+              "type": "String"
+            },
+            {
+              "name": "fallback",
+              "type": "bool"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "GetFlag"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        },
+        {
+          "name": "get_value",
+          "parameters": [
+            {
+              "name": "name",
+              "type": "String"
+            },
+            {
+              "name": "fallback",
+              "type": "float"
+            }
+          ],
+          "returns": "float",
+          "binding": "generated",
+          "member": "GetValue"
+        },
+        {
+          "name": "is_hold_to_toggle",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsHoldToToggle"
+        },
+        {
+          "name": "remove",
+          "parameters": [
+            {
+              "name": "name",
+              "type": "String"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Remove"
+        },
+        {
+          "name": "set_flag",
+          "parameters": [
+            {
+              "name": "name",
+              "type": "String"
+            },
+            {
+              "name": "value",
+              "type": "bool"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "SetFlag"
+        },
+        {
+          "name": "set_hold_to_toggle",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "Variant",
+              "accepts": "EnhancedInputAction"
+            },
+            {
+              "name": "toggle",
+              "type": "bool"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "SetHoldToToggle"
+        },
+        {
+          "name": "set_value",
+          "parameters": [
+            {
+              "name": "name",
+              "type": "String"
+            },
+            {
+              "name": "value",
+              "type": "float"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "SetValue"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
+      "name": "InputUserView",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "get_basis_override",
+          "parameters": [],
+          "returns": "Variant",
+          "binding": "generated",
+          "member": "BasisOverride"
+        },
+        {
+          "name": "get_camera",
+          "parameters": [],
+          "returns": "Camera3D",
+          "binding": "generated",
+          "member": "Camera"
+        },
+        {
+          "name": "get_canvas_transform_override",
+          "parameters": [],
+          "returns": "Variant",
+          "binding": "generated",
+          "member": "CanvasTransformOverride"
+        },
+        {
+          "name": "get_fov_override",
+          "parameters": [],
+          "returns": "Variant",
+          "binding": "generated",
+          "member": "FovOverride"
+        },
+        {
+          "name": "get_pointer_viewport",
+          "parameters": [],
+          "returns": "Viewport",
+          "binding": "generated",
+          "member": "PointerViewport"
+        },
+        {
+          "name": "get_screen_dpi_override",
+          "parameters": [],
+          "returns": "Variant",
+          "binding": "generated",
+          "member": "ScreenDpiOverride"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        },
+        {
+          "name": "get_viewport_size_override",
+          "parameters": [],
+          "returns": "Variant",
+          "binding": "generated",
+          "member": "ViewportSizeOverride"
+        },
+        {
+          "name": "resolve_basis",
+          "parameters": [],
+          "returns": "Basis",
+          "binding": "generated",
+          "member": "ResolveBasis"
+        },
+        {
+          "name": "resolve_camera",
+          "parameters": [],
+          "returns": "Camera3D",
+          "binding": "generated",
+          "member": "ResolveCamera"
+        },
+        {
+          "name": "resolve_canvas_transform",
+          "parameters": [],
+          "returns": "Transform2D",
+          "binding": "generated",
+          "member": "ResolveCanvasTransform"
+        },
+        {
+          "name": "resolve_fov",
+          "parameters": [],
+          "returns": "Variant",
+          "binding": "generated",
+          "member": "ResolveFov"
+        },
+        {
+          "name": "resolve_viewport_size",
+          "parameters": [],
+          "returns": "Vector2",
+          "binding": "generated",
+          "member": "ResolveViewportSize"
+        },
+        {
+          "name": "set_basis_override",
+          "parameters": [
+            {
+              "name": "basis_override",
+              "type": "Variant",
+              "accepts": "Basis?"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "BasisOverride"
+        },
+        {
+          "name": "set_camera",
+          "parameters": [
+            {
+              "name": "camera",
+              "type": "Camera3D"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Camera"
+        },
+        {
+          "name": "set_canvas_transform_override",
+          "parameters": [
+            {
+              "name": "canvas_transform_override",
+              "type": "Variant",
+              "accepts": "Transform2D?"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "CanvasTransformOverride"
+        },
+        {
+          "name": "set_fov_override",
+          "parameters": [
+            {
+              "name": "fov_override",
+              "type": "Variant",
+              "accepts": "float?"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "FovOverride"
+        },
+        {
+          "name": "set_pointer_viewport",
+          "parameters": [
+            {
+              "name": "pointer_viewport",
+              "type": "Viewport"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "PointerViewport"
+        },
+        {
+          "name": "set_screen_dpi_override",
+          "parameters": [
+            {
+              "name": "screen_dpi_override",
+              "type": "Variant",
+              "accepts": "float?"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "ScreenDpiOverride"
+        },
+        {
+          "name": "set_viewport_size_override",
+          "parameters": [
+            {
+              "name": "viewport_size_override",
+              "type": "Variant",
+              "accepts": "Vector2?"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "ViewportSizeOverride"
+        }
+      ],
+      "csharpOnly": [
+        {
+          "member": "PointerRayProjector",
+          "reason": "a C# delegate; scripts set the camera (set_camera) or the overrides"
+        }
+      ]
+    },
+    {
+      "name": "RebindCapture",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "cancel",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Cancel"
+        },
+        {
+          "name": "get_elapsed",
+          "parameters": [],
+          "returns": "float",
+          "binding": "generated",
+          "member": "Elapsed"
+        },
+        {
+          "name": "get_id",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "Id"
+        },
+        {
+          "name": "get_part",
+          "parameters": [],
+          "returns": "int",
+          "binding": "generated",
+          "member": "Part"
+        },
+        {
+          "name": "get_remaining",
+          "parameters": [],
+          "returns": "float",
+          "binding": "generated",
+          "member": "Remaining"
+        },
+        {
+          "name": "get_source",
+          "parameters": [],
+          "returns": "InputSource",
+          "binding": "generated",
+          "member": "Source"
+        },
+        {
+          "name": "get_status",
+          "parameters": [],
+          "returns": "int",
+          "returnsEnum": "GEI.RebindCaptureStatus",
+          "binding": "generated",
+          "member": "Status"
+        },
+        {
+          "name": "get_timeout_seconds",
+          "parameters": [],
+          "returns": "float",
+          "binding": "generated",
+          "member": "TimeoutSeconds"
+        },
+        {
+          "name": "is_applied",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Result"
+        },
+        {
+          "name": "is_waiting",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsWaiting"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
+      "name": "RuleScope",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "axis",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "String"
+            },
+            {
+              "name": "index",
+              "type": "int"
+            }
+          ],
+          "returns": "float",
+          "binding": "generated",
+          "reason": "One component of the action's value (0: x, 1: y, 2: z, 3: w)."
+        },
+        {
+          "name": "context",
+          "parameters": [
+            {
+              "name": "id_or_name",
+              "type": "String"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "reason": "Whether a mapping context is active, by id or name."
+        },
+        {
+          "name": "device",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "reason": "The kind of device last used: \"KeyboardMouse\", \"Joypad\", \"Touch\", \"Pen\", \"Other\"…"
+        },
+        {
+          "name": "family",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "reason": "The family of the controller in use (\"PlayStation\", \"Xbox\"…; \"Unknown\" when none is known)."
+        },
+        {
+          "name": "field",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "String"
+            },
+            {
+              "name": "name",
+              "type": "String"
+            }
+          ],
+          "returns": "float",
+          "binding": "generated",
+          "reason": "The strength of one field of the action's value (<see cref=\"ValueField\"/>, as words): <c>field(\"touch\", \"pressure\") &gt; 0.75</c>. An unknown field is 0."
+        },
+        {
+          "name": "field_axis",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "String"
+            },
+            {
+              "name": "name",
+              "type": "String"
+            },
+            {
+              "name": "index",
+              "type": "int"
+            }
+          ],
+          "returns": "float",
+          "binding": "generated",
+          "reason": "One component of a field (0: x … 3: w): <c>field_axis(\"head\", \"position\", 1)</c> is the head's height."
+        },
+        {
+          "name": "flag",
+          "parameters": [
+            {
+              "name": "name",
+              "type": "String"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "reason": "Whether a user setting is on (not zero)."
+        },
+        {
+          "name": "has",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "String"
+            },
+            {
+              "name": "status",
+              "type": "String"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "reason": "Whether the action's reading has a status (<see cref=\"ActionStatus\"/>, as words): <c>has(\"pen\", \"hovering\")</c>, <c>has(\"head\", \"rotation_tracked\")</c>. An unknown status is false."
+        },
+        {
+          "name": "held",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "String"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "reason": "Whether the action's input is held (non-zero this step, before its triggers)."
+        },
+        {
+          "name": "held_for",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "String"
+            }
+          ],
+          "returns": "float",
+          "binding": "generated",
+          "reason": "Seconds the action has been under way (ongoing or triggered); 0 while idle."
+        },
+        {
+          "name": "joint_tracked",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "String"
+            },
+            {
+              "name": "joint",
+              "type": "String"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "reason": "Whether a skeleton action's joint is tracked, by the joint's name: <c>joint_tracked(\"left_hand\", \"index_tip\")</c>."
+        },
+        {
+          "name": "option",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "String"
+            }
+          ],
+          "returns": "String",
+          "binding": "generated",
+          "reason": "An Enum action's current option id (\"\" without one)."
+        },
+        {
+          "name": "scheme",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "reason": "The active control scheme's id (\"\" without one)."
+        },
+        {
+          "name": "setting",
+          "parameters": [
+            {
+              "name": "name",
+              "type": "String"
+            }
+          ],
+          "returns": "float",
+          "binding": "generated",
+          "reason": "A user setting (0 when not set)."
+        },
+        {
+          "name": "since_triggered",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "String"
+            }
+          ],
+          "returns": "float",
+          "binding": "generated",
+          "reason": "Seconds since the action last started firing (a very large number when it never did)."
+        },
+        {
+          "name": "time",
+          "parameters": [],
+          "returns": "float",
+          "binding": "generated",
+          "reason": "The user's input time, in seconds."
+        },
+        {
+          "name": "triggered",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "String"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "reason": "Whether the action is triggered this step."
+        },
+        {
+          "name": "triggered_for",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "String"
+            }
+          ],
+          "returns": "float",
+          "binding": "generated",
+          "reason": "Seconds the action has been triggered; 0 while not."
+        },
+        {
+          "name": "user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "reason": "The user the rule is asked about, or null (a test or a tool)."
+        },
+        {
+          "name": "value",
+          "parameters": [
+            {
+              "name": "action",
+              "type": "String"
+            }
+          ],
+          "returns": "float",
+          "binding": "generated",
+          "reason": "How strongly the action is actuated (0…1 for buttons and triggers, a stick's length)."
+        }
+      ],
+      "csharpOnly": [
+        {
+          "member": "Allowed",
+          "reason": "the actions a rule may read, set by its condition before the rule runs"
+        }
+      ]
+    },
+    {
+      "name": "TouchControl",
+      "extends": "Control",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "fit_to_safe_area",
+          "parameters": [],
+          "returns": "void",
+          "binding": "generated",
+          "member": "FitToSafeArea"
+        },
+        {
+          "name": "get_safe_area",
+          "parameters": [],
+          "returns": "Rect2",
+          "binding": "generated",
+          "member": "GetSafeArea"
+        },
+        {
+          "name": "get_safe_area_override",
+          "parameters": [],
+          "returns": "Variant",
+          "binding": "generated",
+          "member": "SafeAreaOverride"
+        },
+        {
+          "name": "get_target_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "TargetUser"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        },
+        {
+          "name": "handle_pointer_event",
+          "parameters": [
+            {
+              "name": "event",
+              "type": "InputEvent"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "HandlePointerEvent"
+        },
+        {
+          "name": "is_editing",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Editing"
+        },
+        {
+          "name": "release_all",
+          "parameters": [],
+          "returns": "void",
+          "binding": "generated",
+          "member": "ReleaseAll"
+        },
+        {
+          "name": "set_editing",
+          "parameters": [
+            {
+              "name": "editing",
+              "type": "bool"
+            }
+          ],
+          "returns": "void",
+          "binding": "generated",
+          "member": "Editing"
+        },
+        {
+          "name": "set_safe_area_override",
+          "parameters": [
+            {
+              "name": "area",
+              "type": "Variant"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "SafeAreaOverride"
+        },
+        {
+          "name": "set_user",
+          "parameters": [
+            {
+              "name": "user",
+              "type": "InputUser"
+            }
+          ],
+          "returns": "void",
+          "binding": "generated",
+          "member": "User"
+        }
+      ],
+      "csharpOnly": [
+        {
+          "member": "MousePointer",
+          "reason": "a constant (-100); scripts compare pointer ids with it by value"
+        }
+      ]
+    },
+    {
+      "name": "TouchZone",
+      "extends": "TouchControl",
+      "tier": "Gameplay",
+      "methods": [],
+      "csharpOnly": []
+    },
+    {
+      "name": "VirtualButton",
+      "extends": "TouchControl",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "is_pressed",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsPressed"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
+      "name": "VirtualControlHandle",
+      "extends": "RefCounted",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "cancel",
+          "parameters": [],
+          "returns": "void",
+          "binding": "generated",
+          "member": "Cancel"
+        },
+        {
+          "name": "cancel_with_reason",
+          "parameters": [
+            {
+              "name": "reason",
+              "type": "Variant"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "Cancel"
+        },
+        {
+          "name": "get_control_name",
+          "parameters": [],
+          "returns": "String",
+          "binding": "generated",
+          "member": "ControlName"
+        },
+        {
+          "name": "get_user",
+          "parameters": [],
+          "returns": "InputUser",
+          "binding": "generated",
+          "member": "User"
+        },
+        {
+          "name": "get_value",
+          "parameters": [],
+          "returns": "Vector4",
+          "binding": "generated",
+          "member": "Value"
+        },
+        {
+          "name": "is_active",
+          "parameters": [],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "IsActive"
+        },
+        {
+          "name": "release",
+          "parameters": [],
+          "returns": "void",
+          "binding": "generated",
+          "member": "Release"
+        },
+        {
+          "name": "set_value",
+          "parameters": [
+            {
+              "name": "value",
+              "type": "Variant"
+            }
+          ],
+          "returns": "bool",
+          "binding": "generated",
+          "member": "SetValue"
+        }
+      ],
+      "csharpOnly": []
+    },
+    {
+      "name": "VirtualJoystick",
+      "extends": "TouchControl",
+      "tier": "Gameplay",
+      "methods": [
+        {
+          "name": "get_value",
+          "parameters": [],
+          "returns": "Vector2",
+          "binding": "generated",
+          "member": "Value"
+        }
+      ],
+      "csharpOnly": []
+    }
+  ],
+  "enums": [
+    {
+      "name": "ActionEvents",
+      "csharp": "ActionEvents"
+    },
+    {
+      "name": "ActionOverrideFields",
+      "csharp": "ActionOverrideFields"
+    },
+    {
+      "name": "ActionValueFlags",
+      "csharp": "ActionValueFlags"
+    },
+    {
+      "name": "ActionValueKind",
+      "csharp": "ActionValueKind"
+    },
+    {
+      "name": "AnalogSampling",
+      "csharp": "AnalogSampling"
+    },
+    {
+      "name": "BindingOverrideFields",
+      "csharp": "BindingOverrideFields"
+    },
+    {
+      "name": "CalibrationTarget",
+      "csharp": "CalibrationTarget"
+    },
+    {
+      "name": "ConflictPolicy",
+      "csharp": "RebindConflictPolicy"
+    },
+    {
+      "name": "ConflictScope",
+      "csharp": "ConflictScope"
+    },
+    {
+      "name": "ContactPhase",
+      "csharp": "ContactPhase"
+    },
+    {
+      "name": "ContextConflict",
+      "csharp": "ContextConflict"
+    },
+    {
+      "name": "ControllerFamily",
+      "csharp": "ControllerFamily"
+    },
+    {
+      "name": "ControllerFeatures",
+      "csharp": "ControllerFeatures"
+    },
+    {
+      "name": "ControllerFamilies",
+      "csharp": "ControllerFamilies"
+    },
+    {
+      "name": "DeviceKind",
+      "csharp": "InputDeviceKind"
+    },
+    {
+      "name": "DeviceRole",
+      "csharp": "DeviceRole"
+    },
+    {
+      "name": "EndReason",
+      "csharp": "InputEndReason"
+    },
+    {
+      "name": "InputEdges",
+      "csharp": "InputEdges"
+    },
+    {
+      "name": "InputLoop",
+      "csharp": "InputLoop"
+    },
+    {
+      "name": "IntakeStage",
+      "csharp": "IntakeStage"
+    },
+    {
+      "name": "JoypadStyle",
+      "csharp": "JoypadStyle"
+    },
+    {
+      "name": "KeyMatch",
+      "csharp": "KeyMatch"
+    },
+    {
+      "name": "ProfileLoadStatus",
+      "csharp": "ProfileLoadStatus"
+    },
+    {
+      "name": "ReadStatus",
+      "csharp": "ReadStatus"
+    },
+    {
+      "name": "RebindCaptureStatus",
+      "csharp": "RebindCaptureStatus"
+    },
+    {
+      "name": "RouteConflictReason",
+      "csharp": "InputRouteConflictReason"
+    },
+    {
+      "name": "TickMode",
+      "csharp": "TickMode"
+    },
+    {
+      "name": "TrackingFlags",
+      "csharp": "TrackingFlags"
+    },
+    {
+      "name": "TrackingState",
+      "csharp": "TrackingState"
+    },
+    {
+      "name": "TriggerPhase",
+      "csharp": "TriggerPhase"
+    },
+    {
+      "name": "TriggerResistanceMode",
+      "csharp": "TriggerResistanceMode"
+    },
+    {
+      "name": "TriggerSide",
+      "csharp": "TriggerSide"
+    },
+    {
+      "name": "UserNodeRoute",
+      "csharp": "InputUserNodeRoute"
+    },
+    {
+      "name": "ValueAccumulation",
+      "csharp": "ValueAccumulation"
+    }
+  ]
+}

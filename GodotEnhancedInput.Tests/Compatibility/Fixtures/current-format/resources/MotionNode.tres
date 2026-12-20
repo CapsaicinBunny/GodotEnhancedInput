@@ -1,0 +1,98 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Sequences/ActionEventEffect.cs" id="1"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputEnumOption.cs" id="2"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputAction.cs" id="3"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputSource.cs" id="4"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Conditions/ActionEventCondition.cs" id="5"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Sequences/MotionNode.cs" id="6"]
+
+[sub_resource type="Resource" id="Resource_674hu"]
+script = ExtResource("3")
+IntegerMaximum = 10
+IntegerMinimum = 0
+ClampInteger = false
+IntegerRounding = 0
+InvalidOption = 0
+DefaultOptionId = ""
+Selection = 0
+Options = Array[ExtResource("2")]([])
+IntentionalIssues = PackedStringArray()
+Description = ""
+Events = Array[ExtResource("1")]([])
+TriggerWhenPaused = false
+ConsumeInput = true
+Ownership = 0
+Accumulation = 0
+ValueKind = 0
+Evaluation = 0
+KeepBufferedWhenCanceled = false
+MirrorToInputMap = ""
+DisplayName = ""
+FormerIds = PackedStringArray()
+Id = ""
+Name = ""
+
+[sub_resource type="Resource" id="Resource_8dilj"]
+script = ExtResource("4")
+AllowMixedDevices = false
+ReleaseVelocityWindow = 0.1
+ContactSelection = 0
+ControlName = ""
+GestureChannel = 0
+DeviceType = ""
+CompositeMode = 2
+MotionOfHandheld = true
+MotionSensor = 1
+TouchpadIndex = 0
+TouchpadChannel = 0
+PenChannel = 0
+RawIndex = -1
+TouchIndex = -1
+TouchChannel = 0
+VirtualName = ""
+InputMapAction = ""
+Device = -1
+JoyStick = 0
+AxisRange = 0
+JoyAxis = 0
+JoyButton = 0
+MouseButton = 1
+DownKey = 83
+UpKey = 87
+NegativeKey = 65
+PositiveKey = 68
+KeySide = 0
+Key = 0
+OpposingVertical = 0
+Opposing = 0
+KeyMatch = 0
+Kind = 1
+
+[sub_resource type="Resource" id="Resource_mnnf5"]
+script = ExtResource("5")
+Events = 4
+
+[resource]
+script = ExtResource("6")
+FlickTowardsDirection = true
+FlickRadius = 0.65
+FlickRestRadius = 0.5
+FlickSeconds = 0.4
+ChargeSeconds = 1.25
+MinRadius = 0.75
+MaxJumpDegrees = 60.25
+ReverseToleranceDegrees = 30.25
+Degrees = 270.25
+Sense = 1
+SectorDegrees = 45.25
+Direction = Vector2(1.5, -2)
+Kind = 5
+Action = SubResource("Resource_674hu")
+Input = SubResource("Resource_8dilj")
+Source = 1
+Only = SubResource("Resource_mnnf5")
+MaxSeconds = 0.25
+MinSeconds = 0.25
+GraphPosition = Vector2(1.5, -2)
+Id = 3

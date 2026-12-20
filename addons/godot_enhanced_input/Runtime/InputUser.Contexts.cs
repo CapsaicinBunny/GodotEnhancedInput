@@ -13,14 +13,17 @@ public sealed partial class InputUser
     [Signal] public delegate void ContextsChangedEventHandler();
 
     /// <summary>The configuration the user loaded (read-only: <see cref="LoadConfiguration"/> changes it). Kept after close.</summary>
+    [IgnoreMember]
     public EnhancedInputConfig Configuration => Live?.Configuration;
 
     /// <summary>
     /// Loads a configuration: its contexts become known for lookups and rebinding, its control schemes the user's
-    /// modes, and, unless <paramref name="activateStartupContexts"/> is off, its startup contexts are held by the
+    /// control schemes, and, unless <paramref name="activateStartupContexts"/> is off, its startup contexts are held by the
     /// configuration. Loading another configuration releases those holds and only those; contexts the game pushed
     /// stay as long as the new configuration still contains them (a context it does not contain is removed).
     /// </summary>
+    [IgnoreMember]
+    [UserChange]
     public void LoadConfiguration(EnhancedInputConfig config, bool activateStartupContexts = true)
     {
         var runtime = Changing();
@@ -52,6 +55,7 @@ public sealed partial class InputUser
         if (!before.SetEquals(runtime.GetContexts())) state.RaiseContextsChanged();
     }
 
+    [IgnoreMember]
     private static bool Contains(EnhancedInputConfig config, EnhancedInputMappingContext context)
         => config != null && (config.Contexts.Contains(context) || config.StartupContexts.Contains(context));
 
@@ -60,6 +64,7 @@ public sealed partial class InputUser
     /// then a name. Null when there is none.
     /// </summary>
     /// <exception cref="ArgumentException">The name matches several different contexts.</exception>
+    [IgnoreMember]
     public EnhancedInputMappingContext FindContext(string idOrName)
     {
         if (string.IsNullOrEmpty(idOrName)) return null;
@@ -78,6 +83,7 @@ public sealed partial class InputUser
     /// then the configuration's; an exact id (or former id) first, then a name. Null when there is none.
     /// </summary>
     /// <exception cref="ArgumentException">The name matches several different actions.</exception>
+    [IgnoreMember]
     public EnhancedInputAction FindAction(string idOrName)
     {
         if (string.IsNullOrEmpty(idOrName)) return null;
@@ -96,7 +102,7 @@ public sealed partial class InputUser
 
     // The user's lookup rules (api-proposal.md §2.3), over any set of candidates: an exact id anywhere first, then a
     // former id, then a name, which is ambiguous (ArgumentException) when it names two different ones. Also used by
-    // InputFrameCapture over its own actions.
+    // InputFrameSnapshot over its own actions.
     internal static T Lookup<T>(List<T> candidates, string idOrName, Func<T, string> id, Func<T, string[]> former,
                                Func<T, string> name, string what) where T : class
     {
@@ -125,6 +131,7 @@ public sealed partial class InputUser
     /// released. Changes made from a callback apply for the rest of the tick.
     /// </summary>
     /// <exception cref="ArgumentNullException">No context.</exception>
+    [ScriptBind("push_context", "push_context_at")]
     public ContextHandle PushContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -137,6 +144,7 @@ public sealed partial class InputUser
 
     /// <summary>Holds a context found by id or name (see <see cref="FindContext"/>).</summary>
     /// <exception cref="ArgumentException">No such context, or a name that matches several.</exception>
+    [ScriptIgnore("scripts pass the context, its id or its name to push_context")]
     public ContextHandle PushContext(string idOrName, int? priority = null, ContextOptions? options = null)
     {
         ThrowIfNotOpen();
@@ -150,6 +158,7 @@ public sealed partial class InputUser
     /// </summary>
     /// <exception cref="ArgumentNullException">No handle or no context.</exception>
     /// <exception cref="ArgumentException">A handle of another user, or of a closed user.</exception>
+    [ScriptBind("switch_context", "switch_context_at")]
     public ContextHandle SwitchContext(ContextHandle from, EnhancedInputMappingContext to, int? priority = null, ContextOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(from);
@@ -176,6 +185,7 @@ public sealed partial class InputUser
     /// </para>
     /// </summary>
     /// <exception cref="ArgumentNullException">No context.</exception>
+    [ScriptBind("force_switch_context", "force_switch_context_at")]
     public ContextHandle ForceSwitchContext(EnhancedInputMappingContext from, EnhancedInputMappingContext to, int? priority = null, ContextOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(from);
@@ -194,6 +204,7 @@ public sealed partial class InputUser
     /// <see cref="ContextHandle"/> or the <see cref="InputScope"/> that keeps it.
     /// </summary>
     /// <exception cref="ArgumentNullException">No context.</exception>
+    [IgnoreMember]
     public bool ForceRemoveContext(EnhancedInputMappingContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -206,6 +217,8 @@ public sealed partial class InputUser
     /// Ends every context's activation, for every holder, whoever pushed it. A forceful operation (a reset, a return to the
     /// title screen): to end only your own holds, release their handles or the <see cref="InputScope"/> that keeps them.
     /// </summary>
+    [IgnoreMember]
+    [UserChange]
     public void ClearAllContexts()
     {
         var runtime = Changing();
@@ -216,11 +229,13 @@ public sealed partial class InputUser
 
     /// <summary>
     /// Changes the priority of an active context's shared activation, for every holder (the explicit way to settle a
-    /// <see cref="ContextConflict.Priority"/>). Takes effect at the next tick, like any context change. False when the
-    /// context is not active. A handle's <see cref="ContextHandle.Conflict"/> is what its push got and keeps reporting it:
-    /// settling the priority this way does not change it.
+    /// <see cref="ContextConflict.Priority"/>). Takes effect at the next tick (from a callback, at the next step), like
+    /// any context change. False when the context is not active. A handle's <see cref="ContextHandle.Conflict"/> is what
+    /// its push got and keeps reporting it: settling the priority this way does not change it.
     /// </summary>
     /// <exception cref="ArgumentNullException">No context.</exception>
+    [IgnoreMember]
+    [ScriptBind("set_context_priority", Via = "ScriptSetContextPriority")]
     public bool SetContextPriority(EnhancedInputMappingContext context, int priority)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -237,6 +252,7 @@ public sealed partial class InputUser
         => Live?.Runtime is { } runtime ? runtime.GetContexts() : Array.Empty<EnhancedInputMappingContext>();
 
     /// <summary>The priority of an active context, or null.</summary>
+    [ScriptBind("get_context_priority", Via = "ScriptGetContextPriority")]
     public int? GetContextPriority(EnhancedInputMappingContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -247,6 +263,7 @@ public sealed partial class InputUser
     /// A set of subscriptions and context holds released together (<see cref="InputScope.Release"/>), and when
     /// <paramref name="owner"/> leaves the tree. Closing the user releases it.
     /// </summary>
+    [IgnoreMember]
     public InputScope CreateScope(Node owner = null)
     {
         var scope = Changing().CreateScope(owner);
@@ -254,6 +271,12 @@ public sealed partial class InputUser
         return scope;
     }
 
-    /// <summary>After editing a binding of an active context in place: the user compiles its bindings again.</summary>
+    /// <summary>
+    /// The user compiles its bindings again at the next tick. Needed only after editing, in place, a condition, sequence,
+    /// trigger group's list or curve an active binding uses: edits to bindings, their sources, modifier and trigger
+    /// lists and contexts are seen on their own (docs/ownership.md).
+    /// </summary>
+    [IgnoreMember]
+    [UserChange]
     public void RefreshBindings() => Changing().RefreshBindings();
 }

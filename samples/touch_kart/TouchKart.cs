@@ -19,13 +19,21 @@ public partial class TouchKart : Node2D
     public HapticEffect Engine { get; } = HapticEffect.Engine();
     public HapticEffect Crash { get; } = HapticEffect.Explosion();
 
+    [IgnoreMember]
     public InputUserNode Player { get; private set; }
+    [IgnoreMember]
     public VirtualJoystick Stick { get; private set; }
+    [IgnoreMember]
     public VirtualButton GasButton { get; private set; }
+    [IgnoreMember]
     public float Speed { get; private set; }
+    [IgnoreMember]
     public float Heading { get; private set; }
+    [IgnoreMember]
     public Vector2 KartPosition { get; private set; }
+    [IgnoreMember]
     public int Crashes { get; private set; }
+    [IgnoreMember]
     public HapticHandle EngineRumble { get; private set; }
 
     public override void _EnterTree()

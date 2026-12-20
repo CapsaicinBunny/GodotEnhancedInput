@@ -24,8 +24,33 @@ public partial class EnhancedInputPlugin : EditorPlugin
     private EnhancedInputInspector _inspector;
     private EnhancedInputDebuggerPlugin _debugger;
 
+    // Static fields start empty in each newly loaded assembly, so a plugin that is not this one after a C# reload
+    // knows its parts must be built again.
+    private static EnhancedInputPlugin _built;
+
     /// <inheritdoc/>
-    public override void _EnterTree()
+    public override void _EnterTree() => Build();
+
+    /// <summary>
+    /// Called by the dock each frame. Rebuilds the dock, the inspector plugin and the debugger tab after the editor
+    /// reloads the C# assembly (a rebuild): the reload keeps the plugin and its parts without entering the tree
+    /// again, but the parts come back without their C# state, and their signal connections made with C# delegates
+    /// come back broken. Taking them down and building them again is what disabling and enabling the plugin does.
+    /// Returns whether it rebuilt them.
+    /// </summary>
+    internal bool EnsureBuilt()
+    {
+        if (_built == this)
+        {
+            EnsureInspector();
+            return false;
+        }
+        TearDown();
+        Build();
+        return true;
+    }
+
+    private void Build()
     {
         _content = new EnhancedInputDock();
         _content.Setup(this);
@@ -36,6 +61,7 @@ public partial class EnhancedInputPlugin : EditorPlugin
         AddDebuggerPlugin(_debugger);
         EnsureInspector();
         EnhancedInputSettings.Register();
+        _built = this;
     }
 
     /// <summary>
@@ -51,6 +77,18 @@ public partial class EnhancedInputPlugin : EditorPlugin
         AddInspectorPlugin(_inspector);
     }
 
+    // The dock's undo steps call the dock through this (EnhancedInputDock.Commit): the plugin outlives a C# rebuild, the
+    // dock does not, and Godot's UndoRedo skips a method of an object that is gone. A rebuild the plugin has not caught
+    // up with yet (its dock closed, so not processing) is caught up with first.
+    private void RunOnDock(StringName method, Godot.Collections.Array args)
+    {
+        EnsureBuilt();
+        if (_content != null && IsInstanceValid(_content)) _content.RunUndoStep(method, args);
+    }
+
+    // The same for the inspector plugin's undo steps, which every rebuild replaces too.
+    private void NotifyResourceChanged(GodotObject target) => EnhancedInputInspector.NotifyChanged(target);
+
     /// <summary>Double-clicking an action, mapping context, config or mapping shows it in the dock.</summary>
     public override bool _Handles(GodotObject @object)
         => @object is EnhancedInputAction or EnhancedInputMappingContext or EnhancedInputConfig or ActionBinding;
@@ -65,16 +103,28 @@ public partial class EnhancedInputPlugin : EditorPlugin
     }
 
     /// <inheritdoc/>
-    public override void _ExitTree()
+    public override void _ExitTree() => TearDown();
+
+    private void TearDown()
     {
+        if (_built == this) _built = null;
         if (_debugger != null)
         {
+            if (IsInstanceValid(_debugger)) _debugger.RenameTabsForRemoval();
             RemoveDebuggerPlugin(_debugger);
             _debugger = null;
         }
         if (_inspector != null)
         {
             RemoveInspectorPlugin(_inspector);
+            // Once the editor has let go of it, nothing should keep it: left to the .NET collector it stayed alive
+            // with this plugin in its field, and the next C# reload saved it, failing on the plugin a toggle had
+            // disposed. Cleared, then released now.
+            if (IsInstanceValid(_inspector))
+            {
+                _inspector.Setup(null);
+                _inspector.Dispose();
+            }
             _inspector = null;
             EnhancedInputInspector.FreeTypeList();
         }

@@ -43,11 +43,11 @@ public sealed class PlatformerInput
         Gameplay.Add(Sprint, InputSource.ForKey(Key.Shift));
         Gameplay.Add(Sprint, InputSource.ForJoyButton(JoyButton.LeftShoulder));
 
-        Gameplay.Add(Charge, InputSource.ForKey(Key.J)).Hold(ChargeSeconds, once: true);
+        Gameplay.Add(Charge, InputSource.ForKey(Key.J)).Hold(ChargeSeconds, oneShot: true);
 
         // Tap E to inspect, hold E to pick up.
         Gameplay.Add(Inspect, InputSource.ForKey(Key.E), new TapTrigger { TapSeconds = 0.25f });
-        Gameplay.Add(PickUp, InputSource.ForKey(Key.E)).Hold(0.5f, once: true);
+        Gameplay.Add(PickUp, InputSource.ForKey(Key.E)).Hold(0.5f, oneShot: true);
 
         Gameplay.Add(Pause, InputSource.ForKey(Key.Escape), new PressedTrigger());
         Gameplay.Add(Pause, InputSource.ForJoyButton(JoyButton.Start), new PressedTrigger());

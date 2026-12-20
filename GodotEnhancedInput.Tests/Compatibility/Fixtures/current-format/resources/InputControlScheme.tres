@@ -1,0 +1,15 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputControlScheme.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+SettingDefaults = Dictionary[String, float]({})
+SwitchOn = 3
+Groups = PackedStringArray("fx_a", "fx_b")
+OptionalDevices = 3
+RequiredFeatures = 3
+RequiredRoles = 3
+RequiredDevices = 3
+Id = "fx_id"
+Name = "fx_name"

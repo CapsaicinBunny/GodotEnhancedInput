@@ -44,21 +44,34 @@ public partial class Demo : Node2D
         public ContextHandle GameplayActivation;
     }
 
+    [IgnoreMember]
     private EnhancedInput _system;
+    [IgnoreMember]
     private InputJoinAdapter _joining;
+    [IgnoreMember]
     private InputUser _player;
     private DemoInput _input;
+    [IgnoreMember]
     private ContextHandle _menuActivation;
+    [IgnoreMember]
+    private RebindCapture _capture;
     private readonly List<Avatar> _avatars = new();
+    [IgnoreMember]
     private EnhancedInputAction[] _actions;
     private readonly List<string> _log = new();
     private readonly List<(Node2D Node, Vector2 Velocity, double Life)> _shots = new();
 
+    [IgnoreMember]
     private Label _panel;
+    [IgnoreMember]
     private Label _logLabel;
+    [IgnoreMember]
     private Label _help;
+    [IgnoreMember]
     private PanelContainer _menu;
+    [IgnoreMember]
     private GridContainer _slotGrid;
+    [IgnoreMember]
     private Control _touchControls;
 
     /// <inheritdoc/>
@@ -105,8 +118,10 @@ public partial class Demo : Node2D
         AddChild(new InputDebugOverlay { Host = _system });
     }
 
+    [IgnoreMember]
     private void OnInputDeviceChanged(InputDeviceKind kind, int joypad) => UpdateHelp();
 
+    [IgnoreMember]
     private void UpdateHelp()
     {
         if (_help == null) return;
@@ -132,6 +147,7 @@ public partial class Demo : Node2D
     //  Players
     // ------------------------------------------------------------------
 
+    [IgnoreMember]
     private void OnUserJoined(InputUser user, InputDeviceInfo device)
     {
         user.Name = $"Player {_avatars.Count + 1}";
@@ -139,6 +155,7 @@ public partial class Demo : Node2D
         AddAvatar(user);
     }
 
+    [IgnoreMember]
     private void AddAvatar(InputUser player)
     {
         var size = GetViewportRect().Size;
@@ -189,6 +206,7 @@ public partial class Demo : Node2D
         else if (action == _input.Resume && avatar.User == _player) CloseMenu();
     }
 
+    [IgnoreMember]
     private void OpenMenu()
     {
         // The Escape press that opened the menu is still held: the menu ignores it until released.
@@ -198,9 +216,11 @@ public partial class Demo : Node2D
         _menu.Visible = true;
     }
 
+    [IgnoreMember]
     private void CloseMenu()
     {
-        _player.Rebinding.CancelCapture();
+        _capture?.Cancel();
+        _capture = null;
         _menuActivation?.Release();
         _menuActivation = null;
         _menu.Visible = false;
@@ -210,6 +230,7 @@ public partial class Demo : Node2D
     //  Rebinding menu
     // ------------------------------------------------------------------
 
+    [IgnoreMember]
     private void OnBindingsChanged()
     {
         if (PersistBindings) _player.Profiles.Save(ProfilePath);
@@ -217,8 +238,10 @@ public partial class Demo : Node2D
         UpdateHelp();
     }
 
-    private void OnCaptureCanceled(string id) => RefreshMenu();
+    [IgnoreMember]
+    private void OnCaptureCanceled(string id, RebindCaptureStatus reason) => RefreshMenu();
 
+    [IgnoreMember]
     private void RefreshMenu()
     {
         if (_slotGrid == null) return;
@@ -230,7 +253,7 @@ public partial class Demo : Node2D
             var id = slot.Id;
             var button = new Button
             {
-                Text = _player.Rebinding.CaptureId == id ? "press an input…  (Esc cancels)" : (slot.CurrentSource?.Describe() ?? "—") + (slot.IsOverridden ? "  *" : ""),
+                Text = _player.Rebinding.CurrentCapture?.Id == id ? "press an input…  (Esc cancels)" : (slot.CurrentSource?.Describe() ?? "—") + (slot.IsOverridden ? "  *" : ""),
                 CustomMinimumSize = new Vector2(240, 0),
             };
             button.Pressed += () => StartRebind(id);
@@ -238,10 +261,11 @@ public partial class Demo : Node2D
         }
     }
 
+    [IgnoreMember]
     private void StartRebind(string id)
     {
         // Swap: if the new input is already used by another slot, that slot takes this one's old input.
-        _player.Rebinding.StartCapture(id, new CaptureOptions { ConflictPolicy = RebindConflictPolicy.Swap });
+        _capture = _player.Rebinding.BeginCapture(id, new CaptureOptions { ConflictPolicy = RebindConflictPolicy.Swap });
         RefreshMenu();
     }
 
@@ -271,8 +295,8 @@ public partial class Demo : Node2D
             float progress = 0f;
             if (charge.Phase == TriggerPhase.Ongoing && charge.Provenance.Binding != null)
             {
-                var hold = input.Layouts.GetEffectiveTriggers(charge.Provenance.Binding, charge.Provenance.Context)?.OfType<HoldTrigger>().FirstOrDefault();
-                double duration = (hold?.HoldSeconds ?? 0f) * input.Modes.GetSetting(InputTrigger.HoldTimeScaleSetting, 1.0);
+                var hold = input.Layouts.Resolve(charge.Provenance.Context, charge.Provenance.Binding).Triggers?.OfType<HoldTrigger>().FirstOrDefault();
+                double duration = (hold?.HoldSeconds ?? 0f) * input.Settings.GetValue(InputTrigger.HoldTimeScaleSetting, 1.0);
                 if (duration > 0) progress = Mathf.Clamp((float)(charge.ElapsedSeconds / duration), 0f, 1f);
             }
             avatar.ChargeBar.Size = new Vector2(progress * 60f, 6f);
@@ -290,6 +314,7 @@ public partial class Demo : Node2D
         _panel.Text = DescribeActions();
     }
 
+    [IgnoreMember]
     private string DescribeActions()
     {
         var text = new StringBuilder();
@@ -306,6 +331,7 @@ public partial class Demo : Node2D
         return text.ToString();
     }
 
+    [IgnoreMember]
     private void AddLog(string line)
     {
         _log.Add(line);
@@ -317,6 +343,7 @@ public partial class Demo : Node2D
     //  Visuals
     // ------------------------------------------------------------------
 
+    [IgnoreMember]
     private void BuildUi()
     {
         var size = GetViewportRect().Size;
@@ -361,6 +388,7 @@ public partial class Demo : Node2D
         column.AddChild(reset);
     }
 
+    [IgnoreMember]
     private void AddTouchButton(string controlName, string text, Vector2 position)
         => _touchControls.AddChild(new VirtualButton { ControlName = controlName, Text = text, Position = position, Size = new Vector2(84, 84), User = _player });
 

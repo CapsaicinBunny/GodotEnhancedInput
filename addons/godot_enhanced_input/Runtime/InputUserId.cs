@@ -5,7 +5,7 @@ namespace GodotEnhancedInput;
 /// <summary>
 /// Who an <see cref="InputUser"/> is: its host's world, a storage slot and a generation. Two ids are equal only when all
 /// three match, so users of two hosts never compare equal, and a closed user's id never matches a later user of the
-/// same slot. Stable for the user's life and kept after <see cref="InputUser.Close"/>. It is not a player number, a
+/// same slot. Stable for the user's life and kept after <see cref="InputUser.Close"/>. It is not a user number, a
 /// profile id or a network id, and it is not saved: a game that needs a lasting identity keeps its own.
 /// </summary>
 public readonly struct InputUserId : IEquatable<InputUserId>

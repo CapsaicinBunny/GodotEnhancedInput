@@ -12,6 +12,14 @@ namespace GodotEnhancedInput;
 [GlobalClass]
 public partial class ContextLayoutOverride : Resource
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
+    /// <summary>Initializes a new instance of the <see cref="ContextLayoutOverride"/> class.</summary>
+    // A game's subclass holds its own script from its first object (godotengine/godot#109711 workaround).
+    public ContextLayoutOverride() => ScriptRetention.EnsureOwnScript(this);
+
     /// <summary>The context (its id, name or a former id).</summary>
     [Export] public string ContextId { get; set; } = string.Empty;
 
@@ -22,9 +30,11 @@ public partial class ContextLayoutOverride : Resource
     [Export] public Array<ActionBinding> Added { get; set; } = new();
 
     /// <summary>Whether it is about a context.</summary>
-    public bool IsFor(EnhancedInputMappingContext context) => context != null && context.Matches(ContextId);
+    [IgnoreMember]
+    internal bool IsFor(EnhancedInputMappingContext context) => context != null && context.Matches(ContextId);
 
     /// <summary>The override of a binding (by <see cref="ActionBinding.Id"/>), or null.</summary>
+    [IgnoreMember]
     public BindingLayoutOverride Find(string bindingId)
     {
         if (string.IsNullOrEmpty(bindingId)) return null;
@@ -34,7 +44,7 @@ public partial class ContextLayoutOverride : Resource
     }
 
     /// <summary>Whether it changes nothing (and can be removed).</summary>
-    public bool IsEmpty
+    internal bool IsEmpty
     {
         get
         {

@@ -63,8 +63,8 @@ public class CompoundLayoutTests
                      "axis3d(none, none, none, none, key:w, key:s)",
                  })
             InputSourcePath.Format(InputSourcePath.Parse(path)).Should().Be(path);
-        InputSourcePath.TryParse("axis3d(key:a, key:d)").Should().BeNull("a 3D axis needs six parts");
-        InputSourcePath.TryParse("axis4d(key:a, key:d, key:q, key:e, key:w, key:s)").Should().BeNull("a 4D axis needs eight parts");
+        InputSourcePath.ParseOrNull("axis3d(key:a, key:d)").Should().BeNull("a 3D axis needs six parts");
+        InputSourcePath.ParseOrNull("axis4d(key:a, key:d, key:q, key:e, key:w, key:s)").Should().BeNull("a 4D axis needs eight parts");
 
         var partial = InputSourcePath.Parse("axis2d(key:w, none, key:a, key:d)");
         InputPrompts.GetName(partial).Should().Be("W/A/D", "a part not set says nothing");
@@ -92,9 +92,9 @@ public class CompoundLayoutTests
             .Should().Be("key:a key:d key:q key:e key:w key:s", "pitch, yaw and roll are X, Y and Z");
 
         var pose = CompoundLayout.For(ActionValueKind.Pose3D);
-        Paths(pose.Place(InputSourcePath.Parse("pose(@xr:aim)"), out _))
+        Paths(pose.Place(InputSourcePath.Parse("pose(@xr:aim/*)"), out _))
             .Should().Be("@xr:aim/position @xr:aim/orientation @xr:aim/linear_velocity @xr:aim/angular_velocity");
-        Paths(pose.Place(InputSourcePath.Parse("ray(@xr:aim)"), out left)).Should().Be("- - - -");
+        Paths(pose.Place(InputSourcePath.Parse("ray(@xr:aim/*)"), out left)).Should().Be("- - - -");
         left.Should().Be(2, "a ray's fields are not a pose's");
         Paths(CompoundLayout.For(ActionValueKind.Ray3D).Place(InputSourcePath.Parse("ray(mouse:position)"), out _)).Should().Be("mouse:position -");
     }

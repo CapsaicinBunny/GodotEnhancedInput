@@ -3,7 +3,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// Scales by a sensitivity the player chose, stored as a setting in their profile
+/// Scales by a sensitivity the user chose, stored as a setting in their profile
 /// (<see cref="InputProfile.SetSetting"/>), times <see cref="Scale"/>. <see cref="InvertYSetting"/> and
 /// <see cref="InvertXSetting"/> name yes/no settings that flip an axis. Use one setting per group —
 /// "mouse_sensitivity", "stick_sensitivity" — so keyboard/mouse and joypad are tuned separately.

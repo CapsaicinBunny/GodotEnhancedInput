@@ -79,6 +79,21 @@ public sealed class GdscriptUserParityTests
             out["hold_value_after"] = hold.get_value()
             return out
 
+        func event_flags(user, action, effect) -> Dictionary:
+            return {
+                "on_unknown": user.on(action, 1 << 9, func(_e): pass),
+                "on_unknown_and_started": user.on(action, (1 << 9) | 1, func(_e): pass),
+                "on_past_32_bits": user.on(action, (1 << 32) | 1, func(_e): pass),
+                "on_negative": user.on(action, -1, func(_e): pass),
+                "bind_unknown": user.haptics.bind(action, 1 << 9, effect, 1.0),
+                "bind_unknown_and_started": user.haptics.bind(action, (1 << 9) | 1, effect, 1.0),
+                "bind_past_32_bits": user.haptics.bind(action, (1 << 32) | 1, effect, 1.0),
+                "bind_negative": user.haptics.bind(action, -1, effect, 1.0),
+                "on_started": user.on(action, 1, func(_e): pass),
+                "bind_started": user.haptics.bind(action, 1, effect, 1.0),
+                "bind_all": user.haptics.bind(action, 31, effect, 1.0),
+            }
+
         func keeps(scope, items: Array) -> Dictionary:
             var out := {}
             var kept := []
@@ -90,10 +105,10 @@ public sealed class GdscriptUserParityTests
             out["self"] = scope.keep(scope)
             return out
 
-        func closed(user, action, context) -> Dictionary:
+        func closed(user, action, context, hold) -> Dictionary:
             return {
                 "feed_at_stage": user.feed_at_stage(InputEventKey.new(), 0),
-                "switch_context_at": user.switch_context_at(context, context, null, null),
+                "switch_context_at": user.switch_context_at(hold, context, null, null),
                 "clear_input_with_reason": user.clear_input_with_reason("Cleared"),
                 "cancel_virtual_control_with_reason": user.cancel_virtual_control_with_reason("stick", "Cleared"),
                 "get_read_status": user.get_read_status(action),
@@ -412,16 +427,27 @@ public sealed class GdscriptUserParityTests
         {
             var user = host.CreateUser(InputRoute.Manual());
             var context = Make.Context("game", Make.Bind(jump, Key.Space));
-            user.PushContext(context);
+            var hold = user.PushContext(context);
             user.Feed(Rig.KeyEvent(Key.Space, true));
             host.Tick(Rig.Dt);
             host.PublishFrames(InputLoop.Process);
             user.Close();
-            var result = Script().Call("closed", user, jump, context).AsGodotDictionary();
+            // The hold the user had: switch_context_at takes a ContextHandle, so a context here would be refused by the
+            // engine's argument conversion before the closed user is ever asked.
+            var log = new EngineErrorLog();
+            OS.AddLogger(log);
+            Godot.Collections.Dictionary result;
+            try { result = Script().Call("closed", user, jump, context, hold).AsGodotDictionary(); }
+            finally { OS.RemoveLogger(log); }
             IsFalse(result, "feed_at_stage");
             IsNull(result, "switch_context_at");
             IsFalse(result, "clear_input_with_reason");
             IsFalse(result, "cancel_virtual_control_with_reason");
+            // Each change is refused by the closed user, once, with its name; nothing else is reported.
+            var errors = log.Entries.Where(e => e.OnMainThread).Select(e => e.Message).ToList();
+            foreach (var method in new[] { "feed_at_stage", "switch_context_at", "clear_input_with_reason", "cancel_virtual_control_with_reason" })
+                Assert.Single(errors, m => m.StartsWith($"[GodotEnhancedInput] {method} on {user}: ", StringComparison.Ordinal));
+            Assert.Equal(4, errors.Count);
             Assert.Equal(StatusOf<bool>(user, jump), result["get_read_status"].AsInt32());
             Assert.Equal((int)ReadStatus.NoState, result["get_read_status"].AsInt32());
             Assert.Equal(FrameStatusOf<bool>(user.Process, jump), result["process_get_read_status"].AsInt32());
@@ -470,5 +496,23 @@ public sealed class GdscriptUserParityTests
             Assert.Throws<ObjectDisposedException>(() => tester.Tick());   // C# still throws
         }
         finally { tester.Close(); }
+    }
+    [Fact]
+    public void EventFlags_TheSameForOnAndHapticsBind_UnknownBitsAreAnError()
+    {
+        var jump = Make.Action("jump");
+        var host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
+        try
+        {
+            var user = host.CreateUser(InputRoute.Manual());
+            user.PushContext(Make.Context("game", Make.Bind(jump, Key.Space)));
+            var result = Script().Call("event_flags", user, jump, new HapticEffect()).AsGodotDictionary();
+            foreach (var bad in new[] { "on_unknown", "on_unknown_and_started", "on_past_32_bits", "on_negative",
+                                         "bind_unknown", "bind_unknown_and_started", "bind_past_32_bits", "bind_negative" })
+                IsNull(result, bad);
+            foreach (var good in new[] { "on_started", "bind_started", "bind_all" })
+                Assert.IsType<ActionSubscription>(result[good].AsGodotObject());
+        }
+        finally { host.Free(); }
     }
 }

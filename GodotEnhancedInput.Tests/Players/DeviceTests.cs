@@ -291,18 +291,18 @@ public class DeviceTests
     [InlineData("mouse:left")]
     [InlineData("mouse:wheel")]
     [InlineData("pad:a")]
-    [InlineData("pad2:left_shoulder")]
+    [InlineData("pad[2]:left_shoulder")]
     [InlineData("pad:button12")]
     [InlineData("pad:left_y-")]
     [InlineData("pad:axis7+")]
     [InlineData("pad:right_stick")]
     [InlineData("pad:gyroscope")]
     [InlineData("device:gravity")]
-    [InlineData("touch1:drag")]
+    [InlineData("touch[1]:drag")]
     [InlineData("pen:pressure")]
     [InlineData("inputmap:jump")]
     [InlineData("virtual:touch_move")]
-    [InlineData("@wheel0:steering")]
+    [InlineData("@wheel[0]:steering")]
     [InlineData("key:ctrl + key:s")]
     [InlineData("mouse:left | pad:trigger_right")]
     [InlineData("axis1d(pad:dpad_left, pad:dpad_right)")]
@@ -320,7 +320,7 @@ public class DeviceTests
         InputSourcePath.Parse("pad:south").JoyButton.Should().Be(JoyButton.A);
         InputSourcePath.Parse("PAD:Left_Shoulder").JoyButton.Should().Be(JoyButton.LeftShoulder);
         InputSourcePath.Parse("pad:rt").JoyAxis.Should().Be(JoyAxis.TriggerRight);
-        InputSourcePath.TryParse("banana").Should().BeNull();
-        InputSourcePath.TryParse("key:not_a_key").Should().BeNull();
+        InputSourcePath.ParseOrNull("banana").Should().BeNull();
+        InputSourcePath.ParseOrNull("key:not_a_key").Should().BeNull();
     }
 }

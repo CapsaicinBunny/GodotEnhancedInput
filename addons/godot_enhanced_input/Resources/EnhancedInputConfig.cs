@@ -6,10 +6,10 @@ namespace GodotEnhancedInput;
 /// <summary>
 /// A game's whole input setup in one resource (optional — everything also works with loose resources or
 /// in code): its actions, binding contexts and the ones active from the start, control schemes
-/// (<see cref="InputMode"/>s), default settings, haptic effects, touch layouts and prompt icons.
+/// (<see cref="InputControlScheme"/>s), default settings, haptic effects, touch layouts and prompt icons.
 /// <code>
-/// player.LoadConfiguration(gameInput);     // or EnhancedInput.Configuration for every player
-/// player.ActivateContext("vehicle");
+/// var user = host.CreateUser(route, new InputUserOptions { Configuration = gameInput });   // or EnhancedInput.Configuration for every user
+/// user.PushContext("vehicle");
 /// </code>
 /// Everything is found by stable id or by name, so files can be renamed and moved.
 /// </summary>
@@ -40,13 +40,13 @@ public partial class EnhancedInputConfig : EnhancedInputResource
     /// <summary>Contexts active as soon as the configuration is loaded, each at its <see cref="EnhancedInputMappingContext.DefaultPriority"/>.</summary>
     [Export] public Array<EnhancedInputMappingContext> StartupContexts { get; set; } = new();
 
-    /// <summary>Control schemes: keyboard and mouse, gamepad, touch, wheel… (see <see cref="InputMode"/>).</summary>
-    [Export] public Array<InputMode> Modes { get; set; } = new();
+    /// <summary>Control schemes: keyboard and mouse, gamepad, touch, wheel… (see <see cref="InputControlScheme"/>).</summary>
+    [Export] public Array<InputControlScheme> ControlSchemes { get; set; } = new();
 
-    /// <summary>The scheme to start in (none: the first one, or none at all when there are no modes).</summary>
-    [Export] public InputMode DefaultMode { get; set; }
+    /// <summary>The scheme to start in (none: the first one, or none at all when there are no schemes).</summary>
+    [Export] public InputControlScheme DefaultControlScheme { get; set; }
 
-    /// <summary>Setting values used when neither the player's profile nor the active mode sets them.</summary>
+    /// <summary>Setting values used when neither the user's profile nor the active control scheme sets them.</summary>
     [Export] public Dictionary<string, double> DefaultSettings { get; set; } = new();
 
     /// <summary>Haptic effects the game plays, found by name with <see cref="FindHapticEffect"/>.</summary>
@@ -60,12 +60,13 @@ public partial class EnhancedInputConfig : EnhancedInputResource
 
     /// <summary>
     /// Alternate binding layouts ("Southpaw", "Bumper jumper"…): sparse overrides of the contexts' bindings that a
-    /// player switches to with <see cref="InputPlayer.SetLayout(string)"/>. The bindings themselves are the default
+    /// user switches to with <see cref="InputUserLayouts.Set(string)"/>. The bindings themselves are the default
     /// layout. See <see cref="InputBindingLayout"/>.
     /// </summary>
     [Export] public Array<InputBindingLayout> Layouts { get; set; } = new();
 
     /// <summary>A layout by id or display name, or null.</summary>
+    [IgnoreMember]
     public InputBindingLayout FindLayout(string idOrName)
     {
         foreach (var layout in Layouts) if (layout != null && layout.Id == idOrName) return layout;
@@ -80,6 +81,7 @@ public partial class EnhancedInputConfig : EnhancedInputResource
     [Export(PropertyHint.MultilineText)] public string Description { get; set; } = string.Empty;
 
     /// <summary>An action by id, name or former id, or null.</summary>
+    [IgnoreMember]
     public EnhancedInputAction FindAction(string idOrName)
     {
         foreach (var action in Actions) if (action != null && action.Matches(idOrName)) return action;
@@ -91,6 +93,7 @@ public partial class EnhancedInputConfig : EnhancedInputResource
     }
 
     /// <summary>A context by id, name or former id, or null.</summary>
+    [IgnoreMember]
     public EnhancedInputMappingContext FindContext(string idOrName)
     {
         foreach (var context in Contexts) if (context != null && context.Matches(idOrName)) return context;
@@ -99,15 +102,19 @@ public partial class EnhancedInputConfig : EnhancedInputResource
     }
 
     /// <summary>A control scheme by id or name, or null.</summary>
-    public InputMode FindMode(string idOrName)
+    [IgnoreMember]
+    public InputControlScheme FindControlScheme(string idOrName)
     {
-        foreach (var mode in Modes) if (mode != null && (mode.Id == idOrName || mode.Name == idOrName)) return mode;
+        if (string.IsNullOrEmpty(idOrName)) return null;   // as for actions and contexts: a blank name names nothing
+        foreach (var mode in ControlSchemes) if (mode != null && (mode.Id == idOrName || mode.Name == idOrName)) return mode;
         return null;
     }
 
     /// <summary>A haptic effect by resource name or file name, or null.</summary>
+    [IgnoreMember]
     public HapticEffect FindHapticEffect(string name)
     {
+        if (string.IsNullOrEmpty(name)) return null;
         foreach (var effect in HapticEffects)
         {
             if (effect == null) continue;
@@ -117,8 +124,10 @@ public partial class EnhancedInputConfig : EnhancedInputResource
     }
 
     /// <summary>A touch layout by resource name or file name, or null.</summary>
+    [IgnoreMember]
     public TouchLayout FindTouchLayout(string name)
     {
+        if (string.IsNullOrEmpty(name)) return null;
         foreach (var layout in TouchLayouts)
         {
             if (layout == null) continue;

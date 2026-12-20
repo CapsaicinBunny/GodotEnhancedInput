@@ -8,7 +8,7 @@ namespace GodotEnhancedInput;
 /// pixels before it counts". Ongoing before that. The total starts over after
 /// <see cref="ResetSeconds"/> without movement; a shorter pause is part of the same movement, so past the distance it
 /// stays triggered through frames with no motion (whatever the frame rate). With <see cref="OneShot"/> it triggers once
-/// per movement.
+/// per movement. A sample that is not a finite number (NaN, an infinity) counts as no movement.
 /// </summary>
 [Tool]
 [BuiltInStage]
@@ -26,14 +26,17 @@ public partial class DistanceTrigger : InputTrigger
     {
         var m = context.Memory;   // Timer2: distance so far · Timer: time without movement · Flag: fired
         float step;
+        // A broken sample (NaN, an infinity) is no movement and no position: it must not stay in the total.
+        bool finite = float.IsFinite(context.Value4.LengthSquared());
         if (context.IsStructured && ValueFields.IsAbsolute(Field))
         {
             // A position (not a per-frame amount): the distance is how far it moved since the last sample.
-            step = m.HasPreviousSample && actuated ? (context.Value4 - m.PreviousValue4).Length() : 0f;
-            m.PreviousValue4 = context.Value4;
-            m.HasPreviousSample = actuated;
+            bool present = actuated && finite;
+            step = m.HasPreviousSample && present ? (context.Value4 - m.PreviousValue4).Length() : 0f;
+            m.PreviousValue4 = present ? context.Value4 : Vector4.Zero;
+            m.HasPreviousSample = present;
         }
-        else step = context.Value4.Length();
+        else step = finite ? context.Value4.Length() : 0f;
         if (step == 0f)
         {
             m.Timer += context.Delta;

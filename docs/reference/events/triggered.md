@@ -4,4 +4,4 @@ The action satisfies its trigger configuration on that evaluation step. A one-sh
 
 Use it to carry out a gameplay action. Test simple press and continuous Down separately.
 
-[API enum](xref:GodotEnhancedInput.ActionEvents) · [Action event settings](ActionEvent.md) · [Reading action state](../../users-actions.md)
+[API enum](xref:GodotEnhancedInput.ActionEvents) · [Action event settings](ActionEventEffect.md) · [Reading action state](../../users-actions.md)

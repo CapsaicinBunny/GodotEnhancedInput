@@ -1,0 +1,50 @@
+{
+  "about": "The only members that may stay registered for scripts by a [ScriptReachable] decision (SB052's and SB053's exceptions), each with its declaring type, complete signature and the build configurations it is approved for (Debug is the editor build, with TOOLS). The binding generator (each configuration's source, and --check-built on each compiled assembly) and the engine test ScriptBindingManifestTests read this file; any other such member fails them (SB055). Only the project owner adds or changes an entry. See tools/BindingGenerator/README.md.",
+  "approved": [
+    {
+      "declaringType": "GodotEnhancedInput.CalibrationWizard",
+      "kind": "method",
+      "name": "OnJoyConnectionChangedInEditor",
+      "signature": "private System.Void OnJoyConnectionChangedInEditor(System.Int64, System.Boolean)",
+      "configurations": ["Debug"],
+      "reason": "The engine calls it by name for Input.joy_connection_changed, which survives the editor reloading the C# assembly; editor builds only (#if TOOLS), not script API.",
+      "approval": "#172, approved by the project owner on 2026-12-18"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.EnhancedInput",
+      "kind": "method",
+      "name": "get_device_users",
+      "signature": "private Godot.Collections.Array`1[GodotEnhancedInput.InputUser] get_device_users(GodotEnhancedInput.InputDeviceInfo)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_device_users(), generated private from EnhancedInput.GetDeviceUsers ([ScriptReleasedArray]): C# code uses GetDeviceUsers, and the array's C# wrapper is disposed on the engine thread once Godot holds the array, so the .NET finalizer never releases its users. Every build: it is runtime script API.",
+      "approval": "#169 (Defect B), approved by the project owner on 2026-12-18"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.EnhancedInput",
+      "kind": "method",
+      "name": "get_reconnect_candidates",
+      "signature": "private Godot.Collections.Array`1[GodotEnhancedInput.InputUser] get_reconnect_candidates(GodotEnhancedInput.InputDeviceInfo)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_reconnect_candidates(), generated private from EnhancedInput.GetReconnectCandidates ([ScriptReleasedArray]): C# code uses GetReconnectCandidates, and the array's C# wrapper is disposed on the engine thread once Godot holds the array, so the .NET finalizer never releases its users. Every build: it is runtime script API.",
+      "approval": "#169 (Defect B), approved by the project owner on 2026-12-18"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.EnhancedInput",
+      "kind": "method",
+      "name": "get_users",
+      "signature": "private Godot.Collections.Array`1[GodotEnhancedInput.InputUser] get_users()",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_users(), generated private from EnhancedInput.Users ([ScriptReleasedArray]): C# code uses Users, and the array's C# wrapper is disposed on the engine thread once Godot holds the array, so the .NET finalizer never releases its users. Every build: it is runtime script API.",
+      "approval": "#169 (Defect B), approved by the project owner on 2026-12-18"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputJoinAdapter",
+      "kind": "method",
+      "name": "get_users",
+      "signature": "private Godot.Collections.Array`1[GodotEnhancedInput.InputUser] get_users()",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_users(), generated private from InputJoinAdapter.Users ([ScriptReleasedArray]): C# code uses Users, and the array's C# wrapper is disposed on the engine thread once Godot holds the array, so the .NET finalizer never releases its users. Every build: it is runtime script API.",
+      "approval": "#169 (Defect B), approved by the project owner on 2026-12-18"
+    }
+  ]
+}

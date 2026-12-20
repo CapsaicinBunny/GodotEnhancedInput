@@ -205,6 +205,11 @@ public class RobustnessTests(EngineFixture fixture)
         rig.Player.FeedEvent(Pad(1));
         rig.Tick();
         rig.Player.IsTriggered(jump).Should().BeFalse();
+
+        // The press does reach the pad-1 binding once nothing above takes it.
+        rig.Player.ForceRemoveContext(rig.Player.GetContexts()[0]);
+        rig.Tick();
+        rig.Player.IsTriggered(jump).Should().BeTrue("pad 1's A is still held");
     }
 
     [Fact]
@@ -216,9 +221,15 @@ public class RobustnessTests(EngineFixture fixture)
             .Add(Make.Context("low", Make.Bind(interact, InputSource.ForKey(Key.A, KeyMatch.Logical))))
             .Add(Make.Context("top", Make.Bind(Make.Action("ability"), InputSource.ForKey(Key.Q))), 10);
 
+        var top = rig.Player.GetContexts()[0];
         rig.Player.FeedEvent(new InputEventKey { PhysicalKeycode = Key.Q, Keycode = Key.A, Pressed = true });
         rig.Tick();
         rig.Player.IsTriggered(interact).Should().BeFalse();
+
+        // Without the physical binding above, the logical binding reads the same key.
+        rig.Player.ForceRemoveContext(top);
+        rig.Tick();
+        rig.Player.IsTriggered(interact).Should().BeTrue("the key in the Q position produces \"A\"");
     }
 
     // ------------------------------------------------------------------
@@ -279,6 +290,33 @@ public class RobustnessTests(EngineFixture fixture)
             system.Tick(Rig.Dt);
             player.IsTriggered(run).Should().BeFalse();
             player.WasCanceled(run).Should().BeTrue("focus loss cuts input off; it is not a release");
+            player.GetState(run).EndReason.Should().Be(InputEndReason.FocusLost);
+        }
+        finally { system.Free(); }
+    }
+
+    // With a second window, a focus loss is decided a frame later (focus may only be moving between the game's
+    // windows): the check is a deferred call, which must run on the next frame. Out of the tree the host has no window
+    // with focus, so the check cuts held input off.
+    [Fact]
+    public void DeferredFocusCheck_RunsOnTheNextFrame_AndCutsInputOff()
+    {
+        var run = Make.Action("run");
+        var system = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var player = Hosted.Runtime(system);
+            player.AddContext(Make.Context("C", Make.Bind(run, Key.Shift)));
+            player.FeedEvent(Rig.KeyEvent(Key.Shift, true));
+            system.Tick(Rig.Dt);
+            player.IsTriggered(run).Should().BeTrue();
+
+            system.QueueFocusCheck();
+            system.Tick(Rig.Dt);
+            player.IsTriggered(run).Should().BeTrue("the check waits for the frame's deferred calls");
+            fixture.Frame(Rig.Dt);
+            system.Tick(Rig.Dt);
+            player.IsTriggered(run).Should().BeFalse();
             player.GetState(run).EndReason.Should().Be(InputEndReason.FocusLost);
         }
         finally { system.Free(); }
@@ -385,7 +423,7 @@ public class RobustnessTests(EngineFixture fixture)
     public void AHoldThatFiresItselfWhenCanceled_IsALoop_AndStops()
     {
         var charge = Make.Action("charge");
-        charge.Events.Add(new ActionEvent { Kind = SequenceEventKind.FireAction, Action = charge, When = ActionEventMoment.Canceled });
+        charge.Events.Add(new ActionEventEffect { Kind = SequenceEventKind.FireAction, Action = charge, When = ActionEventMoment.Canceled });
         var context = Make.Context("C", Make.Bind(charge, Key.Space, new HoldTrigger { HoldSeconds = 1f }));
         BindingValidator.Validate(new[] { context }).Should().Contain(i => i.Rule == IssueRules.ActionEventLoop, "an injected press cancels the hold again");
 

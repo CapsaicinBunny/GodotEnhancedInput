@@ -59,9 +59,22 @@ public sealed class PublicApiTests
     public void EveryPublicType_IsInOneTier_AndEditorAndDemoAreNotSupported()
     {
         var assembly = typeof(EnhancedInput).Assembly;
-        var all = Describe(assembly);
-        var split = string.Concat(Enum.GetValues<ApiTier>().Select(t => Describe(assembly, t)));
-        Assert.Equal(Blocks(all).Keys.Order(StringComparer.Ordinal), Blocks(split).Keys.Order(StringComparer.Ordinal));
+        var all = Blocks(Describe(assembly));
+        // A type's members spread over the tiers' listings (a member can be in another tier than its type) and add up
+        // to the whole type: every member in exactly one listing, the type itself in its own tier's.
+        var split = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var owned = new List<string>();
+        foreach (var t in Enum.GetValues<ApiTier>())
+            foreach (var (header, lines) in Blocks(Describe(assembly, t)))
+            {
+                string type = header.EndsWith(MembersOnly, StringComparison.Ordinal) ? header[..^MembersOnly.Length] : header;
+                if (type == header) owned.Add(type);
+                if (!split.TryGetValue(type, out var into)) split[type] = into = new List<string>();
+                into.AddRange(lines);
+            }
+        Assert.Equal(all.Keys.Order(StringComparer.Ordinal), owned.Order(StringComparer.Ordinal));
+        foreach (var (type, lines) in all)
+            Assert.Equal(lines.Order(StringComparer.Ordinal), split[type].Order(StringComparer.Ordinal));
         foreach (var type in assembly.GetTypes().Where(IsVisible))
         {
             var tier = ApiTiers.Of(type);
@@ -71,11 +84,189 @@ public sealed class PublicApiTests
                 if (script.Path.Contains("_demo/")) Assert.Equal(ApiTier.Unsupported, tier);
             }
         }
+    }
+
+    // How ApiTiers.Of answers: a list's tier, a nested type its outermost type's, the editor's scripts Tooling, the demo
+    // and anything unlisted Unsupported; a member its own marking, else its type's.
+    [Fact]
+    public void ApiTiersOf_GoesByTheLists_TheOutermostType_WhereTheScriptLives_AndAMembersOwnMarking()
+    {
+        Assert.Throws<ArgumentNullException>(() => ApiTiers.Of((Type)null));
+        Assert.Throws<ArgumentNullException>(() => ApiTiers.Of((MemberInfo)null));
         Assert.Equal(ApiTier.Gameplay, ApiTiers.Of(typeof(InputUser)));
-        Assert.Equal(ApiTier.Gameplay, ApiTiers.Of(typeof(InputUser.ClosedEventHandler)));   // nested: its outer type's
+        Assert.Equal(ApiTier.Gameplay, ApiTiers.Of(typeof(HoldTrigger)));   // a built-in stage is not the extension contract
+        Assert.Equal(ApiTier.Gameplay, ApiTiers.Of(typeof(InputUserLayouts.LayoutChangedEventHandler)));   // nested: its outer type's
         Assert.Equal(ApiTier.Extension, ApiTiers.Of(typeof(InputTrigger)));
+        Assert.Equal(ApiTier.Extension, ApiTiers.Of(typeof(TriggerMemory)));
+        Assert.Equal(ApiTier.Gameplay, ApiTiers.Of(typeof(SourceKey)));   // a listed struct
         Assert.Equal(ApiTier.Tooling, ApiTiers.Of(typeof(BindingValidator)));
+        Assert.Equal(ApiTier.Tooling, ApiTiers.Of(typeof(ApiTiers)));   // the classification itself
+        Assert.Equal(ApiTier.Tooling, ApiTiers.Of(typeof(EnhancedInputPlugin)));   // the editor plugin's script, in no list
+        Assert.Equal(ApiTier.Tooling, ApiTiers.Of(typeof(EnhancedInputDock)));   // a script under the editor folder, in no list
         Assert.Equal(ApiTier.Unsupported, ApiTiers.Of(typeof(GodotEnhancedInput.Demo.DemoInput)));
+        Assert.Equal(ApiTier.Unsupported, ApiTiers.Of(typeof(GodotEnhancedInput.Demo.DemoInput.GameplayContext)));   // nested in the demo
+        Assert.Equal(ApiTier.Unsupported, ApiTiers.Of(typeof(CodeTrigger)));   // public, in no list: no promise until classified
+        Assert.Equal(ApiTier.Unsupported, ApiTiers.Of(typeof(string)));
+        Assert.True(ApiTiers.IsClassified(typeof(HoldTrigger)));
+        Assert.True(ApiTiers.IsClassified(typeof(EnhancedInputDock)));
+        Assert.True(ApiTiers.IsClassified(typeof(GodotEnhancedInput.Demo.DemoInput.GameplayContext)));
+        Assert.False(ApiTiers.IsClassified(typeof(CodeTrigger)));
+        Assert.Equal(ApiTier.Tooling, ApiTiers.Of(typeof(InputSequence).GetMethod(nameof(InputSequence.LayOut))));
+        Assert.Equal(ApiTier.Extension, ApiTiers.Of(typeof(ActionValue).GetMethod(nameof(ActionValue.ToQuaternion))));
+        Assert.Equal(ApiTier.Gameplay, ApiTiers.Of(typeof(InputSequence).GetProperty(nameof(InputSequence.Nodes))));
+        Assert.Equal(ApiTier.Tooling, ApiTiers.Of(typeof(InputSource).GetProperty(nameof(InputSource.CompositeDepth))));
+    }
+
+    private static readonly int[] Promise = { 3, 2, 1, 0 };   // by ApiTier: Gameplay, Extension, Tooling, Unsupported
+
+    // The lists name each type once (a type in two lists would silently take the last one's tier), and only public
+    // top-level types (a nested type follows its outer type, so listing it does nothing). An assembly list names types;
+    // a member's marking names none.
+    [Fact]
+    public void TheTierLists_NameEachPublicTopLevelTypeOnce()
+    {
+        var assembly = typeof(EnhancedInput).Assembly;
+        var named = new Dictionary<Type, List<ApiTier>>();
+        foreach (var list in assembly.GetCustomAttributes<ApiTierAttribute>())
+        {
+            Assert.NotEmpty(list.Types);
+            foreach (var type in list.Types)
+            {
+                Assert.NotNull(type);
+                if (!named.TryGetValue(type, out var tiers)) named[type] = tiers = new List<ApiTier>();
+                tiers.Add(list.Tier);
+            }
+        }
+        var twice = named.Where(e => e.Value.Count > 1).Select(e => $"{e.Key} ({string.Join(", ", e.Value)})").ToList();
+        Assert.True(twice.Count == 0, "Types named in more than one tier list: " + string.Join("; ", twice));
+        var misplaced = named.Keys.Where(t => !t.IsPublic || t.IsNested || t.Assembly != assembly).Select(t => t.FullName).Order(StringComparer.Ordinal).ToList();
+        Assert.True(misplaced.SequenceEqual(KnownMisplacedListEntries),
+            "Listed types that are not public top-level types of the plugin: " + string.Join(", ", misplaced));
+        foreach (var member in MarkedMembers(assembly))
+            Assert.All(member.GetCustomAttributes<ApiTierAttribute>(false), a => Assert.Empty(a.Types));
+    }
+
+    // docs/api-tiers.md: "A member can sit in a lower tier than its type". A marking that raises a member's promise above
+    // its type's (a Gameplay member of a Tooling type), repeats the type's tier, sits on a member nobody outside can see,
+    // or is given twice is a mistake.
+    [Fact]
+    public void AMembersTierMarking_OnlyLowersItsPromise_AndOnlyOnAVisibleMember()
+    {
+        var wrong = new List<string>();
+        foreach (var member in MarkedMembers(typeof(EnhancedInput).Assembly))
+        {
+            var marks = member.GetCustomAttributes<ApiTierAttribute>(false).ToList();
+            var own = ApiTiers.Of(member.DeclaringType);
+            string name = $"{member.DeclaringType.Name}.{member.Name}";
+            if (marks.Count > 1) wrong.Add($"{name} is marked {marks.Count} times");
+            if (Promise[(int)marks[0].Tier] >= Promise[(int)own]) wrong.Add($"{name} is marked {marks[0].Tier} on a {own} type");
+            if (!IsVisible(member.DeclaringType) || !MemberIsVisible(member)) wrong.Add($"{name} is marked but not public");
+        }
+        Assert.True(wrong.SequenceEqual(KnownMarkingMistakes), string.Join("\n", wrong));
+    }
+
+    // Production mistakes these two tests have found, listed so the suite stays green and still fails on a new one (or
+    // when one is fixed: then the list is emptied). Both found on PR 98 are fixed on recovery/alpha-6 (checked in Step 8):
+    // InputMapBridge is public again and rightly listed, and InputBackend.ReportCurrentState is no longer marked with the
+    // tier its type already has.
+    internal static readonly string[] KnownMisplacedListEntries = { };
+    internal static readonly string[] KnownMarkingMistakes = { };
+
+    // A stable member (Gameplay or Extension) makes a promise about every type its signature names. It never names an
+    // Unsupported type (the demo, or a type nobody classified), and no stable type derives from or implements one. The
+    // Tooling types stable members name are listed here, so a new one is a decision someone reviews (each is a gameplay
+    // member that hands out a type that "may change in a minor version"). Godot calls GDScript's snake_case members
+    // like any other, so this covers the GDScript surface too.
+    private static readonly string[] StableMembersNamingTooling =
+    {
+        "CompoundSlot.CanTake -> InputControlEntry",
+    };
+
+    [Fact]
+    public void StableMembers_NameNoUnsupportedType_AndOnlyTheListedToolingTypes()
+    {
+        var assembly = typeof(EnhancedInput).Assembly;
+        var unsupported = new List<string>();
+        var tooling = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var type in assembly.GetTypes().Where(IsVisible))
+        {
+            var typeTier = ApiTiers.Of(type);
+            if (typeTier is ApiTier.Gameplay or ApiTier.Extension)
+                foreach (var named in new[] { type.BaseType }.Concat(type.GetInterfaces()).Where(t => t != null).SelectMany(Named))
+                    if (named.Assembly == assembly && IsVisible(named) && ApiTiers.Of(named) is ApiTier.Unsupported or ApiTier.Tooling)
+                        unsupported.Add($"{type.Name} : {named.Name} ({ApiTiers.Of(named)})");
+            foreach (var member in type.GetMembers(Declared))
+            {
+                if (!MemberIsVisible(member) || Hidden(member) || member.IsDefined(typeof(CompilerGeneratedAttribute))) continue;
+                if (member is MethodInfo { IsSpecialName: true } accessor && !accessor.Name.StartsWith("op_", StringComparison.Ordinal)) continue;   // via its property or event
+                if (ApiTiers.Of(member) is not (ApiTier.Gameplay or ApiTier.Extension)) continue;
+                foreach (var named in Signature(member).SelectMany(Named).Distinct())
+                {
+                    if (named.Assembly != assembly || !IsVisible(named)) continue;
+                    var tier = ApiTiers.Of(named);
+                    if (tier == ApiTier.Unsupported) unsupported.Add($"{type.Name}.{member.Name} -> {named.Name}");
+                    else if (tier == ApiTier.Tooling) tooling.Add($"{type.Name}.{member.Name} -> {named.Name}");
+                }
+            }
+        }
+        Assert.True(unsupported.Count == 0, "Stable API that names an Unsupported type: " + string.Join(", ", unsupported));
+        Assert.Equal(StableMembersNamingTooling, tooling);
+    }
+
+    private static IEnumerable<MemberInfo> MarkedMembers(Assembly assembly)
+        => assembly.GetTypes().SelectMany(t => t.GetMembers(Declared)).Where(m => m is not Type && m.IsDefined(typeof(ApiTierAttribute), false));
+
+    private static bool MemberIsVisible(MemberInfo member) => member switch
+    {
+        MethodBase m => Visible(m),
+        PropertyInfo p => (p.GetMethod is { } g && Visible(g)) || (p.SetMethod is { } s && Visible(s)),
+        EventInfo e => e.AddMethod is { } add && Visible(add),
+        FieldInfo f => f.IsPublic || f.IsFamily || f.IsFamilyOrAssembly,
+        _ => false,
+    };
+
+    private static IEnumerable<Type> Signature(MemberInfo member) => member switch
+    {
+        MethodInfo m => m.GetParameters().Select(p => p.ParameterType).Append(m.ReturnType),
+        ConstructorInfo c => c.GetParameters().Select(p => p.ParameterType),
+        PropertyInfo p => p.GetIndexParameters().Select(i => i.ParameterType).Append(p.PropertyType),
+        FieldInfo f => new[] { f.FieldType },
+        EventInfo e => new[] { e.EventHandlerType },
+        _ => Type.EmptyTypes,
+    };
+
+    // A type and the types it is made of: element types, generic arguments and the generic definition.
+    private static IEnumerable<Type> Named(Type type)
+    {
+        if (type.HasElementType) return Named(type.GetElementType());
+        if (type.IsGenericType && !type.IsGenericTypeDefinition)
+            return type.GetGenericArguments().SelectMany(Named).Append(type.GetGenericTypeDefinition());
+        return new[] { type };
+    }
+
+    // ApiTiers.Of(member) says a property's accessors follow the property: reflection over methods (the getter) gets the
+    // property's tier, not its type's.
+    [Fact]
+    public void AMarkedPropertysAccessor_IsInThePropertysTier()
+    {
+        var depth = typeof(InputSource).GetProperty(nameof(InputSource.CompositeDepth));
+        Assert.Equal(ApiTier.Tooling, ApiTiers.Of(depth));
+        Assert.Equal(ApiTier.Tooling, ApiTiers.Of(depth.GetMethod));
+        var nodes = typeof(InputSequence).GetProperty(nameof(InputSequence.Nodes));
+        Assert.Equal(ApiTier.Gameplay, ApiTiers.Of(nodes.GetMethod));
+        Assert.Equal(ApiTier.Gameplay, ApiTiers.Of(nodes.SetMethod));
+        var composite = typeof(InputSource).GetMethod("get_" + nameof(InputSource.CompositeDepth));
+        Assert.Equal(ApiTier.Tooling, ApiTiers.Of(composite));
+    }
+
+    // A public type nobody classified is not a promise by accident: it is Unsupported, and this fails until a list in
+    // Runtime/ApiTier.cs or Runtime/ApiTier.Gameplay.cs names it (or its script lives in the editor or the demo).
+    [Fact]
+    public void EveryPublicType_IsClassifiedExplicitly()
+    {
+        var unclassified = typeof(EnhancedInput).Assembly.GetTypes().Where(IsVisible).Where(t => !t.IsNested && !ApiTiers.IsClassified(t))
+            .Select(t => t.FullName).Order(StringComparer.Ordinal).ToList();
+        Assert.True(unclassified.Count == 0, "Public types in no API tier (name each in Runtime/ApiTier.cs or ApiTier.Gameplay.cs): " + string.Join(", ", unclassified));
     }
 
     // Each type's member lines compared with the same type's: a line removed from one type is a change even when
@@ -146,26 +337,34 @@ public sealed class PublicApiTests
 
     public static string Describe(Assembly assembly) => Describe(assembly, null);
 
-    /// <summary>The listing of one tier's types (all of them for null).</summary>
+    /// <summary>The suffix of a type's header in a tier's listing that holds some of its members but not the type.</summary>
+    public const string MembersOnly = "  // members only";
+
+    /// <summary>
+    /// The listing of one tier's types and members (all of them for null). A member marked for another tier than its
+    /// type's is listed in that tier, under its type's header with <see cref="MembersOnly"/>.
+    /// </summary>
     public static string Describe(Assembly assembly, ApiTier? tier)
     {
         var text = new StringBuilder();
-        foreach (var type in assembly.GetTypes().Where(IsVisible).Where(t => tier == null || ApiTiers.Of(t) == tier)
-                     .OrderBy(t => t.FullName, StringComparer.Ordinal))
+        foreach (var type in assembly.GetTypes().Where(IsVisible).OrderBy(t => t.FullName, StringComparer.Ordinal))
         {
-            text.Append(TypeHeader(type)).Append('\n');
+            bool own = tier == null || ApiTiers.Of(type) == tier;
             var lines = new List<string>();
             if (type.IsEnum)
             {
-                foreach (var name in Enum.GetNames(type))
-                    lines.Add($"  {name} = {Literal(Convert.ChangeType(Enum.Parse(type, name), Enum.GetUnderlyingType(type)))}");
+                if (own)
+                    foreach (var name in Enum.GetNames(type))
+                        lines.Add($"  {name} = {Literal(Convert.ChangeType(Enum.Parse(type, name), Enum.GetUnderlyingType(type)))}");
             }
             else
             {
                 foreach (var member in type.GetMembers(Declared))
-                    if (Line(type, member) is { } line) lines.Add("  " + line);
+                    if ((tier == null || ApiTiers.Of(member) == tier) && Line(type, member) is { } line) lines.Add("  " + line);
                 lines.Sort(StringComparer.Ordinal);
             }
+            if (!own && lines.Count == 0) continue;
+            text.Append(TypeHeader(type)).Append(own ? "" : MembersOnly).Append('\n');
             foreach (var line in lines) text.Append(line).Append('\n');
         }
         return text.ToString();

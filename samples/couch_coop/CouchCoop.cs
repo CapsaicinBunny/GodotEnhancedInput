@@ -20,12 +20,16 @@ public partial class CouchCoop : Node2D
     public EnhancedInputAction UiCancel { get; } = EnhancedInputAction.Create("ui_cancel");
     public EnhancedInputAction Move { get; } = EnhancedInputAction.Create("move", ActionValueKind.Axis2D);
     public EnhancedInputAction Attack { get; } = EnhancedInputAction.Create("attack");
+    [IgnoreMember]
     public EnhancedInputMappingContext SeatMenu { get; private set; }
     public EnhancedInputMappingContext Gameplay { get; } = EnhancedInputMappingContext.Create("coop_gameplay");
 
+    [IgnoreMember]
     public InputJoinAdapter Joining { get; private set; }
+    [IgnoreMember]
     public HBoxContainer SeatRow { get; private set; }
     public List<Seat> Seats { get; } = new();
+    [IgnoreMember]
     public bool MatchStarted { get; private set; }
 
     public override void _Ready()
@@ -50,6 +54,7 @@ public partial class CouchCoop : Node2D
         Seats.Clear();
     }
 
+    [IgnoreMember]
     private void OnUserJoined(InputUser user, InputDeviceInfo device)
     {
         user.Name = $"P{Seats.Count + 1}";

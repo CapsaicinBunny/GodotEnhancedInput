@@ -12,32 +12,58 @@ try {
     $reports = Join-Path $root 'reports'
     New-Item -ItemType Directory -Path $reports | Out-Null
     $validator = Join-Path $PSScriptRoot 'Test-TestReports.ps1'
-    function Write-Report([string]$Suite, [string]$Name) {
-        @{
-            results = @{
-                summary = @{ tests = 1; passed = 1; failed = 0 }
-                tests = @(@{ name = $Name; status = 'passed' })
-            }
-        } | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $reports "$Suite.json")
-        '<testsuites><testsuite tests="1" failures="0"><testcase name="test"/></testsuite></testsuites>' |
-            Set-Content (Join-Path $reports "$Suite.xml")
+    # A report pair as the runner writes it, tests given as name=status (passed when left out); a test not run points at
+    # line 1 of a source file under $sources, declared explicit when its name starts with Explicit.
+    $sources = Join-Path $root 'sources'
+    New-Item -ItemType Directory -Path (Join-Path $sources 'GodotEnhancedInput.Tests') | Out-Null
+    '    [Fact(Explicit = true)]' | Set-Content (Join-Path $sources 'GodotEnhancedInput.Tests/ExplicitTests.cs')
+    '    [Fact]' | Set-Content (Join-Path $sources 'GodotEnhancedInput.Tests/PlainTests.cs')
+    function Write-Report([string]$Suite, [string[]]$Tests, [string[]]$JUnitNames, [hashtable]$Summary) {
+        $entries = @(foreach ($test in $Tests) {
+            $name, $status = $test -split '='
+            if (!$status) { $status = 'passed' }
+            $file = if ($name -like 'Explicit*') { 'ExplicitTests.cs' } else { 'PlainTests.cs' }
+            @{ name = $name; status = $status; filePath = "/home/runner/work/r/r/GodotEnhancedInput.Tests/$file"; line = 1 }
+        })
+        $counts = @{ tests = $entries.Count; passed = 0; failed = 0; pending = 0; skipped = 0; other = 0 }
+        foreach ($e in $entries) { $counts[$e.status]++ }
+        if ($Summary) { foreach ($k in $Summary.Keys) { $counts[$k] = $Summary[$k] } }
+        @{ results = @{ summary = $counts; tests = $entries } } | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $reports "$Suite.json")
+        if (!$JUnitNames) { $JUnitNames = @($entries | ForEach-Object { $_.name }) }
+        $cases = ($JUnitNames | ForEach-Object { "<testcase name=`"$_`"/>" }) -join ''
+        "<testsuites><testsuite>$cases</testsuite></testsuites>" | Set-Content (Join-Path $reports "$Suite.xml")
     }
-    Write-Report 'tests' 'UnitTest'
+    $validate = { & $validator -Directory $reports -MinimumPassed 2 -SourceRoot $sources }
     Write-Report 'differential' 'ComparePreCutoverCorpus'
-    & $validator -Directory $reports -MinimumPassed 1
+    Write-Report 'tests' 'A', 'B', 'ExplicitOne=pending'
+    & $validate
+    Write-Output 'Accepted: complete reports, with an explicit test not run'
     MustFail 'missing JUnit report' {
         Remove-Item (Join-Path $reports 'tests.xml')
-        & $validator -Directory $reports -MinimumPassed 1
+        & $validate
     }
-    Write-Report 'tests' 'UnitTest'
-    MustFail 'incomplete test count' { & $validator -Directory $reports -MinimumPassed 2 }
+    Write-Report 'tests' 'A', 'ExplicitOne=pending'
+    MustFail 'fewer tests passed than the floor' { & $validate }
+    Write-Report 'tests' 'A', 'B', 'ExplicitOne=pending'
+    MustFail "the default floor (the suite's size) against a two-test report" { & $validator -Directory $reports -SourceRoot $sources }
+    Write-Report 'tests' 'A', 'B', 'C=skipped'
+    MustFail 'a skipped test' { & $validate }
+    Write-Report 'tests' 'A', 'B', 'PlainNotRun=pending'
+    MustFail 'a test not run that is not declared explicit' { & $validate }
+    Write-Report 'tests' 'A', 'B', 'ExplicitOne=pending' -JUnitNames 'A', 'B'
+    MustFail 'a test CTRF lists and JUnit does not' { & $validate }
+    Write-Report 'tests' 'A', 'B', 'ExplicitOne=pending' -Summary @{ other = 1; tests = 4 }
+    MustFail 'an unclassified result' { & $validate }
+    Write-Report 'tests' 'A', 'B', 'ExplicitOne=pending'
     Write-Report 'differential' 'UnrelatedTest'
-    MustFail 'wrong differential test' { & $validator -Directory $reports -MinimumPassed 1 }
+    MustFail 'wrong differential test' { & $validate }
+    Write-Report 'differential' 'ComparePreCutoverCorpus', 'Another'
+    MustFail 'a differential run of more than the corpus' { & $validate }
     Write-Report 'differential' 'ComparePreCutoverCorpus'
-    '{"results":{"summary":{"tests":1,"passed":1,"failed":0},"tests":[]}}' | Set-Content (Join-Path $reports 'tests.json')
-    MustFail 'summary without test evidence' { & $validator -Directory $reports -MinimumPassed 1 }
+    '{"results":{"summary":{"tests":3,"passed":2,"failed":0,"pending":1},"tests":[]}}' | Set-Content (Join-Path $reports 'tests.json')
+    MustFail 'summary without test evidence' { & $validate }
     '{broken' | Set-Content (Join-Path $reports 'tests.json')
-    MustFail 'malformed CTRF' { & $validator -Directory $reports -MinimumPassed 1 }
+    MustFail 'malformed CTRF' { & $validate }
 
     $bench = Join-Path $root 'benchmark'
     New-Item -ItemType Directory -Path $bench | Out-Null
@@ -64,6 +90,279 @@ try {
     MustFail 'missed same-tick input' { & $compare -Directory $bench -CandidateOnly -IsolatedLatency }
     ($original -replace '1.00 µs per tick', 'NaN µs per tick') | Set-Content -LiteralPath $file
     MustFail 'invalid benchmark metric' { & $compare -Directory $bench -CandidateOnly -IsolatedLatency }
+
+    # The release's "tag moved after verification" lookup (remote-tag-commit.sh), against a stand-in gh that answers
+    # as GitHub does: only a 404 means the tag is absent; any other failure must stop the release.
+    # On Windows, Git's bash (the one the workflows' `shell: bash` uses there), not WSL's.
+    $bash = 'bash'
+    if ($IsWindows) {
+        $dir = Split-Path (Get-Command git).Source
+        while ($dir -and !(Test-Path (Join-Path $dir 'bin/bash.exe'))) { $dir = Split-Path $dir }
+        if (!$dir) { throw "Git's bash.exe was not found." }
+        $bash = Join-Path $dir 'bin/bash.exe'
+    }
+    $stub = Join-Path $root 'stub-gh'
+    New-Item -ItemType Directory -Path $stub | Out-Null
+    $commit = 'a' * 40
+    $tagObject = 'b' * 40
+    @'
+#!/usr/bin/env bash
+case "$GEI_STUB:$*" in
+  present:*git/ref/tags/*) printf 'HTTP/2.0 200 OK\n\ncommit %s\n' "$GEI_COMMIT" ;;
+  annotated:*git/ref/tags/*) printf 'HTTP/2.0 200 OK\n\ntag %s\n' "$GEI_TAG_OBJECT" ;;
+  annotated:*git/tags/*) printf 'commit %s\n' "$GEI_COMMIT" ;;
+  absent:*) printf 'HTTP/2.0 404 Not Found\n\n{"message":"Not Found","status":"404"}\n'; exit 1 ;;
+  server-error:*) printf 'HTTP/2.0 502 Bad Gateway\n\n{"message":"Server Error"}\n'; exit 1 ;;
+  rate-limited:*) printf 'HTTP/2.0 403 Forbidden\n\n{"message":"API rate limit exceeded"}\n'; exit 1 ;;
+  network:*) echo 'Get "https://api.github.com/...": dial tcp: lookup api.github.com: no such host' >&2; exit 1 ;;
+  garbage:*) printf 'HTTP/2.0 200 OK\n\nnull null\n' ;;
+  *) echo "unexpected stub call: $GEI_STUB $*" >&2; exit 1 ;;
+esac
+'@ -replace "`r", '' | Set-Content -LiteralPath (Join-Path $stub 'gh') -NoNewline
+    if (!$IsWindows) { chmod +x (Join-Path $stub 'gh') }
+    $tagScript = Join-Path $PSScriptRoot 'remote-tag-commit.sh'
+    function Get-RemoteTag([string] $Mode) {
+        $saved = $env:PATH
+        try {
+            $env:PATH = $stub + [IO.Path]::PathSeparator + $env:PATH
+            $env:GEI_STUB = $Mode; $env:GEI_COMMIT = $commit; $env:GEI_TAG_OBJECT = $tagObject
+            $out = & $bash $tagScript 'owner/repo' 'v1.2.3' 2>$null
+            if ($LASTEXITCODE -ne 0) { throw "remote-tag-commit.sh exited $LASTEXITCODE for $Mode" }
+            "$out".Trim()
+        } finally {
+            $env:PATH = $saved
+            Remove-Item Env:GEI_STUB, Env:GEI_COMMIT, Env:GEI_TAG_OBJECT -ErrorAction SilentlyContinue
+        }
+    }
+    if ((Get-RemoteTag 'present') -ne $commit) { throw 'Positive control failed: a lightweight tag did not resolve to its commit.' }
+    if ((Get-RemoteTag 'annotated') -ne $commit) { throw 'Positive control failed: an annotated tag did not resolve to its commit.' }
+    if ((Get-RemoteTag 'absent') -ne '') { throw 'Positive control failed: an absent tag (404) did not resolve to nothing.' }
+    Write-Output 'Accepted: tag present, annotated tag, tag absent (404)'
+    foreach ($mode in 'server-error', 'rate-limited', 'network', 'garbage') {
+        MustFail "tag lookup that failed ($mode)" { Get-RemoteTag $mode }
+    }
+
+    # The release's benchmark gate (benchmark-run-for-commit.sh): a successful Runtime benchmarks run on the commit that
+    # stored its measurements of the commit's tree on all three platforms. A stand-in gh answers each mode.
+    $benchStub = Join-Path $root 'stub-bench'
+    New-Item -ItemType Directory -Path $benchStub | Out-Null
+    @'
+#!/usr/bin/env bash
+ok() { printf 'HTTP/2.0 200 OK\nContent-Type: application/json\n\n'; printf '%s\n' "$@"; }
+names() { for os in $1; do echo "benchmark-runs-$os-$2"; done; }
+all='ubuntu-latest windows-latest macos-latest'
+url=https://github.com/owner/repo/actions/runs
+case "$GEI_STUB:$*" in
+  tree-error:*git/commits/*) printf 'HTTP/2.0 502 Bad Gateway\n\n{"message":"Server Error"}\n'; exit 1 ;;
+  tree-garbage:*git/commits/*) ok null ;;
+  *:*git/commits/*) ok "$GEI_TREE" ;;
+  none:*/runs\?*) ok 0 ;;
+  runs-error:*/runs\?*) printf 'HTTP/2.0 503 Service Unavailable\n\n{"message":"Unavailable"}\n'; exit 1 ;;
+  runs-network:*/runs\?*) echo 'dial tcp: lookup api.github.com: no such host' >&2; exit 1 ;;
+  runs-garbage:*/runs\?*) ok null ;;
+  runs-redirect:*/runs\?*) printf 'HTTP/2.0 301 Moved Permanently\n\n1\n'; exit 0 ;;
+  many:*/runs\?*) ok 101 ;;
+  other-head:*/runs\?*) ok 1 "7 success ${GEI_COMMIT//a/c} $url/7" ;;
+  failed-run:*/runs\?*) ok 1 "7 failure $GEI_COMMIT $url/7" ;;
+  second:*/runs\?*) ok 2 "8 success $GEI_COMMIT $url/8" "7 success $GEI_COMMIT $url/7" ;;
+  *:*/runs\?*) ok 1 "7 success $GEI_COMMIT $url/7" ;;
+  found:*runs/7/artifacts*) ok 4 benchmark-report.html $(names "$all" "$GEI_TREE") ;;
+  second:*runs/8/artifacts*) ok 2 $(names 'ubuntu-latest windows-latest' "$GEI_TREE") ;;
+  second:*runs/7/artifacts*) ok 3 $(names "$all" "$GEI_TREE") ;;
+  other-tree:*runs/7/artifacts*) ok 3 $(names "$all" "${GEI_TREE//d/e}") ;;
+  two-platforms:*runs/7/artifacts*) ok 2 $(names 'ubuntu-latest windows-latest' "$GEI_TREE") ;;
+  artifacts-limited:*runs/7/artifacts*) printf 'HTTP/2.0 403 Forbidden\n\n{"message":"API rate limit exceeded"}\n'; exit 1 ;;
+  *) echo "unexpected stub call: $GEI_STUB $*" >&2; exit 1 ;;
+esac
+'@ -replace "`r", '' | Set-Content -LiteralPath (Join-Path $benchStub 'gh') -NoNewline
+    if (!$IsWindows) { chmod +x (Join-Path $benchStub 'gh') }
+    $benchScript = Join-Path $PSScriptRoot 'benchmark-run-for-commit.sh'
+    function Get-BenchmarkRun([string] $Mode, [int] $Expect = 0) {
+        $saved = $env:PATH
+        try {
+            $env:PATH = $benchStub + [IO.Path]::PathSeparator + $env:PATH
+            $env:GEI_STUB = $Mode; $env:GEI_COMMIT = $commit; $env:GEI_TREE = 'd' * 40
+            $out = & $bash $benchScript 'owner/repo' $commit 2>$null
+            if ($LASTEXITCODE -ne $Expect) { throw "benchmark-run-for-commit.sh exited $LASTEXITCODE for $Mode, not $Expect" }
+            if ($LASTEXITCODE -ne 0) { throw "benchmark-run-for-commit.sh exited $LASTEXITCODE for $Mode" }
+            "$out".Trim()
+        } finally {
+            $env:PATH = $saved
+            Remove-Item Env:GEI_STUB, Env:GEI_COMMIT, Env:GEI_TREE -ErrorAction SilentlyContinue
+        }
+    }
+    if ((Get-BenchmarkRun 'found') -ne 'https://github.com/owner/repo/actions/runs/7') { throw 'Positive control failed: the benchmark run of the commit was not found.' }
+    if ((Get-BenchmarkRun 'second') -ne 'https://github.com/owner/repo/actions/runs/7') { throw 'Positive control failed: a complete run after an incomplete one was not found.' }
+    Write-Output 'Accepted: a successful benchmark run of the commit on every platform (also after an incomplete one)'
+    # No such run: exit 1. Each one checked to exit exactly 1 (and, by Get-BenchmarkRun, to be refused).
+    foreach ($mode in 'none', 'other-head', 'failed-run', 'other-tree', 'two-platforms') {
+        try { Get-BenchmarkRun $mode 1 } catch { if ($_.Exception.Message -notmatch "exited 1 for $mode`$") { throw } }
+        MustFail "release with no benchmark run of its commit ($mode)" { Get-BenchmarkRun $mode }
+    }
+    # GitHub not answering: exit 2, never taken for "none" or for a pass.
+    foreach ($mode in 'tree-error', 'tree-garbage', 'runs-error', 'runs-network', 'runs-garbage', 'runs-redirect', 'many', 'artifacts-limited') {
+        try { Get-BenchmarkRun $mode 2 } catch { if ($_.Exception.Message -notmatch "exited 2 for $mode`$") { throw } }
+        MustFail "benchmark lookup that failed ($mode)" { Get-BenchmarkRun $mode }
+    }
+    # release.yml: the publish job needs the benchmark job, which fails when the lookup does not succeed.
+    function Assert-ReleaseNeedsBenchmarks([string] $Workflow) {
+        $Workflow = $Workflow -replace "`r", ''
+        if ($Workflow -notmatch '(?m)^  publish:\n(?:^    .*\n)*?^    needs: \[[^\]]*\bbenchmarks\b[^\]]*\]') { throw 'The publish job does not need the benchmarks job.' }
+        if ($Workflow -notmatch '(?m)^  benchmarks:\n(?:^    .*\n|^\s*\n)*?^          run=\$\(bash \.github/scripts/benchmark-run-for-commit\.sh "\$GH_REPO" "\$COMMIT"\) \|\| exit 1$') {
+            throw 'The benchmarks job does not stop on a failed lookup.'
+        }
+        if ($Workflow -match '(?m)^  benchmarks:\n(?:^    .*\n|^\s*\n)*?^    (if|continue-on-error):') { throw 'The benchmarks job can be skipped or fail without stopping the release.' }
+    }
+    $release = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../workflows/release.yml') -Raw
+    Assert-ReleaseNeedsBenchmarks $release
+    Write-Output 'Accepted: release.yml publishes only after a successful benchmark lookup'
+    MustFail 'a release that does not wait for the benchmarks' { Assert-ReleaseNeedsBenchmarks ($release -replace 'editor, benchmarks, package', 'editor, package') }
+    MustFail 'a benchmark lookup whose failure is ignored' { Assert-ReleaseNeedsBenchmarks ($release -replace '"\$COMMIT"\) \|\| exit 1', '"$COMMIT") || true') }
+    MustFail 'a benchmark job allowed to fail' { Assert-ReleaseNeedsBenchmarks ($release -replace "(?m)^(  benchmarks:\n    name: .*\n)", "`$1    continue-on-error: true`n") }
+    # A job that may run on Windows must not leave a step's shell to the platform: there the default is pwsh, where
+    # "$TEST_PROJECT" is an undefined PowerShell variable, not the environment variable (it expanded to "").
+    function Get-ShelllessMatrixSteps([string] $Text, [string] $File) {
+        $jobs = [regex]::Split(($Text -replace "`r", ''), '(?m)^(?=  [A-Za-z0-9_-]+:\s*$)')
+        foreach ($job in $jobs | Where-Object { $_ -match '(?m)^    runs-on: .*matrix' }) {
+            if ($job -match '(?m)^    defaults:\s*\n      run:\s*\n        shell: ') { continue }
+            foreach ($step in [regex]::Split($job, '(?m)^(?=      - )')) {
+                if ($step -match '(?m)^      (- |  )run:' -and $step -notmatch '(?m)^        shell: ') {
+                    "${File}: $((($step -split "`n")[0]).Trim())"
+                }
+            }
+        }
+    }
+    $workflows = Join-Path $PSScriptRoot '../workflows'
+    $shellless = @(foreach ($wf in Get-ChildItem -LiteralPath $workflows -Filter '*.yml') {
+        Get-ShelllessMatrixSteps (Get-Content -LiteralPath $wf.FullName -Raw) $wf.Name
+    })
+    if ($shellless) { throw "Matrix job steps without a shell (pwsh on Windows): $($shellless -join '; ')" }
+    $tests = Get-Content -LiteralPath (Join-Path $workflows 'tests.yml') -Raw
+    $broken = $tests -replace '(?m)^    defaults:\s*\n      run:\s*\n        shell: bash\s*\n', ''
+    MustFail 'matrix step without a shell (the Restore step before the fix)' {
+        if (@(Get-ShelllessMatrixSteps $broken 'tests.yml').Count) { throw 'found' }
+    }
+
+    # Documentation-only pull requests: tests read docs/*.md and every Markdown file, so CI must still run them. The
+    # "What to run" decision of ci.yml runs as written, in a scratch repository, for a docs-only change and a code change;
+    # the Tests job must have no condition, and "CI passed" must not count a skipped Tests job as a pass.
+    $ci = (Get-Content -LiteralPath (Join-Path $workflows 'ci.yml') -Raw) -replace "`r", ''
+    function Get-Decision([string] $Workflow, [string[]] $Files) {
+        $lines = $Workflow -split "`n"
+        $at = [array]::IndexOf($lines, '        id: decide')
+        while ($at -ge 0 -and $at -lt $lines.Count -and $lines[$at] -ne '        run: |') { $at++ }
+        if ($at -lt 0 -or $at -ge $lines.Count) { throw 'No decide step in ci.yml' }
+        $body = @(foreach ($line in $lines[($at + 1)..($lines.Count - 1)]) {
+            if ($line.Trim() -and !$line.StartsWith(' ' * 10)) { break }
+            if ($line.Length -ge 10) { $line.Substring(10) } else { '' }
+        }) -join "`n"
+        $repo = Join-Path $root ("decide-" + [guid]::NewGuid())
+        New-Item -ItemType Directory -Path $repo | Out-Null
+        Push-Location $repo
+        try {
+            git init -q; git config user.email ci@example.invalid; git config user.name ci
+            'x' | Set-Content seed; git add -A; git commit -qm base
+            $base = git rev-parse HEAD
+            foreach ($f in $Files) { New-Item -ItemType Directory -Force (Split-Path -Parent "./$f") | Out-Null; 'changed' | Set-Content $f }
+            git add -A; git commit -qm head
+            $head = git rev-parse HEAD
+            $body | Set-Content decide.sh -NoNewline
+            $env:EVENT = 'pull_request'; $env:DRAFT = 'false'; $env:BASE = $base; $env:HEAD = $head
+            $env:GITHUB_OUTPUT = Join-Path $repo 'output.txt'; $env:GITHUB_STEP_SUMMARY = Join-Path $repo 'summary.md'
+            & $bash -e decide.sh | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "decide step exited $LASTEXITCODE" }
+            $out = @{}; foreach ($line in Get-Content output.txt) { $k, $v = $line -split '=', 2; $out[$k] = $v }
+            $out
+        } finally {
+            Pop-Location
+            Remove-Item Env:EVENT, Env:DRAFT, Env:BASE, Env:HEAD, Env:GITHUB_OUTPUT, Env:GITHUB_STEP_SUMMARY -ErrorAction SilentlyContinue
+        }
+    }
+    function Assert-TestsRunOnDocs([string] $Workflow) {
+        $docs = Get-Decision $Workflow 'docs/limits.md', 'README.md'
+        if (@($docs.platforms | ConvertFrom-Json).Count -lt 1) { throw "A docs-only change tests on no platform: $($docs.platforms)" }
+        $code = Get-Decision $Workflow 'addons/godot_enhanced_input/Runtime/X.cs', 'docs/limits.md'
+        if ($code.code -ne 'true' -or @($code.platforms | ConvertFrom-Json).Count -ne 3) { throw "A code change does not test everywhere: $($code.platforms)" }
+        if ($Workflow -match '(?m)^  tests:\n(?:^    .*\n)*?^    if:') { throw 'The Tests job has a condition: it can be skipped.' }
+        if ($Workflow -match '(?m)TESTS" == skipped') { throw '"CI passed" accepts a skipped Tests job.' }
+    }
+    Assert-TestsRunOnDocs $ci
+    Write-Output 'Accepted: a docs-only change runs the tests on Linux; a code change on every platform'
+    # The two halves of the skip ci.yml had at 186a65de.
+    $skipJob = $ci -replace "(?m)^(  tests:\n    name: Tests\n    needs: changes\n)", "`$1    if: needs.changes.outputs.code == 'true'`n"
+    if ($skipJob -eq $ci) { throw 'Could not build the skipped-Tests control.' }
+    MustFail 'a Tests job skipped for documentation' { Assert-TestsRunOnDocs $skipJob }
+    $acceptSkip = $ci -replace '(?m)^(          if \[\[ "\$CHANGES" != success)', "          if [[ `"`$TESTS`" == skipped && `"`$CODE`" == false ]]; then TESTS=success; fi`n`$1"
+    if ($acceptSkip -eq $ci) { throw 'Could not build the accepted-skip control.' }
+    MustFail '"CI passed" counting a skipped Tests job as a pass' { Assert-TestsRunOnDocs $acceptSkip }
+    $noTests = $ci -replace "platforms='\[`"ubuntu-latest`"\]'", "platforms='[]'"
+    MustFail 'a docs-only change tested on no platform' { Assert-TestsRunOnDocs $noTests }
+
+    # Engine and bridge errors in test output (Test-EngineLog.ps1 with the real allow-list and test sources).
+    $engineLog = Join-Path $PSScriptRoot 'Test-EngineLog.ps1'
+    $checkout = Join-Path $PSScriptRoot '../..'
+    $logDir = Join-Path $root 'logs'
+    New-Item -ItemType Directory -Path $logDir | Out-Null
+    function Write-Log([string] $Name, [string[]] $Lines) {
+        $file = Join-Path $logDir "$Name.log"
+        @('Test run summary: Passed!', '  total: 2') + $Lines | Set-Content -LiteralPath $file
+        $file
+    }
+    # The known teardown disconnect (allowed only as seen: from the managed Dispose ParityWorld.Dispose calls, once per
+    # log), with the lines that make it that one; each control below changes one thing, and a disconnect that is not
+    # this one must fail.
+    function Get-Disconnect([string] $Who = 'p2 (user 1.1@2349)', [string] $Signal = 'DeviceLost', [string] $Callable = 'InputUser.cs::EventSignalMiddleman::DeviceLost', [string[]] $Frames) {
+        $class, $member = $Callable -split '::', 2
+        @("ERROR: Attempt to disconnect a nonexistent connection from '$Who'. Signal: '$Signal', callable: 'RefCounted($class)::$member'.",
+            '   at: Object::_disconnect (.\core/object/object.cpp:1713)',
+            '   C# backtrace (most recent call first):') + $Frames
+    }
+    $teardownFrames = @(
+        '       [0] void Godot.GodotObject.Dispose(bool)',
+        '       [1] void Godot.GodotObject.Dispose()',
+        '       [2] void GodotEnhancedInput.Tests.Api.Behavior.ParityWorld.Dispose() (/home/runner/work/r/r/GodotEnhancedInput.Tests/Api/Behavior/BehaviorParity.cs:185)',
+        '       [3] GodotEnhancedInput.Tests.Api.Behavior.BehaviorParityTests+Side GodotEnhancedInput.Tests.Api.Behavior.BehaviorParityTests.Run(GodotEnhancedInput.Tests.Api.Behavior.BehaviorCase, bool)')
+    $teardown = Get-Disconnect -Frames $teardownFrames
+    $provoked = Write-Log 'provoked' @(
+        "SCRIPT ERROR: Invalid call. Nonexistent function 'set_callable' in base 'Resource (PredicateCondition.cs)'.",
+        '   at: GDScript::callp (modules/gdscript/gdscript.cpp:1)',
+        'ERROR: System.InvalidOperationException: a failing prompt handler',
+        "ERROR: Failed loading resource: /tmp/gei-resource-save-1-ab12/action.tres.",
+        "ERROR: /tmp/gei-inputmap-import-42-0718e02018e54d3c9889bff8fb7216f6/move_left.tres:1 - Parse Error: Expected '['.",
+        "ERROR: Error loading resource: 'C:/Temp/gei-inputmap-import-7-cb356c29d8114fd4b12fc08be517adcc/Input_Map_3.tres'.",
+        "$([char]27)[31mERROR: Can't send message. No active debugger$([char]27)[0m",
+        'ERROR: [GodotEnhancedInput] on: no action "jmup".') + $teardown
+    & $engineLog -Path $provoked -SourceRoot $checkout
+    $cases = [ordered]@{
+        'a bridge exception (Handle is not initialized)' = 'ERROR: System.InvalidOperationException: Handle is not initialized.'
+        'a disconnect from a finalizer' = "ERROR: Attempt to disconnect a nonexistent connection from '<RefCounted#-1>'. Signal: 'ActionStarted', callable: 'RefCounted(InputUser.cs)::EventSignalMiddleman::ActionStarted'."
+        "a bridge error inside the add-on's own diagnostic" = 'ERROR: [GodotEnhancedInput] PadSink: releasing an output failed: System.InvalidOperationException: Handle is not initialized.'
+        'an engine error no test provokes' = 'ERROR: Leaked unsafe reference to object: user 0.1@1 (user 0.1@1)'
+        'an allowed message from another folder' = 'ERROR: Failed loading resource: /tmp/some-other-test/action.tres.'
+        'an import error on a file no test damages' = 'ERROR: Failed loading resource: /tmp/gei-inputmap-import-42-0718e02018e54d3c9889bff8fb7216f6/jump.tres.'
+        'an import error below the test folder' = 'ERROR: Failed loading resource: /tmp/gei-inputmap-import-42-0718e02018e54d3c9889bff8fb7216f6/sub/a.tres.'
+        'a script error on a type outside the parity list' = "SCRIPT ERROR: Invalid call. Nonexistent function 'jump' in base 'Node (Player.gd)'."
+        'a colored engine error' = "$([char]27)[1;31mERROR: Condition `"!is_inside_tree()`" is true. Returning: Rect2()$([char]27)[0m"
+        'a crash' = 'handle_crash: Program crashed with signal 11'
+        'the teardown disconnect raised by a finalizer' = Get-Disconnect -Frames @(
+            '       [0] void Godot.GodotObject.Dispose(bool)', '       [1] void Godot.GodotObject.Finalize()', '       [2] uint System.GC.RunFinalizers()')
+        'the teardown disconnect raised during a row, not the teardown' = Get-Disconnect -Frames @(
+            '       [0] void Godot.GodotObject.Dispose(bool)', '       [1] void Godot.GodotObject.Dispose()',
+            '       [2] void GodotEnhancedInput.Tests.Api.Behavior.BehaviorParityTests.Row(string)')
+        'the teardown disconnect with no backtrace' = Get-Disconnect -Frames @()
+        "the teardown disconnect of a feature's middleman" = Get-Disconnect -Callable 'InputUserPrompts.cs::EventSignalMiddleman::DeviceLost' -Frames $teardownFrames
+        'the teardown disconnect of another signal than its callable' = Get-Disconnect -Callable 'InputUser.cs::EventSignalMiddleman::ActionStarted' -Frames $teardownFrames
+        'the teardown disconnect of a user no parity world makes' = Get-Disconnect -Who 'player (user 0.1@7)' -Frames $teardownFrames
+        'the teardown disconnect twice in one log' = $teardown + $teardown
+    }
+    foreach ($case in $cases.Keys) {
+        $file = Write-Log 'bad' @($cases[$case])
+        MustFail $case { & $engineLog -Path $file -SourceRoot $checkout }
+    }
+    MustFail 'a missing test output' { & $engineLog -Path (Join-Path $logDir 'absent.log') }
+    $stale = Join-Path $root 'stale-allowlist.txt'
+    'GodotEnhancedInput.Tests.NoSuchTests | ^ERROR: anything$' | Set-Content -LiteralPath $stale
+    MustFail 'an allow-list entry naming a test class that does not exist' { & $engineLog -Path $provoked -AllowList $stale -SourceRoot $checkout }
     Write-Output 'CI evidence negative controls passed.'
 } finally {
     Remove-Item -LiteralPath $root -Recurse -Force

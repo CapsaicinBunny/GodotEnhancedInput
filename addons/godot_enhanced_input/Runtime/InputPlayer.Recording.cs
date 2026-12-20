@@ -10,26 +10,108 @@ internal partial class InputPlayer
 
     private InputRecording _recording;
     private RecordedTick _recordingPending;
-    private List<RecordedInput> PendingRecordingInputs => (_recordingPending ??= new()).Inputs;
+    private List<RecordedInput> PendingRecordingInputs => (_recordingPending ??= new()).Inputs;   // added to only through AddRecorded
+
+    // The recording's size budget (SavedJsonFormats.Recording.MaxBytes, Step 6 D9): an upper bound of what the ticks
+    // recorded so far and the tick being recorded add to the saved text, from the writer's own encoding of each entry as
+    // it is recorded. Once the next entry or tick would not fit, or an entry cannot be written at all (a custom payload
+    // that cannot write itself), the recording keeps the whole ticks it has, records nothing more until it is stopped,
+    // and says why once. The bound holds for the save when every entry writes itself then as it did when recorded.
+    [IgnoreMember]
+    private long _recordedBytes, _pendingRecordedBytes;
+    [IgnoreMember]
+    private bool _recordingFull;
+    [IgnoreMember]
+    private string _recordingStoppedBy;
+
+    /// <summary>Whether the recording being made stopped growing: it reached its size budget or an entry could not be written (tests, diagnostics).</summary>
+    [IgnoreMember]
+    internal bool RecordingFull => _recordingFull;
+
+    /// <summary>Why the recording being made stopped growing, as logged; null while it grows (tests, diagnostics).</summary>
+    [IgnoreMember]
+    internal string RecordingStoppedBy => _recordingStoppedBy;
+
+    /// <summary>The upper bound of the saved size of the recording being made, as counted against its budget (tests).</summary>
+    [IgnoreMember]
+    internal long RecordingBytesBound => _recordedBytes + _pendingRecordedBytes;
+
+    // Adds an entry to the tick being recorded, while the recording has room for it.
+    [IgnoreMember]
+    private void AddRecorded(RecordedInput input)
+    {
+        if (_recordingFull) return;
+        // Measuring the entry runs a custom payload's own TypeId and ToJson: their failure stops the recording, never the
+        // input (the caller applies it as with no recording).
+        long size = InputRecording.EntryBytesBound(input, out var failure);
+        if (failure != null)
+        {
+            StopRecordingUnwritable(input, failure);
+            return;
+        }
+        if (_recordedBytes + _pendingRecordedBytes + size + InputRecording.TickBytesBound > SavedJsonFormats.Recording.MaxBytes)
+        {
+            StopGrowingRecording();
+            return;
+        }
+        _pendingRecordedBytes += size;
+        PendingRecordingInputs.Add(input);
+    }
+
+    [IgnoreMember]
+    private void StopGrowingRecording()
+    {
+        EndRecordingGrowth($"The recording reached {SavedJsonFormats.Recording.MaxSize}, the most a recording may be");
+        GD.PushWarning($"[GodotEnhancedInput] {_recordingStoppedBy}: it keeps the {_recording.Ticks.Count} ticks recorded so far and records nothing more until it is stopped.");
+    }
+
+    // An entry the recording cannot write: kept out, with the rest of its tick, and nothing more is recorded. The recording
+    // never holds an entry it could not write, nor a tick without one of its entries.
+    [IgnoreMember]
+    private void StopRecordingUnwritable(RecordedInput input, System.Exception failure)
+    {
+        string what = input.Payload is ICustomInputPayload payload
+            ? $"the custom payload {payload.GetType().FullName} of a recorded {input.Kind} entry could not be written as JSON"
+            : $"a recorded {input.Kind} entry could not be written as JSON";
+        EndRecordingGrowth($"The recording stopped: {what} ({failure.GetType().Name}: {failure.Message})");
+        GD.PushError($"[GodotEnhancedInput] {Who()}: {_recordingStoppedBy}. It keeps the {_recording.Ticks.Count} whole ticks recorded before this one and records nothing more until it is stopped; input goes on as without a recording.\n{failure}");
+    }
+
+    [IgnoreMember]
+    private void EndRecordingGrowth(string why)
+    {
+        _recordingFull = true;
+        _recordingStoppedBy = why;
+        _recordingPending = null;   // a tick is kept whole or not at all
+        _pendingRecordedBytes = 0;
+    }
     private InputRecording _replay;
+    [IgnoreMember]
     private int _replayIndex;
+    [IgnoreMember]
     private bool _replayFeeding;
+    [IgnoreMember]
     private bool _replayEndsThisTick;
+    [IgnoreMember]
     private double _replayClock;   // seconds of the replay played so far (stamps replayed samples)
 
     /// <summary>Whether input is being recorded.</summary>
+    [IgnoreMember]
     public bool IsRecording => _recording != null;
 
     /// <summary>Whether a recording is being replayed (live input is ignored meanwhile).</summary>
+    [IgnoreMember]
     public bool IsReplaying => _replay != null;
 
     /// <summary>The next tick of the replay to play (0-based).</summary>
+    [IgnoreMember]
     public int ReplayPosition => _replayIndex;
 
     /// <summary>
     /// The kind of controller of a joypad (by index): from the recording being replayed when it names it, else the
     /// connected pad's. Mappings limited to some controllers read only theirs (see <see cref="ActionBinding.Controllers"/>).
     /// </summary>
+    [IgnoreMember]
     private ControllerFamily PadFamily(int joypad)
     {
         if (_replay != null && _replay.Pads.TryGetValue(joypad, out var recorded)) return recorded;
@@ -37,6 +119,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>The kind of an XR controller (by index): from the recording being replayed when it names it, else the connected one's.</summary>
+    [IgnoreMember]
     private ControllerFamily XRFamily(int index)
     {
         if (_replay != null && _replay.XRControllers.TryGetValue(index, out var recorded)) return recorded;
@@ -44,6 +127,7 @@ internal partial class InputPlayer
     }
 
     // Keeps each connected pad's and XR controller's kind in the recording, so a replay limits mappings the same way.
+    [IgnoreMember]
     private void NoteRecordedPads()
     {
         if (_recording == null || GetParent() is not EnhancedInput system) return;
@@ -66,11 +150,15 @@ internal partial class InputPlayer
     {
         _recording = new InputRecording { Notes = notes ?? string.Empty };
         _recordingPending = null;
+        _recordingFull = false;
+        _recordingStoppedBy = null;
+        _pendingRecordedBytes = 0;
         NoteRecordedPads();
+        _recordedBytes = _recording.HeaderBytesBound();
         // Enum actions remember their option between ticks: the replay starts from the same selections (−1: none yet).
         foreach (var state in GetAllStates())
             if (state.Action.ValueKind == ActionValueKind.Enum)
-                PendingRecordingInputs.Add(new RecordedInput { Kind = RecordedInputKind.EnumInitial, Name = state.Action.Id, ValueKind = state.EnumIndex, Stamp = Raw.Clock() });
+                AddRecorded(new RecordedInput { Kind = RecordedInputKind.EnumInitial, Name = state.Action.Id, ValueKind = state.EnumIndex, Stamp = Raw.Clock() });
         return _recording;
     }
 
@@ -104,12 +192,14 @@ internal partial class InputPlayer
     }
 
     /// <summary>Stops a replay early. Live input is accepted again.</summary>
+    [IgnoreMember]
     public void StopReplay()
     {
         if (_replay == null) return;
         FinishReplay();
     }
 
+    [IgnoreMember]
     private void FinishReplay()
     {
         // Whatever the replay still held ends, as cut off by the replay (natural end or stopped early).
@@ -127,8 +217,10 @@ internal partial class InputPlayer
     /// </summary>
     internal void ReceiveDeviceControl(in SourceKey key, Vector4 value, bool tracked = false, ulong arrivedUsec = 0)
     {
-        if (LiveInputBlocked) return;
-        if (_recording != null) PendingRecordingInputs.Add(new RecordedInput { Kind = RecordedInputKind.DeviceControl, Name = key.Name, Device = key.Device, Value = value, Tracked = tracked, Stamp = arrivedUsec != 0 ? arrivedUsec : Raw.Clock() });
+        // A sample that is not finite (NaN, an infinity) is broken: dropped, so the control keeps its last valid value
+        // (and one never set stays unset). A release is a reading of 0, never a broken one.
+        if (LiveInputBlocked || !FiniteInput.IsFinite(value)) return;
+        if (_recording != null) AddRecorded(new RecordedInput { Kind = RecordedInputKind.DeviceControl, Name = key.Name, Device = key.Device, Value = value, Tracked = tracked, Stamp = arrivedUsec != 0 ? arrivedUsec : Raw.Clock() });
         if (tracked) Raw.MarkTracked(key);
         if (arrivedUsec == 0) Raw.Set(key, value);
         else
@@ -147,6 +239,7 @@ internal partial class InputPlayer
         if (!tracked) TrackCustomDevice(key, value);
     }
 
+    [IgnoreMember]
     private uint _poseSequence;
     private readonly System.Collections.Generic.Dictionary<(string Type, string Pose, int Device), PoseChannels> _poseKeys = new();
 
@@ -175,16 +268,29 @@ internal partial class InputPlayer
     /// </summary>
     internal void ReceivePose(string deviceType, int device, string poseName, in InputPose pose)
     {
-        if (LiveInputBlocked) return;
+        // A pose is one sample: a tracked part that is not finite makes it a broken sample, dropped whole, so the pose
+        // keeps its last valid sample (its parts stay one coherent sample). Lost tracking is no broken sample.
+        if (LiveInputBlocked || !FiniteTrackedParts(pose)) return;
         uint sequence = ++_poseSequence;
         if (_recording != null)
-            PendingRecordingInputs.Add(new RecordedInput
+            AddRecorded(new RecordedInput
             {
                 Kind = RecordedInputKind.Pose, Name = deviceType + "/" + poseName, Device = device,
                 Value = V4(pose.Position), Lane1 = ActionValue.FromQuaternion(pose.Rotation == default ? Quaternion.Identity : pose.Rotation),
                 Lane2 = V4(pose.LinearVelocity), Lane3 = V4(pose.AngularVelocity), Flags = (int)pose.Tracking, Sequence = sequence, Stamp = Raw.Clock(),
             });
         ApplyPose(deviceType, device, poseName, pose, sequence);
+    }
+
+    private static bool FiniteTrackedParts(in InputPose pose)
+    {
+        var tracking = pose.Tracking;
+        static bool Finite(Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
+        var r = pose.Rotation;
+        return ((tracking & TrackingFlags.Position) == 0 || Finite(pose.Position))
+            && ((tracking & TrackingFlags.Rotation) == 0 || (float.IsFinite(r.X) && float.IsFinite(r.Y) && float.IsFinite(r.Z) && float.IsFinite(r.W)))
+            && ((tracking & TrackingFlags.LinearVelocity) == 0 || Finite(pose.LinearVelocity))
+            && ((tracking & TrackingFlags.AngularVelocity) == 0 || Finite(pose.AngularVelocity));
     }
 
     private void ApplyPose(string deviceType, int device, string poseName, in InputPose pose, uint sequence)
@@ -225,6 +331,7 @@ internal partial class InputPlayer
         else if (Raw.IsPresent(key)) Raw.Cancel(key, InputEndReason.TrackingLost);
     }
 
+    [IgnoreMember]
     private static Vector4 V4(Vector3 v) => new(v.X, v.Y, v.Z, 0f);
 
     private readonly System.Collections.Generic.Dictionary<(string Type, string Name, int Device), SourceKey> _payloadKeys = new();
@@ -245,7 +352,7 @@ internal partial class InputPlayer
         if (LiveInputBlocked) return;
         uint sequence = ++_poseSequence;
         if (_recording != null)
-            PendingRecordingInputs.Add(new RecordedInput
+            AddRecorded(new RecordedInput
             {
                 Kind = RecordedInputKind.Skeleton, Name = deviceType + "/" + name, Device = device, Payload = skeleton, Sequence = sequence, Stamp = Raw.Clock(),
             });
@@ -282,7 +389,7 @@ internal partial class InputPlayer
         if (LiveInputBlocked) return;
         uint sequence = ++_poseSequence;
         if (_recording != null)
-            PendingRecordingInputs.Add(new RecordedInput
+            AddRecorded(new RecordedInput
             {
                 Kind = RecordedInputKind.Custom, Name = deviceType + "/" + control, Device = device, Value = sample.Raw, Lane1 = sample.Lane1,
                 Lane2 = sample.Lane2, Lane3 = sample.Lane3, Flags = (int)sample.Flags, Payload = sample.Payload, Sequence = sequence, Stamp = Raw.Clock(),
@@ -319,48 +426,69 @@ internal partial class InputPlayer
     }
 
     /// <summary>A polled sensor value (recorded while recording; replays play it back instead of polling).</summary>
+    [IgnoreMember]
     internal void ReceiveSensor(MotionSensor sensor, int device, Vector4 value)
     {
-        if (LiveInputBlocked) return;
+        if (LiveInputBlocked || !FiniteInput.IsFinite(value)) return;   // a broken reading: the last valid one stays
         var key = SourceKey.ForMotion(sensor, device);
         if (_recording != null && Raw.GetCurrent(key) != value)
-            PendingRecordingInputs.Add(new RecordedInput { Kind = RecordedInputKind.Sensor, Sensor = sensor, Device = device, Value = value, Stamp = Raw.Clock() });
+            AddRecorded(new RecordedInput { Kind = RecordedInputKind.Sensor, Sensor = sensor, Device = device, Value = value, Stamp = Raw.Clock() });
         Raw.Set(key, value);
     }
 
     /// <summary>A polled value of any channel (a joypad touchpad): recorded while recording; replays play it back.</summary>
     internal void ReceiveChannel(in SourceKey key, Vector4 value)
     {
-        if (LiveInputBlocked) return;
+        if (LiveInputBlocked || !FiniteInput.IsFinite(value)) return;   // a broken reading: the last valid one stays
         if (_recording != null && Raw.GetCurrent(key) != value)
-            PendingRecordingInputs.Add(new RecordedInput { Kind = RecordedInputKind.Channel, ChannelKind = key.Kind, Code = key.Code, Device = key.Device, Name = key.Name, Value = value, Stamp = Raw.Clock() });
+            AddRecorded(new RecordedInput { Kind = RecordedInputKind.Channel, ChannelKind = key.Kind, Code = key.Code, Device = key.Device, Name = key.Name, Value = value, Stamp = Raw.Clock() });
         Raw.Set(key, value);
     }
 
     /// <summary>True when live input must be ignored because a replay is running.</summary>
+    [IgnoreMember]
     private bool LiveInputBlocked => _replay != null && !_replayFeeding;
 
     private void Record(RecordedInput input)
     {
         if (_recording == null || _replayFeeding) return;
         input.Stamp = Raw.Clock();
-        PendingRecordingInputs.Add(input);
+        AddRecorded(input);
     }
 
+    [IgnoreMember]
     private void RecordEvent(InputEvent @event, IntakeStage stage)
     {
         if (_recording == null || _replayFeeding) return;
         if (@event.Duplicate() is InputEvent copy)
-            PendingRecordingInputs.Add(new RecordedInput { Kind = RecordedInputKind.Event, Event = copy, Stage = stage, Stamp = Raw.Clock() });
+            AddRecorded(new RecordedInput { Kind = RecordedInputKind.Event, Event = copy, Stage = stage, Stamp = Raw.Clock() });
     }
 
     /// <summary>Records a cut-off of raw input (one channel, or everything when <paramref name="key"/> is null).</summary>
     private void RecordCutOff(SourceKey? key, InputEndReason reason)
     {
         if (_recording == null || _replayFeeding) return;
-        PendingRecordingInputs.Add(key is { } k
-            ? new RecordedInput { Kind = RecordedInputKind.Cancel, ChannelKind = k.Kind, Code = k.Code, Device = k.Device, Name = k.Name, Reason = reason, Stamp = Raw.Clock() }
+        AddRecorded(key is { } k
+            ? new RecordedInput { Kind = RecordedInputKind.Cancel, ChannelKind = k.Kind, Code = k.Code, Device = k.Device, Name = k.Name, Reason = reason, Sequence = LossNumber(), Stamp = Raw.Clock() }
             : new RecordedInput { Kind = RecordedInputKind.ClearAll, Reason = reason, Stamp = Raw.Clock() });
+    }
+
+    [IgnoreMember] private long _lastRecordedLoss;
+    [IgnoreMember] private uint _recordedLosses;
+
+    // The cut-offs of one loss (one event group: a pad lost, a window's input cleared) share a number, so a replay cuts
+    // them in one step as the live run did; a cut-off on its own has none (0).
+    [IgnoreMember]
+    private uint LossNumber()
+    {
+        long group = Raw.OpenEventGroup;
+        if (group == 0) return 0;
+        if (group != _lastRecordedLoss)
+        {
+            _lastRecordedLoss = group;
+            if (++_recordedLosses == 0) _recordedLosses = 1;
+        }
+        return _recordedLosses;
     }
 
     /// <summary>
@@ -368,6 +496,7 @@ internal partial class InputPlayer
     /// each input at the moment within it that it arrived — or feeds the next replayed one at its recorded
     /// moments. Returns the delta to use.
     /// </summary>
+    [IgnoreMember]
     private double BeginTickRecording(double delta, ulong now)
     {
         if (_replay != null)
@@ -376,11 +505,20 @@ internal partial class InputPlayer
             _replayFeeding = true;
             bool frozen = Raw.Frozen;
             Raw.Frozen = false;
+            uint openLoss = 0;
             try
             {
                 if (tick.ExistingInputs is { } inputs)
                     foreach (var input in inputs)
                     {
+                        // Cut-offs numbered as one loss are cut in one input event, as they were live.
+                        uint loss = input.Kind == RecordedInputKind.Cancel ? input.Sequence : 0;
+                        if (loss != openLoss)
+                        {
+                            if (openLoss != 0) Raw.EndEventGroup();
+                            if (loss != 0) Raw.BeginEventGroup();
+                            openLoss = loss;
+                        }
                         Raw.FractionOverride = input.At;
                         // Samples are stamped with the input's recorded moment (microseconds since the replay began).
                         Raw.StampOverride = 1 + (ulong)System.Math.Round((_replayClock + input.At * tick.Delta) * 1_000_000.0);
@@ -390,6 +528,7 @@ internal partial class InputPlayer
             }
             finally
             {
+                if (openLoss != 0) Raw.EndEventGroup();
                 Raw.FractionOverride = double.NaN;
                 Raw.StampOverride = 0;
                 Raw.Frozen = frozen;
@@ -402,6 +541,14 @@ internal partial class InputPlayer
         if (_recording != null)
         {
             ulong start = _lastFrameUsec;
+            if (_recordingFull) return delta;
+            if (_recordedBytes + _pendingRecordedBytes + InputRecording.TickBytesBound > SavedJsonFormats.Recording.MaxBytes)
+            {
+                StopGrowingRecording();
+                return delta;
+            }
+            _recordedBytes += _pendingRecordedBytes + InputRecording.TickBytesBound;
+            _pendingRecordedBytes = 0;
             var tick = _recordingPending ?? new RecordedTick();
             if (tick.ExistingInputs is { } inputs)
                 foreach (var input in inputs)
@@ -414,6 +561,7 @@ internal partial class InputPlayer
         return delta;
     }
 
+    [IgnoreMember]
     private void EndTickRecording()
     {
         if (_replayEndsThisTick) FinishReplay();

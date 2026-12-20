@@ -1,0 +1,852 @@
+resource AccelerationModifier res://addons/godot_enhanced_input/Modifiers/AccelerationModifier.cs uid://38bnokfejrf7
+  Acceleration Float = 0.001
+  EdgeThreshold Float = 0.9
+  Enabled Bool = true
+  Exponent Float = 1.0
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  MaxGain Float = 4.0
+  Mode Int enum 0=Speed 1=EdgeRamp = 0
+  RampDelay Float = 0.15
+  RampTime Float = 0.5
+resource ActionBinding res://addons/godot_enhanced_input/Resources/ActionBinding.cs uid://qx7n2odsjp8c
+  Action Object holds EnhancedInputAction = null
+  Controllers Int flags 0=None 1=Xbox360 2=XboxOne 4=XboxSeries 8=XboxElite 16=PlayStation3 32=PlayStation4 64=PlayStation5 128=PlayStation5Edge 256=SwitchPro 512=JoyConPair 1024=JoyConLeft 2048=JoyConRight 4096=NintendoOther 8192=SteamDeck 16384=SteamController 32768=SteamVirtual 65536=Generic 131072=ViveController 262144=ValveIndex 524288=MetaTouch 1048576=MixedReality = 0
+  Groups PackedStringArray = PackedStringArray()
+  Id String = ""
+  Modifiers Array holds InputModifier = []
+  OptionId String = ""
+  PromptFlair Object holds Texture2D = null
+  PromptGlyph Object holds Texture2D = null
+  PromptGlyphsByFamily Dictionary holds Texture2D = {}
+  PromptTint Color = Color(1, 1, 1, 0)
+  RebindCategory String = ""
+  RebindDisplayName String = ""
+  RebindFormerIds PackedStringArray = PackedStringArray()
+  RebindId String = ""
+  Source Object holds InputSource = null
+  Triggers Array holds InputTrigger = []
+resource ActionEventCondition res://addons/godot_enhanced_input/Conditions/ActionEventCondition.cs uid://cop34gtsekxw2
+  Action Object holds EnhancedInputAction = null
+  Events Int flags 0=None 1=Started 2=Ongoing 4=Triggered 8=Completed 16=Canceled 31=All = 4
+resource ActionEventEffect res://addons/godot_enhanced_input/Sequences/ActionEventEffect.cs uid://dvnqblr3jgdxr
+  Action Object holds EnhancedInputAction = null
+  Haptic Object holds HapticEffect = null
+  Kind Int enum 0=Event 1=FireAction 2=Haptic 3=SetVariable = 0
+  Name StringName = &"event"
+  Strength Float = 1.0
+  Value Float = 1.0
+  Variable String = ""
+  When Int enum 0=Raised 1=Started 2=Triggered 3=Completed 4=Canceled 5=MacroStep 6=MacroDone 7=MacroFailed = 0
+resource ActionHeldCondition res://addons/godot_enhanced_input/Conditions/ActionHeldCondition.cs uid://c3gpq2v7lvuu1
+  Action Object holds EnhancedInputAction = null
+resource ActionLayoutOverride res://addons/godot_enhanced_input/Resources/ActionLayoutOverride.cs uid://pwkhmtxt4dxa
+  Accumulation Int enum 0=Strongest 1=Sum = 0
+  ActionId String = ""
+  Events Array holds ActionEventEffect = []
+  Fields Int flags 0=None 1=Modifiers 2=Triggers 4=Events 8=Accumulation = 0
+  Modifiers Array holds InputModifier = []
+  Triggers Array holds InputTrigger = []
+resource ActionStatusCondition res://addons/godot_enhanced_input/Conditions/ActionStatusCondition.cs uid://c6y6yr5r7v42d
+  Action Object holds EnhancedInputAction = null
+  Joint String = ""
+  Status Int enum 0=Present 1=Valid 2=Actuated 3=Tracked 4=PositionTracked 5=RotationTracked 6=VelocityTracked 7=Hovering 8=Eraser 9=Latched 10=JointTracked = 0
+resource ActionTriggeredCondition res://addons/godot_enhanced_input/Conditions/ActionTriggeredCondition.cs uid://dekxssfie5666
+  Action Object holds EnhancedInputAction = null
+resource ActionValueCondition res://addons/godot_enhanced_input/Conditions/ActionValueCondition.cs uid://n5mo452ncxp1
+  Action Object holds EnhancedInputAction = null
+  Comparison Int enum 0=Above 1=Below 2=Between 3=Outside = 0
+  Component Int = -1
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  Level Float = 0.5
+  UpperLevel Float = 1.0
+resource AllOfCondition res://addons/godot_enhanced_input/Conditions/AllOfCondition.cs uid://bouif56ysorqt
+  Conditions Array holds InputCondition = []
+resource AntiDeadzoneModifier res://addons/godot_enhanced_input/Modifiers/AntiDeadzoneModifier.cs uid://17qhrjsxqpwp
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  Minimum Float = 0.2
+  Shape Int enum 0=Axial 1=Radial = 1
+resource AnyOfCondition res://addons/godot_enhanced_input/Conditions/AnyOfCondition.cs uid://wwgbnkyqfmnr
+  Conditions Array holds InputCondition = []
+node AxisHistoryPlot res://addons/godot_enhanced_input/Diagnostics/AxisHistoryPlot.cs uid://bhnramw71vlhw
+  AutoRange Bool = false
+  CorrectedColor Color = Color(0.3, 0.8, 0.4, 1)
+  ExpandRange Bool = false
+  GridColor Color = Color(0.6, 0.6, 0.6, 0.35)
+  HistorySeconds Float = 0.0
+  OffsetColor Color = Color(0.95, 0.55, 0.15, 1)
+  PlateColor Color = Color(0, 0, 0, 0.25)
+  RangeMax Float = 1.0
+  RangeMin Float = -1.0
+  RawColor Color = Color(0.2, 0.6, 1, 1)
+  ShowStats Bool = true
+  ShowValues Bool = true
+  TextColor Color = Color(0.85, 0.85, 0.85, 1)
+  Title String = ""
+  Unit String = ""
+  WindowSeconds Float = 5.0
+resource BindingLayoutOverride res://addons/godot_enhanced_input/Resources/BindingLayoutOverride.cs uid://kweygv3chbmm
+  BindingId String = ""
+  Controllers Int flags 0=None 1=Xbox360 2=XboxOne 4=XboxSeries 8=XboxElite 16=PlayStation3 32=PlayStation4 64=PlayStation5 128=PlayStation5Edge 256=SwitchPro 512=JoyConPair 1024=JoyConLeft 2048=JoyConRight 4096=NintendoOther 8192=SteamDeck 16384=SteamController 32768=SteamVirtual 65536=Generic 131072=ViveController 262144=ValveIndex 524288=MetaTouch 1048576=MixedReality = 0
+  Enabled Bool = true
+  Fields Int flags 0=None 1=Source 2=Modifiers 4=Triggers 8=Enabled 16=Glyph 32=Groups 64=Controllers 128=RebindId = 0
+  Groups PackedStringArray = PackedStringArray()
+  Modifiers Array holds InputModifier = []
+  PromptGlyph Object holds Texture2D = null
+  RebindId String = ""
+  Source Object holds InputSource = null
+  Triggers Array holds InputTrigger = []
+resource BranchCase res://addons/godot_enhanced_input/Modifiers/BranchCase.cs uid://c3ba3spiil6sm
+  Modifiers Array holds InputModifier = []
+  Option String = ""
+resource BranchModifier res://addons/godot_enhanced_input/Modifiers/BranchModifier.cs uid://dhjd5pxy7vqe
+  Action Object holds EnhancedInputAction = null
+  Cases Array holds BranchCase = []
+  Condition Int enum 0=ActionTriggered 1=ActionOption 2=Setting 3=ControlScheme 4=OptionCases 5=Condition = 0
+  ControlScheme String = ""
+  Else Array holds InputModifier = []
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  Mix Int enum 0=Switch 1=Blend = 0
+  Option String = ""
+  Setting String = ""
+  Then Array holds InputModifier = []
+  Weight Float = 0.5
+  WeightFrom Int enum 0=Action 1=Fixed 2=Setting = 0
+  When Object holds InputCondition = null
+resource BufferTrigger res://addons/godot_enhanced_input/Triggers/BufferTrigger.cs uid://cpkksl5d2cv5n
+  ActuationThreshold Float = 0.5
+  BufferSeconds Float = 0.15
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  ReleaseThreshold Float = 0.0
+resource CalibrationModifier res://addons/godot_enhanced_input/Modifiers/CalibrationModifier.cs uid://c5bgbx5pg5ur4
+  Center Vector3 = Vector3(0, 0, 0)
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  Max Vector3 = Vector3(1, 1, 1)
+  Min Vector3 = Vector3(-1, -1, -1)
+node CalibrationWizard res://addons/godot_enhanced_input/Diagnostics/CalibrationWizard.cs uid://bewv4q70seady
+  AutoApply Bool = true
+  Axes PackedInt32Array = PackedInt32Array()
+  Device Int = 0
+  Profile Object holds DeviceProfile = null
+  RestSeconds Float = 1.5
+  Target Int enum 0=Stick 1=Trigger 2=Wheel 3=Pedal 4=Gyroscope 5=Axis 6=Accelerometer 7=Magnetometer 8=PenPressure 9=Touchpad = 0
+resource ChangedTrigger res://addons/godot_enhanced_input/Triggers/ChangedTrigger.cs uid://b1l1ene01bssl
+  ActuationThreshold Float = 0.5
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  ReleaseThreshold Float = 0.0
+  Tolerance Float = 0.0
+resource ChordNode res://addons/godot_enhanced_input/Sequences/ChordNode.cs uid://dbbwgp3kscmdg
+  Actions Array holds EnhancedInputAction = []
+  GraphPosition Vector2 = Vector2(0, 0)
+  Id Int = 0
+  Inputs Array holds InputSource = []
+  MaxSeconds Float = 0.0
+  MinSeconds Float = 0.0
+  Only Object holds InputCondition = null
+  WindowSeconds Float = 0.1
+resource ClampModifier res://addons/godot_enhanced_input/Modifiers/ClampModifier.cs uid://dypgxu7g8xvxn
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  Max Vector3 = Vector3(1, 1, 1)
+  Min Vector3 = Vector3(-1, -1, -1)
+resource CombineModifier res://addons/godot_enhanced_input/Modifiers/CombineModifier.cs uid://d0jfid5ao78ei
+  Action Object holds EnhancedInputAction = null
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  Operation Int enum 0=Multiply 1=Add 2=Blend 3=Strongest 4=Gate 5=Block = 0
+  Weight Float = 0.5
+resource ConditionNode res://addons/godot_enhanced_input/Sequences/ConditionNode.cs uid://dhm7nwfyy7ejk
+  Condition Object holds InputCondition = null
+  GraphPosition Vector2 = Vector2(0, 0)
+  Id Int = 0
+  MaxSeconds Float = 0.0
+  MinSeconds Float = 0.0
+  Only Object holds InputCondition = null
+resource ConditionTrigger res://addons/godot_enhanced_input/Triggers/ConditionTrigger.cs uid://bkk7g4jq2a80r
+  ActuationThreshold Float = 0.5
+  CheckAt Int enum 0=Always 1=AtPress = 0
+  Condition Object holds InputCondition = null
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  Mode Int enum 0=Require 1=Block 2=Fire = 0
+  ReleaseThreshold Float = 0.0
+resource ContextCondition res://addons/godot_enhanced_input/Conditions/ContextCondition.cs uid://cmv6wh16jsxjj
+  Context Object holds EnhancedInputMappingContext = null
+  ContextId String = ""
+resource ContextLayoutOverride res://addons/godot_enhanced_input/Resources/ContextLayoutOverride.cs uid://cftewtno1legv
+  Added Array holds ActionBinding = []
+  Bindings Array holds BindingLayoutOverride = []
+  ContextId String = ""
+resource ControlSchemeCondition res://addons/godot_enhanced_input/Conditions/ControlSchemeCondition.cs uid://dce5qat2qnium
+  Scheme String = ""
+resource CooldownTrigger res://addons/godot_enhanced_input/Triggers/CooldownTrigger.cs uid://d33cqth5ny5qo
+  ActuationThreshold Float = 0.5
+  CooldownSeconds Float = 0.5
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  ReleaseThreshold Float = 0.0
+resource CurveModifier res://addons/godot_enhanced_input/Modifiers/CurveModifier.cs uid://1dr7c5ekl8re
+  CurveX Object holds Curve = null
+  CurveY Object holds Curve = null
+  CurveZ Object holds Curve = null
+  Enabled Bool = true
+  Exponent Vector3 = Vector3(2, 2, 2)
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  Radial Bool = false
+  Shape Int enum 0=Custom 1=Exponent = 0
+  Symmetric Bool = true
+resource DeadzoneModifier res://addons/godot_enhanced_input/Modifiers/DeadzoneModifier.cs uid://dv7h7lwkad0jt
+  Adaptive Bool = false
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  FreezeLearning Bool = false
+  LearnRadius Float = 0.3
+  LearnRate Float = 0.5
+  Lower Float = 0.2
+  LowerSetting String = ""
+  Margin Float = 1.5
+  MaxCenterOffset Float = 0.2
+  MaxDeadzone Float = 0.3
+  MinDeadzone Float = 0.05
+  RescaleRadial Bool = true
+  RestSeconds Float = 0.5
+  Shape Int enum 0=Axial 1=Radial = 1
+  StillThreshold Float = 0.02
+  Upper Float = 1.0
+resource DeviceCondition res://addons/godot_enhanced_input/Conditions/DeviceCondition.cs uid://1os6s5q5xgmb
+  Family Int enum 0=Unknown 1=Generic 2=Xbox360 3=XboxOne 4=XboxSeries 5=XboxElite 6=PlayStation3 7=PlayStation4 8=PlayStation5 9=PlayStation5Edge 10=SwitchPro 11=JoyConLeft 12=JoyConRight 13=JoyConPair 14=NintendoOther 15=SteamDeck 16=SteamController 17=SteamVirtual 18=WebStandard 19=ViveController 20=ValveIndex 21=MetaTouch 22=MixedReality = 0
+  Kind Int enum 0=Other 1=KeyboardMouse 2=Joypad 3=Touch 4=Pen 5=Custom = 2
+resource DeviceProfile res://addons/godot_enhanced_input/Devices/DeviceProfile.cs uid://cpcio7c427cqk
+  AxisCalibration Dictionary holds Int = {}
+  AxisNames Dictionary holds Int = {}
+  ButtonNames Dictionary holds Int = {}
+  DisplayName String = ""
+  Guids PackedStringArray = PackedStringArray()
+  InvertedAxes PackedInt32Array = PackedInt32Array()
+  NameContains PackedStringArray = PackedStringArray()
+  Role Int enum 0=Other 1=KeyboardMouse 2=Touchscreen 3=Pen 4=Gamepad 5=Wheel 6=Pedals 7=FlightStick 8=Throttle 9=XRController 10=XRHand 11=HeadTracker 12=EyeTracker = 4
+  Serials PackedStringArray = PackedStringArray()
+node DeviceVisualizer res://addons/godot_enhanced_input/Diagnostics/DeviceVisualizer.cs uid://bw6owothyegld
+  Joypad Int = -1
+  View Int enum 0=Auto 1=Gamepad 2=Wheel 3=Flight 4=Generic 5=KeyboardMouse 6=Touch 7=Pen 8=JoyCon 9=Remote 10=Handheld 11=Playdate 12=XR 13=Arcade = 0
+resource DifferentiateModifier res://addons/godot_enhanced_input/Modifiers/DifferentiateModifier.cs uid://hiqxrxhhnnh3
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  PerSecond Bool = false
+resource DirectionTrigger res://addons/godot_enhanced_input/Triggers/DirectionTrigger.cs uid://dyt34f27awrh5
+  ActuationThreshold Float = 0.5
+  Direction Vector2 = Vector2(0, -1)
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  OneShot Bool = false
+  ReleaseThreshold Float = 0.0
+  SectorDegrees Float = 90.0
+resource DistanceTrigger res://addons/godot_enhanced_input/Triggers/DistanceTrigger.cs uid://crw4sewacvv1j
+  ActuationThreshold Float = 0.5
+  Distance Float = 20.0
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  OneShot Bool = false
+  ReleaseThreshold Float = 0.0
+  ResetSeconds Float = 0.15
+resource DownTrigger res://addons/godot_enhanced_input/Triggers/DownTrigger.cs uid://bnfvgas5sumfn
+  ActuationThreshold Float = 0.5
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  ReleaseThreshold Float = 0.0
+resource DwellTrigger res://addons/godot_enhanced_input/Triggers/DwellTrigger.cs uid://4d4jqfxvvh1m
+  ActuationThreshold Float = 0.5
+  DwellSeconds Float = 0.8
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  Radius Float = 0.04
+  ReleaseThreshold Float = 0.0
+  Repeat Bool = false
+resource EndNode res://addons/godot_enhanced_input/Sequences/EndNode.cs uid://ds4nolwp2b6ql
+  GraphPosition Vector2 = Vector2(0, 0)
+  Id Int = 0
+  MaxSeconds Float = 0.0
+  MinSeconds Float = 0.0
+  Only Object holds InputCondition = null
+resource EnhancedInputAction res://addons/godot_enhanced_input/Resources/EnhancedInputAction.cs uid://cii7yxmlttapg
+  Accumulation Int enum 0=Strongest 1=Sum = 0
+  ClampInteger Bool = false
+  ConsumeInput Bool = true
+  DefaultOptionId String = ""
+  Description String = ""
+  DisplayName String = ""
+  Evaluation Int enum 0=Continuous 1=OnChange 2=EventDriven 3=PassThrough 4=Tracked = 0
+  Events Array holds ActionEventEffect = []
+  FormerIds PackedStringArray = PackedStringArray()
+  Id String = ""
+  IntegerMaximum Int = 10
+  IntegerMinimum Int = 0
+  IntegerRounding Int enum 0=Round 1=Floor 2=Ceiling 3=Truncate = 0
+  IntentionalIssues PackedStringArray = PackedStringArray()
+  InvalidOption Int enum 0=UseDefault 1=KeepCurrent 2=Clamp = 0
+  KeepBufferedWhenCanceled Bool = false
+  MirrorToInputMap String = ""
+  Name String = ""
+  Options Array holds InputEnumOption = []
+  Ownership Int enum 0=Default 1=WhilePresent 2=WhileActuated 3=WhileTriggered 4=Strongest 5=Latest 6=Explicit = 0
+  Selection Int enum 0=WhileHeld 1=Latch 2=Direct = 0
+  TriggerWhenPaused Bool = false
+  ValueKind Int enum 0=Digital 1=Axis1D 2=Axis2D 3=Axis3D 4=Axis4D 5=Quaternion 6=Euler 7=Integer 8=Enum 9=Pose2D 10=Pose3D 11=Ray3D 12=TouchContact 13=PenSample 14=Skeleton 15=Custom = 0
+resource EnhancedInputConfig res://addons/godot_enhanced_input/Resources/EnhancedInputConfig.cs uid://wh3veyngllpj
+  Actions Array holds EnhancedInputAction = []
+  Contexts Array holds EnhancedInputMappingContext = []
+  ControlSchemes Array holds InputControlScheme = []
+  DefaultControlScheme Object holds InputControlScheme = null
+  DefaultSettings Dictionary holds String = {}
+  Description String = ""
+  HapticEffects Array holds HapticEffect = []
+  Id String = ""
+  Layouts Array holds InputBindingLayout = []
+  Name String = ""
+  ProfilePresets PackedStringArray = PackedStringArray()
+  PromptIcons Object holds PromptIconSet = null
+  StartupContexts Array holds EnhancedInputMappingContext = []
+  TouchLayouts Array holds TouchLayout = []
+node EnhancedInputContextNode res://addons/godot_enhanced_input/Runtime/EnhancedInputContextNode.cs uid://c2hrcfjcwhq0s
+  Active Bool = true
+  Context Object holds EnhancedInputMappingContext = null
+  IgnoreHeldSourcesUntilReleased Bool = false
+  OnlyWhileParentVisible Bool = false
+  Priority Int = 0
+  UseContextPriority Bool = true
+  UserNode NodePath = NodePath("")
+resource EnhancedInputMappingContext res://addons/godot_enhanced_input/Resources/EnhancedInputMappingContext.cs uid://dhx6nm02j5k0w
+  Bindings Array holds ActionBinding = []
+  BlockLowerPriority Bool = false
+  DefaultPriority Int = 0
+  Description String = ""
+  FormerIds PackedStringArray = PackedStringArray()
+  Id String = ""
+  IntentionalIssues PackedStringArray = PackedStringArray()
+  Name String = ""
+resource EventNode res://addons/godot_enhanced_input/Sequences/EventNode.cs uid://drw7ofsxjnp5q
+  Action Object holds EnhancedInputAction = null
+  EventName StringName = &"event"
+  GraphPosition Vector2 = Vector2(0, 0)
+  Haptic Object holds HapticEffect = null
+  Id Int = 0
+  Kind Int enum 0=Event 1=FireAction 2=Haptic 3=SetVariable = 0
+  MaxSeconds Float = 0.0
+  MinSeconds Float = 0.0
+  Only Object holds InputCondition = null
+  Strength Float = 1.0
+  Value Float = 1.0
+  Variable String = ""
+resource FieldMaskModifier res://addons/godot_enhanced_input/Modifiers/FieldMaskModifier.cs uid://ds0kb7ca6em1x
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  Fields Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 4
+resource FlickTrigger res://addons/godot_enhanced_input/Triggers/FlickTrigger.cs uid://bnku6mxvrue8g
+  ActuationThreshold Float = 0.5
+  Direction Vector2 = Vector2(0, 0)
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  FlickRadius Float = 0.9
+  MaxSeconds Float = 0.12
+  ReleaseThreshold Float = 0.0
+  RestRadius Float = 0.2
+  SectorDegrees Float = 90.0
+resource GyroCalibrationModifier res://addons/godot_enhanced_input/Modifiers/GyroCalibrationModifier.cs uid://b8dx6vvtisa7i
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  LearnRate Float = 1.0
+  RestSeconds Float = 0.25
+  StillThreshold Float = 0.05
+resource GyroSpaceModifier res://addons/godot_enhanced_input/Modifiers/GyroSpaceModifier.cs uid://cqskhh3flnamj
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  Gravity Object holds EnhancedInputAction = null
+  RightAxis Vector3 = Vector3(1, 0, 0)
+  Space Int enum 0=Local 1=World 2=Player = 2
+  UpAxis Vector3 = Vector3(0, 1, 0)
+resource HapticEffect res://addons/godot_enhanced_input/Devices/HapticEffect.cs uid://bjld5doaub5s7
+  Attack Float = 0.0
+  Blend Int enum 0=Max 1=Add 2=Override = 0
+  Duration Float = 0.2
+  Envelope Object holds Curve = null
+  Frequency Float = 0.0
+  Gap Float = 0.1
+  Handheld Bool = true
+  Loop Bool = false
+  Priority Int = 0
+  Release Float = 0.0
+  Repeats Int = 0
+  Strong Float = 0.5
+  TriggerLeft Float = 0.0
+  TriggerRight Float = 0.0
+  Weak Float = 0.5
+resource HoldTrigger res://addons/godot_enhanced_input/Triggers/HoldTrigger.cs uid://dlxnype04joaw
+  ActuationThreshold Float = 0.5
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  FireOnRelease Bool = false
+  HoldSeconds Float = 0.5
+  MaxSeconds Float = 0.0
+  OneShot Bool = false
+  ReleaseThreshold Float = 0.0
+resource HysteresisModifier res://addons/godot_enhanced_input/Modifiers/HysteresisModifier.cs uid://bnwnctq2s1vcf
+  Band Float = 0.02
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+resource IdleTrigger res://addons/godot_enhanced_input/Triggers/IdleTrigger.cs uid://gap5k72wh8uuj
+  ActuationThreshold Float = 0.5
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  IdleSeconds Float = 30.0
+  OneShot Bool = true
+  ReleaseThreshold Float = 0.0
+resource InputBindingLayout res://addons/godot_enhanced_input/Resources/InputBindingLayout.cs uid://bkap6tvkc8vps
+  Actions Array holds ActionLayoutOverride = []
+  Description String = ""
+  DisplayName String = ""
+  Id String = ""
+  Overrides Array holds ContextLayoutOverride = []
+  Parent Object holds InputBindingLayout = null
+resource InputControlScheme res://addons/godot_enhanced_input/Resources/InputControlScheme.cs uid://bsp413l17pos0
+  Groups PackedStringArray = PackedStringArray()
+  Id String = ""
+  Name String = ""
+  OptionalDevices Int flags 0=None 1=KeyboardMouse 2=Joypad 4=Touch 8=Pen 16=Custom = 0
+  RequiredDevices Int flags 0=None 1=KeyboardMouse 2=Joypad 4=Touch 8=Pen 16=Custom = 0
+  RequiredFeatures Int flags 0=None 1=Rumble 2=TriggerRumble 4=AdaptiveTriggers 8=Light 16=MotionSensors 32=Touchpad 64=BackButtons 128=Trackpads 256=Microphone 512=ShareButton 1024=HDHaptics = 0
+  RequiredRoles Int flags 0=None 2=KeyboardMouse 4=Touchscreen 8=Pen 16=Gamepad 32=Wheel 64=Pedals 128=FlightStick 256=Throttle 512=XRController 1024=XRHand 2048=HeadTracker 4096=EyeTracker = 0
+  SettingDefaults Dictionary holds String = {}
+  SwitchOn Int flags 0=None 1=KeyboardMouse 2=Joypad 4=Touch 8=Pen 16=Custom = 0
+node InputDebugOverlay res://addons/godot_enhanced_input/Debug/InputDebugOverlay.cs uid://7pc1b5iauydx
+  FontSize Int = 12
+  HistoryLength Int = 12
+  OnlyActiveActions Bool = false
+  StartVisible Bool = false
+  ToggleKey Int enum 0=None 32=Space 33=Exclam 34=Quotedbl 35=Numbersign 36=Dollar 37=Percent 38=Ampersand 39=Apostrophe 40=Parenleft 41=Parenright 42=Asterisk 43=Plus 44=Comma 45=Minus 46=Period 47=Slash 48=Key0 49=Key1 50=Key2 51=Key3 52=Key4 53=Key5 54=Key6 55=Key7 56=Key8 57=Key9 58=Colon 59=Semicolon 60=Less 61=Equal 62=Greater 63=Question 64=At 65=A 66=B 67=C 68=D 69=E 70=F 71=G 72=H 73=I 74=J 75=K 76=L 77=M 78=N 79=O 80=P 81=Q 82=R 83=S 84=T 85=U 86=V 87=W 88=X 89=Y 90=Z 91=Bracketleft 92=Backslash 93=Bracketright 94=Asciicircum 95=Underscore 96=Quoteleft 123=Braceleft 124=Bar 125=Braceright 126=Asciitilde 165=Yen 167=Section 4194304=Special 4194305=Escape 4194306=Tab 4194307=Backtab 4194308=Backspace 4194309=Enter 4194310=KpEnter 4194311=Insert 4194312=Delete 4194313=Pause 4194314=Print 4194315=Sysreq 4194316=Clear 4194317=Home 4194318=End 4194319=Left 4194320=Up 4194321=Right 4194322=Down 4194323=Pageup 4194324=Pagedown 4194325=Shift 4194326=Ctrl 4194327=Meta 4194328=Alt 4194329=Capslock 4194330=Numlock 4194331=Scrolllock 4194332=F1 4194333=F2 4194334=F3 4194335=F4 4194336=F5 4194337=F6 4194338=F7 4194339=F8 4194340=F9 4194341=F10 4194342=F11 4194343=F12 4194344=F13 4194345=F14 4194346=F15 4194347=F16 4194348=F17 4194349=F18 4194350=F19 4194351=F20 4194352=F21 4194353=F22 4194354=F23 4194355=F24 4194356=F25 4194357=F26 4194358=F27 4194359=F28 4194360=F29 4194361=F30 4194362=F31 4194363=F32 4194364=F33 4194365=F34 4194366=F35 4194370=Menu 4194371=Hyper 4194373=Help 4194376=Back 4194377=Forward 4194378=Stop 4194379=Refresh 4194380=Volumedown 4194381=Volumemute 4194382=Volumeup 4194388=Mediaplay 4194389=Mediastop 4194390=Mediaprevious 4194391=Medianext 4194392=Mediarecord 4194393=Homepage 4194394=Favorites 4194395=Search 4194396=Standby 4194397=Openurl 4194398=Launchmail 4194399=Launchmedia 4194400=Launch0 4194401=Launch1 4194402=Launch2 4194403=Launch3 4194404=Launch4 4194405=Launch5 4194406=Launch6 4194407=Launch7 4194408=Launch8 4194409=Launch9 4194410=Launcha 4194411=Launchb 4194412=Launchc 4194413=Launchd 4194414=Launche 4194415=Launchf 4194416=Globe 4194417=Keyboard 4194418=JisEisu 4194419=JisKana 4194433=KpMultiply 4194434=KpDivide 4194435=KpSubtract 4194436=KpPeriod 4194437=KpAdd 4194438=Kp0 4194439=Kp1 4194440=Kp2 4194441=Kp3 4194442=Kp4 4194443=Kp5 4194444=Kp6 4194445=Kp7 4194446=Kp8 4194447=Kp9 8388607=Unknown = 4194334
+  UserNode NodePath = NodePath("")
+resource InputEnumOption res://addons/godot_enhanced_input/Resources/InputEnumOption.cs uid://c2cwx87vcfhdw
+  DisplayName String = ""
+  Id String = ""
+node InputJoinAdapter res://addons/godot_enhanced_input/Runtime/InputJoinAdapter.cs uid://dunk8ey1initq
+  ConsumeJoinPress Bool = true
+  JoinMode Int enum 0=Manual 1=OnButtonPress = 1
+  MaxUsers Int = 4
+node InputPipelineView res://addons/godot_enhanced_input/Diagnostics/InputPipelineView.cs uid://b7c1g7jxctl30
+node InputProfilerView res://addons/godot_enhanced_input/Diagnostics/InputProfilerView.cs uid://bxj0c1l5du8dh
+  RefreshSeconds Float = 0.1
+node InputScopeView res://addons/godot_enhanced_input/Diagnostics/InputScopeView.cs uid://bu4tkwurejv27
+  AutoPlotLimit Int = 6
+  LogRows Int = 400
+  SaveToUserFolder Bool = true
+  ShowChannels Bool = true
+  ShowGraphs Bool = true
+  ShowLog Bool = true
+  ShowStatistics Bool = true
+  Values Int enum 0=Raw 1=Calibrated 2=Both = 0
+resource InputSequence res://addons/godot_enhanced_input/Sequences/InputSequence.cs uid://cw5g3q7cvlvoy
+  CancelWhen Object holds InputCondition = null
+  Links Array holds SequenceLink = []
+  Nodes Array holds SequenceNode = []
+  RestartWithLatePress Bool = false
+  StrictOrder Bool = false
+  ToleranceSeconds Float = 0.0
+  ValueLinks Array holds SequenceLink = []
+resource InputSource res://addons/godot_enhanced_input/Resources/InputSource.cs uid://b2xr30ivy03xb
+  AllowMixedDevices Bool = false
+  AxisRange Int enum 0=Full 1=Positive 2=Negative = 0
+  CompositeMode Int enum 0=Axis1D 1=Axis2D 2=WithModifiers 3=AnyOf 4=Pose 5=Pose2D 6=Ray 7=Axis3D 8=Axis4D = 2
+  ContactSelection Int enum 0=LockedUntilRelease 1=First 2=Latest = 0
+  ControlName String = ""
+  Device Int = -1
+  DeviceType String = ""
+  DownKey Int enum 0=None 32=Space 33=Exclam 34=Quotedbl 35=Numbersign 36=Dollar 37=Percent 38=Ampersand 39=Apostrophe 40=Parenleft 41=Parenright 42=Asterisk 43=Plus 44=Comma 45=Minus 46=Period 47=Slash 48=Key0 49=Key1 50=Key2 51=Key3 52=Key4 53=Key5 54=Key6 55=Key7 56=Key8 57=Key9 58=Colon 59=Semicolon 60=Less 61=Equal 62=Greater 63=Question 64=At 65=A 66=B 67=C 68=D 69=E 70=F 71=G 72=H 73=I 74=J 75=K 76=L 77=M 78=N 79=O 80=P 81=Q 82=R 83=S 84=T 85=U 86=V 87=W 88=X 89=Y 90=Z 91=Bracketleft 92=Backslash 93=Bracketright 94=Asciicircum 95=Underscore 96=Quoteleft 123=Braceleft 124=Bar 125=Braceright 126=Asciitilde 165=Yen 167=Section 4194304=Special 4194305=Escape 4194306=Tab 4194307=Backtab 4194308=Backspace 4194309=Enter 4194310=KpEnter 4194311=Insert 4194312=Delete 4194313=Pause 4194314=Print 4194315=Sysreq 4194316=Clear 4194317=Home 4194318=End 4194319=Left 4194320=Up 4194321=Right 4194322=Down 4194323=Pageup 4194324=Pagedown 4194325=Shift 4194326=Ctrl 4194327=Meta 4194328=Alt 4194329=Capslock 4194330=Numlock 4194331=Scrolllock 4194332=F1 4194333=F2 4194334=F3 4194335=F4 4194336=F5 4194337=F6 4194338=F7 4194339=F8 4194340=F9 4194341=F10 4194342=F11 4194343=F12 4194344=F13 4194345=F14 4194346=F15 4194347=F16 4194348=F17 4194349=F18 4194350=F19 4194351=F20 4194352=F21 4194353=F22 4194354=F23 4194355=F24 4194356=F25 4194357=F26 4194358=F27 4194359=F28 4194360=F29 4194361=F30 4194362=F31 4194363=F32 4194364=F33 4194365=F34 4194366=F35 4194370=Menu 4194371=Hyper 4194373=Help 4194376=Back 4194377=Forward 4194378=Stop 4194379=Refresh 4194380=Volumedown 4194381=Volumemute 4194382=Volumeup 4194388=Mediaplay 4194389=Mediastop 4194390=Mediaprevious 4194391=Medianext 4194392=Mediarecord 4194393=Homepage 4194394=Favorites 4194395=Search 4194396=Standby 4194397=Openurl 4194398=Launchmail 4194399=Launchmedia 4194400=Launch0 4194401=Launch1 4194402=Launch2 4194403=Launch3 4194404=Launch4 4194405=Launch5 4194406=Launch6 4194407=Launch7 4194408=Launch8 4194409=Launch9 4194410=Launcha 4194411=Launchb 4194412=Launchc 4194413=Launchd 4194414=Launche 4194415=Launchf 4194416=Globe 4194417=Keyboard 4194418=JisEisu 4194419=JisKana 4194433=KpMultiply 4194434=KpDivide 4194435=KpSubtract 4194436=KpPeriod 4194437=KpAdd 4194438=Kp0 4194439=Kp1 4194440=Kp2 4194441=Kp3 4194442=Kp4 4194443=Kp5 4194444=Kp6 4194445=Kp7 4194446=Kp8 4194447=Kp9 8388607=Unknown = 83
+  GestureChannel Int enum 0=Pinch 1=Rotate 2=TwoFingerDrag 3=Swipe = 0
+  InputMapAction String = ""
+  JoyAxis Int enum -1=Invalid 0=LeftX 1=LeftY 2=RightX 3=RightY 4=TriggerLeft 5=TriggerRight 6=SdlMax 10=Max = 0
+  JoyButton Int enum -1=Invalid 0=A 1=B 2=X 3=Y 4=Back 5=Guide 6=Start 7=LeftStick 8=RightStick 9=LeftShoulder 10=RightShoulder 11=DpadUp 12=DpadDown 13=DpadLeft 14=DpadRight 15=Misc1 16=Paddle1 17=Paddle2 18=Paddle3 19=Paddle4 20=Touchpad 21=Misc2 22=Misc3 23=Misc4 24=Misc5 25=Misc6 26=SdlMax 128=Max = 0
+  JoyStick Int enum 0=Left 1=Right = 0
+  Key Int enum 0=None 32=Space 33=Exclam 34=Quotedbl 35=Numbersign 36=Dollar 37=Percent 38=Ampersand 39=Apostrophe 40=Parenleft 41=Parenright 42=Asterisk 43=Plus 44=Comma 45=Minus 46=Period 47=Slash 48=Key0 49=Key1 50=Key2 51=Key3 52=Key4 53=Key5 54=Key6 55=Key7 56=Key8 57=Key9 58=Colon 59=Semicolon 60=Less 61=Equal 62=Greater 63=Question 64=At 65=A 66=B 67=C 68=D 69=E 70=F 71=G 72=H 73=I 74=J 75=K 76=L 77=M 78=N 79=O 80=P 81=Q 82=R 83=S 84=T 85=U 86=V 87=W 88=X 89=Y 90=Z 91=Bracketleft 92=Backslash 93=Bracketright 94=Asciicircum 95=Underscore 96=Quoteleft 123=Braceleft 124=Bar 125=Braceright 126=Asciitilde 165=Yen 167=Section 4194304=Special 4194305=Escape 4194306=Tab 4194307=Backtab 4194308=Backspace 4194309=Enter 4194310=KpEnter 4194311=Insert 4194312=Delete 4194313=Pause 4194314=Print 4194315=Sysreq 4194316=Clear 4194317=Home 4194318=End 4194319=Left 4194320=Up 4194321=Right 4194322=Down 4194323=Pageup 4194324=Pagedown 4194325=Shift 4194326=Ctrl 4194327=Meta 4194328=Alt 4194329=Capslock 4194330=Numlock 4194331=Scrolllock 4194332=F1 4194333=F2 4194334=F3 4194335=F4 4194336=F5 4194337=F6 4194338=F7 4194339=F8 4194340=F9 4194341=F10 4194342=F11 4194343=F12 4194344=F13 4194345=F14 4194346=F15 4194347=F16 4194348=F17 4194349=F18 4194350=F19 4194351=F20 4194352=F21 4194353=F22 4194354=F23 4194355=F24 4194356=F25 4194357=F26 4194358=F27 4194359=F28 4194360=F29 4194361=F30 4194362=F31 4194363=F32 4194364=F33 4194365=F34 4194366=F35 4194370=Menu 4194371=Hyper 4194373=Help 4194376=Back 4194377=Forward 4194378=Stop 4194379=Refresh 4194380=Volumedown 4194381=Volumemute 4194382=Volumeup 4194388=Mediaplay 4194389=Mediastop 4194390=Mediaprevious 4194391=Medianext 4194392=Mediarecord 4194393=Homepage 4194394=Favorites 4194395=Search 4194396=Standby 4194397=Openurl 4194398=Launchmail 4194399=Launchmedia 4194400=Launch0 4194401=Launch1 4194402=Launch2 4194403=Launch3 4194404=Launch4 4194405=Launch5 4194406=Launch6 4194407=Launch7 4194408=Launch8 4194409=Launch9 4194410=Launcha 4194411=Launchb 4194412=Launchc 4194413=Launchd 4194414=Launche 4194415=Launchf 4194416=Globe 4194417=Keyboard 4194418=JisEisu 4194419=JisKana 4194433=KpMultiply 4194434=KpDivide 4194435=KpSubtract 4194436=KpPeriod 4194437=KpAdd 4194438=Kp0 4194439=Kp1 4194440=Kp2 4194441=Kp3 4194442=Kp4 4194443=Kp5 4194444=Kp6 4194445=Kp7 4194446=Kp8 4194447=Kp9 8388607=Unknown = 0
+  KeyMatch Int enum 0=Physical 1=Logical 2=Label = 0
+  KeySide Int enum 0=Unspecified 1=Left 2=Right = 0
+  Kind Int enum 0=None 1=Key 2=KeyAxis1D 3=KeyAxis2D 4=MouseButton 5=MouseMotion 6=MousePosition 7=JoyButton 8=JoyAxis 9=JoyStick 10=InputMapAction 11=Virtual 12=Touch 13=MouseWheel 14=Pen 15=Motion 16=Composite 17=DeviceControl 18=Gesture 19=JoyTouchpad 20=MouseScreenMotion = 1
+  MotionOfHandheld Bool = true
+  MotionSensor Int enum 0=Accelerometer 1=Gyroscope 2=Gravity 3=Magnetometer 4=Orientation = 1
+  MouseButton Int enum 0=None 1=Left 2=Right 3=Middle 4=WheelUp 5=WheelDown 6=WheelLeft 7=WheelRight 8=Xbutton1 9=Xbutton2 = 1
+  NegativeKey Int enum 0=None 32=Space 33=Exclam 34=Quotedbl 35=Numbersign 36=Dollar 37=Percent 38=Ampersand 39=Apostrophe 40=Parenleft 41=Parenright 42=Asterisk 43=Plus 44=Comma 45=Minus 46=Period 47=Slash 48=Key0 49=Key1 50=Key2 51=Key3 52=Key4 53=Key5 54=Key6 55=Key7 56=Key8 57=Key9 58=Colon 59=Semicolon 60=Less 61=Equal 62=Greater 63=Question 64=At 65=A 66=B 67=C 68=D 69=E 70=F 71=G 72=H 73=I 74=J 75=K 76=L 77=M 78=N 79=O 80=P 81=Q 82=R 83=S 84=T 85=U 86=V 87=W 88=X 89=Y 90=Z 91=Bracketleft 92=Backslash 93=Bracketright 94=Asciicircum 95=Underscore 96=Quoteleft 123=Braceleft 124=Bar 125=Braceright 126=Asciitilde 165=Yen 167=Section 4194304=Special 4194305=Escape 4194306=Tab 4194307=Backtab 4194308=Backspace 4194309=Enter 4194310=KpEnter 4194311=Insert 4194312=Delete 4194313=Pause 4194314=Print 4194315=Sysreq 4194316=Clear 4194317=Home 4194318=End 4194319=Left 4194320=Up 4194321=Right 4194322=Down 4194323=Pageup 4194324=Pagedown 4194325=Shift 4194326=Ctrl 4194327=Meta 4194328=Alt 4194329=Capslock 4194330=Numlock 4194331=Scrolllock 4194332=F1 4194333=F2 4194334=F3 4194335=F4 4194336=F5 4194337=F6 4194338=F7 4194339=F8 4194340=F9 4194341=F10 4194342=F11 4194343=F12 4194344=F13 4194345=F14 4194346=F15 4194347=F16 4194348=F17 4194349=F18 4194350=F19 4194351=F20 4194352=F21 4194353=F22 4194354=F23 4194355=F24 4194356=F25 4194357=F26 4194358=F27 4194359=F28 4194360=F29 4194361=F30 4194362=F31 4194363=F32 4194364=F33 4194365=F34 4194366=F35 4194370=Menu 4194371=Hyper 4194373=Help 4194376=Back 4194377=Forward 4194378=Stop 4194379=Refresh 4194380=Volumedown 4194381=Volumemute 4194382=Volumeup 4194388=Mediaplay 4194389=Mediastop 4194390=Mediaprevious 4194391=Medianext 4194392=Mediarecord 4194393=Homepage 4194394=Favorites 4194395=Search 4194396=Standby 4194397=Openurl 4194398=Launchmail 4194399=Launchmedia 4194400=Launch0 4194401=Launch1 4194402=Launch2 4194403=Launch3 4194404=Launch4 4194405=Launch5 4194406=Launch6 4194407=Launch7 4194408=Launch8 4194409=Launch9 4194410=Launcha 4194411=Launchb 4194412=Launchc 4194413=Launchd 4194414=Launche 4194415=Launchf 4194416=Globe 4194417=Keyboard 4194418=JisEisu 4194419=JisKana 4194433=KpMultiply 4194434=KpDivide 4194435=KpSubtract 4194436=KpPeriod 4194437=KpAdd 4194438=Kp0 4194439=Kp1 4194440=Kp2 4194441=Kp3 4194442=Kp4 4194443=Kp5 4194444=Kp6 4194445=Kp7 4194446=Kp8 4194447=Kp9 8388607=Unknown = 65
+  Opposing Int enum 0=Neutral 1=LastWins 2=FirstWins 3=NegativeWins 4=PositiveWins = 0
+  OpposingVertical Int enum 0=Neutral 1=LastWins 2=FirstWins 3=NegativeWins 4=PositiveWins = 0
+  PenChannel Int enum 0=Pressure 1=Tilt 2=Eraser 3=Sample = 0
+  PositiveKey Int enum 0=None 32=Space 33=Exclam 34=Quotedbl 35=Numbersign 36=Dollar 37=Percent 38=Ampersand 39=Apostrophe 40=Parenleft 41=Parenright 42=Asterisk 43=Plus 44=Comma 45=Minus 46=Period 47=Slash 48=Key0 49=Key1 50=Key2 51=Key3 52=Key4 53=Key5 54=Key6 55=Key7 56=Key8 57=Key9 58=Colon 59=Semicolon 60=Less 61=Equal 62=Greater 63=Question 64=At 65=A 66=B 67=C 68=D 69=E 70=F 71=G 72=H 73=I 74=J 75=K 76=L 77=M 78=N 79=O 80=P 81=Q 82=R 83=S 84=T 85=U 86=V 87=W 88=X 89=Y 90=Z 91=Bracketleft 92=Backslash 93=Bracketright 94=Asciicircum 95=Underscore 96=Quoteleft 123=Braceleft 124=Bar 125=Braceright 126=Asciitilde 165=Yen 167=Section 4194304=Special 4194305=Escape 4194306=Tab 4194307=Backtab 4194308=Backspace 4194309=Enter 4194310=KpEnter 4194311=Insert 4194312=Delete 4194313=Pause 4194314=Print 4194315=Sysreq 4194316=Clear 4194317=Home 4194318=End 4194319=Left 4194320=Up 4194321=Right 4194322=Down 4194323=Pageup 4194324=Pagedown 4194325=Shift 4194326=Ctrl 4194327=Meta 4194328=Alt 4194329=Capslock 4194330=Numlock 4194331=Scrolllock 4194332=F1 4194333=F2 4194334=F3 4194335=F4 4194336=F5 4194337=F6 4194338=F7 4194339=F8 4194340=F9 4194341=F10 4194342=F11 4194343=F12 4194344=F13 4194345=F14 4194346=F15 4194347=F16 4194348=F17 4194349=F18 4194350=F19 4194351=F20 4194352=F21 4194353=F22 4194354=F23 4194355=F24 4194356=F25 4194357=F26 4194358=F27 4194359=F28 4194360=F29 4194361=F30 4194362=F31 4194363=F32 4194364=F33 4194365=F34 4194366=F35 4194370=Menu 4194371=Hyper 4194373=Help 4194376=Back 4194377=Forward 4194378=Stop 4194379=Refresh 4194380=Volumedown 4194381=Volumemute 4194382=Volumeup 4194388=Mediaplay 4194389=Mediastop 4194390=Mediaprevious 4194391=Medianext 4194392=Mediarecord 4194393=Homepage 4194394=Favorites 4194395=Search 4194396=Standby 4194397=Openurl 4194398=Launchmail 4194399=Launchmedia 4194400=Launch0 4194401=Launch1 4194402=Launch2 4194403=Launch3 4194404=Launch4 4194405=Launch5 4194406=Launch6 4194407=Launch7 4194408=Launch8 4194409=Launch9 4194410=Launcha 4194411=Launchb 4194412=Launchc 4194413=Launchd 4194414=Launche 4194415=Launchf 4194416=Globe 4194417=Keyboard 4194418=JisEisu 4194419=JisKana 4194433=KpMultiply 4194434=KpDivide 4194435=KpSubtract 4194436=KpPeriod 4194437=KpAdd 4194438=Kp0 4194439=Kp1 4194440=Kp2 4194441=Kp3 4194442=Kp4 4194443=Kp5 4194444=Kp6 4194445=Kp7 4194446=Kp8 4194447=Kp9 8388607=Unknown = 68
+  RawIndex Int = -1
+  ReleaseVelocityWindow Float = 0.1
+  TouchChannel Int enum 0=Pressed 1=Position 2=Drag 3=Contact 4=Count 5=Pressure 6=Velocity = 0
+  TouchIndex Int = -1
+  TouchpadChannel Int enum 0=Position 1=SecondPosition 2=Pressure 3=SecondPressure 4=Fingers = 0
+  TouchpadIndex Int = 0
+  UpKey Int enum 0=None 32=Space 33=Exclam 34=Quotedbl 35=Numbersign 36=Dollar 37=Percent 38=Ampersand 39=Apostrophe 40=Parenleft 41=Parenright 42=Asterisk 43=Plus 44=Comma 45=Minus 46=Period 47=Slash 48=Key0 49=Key1 50=Key2 51=Key3 52=Key4 53=Key5 54=Key6 55=Key7 56=Key8 57=Key9 58=Colon 59=Semicolon 60=Less 61=Equal 62=Greater 63=Question 64=At 65=A 66=B 67=C 68=D 69=E 70=F 71=G 72=H 73=I 74=J 75=K 76=L 77=M 78=N 79=O 80=P 81=Q 82=R 83=S 84=T 85=U 86=V 87=W 88=X 89=Y 90=Z 91=Bracketleft 92=Backslash 93=Bracketright 94=Asciicircum 95=Underscore 96=Quoteleft 123=Braceleft 124=Bar 125=Braceright 126=Asciitilde 165=Yen 167=Section 4194304=Special 4194305=Escape 4194306=Tab 4194307=Backtab 4194308=Backspace 4194309=Enter 4194310=KpEnter 4194311=Insert 4194312=Delete 4194313=Pause 4194314=Print 4194315=Sysreq 4194316=Clear 4194317=Home 4194318=End 4194319=Left 4194320=Up 4194321=Right 4194322=Down 4194323=Pageup 4194324=Pagedown 4194325=Shift 4194326=Ctrl 4194327=Meta 4194328=Alt 4194329=Capslock 4194330=Numlock 4194331=Scrolllock 4194332=F1 4194333=F2 4194334=F3 4194335=F4 4194336=F5 4194337=F6 4194338=F7 4194339=F8 4194340=F9 4194341=F10 4194342=F11 4194343=F12 4194344=F13 4194345=F14 4194346=F15 4194347=F16 4194348=F17 4194349=F18 4194350=F19 4194351=F20 4194352=F21 4194353=F22 4194354=F23 4194355=F24 4194356=F25 4194357=F26 4194358=F27 4194359=F28 4194360=F29 4194361=F30 4194362=F31 4194363=F32 4194364=F33 4194365=F34 4194366=F35 4194370=Menu 4194371=Hyper 4194373=Help 4194376=Back 4194377=Forward 4194378=Stop 4194379=Refresh 4194380=Volumedown 4194381=Volumemute 4194382=Volumeup 4194388=Mediaplay 4194389=Mediastop 4194390=Mediaprevious 4194391=Medianext 4194392=Mediarecord 4194393=Homepage 4194394=Favorites 4194395=Search 4194396=Standby 4194397=Openurl 4194398=Launchmail 4194399=Launchmedia 4194400=Launch0 4194401=Launch1 4194402=Launch2 4194403=Launch3 4194404=Launch4 4194405=Launch5 4194406=Launch6 4194407=Launch7 4194408=Launch8 4194409=Launch9 4194410=Launcha 4194411=Launchb 4194412=Launchc 4194413=Launchd 4194414=Launche 4194415=Launchf 4194416=Globe 4194417=Keyboard 4194418=JisEisu 4194419=JisKana 4194433=KpMultiply 4194434=KpDivide 4194435=KpSubtract 4194436=KpPeriod 4194437=KpAdd 4194438=Kp0 4194439=Kp1 4194440=Kp2 4194441=Kp3 4194442=Kp4 4194443=Kp5 4194444=Kp6 4194445=Kp7 4194446=Kp8 4194447=Kp9 8388607=Unknown = 87
+  VirtualName String = ""
+node InputUIAdapter res://addons/godot_enhanced_input/Runtime/InputUIAdapter.cs uid://bwxctpc8l4sj6
+  Active Bool = true
+  Cancel Object holds EnhancedInputAction = null
+  Context Object holds EnhancedInputMappingContext = null
+  ContextPriority Int = 100
+  FocusRootPath NodePath = NodePath("")
+  GrabGuiFocus Bool = true
+  Highlight Object holds Control = null
+  Navigate Object holds EnhancedInputAction = null
+  RememberFocus Bool = true
+  Scroll Object holds EnhancedInputAction = null
+  ScrollSpeed Float = 900.0
+  Submit Object holds EnhancedInputAction = null
+  UserNode NodePath = NodePath("")
+node InputUserNode res://addons/godot_enhanced_input/Runtime/InputUserNode.cs uid://dax6d0hc504m
+  Configuration Object holds EnhancedInputConfig = null
+  Contexts Array holds EnhancedInputMappingContext = []
+  Devices Int enum 0=AnyJoypad 1=UnclaimedJoypads 2=AnyXR 3=AnyBackendDevice = 0
+  ListenToInput Bool = true
+  OwnHost Bool = false
+  ProfileId String = ""
+  Route Int enum 0=MainWindow 1=ParentWindow 2=Devices 3=Manual 4=SinglePlayer = 4
+  Shared Bool = false
+  TickInProcess Bool = true
+resource IntegrateModifier res://addons/godot_enhanced_input/Modifiers/IntegrateModifier.cs uid://bnyi3ymujnr5c
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  Max Vector3 = Vector3(1, 1, 1)
+  Min Vector3 = Vector3(-1, -1, -1)
+  PerSecond Bool = true
+  ReturnRate Float = 0.0
+resource LatchModifier res://addons/godot_enhanced_input/Modifiers/LatchModifier.cs uid://bk86rn7v4t08w
+  Action Object holds EnhancedInputAction = null
+  DecayRate Float = 2.0
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  ForgetAfter Float = 0.0
+  HoldSeconds Float = 0.5
+  Mode Int enum 0=LastNonZero 1=Peak 2=Sample = 0
+resource ModifierNode res://addons/godot_enhanced_input/Sequences/ModifierNode.cs uid://ct2jyee06itml
+  GraphPosition Vector2 = Vector2(0, 0)
+  Id Int = 0
+  MaxSeconds Float = 0.0
+  MinSeconds Float = 0.0
+  Modifier Object holds InputModifier = null
+  Only Object holds InputCondition = null
+resource MotionNode res://addons/godot_enhanced_input/Sequences/MotionNode.cs uid://dekejs3ltsaod
+  Action Object holds EnhancedInputAction = null
+  ChargeSeconds Float = 1.0
+  Degrees Float = 270.0
+  Direction Vector2 = Vector2(1, 0)
+  FlickRadius Float = 0.9
+  FlickRestRadius Float = 0.25
+  FlickSeconds Float = 0.15
+  FlickTowardsDirection Bool = false
+  GraphPosition Vector2 = Vector2(0, 0)
+  Id Int = 0
+  Input Object holds InputSource = null
+  Kind Int enum 0=Direction 1=QuarterCircle 2=HalfCircle 3=Rotation 4=Flick 5=Charge = 3
+  MaxJumpDegrees Float = 60.0
+  MaxSeconds Float = 0.0
+  MinRadius Float = 0.5
+  MinSeconds Float = 0.0
+  Only Object holds InputCondition = null
+  ReverseToleranceDegrees Float = 30.0
+  SectorDegrees Float = 45.0
+  Sense Int enum 0=Clockwise 1=CounterClockwise = 1
+  Source Int enum 0=Input 1=Action = 0
+resource NegateModifier res://addons/godot_enhanced_input/Modifiers/NegateModifier.cs uid://bcnh5jy22lldu
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  W Bool = true
+  X Bool = true
+  Y Bool = true
+  Z Bool = true
+resource NormalizeModifier res://addons/godot_enhanced_input/Modifiers/NormalizeModifier.cs uid://bt6lrelhyt38j
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  MinLength Float = 0.001
+  Mode Int enum 0=Unit 1=CircleToSquare 2=SquareToCircle = 0
+  OnlyIfLonger Bool = false
+resource NotCondition res://addons/godot_enhanced_input/Conditions/NotCondition.cs uid://ccyx62dt5j0si
+  Condition Object holds InputCondition = null
+resource OptionCondition res://addons/godot_enhanced_input/Conditions/OptionCondition.cs uid://ccej26ionyihk
+  Action Object holds EnhancedInputAction = null
+  Option String = ""
+resource PointerSpaceModifier res://addons/godot_enhanced_input/Modifiers/PointerSpaceModifier.cs uid://cpr6idoomeeg8
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  Rect Rect2 = Rect2(0, 0, 640, 360)
+  Space Int enum 0=ViewportNormalized 1=ViewportCentered 2=RectNormalized 3=World2D = 0
+resource PredicateCondition res://addons/godot_enhanced_input/Conditions/PredicateCondition.cs uid://dn058ss7j8mks
+  Label String = ""
+  MayReadActions Bool = true
+resource PressNode res://addons/godot_enhanced_input/Sequences/PressNode.cs uid://8f11v1nxrvu3
+  Action Object holds EnhancedInputAction = null
+  ActionMoment Int enum 0=InputPressed 1=InputReleased 2=InputHeld 3=Started 4=Triggered 5=Completed 6=Canceled 7=AnyOf = 4
+  AnyOfEvents Int flags 0=None 1=Started 2=Ongoing 4=Triggered 8=Completed 16=Canceled 31=All = 4
+  GraphPosition Vector2 = Vector2(0, 0)
+  HoldSeconds Float = 0.5
+  Id Int = 0
+  Input Object holds InputSource = null
+  MaxSeconds Float = 0.0
+  MinSeconds Float = 0.0
+  Moment Int enum 0=Press 1=Release 2=Hold = 0
+  Only Object holds InputCondition = null
+  Source Int enum 0=Input 1=Action = 0
+resource PressedTrigger res://addons/godot_enhanced_input/Triggers/PressedTrigger.cs uid://ooe3lmigcdky
+  ActuationThreshold Float = 0.5
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  ReleaseThreshold Float = 0.0
+resource PromptIconSet res://addons/godot_enhanced_input/Prompts/PromptIconSet.cs uid://6sbqnwk1rg17
+  Fallback Object holds PromptIconSet = null
+  Icons Dictionary holds Texture2D = {}
+resource PulseTrigger res://addons/godot_enhanced_input/Triggers/PulseTrigger.cs uid://dd820hmipnxkk
+  ActuationThreshold Float = 0.5
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  InitialDelaySeconds Float = -1.0
+  IntervalSeconds Float = 0.5
+  MaxPulses Int = 0
+  MinIntervalSeconds Float = 0.0
+  MissedPulses Int enum 0=CatchUp 1=Skip = 0
+  ReleaseThreshold Float = 0.0
+  SpeedUpSeconds Float = 2.0
+  TriggerOnStart Bool = true
+resource QuantizeModifier res://addons/godot_enhanced_input/Modifiers/QuantizeModifier.cs uid://bok6bjdxvr4df
+  AngleOffset Float = 0.0
+  AxisMargin Float = 0.0
+  Directions Int = 8
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  Mode Int enum 0=Steps 1=Directions 2=DominantAxis = 0
+  SnapAngle Float = 0.0
+  Step Float = 0.25
+  StickyDegrees Float = 0.0
+resource ReleaseVelocityTrigger res://addons/godot_enhanced_input/Triggers/ReleaseVelocityTrigger.cs uid://bmug2fo8tom0g
+  ActuationThreshold Float = 0.5
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  Measure Int enum 0=Position 1=Motion = 0
+  MinSpeed Float = 4.0
+  ReleaseGraceSeconds Float = 0.05
+  ReleaseThreshold Float = 0.0
+  WindowSeconds Float = 0.1
+resource ReleasedTrigger res://addons/godot_enhanced_input/Triggers/ReleasedTrigger.cs uid://b0ny1mlpdxfj
+  ActuationThreshold Float = 0.5
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  ReleaseThreshold Float = 0.0
+resource RemapModifier res://addons/godot_enhanced_input/Modifiers/RemapModifier.cs uid://5g3iuokr4nh7
+  Clamp Bool = true
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  InputMax Vector3 = Vector3(1, 1, 1)
+  InputMin Vector3 = Vector3(-1, -1, -1)
+  OutputMax Vector3 = Vector3(1, 1, 1)
+  OutputMin Vector3 = Vector3(0, 0, 0)
+resource RotationConvertModifier res://addons/godot_enhanced_input/Modifiers/RotationConvertModifier.cs uid://c763ypdkf2xh6
+  Conversion Int enum 0=EulerToQuaternion 1=QuaternionToEuler 2=DegreesToRadians 3=RotationVectorToQuaternion 4=QuaternionToRotationVector = 0
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+resource RotationOffsetModifier res://addons/godot_enhanced_input/Modifiers/RotationOffsetModifier.cs uid://djig6ykjvogur
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  Local Bool = true
+  OffsetDegrees Vector3 = Vector3(0, 0, 0)
+  SettingPrefix String = ""
+resource RuleCondition res://addons/godot_enhanced_input/Conditions/RuleCondition.cs uid://cpq7mulc2qkbf
+  Rule String = "held(\"aim\")"
+resource ScaleModifier res://addons/godot_enhanced_input/Modifiers/ScaleModifier.cs uid://7b6yix0nt408
+  ByDeltaTime Bool = false
+  ByFieldOfView Bool = false
+  ByScreenDpi Bool = false
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  ReferenceDpi Float = 96.0
+  ReferenceFov Float = 75.0
+  Scale Vector3 = Vector3(1, 1, 1)
+  ScaleDeltaValues Bool = false
+  ScaleW Float = 1.0
+resource SensitivityModifier res://addons/godot_enhanced_input/Modifiers/SensitivityModifier.cs uid://cba5okop3qs7s
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  InvertXSetting String = ""
+  InvertYSetting String = ""
+  Scale Vector3 = Vector3(1, 1, 1)
+  Setting String = "sensitivity"
+  SettingX String = ""
+  SettingY String = ""
+resource SequenceLink res://addons/godot_enhanced_input/Sequences/SequenceLink.cs uid://dk2kkjuaivpk3
+  From Int = 0
+  To Int = 0
+resource SequenceTrigger res://addons/godot_enhanced_input/Sequences/SequenceTrigger.cs uid://cqpfnmucab1of
+  ActuationThreshold Float = 0.5
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  ReleaseThreshold Float = 0.0
+  Sequence Object holds InputSequence = null
+resource SettingCondition res://addons/godot_enhanced_input/Conditions/SettingCondition.cs uid://bfxbbqaove620
+  Comparison Int enum 0=Above 1=Below 2=Between 3=Outside = 0
+  Level Float = 1.0
+  Setting String = ""
+  UpperLevel Float = 1.0
+resource ShakeTrigger res://addons/godot_enhanced_input/Triggers/ShakeTrigger.cs uid://o0s45lmsougxd
+  ActuationThreshold Float = 0.5
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  ReleaseThreshold Float = 0.0
+  Swings Int = 4
+  WindowSeconds Float = 1.0
+resource SmoothingModifier res://addons/godot_enhanced_input/Modifiers/SmoothingModifier.cs uid://d0f8cgbvhlaff
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  MaxRate Float = 2.0
+  MinCutoff Float = 1.0
+  Mode Int enum 0=Average 1=Exponential 2=Median 3=RateLimit 4=HighPass 5=Adaptive = 0
+  Predict Float = 0.0
+  Rate Float = 12.0
+  ReturnRate Float = 0.0
+  Samples Int = 4
+  SpeedResponse Float = 0.5
+resource SpringDamperModifier res://addons/godot_enhanced_input/Modifiers/SpringDamperModifier.cs uid://deoknrmiu5yh
+  DampingRatio Float = 1.0
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  Frequency Float = 4.0
+resource StartNode res://addons/godot_enhanced_input/Sequences/StartNode.cs uid://cyvo5xudmqidm
+  GraphPosition Vector2 = Vector2(0, 0)
+  Id Int = 0
+  MaxSeconds Float = 0.0
+  MinSeconds Float = 0.0
+  Only Object holds InputCondition = null
+node StickVisualizer res://addons/godot_enhanced_input/Diagnostics/StickVisualizer.cs uid://d1d0q36j1b4
+  CircleColor Color = Color(0.85, 0.85, 0.3, 1)
+  CircleWidth Float = 2.0
+  CoveredColor Color = Color(0.4, 0.8, 0.6, 1)
+  DashedDeadzone Bool = false
+  Deadzone Float = 0.15
+  DotColor Color = Color(1, 1, 1, 1)
+  GridColor Color = Color(0.6, 0.6, 0.6, 0.5)
+  LineScale Float = 1.0
+  OutlineColor Color = Color(0.44, 0.62, 0.98, 1)
+  OutlineWidth Float = 2.5
+  PlateColor Color = Color(0, 0, 0, 0.25)
+  ShowCoverageRing Bool = false
+  ShowOutline Bool = true
+  ShowPointer Bool = true
+  ShowRate Bool = true
+  ShowRestMarker Bool = true
+  ShowStats Bool = true
+  ShowTitle Bool = true
+  ShowTrail Bool = true
+  StatsColor Color = Color(0.85, 0.85, 0.85, 1)
+  TextColor Color = Color(0.85, 0.85, 0.85, 1)
+  Title String = "Stick"
+  TraceOutline Bool = false
+  TrailColor Color = Color(0.2, 0.6, 1, 1)
+  TrailFade Bool = true
+  TrailWidth Float = 2.0
+  UncoveredColor Color = Color(0.5, 0.52, 0.56, 0.6)
+resource SwizzleModifier res://addons/godot_enhanced_input/Modifiers/SwizzleModifier.cs uid://cxcykfkrtg5ww
+  Components Vector4I = Vector4i(0, 1, 2, 3)
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  Order Int enum 0=XYZ 1=YXZ 2=XZY 3=ZYX 4=YZX 5=ZXY 6=Custom = 1
+resource TapTrigger res://addons/godot_enhanced_input/Triggers/TapTrigger.cs uid://c433hnuwghxcw
+  ActuationThreshold Float = 0.5
+  Enabled Bool = true
+  Exclusive Bool = false
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  GapSeconds Float = 0.3
+  MaxDistance Float = 0.0
+  ReleaseThreshold Float = 0.0
+  TapSeconds Float = 0.2
+  Taps Int = 1
+resource ThresholdTrigger res://addons/godot_enhanced_input/Triggers/ThresholdTrigger.cs uid://iiwjfm5e3de1
+  ActuationThreshold Float = 0.5
+  Band Float = 0.05
+  Direction Int enum 0=Rising 1=Falling 2=Both 3=WhileAbove = 0
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  ReleaseThreshold Float = 0.0
+  Threshold Float = 0.5
+resource TimeCondition res://addons/godot_enhanced_input/Conditions/TimeCondition.cs uid://dky4tk8g3km5d
+  Action Object holds EnhancedInputAction = null
+  MaxSeconds Float = 0.0
+  Measure Int enum 0=Held 1=Triggered 2=SinceTriggered = 0
+  MinSeconds Float = 0.5
+resource ToggleTrigger res://addons/godot_enhanced_input/Triggers/ToggleTrigger.cs uid://b481lru0084jg
+  ActuationThreshold Float = 0.5
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  ReleaseThreshold Float = 0.0
+resource TouchLayout res://addons/godot_enhanced_input/Touch/TouchLayout.cs uid://c5tsg3wsi0gcs
+  Opacity Float = 1.0
+  Rects Dictionary holds String = {}
+  Scale Float = 1.0
+node TouchLayoutRoot res://addons/godot_enhanced_input/Touch/TouchLayoutRoot.cs uid://ntgq783j0i8t
+  EditMode Bool = false
+node TouchZone res://addons/godot_enhanced_input/Touch/TouchZone.cs uid://cy8tluiy6w8wm
+  AcceptMouse Bool = true
+  ControlName String = "touch_look"
+  KeepInSafeArea Bool = true
+  PressedControlName String = ""
+  Sensitivity Float = 1.0
+  ShowOutline Bool = false
+  UserNode NodePath = NodePath("")
+resource TriggerGroup res://addons/godot_enhanced_input/Triggers/TriggerGroup.cs uid://ev4kie0lkk81
+  ActuationThreshold Float = 0.5
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  GroupRole Int enum 0=Explicit 1=Implicit 2=Blocker = 0
+  Mode Int enum 0=All 1=Any = 0
+  ReleaseThreshold Float = 0.0
+  Triggers Array holds InputTrigger = []
+resource TriggerNode res://addons/godot_enhanced_input/Sequences/TriggerNode.cs uid://dxju3dm4rsb5e
+  Action Object holds EnhancedInputAction = null
+  GraphPosition Vector2 = Vector2(0, 0)
+  Id Int = 0
+  Input Object holds InputSource = null
+  MaxSeconds Float = 0.0
+  MinSeconds Float = 0.0
+  Only Object holds InputCondition = null
+  Source Int enum 0=Input 1=Action = 0
+  Triggers Array holds InputTrigger = []
+resource ViewRelativeModifier res://addons/godot_enhanced_input/Modifiers/ViewRelativeModifier.cs uid://dyw0csmfxhxh1
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  Group String = ""
+  RelativeTo Int enum 0=View 1=NodeInGroup = 0
+  YawOnly Bool = true
+node VirtualButton res://addons/godot_enhanced_input/Touch/VirtualButton.cs uid://chjuhhru7x3ku
+  AcceptMouse Bool = true
+  ControlName String = "touch_button"
+  IdleColor Color = Color(1, 1, 1, 0.2)
+  KeepInSafeArea Bool = true
+  PressedColor Color = Color(1, 1, 1, 0.55)
+  Text String = ""
+  UserNode NodePath = NodePath("")
+node VirtualJoystick res://addons/godot_enhanced_input/Touch/VirtualJoystick.cs uid://dh0cl5cry2770
+  AcceptMouse Bool = true
+  BaseColor Color = Color(1, 1, 1, 0.18)
+  ControlName String = "touch_move"
+  Floating Bool = false
+  KeepInSafeArea Bool = true
+  KnobColor Color = Color(1, 1, 1, 0.55)
+  Radius Float = 64.0
+  UserNode NodePath = NodePath("")
+resource WaitNode res://addons/godot_enhanced_input/Sequences/WaitNode.cs uid://iiymwel767iw
+  GraphPosition Vector2 = Vector2(0, 0)
+  Id Int = 0
+  MaxSeconds Float = 0.0
+  MinSeconds Float = 0.0
+  Only Object holds InputCondition = null
+  Seconds Float = 1.0
+resource WorldAxesModifier res://addons/godot_enhanced_input/Modifiers/WorldAxesModifier.cs uid://b6gi182pi1huc
+  Enabled Bool = true
+  Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3 = 1
+  Plane Int enum 0=GroundXZ 1=UprightXY = 0

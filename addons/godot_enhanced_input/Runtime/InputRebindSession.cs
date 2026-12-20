@@ -26,16 +26,30 @@ namespace GodotEnhancedInput;
 /// covers every change made to it, whoever makes it, and no other user can begin one on it until it ends.</para>
 /// </remarks>
 [GlobalClass]
-public sealed partial class InputRebindSession : RefCounted
+public sealed partial class InputRebindSession : RefCounted, IScriptCalls
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
+    bool IScriptCalls.ScriptRefused(string method, Exception error)
+    {
+        GD.PushError($"[GodotEnhancedInput] rebinding session.{method}: {error.Message}");
+        return true;
+    }
+
     private readonly UserState _state;
+    [IgnoreMember]
     private InputPlayer _runtime;
     private InputProfile _profile;
     private Dictionary<string, Entry> _begin;
     private readonly List<Dictionary<string, Entry>> _undo = new();
     private Dictionary<string, Entry> _last;
+    [IgnoreMember]
     private Node _closeWith;
+    [IgnoreMember]
     private Callable _onCloseWithLeaving;
+    [IgnoreMember]
     private bool _ended, _restoring, _cancelWhenRestored;
 
     // One override as it was: the source (null for a cleared slot) and its saved form, to compare.
@@ -57,7 +71,7 @@ public sealed partial class InputRebindSession : RefCounted
         _runtime = state.Runtime;
         _profile = _runtime.Profile;
         _begin = _last = Take(_profile);
-        _profile.ChangedFirst += OnProfileChanged;   // before the runtime's BindingsChanged and other Changed handlers
+        _profile.ObserveFirst(OnProfileChanged);   // before the runtimes' BindingsChanged and every Changed handler
         _runtime.ProfileReplaced += OnProfileReplaced;
         OpenOnProfile.AddOrUpdate(_profile, this);
         if (closeWith != null && IsInstanceValid(closeWith))
@@ -72,17 +86,21 @@ public sealed partial class InputRebindSession : RefCounted
     [Signal] public delegate void EndedEventHandler(bool committed);
 
     /// <summary>The user (its tombstone once closed); null for a session made by Godot.</summary>
+    [IgnoreMember]
     public InputUser User => _state?.View();
 
     /// <summary>
     /// True until <see cref="Commit"/>, <see cref="Cancel"/>, the user closing or another profile replacing the user's.
     /// </summary>
+    [IgnoreMember]
     public bool IsOpen => CheckOpen();
 
     /// <summary>Whether the rebinds differ from those the user had when the session began.</summary>
+    [IgnoreMember]
     public bool HasChanges => IsOpen && !Same(_begin, _last);   // _last follows every change: no copy per read
 
     /// <summary>How many changes <see cref="Undo"/> can take back.</summary>
+    [IgnoreMember]
     public int UndoCount => IsOpen ? _undo.Count : 0;
 
     /// <summary>The rebind ids whose source differs from when the session began, sorted.</summary>
@@ -100,6 +118,7 @@ public sealed partial class InputRebindSession : RefCounted
     }
 
     /// <summary>Takes back the latest change made while the session was open. False when there is none.</summary>
+    [IgnoreMember]
     public bool Undo()
     {
         ThrowIfRestoring();
@@ -112,6 +131,7 @@ public sealed partial class InputRebindSession : RefCounted
     }
 
     /// <summary>Ends the session, keeping the rebinds. False when it had already ended.</summary>
+    [IgnoreMember]
     public bool Commit()
     {
         ThrowIfRestoring();
@@ -122,6 +142,7 @@ public sealed partial class InputRebindSession : RefCounted
     }
 
     /// <summary>Ends the session, putting back the rebinds the user had when it began. False when it had already ended.</summary>
+    [IgnoreMember]
     public bool Cancel()
     {
         ThrowIfRestoring();
@@ -135,6 +156,7 @@ public sealed partial class InputRebindSession : RefCounted
 
     // ------------------------------------------------------------------
 
+    [IgnoreMember]
     private bool CheckOpen()
     {
         if (_ended) return false;
@@ -148,10 +170,13 @@ public sealed partial class InputRebindSession : RefCounted
     }
 
     // From the user's close, before its runtime goes: ends it as reading it afterwards would, keeping what was done.
+    [IgnoreMember]
     internal void EndForClose() => End(committed: true);
 
+    [IgnoreMember]
     private void OnProfileReplaced() => End(committed: true);
 
+    [IgnoreMember]
     private void ThrowIfRestoring()
     {
         if (_restoring)
@@ -159,12 +184,14 @@ public sealed partial class InputRebindSession : RefCounted
     }
 
     // A capture still waiting would change the profile after the session ended: canceled first (it raises
-    // RebindCaptureCanceled as usual).
+    // RebindCaptureCanceled as usual, as Canceled).
+    [IgnoreMember]
     private void CancelPendingCapture()
     {
-        if (IsInstanceValid(_runtime) && _runtime.IsCapturing) _runtime.CancelCapture();
+        if (IsInstanceValid(_runtime) && _runtime.IsCapturing) _runtime.CancelCapture(RebindCaptureStatus.Canceled);
     }
 
+    [IgnoreMember]
     private void OnProfileChanged()
     {
         if (_restoring || !CheckOpen()) return;
@@ -174,6 +201,7 @@ public sealed partial class InputRebindSession : RefCounted
         _last = now;
     }
 
+    [IgnoreMember]
     private void OnCloseWithLeaving()
     {
         _closeWith = null;
@@ -206,6 +234,7 @@ public sealed partial class InputRebindSession : RefCounted
         if (!_ended) _last = Take(profile);
     }
 
+    [IgnoreMember]
     private void End(bool committed)
     {
         if (_ended) return;
@@ -243,6 +272,7 @@ public sealed partial class InputRebindSession : RefCounted
         return all;
     }
 
+    [IgnoreMember]
     private static string Saved(InputSource source) => source == null ? string.Empty : InputSourceJson.ToJson(source)?.ToJsonString() ?? string.Empty;
 
     private static bool Same(Dictionary<string, Entry> a, Dictionary<string, Entry> b)
@@ -254,6 +284,7 @@ public sealed partial class InputRebindSession : RefCounted
     }
 
     /// <summary>Cancels an open session, then disposes the wrapper (Godot's), so <c>using</c> cancels it.</summary>
+    [IgnoreMember]
     protected override void Dispose(bool disposing)
     {
         try
@@ -263,35 +294,8 @@ public sealed partial class InputRebindSession : RefCounted
         finally { base.Dispose(disposing); }
     }
 
-    // ------------------------------------------------------------------
-    //  GDScript
-    // ------------------------------------------------------------------
-
-    /// <summary>GDScript: the user.</summary>
-    public InputUser get_user() => User;
-
-    /// <summary>GDScript: whether the session is open (see <see cref="IsOpen"/>).</summary>
-    public bool is_open() => IsOpen;
-
-    /// <summary>GDScript: whether the rebinds differ from when it began.</summary>
-    public bool has_changes() => HasChanges;
-
-    /// <summary>GDScript: how many changes <c>undo()</c> can take back.</summary>
-    public int get_undo_count() => UndoCount;
-
-    /// <summary>GDScript: the rebind ids changed since it began.</summary>
-    public string[] get_changed_slots() => new List<string>(GetChangedSlots()).ToArray();
-
-    /// <summary>GDScript: takes back the latest change. False when there is none (and, with an error, while rebinds are being put back).</summary>
-    public bool undo() => NotRestoring("undo") && Undo();
-
-    /// <summary>GDScript: ends the session, keeping the rebinds. False when it had ended (and, with an error, while rebinds are being put back).</summary>
-    public bool commit() => NotRestoring("commit") && Commit();
-
-    /// <summary>GDScript: ends the session, putting the rebinds back. False when it had ended (and, with an error, while rebinds are being put back).</summary>
-    public bool cancel() => NotRestoring("cancel") && Cancel();
-
     // C# throws from a profile Changed handler while rebinds are put back; GDScript is told instead.
+    [IgnoreMember]
     private bool NotRestoring(string method)
     {
         if (!_restoring) return true;

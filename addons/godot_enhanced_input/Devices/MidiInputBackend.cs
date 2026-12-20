@@ -15,7 +15,7 @@ namespace GodotEnhancedInput;
 /// "program": the last program (preset) chosen, 0…127.</item>
 /// </list>
 /// Each is set for any channel and for its own: "ch1/…" to "ch16/…" ("ch10/note/36" is a General MIDI kick drum).
-/// Bind with <c>@midi:note/60</c>, <c>@midi:cc/64</c> or <c>@midi1:ch10/note/38</c> (MIDI input 1). Add it with
+/// Bind with <c>@midi:note/60</c>, <c>@midi:cc/64</c> or <c>@midi[1]:ch10/note/38</c> (MIDI input 1). Add it with
 /// <c>EnhancedInput.Instance.AddBackend(new MidiInputBackend())</c>: it opens the MIDI inputs (<see cref="OS.OpenMidiInputs"/>).
 /// </summary>
 public sealed class MidiInputBackend : InputBackend
@@ -116,7 +116,7 @@ public sealed class MidiInputBackend : InputBackend
     /// A pitch-bend message's position, −1…1 (0 at rest): its 14-bit value (8192 at rest) as one number when it is over 127,
     /// else from its two 7-bit halves (low in <paramref name="pitch"/>, high in <paramref name="velocity"/>).
     /// </summary>
-    public static float PitchBend(int pitch, int velocity)
+    internal static float PitchBend(int pitch, int velocity)
     {
         int value = pitch > 127 ? pitch : (velocity << 7) | pitch;
         return Mathf.Clamp((value - 8192) / 8192f, -1f, 1f);

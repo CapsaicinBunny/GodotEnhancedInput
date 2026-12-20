@@ -22,7 +22,7 @@ public partial class ScaleModifier : InputModifier
     [Export] public float ScaleW { get; set; } = 1f;
 
     /// <summary>
-    /// Also multiply by <see cref="ReferenceDpi"/> divided by the screen's DPI (<see cref="InputPlayer.ScreenDpiOverride"/>
+    /// Also multiply by <see cref="ReferenceDpi"/> divided by the screen's DPI (<see cref="InputUserView.ScreenDpiOverride"/>
     /// wins when set), so pointer motion does not depend on the screen's density.
     /// </summary>
     [Export]
@@ -37,7 +37,7 @@ public partial class ScaleModifier : InputModifier
 
     /// <summary>
     /// Also multiply by the view camera's field of view relative to <see cref="ReferenceFov"/>: <c>tan(fov/2) /
-    /// tan(reference/2)</c>. Without a camera or <see cref="InputPlayer.ViewFovOverride"/>, no change.
+    /// tan(reference/2)</c>. Without a camera or <see cref="InputUserView.FovOverride"/>, no change.
     /// </summary>
     [Export]
     public bool ByFieldOfView

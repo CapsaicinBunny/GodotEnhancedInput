@@ -30,9 +30,9 @@ public class SequenceCoverageTests
             sequence.Stepped += (_, run) => Run = run;
             var bindings = new List<ActionBinding> { Make.Bind(Special, InputSource.Nothing(), new SequenceTrigger { Sequence = sequence }) };
             bindings.AddRange(more);
-            Special.Events.Add(ActionEvent.Named("step", ActionEventMoment.MacroStep));
-            Special.Events.Add(ActionEvent.Named("done", ActionEventMoment.MacroDone));
-            Special.Events.Add(ActionEvent.Named("failed", ActionEventMoment.MacroFailed));
+            Special.Events.Add(ActionEventEffect.Named("step", ActionEventMoment.MacroStep));
+            Special.Events.Add(ActionEventEffect.Named("done", ActionEventMoment.MacroDone));
+            Special.Events.Add(ActionEventEffect.Named("failed", ActionEventMoment.MacroFailed));
             Rig = new Rig().Add(Make.Context("C", bindings.ToArray()));
             Rig.Player.SequenceEventRaised += e => Events.Add((e.Name, e.Moment, e.Reason));
         }
@@ -44,6 +44,109 @@ public class SequenceCoverageTests
         public bool Fired => Rig.Player.WasTriggered(Special);
 
         public void Dispose() => Rig.Dispose();
+    }
+
+    // ------------------------------------------------------------------
+    //  A custom node on the public Extension API
+    // ------------------------------------------------------------------
+
+    private sealed class Presses
+    {
+        public bool WasDown;
+        public int Count;
+    }
+
+    /// <summary>Done at the second press of an action: its state is its own, in <see cref="NodeRun.GetCustom{T}"/>.</summary>
+    public partial class SecondPressNode : SequenceNode
+    {
+        public EnhancedInputAction Action { get; set; }
+        public override bool ReadsOtherActions => true;
+        public override void CollectActions(List<EnhancedInputAction> into) { base.CollectActions(into); into.Add(Action); }
+        public override string Describe() => "second press of " + NameOf(Action);
+
+        public override NodeResult Update(in SequenceContext context, NodeRun run)
+        {
+            var presses = run.GetCustom<Presses>();
+            bool down = context.IsInputDown(Action);
+            if (down && !presses.WasDown) presses.Count++;
+            presses.WasDown = down;
+            return presses.Count >= 2 ? NodeResult.Done : NodeResult.Waiting;
+        }
+    }
+
+    [Fact]
+    public void ACustomNode_KeepsItsOwnStateInItsRun_AndCompletesTheSequence()
+    {
+        var jump = Make.Action("jump");
+        var node = new SecondPressNode { Action = jump };
+        using var macro = new Macro(InputSequence.Chain(node), Make.Bind(jump, Key(Godot.Key.J)));
+        macro.Press(Godot.Key.J).Step().Release(Godot.Key.J).Step();
+        macro.Fired.Should().BeFalse("one press");
+        macro.Run.Nodes[macro.Sequence.Nodes.IndexOf(node)].TryGetCustom<Presses>(out var state).Should().BeTrue();
+        state.Count.Should().Be(1);
+        macro.Press(Godot.Key.J).Step();
+        macro.Fired.Should().BeTrue("the second press");
+    }
+
+    /// <summary>
+    /// Done once its action's value, after the modifier nodes wired into it, reaches 1.5: a custom step that declares
+    /// <see cref="SequenceNode.TakesValue"/> and <see cref="SequenceNode.StepValueKind"/> and runs <c>Modify</c>.
+    /// </summary>
+    public partial class ValueStepNode : SequenceNode
+    {
+        public EnhancedInputAction Action { get; set; }
+        public ActionValueKind? Kind { get; set; } = ActionValueKind.Axis1D;
+        public float LastSeen = float.NaN;   // for the test: the value after Modify, last update
+        public override bool TakesValue => true;
+        public override ActionValueKind? StepValueKind => Kind;
+        public override bool ReadsOtherActions => true;
+        public override void CollectActions(List<EnhancedInputAction> into) { base.CollectActions(into); into.Add(Action); }
+        public override string Describe() => "value of " + NameOf(Action);
+
+        public override NodeResult Update(in SequenceContext context, NodeRun run)
+        {
+            var value = Modify(context, run, context.Read(Action).Raw, ActionValueKind.Axis1D);
+            LastSeen = value.X;
+            return value.X >= 1.5f ? NodeResult.Done : NodeResult.Waiting;
+        }
+    }
+
+    [Theory]
+    [InlineData(false, 1f, false)]
+    [InlineData(true, 2f, true)]
+    public void ACustomValueStep_RunsTheModifierNodesWiredIntoIt(bool wired, float seen, bool fires)
+    {
+        var throttle = Make.Action("throttle", ActionValueKind.Axis1D);
+        var node = new ValueStepNode { Action = throttle };
+        var sequence = InputSequence.Chain(node);
+        var scale = sequence.Add(ModifierNode.Of(new ScaleModifier { Scale = new Vector3(2f, 2f, 2f) }));
+        if (wired) sequence.LinkValue(scale.Id, node.Id);
+        sequence.ModifiersOf(node.Id).Should().HaveCount(wired ? 1 : 0);
+        using var macro = new Macro(sequence, Make.Bind(throttle, Key(Godot.Key.T)));
+        macro.Press(Godot.Key.T).Step();
+        node.LastSeen.Should().Be(seen, wired ? "Modify ran the wired Scale" : "nothing wired: the value as read");
+        macro.Fired.Should().Be(fires);
+    }
+
+    [Fact]
+    public void TheValidator_ChecksTheModifiersWiredIntoACustomStep_AgainstItsValueKind()
+    {
+        List<BindingIssue> Check(ActionValueKind? kind, InputModifier modifier)
+        {
+            var throttle = Make.Action("throttle", ActionValueKind.Axis1D);
+            var node = new ValueStepNode { Action = throttle, Kind = kind };
+            var sequence = InputSequence.Chain(node);
+            sequence.LinkValue(sequence.Add(ModifierNode.Of(modifier)).Id, node.Id);
+            var special = Make.Action("special");
+            return BindingValidator.Validate(new[] { Make.Context("C", Make.Bind(special, InputSource.Nothing(), new SequenceTrigger { Sequence = sequence }),
+                Make.Bind(throttle, Key(Godot.Key.T))) }).ToList();
+        }
+
+        Check(ActionValueKind.Axis1D, new ScaleModifier()).Should().NotContain(i => i.Rule == IssueRules.SequenceModifierKind
+            || i.Rule == IssueRules.SequenceDanglingLink, "Scale applies to a 1D value, and a custom value step takes the wire");
+        Check(ActionValueKind.Axis1D, new FieldMaskModifier()).Should().Contain(i => i.Rule == IssueRules.SequenceModifierKind,
+            "a field mask has nothing to do on a plain number");
+        Check(null, new ScaleModifier()).Should().Contain(i => i.Rule == IssueRules.SequenceModifierKind, "a step with no value kind runs no modifiers");
     }
 
     // ------------------------------------------------------------------
@@ -574,14 +677,14 @@ public class SequenceCoverageTests
     public void ActionEvents_DescribeWhenAndWhat()
     {
         var jump = Make.Action("jump");
-        ActionEvent.Named("e").Describe().Should().Be("raised by a step · event");
-        ActionEvent.Named("e", ActionEventMoment.MacroStep).Describe().Should().Be("each macro step · event");
-        ActionEvent.Named("e", ActionEventMoment.MacroDone).Describe().Should().Be("macro done · event");
-        ActionEvent.Named("e", ActionEventMoment.Completed).Describe().Should().Be("on completed · event");
-        new ActionEvent { When = ActionEventMoment.Started, Kind = SequenceEventKind.FireAction, Action = jump }.Describe().Should().Be("on started · fires jump");
-        new ActionEvent { Kind = SequenceEventKind.FireAction }.Describe().Should().Be("raised by a step · fires (no action)");
-        new ActionEvent { Kind = SequenceEventKind.Haptic }.Describe().Should().Be("raised by a step · rumble");
-        new ActionEvent { Kind = SequenceEventKind.SetVariable, Variable = "v", Value = 0f }.Describe().Should().Be("raised by a step · v = 0");
-        new ActionEvent { Kind = SequenceEventKind.SetVariable }.Describe().Should().Be("raised by a step · (no variable) = 1");
+        ActionEventEffect.Named("e").Describe().Should().Be("raised by a step · event");
+        ActionEventEffect.Named("e", ActionEventMoment.MacroStep).Describe().Should().Be("each macro step · event");
+        ActionEventEffect.Named("e", ActionEventMoment.MacroDone).Describe().Should().Be("macro done · event");
+        ActionEventEffect.Named("e", ActionEventMoment.Completed).Describe().Should().Be("on completed · event");
+        new ActionEventEffect { When = ActionEventMoment.Started, Kind = SequenceEventKind.FireAction, Action = jump }.Describe().Should().Be("on started · fires jump");
+        new ActionEventEffect { Kind = SequenceEventKind.FireAction }.Describe().Should().Be("raised by a step · fires (no action)");
+        new ActionEventEffect { Kind = SequenceEventKind.Haptic }.Describe().Should().Be("raised by a step · rumble");
+        new ActionEventEffect { Kind = SequenceEventKind.SetVariable, Variable = "v", Value = 0f }.Describe().Should().Be("raised by a step · v = 0");
+        new ActionEventEffect { Kind = SequenceEventKind.SetVariable }.Describe().Should().Be("raised by a step · (no variable) = 1");
     }
 }

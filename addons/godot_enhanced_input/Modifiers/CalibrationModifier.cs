@@ -24,7 +24,8 @@ public partial class CalibrationModifier : InputModifier
         => new(Map(v.X, Min.X, Center.X, Max.X), Map(v.Y, Min.Y, Center.Y, Max.Y), Map(v.Z, Min.Z, Center.Z, Max.Z));
 
     /// <summary>Maps one value with a min/centre/max calibration.</summary>
-    public static float Map(float v, float min, float center, float max)
+    [IgnoreMember]
+    internal static float Map(float v, float min, float center, float max)
     {
         if (v >= center) return max > center ? Mathf.Clamp((v - center) / (max - center), 0f, 1f) : 0f;
         return center > min ? -Mathf.Clamp((center - v) / (center - min), 0f, 1f) : 0f;

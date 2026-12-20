@@ -18,25 +18,47 @@ namespace GodotEnhancedInput;
 /// frame with one physics step: the user's <see cref="InputUser.Process"/> and <see cref="InputUser.Physics"/> views
 /// are published after it. The tester's host is not the main host, so nothing it does reaches Godot's InputMap, and
 /// testers are independent of each other and of the game's own host. <see cref="CaptureEveryTick"/>
-/// keeps an <see cref="InputFrameCapture"/> of each tick for assertions over time. Dispose the tester (or call
+/// keeps an <see cref="InputFrameSnapshot"/> of each tick for assertions over time. Dispose the tester (or call
 /// <c>close()</c> from GDScript) to free its host. For a user of a host the game already has, drive it with
 /// <see cref="InputUser.Feed"/>, <see cref="InputUser.Inject(EnhancedInputAction, ActionValue)"/> and a recording.
 /// </remarks>
 [GlobalClass]
-public sealed partial class InputTester : RefCounted
+public sealed partial class InputTester : RefCounted, IScriptCalls
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
+    bool IScriptCalls.ScriptRefused(string method, Exception error)
+    {
+        GD.PushError($"[GodotEnhancedInput] tester.{method}: {error.Message}");
+        return true;
+    }
+
+    bool IScriptCalls.ScriptOpen(string method)
+    {
+        if (_host != null && IsInstanceValid(_host)) return true;
+        GD.PushError($"[GodotEnhancedInput] tester.{method}: the tester is closed.");
+        return false;
+    }
+
     private readonly VirtualHardware _hardware = new();
-    private readonly List<InputFrameCapture> _captures = new();
-    private readonly System.Collections.ObjectModel.ReadOnlyCollection<InputFrameCapture> _capturesView;
+    private readonly List<InputFrameSnapshot> _captures = new();
+    private readonly System.Collections.ObjectModel.ReadOnlyCollection<InputFrameSnapshot> _capturesView;
+    [IgnoreMember]
     private EnhancedInput _host;
+    [IgnoreMember]
     private InputUser _user;
+    [IgnoreMember]
     private bool _ticking, _closeAfterTick;
 
     // The user's clock, in microseconds: starts at one second (0 means "no time" to the runtime) and moves on only by
     // the steps ticked. It is the time ticked so far, rounded once, not a sum of rounded steps: 1/60 s steps stay in
     // line with the user's input time however long a test runs.
     private const ulong ClockStartUsec = 1_000_000;
+    [IgnoreMember]
     private ulong _clockUsec = ClockStartUsec;
+    [IgnoreMember]
     private double _tickedSeconds;
 
     // Far beyond any test (about 3,000 years), and well inside what a microsecond clock holds.
@@ -57,13 +79,19 @@ public sealed partial class InputTester : RefCounted
         if (configuration != null) _user.LoadConfiguration(configuration);
     }
 
-    /// <summary>The tester's host (ticked only by <see cref="Tick"/>).</summary>
+    /// <summary>The tester's host (ticked only by <see cref="Tick"/>). GDScript's <c>get_host()</c> answers null once the tester is closed, where this throws.</summary>
+    [IgnoreMember]
+    [ScriptBind("get_host", Via = nameof(ScriptHost))]
     public EnhancedInput Host => Live._host;
 
-    /// <summary>The tester's user: push contexts, read actions, inject values, record.</summary>
+    /// <summary>The tester's user: push contexts, read actions, inject values, record. GDScript's <c>get_user()</c> answers null once the tester is closed, where this throws.</summary>
+    [IgnoreMember]
+    [ScriptBind("get_user", Via = nameof(ScriptUser))]
     public InputUser User => Live._user;
 
     /// <summary>The seconds one <see cref="Tick"/> covers (1/60 by default).</summary>
+    [IgnoreMember]
+    [UserChange]
     public double StepSeconds
     {
         get => _step;
@@ -74,18 +102,26 @@ public sealed partial class InputTester : RefCounted
         }
     }
 
+    [IgnoreMember]
     private double _step = 1.0 / 60.0;
 
-    /// <summary>When true, each <see cref="Tick"/> keeps an <see cref="InputFrameCapture"/> in <see cref="Captures"/>.</summary>
+    /// <summary>When true, each <see cref="Tick"/> keeps an <see cref="InputFrameSnapshot"/> in <see cref="Captures"/>.</summary>
+    [IgnoreMember]
     public bool CaptureEveryTick { get; set; }
 
     /// <summary>The captures kept since the last <see cref="ClearCaptures"/> (see <see cref="CaptureEveryTick"/>).</summary>
-    public IReadOnlyList<InputFrameCapture> Captures => _capturesView;
+    [ScriptBind("get_captures", Via = nameof(ScriptGetCaptures))]
+    public IReadOnlyList<InputFrameSnapshot> Captures => _capturesView;
 
     /// <summary>Forgets the captures kept so far.</summary>
+    [IgnoreMember]
     public void ClearCaptures() => _captures.Clear();
 
-    private InputTester Live => _host != null && IsInstanceValid(_host)
+    [IgnoreMember]
+    private bool IsOpen => _host != null && IsInstanceValid(_host);
+
+    [IgnoreMember]
+    private InputTester Live => IsOpen
         ? this
         : throw new ObjectDisposedException(nameof(InputTester), "This tester was closed (its host is freed).");
 
@@ -100,6 +136,8 @@ public sealed partial class InputTester : RefCounted
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="ticks"/> is negative.</exception>
     /// <exception cref="InvalidOperationException">Called from a callback during one of the tester's own ticks.</exception>
+    [IgnoreMember]
+    [UserChange]
     public InputTester Tick(int ticks = 1)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(ticks);
@@ -118,7 +156,7 @@ public sealed partial class InputTester : RefCounted
                 if (_closeAfterTick || !IsInstanceValid(host)) break;
                 host.PublishFrames(InputLoop.Physics);
                 host.PublishFrames(InputLoop.Process);
-                if (CaptureEveryTick) _captures.Add(_user.CaptureFrame());
+                if (CaptureEveryTick) _captures.Add(_user.CaptureTick());
             }
         }
         finally
@@ -135,6 +173,9 @@ public sealed partial class InputTester : RefCounted
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="seconds"/> is negative, not a number, infinite, or
     /// more steps than a tick count holds.</exception>
+    [IgnoreMember]
+    [UserChange]
+    [ScriptBind("tick_for", Via = nameof(ScriptTickFor))]
     public InputTester TickFor(double seconds)
     {
         if (!(seconds >= 0) || double.IsInfinity(seconds))
@@ -145,35 +186,69 @@ public sealed partial class InputTester : RefCounted
         return Tick(Math.Max(1, (int)steps));
     }
 
+    // tick_for (Via): refused on a closed tester, as before generation, even for a time that ticks nothing (C# returns).
+    [IgnoreMember]
+    private bool ScriptTickFor(double seconds, string method)
+    {
+        _ = Live;
+        TickFor(seconds);
+        return true;
+    }
+
     // ------------------------------------------------------------------
     //  Keyboard, mouse and pads (fed to the user as events)
     // ------------------------------------------------------------------
 
     /// <summary>Presses a key (by its physical location, as bindings read keys by default).</summary>
+    [IgnoreMember]
+    [UserChange]
+    [ScriptBind("press_key")]
     public InputTester Press(Key key) => Feed(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = true });
 
     /// <summary>Releases a key.</summary>
+    [IgnoreMember]
+    [UserChange]
+    [ScriptBind("release_key")]
     public InputTester Release(Key key) => Feed(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = false });
 
     /// <summary>Presses a key for one tick: press, tick, release, tick.</summary>
+    [IgnoreMember]
+    [UserChange]
+    [ScriptBind("tap_key")]
     public InputTester Tap(Key key) => Press(key).Tick().Release(key).Tick();
 
     /// <summary>Presses a mouse button.</summary>
+    [IgnoreMember]
+    [UserChange]
+    [ScriptBind("press_mouse")]
     public InputTester Press(MouseButton button) => Feed(new InputEventMouseButton { ButtonIndex = button, Pressed = true });
 
     /// <summary>Releases a mouse button.</summary>
+    [IgnoreMember]
+    [UserChange]
+    [ScriptBind("release_mouse")]
     public InputTester Release(MouseButton button) => Feed(new InputEventMouseButton { ButtonIndex = button, Pressed = false });
 
     /// <summary>Moves the mouse by <paramref name="relative"/> pixels.</summary>
+    [IgnoreMember]
+    [UserChange]
     public InputTester MoveMouse(Vector2 relative) => Feed(new InputEventMouseMotion { Relative = relative, ScreenRelative = relative });
 
     /// <summary>Presses a pad button on pad <paramref name="pad"/>.</summary>
+    [IgnoreMember]
+    [UserChange]
+    [ScriptBind("press_button")]
     public InputTester Press(JoyButton button, int pad = 0) => Feed(new InputEventJoypadButton { ButtonIndex = button, Pressed = true, Device = pad });
 
     /// <summary>Releases a pad button.</summary>
+    [IgnoreMember]
+    [UserChange]
+    [ScriptBind("release_button")]
     public InputTester Release(JoyButton button, int pad = 0) => Feed(new InputEventJoypadButton { ButtonIndex = button, Pressed = false, Device = pad });
 
     /// <summary>Sets a pad axis (−1…1 for a stick, 0…1 for a trigger).</summary>
+    [IgnoreMember]
+    [UserChange]
     public InputTester SetAxis(JoyAxis axis, float value, int pad = 0)
     {
         if (axis < 0 || axis >= JoyAxis.Max) throw new ArgumentOutOfRangeException(nameof(axis), axis, "not a joypad axis.");
@@ -181,6 +256,9 @@ public sealed partial class InputTester : RefCounted
     }
 
     /// <summary>Gives the user any event, as the methods above do.</summary>
+    [IgnoreMember]
+    [UserChange]
+    [ScriptBind("feed", Via = nameof(ScriptFeed))]
     public InputTester Feed(InputEvent @event)
     {
         ArgumentNullException.ThrowIfNull(@event);
@@ -196,6 +274,9 @@ public sealed partial class InputTester : RefCounted
     /// Connects a virtual device of <paramref name="deviceType"/> ("wheel", "pedals"…): bindings read its controls with
     /// <c>@type:control</c> sources. Optionally a <paramref name="guid"/>, to test a device's identity across reconnects.
     /// </summary>
+    [IgnoreMember]
+    [UserChange]
+    [ScriptBind("add_device", Via = nameof(ScriptAddDevice))]
     public InputDeviceInfo AddDevice(string deviceType, string name = null, string guid = null)
     {
         if (string.IsNullOrEmpty(deviceType)) throw new ArgumentException("A device type is required.", nameof(deviceType));
@@ -204,6 +285,9 @@ public sealed partial class InputTester : RefCounted
     }
 
     /// <summary>Sets a control of a virtual device (a button 0 or 1, an axis, up to four components).</summary>
+    [IgnoreMember]
+    [UserChange]
+    [ScriptBind("set_control", Via = nameof(ScriptSetControl))]
     public InputTester SetControl(InputDeviceInfo device, string control, Vector4 value)
     {
         _ = Live;
@@ -212,12 +296,16 @@ public sealed partial class InputTester : RefCounted
     }
 
     /// <inheritdoc cref="SetControl(InputDeviceInfo, string, Vector4)"/>
+    [IgnoreMember]
     public InputTester SetControl(InputDeviceInfo device, string control, float value) => SetControl(device, control, new Vector4(value, 0f, 0f, 0f));
 
     /// <inheritdoc cref="SetControl(InputDeviceInfo, string, Vector4)"/>
+    [IgnoreMember]
     public InputTester SetControl(InputDeviceInfo device, string control, Vector2 value) => SetControl(device, control, new Vector4(value.X, value.Y, 0f, 0f));
 
     /// <summary>Disconnects a virtual device: actions reading it end, as for an unplugged pad.</summary>
+    [IgnoreMember]
+    [UserChange]
     public InputTester RemoveDevice(InputDeviceInfo device)
     {
         _ = Live;
@@ -263,6 +351,7 @@ public sealed partial class InputTester : RefCounted
     /// Frees the tester's host (and so its user). Every member throws afterwards. Calling it again does nothing. From a
     /// callback during a tick, the host is freed once that tick returns.
     /// </summary>
+    [IgnoreMember]
     public void Close()
     {
         if (_ticking)
@@ -278,6 +367,7 @@ public sealed partial class InputTester : RefCounted
     }
 
     /// <summary>Closes the tester, then disposes the wrapper (Godot's), so <c>using</c> frees its host.</summary>
+    [IgnoreMember]
     protected override void Dispose(bool disposing)
     {
         try
@@ -288,131 +378,54 @@ public sealed partial class InputTester : RefCounted
     }
 
     // ------------------------------------------------------------------
-    //  GDScript
+    //  GDScript: generated from the members above (a closed tester or a refused argument reports an error and
+    //  answers false or null); these adapters keep the forms scripts give differently.
     // ------------------------------------------------------------------
 
-    // The GDScript forms never throw: a closed tester or a wrong argument reports an error and gives false (or null).
-    private bool IsLive => _host != null && IsInstanceValid(_host);
+    // add_device: "" for no name or guid. A closed tester is reported as closed before the device type is checked, as
+    // before generation (412ac615; owner's Step 4 decision 4).
+    [IgnoreMember]
+    private InputDeviceInfo ScriptAddDevice(string deviceType, string name, string guid, string method)
+        => ((IScriptCalls)this).ScriptOpen(method)
+            ? AddDevice(deviceType, string.IsNullOrEmpty(name) ? null : name, string.IsNullOrEmpty(guid) ? null : guid)
+            : null;
 
-    private bool Script(string method, Action work)
+    // feed: whether the event was given. A closed tester is reported as closed before the event is checked (as above).
+    [IgnoreMember]
+    private bool ScriptFeed(InputEvent @event, string method)
     {
-        if (!IsLive)
-        {
-            GD.PushError($"[GodotEnhancedInput] tester.{method}: the tester is closed.");
-            return false;
-        }
-        try
-        {
-            work();
-            return true;
-        }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
-        {
-            GD.PushError($"[GodotEnhancedInput] tester.{method}: {e.Message}");
-            return false;
-        }
+        if (!((IScriptCalls)this).ScriptOpen(method)) return false;
+        Feed(@event);
+        return true;
     }
 
-    /// <summary>GDScript: the tester's user (null once closed).</summary>
-    public InputUser get_user() => IsLive ? _user : null;
+    // get_host, get_user: null once closed, quietly, as before generation (a read, not a refused call).
+    [IgnoreMember]
+    private EnhancedInput ScriptHost(string method) => IsOpen ? _host : null;
 
-    /// <summary>GDScript: the tester's host (null once closed).</summary>
-    public EnhancedInput get_host() => IsLive ? _host : null;
+    [IgnoreMember]
+    private InputUser ScriptUser(string method) => IsOpen ? _user : null;
 
-    /// <summary>GDScript: loads a configuration on the user (its startup contexts become active). False, with an error, once closed.</summary>
-    public bool load_configuration(EnhancedInputConfig configuration) => Script("load_configuration", () => _user.LoadConfiguration(configuration));
-
-    /// <summary>GDScript: the seconds one tick covers.</summary>
-    public double get_step_seconds() => StepSeconds;
-
-    /// <summary>GDScript: sets the seconds one tick covers. False, with an error, for a negative or infinite step (nothing changes).</summary>
-    public bool set_step_seconds(double seconds)
-    {
-        try
-        {
-            StepSeconds = seconds;
-            return true;
-        }
-        catch (ArgumentOutOfRangeException e)
-        {
-            GD.PushError($"[GodotEnhancedInput] tester.set_step_seconds: {e.Message}");
-            return false;
-        }
-    }
-
-    /// <summary>GDScript: ticks <paramref name="ticks"/> times (<see cref="Tick"/>). False, with an error, for a negative count, from a callback during a tick, or once closed.</summary>
-    public bool tick(int ticks) => Script("tick", () => Tick(ticks));
-
-    /// <summary>GDScript: ticks for a time, in whole steps (<see cref="TickFor"/>). False, with an error, for a negative or infinite time, or once closed.</summary>
-    public bool tick_for(double seconds) => Script("tick_for", () => TickFor(seconds));
-
-    /// <summary>GDScript: presses a key (a <c>Key</c> value, e.g. <c>KEY_SPACE</c>; <see cref="Press(Key)"/>).</summary>
-    public bool press_key(Key key) => Script("press_key", () => Press(key));
-
-    /// <summary>GDScript: releases a key (<see cref="Release(Key)"/>).</summary>
-    public bool release_key(Key key) => Script("release_key", () => Release(key));
-
-    /// <summary>GDScript: presses a key for one tick (<see cref="Tap"/>: press, tick, release, tick).</summary>
-    public bool tap_key(Key key) => Script("tap_key", () => Tap(key));
-
-    /// <summary>GDScript: presses a mouse button (<see cref="Press(MouseButton)"/>).</summary>
-    public bool press_mouse(MouseButton button) => Script("press_mouse", () => Press(button));
-
-    /// <summary>GDScript: releases a mouse button (<see cref="Release(MouseButton)"/>).</summary>
-    public bool release_mouse(MouseButton button) => Script("release_mouse", () => Release(button));
-
-    /// <summary>GDScript: moves the mouse by a number of pixels.</summary>
-    public bool move_mouse(Vector2 relative) => Script("move_mouse", () => MoveMouse(relative));
-
-    /// <summary>GDScript: presses a pad button on a pad (<see cref="Press(JoyButton, int)"/>).</summary>
-    public bool press_button(JoyButton button, int pad) => Script("press_button", () => Press(button, pad));
-
-    /// <summary>GDScript: releases a pad button (<see cref="Release(JoyButton, int)"/>).</summary>
-    public bool release_button(JoyButton button, int pad) => Script("release_button", () => Release(button, pad));
-
-    /// <summary>GDScript: sets a pad axis.</summary>
-    public bool set_axis(JoyAxis axis, float value, int pad) => Script("set_axis", () => SetAxis(axis, value, pad));
-
-    /// <summary>GDScript: gives the user an event. False, with an error, without an event or once closed.</summary>
-    public bool feed(InputEvent @event) => Script("feed", () => Feed(@event));
-
-    /// <summary>GDScript: connects a virtual device ("" for no name or guid). Null, with an error, without a type or once closed.</summary>
-    public InputDeviceInfo add_device(string device_type, string name, string guid)
-    {
-        InputDeviceInfo device = null;
-        Script("add_device", () => device = AddDevice(device_type, string.IsNullOrEmpty(name) ? null : name, string.IsNullOrEmpty(guid) ? null : guid));
-        return device;
-    }
-
-    /// <summary>
-    /// GDScript: sets a control of a virtual device (a number, a bool, a Vector2, a Vector3 or a Vector4). False, with
-    /// an error, for another value, a device not of this tester, no control name, or once closed.
-    /// </summary>
-    public bool set_control(InputDeviceInfo device, string control, Variant value)
+    // set_control: a number, a bool, a Vector2, a Vector3 or a Vector4; false, with an error, for another value.
+    [IgnoreMember]
+    private bool ScriptSetControl(InputDeviceInfo device, string control, Variant value, string method)
     {
         if (!ScriptReads.Numbers(value, out var rotation, out var numbers) || rotation != null)
-        {
-            GD.PushError($"[GodotEnhancedInput] tester.set_control: expected a number, a bool or a vector; got {value.VariantType}.");
-            return false;
-        }
-        return Script("set_control", () => SetControl(device, control, numbers));
+            throw new ArgumentException($"expected a number, a bool or a vector; got {value.VariantType}.", nameof(value));
+        SetControl(device, control, numbers);
+        return true;
     }
 
-    /// <summary>GDScript: disconnects a virtual device. False, with an error, once closed.</summary>
-    public bool remove_device(InputDeviceInfo device) => Script("remove_device", () => RemoveDevice(device));
+    // get_captures: the captures kept.
+    [IgnoreMember]
+    private Godot.Collections.Array<InputFrameSnapshot> ScriptGetCaptures(string method) => new(_captures);
 
-    /// <summary>GDScript: whether each tick keeps a capture.</summary>
-    public bool get_capture_every_tick() => CaptureEveryTick;
-
-    /// <summary>GDScript: sets whether each tick keeps a capture.</summary>
-    public void set_capture_every_tick(bool capture) => CaptureEveryTick = capture;
-
-    /// <summary>GDScript: the captures kept.</summary>
-    public Godot.Collections.Array<InputFrameCapture> get_captures() => new(_captures);
-
-    /// <summary>GDScript: forgets the captures kept.</summary>
-    public void clear_captures() => ClearCaptures();
-
-    /// <summary>GDScript: frees the tester's host.</summary>
-    public void close() => Close();
+    [IgnoreMember]
+    [UserChange]
+    [ScriptEntry("load_configuration", "GDScript: loads a configuration on the tester's user (its startup contexts become active); C# calls the user's <see cref=\"InputUser.LoadConfiguration\"/>. False, with an error, once closed.")]
+    private bool ScriptLoadConfiguration(EnhancedInputConfig configuration, string method)
+    {
+        Live._user.LoadConfiguration(configuration);
+        return true;
+    }
 }

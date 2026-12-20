@@ -7,21 +7,25 @@ namespace GodotEnhancedInput;
 internal partial class InputPlayer
 {
     private FrameData _physicsData, _processData;
+    [IgnoreMember]
     private InputFrame _physicsFrame, _processFrame;
 
     /// <summary>
     /// What <c>_PhysicsProcess</c> code should read edges from: the events since the previous physics step,
     /// each seen by exactly one step (see <see cref="InputFrame"/>). <c>player.PhysicsFrame.WasPressed(jump)</c>.
     /// </summary>
+    [IgnoreMember]
     public InputFrame PhysicsFrame => FrameOf(InputLoop.Physics);
 
     /// <summary>What <c>_Process</c> code should read edges from: the events since the previous rendered frame.</summary>
+    [IgnoreMember]
     public InputFrame ProcessFrame => FrameOf(InputLoop.Process);
 
     /// <summary>
     /// Makes both loop views now, so they collect from the next tick on — call it at start-up when the
     /// first read may come after input already happened. (A view made later starts with the latest tick's events.)
     /// </summary>
+    [IgnoreMember]
     public void EnableFrameViews()
     {
         FrameOf(InputLoop.Physics);
@@ -29,10 +33,12 @@ internal partial class InputPlayer
     }
 
     /// <summary>The view of one loop.</summary>
+    [IgnoreMember]
     public InputFrame GetFrame(InputLoop loop) => FrameOf(loop);
 
     // A loop's view: its data made on first use (a new view starts with the latest tick's events, so a first read right
     // after it is not empty), its wrapper made again if one was disposed.
+    [IgnoreMember]
     internal InputFrame FrameOf(InputLoop loop)
     {
         bool physics = loop == InputLoop.Physics;
@@ -81,6 +87,7 @@ internal partial class InputPlayer
         => action != null && TryPeekState(action, out var state) ? FactsOf(state) : ActionFacts.None(action);
 
     // Views are made on first use, so players nobody reads this way do no extra work per tick.
+    [IgnoreMember]
     internal void PublishFrameIfUsed(InputLoop loop)
     {
         var data = loop == InputLoop.Physics ? _physicsData : _processData;
@@ -99,6 +106,7 @@ internal partial class InputPlayer
     [Export] public Control PointerRegion { get; set; }
 
     /// <summary>Whether this player has a pointer region in the tree (split screen).</summary>
+    [IgnoreMember]
     public bool HasPointerRegion => PointerRegion != null && IsInstanceValid(PointerRegion) && PointerRegion.IsInsideTree();
 
     private static bool PointerPosition(InputEvent @event, out Vector2 position)
@@ -129,6 +137,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>A pointer event in this player's region's coordinates, wherever it is (for a captured pointer).</summary>
+    [IgnoreMember]
     public InputEvent ToRegion(InputEvent @event)
     {
         if (!HasPointerRegion || !PointerPosition(@event, out _)) return @event;
@@ -147,10 +156,13 @@ internal partial class InputPlayer
 
     private readonly HashSet<EnhancedInputAction> _mirrored = new();
     private readonly List<(EnhancedInputAction Action, string Target, float Strength)> _contributions = new();
+    [IgnoreMember]
     private int _mirrorPlan = -1;
+    [IgnoreMember]
     private bool _bridgeActive;
 
     private readonly List<ActionState> _frameChanges = new();
+    [IgnoreMember]
     private bool _captureFrameChanges;
 
     private void MarkFrameChange(ActionState state)
@@ -161,6 +173,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>After a tick: hands this tick's events to the loop views and the mirrored actions to the bridge.</summary>
+    [IgnoreMember]
     private void AfterTickOutputs()
     {
         if (_captureFrameChanges)
@@ -188,6 +201,7 @@ internal partial class InputPlayer
     /// Sends this player's mirrored actions to the bridge, replacing what it sent before — so turning
     /// mirroring off, or renaming or removing a target, releases what was pressed.
     /// </summary>
+    [IgnoreMember]
     private void UpdateMirrors()
     {
         if (!MirrorsToInputMap || !InputMapBridge.Enabled)
@@ -214,6 +228,7 @@ internal partial class InputPlayer
         _bridgeActive = _contributions.Count > 0;
     }
 
+    [IgnoreMember]
     internal void ReleaseInputMapOutput()
     {
         if (_mirrorPlan < 0 && !_bridgeActive) return;
@@ -226,6 +241,7 @@ internal partial class InputPlayer
 
     // Rebuild the active mirrors and their feedback links. SetContributions releases any previous
     // contribution omitted from the next update.
+    [IgnoreMember]
     private void FindMirroredActions()
     {
         _mirrorPlan = PlanCompileCount;

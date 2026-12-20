@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using System;
 using Godot;
 
@@ -10,10 +12,10 @@ public enum BranchCondition
     ActionTriggered,
     /// <summary>Whether <see cref="BranchModifier.Action"/> (an Enum action) has the option <see cref="BranchModifier.Option"/> (its id).</summary>
     ActionOption,
-    /// <summary>Whether the player's setting <see cref="BranchModifier.Setting"/> is on (not zero).</summary>
+    /// <summary>Whether the user's setting <see cref="BranchModifier.Setting"/> is on (not zero).</summary>
     Setting,
-    /// <summary>Whether the player's active input mode is <see cref="BranchModifier.InputMode"/> (its id).</summary>
-    InputMode,
+    /// <summary>Whether the user's active control scheme is <see cref="BranchModifier.ControlScheme"/> (its id).</summary>
+    ControlScheme,
     /// <summary>
     /// Which option <see cref="BranchModifier.Action"/> (an Enum action) has: the <see cref="BranchModifier.Cases"/> entry for
     /// it runs, <see cref="BranchModifier.Else"/> when none is for it — a switch over a fire mode, a vehicle gear, a stance.
@@ -30,7 +32,7 @@ public enum BranchMix
     Switch,
     /// <summary>
     /// Runs <see cref="BranchModifier.Then"/> and <see cref="BranchModifier.Else"/> and mixes them by a weight (0 gives Else's
-    /// result, 1 Then's): another action's strength, a fixed weight, or a player setting.
+    /// result, 1 Then's): another action's strength, a fixed weight, or a user setting.
     /// </summary>
     Blend,
 }
@@ -42,16 +44,17 @@ public enum BranchWeight
     Action,
     /// <summary><see cref="BranchModifier.Weight"/>.</summary>
     Fixed,
-    /// <summary>The player's setting <see cref="BranchModifier.Setting"/> (0…1): a slider in an options menu.</summary>
+    /// <summary>The user's setting <see cref="BranchModifier.Setting"/> (0…1): a slider in an options menu.</summary>
     Setting,
 }
 
 /// <summary>
 /// Runs one of several modifier chains as a condition holds — <see cref="Then"/> or <see cref="Else"/> by another action
-/// triggered, an Enum action on an option, a player setting on, an input mode active, any <see cref="InputCondition"/>; or one of <see cref="Cases"/> by an
+/// triggered, an Enum action on an option, a user setting on, a control scheme active, any <see cref="InputCondition"/>; or one of <see cref="Cases"/> by an
 /// Enum action's option — or blends <see cref="Then"/> and <see cref="Else"/> by a weight (another action's strength, a
 /// fixed number, a setting). An empty chain passes the value through. Each chain keeps its own memory per binding and
-/// player; a chain not chosen is not run.
+/// user; a chain not chosen is not run, and a chain chosen again after another one ran starts from a fresh memory (a
+/// smoothing in it follows the value from where it is now, not from where it was when the chain last ran).
 /// </summary>
 [Tool]
 [BuiltInStage]
@@ -76,13 +79,13 @@ public partial class BranchModifier : InputModifier
     [Export] public string Option { get; set; } = string.Empty;
 
     /// <summary>
-    /// The player setting that must be on (Setting condition: a yes/no setting such as "invert_look"), or that gives the
+    /// The user setting that must be on (Setting condition: a yes/no setting such as "invert_look"), or that gives the
     /// blend weight (Blend from Setting: 0…1).
     /// </summary>
     [Export] public string Setting { get; set; } = string.Empty;
 
-    /// <summary>The input mode id that must be active (InputMode): "gamepad", "keyboard_mouse"…</summary>
-    [Export] public string InputMode { get; set; } = string.Empty;
+    /// <summary>The control scheme id that must be active (ControlScheme): "gamepad", "keyboard_mouse"…</summary>
+    [Export] public string ControlScheme { get; set; } = string.Empty;
 
     /// <summary>The condition that must hold (Condition): any <see cref="InputCondition"/>, combined freely.</summary>
     [Help("With Condition set to Condition: the condition that runs Then (else Else).")]
@@ -117,7 +120,7 @@ public partial class BranchModifier : InputModifier
     [Export] public Godot.Collections.Array<InputModifier> Else { get; set; } = new();
 
     /// <summary>True when the action is read: to choose a chain or as the blend weight.</summary>
-    public bool UsesAction => _mix == BranchMix.Blend
+    internal bool UsesAction => _mix == BranchMix.Blend
         ? _weightFrom == BranchWeight.Action
         : _condition is BranchCondition.ActionTriggered or BranchCondition.ActionOption or BranchCondition.OptionCases;
 
@@ -126,8 +129,10 @@ public partial class BranchModifier : InputModifier
     // chains is not inside itself, so it runs in both.
     [System.ThreadStatic] private static bool _warnedCycle;
 
+    [IgnoreMember]
     private bool Enter() => ReentryGuard<BranchModifier>.Enter(this);
 
+    [IgnoreMember]
     private static void Leave() => ReentryGuard<BranchModifier>.Leave();
 
     /// <inheritdoc/>
@@ -137,30 +142,43 @@ public partial class BranchModifier : InputModifier
         {
             if (BuiltInTypes.MayReadOtherActions(this)) return true;   // a project's subclass: what it reads is not known
             if (Action != null && UsesAction) return true;
-            if (_mix == BranchMix.Switch && _condition == BranchCondition.Condition && When != null && When.ReadsOtherActions) return true;
-            if (!Enter()) return false;   // inside itself: what it reads is already being asked
+            if (_mix == BranchMix.Switch && _condition == BranchCondition.Condition && When != null && When.ReadsActions()) return true;
+            // A branch already answered in this question answered no (a yes ends the question): one that several chains
+            // share is asked once, not once for every way down to it, which took time exponential in the nesting.
+            bool first = _readsAsking++ == 0;
             try
             {
-                if (ChainReadsOtherActions(Then) || ChainReadsOtherActions(Else)) return true;
-                if (Cases != null)
-                    foreach (var item in Cases)
-                        if (item != null && ChainReadsOtherActions(item.Modifiers)) return true;
-                return false;
+                if (first) (_readsAnswered ??= new(ReferenceEqualityComparer.Instance)).Clear();
+                if (!_readsAnswered.Add(this) || !Enter()) return false;   // answered, or inside itself: already being asked
+                try
+                {
+                    if (ChainReadsOtherActions(Then) || ChainReadsOtherActions(Else)) return true;
+                    if (Cases != null)
+                        foreach (var item in Cases)
+                            if (item != null && ChainReadsOtherActions(item.Modifiers)) return true;
+                    return false;
+                }
+                finally { Leave(); }
             }
-            finally { Leave(); }
+            finally { _readsAsking--; }
         }
     }
 
+    // The branches asked so far in the outermost ReadsOtherActions question on this thread, and how deep it is.
+    [System.ThreadStatic] private static System.Collections.Generic.HashSet<BranchModifier> _readsAnswered;
+    [System.ThreadStatic] private static int _readsAsking;
+
+    [IgnoreMember]
     private static bool ChainReadsOtherActions(Godot.Collections.Array<InputModifier> chain)
     {
         if (chain == null) return false;
         foreach (var modifier in chain)
-            if (modifier != null && modifier.Enabled && modifier.ReadsOtherActions) return true;   // a disabled one never runs
+            if (modifier != null && modifier.Enabled && modifier.ReadsActions()) return true;   // a disabled one never runs
         return false;
     }
 
     /// <summary>The chains a branch can run (Then, Else and each case's), in that order.</summary>
-    public System.Collections.Generic.IEnumerable<Godot.Collections.Array<InputModifier>> Chains()
+    internal System.Collections.Generic.IEnumerable<Godot.Collections.Array<InputModifier>> Chains()
     {
         yield return Then;
         yield return Else;
@@ -175,9 +193,16 @@ public partial class BranchModifier : InputModifier
     /// identity, so a modifier reused by two chains is not a cycle. Such a branch passes its value through when it meets
     /// itself, and the validator reports it (<c>modifier-cycle</c>).
     /// </summary>
+    [ApiTier(ApiTier.Tooling)]
     public static System.Collections.Generic.List<InputModifier> FindCycle(InputModifier modifier) => ResourceGraph.FindCycle(modifier, Inner);
 
+    /// <summary>Whether branches nest inside <paramref name="modifier"/> more than <see cref="ReentryGuard.MaxDepth"/> deep (deeper ones pass their value through).</summary>
+    [IgnoreMember]
+    internal static bool NestsTooDeep(InputModifier modifier)
+        => ResourceGraph.ExceedsDepth(modifier, static m => Inner(m).Where(static inner => inner is BranchModifier), ReentryGuard.MaxDepth);
+
     /// <summary>Whether putting <paramref name="child"/> into one of <paramref name="parent"/>'s chains would make a cycle.</summary>
+    [IgnoreMember]
     public static bool WouldCycle(InputModifier parent, InputModifier child) => ResourceGraph.WouldCycle(parent, child, Inner);
 
     // The modifiers a branch holds directly: each of its chains' (see Chains), in order. Other modifiers hold none.
@@ -195,16 +220,20 @@ public partial class BranchModifier : InputModifier
     /// case is for the option).
     /// </summary>
     /// <exception cref="ObjectDisposedException">The user's handle was disposed.</exception>
-    public bool Holds(InputUser user) => Holds(InputUser.OpenRuntime(user));
+    [IgnoreMember]
+    internal bool Holds(InputUser user) => Holds(InputUser.OpenRuntime(user));
 
     /// <summary>The case for the Enum action's option for a user now (OptionCases), or −1.</summary>
     /// <exception cref="ObjectDisposedException">The user's handle was disposed.</exception>
-    public int CaseIndex(InputUser user) => CaseIndex(InputUser.OpenRuntime(user));
+    [IgnoreMember]
+    internal int CaseIndex(InputUser user) => CaseIndex(InputUser.OpenRuntime(user));
 
     /// <summary>The blend weight for a user now, 0…1 (Blend).</summary>
     /// <exception cref="ObjectDisposedException">The user's handle was disposed.</exception>
-    public float BlendWeight(InputUser user) => BlendWeight(InputUser.OpenRuntime(user));
+    [IgnoreMember]
+    internal float BlendWeight(InputUser user) => BlendWeight(InputUser.OpenRuntime(user));
 
+    [IgnoreMember]
     internal bool Holds(InputPlayer player)
     {
         if (player == null) return false;
@@ -214,12 +243,13 @@ public partial class BranchModifier : InputModifier
             BranchCondition.ActionTriggered => Action != null && player.IsTriggered(Action),
             BranchCondition.ActionOption => Action != null && player.ReadOptionId(Action) == Option,
             BranchCondition.Setting => !string.IsNullOrEmpty(Setting) && player.GetSetting(Setting, 0) != 0,
-            BranchCondition.InputMode => player.ActiveMode is { } mode && mode.Id == InputMode,
-            BranchCondition.Condition => When != null && When.Evaluate(new ConditionContext(player)),
+            BranchCondition.ControlScheme => player.ActiveMode is { } mode && mode.Id == ControlScheme,
+            BranchCondition.Condition => When != null && When.Check(new ConditionContext(player)),
             _ => CaseIndex(player) >= 0,
         };
     }
 
+    [IgnoreMember]
     internal int CaseIndex(InputPlayer player)
     {
         if (player == null || Action == null || Cases == null) return -1;
@@ -230,6 +260,7 @@ public partial class BranchModifier : InputModifier
         return -1;
     }
 
+    [IgnoreMember]
     internal float BlendWeight(InputPlayer player) => Mathf.Clamp(_weightFrom switch
     {
         BranchWeight.Fixed => Weight,
@@ -243,6 +274,26 @@ public partial class BranchModifier : InputModifier
         public ModifierMemory[] Then = System.Array.Empty<ModifierMemory>();
         public ModifierMemory[] Else = System.Array.Empty<ModifierMemory>();
         public ModifierMemory[][] Cases = System.Array.Empty<ModifierMemory[]>();
+        public int Chosen = Unchosen;   // the chain run last: ThenChain, ElseChain, a case's index, BlendChains
+    }
+
+    private const int Unchosen = int.MinValue, ThenChain = -1, ElseChain = -2, BlendChains = -3;
+
+    // A chain chosen after another one ran starts from a fresh memory: what it kept from the last time it ran is from
+    // long ago, and a smoothing resuming it would give a value the input no longer has.
+    private static void Choose(Memories memories, int chain)
+    {
+        if (memories.Chosen == chain) return;
+        memories.Chosen = chain;
+        var started = chain switch
+        {
+            ThenChain => memories.Then,
+            ElseChain => memories.Else,
+            >= 0 when chain < memories.Cases.Length => memories.Cases[chain],
+            _ => null,
+        };
+        if (started == null) return;
+        foreach (var memory in started) memory?.Reset();
     }
 
     /// <inheritdoc/>
@@ -251,7 +302,8 @@ public partial class BranchModifier : InputModifier
         if (!Enter())
         {
             // Met inside itself (the validator reports the cycle): passing the value through ends it.
-            if (WarnOnce.First(ref _warnedCycle))
+            // Too deep: the player gives nothing from the binding and says so (InputPlayer.CutTooDeep).
+            if (!ReentryGuard.AtLimit && WarnOnce.First(ref _warnedCycle))
                 GD.PushWarning("[GodotEnhancedInput] A Branch modifier holds itself in one of its chains; there it passes its value through.");
             return value;
         }
@@ -264,6 +316,7 @@ public partial class BranchModifier : InputModifier
         var memories = context.Memory.GetCustom<Memories>();
         if (_mix == BranchMix.Blend)
         {
+            Choose(memories, BlendChains);
             float weight = BlendWeight(context.Player);
             var otherwise = Run(Else, ref memories.Else, value, context);
             var then = Run(Then, ref memories.Then, value, context);
@@ -272,16 +325,19 @@ public partial class BranchModifier : InputModifier
         if (_condition == BranchCondition.OptionCases)
         {
             int index = CaseIndex(context.Player);
-            if (index < 0) return Run(Else, ref memories.Else, value, context);
             if (memories.Cases.Length != Cases.Count)
             {
                 var resized = new ModifierMemory[Cases.Count][];
                 for (int i = 0; i < resized.Length; i++) resized[i] = i < memories.Cases.Length ? memories.Cases[i] : System.Array.Empty<ModifierMemory>();
                 memories.Cases = resized;
             }
+            Choose(memories, index < 0 ? ElseChain : index);
+            if (index < 0) return Run(Else, ref memories.Else, value, context);
             return Run(Cases[index].Modifiers, ref memories.Cases[index], value, context);
         }
-        return Holds(context.Player) ? Run(Then, ref memories.Then, value, context) : Run(Else, ref memories.Else, value, context);
+        bool holds = Holds(context.Player);
+        Choose(memories, holds ? ThenChain : ElseChain);
+        return holds ? Run(Then, ref memories.Then, value, context) : Run(Else, ref memories.Else, value, context);
     }
 
     private static Vector4 Run(Godot.Collections.Array<InputModifier> chain, ref ModifierMemory[] memories, Vector4 value, in ModifierContext context)
@@ -296,7 +352,7 @@ public partial class BranchModifier : InputModifier
         for (int i = 0; i < chain.Count; i++)
         {
             var modifier = chain[i];
-            if (modifier == null || !modifier.SupportsValueKind(context.Kind)) continue;
+            if (modifier == null || !modifier.SupportsKind(context.Kind)) continue;
             value = modifier.Run(value, context.WithMemory(memories[i]));
         }
         return value;
@@ -313,7 +369,7 @@ public partial class BranchModifier : InputModifier
             nameof(Action) => UsesAction,
             nameof(Option) => !blend && _condition == BranchCondition.ActionOption,
             nameof(Setting) => blend ? _weightFrom == BranchWeight.Setting : _condition == BranchCondition.Setting,
-            nameof(InputMode) => !blend && _condition == BranchCondition.InputMode,
+            nameof(ControlScheme) => !blend && _condition == BranchCondition.ControlScheme,
             nameof(When) => !blend && _condition == BranchCondition.Condition,
             nameof(WeightFrom) => blend,
             nameof(Weight) => blend && _weightFrom == BranchWeight.Fixed,

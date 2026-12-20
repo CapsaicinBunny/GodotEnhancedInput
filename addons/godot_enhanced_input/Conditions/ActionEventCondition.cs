@@ -25,6 +25,7 @@ public partial class ActionEventCondition : InputCondition
     public ActionEvents Events { get; set; } = ActionEvents.Triggered;
 
     /// <summary>A condition on an action raising one of <paramref name="events"/> at this step.</summary>
+    [IgnoreMember]
     public static ActionEventCondition Of(EnhancedInputAction action, ActionEvents events = ActionEvents.Triggered)
         => new() { Action = action, Events = events };
 

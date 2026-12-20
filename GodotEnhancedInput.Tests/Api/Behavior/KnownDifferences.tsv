@@ -1,0 +1,61 @@
+# Step 4 audit of the PR 100 parity rows that differ (owner's decision 2026-12-13: record findings, rows still run).
+# Each row listed here runs and must still differ by exactly the kinds recorded; if it agrees, or differs otherwise, the
+# test fails: the finding is resolved or changed, and this file is updated by hand with the review.
+# Every class is one of the owner's parity categories (Step 4 decision 5; ParityCategoryTests, ParitySummary.txt):
+#   2 a necessary engine representation difference: S3, a null String (Godot has none);
+#   3 an existing script-boundary validation difference: B1, the script refuses what C# accepts (approved checks,
+#     D7/D8; accepted as preserved pre-existing behavior, not as leave for new differences);
+#   4 an intentional script-specific return contract: A1, documented in docs/gdscript.md and on the C# member;
+#   5 a genuine unresolved defect: none now.
+# Category 6, rows that need an API the owner has not approved (U1, U2), is kept apart in UnapprovedApiRows.tsv, outside
+# the agreement figures. Every row listed in neither file agrees exactly (category 1).
+# History: B3, G2 and G3 were fixed in the script adapters; G4 (InputUser.new()'s process and physics, a C#
+# NullReferenceException) in C# by the owner's decision 2, and its two rows now agree. S1, S2 and B2 (101 rows) were
+# the harness expecting PR 100's full-struct dictionaries: the rows now compare against ApprovedSchema, the documented
+# schema written out independently, and agree.
+# row<TAB>class<TAB>kinds<TAB>reason
+apply_preset of a blank name	B1	script-refused	script refuses what C# accepts (null or empty argument): profiles.apply_preset: no preset name or path.
+cancel_virtual_control_with_reason of a number that is no reason	B1	observed,returned,script-refused	script refuses what C# accepts (undefined enum value): cancel_virtual_control_with_reason on p1 (user 0.1@967): no end reason "99".
+clear_input_with_reason of a number that is no reason	B1	observed,returned,script-refused	script refuses what C# accepts (undefined enum value): clear_input_with_reason on p1 (user 0.1@1419): no end reason "99".
+feed null	B1	script-refused	script refuses what C# accepts (null or empty argument): feed on p1 (user 0.1@2484): no event.
+feed_at_stage of an unknown stage	B1	observed,script-refused,signals,state	script refuses what C# accepts (other): feed_at_stage on p1 (user 0.1@883): no intake stage 7 (0 direct, 1 early, 2 unhandled).
+haptics.bind an empty array of events	B1	returned,script-refused	script refuses what C# accepts (events value): haptics.bind: events must be a name, an array of names, or flags.
+haptics.bind flags that are no events	B1	returned,script-refused	script refuses what C# accepts (events value): haptics.bind: events must be a name, an array of names, or flags.
+haptics.bind no events	B1	returned,script-refused	script refuses what C# accepts (events value): haptics.bind: events must be a name, an array of names, or flags.
+haptics.set_force_feedback of a NaN spring	B1	observed,returned,script-refused	script refuses what C# accepts (non-finite number): haptics.set_force_feedback: "spring" must be a finite number, not NaN.
+haptics.set_trigger_resistance of a NaN strength	B1	observed,returned,script-refused	script refuses what C# accepts (non-finite number): haptics.set_trigger_resistance: "strength" must be a finite number, not NaN.
+haptics.set_trigger_resistance of an infinite start	B1	observed,returned,script-refused	script refuses what C# accepts (non-finite number): haptics.set_trigger_resistance: "start" must be a finite number, not Infinity.
+haptics.set_trigger_resistance of an undefined mode	B1	observed,returned,script-refused	script refuses what C# accepts (undefined enum value): haptics.set_trigger_resistance: no TriggerResistanceMode 9 (Off, Feedback, Weapon, Vibration, by their number).
+haptics.set_trigger_resistance of an undefined side	B1	observed,returned,script-refused	script refuses what C# accepts (undefined enum value): haptics.set_trigger_resistance: no TriggerSide 5 (Left, Right, by their number).
+haptics.stop no handle	B1	returned,script-refused	script refuses what C# accepts (null or empty argument): haptics.stop: no handle.
+haptics.stop_effect no effect	B1	returned,script-refused	script refuses what C# accepts (null or empty argument): haptics.stop_effect: no effect.
+host: notify_joypad_connection refuses a negative index	B1	returned,script-refused,signals	script refuses what C# accepts (negative index): notify_joypad_connection: -1 is not a joypad index.
+host: reset_all_input refuses an unknown number	B1	returned,script-refused,signals,state	script refuses what C# accepts (undefined enum value): reset_all_input: no end reason "99".
+host: route device_route refuses an unknown filter	B1	returned,script-refused	script refuses what C# accepts (argument shape): device_route: expected an array of InputDeviceInfo or a filter name (any_joypad, unclaimed_joypads, any_xr, any_backend_device), got every_pad.
+host: route without_devices ignores null	B1	returned,script-refused	script refuses what C# accepts (argument shape): without_devices: Element 0 is not an InputDeviceInfo.
+host: set_device_control refuses a negative index	B1	returned,script-refused	script refuses what C# accepts (negative index): set_device_control: -1 is not a device index.
+host: set_device_control refuses no control name	B1	returned,script-refused,signals,state	script refuses what C# accepts (null or empty argument): set_device_control: no control name.
+host: set_device_control refuses no device type	B1	returned,script-refused	script refuses what C# accepts (null or empty argument): set_device_control: no device type.
+host: set_device_pose refuses a negative index	B1	returned,script-refused	script refuses what C# accepts (negative index): set_device_pose: -2 is not a device index.
+host: set_device_pose refuses no pose name	B1	returned,script-refused	script refuses what C# accepts (null or empty argument): set_device_pose: no control name.
+inject plain numbers into a pose (refused)	B1	returned,script-refused	script refuses what C# accepts (argument shape): inject: aim is a Pose3D action: give a Dictionary with its sample's keys, not plain numbers.
+injection cancel_with_reason: an undefined number	B1	returned,script-refused	script refuses what C# accepts (undefined enum value): cancel_with_reason: no end reason "999".
+on flags that are no events	B1	returned,script-refused	script refuses what C# accepts (events value): on: events must be a name (started, ongoing, triggered, completed, canceled), an array of names, or flags; got 64.
+on no events (0)	B1	returned,script-refused	script refuses what C# accepts (events value): on: events must be a name (started, ongoing, triggered, completed, canceled), an array of names, or flags; got 0.
+on no events (an empty array)	B1	returned,script-refused	script refuses what C# accepts (events value): on: events must be a name (started, ongoing, triggered, completed, canceled), an array of names, or flags; got [].
+prompts.bbcode_for of an undefined kind	B1	returned,script-refused	script refuses what C# accepts (undefined enum value): prompts.bbcode_for: no InputDeviceKind 9 (Other, KeyboardMouse, Joypad, Touch, Pen, Custom, by their number).
+prompts.icon_for of an undefined kind	B1	returned,script-refused	script refuses what C# accepts (undefined enum value): prompts.icon_for: no InputDeviceKind 9 (Other, KeyboardMouse, Joypad, Touch, Pen, Custom, by their number).
+prompts.list of an undefined kind	B1	returned,script-refused	script refuses what C# accepts (undefined enum value): prompts.list: no InputDeviceKind 9 (Other, KeyboardMouse, Joypad, Touch, Pen, Custom, by their number).
+prompts.list_for of an undefined style	B1	returned,script-refused	script refuses what C# accepts (undefined enum value): prompts.list_for: no JoypadStyle 9 (Generic, Xbox, PlayStation, Nintendo, SteamDeck, by their number).
+prompts.set_joypad_style_override undefined	B1	observed,returned,script-refused,signals,state	script refuses what C# accepts (undefined enum value): prompts.set_joypad_style_override: no JoypadStyle 9 (Generic, Xbox, PlayStation, Nintendo, SteamDeck, by their number).
+prompts.text_for of an undefined kind	B1	returned,script-refused	script refuses what C# accepts (undefined enum value): prompts.text_for: no InputDeviceKind 9 (Other, KeyboardMouse, Joypad, Touch, Pen, Custom, by their number).
+scope keep: null	B1	script-refused	script refuses what C# accepts (null or empty argument): keep: expected a ContextHandle, HapticHandle, ActionSubscription, InjectionHandle, VirtualControlHandle or another InputScope; got null.
+scope on: no events	B1	returned,script-refused	script refuses what C# accepts (events value): on: events must be a name (started, ongoing, triggered, completed, canceled), an array of names, or flags; got 0.
+virtual control cancel_with_reason: an undefined number	B1	returned,script-refused	script refuses what C# accepts (undefined enum value): cancel_with_reason: no end reason "999".
+feed a press	A1	returned	return differs: C# false, GDScript true: feed and feed_at_stage return whether the event was given, C# Feed whether a capture took it, as at 412ac615 (documented in docs/gdscript.md and on Feed)
+feed_at_stage early	A1	returned	return differs: C# false, GDScript true: feed and feed_at_stage return whether the event was given, C# Feed whether a capture took it, as at 412ac615 (documented in docs/gdscript.md and on Feed)
+feed_at_stage unhandled	A1	returned	return differs: C# false, GDScript true: feed and feed_at_stage return whether the event was given, C# Feed whether a capture took it, as at 412ac615 (documented in docs/gdscript.md and on Feed)
+stop_hardware_monitor with none running	A1	returned	return differs: C# false, GDScript true: the monitor is C# only; stop_hardware_monitor returns true once it ran, as at 412ac615 (documented in docs/gdscript.md and on StopHardwareMonitor)
+host: tester get_host once closed	A1	error-name	closed tester: C# Host throws ObjectDisposedException, GDScript get_host() answers null without an error, as at 412ac615 (owner's Step 4 decision 4; documented in docs/gdscript.md and on Host)
+host: tester get_user once closed	A1	error-name	closed tester: C# User throws ObjectDisposedException, GDScript get_user() answers null without an error, as at 412ac615 (owner's Step 4 decision 4; documented in docs/gdscript.md and on User)
+virtual control hold made by VirtualControlHandle.new(): holds nothing	S3	returned	a null C# string reaches scripts as an empty String (Godot has no null String): get_control_name

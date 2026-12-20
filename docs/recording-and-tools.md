@@ -12,6 +12,20 @@ A player can record everything it receives — events, virtual controls, injecti
 each tick's time step, and play it back so the same action values, phases and events happen on the
 same ticks. Use it for bug reports, automated tests of gameplay code, demos and attract modes.
 
+A replay repeats the recorded **input**; it does not restore the runtime's state. It reproduces the recorded action
+values, phases and events only when the replaying user starts from the same conditions:
+
+- the same configuration, mapping contexts and priorities, control scheme, profile and user settings;
+- the same device availability and routing: a recorded pad's input goes nowhere, and an automatic control scheme switch
+  does not happen, on a host where that pad is not connected or not routed to the user;
+- the same effective input operations: context and control scheme changes made by game code are not recorded, and
+  Godot's InputMap state is neither recorded nor polled during a replay;
+- the same external conditions the game's own code depends on (its callbacks run again, with whatever they read).
+
+For reproducible injection, keep the action in an active context during
+recording and replay. See [rollback integration](rollback-integration.md) for
+using recordings alongside saved gameplay state.
+
 Both versions record the same scenario, save it to the same path, and replay that file. C# exposes the recording object. GDScript's recording facade saves and loads the file directly.
 
 # [C#](#tab/csharp)
@@ -39,7 +53,7 @@ user.recording.replay_file(PATH)
 - Recordings are JSON format 3: structured injections keep every field, flag, phase, sample and record,
   committed poses, skeletons and custom values are one entry each, each enum action's selection is stored at
   the start, and pointer rays are recorded as projected. Custom records need their reader registered
-  (`CustomPayloads.Register`); unknown ones are skipped with a warning. A recording of another format is refused with a warning. Replayed
+  (`CustomPayloads.Register`); unknown ones are skipped with a warning. A recording of another format, or without a format number, is refused with a warning. Replayed
   samples are stamped with their recorded moments.
 - During a replay the recorded time step replaces the one the player is ticked with, and live
   input (events, on-screen controls, injections from code, backend devices, and live cut-offs such
@@ -47,16 +61,23 @@ user.recording.replay_file(PATH)
 - Everything goes through one ordered stream: events, virtual controls, injections, backend device
   controls (with whether they are tracked), motion sensor samples (polled before the frame is
   closed, so they replay in the same frame), and cut-offs with their reasons (focus lost, device
-  lost, tracking lost, `ClearInput`). Each input also keeps the moment within its tick it arrived
-  (`At`), so time-based triggers replay the same.
+  lost, tracking lost, `ClearInput`). The cut-offs of one loss (a pad unplugged, a window's input given to
+  another user) share a number (`Sequence`, the optional `seq` of a `cancel` entry) and replay in one step, as they
+  happened; a recording without it cuts them one at a time. The number is a whole number from 1 to 4294967295 and only
+  joins cut-offs that follow each other in one tick; a cut-off on its own has none. A `seq` that is not such a number
+  makes the entry malformed (skipped with a warning, as any malformed entry). The field is optional: the format stays 3. Each input also keeps the moment within its tick it
+  arrived (`At`), so time-based triggers replay the same.
 - Raw input is cleared when a replay starts, and whatever the replay still holds is released (as
   `InputEndReason.Replay`) when it ends or is stopped. For an exact match, start recording while
-  nothing is held (a level start, a menu) and replay into a player with the same contexts, mode,
-  profile and settings. Context and mode changes made by game code are not recorded.
+  nothing is held (a level start, a menu) and replay into a player with the same contexts, control scheme,
+  profile and settings. Context and control scheme changes made by game code are not recorded.
 - Godot's InputMap state, which the player polls itself, is not recorded and not polled during a
   replay.
 - `recording.ReplayInto(player)` plays a whole recording at once (tests).
 - `StopReplay()` ends early. `IsRecording`, `IsReplaying` and `ReplayPosition` report progress.
+- A recording stops growing at 32 MiB, or at a custom payload it cannot write. It keeps its whole ticks, says why
+  once and stays the recording until stopped. Its count bounds the saved size when its custom payloads write
+  themselves at the save as they did when recorded. See [size budgets](support-policy.md#size-budgets).
 
 The file is compact JSON: one entry per tick with its time step and inputs.
 
@@ -69,12 +90,16 @@ the steps ticked, so the same calls give the same actions, event timestamps and 
 host is not the main host, so nothing it does reaches Godot's InputMap (an action's `MirrorToInputMap` is ignored),
 and several testers run side by side without touching each other or the game's own host.
 
+For the example, load a config with a startup context that binds **C** to
+`charge_attack` through a 0.5-second one-shot Hold trigger. Check the recent
+trigger after 0.6 seconds, when the one-shot phase may already have ended.
+
 # [C#](#tab/csharp)
 
 ```csharp
 using var tester = new InputTester(config);   // the configuration's startup contexts are active
 tester.Press(Key.C).TickFor(0.6);
-Assert.True(tester.User.IsTriggered(chargeAttack));
+Assert.True(tester.User.HasBufferedTrigger(chargeAttack, 0.2));
 tester.Release(Key.C).Tap(Key.Space);
 
 var wheel = tester.AddDevice("wheel", "Test Wheel");
@@ -88,7 +113,13 @@ var tester := InputTester.new()
 tester.load_configuration(config)
 tester.press_key(KEY_C)
 tester.tick_for(0.6)
-assert(tester.get_user().is_triggered(&"charge_attack"))
+assert(tester.get_user().has_buffered_trigger(&"charge_attack", 0.2))
+tester.release_key(KEY_C)
+tester.tap_key(KEY_SPACE)
+
+var wheel: InputDeviceInfo = tester.add_device("wheel", "Test Wheel", "")
+tester.set_control(wheel, "steering", -0.5)
+tester.tick(1)
 tester.close()
 ```
 
@@ -108,7 +139,7 @@ tester.close()
 
 ### Frame captures
 
-`user.CaptureFrame()` (GDScript `user.capture_frame()`) returns an `InputFrameCapture`: an immutable copy of the whole
+`user.CaptureTick()` (GDScript `user.capture_tick()`) returns an `InputFrameSnapshot`: an immutable copy of the whole
 frame as of the latest completed tick, with its `Tick`, `InputTime`, `Delta` and an `ActionSnapshot` per action (`GetState(action)`,
 `Actions`, `ToText()`). Later ticks never change it, and its lists are read-only. It is taken between ticks: from a
 callback during a tick, when the frame is only partly evaluated, it throws (GDScript: null and an error). With `tester.CaptureEveryTick`, the tester keeps one per tick in
@@ -119,7 +150,7 @@ it. `user.Physics.Capture()` (GDScript `user.physics.capture()`) copies that pub
 the frame reads, with the events and counts since the publication before it, its `Loop` and `Epoch`, and
 `IsPublication` true. The two differ when ticks ran since the loop last published (several ticks in a rendered frame,
 or manual ticking): sample the physics capture for network input or a deterministic check of what physics code saw,
-and `CaptureFrame()` for the runtime's latest state. The actions it lists are the publication's too: those the user
+and `CaptureTick()` for the runtime's latest state. The actions it lists are the publication's too: those the user
 held a state for when the loop published (before its first publication: none for a user), in that order. A context
 pushed or removed, or an action retired, since then changes neither the list nor a value until the loop publishes
 again, and the frame reads an action its publication did not hold as having no state. The physics and process
@@ -135,16 +166,20 @@ state, and replays input (a recording) to reach the same actions again.
 
 ## Inspecting and replaying captured sessions
 
-`RecordingInspector` reads a recording without playing it:
-
-Use the **Recordings** tab to inspect, slice or trim a captured session. In C#, `RecordingInspector.Summarize` reports duration, event counts, devices and delta range, `ToText` prints the ordered input, `Slice` keeps an interval such as ticks 120–240, and `Trim` removes leading and trailing idle ticks with an optional margin.
+`RecordingInspector` reads a recording without playing it. In C#,
+`Summarize` reports duration, event counts, devices and delta range. `ToText`
+prints the ordered input, `Slice` keeps an interval such as ticks 120–240, and
+`Trim` removes leading and trailing idle ticks with an optional margin.
+The [Recordings workspace](reference/editor/recordings.md) shows a summary
+and lets you replay the file through selected contexts.
 
 Cut where nothing is held: input held before the first kept tick is not in a slice.
 
 `RecordingPlayback` replays a recording into a user under control (`new RecordingPlayback(user, recording)`;
 give it a user with a manual route and the recording's contexts): `Restart`, `Step` (one tick),
 `Play` / `Pause` with `Update(delta)` and a `Speed`, and `Seek(tick)`. Seeking back replays from the start;
-replays are deterministic, so a tick always ends in the same state. Profile the user (below) to see the
+under the conditions [above](#recording-and-replay) a replay gives the same input each time, so a tick ends in the
+same state. Profile the user (below) to see the
 pipeline of every replayed tick. The dock's **Recordings** tab does all of this in the
 editor: open a recording, pick the mapping contexts it was recorded with, step, play or seek, and inspect
 each tick in the profiler view.
@@ -163,19 +198,33 @@ The profiler records a user's **whole pipeline**, tick by tick, not just the raw
 - the action's own modifiers and triggers, whether it consumes its input, injected input, the final value,
   phase, the events raised, and the end reason of input that was cut off.
 
+Start the profiler before reproducing the issue and stop it afterward. Both examples
+retain up to 600 ticks and print whether profiling is active after it stops.
+
+# [C#](#tab/csharp)
+
 ```csharp
-InputProfiler profiler = user.Diagnostics.StartProfiling(600);   // keeps the last 600 ticks
-profiler.Actions = new HashSet<string> { "move", "jump" };        // optional: only these
-// … play …
-ProfiledFrame tick = profiler.Latest;
-ProfiledAction move = tick.Final("move");
-foreach (var binding in move.Bindings)
-    GD.Print(binding.Source, " raw ", binding.RawValue, " → ", string.Join(" → ", binding.Modifiers.Select(m => m.Output)));
-List<ProfilerSample> timeline = profiler.GetTimeline("jump");     // input, value and phase over input time
-GD.Print(profiler.ToText("jump"));                                // readable, one tick after another
-string trace = profiler.ToJson();                                 // a shareable trace (InputProfiler.FromJson reads it)
-user.Diagnostics.StopProfiling();
+user.Diagnostics.StartProfiling(600);
+// Reproduce the issue before stopping.
+var trace = user.Diagnostics.StopProfiling();
+GD.Print(user.Diagnostics.IsProfiling);
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+user.diagnostics.start_profiling(600)
+# Reproduce the issue before stopping.
+user.diagnostics.stop_profiling("")
+print(user.diagnostics.is_profiling())
+```
+
+---
+
+C# gets the profiler object back. Use `Latest.Final("move")` to inspect the
+final step for Move, `GetTimeline("jump")` for Jump over time, or `ToJson()`
+to serialize the trace. Pass a file path to GDScript's `stop_profiling(path)`
+to save the trace and receive a Godot error code. An empty path discards it.
 
 Each profiled tick names its user (`ProfiledFrame.User`, the id, and `UserName`). An `InputProfilerView` shows a
 profiler; set its `User` to profile a user and show it.
@@ -321,6 +370,9 @@ accelerometer or magnetometer gets a `RemapModifier` applying the offset and sca
 the sensor's unit (m/s² stays m/s²) and not limiting readings beyond the range turned through
 (`SensorCorrection()`); a pen a `CalibrationModifier` plus a `DeadzoneModifier` at its activation point.
 
+C# tools can drive the session directly. To calibrate without code, open
+[Calibration](reference/editor/calibration.md) in the Enhanced Input dock.
+
 ```csharp
 var session = new CalibrationSession(CalibrationTarget.Pedal, device: 0, axes: 2);
 session.Start();
@@ -388,7 +440,9 @@ correcting twice — else Godot's `Input`).
 
 ## Output testing
 
-`OutputTester` exercises a device's outputs and logs every command it sends:
+`OutputTester` exercises a device's outputs and logs every command it sends.
+The [Devices workspace](reference/editor/devices.md) provides output testing
+in the editor. C# tools can also call the tester directly.
 
 ```csharp
 var tester = new OutputTester();                         // to Godot's Input (or any IHapticsOutput)
@@ -456,7 +510,7 @@ from the editor theme, so the dock follows dark and light themes and the accent 
   a stick holds its four directions and two axes, the d-pad its buttons and the wheel its notches (the arrow
   opens them, a click chooses the control itself) — with a search (names from every controller family work:
   *cross*, *lt*, *zr*, *steering*, *hat*; a word matches the start of a word, so *stick* finds no joystick) and
-  **Listen** at the top; a path typed into the search that the list lacks (`pad2:a`, `key:ctrl + key:s`) is
+  **Listen** at the top; a path typed into the search that the list lacks (`pad[2]:a`, `key:ctrl + key:s`) is
   offered as is. **Listen** (press a key or button or move a stick; Esc cancels;
   double-clicking a mapping does the same), **Compound** and **Clear** sit beside the label. Clear asks first
   (in a dialog that names the input and says the mapping stays, with no input, and that Ctrl+Z undoes it), and
@@ -569,6 +623,9 @@ errors, warnings or notes:
 - actions without a name, or two different actions with the same name;
 - a one-axis input bound to a 2D or 3D action without a swizzle;
 - a composite input nesting composites deeper than players read (`source-too-deep`; it cannot be saved either);
+- an input that is not one (`invalid-source`): a sentinel joypad button or axis (`Invalid`, `SdlMax`, `Max`), a side
+  on a key that has none, an index below −1, a composite whose part count does not fit its mode — it has no
+  [source path](sources-and-devices.md#source-paths);
 - resources that hold themselves: a composite input among its own parts (`source-cycle`; it reads nothing), a
   Branch modifier in its own chains (`modifier-cycle`; met inside itself it passes its value through), a macro
   inside itself (`sequence-nested-cycle`), a condition inside itself (`condition-cycle`), a trigger group inside
@@ -581,7 +638,11 @@ errors, warnings or notes:
   loop). `InputBindingLayout.Validate` checks the same with each layout's own events, and runs these checks on
   each layout's resolved bindings, reporting what the layout brings on the binding it concerns;
 - actions that read each other in a loop (`action-read-cycle`, a note): within the loop one sees the other as it
-  was at its previous evaluation.
+  was at its previous evaluation;
+- a stage of the project's own that throws when the validator reads it (`stage-threw`, an error): its `Role`,
+  `ReadsOtherActions`, `CollectActions`, `SupportedFieldsFor`, `Describe` and the like. The binding is reported once,
+  with what threw, in place of what its walk had found; the other bindings are still checked. Players leave such a
+  binding out until it compiles ([when a stage of your own fails](modifiers.md#when-a-stage-of-your-own-fails)).
 
 A binding fired by a macro needs no input of its own. Bindings are compared with the others of their
 context only where they read a common channel, so validating hundreds of bindings stays quick.
@@ -594,12 +655,11 @@ Run the dock's **Problems** validation on the Gameplay and Menu resources and fi
 
 - **Compiled bindings.** A player reads its active bindings once — action, effective source, the
   channels the source reads, modifier and trigger lists — and reuses that until something changes:
-  contexts added or removed, a priority change, rebinding, a mode switch, or bindings added to or
-  removed from an active context. After changing a binding **in place** while its context is active
-  (its source, modifiers, triggers or groups, or what its triggers and modifiers read: a
-  macro's steps and their inputs, a condition's actions), call `context.NotifyBindingsChanged()` or
-  `user.RefreshBindings()`. The editor does this whenever it saves a context.
-- **Selective evaluation.** An event evaluates actions that read its channels and their dependents. Timers, custom extensions and mutable resource stages continue to run when needed. Settled actions can skip evaluation until affected input or policy changes wake them. Each tick processes up to 128 queued event steps before the final sample. Remaining changes stay queued. See the [runtime architecture](architecture.md#6-verification-and-performance) for benchmark results.
+  contexts added or removed, a priority change, rebinding, a control scheme switch, or bindings added to or
+  removed from an active context, and any edit to an action, binding, source or built-in modifier or trigger
+  in use, made in place or by replacing it (see [ownership and live edits](ownership.md)). After editing a
+  condition, a macro's steps or a trigger group's list in place, call `user.RefreshBindings()`.
+- **Selective evaluation.** An event evaluates actions that read its channels and their dependents. Timers, custom extensions and mutable resource stages continue to run when needed. Settled actions can skip evaluation until affected input or policy changes wake them. See [workload limits](limits.md#input) for the queued event budget.
 - **Profiling and diagnostics are opt-in.** Without a profiler or hardware monitor attached the pipeline
   does no tracing work and allocates nothing for it (checked by the allocation benchmark above and
   `ProfilerTests.Profiling_Disabled_AddsNoAllocationsToATick`).

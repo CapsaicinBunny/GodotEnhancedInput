@@ -6,6 +6,8 @@ Triggered when the value swings back and forth `ShakeTrigger.Swings` times withi
 
 ## Inspector settings
 
+![Shake Trigger settings in the Godot Inspector](../../assets/editor/ShakeTrigger.png)
+
 - **Swings**. How many back-and-forth swings make a shake (the first push counts).
 - **WindowSeconds**. The swings must all come within this time.
 

@@ -47,7 +47,7 @@ The Graph tab uses the same builder for a step's **Only** and a macro's **Cancel
 | `OptionCondition` | An Enum action's current option is the given one ("fire mode is burst"). | `Action`, `Option` |
 | `TimeCondition` | An action (empty: the one asking) has been under way (**Held**), triggered (**Triggered**) or started firing (**SinceTriggered**) for at least `MinSeconds`, and at most `MaxSeconds` when that is set ("held longer than 500 ms"). Uses input time, which pauses with the game. | `Action`, `Measure`, `MinSeconds`, `MaxSeconds` |
 | `DeviceCondition` | The player's last used device is of a kind, and optionally a controller family ("using a controller", "a DualSense"). | `Kind`, `Family` |
-| `ControlSchemeCondition` | The player's active input mode has this id or name. Control schemes from a configuration become modes. ("keyboard and mouse") | `Scheme` |
+| `ControlSchemeCondition` | The player's active control scheme has this id or name ("keyboard and mouse"). | `Scheme` |
 | `ContextCondition` | A mapping context is active on the player, given as a resource or by id or name ("vehicle context active"). | `Context`, `ContextId` |
 | `SettingCondition` | A player setting is on (a flag) or compares with levels ("precision mode on"). | `Setting`, `Comparison`, `Level`, `UpperLevel` |
 | `RuleCondition` | A logic rule typed as an expression holds — see [rules](#rules). | `Rule` |
@@ -101,7 +101,8 @@ A rule that doesn't parse never holds, and the validator reports it as `invalid-
 once, but every step runs Godot's expression interpreter, so a rule is slower than the other conditions and
 allocates a little. Use the other conditions for checks that sit on many bindings.
 
-From GDScript:
+Create a predicate that permits the action only while the character is on the floor.
+Assign the condition to the same binding in either language.
 
 # [C#](#tab/csharp)
 
@@ -155,7 +156,10 @@ A condition that reads other actions should:
 - list those actions in `CollectActions`, for the validator;
 - Use `context.GetPhase(action)` or `context.Read(action)` to resolve and read another action in the current step.
 
-Keep `Evaluate` cheap and free of side effects, because it can be asked at every step.
+Keep `Evaluate` cheap and free of side effects, because it can be asked at every step. A condition that throws
+refuses the binding it is on for that evaluation, as a failing modifier or trigger does
+([when a stage of your own fails](modifiers.md#when-a-stage-of-your-own-fails)); a `PredicateCondition`'s predicate counts
+as your project's code.
 
 ## Sharing and cycles
 

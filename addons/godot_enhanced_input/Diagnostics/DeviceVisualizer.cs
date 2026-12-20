@@ -136,6 +136,7 @@ public partial class DeviceVisualizer : Control
     }
 
     /// <summary>Forgets the stick measurements, the axes and buttons seen and the most keys held.</summary>
+    [IgnoreMember]
     public void ResetMeasurements()
     {
         LeftStick.Clear();
@@ -147,6 +148,7 @@ public partial class DeviceVisualizer : Control
     }
 
     /// <summary>The view used for the device now (<see cref="View"/>, or the one <see cref="DeviceView.Auto"/> picks).</summary>
+    [IgnoreMember]
     public DeviceView EffectiveView()
     {
         if (_view != DeviceView.Auto) return _view;
@@ -176,9 +178,11 @@ public partial class DeviceVisualizer : Control
         return _layout;
     }
 
+    [IgnoreMember]
     private bool Has(string path) => Layout()?.FindControl(path) != null;
 
     /// <summary>Feeds an event (what the visualizer does with the events it receives while visible).</summary>
+    [IgnoreMember]
     public void Observe(InputEvent @event, ulong usec)
     {
         switch (@event)
@@ -294,15 +298,19 @@ public partial class DeviceVisualizer : Control
     private Vector2 _origin;
     private float _scale;
 
+    [IgnoreMember]
     private Vector2 P(float x, float y) => _origin + new Vector2(x, y) * _scale;
+    [IgnoreMember]
     private float L(float length) => length * _scale;
 
+    [IgnoreMember]
     private void Label(Vector2 at, string text, Color color, HorizontalAlignment align = HorizontalAlignment.Center, float width = 120f)
     {
         float left = align == HorizontalAlignment.Center ? at.X - width / 2f : align == HorizontalAlignment.Right ? at.X - width : at.X;
         DrawString(_font, new Vector2(left, at.Y), text, align, width, _fontSize, color);
     }
 
+    [IgnoreMember]
     private void Button(Vector2 center, float radius, bool pressed, string label = null)
     {
         DrawCircle(center, radius, pressed ? Lit : Off);
@@ -310,6 +318,7 @@ public partial class DeviceVisualizer : Control
         if (!string.IsNullOrEmpty(label)) Label(center + new Vector2(0, _fontSize * 0.36f), label, pressed ? Colors.Black : Text, HorizontalAlignment.Center, radius * 4);
     }
 
+    [IgnoreMember]
     private void Box(Rect2 rect, bool pressed, string label = null)
     {
         DrawRect(rect, pressed ? Lit : Off);
@@ -317,6 +326,7 @@ public partial class DeviceVisualizer : Control
         if (!string.IsNullOrEmpty(label)) Label(rect.GetCenter() + new Vector2(0, _fontSize * 0.36f), label, pressed ? Colors.Black : Text, HorizontalAlignment.Center, Mathf.Max(rect.Size.X, 60));
     }
 
+    [IgnoreMember]
     private void Bar(Rect2 rect, float value01, Color color, bool vertical)
     {
         DrawRect(rect, Off);
@@ -328,6 +338,7 @@ public partial class DeviceVisualizer : Control
         DrawRect(rect, Edge, false, 1f);
     }
 
+    [IgnoreMember]
     private void CenteredBar(Rect2 rect, float value, Color color)
     {
         DrawRect(rect, Off);
@@ -337,11 +348,15 @@ public partial class DeviceVisualizer : Control
         DrawRect(rect, Edge, false, 1f);
     }
 
+    [IgnoreMember]
     private bool Pressed(JoyButton button) => _joypad >= 0 && Input.IsJoyButtonPressed(_joypad, button);
+    [IgnoreMember]
     private float Axis(JoyAxis axis) => _joypad >= 0 ? Input.GetJoyAxis(_joypad, axis) : 0f;
+    [IgnoreMember]
     private float Axis(int axis) => _joypad >= 0 ? Input.GetJoyAxis(_joypad, (JoyAxis)axis) : 0f;
 
     /// <summary>Fits a drawing of a given aspect (width / height in drawing units) into the control.</summary>
+    [IgnoreMember]
     private void Fit(float width, float height)
     {
         var size = Size;
@@ -381,6 +396,7 @@ public partial class DeviceVisualizer : Control
     //  Gamepad
     // ------------------------------------------------------------------
 
+    [IgnoreMember]
     private void DrawGamepad()
     {
         Fit(1.0f, 0.78f);
@@ -389,10 +405,10 @@ public partial class DeviceVisualizer : Control
 
         // Triggers and shoulders.
         float lt = Axis(JoyAxis.TriggerLeft), rt = Axis(JoyAxis.TriggerRight);
-        if (Has("pad:lt")) Bar(new Rect2(P(0.16f, y0 - 0.06f), new Vector2(L(0.16f), L(0.04f))), lt, Lit, false);
-        if (Has("pad:rt")) Bar(new Rect2(P(0.68f, y0 - 0.06f), new Vector2(L(0.16f), L(0.04f))), rt, Lit, false);
-        if (Has("pad:lt")) TriggerLabel(P(0.16f, y0 - 0.075f), L(0.16f), InputPrompts.JoyAxisName(JoyAxis.TriggerLeft, style: style), lt);
-        if (Has("pad:rt")) TriggerLabel(P(0.68f, y0 - 0.075f), L(0.16f), InputPrompts.JoyAxisName(JoyAxis.TriggerRight, style: style), rt);
+        if (Has("pad:trigger_left")) Bar(new Rect2(P(0.16f, y0 - 0.06f), new Vector2(L(0.16f), L(0.04f))), lt, Lit, false);
+        if (Has("pad:trigger_right")) Bar(new Rect2(P(0.68f, y0 - 0.06f), new Vector2(L(0.16f), L(0.04f))), rt, Lit, false);
+        if (Has("pad:trigger_left")) TriggerLabel(P(0.16f, y0 - 0.075f), L(0.16f), InputPrompts.JoyAxisName(JoyAxis.TriggerLeft, style: style), lt);
+        if (Has("pad:trigger_right")) TriggerLabel(P(0.68f, y0 - 0.075f), L(0.16f), InputPrompts.JoyAxisName(JoyAxis.TriggerRight, style: style), rt);
         Box(new Rect2(P(0.16f, y0), new Vector2(L(0.16f), L(0.045f))), Pressed(JoyButton.LeftShoulder), InputPrompts.JoyButtonName(JoyButton.LeftShoulder, style));
         Box(new Rect2(P(0.68f, y0), new Vector2(L(0.16f), L(0.045f))), Pressed(JoyButton.RightShoulder), InputPrompts.JoyButtonName(JoyButton.RightShoulder, style));
 
@@ -473,12 +489,14 @@ public partial class DeviceVisualizer : Control
     }
 
     // A trigger's name over the left of its bar, its value over the right.
+    [IgnoreMember]
     private void TriggerLabel(Vector2 at, float width, string name, float value)
     {
         Label(at, name, Muted, HorizontalAlignment.Left, width);
         Label(at + new Vector2(width, 0), Fmt.Num(value, Fmt.Fixed3), Text, HorizontalAlignment.Right, width);
     }
 
+    [IgnoreMember]
     private void DrawStick(Vector2 center, float radius, Vector2 value, bool pressed, bool readout = true)
     {
         DrawCircle(center, radius * 1.15f, Off);
@@ -489,6 +507,7 @@ public partial class DeviceVisualizer : Control
         if (readout) Label(center + new Vector2(0, radius * 1.15f + _fontSize + 2), $"{Fmt.Num(value.X, Fmt.Fixed3)}, {Fmt.Num(value.Y, Fmt.Fixed3)}", Muted, HorizontalAlignment.Center, radius * 4);
     }
 
+    [IgnoreMember]
     private void FaceButton(Vector2 center, float radius, JoyButton button, JoypadStyle style)
     {
         bool pressed = Pressed(button);
@@ -525,15 +544,19 @@ public partial class DeviceVisualizer : Control
     }
 
     /// <summary>The prompt style the device is labelled in: the connected pad's, else the model's.</summary>
+    [IgnoreMember]
     private JoypadStyle StyleNow() => _joypad >= 0 ? ControllerDetection.StyleOf(ControllerDetection.Detect(_joypad)) : _model?.Style ?? JoypadStyle.Generic;
 
+    [IgnoreMember]
     private bool HasLight() => _joypad >= 0 ? Input.HasJoyLight(_joypad) : _model != null && (_model.Features & ControllerFeatures.Light) != 0;
 
+    [IgnoreMember]
     private ControllerFeatures FeaturesNow() => _joypad >= 0 ? ControllerDetection.HardwareFeatures(ControllerDetection.Detect(_joypad)) : _model?.Features ?? ControllerFeatures.None;
 
     private StyleBoxFlat _shell;
 
     /// <summary>A rounded device body.</summary>
+    [IgnoreMember]
     private void Shell(Rect2 rect, float radius)
     {
         _shell ??= new StyleBoxFlat();
@@ -544,6 +567,7 @@ public partial class DeviceVisualizer : Control
         DrawStyleBox(_shell, rect);
     }
 
+    [IgnoreMember]
     private void Dpad(Vector2 center, float arm, float width)
     {
         Box(new Rect2(center + new Vector2(-width / 2, -arm - width / 2), new Vector2(width, arm)), Pressed(JoyButton.DpadUp));
@@ -552,6 +576,7 @@ public partial class DeviceVisualizer : Control
         Box(new Rect2(center + new Vector2(width / 2, -width / 2), new Vector2(arm, width)), Pressed(JoyButton.DpadRight));
     }
 
+    [IgnoreMember]
     private void FaceButtons(Vector2 center, float offset, float radius, JoypadStyle style)
     {
         FaceButton(center + new Vector2(0, offset), radius, JoyButton.A, style);
@@ -564,6 +589,7 @@ public partial class DeviceVisualizer : Control
     //  Joy-Con, remote, handhelds, arcade stick, XR
     // ------------------------------------------------------------------
 
+    [IgnoreMember]
     private void DrawJoyCon()
     {
         Fit(1.0f, 0.5f);
@@ -579,6 +605,7 @@ public partial class DeviceVisualizer : Control
         Label(P(0.5f, 0.47f), left ? "Left Joy-Con, sideways" : "Right Joy-Con, sideways", Muted, HorizontalAlignment.Center, L(0.6f));
     }
 
+    [IgnoreMember]
     private void DrawRemote()
     {
         Fit(1.0f, 0.62f);
@@ -601,6 +628,7 @@ public partial class DeviceVisualizer : Control
         Label(P(0.63f, 0.56f), "Nunchuk", Muted, HorizontalAlignment.Center, L(0.3f));
     }
 
+    [IgnoreMember]
     private void DrawHandheld()
     {
         Fit(1.0f, 0.48f);
@@ -629,6 +657,7 @@ public partial class DeviceVisualizer : Control
         Button(P(0.76f, 0.12f), L(0.012f), Pressed(JoyButton.Start));
     }
 
+    [IgnoreMember]
     private void DrawPlaydate()
     {
         Fit(0.8f, 0.62f);
@@ -649,6 +678,7 @@ public partial class DeviceVisualizer : Control
         Label(P(0.7f, 0.37f), "Crank", Muted, HorizontalAlignment.Center, L(0.2f));
     }
 
+    [IgnoreMember]
     private void DrawXR()
     {
         Fit(1.0f, 0.55f);
@@ -665,6 +695,7 @@ public partial class DeviceVisualizer : Control
         }
     }
 
+    [IgnoreMember]
     private void DrawArcade()
     {
         Fit(1.0f, 0.5f);
@@ -690,6 +721,7 @@ public partial class DeviceVisualizer : Control
     //  Wheel, flight stick, generic
     // ------------------------------------------------------------------
 
+    [IgnoreMember]
     private void DrawWheel()
     {
         Fit(1.0f, 0.6f);
@@ -726,6 +758,7 @@ public partial class DeviceVisualizer : Control
         DrawButtonsRow(P(0.02f, 0.58f).Y);
     }
 
+    [IgnoreMember]
     private void DrawFlight()
     {
         Fit(1.0f, 0.62f);
@@ -754,6 +787,7 @@ public partial class DeviceVisualizer : Control
         DrawButtonsRow(P(0.02f, 0.58f).Y);
     }
 
+    [IgnoreMember]
     private void DrawGeneric()
     {
         Fit(1.0f, 0.62f);
@@ -772,9 +806,11 @@ public partial class DeviceVisualizer : Control
         DrawButtonsRow(P(0.02f, 0.52f).Y);
     }
 
+    [IgnoreMember]
     private static string CaptureNameOf(int axis) => InputCapture.AxisName(axis);
 
     /// <summary>Every button seen so far (at least the standard ones) as a row of lights.</summary>
+    [IgnoreMember]
     private void DrawButtonsRow(float y)
     {
         int count = Math.Max(16, Math.Min(64, _highestButton + 1));
@@ -794,6 +830,7 @@ public partial class DeviceVisualizer : Control
     //  Keyboard and mouse, touch, pen
     // ------------------------------------------------------------------
 
+    [IgnoreMember]
     private void DrawKeyboardMouse()
     {
         Fit(1.0f, 0.45f);
@@ -832,6 +869,7 @@ public partial class DeviceVisualizer : Control
         Label(P(0.82f, 0.41f), $"wheel {_wheelTicks:+0;-0;0} notches", _wheelAge < 0.4 ? Lit : Muted, HorizontalAlignment.Center, L(0.34f));
     }
 
+    [IgnoreMember]
     private void DrawTouch()
     {
         var screen = DisplayServer.WindowGetSize();
@@ -849,6 +887,7 @@ public partial class DeviceVisualizer : Control
         Label(P(0.5f, aspect + 0.06f), _touches.Count == 0 ? "No fingers on the screen" : $"{_touches.Count} finger(s)", Text, HorizontalAlignment.Center, L(1f));
     }
 
+    [IgnoreMember]
     private void DrawPen()
     {
         Fit(1.0f, 0.55f);

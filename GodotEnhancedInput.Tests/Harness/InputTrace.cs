@@ -50,6 +50,15 @@ public enum TraceOpKind
     OnEvent,
     /// <summary>The host ticks every user: the clock reaches <see cref="TraceOp.At"/> and <see cref="TraceOp.Delta"/> passes.</summary>
     Tick,
+
+    // Added in Step 8 (R3), after the kinds above so that every existing trace, golden and corpus file reads as before.
+
+    /// <summary>Joypad <see cref="TraceOp.Device"/> connects again with its serial (it comes back to the user that lost it).</summary>
+    Connect,
+    /// <summary>Turns the user's stage fault <see cref="TraceOp.Name"/> on (<see cref="TraceOp.Pressed"/>) or off (see <see cref="TraceFaultModifier"/>).</summary>
+    Fault,
+    /// <summary>The game asks <c>TryConsumeBufferedTrigger</c> for action <see cref="TraceOp.Name"/>; the answer is logged.</summary>
+    ConsumeBuffered,
 }
 
 /// <summary>
@@ -147,11 +156,16 @@ public sealed class InputTrace
         return copy;
     }
 
-    /// <summary>The user whose input an operation is (ticks and disconnects of no user's pad: none, −1).</summary>
+    /// <summary>
+    /// The user whose input an operation is (ticks: none, −1). A pad's events and connection belong to the pad's user: its
+    /// index for traces that never move a pad (every builder sets <see cref="TraceOp.User"/> to it), and the user it was
+    /// moved to afterwards, which the rich generator writes in <see cref="TraceOp.User"/>.
+    /// </summary>
     public static int OwnerOf(TraceOp op) => op.Kind switch
     {
         TraceOpKind.Tick => -1,
-        TraceOpKind.JoyButton or TraceOpKind.JoyAxis or TraceOpKind.Disconnect => op.Device,
+        TraceOpKind.JoyButton or TraceOpKind.JoyAxis => op.User,
+        TraceOpKind.Disconnect or TraceOpKind.Connect => op.Device,
         TraceOpKind.Key or TraceOpKind.MouseButton or TraceOpKind.MouseMotion => 0,
         _ => op.User,
     };
@@ -204,6 +218,11 @@ public sealed class TraceBuilder
     public TraceBuilder Rebind(string slot, string sourcePath, int user = 0) => Add(new TraceOp { Kind = TraceOpKind.Rebind, Name = slot, Text = sourcePath ?? string.Empty, User = user });
     public TraceBuilder ClearInput(InputEndReason reason = InputEndReason.Cleared, int user = 0) => Add(new TraceOp { Kind = TraceOpKind.ClearInput, Text = reason.ToString(), User = user });
     public TraceBuilder Disconnect(int device) => Add(new TraceOp { Kind = TraceOpKind.Disconnect, Device = device, User = device });
+    public TraceBuilder Connect(int device) => Add(new TraceOp { Kind = TraceOpKind.Connect, Device = device, User = device });
+    public TraceBuilder TransferDevice(int device, int toUser) => Add(new TraceOp { Kind = TraceOpKind.TransferDevice, Device = device, User = toUser });
+    public TraceBuilder SelectBinding(string action, string bindingId, int user = 0) => Add(new TraceOp { Kind = TraceOpKind.SelectBinding, Name = action, Text = bindingId, User = user });
+    public TraceBuilder Fault(string fault, bool on, int user = 0) => Add(new TraceOp { Kind = TraceOpKind.Fault, Name = fault, Pressed = on, User = user });
+    public TraceBuilder ConsumeBuffered(string action, int user = 0) => Add(new TraceOp { Kind = TraceOpKind.ConsumeBuffered, Name = action, User = user });
 
     public TraceBuilder OnEvent(string action, ActionEvents events, TraceOp then, int user = 0)
         => Add(new TraceOp { Kind = TraceOpKind.OnEvent, Name = action, Text = events.ToString(), Then = then, User = user });

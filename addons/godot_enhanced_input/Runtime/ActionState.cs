@@ -1,9 +1,10 @@
 using Godot;
+using System.Globalization;
 
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// One action's state for one player, updated every tick: value, phase, the events of the last tick,
+/// One action's state for one user, updated every tick: value, phase, the events of the last tick,
 /// and timings.
 /// </summary>
 internal sealed class ActionState
@@ -111,7 +112,8 @@ internal sealed class ActionState
     /// The input edges of the last tick: <see cref="GodotEnhancedInput.InputEdges.Pressed"/> when the input went down,
     /// <see cref="GodotEnhancedInput.InputEdges.Released"/> when it was let go (both when a press and its release came
     /// in one frame). Unlike <see cref="Events"/>, which follow the triggers (a Pressed trigger completes while the
-    /// key is still held), these follow the input itself.
+    /// key is still held), these follow the input itself. Input taken away (a cut) is not let go, and input given back
+    /// held all along (a claim above let go, a blocking context removed) is not pressed.
     /// </summary>
     public InputEdges InputEdges { get; private set; }
 
@@ -132,7 +134,7 @@ internal sealed class ActionState
     /// <summary>Seconds spent triggered since the action started. Same lifetime as <see cref="ElapsedSeconds"/>.</summary>
     public double TriggeredSeconds { get => _facts.TriggeredSeconds; private set => _facts.TriggeredSeconds = value; }
 
-    /// <summary>The player tick on which this state was last evaluated.</summary>
+    /// <summary>The user tick on which this state was last evaluated.</summary>
     public ulong LastTick
     {
         get => SettledClock == null ? _lastTick : System.Math.Max(_lastTick, SettledClock.Tick);
@@ -159,6 +161,16 @@ internal sealed class ActionState
     internal ulong ResolvedTick;
     internal ulong StepId;
     internal bool HadBindings;
+
+    // Every binding of the action was hidden (blocked, consumed, paused, the action disabled), so its own trigger
+    // memories were reset: when it is evaluated again they start as a resumed binding's do (InputPlayer.PrimeResumed).
+    internal bool TriggersHidden;
+
+    /// <summary>
+    /// Set while the action's own stages are cut for their nesting: when they run again, its triggers are primed as
+    /// held when its input is held, so mending the graph is not a fresh press.
+    /// </summary>
+    internal bool StagesCut;
     internal double EvalTime;            // seconds into the current tick of the last evaluation
     internal ulong EvalTick;
     internal ActionEvents FrameDispatched;
@@ -186,7 +198,7 @@ internal sealed class ActionState
 
     /// <summary>
     /// The context <see cref="SourceBinding"/> was read in. A binding resource may sit in several contexts, and a layout
-    /// overrides it in each on its own, so pass this with the binding to the player's <c>GetEffective…</c> lookups.
+    /// overrides it in each on its own, so pass this with the binding to the user's <c>GetEffective…</c> lookups.
     /// </summary>
     public EnhancedInputMappingContext SourceContext { get; internal set; }
 
@@ -198,18 +210,19 @@ internal sealed class ActionState
     /// </summary>
     public bool IsTracked { get => _facts.IsTracked; internal set => _facts.IsTracked = value; }
 
-    /// <summary>When the action's value last changed, in seconds on the player's clock.</summary>
+    /// <summary>When the action's value last changed, in seconds on the user's clock.</summary>
     public double LastChangeTime { get => _facts.LastChangeTime; internal set => _facts.LastChangeTime = value; }
 
     /// <summary>
     /// How many times the action has become triggered (entered <see cref="TriggerPhase.Triggered"/> from
-    /// another phase). Each is one activation; <see cref="InputPlayer.TryConsumeBufferedTrigger"/> uses each once.
+    /// another phase, or taken a new press while it stays triggered: a <see cref="BufferTrigger"/> restarting its window).
+    /// Each is one activation; <see cref="InputUser.TryConsumeBufferedTrigger"/> uses each once.
     /// </summary>
     public ulong TriggerCount { get => _facts.ActivationCount; internal set => _facts.ActivationCount = value; }
 
     /// <summary>
-    /// When the action last became triggered, in the player's input time (<see cref="InputPlayer.InputTime"/>);
-    /// negative infinity if it never was.
+    /// When the action's last activation (<see cref="TriggerCount"/>) came, in the user's input time
+    /// (<see cref="InputUserDiagnostics.InputTime"/>); negative infinity if it never was.
     /// </summary>
     public double LastTriggeredTime { get => _facts.LastTriggeredTime; internal set => _facts.LastTriggeredTime = value; }
 
@@ -218,14 +231,14 @@ internal sealed class ActionState
     internal ActionBinding Owner;
 
     /// <summary>
-    /// The binding set with <see cref="InputPlayer.SetBindingOwner"/>: the owner of an action whose ownership is
+    /// The binding set with <see cref="InputUserOwnership.SelectBinding"/>: the owner of an action whose ownership is
     /// <see cref="BindingOwnership.Explicit"/> (null: none). Kept until changed, across contexts and resets.
     /// </summary>
     public ActionBinding ExplicitOwner { get; internal set; }
 
     /// <summary>
     /// The owner set for an <see cref="BindingOwnership.Explicit"/> action is its injected input
-    /// (<see cref="InputPlayer.SetInjectedInputOwner"/>) rather than a binding.
+    /// (<see cref="InputUserOwnership.SelectInjection"/>) rather than a binding.
     /// </summary>
     public bool ExplicitOwnerIsInjection { get => _facts.ExplicitOwnerIsInjection; internal set => _facts.ExplicitOwnerIsInjection = value; }
 
@@ -249,6 +262,25 @@ internal sealed class ActionState
 
     // The activation (TriggerCount) last used by TryConsumeBufferedTrigger.
     internal ulong ConsumedActivation;
+
+    // A trigger took a new press while the action stays triggered (a BufferTrigger restarting its window): counted as a
+    // new activation when the action is advanced (InputPlayer.AfterAdvance), forgotten after it.
+    internal bool Rearmed;
+
+    // The player tick the action last became triggered on (a one-shot of this frame stays triggered to its end).
+    internal ulong TriggeredTick;
+
+    // The player tick a one-shot was held over to the frame end although its triggers had let go of it
+    // (InputPlayer.LatchToFrameEnd): its triggers firing again in that frame are a new activation, not the held-over one.
+    internal ulong HeldOverTick;
+
+    // This step's Triggered is a new activation of an action that stayed triggered through a hold-over: raised at once,
+    // like a phase change, not as a steady event of a held action.
+    internal bool StepReactivated;
+
+    // Set by the player just before an evaluation advances the action: its input is down again only because a binding
+    // hidden from it (claimed above, blocked, paused) was shown again with that input held all along. Not a press.
+    internal bool ResumedHeld;
     internal bool ToggleOn;
     internal bool TogglePressed;
     internal Vector4 ToggleValue;
@@ -305,14 +337,17 @@ internal sealed class ActionState
     }
 
     /// <summary>
-    /// Why the action's input was taken away in the latest evaluation step (a context removed, a device lost, a mode
-    /// change…), or null when it was not. A value that drops to nothing with a cut is not a release.
+    /// Why the action's input was taken away in the latest evaluation step (a context removed, a device lost, a control
+    /// scheme change…), or null when it was not. A value that drops to nothing with a cut is not a release.
     /// </summary>
     public InputEndReason? InputCut { get; private set; }
 
     private void AdvancePhase(TriggerPhase next, double delta, ulong tick, InputEndReason? cut)
     {
         InputCut = cut;
+        StepReactivated = false;
+        bool resumedHeld = ResumedHeld;
+        ResumedHeld = false;
         var previous = _facts.Phase;
         _facts.PreviousPhase = previous;
         _facts.Phase = next;
@@ -358,7 +393,7 @@ internal sealed class ActionState
         // The input's own edges: down while the bindings' combined value is non-zero; taken away is not let go.
         bool down = _structured ? _samples.Raw.IsActuated : !ActionValue.IsZeroOf(_facts.Kind, _rawRaw);
         var edges = InputEdges.None;
-        if (down && !_facts.IsInputDown) edges = InputEdges.Pressed;
+        if (down && !_facts.IsInputDown && !resumedHeld) edges = InputEdges.Pressed;   // given back held all along is not pressed
         else if (!down && _facts.IsInputDown && !cut.HasValue) edges = InputEdges.Released;
         _facts.IsInputDown = down;
         if (!sameTick)
@@ -390,7 +425,7 @@ internal sealed class ActionState
     /// <summary>This evaluation only carried an earlier state to the frame's end: it raises no new events.</summary>
     internal void HoldOver() => StepEvents = ActionEvents.None;
 
-    /// <summary>Back to idle without raising anything (used when a player is reset).</summary>
+    /// <summary>Back to idle without raising anything (used when a user is reset).</summary>
     internal void Reset()
     {
         InvalidatePublishedFacts();
@@ -410,18 +445,27 @@ internal sealed class ActionState
         _facts.NumericValue = _rawRaw = _inputRaw = Vector4.Zero;
         ConsumedActivation = TriggerCount;   // nothing from before the reset can be consumed
         Injected = false;
-        ResetMemories();
+        TriggersHidden = false;
+        StagesCut = false;
+        ResetMemories(full: true);
     }
 
-    /// <summary>Forgets the action-level modifier and trigger memories (when the action loses all its input).</summary>
-    internal void ResetMemories()
+    /// <summary>
+    /// Forgets the action-level modifier and trigger memories (when the action loses all its input). An idle one-shot
+    /// that fired stays spent (<see cref="TriggerMemory.Spent"/>) unless <paramref name="full"/>.
+    /// </summary>
+    internal void ResetMemories(bool full = false)
     {
         foreach (var m in ModifierMemories) m?.Reset();
-        foreach (var m in TriggerMemories) m?.Reset();
+        foreach (var m in TriggerMemories)
+        {
+            if (full) m?.Reset();
+            else m?.ResetKeepingSpent();
+        }
     }
 
     /// <inheritdoc/>
-    public override string ToString() => $"{Action}: {Phase} {Value} [{Events}] {ElapsedSeconds:0.###}s/{TriggeredSeconds:0.###}s";
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{Action}: {Phase} {Value} [{Events}] {ElapsedSeconds:0.###}s/{TriggeredSeconds:0.###}s");
 }
 
 /// <summary>
@@ -449,15 +493,15 @@ public readonly struct InputSample
     /// <summary>True when the value is a real reading: tracked, or non-zero input.</summary>
     public bool IsValid { get; }
 
-    /// <summary>When the value last changed, in seconds on the player's clock.</summary>
+    /// <summary>When the value last changed, in seconds on the user's clock.</summary>
     public double Timestamp { get; }
 
     /// <inheritdoc/>
-    public override string ToString() => IsValid ? $"{Value}{(IsTracked ? " (tracked)" : "")} @ {Timestamp:0.###}s" : "no reading";
+    public override string ToString() => IsValid ? string.Create(CultureInfo.InvariantCulture, $"{Value}{(IsTracked ? " (tracked)" : "")} @ {Timestamp:0.###}s") : "no reading";
 }
 
 /// <summary>
-/// Where an action's input came from (api-proposal.md §2.9): the binding with its context, the exact channel, the device,
+/// Where an action's input came from: the binding with its context, the exact channel, the device,
 /// and whether the event is one binding's own input (pass-through). Empty for input injected from code.
 /// </summary>
 public readonly struct InputProvenance
@@ -539,7 +583,7 @@ public readonly struct ActionEventArgs
     /// <summary>The device the input came from (a pad, the keyboard and mouse, touch, a backend device), when known.</summary>
     public InputDeviceInfo Device { get; }
 
-    /// <summary>When it happened, in seconds on the player's clock (within the frame, by arrival time).</summary>
+    /// <summary>When it happened, in seconds on the user's clock (within the frame, by arrival time).</summary>
     public double Timestamp { get; }
 
     /// <summary>For <see cref="ActionEvents.Completed"/> and <see cref="ActionEvents.Canceled"/>: why the action ended.</summary>

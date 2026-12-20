@@ -676,7 +676,7 @@ public sealed class CalibrationResult
     /// </summary>
     public float SuggestedDeadzone => Mathf.Clamp(Drift + MaxNoise * 4f + 0.02f, 0.03f, 0.4f);
 
-    /// <summary>The (min, centre, max) of one component for <see cref="CalibrationModifier.Map"/> and <see cref="DeviceProfile.AxisCalibration"/>.</summary>
+    /// <summary>The (min, centre, max) of one component for a <see cref="CalibrationModifier"/> and <see cref="DeviceProfile.AxisCalibration"/>.</summary>
     public Vector3 CalibrationOf(int component)
     {
         float min = Min[component], rest = Rest[component], max = Max[component];

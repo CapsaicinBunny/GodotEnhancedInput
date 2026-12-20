@@ -215,6 +215,7 @@ public partial class CalibrationWizard : PanelContainer
     //  Building
     // ------------------------------------------------------------------
 
+    [IgnoreMember]
     private void Build()
     {
         _layout = LayoutVersion;
@@ -338,8 +339,10 @@ public partial class CalibrationWizard : PanelContainer
         var tuneBox = Gap(new VBoxContainer(), 8);
         tuneBox.AddChild(Text("DEADZONE (PREVIEW)", "caption"));
         var sliders = Gap(new HBoxContainer(), 18);
-        (_innerSlider, _innerValue) = DeadzoneRow(sliders, "Inner", 0f, v => InnerDeadzone = v);
-        (_outerSlider, _outerValue) = DeadzoneRow(sliders, "Outer", 1f, v => OuterDeadzone = v);
+        (_innerSlider, _innerValue) = DeadzoneRow(sliders, "Inner", 0f);
+        _innerSlider.ValueChanged += OnInnerSliderMoved;
+        (_outerSlider, _outerValue) = DeadzoneRow(sliders, "Outer", 1f);
+        _outerSlider.ValueChanged += OnOuterSliderMoved;
         tuneBox.AddChild(sliders);
         var actions = Gap(new HFlowContainer(), 6);
         _apply = new Button { Text = "Apply", Disabled = true, TooltipText = "Use this calibration (and write it into the profile, when one is set)" };
@@ -386,6 +389,7 @@ public partial class CalibrationWizard : PanelContainer
         column.AddChild(footer);
     }
 
+    [IgnoreMember]
     private static HBoxContainer Picker(string caption, OptionButton picker)
     {
         var row = Gap(new HBoxContainer(), 6);
@@ -410,14 +414,28 @@ public partial class CalibrationWizard : PanelContainer
         return panel;
     }
 
-    private (HSlider, Label) DeadzoneRow(Container parent, string name, float initial, Action<float> changed)
+    // The sliders connect to methods of this node, not to a lambda that captures a delegate: after the editor reloads
+    // the C# assembly, Godot restores a connection to a method of a [Tool] node it keeps, but not one to a closure, so a
+    // wizard kept open in a tool scene lost its sliders (#175).
+    [IgnoreMember]
+    private void OnInnerSliderMoved(double value)
+    {
+        if (!_syncing) InnerDeadzone = (float)value;
+    }
+
+    [IgnoreMember]
+    private void OnOuterSliderMoved(double value)
+    {
+        if (!_syncing) OuterDeadzone = (float)value;
+    }
+
+    private static (HSlider, Label) DeadzoneRow(Container parent, string name, float initial)
     {
         var row = Gap(new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }, 8);
         row.AddChild(Min(Text(name, "label"), 44, 0));
         var slider = new HSlider { MinValue = 0, MaxValue = 1, Step = 0.01, Value = initial, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         var value = Min(Text(slider.Value.ToString("0.00", CultureInfo.InvariantCulture), "label"), 36, 0);
         value.HorizontalAlignment = HorizontalAlignment.Right;
-        slider.ValueChanged += v => { if (!_syncing) changed((float)v); };
         row.AddChild(slider);
         row.AddChild(value);
         parent.AddChild(row);
@@ -436,6 +454,7 @@ public partial class CalibrationWizard : PanelContainer
         => DiagnosticsUi.Box(P, background, border, radius, padX, padY);
 
     /// <summary>Styles every control from <see cref="Palette"/> (again after it changes).</summary>
+    [IgnoreMember]
     private void ApplyPalette()
     {
         if (_steps == null || _styling) return;
@@ -453,6 +472,7 @@ public partial class CalibrationWizard : PanelContainer
         UpdateUi();
     }
 
+    [IgnoreMember]
     private void Style(Control c)
     {
         var p = P;
@@ -494,6 +514,7 @@ public partial class CalibrationWizard : PanelContainer
     // Tooltips are set every frame: wrap each text once.
     private Dictionary<string, string> _wrapped;
 
+    [IgnoreMember]
     private string Tip(string text)
     {
         if (P.Wrap == null) return text;
@@ -512,6 +533,7 @@ public partial class CalibrationWizard : PanelContainer
         ApplyPalette();
     }
 
+    [IgnoreMember]
     private void SyncDeadzoneUi()
     {
         if (_innerSlider == null) return;
@@ -537,6 +559,7 @@ public partial class CalibrationWizard : PanelContainer
     // ------------------------------------------------------------------
 
     /// <summary>A controller's name for menus: its recognised model and its own name ("DualShock 4 — PS4 Controller (#0)").</summary>
+    [IgnoreMember]
     public static string DeviceLabel(int device)
     {
         string name = Input.GetJoyName(device);
@@ -553,6 +576,7 @@ public partial class CalibrationWizard : PanelContainer
     public const int PenDevice = -12;
 
     /// <summary>Whether this device (a phone or tablet) reports motion sensors.</summary>
+    [IgnoreMember]
     public static bool HasHandheldSensors()
         => Input.GetAccelerometer() != Vector3.Zero || Input.GetGyroscope() != Vector3.Zero || Input.GetGravity() != Vector3.Zero;
 
@@ -576,6 +600,7 @@ public partial class CalibrationWizard : PanelContainer
     }
 
     /// <summary>Lists the devices by name (call when controllers connect or disconnect).</summary>
+    [IgnoreMember]
     public void RefreshDevices()
     {
         if (_devicePicker == null) return;
@@ -591,6 +616,7 @@ public partial class CalibrationWizard : PanelContainer
         SelectDevice();
     }
 
+    [IgnoreMember]
     private void SelectDevice()
     {
         if (_devicePicker == null) return;
@@ -617,6 +643,7 @@ public partial class CalibrationWizard : PanelContainer
     }
 
     /// <summary>What a device can calibrate: this device's sensors, a pen's pressure, a controller's sticks, triggers, axes and sensors.</summary>
+    [IgnoreMember]
     public static bool Offers(int device, CalibrationTarget target) => device switch
     {
         SourceKey.Handheld => target is CalibrationTarget.Gyroscope or CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer,
@@ -631,6 +658,7 @@ public partial class CalibrationWizard : PanelContainer
     };
 
     /// <summary>Greys out what the device cannot calibrate, and moves off it.</summary>
+    [IgnoreMember]
     private void UpdateTargets()
     {
         if (_targetPicker == null) return;
@@ -647,6 +675,7 @@ public partial class CalibrationWizard : PanelContainer
         Axes = Array.Empty<int>();
     }
 
+    [IgnoreMember]
     private void OnDevicePicked(long index)
     {
         int device = _devicePicker.GetItemMetadata((int)index).AsInt32();
@@ -656,6 +685,7 @@ public partial class CalibrationWizard : PanelContainer
         ConfigureView();
     }
 
+    [IgnoreMember]
     internal void OnJoyConnectionChanged(long device, bool connected)
     {
         bool running = Session != null && Session.Stage is CalibrationStage.Rest or CalibrationStage.Range;
@@ -673,7 +703,14 @@ public partial class CalibrationWizard : PanelContainer
     /// <inheritdoc/>
     public override void _EnterTree()
     {
+#if TOOLS
+        if (Engine.IsEditorHint())
+            ListenToJoypadsInEditor(true);
+        else
+            Input.Singleton.JoyConnectionChanged += OnJoyConnectionChanged;
+#else
         Input.Singleton.JoyConnectionChanged += OnJoyConnectionChanged;
+#endif
         if (EnsureLayout()) return;
         RefreshDevices();
     }
@@ -682,6 +719,7 @@ public partial class CalibrationWizard : PanelContainer
     /// Builds the controls again when this node was built by an older version of the wizard and kept across an
     /// assembly reload (the controls it lacks would be null). Returns whether it did.
     /// </summary>
+    [IgnoreMember]
     private bool EnsureLayout()
     {
         if (!DiagnosticsUi.ClearStaleLayout(this, _layout, LayoutVersion)) return false;
@@ -692,8 +730,40 @@ public partial class CalibrationWizard : PanelContainer
     }
 
     /// <inheritdoc/>
-    public override void _ExitTree() => Input.Singleton.JoyConnectionChanged -= OnJoyConnectionChanged;
+    public override void _ExitTree()
+    {
+#if TOOLS
+        if (Engine.IsEditorHint())
+        {
+            ListenToJoypadsInEditor(false);
+            return;
+        }
+#endif
+        Input.Singleton.JoyConnectionChanged -= OnJoyConnectionChanged;
+    }
 
+#if TOOLS
+    // In the editor, Input's joy_connection_changed reaches the wizard through this method by name, not through a C#
+    // delegate: when the editor reloads the C# assembly (a rebuild) a delegate connection breaks, cannot be
+    // disconnected, and stays on the signal, failing whenever a pad comes or goes (#172). A connection by name keeps
+    // working and goes with the node. Games keep the delegate connection: they never reload the assembly. Editor builds
+    // only, so no game has this method.
+    [IgnoreMember]
+    private void ListenToJoypadsInEditor(bool listen)
+    {
+        var callable = new Callable(this, MethodName.OnJoyConnectionChangedInEditor);
+        bool connected = Input.Singleton.IsConnected(Input.SignalName.JoyConnectionChanged, callable);
+        if (listen && !connected) Input.Singleton.Connect(Input.SignalName.JoyConnectionChanged, callable);
+        else if (!listen && connected) Input.Singleton.Disconnect(Input.SignalName.JoyConnectionChanged, callable);
+    }
+
+    // The one nonpublic member Godot registers on a class games ship (SB052's exception, recorded on the member): the
+    // engine calls it by name. Not script API; editor builds only.
+    [ScriptReachable("editor builds only: the engine calls it by name for Input.joy_connection_changed, which survives the editor reloading the C# assembly (#172); not script API")]
+    private void OnJoyConnectionChangedInEditor(long device, bool connected) => OnJoyConnectionChanged(device, connected);
+#endif
+
+    [IgnoreMember]
     private static int[] ParseAxes(string text)
     {
         if (string.IsNullOrEmpty(text)) return Array.Empty<int>();
@@ -759,6 +829,7 @@ public partial class CalibrationWizard : PanelContainer
     //  The views
     // ------------------------------------------------------------------
 
+    [IgnoreMember]
     private void ConfigureView()
     {
         if (_stick == null) return;
@@ -824,6 +895,7 @@ public partial class CalibrationWizard : PanelContainer
     }
 
     /// <summary>Starts a calibration of <see cref="Target"/> on <see cref="Device"/>.</summary>
+    [IgnoreMember]
     public void Begin()
     {
         ConfigureView();
@@ -833,6 +905,7 @@ public partial class CalibrationWizard : PanelContainer
         Session.Start();
     }
 
+    [IgnoreMember]
     private void OnStage(CalibrationStage stage)
     {
         if (stage == CalibrationStage.Done)
@@ -861,6 +934,7 @@ public partial class CalibrationWizard : PanelContainer
     // ------------------------------------------------------------------
 
     /// <summary>Applies the result (writes it into <see cref="Profile"/> when set). A rejected result is not applied.</summary>
+    [IgnoreMember]
     public void Apply()
     {
         var result = Result;
@@ -884,6 +958,7 @@ public partial class CalibrationWizard : PanelContainer
     /// Goes back to the calibration applied before; <see cref="Profile"/>, when set, gets back what it held before
     /// the last <see cref="Apply"/>.
     /// </summary>
+    [IgnoreMember]
     public void Revert()
     {
         Applied = _previouslyApplied;
@@ -899,6 +974,7 @@ public partial class CalibrationWizard : PanelContainer
     }
 
     /// <summary>Discards the measurement and what was applied (a profile already written keeps what it has).</summary>
+    [IgnoreMember]
     public void Reset()
     {
         Session = null;
@@ -910,6 +986,7 @@ public partial class CalibrationWizard : PanelContainer
     }
 
     /// <summary>The result as text, with the modifiers that apply it on a binding (sensors and pens are calibrated there).</summary>
+    [IgnoreMember]
     public string ResultText()
     {
         var result = Result;
@@ -934,9 +1011,11 @@ public partial class CalibrationWizard : PanelContainer
         return text.ToString();
     }
 
+    [IgnoreMember]
     private void CopyResult() => DisplayServer.ClipboardSet(ResultText());
 
     /// <summary>Marks the result as saved (the editor calls it after writing the device profile).</summary>
+    [IgnoreMember]
     public void MarkSaved()
     {
         Saved = true;
@@ -951,6 +1030,7 @@ public partial class CalibrationWizard : PanelContainer
     /// The corrected reading: the result's calibration (centre and range per axis), then the inner and outer
     /// deadzone (radial for sticks); the gyroscope's bias removed. The raw reading when there is no result.
     /// </summary>
+    [IgnoreMember]
     public Vector4 Correct(Vector4 raw)
     {
         var result = Result;
@@ -993,6 +1073,7 @@ public partial class CalibrationWizard : PanelContainer
     }
 
     /// <summary>Feeds one reading to the running session (what <c>_Process</c> does with the device).</summary>
+    [IgnoreMember]
     public void Feed(Vector4 reading, double delta)
     {
         Session?.Update(reading, delta);
@@ -1001,6 +1082,7 @@ public partial class CalibrationWizard : PanelContainer
     }
 
     /// <summary>Adds a reading to the raw and corrected views (only when it changed, so trails show real readings).</summary>
+    [IgnoreMember]
     private void Show(Vector4 reading, double delta)
     {
         _time += Math.Max(0.0, delta);
@@ -1024,6 +1106,7 @@ public partial class CalibrationWizard : PanelContainer
     }
 
     /// <summary>Checks the corrected preview: it should rest at the centre and reach the full range.</summary>
+    [IgnoreMember]
     private void Validate(Vector4 corrected, ulong usec)
     {
         var result = Result;
@@ -1112,6 +1195,7 @@ public partial class CalibrationWizard : PanelContainer
     //  Status, steps, results
     // ------------------------------------------------------------------
 
+    [IgnoreMember]
     private static string TargetName(CalibrationTarget target) => target == CalibrationTarget.PenPressure ? "Pen pressure" : target.ToString();
 
     private string ControlName => _controlPicker != null && _controlPicker.ItemCount > 0 ? _controlPicker.GetItemText(_controlPicker.Selected) : TargetName(_target);
@@ -1142,6 +1226,7 @@ public partial class CalibrationWizard : PanelContainer
     /// Goes on from the current step once its requirement is met: starts the calibration, accepts the range, applies
     /// the validated result, then asks to save it (<see cref="SaveRequested"/>).
     /// </summary>
+    [IgnoreMember]
     public void Continue()
     {
         var stage = Session?.Stage ?? CalibrationStage.Idle;
@@ -1242,6 +1327,7 @@ public partial class CalibrationWizard : PanelContainer
 
     // Which directions the rings show as covered: the session's while it measures the range (and after), else
     // where the raw reading reached its edge.
+    [IgnoreMember]
     private bool MeasuredCovered(float angle)
     {
         var s = Session;
@@ -1252,12 +1338,14 @@ public partial class CalibrationWizard : PanelContainer
     }
 
     // The correction's ring: what validation covered once there is a result, else the same as the measured one.
+    [IgnoreMember]
     private bool CorrectedCovered(float angle)
     {
         if (Session?.Stage != CalibrationStage.Done) return MeasuredCovered(angle);
         return _validator.SectorRadius((int)(angle / Mathf.Tau * _validator.Sectors)) >= _validator.EdgeRadius;
     }
 
+    [IgnoreMember]
     private void UpdateUi()
     {
         if (_steps == null || _continue == null) return;
@@ -1537,6 +1625,7 @@ public partial class CalibrationWizard : PanelContainer
         SetTable(rows);
     }
 
+    [IgnoreMember]
     private PanelContainer TableRow(bool header)
     {
         var row = As(new PanelContainer { MouseFilter = MouseFilterEnum.Pass }, "row");

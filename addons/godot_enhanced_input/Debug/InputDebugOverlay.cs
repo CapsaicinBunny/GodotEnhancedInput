@@ -9,7 +9,7 @@ namespace GodotEnhancedInput;
 /// A debug overlay: shows <see cref="InputUserDiagnostics.DescribeState"/> for one user (<see cref="User"/> set in code,
 /// else the <see cref="InputUserNode"/> at <see cref="UserNode"/>) or, with neither set, for every user of its host,
 /// refreshed every frame, with the most recent action events underneath. Toggle it with <see cref="ToggleKey"/> (F3 by
-/// default); the key is not consumed. Drop it into any scene. An adapter (api-proposal.md §6) built on the public user
+/// default); the key is not consumed. Drop it into any scene. An adapter built on the public user
 /// API only.
 /// </summary>
 [GlobalClass]
@@ -36,6 +36,7 @@ public partial class InputDebugOverlay : CanvasLayer
     private UserRef _user;
 
     /// <summary>The user to show, set in code; wins over <see cref="UserNode"/>. Kept by its id: a disposed handle does not lose it.</summary>
+    [IgnoreMember]
     public InputUser User
     {
         get => _user.Get();
@@ -43,9 +44,11 @@ public partial class InputDebugOverlay : CanvasLayer
     }
 
     /// <summary>The host whose users are shown when no user is set; defaults to <see cref="EnhancedInput.Instance"/>.</summary>
+    [IgnoreMember]
     public EnhancedInput Host { get; set; }
 
     /// <summary>The text shown (also when hidden, after <see cref="Refresh"/>).</summary>
+    [IgnoreMember]
     public string Text { get; private set; } = string.Empty;
 
     /// <summary>Recent events, oldest first.</summary>
@@ -54,7 +57,9 @@ public partial class InputDebugOverlay : CanvasLayer
     private readonly List<string> _history = new();
     private readonly Dictionary<InputUserId, (UserRef User, Action<ActionEventArgs> Handler)> _handlers = new();
     private readonly List<InputUser> _targets = new();
+    [IgnoreMember]
     private PanelContainer _panel;
+    [IgnoreMember]
     private Label _label;
 
     /// <summary>Creates the overlay (it draws above the game, on canvas layer 100).</summary>
@@ -95,6 +100,7 @@ public partial class InputDebugOverlay : CanvasLayer
     }
 
     /// <summary>Rebuilds <see cref="Text"/> (and the label) from the current state.</summary>
+    [IgnoreMember]
     public void Refresh()
     {
         _targets.Clear();
@@ -123,6 +129,7 @@ public partial class InputDebugOverlay : CanvasLayer
     }
 
     // Watched by id: the user's events reach the overlay whatever becomes of the handle it was found through.
+    [IgnoreMember]
     private void Watch(InputUser user)
     {
         if (_handlers.ContainsKey(user.Id)) return;
@@ -156,29 +163,4 @@ public partial class InputDebugOverlay : CanvasLayer
         _history.Add($"{user?.Name} t{user?.Diagnostics.TickCount} {e.Action?.Name} {e.Event} {e.Value}");
         while (_history.Count > HistoryLength) _history.RemoveAt(0);
     }
-
-    // ------------------------------------------------------------------
-    //  GDScript
-    // ------------------------------------------------------------------
-
-    /// <summary>GDScript: the user set in code, or null.</summary>
-    public InputUser get_user() => User;
-
-    /// <summary>GDScript: shows one user (null: the <see cref="UserNode"/>'s, else every user of the host).</summary>
-    public void set_user(InputUser user) => User = user;
-
-    /// <summary>GDScript: the host set in code, or null (the autoload).</summary>
-    public EnhancedInput get_host() => Host;
-
-    /// <summary>GDScript: the host whose users are shown when no user is set (null: the autoload).</summary>
-    public void set_host(EnhancedInput host) => Host = host;
-
-    /// <summary>GDScript: rebuilds the text from the current state (<see cref="Refresh"/>), also while hidden.</summary>
-    public void refresh() => Refresh();
-
-    /// <summary>GDScript: the text shown, as of the last refresh (<see cref="Text"/>).</summary>
-    public string get_text() => Text;
-
-    /// <summary>GDScript: the recent events, oldest first (<see cref="History"/>), a copy.</summary>
-    public string[] get_history() => _history.ToArray();
 }

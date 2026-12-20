@@ -83,14 +83,14 @@ public sealed class InputUserHapticsTests
             var recorder = new Recorder();
             a.Haptics.Output = recorder;
 
-            Assert.NotNull(a.Haptics.Rumble(0.5f, 0.5f, 10f, pad1));
-            Assert.True(a.Haptics.SetLight(Colors.Red, pad1));
+            Assert.NotNull(a.Haptics.Rumble(pad1, 0.5f, 0.5f, 10f));
+            Assert.True(a.Haptics.SetLight(pad1, Colors.Red));
             host.Tick(Rig.Dt);
             Assert.Contains("start 1", recorder.Calls);
             Assert.Contains("light 1", recorder.Calls);
 
             recorder.Calls.Clear();
-            Assert.Null(a.Haptics.Play(HapticEffect.Constant(1f, 1f, 1f), pad0));   // not a's: no handle at all
+            Assert.Null(a.Haptics.Play(pad0, HapticEffect.Constant(1f, 1f, 1f)));   // not a's: no handle at all
             host.Tick(Rig.Dt);
             Assert.DoesNotContain("start 0", recorder.Calls);   // pad 0 is not a's
 
@@ -99,11 +99,11 @@ public sealed class InputUserHapticsTests
 
             recorder.Calls.Clear();
             host.NotifyJoypadConnection(1, false);
-            Assert.Null(a.Haptics.Rumble(1f, 1f, 1f, pad1));       // disconnected: skipped, not "every pad"
-            Assert.Null(a.Haptics.Play(HapticEffect.Constant(1f, 1f, 1f), pad1));
-            Assert.False(a.Haptics.SetLight(Colors.Blue, pad1));
+            Assert.Null(a.Haptics.Rumble(pad1, 1f, 1f, 1f));       // disconnected: skipped, not "every pad"
+            Assert.Null(a.Haptics.Play(pad1, HapticEffect.Constant(1f, 1f, 1f)));
+            Assert.False(a.Haptics.SetLight(pad1, Colors.Blue));
             Assert.DoesNotContain(recorder.Calls, c => c.StartsWith("light"));
-            Assert.Throws<ArgumentNullException>(() => a.Haptics.Rumble(1f, 1f, 1f, (InputDeviceInfo)null));
+            Assert.Throws<ArgumentNullException>(() => a.Haptics.Rumble((InputDeviceInfo)null, 1f, 1f, 1f));
         }
         finally { host.Free(); }
     }
@@ -123,13 +123,13 @@ public sealed class InputUserHapticsTests
             user.Haptics.Output = recorder;
             var foreign = hostA.GetJoypadDevice(0);
 
-            Assert.Null(user.Haptics.Rumble(1f, 1f, 1f, foreign));
-            Assert.Null(user.Haptics.Play(HapticEffect.Constant(1f, 1f, 1f), foreign));
-            Assert.False(user.Haptics.SetLight(Colors.Red, foreign));
+            Assert.Null(user.Haptics.Rumble(foreign, 1f, 1f, 1f));
+            Assert.Null(user.Haptics.Play(foreign, HapticEffect.Constant(1f, 1f, 1f)));
+            Assert.False(user.Haptics.SetLight(foreign, Colors.Red));
             Assert.Null(user.Haptics.rumble_on(foreign, 1f, 1f, 1f));
             hostB.Tick(Rig.Dt);
             Assert.Empty(recorder.Calls);
-            Assert.NotNull(user.Haptics.Rumble(1f, 1f, 1f, hostB.GetJoypadDevice(0)));   // its own pad at the same index
+            Assert.NotNull(user.Haptics.Rumble(hostB.GetJoypadDevice(0), 1f, 1f, 1f));   // its own pad at the same index
         }
         finally
         {
@@ -153,13 +153,13 @@ public sealed class InputUserHapticsTests
 
             host.NotifyJoypadConnection(1, false);
             host.NotifyJoypadConnection(1, true, "guid-2", "serial-2", "DualSense Wireless Controller");   // another pad, at the old index
-            Assert.Null(user.Haptics.Rumble(1f, 1f, 10f, pad));
+            Assert.Null(user.Haptics.Rumble(pad, 1f, 1f, 10f));
             host.Tick(Rig.Dt);
             Assert.DoesNotContain("start 1", recorder.Calls);
 
             host.NotifyJoypadConnection(2, true, "guid-1", "serial-1", "DualSense Wireless Controller");   // the user's pad, back at 2
             Assert.Equal(2, pad.Index);
-            Assert.NotNull(user.Haptics.Rumble(1f, 1f, 10f, pad));
+            Assert.NotNull(user.Haptics.Rumble(pad, 1f, 1f, 10f));
             host.Tick(Rig.Dt);
             Assert.Contains("start 2", recorder.Calls);
             Assert.DoesNotContain("start 1", recorder.Calls);
@@ -257,7 +257,7 @@ public sealed class InputUserHapticsTests
             var second = user.Haptics.play(engine, 1f, true);
             Assert.NotSame(first, second);
             Assert.Null(first.Device);                          // every device of the user's
-            Assert.Same(pad0, user.Haptics.Play(engine, pad0).Device);
+            Assert.Same(pad0, user.Haptics.Play(pad0, engine).Device);
             second.set_strength(2f);
             Assert.Equal(1f, second.get_strength());            // clamped
             second.stop();
@@ -295,7 +295,7 @@ public sealed class InputUserHapticsTests
             var user = host.CreateUser(InputRoute.ForDevices(host.GetJoypadDevice(1)));
             Assert.True(user.Sensors.MayUseJoypad(1));
             Assert.False(user.Sensors.MayUseJoypad(0));
-            Assert.Equal(new[] { host.GetJoypadDevice(1) }, user.Modes.GetUsableDevices().Where(d => d.IsJoypad));
+            Assert.Equal(new[] { host.GetJoypadDevice(1) }, user.ControlSchemes.GetUsableDevices().Where(d => d.IsJoypad));
             host.NotifyJoypadConnection(1, false);
             Assert.False(user.Sensors.MayUseJoypad(1), "a disconnected pad is no longer the user's to use");
         }
@@ -315,19 +315,19 @@ public sealed class InputUserHapticsTests
             var pad = host.GetJoypadDevice(0);
             var padUser = host.CreateUser(InputRoute.ForDevices(pad));
             var windowUser = host.CreateUser(InputRoute.ForWindow(window));
-            var needsPad = new InputMode { Id = "pad", RequiredDevices = DeviceKinds.Joypad };
-            var needsKeys = new InputMode { Id = "keys", RequiredDevices = DeviceKinds.KeyboardMouse };
+            var needsPad = new InputControlScheme { Id = "pad", RequiredDevices = DeviceKinds.Joypad };
+            var needsKeys = new InputControlScheme { Id = "keys", RequiredDevices = DeviceKinds.KeyboardMouse };
 
-            Assert.False(windowUser.Modes.RequiredDevicesAvailable(needsPad), "another user's pad is no pad of its own");
-            Assert.True(windowUser.Modes.RequiredDevicesAvailable(needsKeys));
-            Assert.Contains(windowUser.Modes.GetUsableDevices(), d => d.Kind == InputDeviceKind.KeyboardMouse);
-            Assert.True(padUser.Modes.RequiredDevicesAvailable(needsPad));
-            Assert.False(padUser.Modes.RequiredDevicesAvailable(needsKeys));
+            Assert.False(windowUser.ControlSchemes.RequiredDevicesAvailable(needsPad), "another user's pad is no pad of its own");
+            Assert.True(windowUser.ControlSchemes.RequiredDevicesAvailable(needsKeys));
+            Assert.Contains(windowUser.ControlSchemes.GetUsableDevices(), d => d.Kind == InputDeviceKind.KeyboardMouse);
+            Assert.True(padUser.ControlSchemes.RequiredDevicesAvailable(needsPad));
+            Assert.False(padUser.ControlSchemes.RequiredDevicesAvailable(needsKeys));
 
             host.NotifyJoypadConnection(0, false);
-            Assert.Contains(pad, padUser.Modes.GetOwnedDevices());          // claimed: still its own while unplugged
-            Assert.Contains(pad.Id, padUser.Modes.OwnedDeviceIds);
-            Assert.DoesNotContain(pad, padUser.Modes.GetUsableDevices());   // but not usable
+            Assert.Contains(pad, padUser.ControlSchemes.GetOwnedDevices());          // claimed: still its own while unplugged
+            Assert.Contains(pad.Id, padUser.ControlSchemes.OwnedDeviceIds);
+            Assert.DoesNotContain(pad, padUser.ControlSchemes.GetUsableDevices());   // but not usable
         }
         finally { host.Free(); window.Free(); }
     }

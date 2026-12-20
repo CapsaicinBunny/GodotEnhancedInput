@@ -5,7 +5,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// A set of bindings that are switched on and off together ("on foot", "driving", "menu"). Add it to
-/// a player with a priority; higher priorities are evaluated first and may consume or block the
+/// a user with a priority; higher priorities are evaluated first and may consume or block the
 /// sources of lower ones. Contexts are compared by resource identity.
 /// </summary>
 [Tool]
@@ -40,20 +40,22 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     /// <summary>Ids this context had before.</summary>
     [Export] public string[] FormerIds { get; set; } = System.Array.Empty<string>();
 
-    /// <summary>The priority it gets when activated without one (<see cref="InputPlayer.ActivateContext"/>, startup contexts).</summary>
+    /// <summary>The priority it gets when activated without one (<see cref="InputUser.PushContext(EnhancedInputMappingContext, int?, ContextOptions?)"/>, startup contexts).</summary>
     [Export] public int DefaultPriority { get; set; }
 
     /// <summary>Whether a text is this context's id, name or a former id.</summary>
+    [IgnoreMember]
     public bool Matches(string idOrName) => MatchesIdentity(idOrName, Id, Name, FormerIds);
 
     internal MappingBindingList BindingList = new();
 
     /// <summary>
-    /// The bindings in this context. Players compile active contexts once and reuse the result; adding
-    /// or removing bindings is noticed, and so are changes made with a binding's shortcuts
-    /// (<see cref="ActionBinding.With"/>, <see cref="ActionBinding.Hold"/>, <see cref="ActionBinding.InGroups"/>…). After
-    /// setting a binding's properties or editing its lists directly while the context is active, call
-    /// <see cref="NotifyBindingsChanged"/>.
+    /// The bindings in this context. Users compile active contexts once and reuse the result. Edits while the context
+    /// is active take effect at the next tick (docs/ownership.md): adding, removing, replacing or reordering bindings,
+    /// even through this list's alias, setting a binding's action, source, groups or controllers, editing its
+    /// modifier or trigger lists, and editing its source's fields or a composite's parts. Conditions, sequences,
+    /// trigger groups' lists and curves are read as compiled: after editing those in place, call
+    /// <see cref="NotifyBindingsChanged"/> or <see cref="InputUser.RefreshBindings"/>.
     /// </summary>
     [Export]
     public Array<ActionBinding> Bindings
@@ -74,9 +76,10 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     }
 
     /// <summary>Goes up whenever the bindings are known to have changed.</summary>
-    public int Version { get; private set; }
+    internal int Version { get; private set; }
 
-    /// <summary>Tells players using this context that its bindings changed in place.</summary>
+    /// <summary>Tells users using this context that its bindings changed in place.</summary>
+    [IgnoreMember]
     public void NotifyBindingsChanged() => Version++;
 
     /// <summary>
@@ -97,9 +100,11 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     [Export] public string[] IntentionalIssues { get; set; } = System.Array.Empty<string>();
 
     /// <summary>Creates an empty context in code.</summary>
+    [IgnoreMember]
     public static EnhancedInputMappingContext Create(string name) => new() { Name = name };
 
     /// <summary>Adds a binding built from the arguments and returns it.</summary>
+    [IgnoreMember]
     public ActionBinding Add(EnhancedInputAction action, InputSource source, params Resource[] modifiersAndTriggers)
     {
         var binding = ActionBinding.Create(action, source, modifiersAndTriggers);
@@ -109,6 +114,7 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     }
 
     // Adds a binding that tells this context when its shortcuts change it.
+    [IgnoreMember]
     private void Adopt(ActionBinding binding)
     {
         binding.BelongsTo(this);
@@ -127,7 +133,7 @@ internal struct MappingBindingList()
     public bool Shared;
 }
 
-/// <summary>Options for adding a context to a player.</summary>
+/// <summary>Options for adding a context to a user.</summary>
 public struct ContextOptions
 {
     /// <summary>

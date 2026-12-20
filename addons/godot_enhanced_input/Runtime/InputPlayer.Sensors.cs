@@ -15,6 +15,7 @@ internal partial class InputPlayer
 
     private readonly HashSet<SourceKey> _polledSensors = new();
 
+    [IgnoreMember]
     private void PollSensors(InputSource source)
     {
         if (source.Kind == SourceKind.Composite)
@@ -46,6 +47,7 @@ internal partial class InputPlayer
         PollSensor(source.MotionSensor, source.MotionOfHandheld, source.Device);
     }
 
+    [IgnoreMember]
     private void PollSensor(MotionSensor sensor, bool handheld, int device)
     {
         if (!PollMotionSensors || _replay != null) return;
@@ -74,6 +76,7 @@ internal partial class InputPlayer
     /// fingers' positions (0…1 from the top-left; 0 while lifted) and pressure. Polled with the motion sensors
     /// (<see cref="PollMotionSensors"/>), recorded and replayed like them.
     /// </summary>
+    [IgnoreMember]
     private void PollTouchpad(int device, int touchpad)
     {
         if (!PollMotionSensors || _replay != null) return;
@@ -116,6 +119,7 @@ internal partial class InputPlayer
     /// with <see cref="SourceKey.AnyDevice"/>: it starts again from the measured tilt with the current heading
     /// as straight ahead — a "recenter" button.
     /// </summary>
+    [IgnoreMember]
     public void ResetOrientation(int device = SourceKey.AnyDevice)
     {
         if (device == SourceKey.AnyDevice)
@@ -131,8 +135,10 @@ internal partial class InputPlayer
     }
 
     /// <summary>The fused orientation of a device (identity until it has one).</summary>
+    [IgnoreMember]
     public Quaternion GetOrientation(int device) => _orientations.TryGetValue(device, out var q) ? q : Quaternion.Identity;
 
+    [IgnoreMember]
     private void FuseOrientations(double delta)
     {
         // Writing an orientation adds to the device set, so the devices are listed first.
@@ -153,6 +159,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Which physical device is at an index now (a pad's registry id, else its GUID and name).</summary>
+    [IgnoreMember]
     private static string OrientationIdentity(int device, EnhancedInput system)
     {
         if (device < 0) return "handheld";
@@ -162,6 +169,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Forgets a device's fused orientation and ends its input as tracking lost.</summary>
+    [IgnoreMember]
     private void LoseOrientation(int device)
     {
         bool had = _orientations.Remove(device);
@@ -169,6 +177,7 @@ internal partial class InputPlayer
         if (had) Raw.Cancel(SourceKey.ForMotion(MotionSensor.Orientation, device), InputEndReason.TrackingLost);
     }
 
+    [IgnoreMember]
     private void Fuse(int device, MotionSensor gravitySensor, double delta, EnhancedInput system)
     {
         var g4 = Raw.GetCurrent(SourceKey.ForMotion(MotionSensor.Gyroscope, device));
@@ -203,6 +212,7 @@ internal partial class InputPlayer
     /// per second. A fresh orientation starts level with the measured tilt. Accelerometer readings far from
     /// 1 g (shaking) are not used for the correction.
     /// </summary>
+    [IgnoreMember]
     public static Quaternion FuseStep(Quaternion q, Vector3 gyro, Vector3 down, float dt, float rate, bool fresh, bool downIsGravity = false)
     {
         float g = down.Length();
@@ -249,6 +259,7 @@ internal partial class InputPlayer
     /// Whether this runtime may read or drive a joypad: one its user's route gives it, or — a runtime on its own (a
     /// test's) that takes any pad — any.
     /// </summary>
+    [IgnoreMember]
     public bool MayUseJoypad(int device, EnhancedInput system = null)
     {
         if (JoypadDevices.Contains(device)) return true;

@@ -18,10 +18,10 @@
           href: users-routing.md
         - name: Reading actions in C# and GDScript
           href: users-actions.md
+        - name: GDScript API
+          href: gdscript.md
         - name: Rebinding, profiles and diagnostics
           href: users-features.md
-        - name: Migrating from the player API
-          href: users-migration.md
     - name: Actions and bindings
       href: manual.md#actions-and-bindings
       items:
@@ -39,6 +39,14 @@
           href: conditions.md
         - name: Sequences
           href: sequences.md
+        - name: Ownership and live edits
+          href: ownership.md
+        - name: Time and determinism
+          href: timing.md
+        - name: Workload limits
+          href: limits.md
+        - name: Rollback and networking
+          href: rollback-integration.md
     - name: Player input
       href: manual.md#player-input
       items:
@@ -46,7 +54,7 @@
           href: rebinding.md
         - name: Layouts
           href: layouts.md
-        - name: Modes and accessibility
+        - name: Control schemes and accessibility
           href: modes-and-accessibility.md
         - name: Players and touch
           href: players-and-touch.md
@@ -63,14 +71,12 @@
           href: recording-and-tools.md
         - name: Platforms and hardware
           href: platforms-and-hardware.md
+        - name: Support and compatibility policy
+          href: support-policy.md
         - name: Supported features
           href: features.md
 - name: API reference
   href: api-guide.md
   items:
-    - name: Public input API design
-      href: api-proposal.md
     - name: API compatibility tiers
       href: api-tiers.md
-    - name: Runtime architecture
-      href: architecture.md

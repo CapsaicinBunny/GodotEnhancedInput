@@ -12,7 +12,9 @@ name: Tests
 #
 # CI passes `platforms` to leave macOS out of pushes to a pull request after it was marked ready (see ci.yml).
 #
-# Each run must execute at least MIN_TESTS tests (raise it as the suite grows): a discovery problem that silently runs
+# The runner must run at least MIN_TESTS tests (it counts the tests it ran: explicit ones not run do not count), and
+# the reports must show at least that many passed, none skipped, and only tests declared Explicit not run
+# (.github/scripts/Test-TestReports.ps1; raise both floors as the suite grows): a discovery problem that silently runs
 # fewer fails instead of passing. Reports (CTRF JSON and JUnit XML) are uploaded as test-results-<os>.
 
 on:
@@ -34,7 +36,7 @@ permissions:
 
 env:
   PHASE_IN: CA1305;CA1310;CA2231
-  MIN_TESTS: '2600'
+  MIN_TESTS: '6368'
   TEST_PROJECT: GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj
   DOTNET_NOLOGO: true
 
@@ -43,6 +45,11 @@ jobs:
     name: Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
+    # Every step without its own `shell:` runs in bash on every platform. Windows otherwise runs it in pwsh, where
+    # "$TEST_PROJECT" is an undefined PowerShell variable: `dotnet restore ""` then quietly restored the solution instead.
+    defaults:
+      run:
+        shell: bash
     strategy:
       # One failing platform should not hide the result of the others.
       fail-fast: false
@@ -83,28 +90,45 @@ jobs:
       # `dotnet run` launches the test executable directly; its exit code gates the job (8: no test ran, 9: fewer than
       # --minimum-expected-tests). 2dog boots Godot headless with dummy drivers (EngineFixture); on Linux xvfb-run is a
       # belt-and-braces wrapper in case a Godot subsystem still probes for X11.
+      # --no-progress: the runner's progress line ("[+passed/xfailed/?skipped] ...") is written in pieces into the same
+      # captured output as Godot's errors, so it can land inside an error block and break the line the engine-error
+      # check reads (an "at:" line, or the "ERROR:" at the start of a line).
       - name: Test
         shell: bash
         run: |
+          set -o pipefail
+          mkdir -p "$GITHUB_WORKSPACE/test-output"
           runner=()
           if [[ "$RUNNER_OS" == "Linux" ]]; then runner=(xvfb-run --auto-servernum); fi
           "${runner[@]}" dotnet run --project "$TEST_PROJECT" --configuration Debug --no-build -- \
-            --minimum-expected-tests "$MIN_TESTS" --results-directory "$GITHUB_WORKSPACE/test-results" \
-            --report-ctrf --report-ctrf-filename tests.json --report-junit --report-junit-filename tests.xml
+            --no-progress --minimum-expected-tests "$MIN_TESTS" --results-directory "$GITHUB_WORKSPACE/test-results" \
+            --report-ctrf --report-ctrf-filename tests.json --report-junit --report-junit-filename tests.xml \
+            2>&1 | tee "$GITHUB_WORKSPACE/test-output/tests.log"
 
       - name: Compare the full differential baseline
         shell: bash
         run: |
+          set -o pipefail
           runner=()
           if [[ "$RUNNER_OS" == "Linux" ]]; then runner=(xvfb-run --auto-servernum); fi
           "${runner[@]}" dotnet run --project "$TEST_PROJECT" --configuration Debug --no-build -- \
-            --explicit only --filter-method '*ComparePreCutoverCorpus' --minimum-expected-tests 1 \
+            --explicit only --filter-method '*ComparePreCutoverCorpus' --minimum-expected-tests 1 --no-progress \
             --results-directory "$GITHUB_WORKSPACE/test-results" \
-            --report-ctrf --report-ctrf-filename differential.json --report-junit --report-junit-filename differential.xml
+            --report-ctrf --report-ctrf-filename differential.json --report-junit --report-junit-filename differential.xml \
+            2>&1 | tee "$GITHUB_WORKSPACE/test-output/differential.log"
 
       - name: Verify required test reports
         shell: pwsh
-        run: ./.github/scripts/Test-TestReports.ps1 -Directory test-results -MinimumPassed ([int]$env:MIN_TESTS - 22)
+        run: ./.github/scripts/Test-TestReports.ps1 -Directory test-results -SourceRoot $env:GITHUB_WORKSPACE
+
+      # A run can pass while Godot logs errors beside it (a managed exception the bridge caught, a signal disconnected
+      # from a finalizer). Every engine or bridge error line in the output must be one a test provokes on purpose, listed
+      # in .github/scripts/engine-log-allowlist.txt.
+      - name: Check the test output for unexpected engine errors
+        shell: pwsh
+        run: |
+          ./.github/scripts/Test-EngineLog.ps1 -SourceRoot $env:GITHUB_WORKSPACE `
+            -Path test-output/tests.log, test-output/differential.log
 
       - name: Summary
         if: always()

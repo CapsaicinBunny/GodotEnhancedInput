@@ -39,7 +39,8 @@ public sealed class HapticOutputSafetyTests
             var runtime = WithPad(host);
             var output = new Sink { FailStart = true };
             runtime.HapticsOutput = output;
-            Assert.Throws<InvalidOperationException>(() => runtime.SetForceFeedback(new ForceFeedback { Spring = 0.5f }));
+            Assert.Equal(0, runtime.SetForceFeedback(new ForceFeedback { Spring = 0.5f }));   // Step 7 (D8): a command that throws is not sent
+            Assert.Equal(1, runtime.OutputFaultLog.Logged);
             Assert.Equal(0.5f, output.Spring);
 
             host.Free();
@@ -76,7 +77,7 @@ public sealed class HapticOutputSafetyTests
 
             runtime.ReleaseAllHapticOutputs();
             Assert.Equal(2, output.NeutralAttempts);   // with a reconnect: never on the new connection
-            if (!reconnect) Assert.Equal(0f, output.Spring);
+            Assert.Equal(reconnect ? 0.5f : 0f, output.Spring);   // with a reconnect no stop ever went through
         }
         finally { host.Free(); }
     }

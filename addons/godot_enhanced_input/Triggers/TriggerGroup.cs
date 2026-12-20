@@ -16,7 +16,7 @@ public enum TriggerGroupMode
 }
 
 /// <summary>
-/// A set of triggers inside a set: its triggers combine as a binding's do (see <see cref="TriggerSet"/>: a triggered
+/// A set of triggers inside a set: its triggers combine as a binding's do (a triggered
 /// blocker makes it idle, every implicit trigger must be triggered), except that with <see cref="TriggerGroupMode.All"/>
 /// the explicit side needs every explicit trigger, not one. A binding's own set fires on any of its explicit triggers,
 /// so a Hold and a Direction there fire on either; in an All group they need both. The group's result then counts in
@@ -85,6 +85,7 @@ public partial class TriggerGroup : InputTrigger
     private TriggerRole _groupRole = TriggerRole.Explicit;
 
     /// <summary>A group of triggers combined by <paramref name="mode"/>.</summary>
+    [IgnoreMember]
     public static TriggerGroup Of(TriggerGroupMode mode, params InputTrigger[] triggers)
     {
         var group = new TriggerGroup { Mode = mode };
@@ -116,7 +117,7 @@ public partial class TriggerGroup : InputTrigger
                 var triggers = Triggers;
                 if (triggers != null)
                     foreach (var trigger in triggers)
-                        if (trigger != null && trigger.ReadsOtherActions) return true;
+                        if (trigger != null && trigger.ReadsActions()) return true;
                 return false;
             }
             finally { Leave(); }
@@ -142,9 +143,10 @@ public partial class TriggerGroup : InputTrigger
     /// blocker group holds). The groups themselves are left out.
     /// </summary>
     internal static IEnumerable<InputTrigger> Leaves(IEnumerable<InputTrigger> triggers, bool enabledOnly = false, bool skipBlockerGroups = false)
-        => Leaves(triggers, enabledOnly, skipBlockerGroups, new HashSet<TriggerGroup>());
+        => Leaves(triggers, enabledOnly, skipBlockerGroups, new HashSet<TriggerGroup>(), 0);
 
-    private static IEnumerable<InputTrigger> Leaves(IEnumerable<InputTrigger> triggers, bool enabledOnly, bool skipBlockerGroups, HashSet<TriggerGroup> seen)
+    // Groups deeper than ReentryGuard.MaxDepth are never evaluated, so their triggers are not leaves either.
+    private static IEnumerable<InputTrigger> Leaves(IEnumerable<InputTrigger> triggers, bool enabledOnly, bool skipBlockerGroups, HashSet<TriggerGroup> seen, int depth)
     {
         if (triggers == null) yield break;
         foreach (var trigger in triggers)
@@ -152,8 +154,8 @@ public partial class TriggerGroup : InputTrigger
             if (trigger == null || (enabledOnly && !trigger.Enabled)) continue;
             if (trigger is TriggerGroup group)
             {
-                if ((skipBlockerGroups && group.GroupRole == TriggerRole.Blocker) || !seen.Add(group)) continue;
-                foreach (var inner in Leaves(group.Triggers, enabledOnly, skipBlockerGroups, seen)) yield return inner;
+                if ((skipBlockerGroups && group.GroupRole == TriggerRole.Blocker) || depth >= ReentryGuard.MaxDepth || !seen.Add(group)) continue;
+                foreach (var inner in Leaves(group.Triggers, enabledOnly, skipBlockerGroups, seen, depth + 1)) yield return inner;
             }
             else yield return trigger;
         }
@@ -166,8 +168,9 @@ public partial class TriggerGroup : InputTrigger
         bool nonZero = context.IsStructured ? context.Sample.IsActuated : !ActionValue.IsZeroOf(context.Kind, context.Value4);
         if (!Enter())
         {
-            // Met again inside itself: idle there (the validator reports the cycle; warn once for one made in code).
-            if (WarnOnce.First(ref _warnedCycle))
+            // Met again inside itself, or nested too deep: idle there (the validator reports the cycle; warn once for one made in code).
+            // Too deep: the player gives nothing from the binding and says so (InputPlayer.CutTooDeep).
+            if (!ReentryGuard.AtLimit && WarnOnce.First(ref _warnedCycle))
                 GD.PushWarning($"[GodotEnhancedInput] A trigger group holds itself, directly or through others: it stays idle there ({ResourcePath}).");
             return TriggerPhase.Idle;
         }
@@ -185,8 +188,22 @@ public partial class TriggerGroup : InputTrigger
         finally { Leave(); }
     }
 
+    // The triggers in the group primed as held all along (TriggerSet.Prime), their memories made as an evaluation makes them.
+    internal void Prime(TriggerMemory memory, Vector4 value, float magnitude, bool? sampleActuated)
+    {
+        if (!Enter()) return;
+        try
+        {
+            var triggers = Triggers;
+            TriggerSet.Prime(triggers, GroupMemory.Of(memory).For(triggers, triggers?.Count ?? 0), value, magnitude, sampleActuated);
+        }
+        finally { Leave(); }
+    }
+
+    [IgnoreMember]
     private bool Enter() => ReentryGuard<TriggerGroup>.Enter(this);
 
+    [IgnoreMember]
     private static void Leave() => ReentryGuard<TriggerGroup>.Leave();
 
     /// <summary>The triggers in a group and their memories as of the group's latest evaluation (false before the first).</summary>

@@ -1,0 +1,60 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Sequences/ActionEventEffect.cs" id="1"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputEnumOption.cs" id="2"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputAction.cs" id="3"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Devices/HapticEffect.cs" id="4"]
+
+[sub_resource type="Resource" id="Resource_wsv1b"]
+script = ExtResource("3")
+IntegerMaximum = 10
+IntegerMinimum = 0
+ClampInteger = false
+IntegerRounding = 0
+InvalidOption = 0
+DefaultOptionId = ""
+Selection = 0
+Options = Array[ExtResource("2")]([])
+IntentionalIssues = PackedStringArray()
+Description = ""
+Events = Array[ExtResource("1")]([])
+TriggerWhenPaused = false
+ConsumeInput = true
+Ownership = 0
+Accumulation = 0
+ValueKind = 0
+Evaluation = 0
+KeepBufferedWhenCanceled = false
+MirrorToInputMap = ""
+DisplayName = ""
+FormerIds = PackedStringArray()
+Id = ""
+Name = ""
+
+[sub_resource type="Resource" id="Resource_wyjo8"]
+script = ExtResource("4")
+Blend = 0
+Priority = 0
+Loop = false
+Handheld = true
+TriggerRight = 0.0
+TriggerLeft = 0.0
+Frequency = 0.0
+Gap = 0.1
+Repeats = 0
+Release = 0.0
+Attack = 0.0
+Duration = 0.2
+Strong = 0.5
+Weak = 0.5
+
+[resource]
+script = ExtResource("1")
+Value = 1.25
+Variable = "fx_variable"
+Strength = 0.75
+Haptic = SubResource("Resource_wyjo8")
+Action = SubResource("Resource_wsv1b")
+Kind = 3
+When = 7
+Name = &"fx_name"

@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Diagnostics/InputScopeView.cs" id="1"]
+
+[node name="" type="VBoxContainer" unique_id=1069244805]
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+script = ExtResource("1")
+Values = 2
+ShowLog = false
+ShowStatistics = false
+ShowGraphs = false
+ShowChannels = false
+LogRows = 403
+AutoPlotLimit = 9
+SaveToUserFolder = false
+metadata/diagnostics_gap = 10

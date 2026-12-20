@@ -11,7 +11,7 @@ Start → Press A → ⚡ play_flares → Wait 3 s → ┬ Press X              
 
 ## The Graph tab
 
-![Graph workspace open on the demo's Spin action](assets/editor/workspace-graph.png)
+![Graph workspace open on the platformer sample's Jump action](assets/editor/workspace-graph.png)
 
 The dock's **Graph** tab shows an action as nodes.
 
@@ -26,7 +26,7 @@ The dock's **Graph** tab shows an action as nodes.
   type ("Sequence macro", "Motion macro", "Chord macro", "Charge macro"). An icon shows the device, the same icon as in
   the input menu.
 - **What a binding node stacks**, top to bottom:
-  - its **input** (`keys:w`, `pad:left_stick`, or **Macro** when it has none);
+  - its **input** (`key:w`, `pad:left_stick`, or **Macro** when it has none);
   - a **Triggers** group and a **Modifiers** group, each with **+** to add one;
   - its **macro steps**, numbered in order, each with its timing ("within 0.5 s"):
     - an **input step** is a box holding what is pressed or moved, its own Triggers group (for a trigger step) and the

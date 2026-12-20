@@ -5,15 +5,15 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>Decides whether one exact raw channel (with its device or finger) is hidden from the reader.</summary>
-public interface IChannelMask
+internal interface IChannelMask
 {
     /// <summary>True when the channel must read as zero.</summary>
     bool IsMasked(in SourceKey exactKey);
 }
 
 /// <summary>
-/// The raw input one player has received. Events only write here; all evaluation happens when the
-/// player ticks.
+/// The raw input one user has received. Events only write here; all evaluation happens when the
+/// user ticks.
 ///
 /// Every on/off change of a channel (press, release, an axis leaving or returning to zero, and a cut-off
 /// with its reason) is queued with a sequence number, the input event it came from and the time it
@@ -180,7 +180,14 @@ internal sealed partial class RawInputState
             switch (SamplingOf(key))
             {
                 case AnalogSampling.Latest:
-                    if (queue != null && queue.Count > 0) queue.ReplaceLast(value);   // the queued change shows the latest value
+                    // The queued change shows the latest value, when that moves nothing ahead of other input: the change
+                    // belongs to the event being written, or nothing was queued on any channel since it. Otherwise the
+                    // latest value is a change of its own, in its own place in the order (and its own event).
+                    if (queue != null && queue.Count > 0)
+                    {
+                        if (MayReplaceLast(queue)) queue.ReplaceLast(value);
+                        else Enqueue(queue, value, before, -1, present: true, presentBefore);
+                    }
                     break;
                 case AnalogSampling.All:
                     Enqueue(queue ?? QueueOf(key), value, before, -1, present: true, presentBefore);
@@ -201,7 +208,7 @@ internal sealed partial class RawInputState
         _present.Add(key);
         SetSampleMetadata(key, preserveSequence: false);
         var observer = Observer;
-        if (observer != null) observer.OnChannelSet(key, value, Clock());
+        if (observer != null) Observe(observer, key, value);
         // A present backend control already registered its device. A route or backend removal
         // clears presence before it can remove the device from the index.
         if (key.Device >= 0 && key.IsPerDevice && (key.Kind != RawKind.DeviceControl || !presentBefore ||
@@ -209,7 +216,11 @@ internal sealed partial class RawInputState
         {
             if (!_devices.TryGetValue(key.Kind, out var set)) _devices[key.Kind] = set = new SortedSet<int>();
             if (set.Add(key.Device)) _devicesVersion++;
-            if (key.IsJoypad) _joyDevices.Add(key.Device);
+            if (key.IsJoypad)
+            {
+                _joyDevices.Add(key.Device);
+                if (_leavingJoypads.Count != 0) _leavingJoypads.Remove(key.Device);
+            }
             if (key.IsTouch && _fingers.Add(key.Device)) _devicesVersion++;
         }
     }
@@ -322,9 +333,30 @@ internal sealed partial class RawInputState
 
     /// <summary>
     /// Receives every value written to a channel (hardware diagnostics, see <see cref="InputChannelMonitor"/>).
-    /// Null by default: nothing extra is done per value.
+    /// Null by default: nothing extra is done per value. One that throws is logged (once while it keeps failing, once
+    /// when it works again) and the channel is written all the same.
     /// </summary>
     public IRawInputObserver Observer { get; set; }
+
+    // An observer that throws, logged as a run of failures (created at the first one) (owner decision D4 of the Step 7
+    // closure, #149): its failure does not stop the write, so the channel, its device and what is evaluated from it are
+    // as without the observer.
+    private FaultRuns _observerFaults;
+    private const string ObserverCall = nameof(IRawInputObserver.OnChannelSet);
+
+    // Tests: the lines logged for a failing observer and its recoveries.
+    internal int ObserverFaultsLogged => _observerFaults?.Logged ?? 0;
+    internal int ObserverRecoveriesLogged => _observerFaults?.Recoveries ?? 0;
+
+    private void Observe(IRawInputObserver observer, in SourceKey key, Vector4 value)
+    {
+        try
+        {
+            observer.OnChannelSet(key, value, Clock());
+            _observerFaults?.Succeeded(observer, ObserverCall);
+        }
+        catch (System.Exception e) when (FaultRuns.Recoverable(e)) { (_observerFaults ??= new FaultRuns()).Failed(observer, ObserverCall, e); }
+    }
 
     /// <summary>
     /// Whether a pen has shown itself (a pressure between 0 and 1, tilt or the eraser). Until then motion events are
@@ -344,7 +376,7 @@ internal sealed partial class RawInputState
 
     /// <summary>
     /// Releases keys and buttons this state holds that Godot's <c>Input</c> reports as not held (their
-    /// release never reached the player). Never presses anything. Returns how many were released.
+    /// release never reached the user). Never presses anything. Returns how many were released.
     /// </summary>
     public int ReleaseStuck()
     {
@@ -504,51 +536,77 @@ internal sealed partial class RawInputState
                 return V4(sum.X, sum.Y, 0f);
             }
             case RawKind.TouchPosition when key.Device == SourceKey.AnyDevice:
-                // The lowest-numbered finger that is down this tick.
-                var fingers = DeviceList(RawKind.TouchPressed);
-                for (int n = 0; n < fingers.Count; n++)
-                {
-                    int finger = fingers[n];
-                    var position = key with { Device = finger };
-                    if (Masked(mask, position)) continue;
-                    if (Observed(SourceKey.ForTouch(TouchChannel.Pressed, finger)) != Vector4.Zero) return GetCurrent(position);
-                }
-                return Vector4.Zero;
+            {
+                int finger = SelectedDevice(key, mask);
+                return finger < 0 ? Vector4.Zero : GetCurrent(key with { Device = finger });
+            }
             case RawKind.TouchPosition:
                 return Masked(mask, key) ? Vector4.Zero : GetCurrent(key);
         }
 
         if (key.Device == SourceKey.AnyDevice && key.IsPerDevice)
         {
-            var devices = DeviceList(key.Kind);
-            var best = Vector4.Zero;
-            for (int n = 0; n < devices.Count; n++)
-            {
-                var exact = key with { Device = devices[n] };
-                if (Masked(mask, exact)) continue;
-                var v = Observed(exact);
-                if (v.LengthSquared() > best.LengthSquared()) best = v;
-            }
-            return best;
+            int device = SelectedDevice(key, mask);
+            return device < 0 ? Vector4.Zero : Observed(key with { Device = device });
         }
 
         return Masked(mask, key) ? Vector4.Zero : Observed(key);
     }
 
     /// <summary>
+    /// The device (or finger) a channel on any device is read from (<see cref="Read(in SourceKey, IChannelMask)"/>):
+    /// the unmasked device whose value is strongest — of equals, the lowest-numbered — or, for a touch position, the
+    /// lowest-numbered finger down. −1 when none gives it a value. Consumption asks this too, so what a binding claims
+    /// on any device is the device its reading takes (InputPlayer.Consumption.cs).
+    /// </summary>
+    public int SelectedDevice(in SourceKey key, IChannelMask mask)
+    {
+        if (!key.IsPerDevice || key.Device != SourceKey.AnyDevice) return key.Device;
+        if (key.Kind == RawKind.TouchPosition)
+        {
+            var fingers = DeviceList(RawKind.TouchPressed);
+            for (int n = 0; n < fingers.Count; n++)
+            {
+                int finger = fingers[n];
+                if (Masked(mask, key with { Device = finger })) continue;
+                if (Observed(SourceKey.ForTouch(TouchChannel.Pressed, finger)) != Vector4.Zero) return finger;
+            }
+            return -1;
+        }
+        var devices = DeviceList(key.Kind);
+        int best = -1;
+        float bestStrength = 0f;
+        for (int n = 0; n < devices.Count; n++)
+        {
+            var exact = key with { Device = devices[n] };
+            if (Masked(mask, exact)) continue;
+            float strength = Observed(exact).LengthSquared();
+            if (strength > bestStrength) (best, bestStrength) = (devices[n], strength);
+        }
+        return best;
+    }
+
+    /// <summary>
     /// Both axes of a joypad stick, taken together from one device: the given one, or — for
-    /// <see cref="SourceKey.AnyDevice"/> — the unmasked device whose stick is pushed furthest. Two pads
-    /// never combine into a direction neither of them points.
+    /// <see cref="SourceKey.AnyDevice"/> — the unmasked device whose stick is pushed furthest (<see cref="SelectedStick"/>).
+    /// Two pads never combine into a direction neither of them points.
     /// </summary>
     public Vector2 ReadStick(JoyAxis x, JoyAxis y, int device, IChannelMask mask = null)
     {
-        if (device >= 0) return StickOf(x, y, device, mask);
-        var best = Vector2.Zero;
+        if (device < 0) device = SelectedStick(x, y, mask);
+        return device < 0 ? Vector2.Zero : StickOf(x, y, device, mask);
+    }
+
+    /// <summary>The pad an any-pad stick is read from: the unmasked one pushed furthest, of equals the lowest-numbered; −1 when none is pushed.</summary>
+    public int SelectedStick(JoyAxis x, JoyAxis y, IChannelMask mask)
+    {
+        int best = -1;
+        float bestStrength = 0f;
         var devices = DeviceList(RawKind.JoyAxis);
         for (int n = 0; n < devices.Count; n++)
         {
-            var v = StickOf(x, y, devices[n], mask);
-            if (v.LengthSquared() > best.LengthSquared()) best = v;
+            float strength = StickOf(x, y, devices[n], mask).LengthSquared();
+            if (strength > bestStrength) (best, bestStrength) = (devices[n], strength);
         }
         return best;
     }
@@ -564,7 +622,7 @@ internal sealed partial class RawInputState
 
     private ulong _analogRun = 1;
 
-    /// <summary>Called by the player after each tick: clears per-frame data (mouse motion, scrolling, drags, gestures).</summary>
+    /// <summary>Called by the user after each tick: clears per-frame data (mouse motion, scrolling, drags, gestures).</summary>
     public void EndTick()
     {
         // A tick can leave queued edges behind. Reclaim a canceled control after its last edge is observed.
@@ -600,7 +658,10 @@ internal sealed partial class RawInputState
             foreach (var key in _current.Keys) _scratch.Add(key);
             foreach (var queue in _pending.Values)
                 if (queue.Count > 0 && !_current.ContainsKey(queue.Key)) _scratch.Add(queue.Key);
-            foreach (var key in _scratch) Cancel(key, reason);
+            // One clear is one input event (see CancelWhere).
+            BeginEventGroup();
+            try { foreach (var key in _scratch) Cancel(key, reason); }
+            finally { EndEventGroup(); }
         }
         finally
         {
@@ -625,11 +686,42 @@ internal sealed partial class RawInputState
     {
         if (Frozen) return;
         CancelWhere(static (in SourceKey key, int device, string _) => key.IsJoypad && key.Device == device, device, null, reason);
+        // Its cut-offs are queued: until they are observed it stays listed, so the step before the loss still reads the
+        // pad as it was (an action it holds there ends at the loss, canceled for it, not released a step early).
+        if (HasQueuedJoypadChanges(device)) _leavingJoypads.Add(device);
+        else ForgetJoypad(device);
+    }
+
+    // Disconnected pads whose queued cut-offs have not been observed yet (see ClearDevice).
+    private readonly HashSet<int> _leavingJoypads = new();
+
+    private bool HasQueuedJoypadChanges(int device)
+    {
+        for (int i = 0; i < _active.Count; i++)
+            if (_active[i].Count > 0 && _active[i].Key.IsJoypad && _active[i].Key.Device == device) return true;
+        return false;
+    }
+
+    private void ForgetJoypad(int device)
+    {
+        _leavingJoypads.Remove(device);
         _joyDevices.Remove(device);
         foreach (var pair in _devices)
             if (pair.Key is RawKind.JoyButton or RawKind.JoyAxis or RawKind.Motion or RawKind.JoyTouchpad) pair.Value.Remove(device);
         _devicesVersion++;
     }
+
+    // After a step: a leaving pad whose cut-offs have all been observed is forgotten.
+    private void ForgetLeftJoypads()
+    {
+        if (_leavingJoypads.Count == 0) return;
+        _leftScratch.Clear();
+        foreach (int device in _leavingJoypads)
+            if (!HasQueuedJoypadChanges(device)) _leftScratch.Add(device);
+        foreach (int device in _leftScratch) ForgetJoypad(device);
+    }
+
+    private readonly List<int> _leftScratch = new();
 
     /// <summary>Forgets all channels of one custom device (e.g. when its backend removes it). Held channels are cut off.</summary>
     public void ClearCustomDevice(string deviceType, int device, InputEndReason reason = InputEndReason.DeviceDisconnected)
@@ -640,7 +732,7 @@ internal sealed partial class RawInputState
             device, deviceType + "/", reason, retire: true);
     }
 
-    /// <summary>Cuts off every touch channel (fingers move to another player, or the touchscreen is taken away).</summary>
+    /// <summary>Cuts off every touch channel (fingers move to another user, or the touchscreen is taken away).</summary>
     public void ClearTouch(InputEndReason reason = InputEndReason.DeviceReassigned)
     {
         if (Frozen) return;
@@ -682,14 +774,21 @@ internal sealed partial class RawInputState
         _scratch.Clear();
         foreach (var key in _current.Keys)
             if (filter(key, number, text)) _scratch.Add(key);
-        foreach (var key in _scratch)
+        // One loss is one input event: no step sees part of it (a pose with some of its parts gone, a reading above let go
+        // of a device whose other channels still look held below).
+        BeginEventGroup();
+        try
         {
-            if (retire) _retiredChannels.Add(key);
-            Cancel(key, reason);
+            foreach (var key in _scratch)
+            {
+                if (retire) _retiredChannels.Add(key);
+                Cancel(key, reason);
+            }
         }
+        finally { EndEventGroup(); }
     }
 
-    /// <summary>Cuts off every game action channel (InputEventAction input of a window that is no longer the player's).</summary>
+    /// <summary>Cuts off every game action channel (InputEventAction input of a window that is no longer the user's).</summary>
     public void ClearInputMapActions(InputEndReason reason = InputEndReason.DeviceReassigned)
     {
         if (Frozen) return;
@@ -708,7 +807,7 @@ internal sealed partial class RawInputState
         if (pointer >= 0) _touchDrag.Remove(pointer);
     }
 
-    /// <summary>Cuts off every keyboard, mouse-button and pen channel (keyboard and mouse move to another player).</summary>
+    /// <summary>Cuts off every keyboard, mouse-button and pen channel (keyboard and mouse move to another user).</summary>
     public void ClearKeyboardMouse(InputEndReason reason = InputEndReason.DeviceReassigned)
     {
         if (Frozen) return;

@@ -218,7 +218,7 @@ public class SavedFormatTests
             "IntegerMaximum" } },
         { nameof(EnhancedInputMappingContext), new[] { "Name", "Id", "FormerIds", "DefaultPriority", "Bindings", "BlockLowerPriority", "Description",
             "IntentionalIssues" } },
-        { nameof(EnhancedInputConfig), new[] { "Id", "Name", "Actions", "Contexts", "StartupContexts", "Modes", "DefaultMode", "DefaultSettings",
+        { nameof(EnhancedInputConfig), new[] { "Id", "Name", "Actions", "Contexts", "StartupContexts", "ControlSchemes", "DefaultControlScheme", "DefaultSettings",
             "HapticEffects", "TouchLayouts", "PromptIcons", "Layouts", "ProfilePresets", "Description" } },
         { nameof(PressNode), new[] { "Source", "Input", "Action", "Moment", "ActionMoment", "HoldSeconds", "AnyOfEvents" } },
         { nameof(MotionNode), new[] { "Source", "Input", "Action", "Kind", "Direction", "SectorDegrees", "Sense", "Degrees", "ReverseToleranceDegrees",

@@ -14,6 +14,7 @@ public partial class AnyOfCondition : InputCondition
     [Export] public Array<InputCondition> Conditions { get; set; } = new();
 
     /// <summary>A condition that needs any of these.</summary>
+    [IgnoreMember]
     public static AnyOfCondition Of(params InputCondition[] conditions)
     {
         var any = new AnyOfCondition();

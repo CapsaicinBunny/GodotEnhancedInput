@@ -1,10 +1,11 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// A host of input users (api-proposal.md §2.1), normally the autoload: it receives Godot's input events, routes each
+/// A host of input users, normally the autoload: it receives Godot's input events, routes each
 /// to the users whose routes take it, and ticks its users together. It never marks events as handled (except a press
 /// captured for rebinding), so the GUI and other nodes keep receiving all input. It creates no user by itself: the
 /// game creates them (<see cref="CreateUser"/>, or an <see cref="InputUserNode"/>).
@@ -18,6 +19,7 @@ public partial class EnhancedInput : Node
     /// </summary>
     public static EnhancedInput Instance { get; private set; }
 
+    [IgnoreMember]
     private bool _isMainHost = true;
 
     /// <summary>
@@ -55,6 +57,7 @@ public partial class EnhancedInput : Node
         }
     }
 
+    [IgnoreMember]
     private TickMode _tickMode = TickMode.Auto;
 
     /// <summary>
@@ -65,7 +68,26 @@ public partial class EnhancedInput : Node
     [Export] public EnhancedInputConfig Configuration { get; set; }
 
     /// <summary>An action of <see cref="Configuration"/> by id, else by name (null: none, or a name several share).</summary>
-    public EnhancedInputAction FindAction(string idOrName) => string.IsNullOrEmpty(idOrName) ? null : Configuration?.FindAction(idOrName);
+    [IgnoreMember]
+    [ScriptBind("find_action", Via = nameof(ScriptFindAction))]
+    public EnhancedInputAction FindAction(string idOrName) => FindAction(idOrName, out _);
+
+    // The user's lookup rules (InputUser.Lookup) over the configuration's actions and the ones its contexts bind: an
+    // exact id, then a former id, then a name; a name two actions share finds none (ambiguous).
+    [IgnoreMember]
+    internal EnhancedInputAction FindAction(string idOrName, out bool ambiguous)
+    {
+        ambiguous = false;
+        if (string.IsNullOrEmpty(idOrName) || Configuration is not { } config) return null;
+        var candidates = new List<EnhancedInputAction>();
+        foreach (var action in config.Actions) candidates.Add(action);
+        foreach (var context in config.Contexts)
+            if (context != null)
+                foreach (var binding in context.Bindings)
+                    if (binding?.Action != null) candidates.Add(binding.Action);
+        try { return InputUser.Lookup(candidates, idOrName, a => a.Id, a => a.FormerIds, a => a.Name, "action"); }
+        catch (ArgumentException) { ambiguous = true; return null; }
+    }
 
     /// <summary>
     /// Release keys and buttons that Godot's <c>Input</c> no longer reports as held — when game code
@@ -76,15 +98,20 @@ public partial class EnhancedInput : Node
     [Export] public bool ReleaseStuckInput { get; set; } = true;
 
     /// <summary>How many stuck keys or buttons <see cref="ReleaseStuckInput"/> has released (diagnostics).</summary>
+    [IgnoreMember]
+    [ApiTier(ApiTier.Tooling)]
     public int StuckInputReleased { get; private set; }
 
     /// <summary>How often the device registry is checked against Godot's list of connected pads (seconds).</summary>
     [Export] public double DeviceCheckSeconds { get; set; } = 2.0;
 
+    [IgnoreMember]
     private bool _tickedThisFrame;
     // TickMode.Auto's game clock: the sum of the frames' process deltas (scaled by Engine.TimeScale, fixed under
     // --fixed-fps and Movie Maker), and where it stood at the last tick. NaN: no tick yet.
+    [IgnoreMember]
     private double _autoClock;
+    [IgnoreMember]
     private double _autoClockAtTick = double.NaN;
 
     /// <summary>How event intake shares input with the GUI.</summary>
@@ -93,6 +120,7 @@ public partial class EnhancedInput : Node
     // A pressed pointer (mouse = -1, touch = its index), for the split-screen capture of pointer regions.
     private const int NoPointer = int.MinValue;
 
+    [IgnoreMember]
     private static int PointerId(InputEvent @event) => @event switch
     {
         InputEventMouse => -1,
@@ -101,10 +129,12 @@ public partial class EnhancedInput : Node
         _ => NoPointer,
     };
 
+    [IgnoreMember]
     private static bool IsPointerPress(InputEvent @event)
         => @event is InputEventMouseButton { Pressed: true } or InputEventScreenTouch { Pressed: true };
 
     // The interaction ends when the last mouse button is let go, or the finger lifts (or is canceled).
+    [IgnoreMember]
     private static bool IsPointerRelease(InputEvent @event) => @event switch
     {
         InputEventMouseButton { Pressed: false } button => button.ButtonMask == 0,
@@ -112,11 +142,16 @@ public partial class EnhancedInput : Node
         _ => false,
     };
 
+    [IgnoreMember]
     private bool _joySignalConnected;
 
     /// <summary>Creates a host (normally the autoload).</summary>
     public EnhancedInput()
     {
+        // Godot runs this again over a node that already exists when it makes the node's C# object anew: at every C#
+        // reload in the editor. A host in the tree is such a node and keeps what it was given (a tool host's name, a
+        // disabled host). A new host is never in the tree yet, whether made with new, from a scene or as the autoload.
+        if (IsInsideTree()) return;
         Name = "EnhancedInput";
         // Keep receiving events and ticking while the tree is paused; actions decide for themselves.
         ProcessMode = ProcessModeEnum.Always;
@@ -129,9 +164,12 @@ public partial class EnhancedInput : Node
     [Export] public bool ResetInputOnFocusLoss { get; set; } = true;
 
     /// <summary>Cuts off all held input of every user (their actions end on the next tick).</summary>
+    [IgnoreMember]
     public void ResetAllInput() => ResetAllInput(InputEndReason.Cleared);
 
     /// <summary>Cuts off all held input of every user for a reason (release triggers do not fire).</summary>
+    [IgnoreMember]
+    [ScriptBind("reset_all_input", Via = nameof(ScriptResetAllInput))]
     public void ResetAllInput(InputEndReason reason)
     {
         foreach (var runtime in UserRuntimes()) runtime.ClearRawInput(reason);
@@ -147,11 +185,12 @@ public partial class EnhancedInput : Node
             RemoveAllUserWindowRelays();
             // Backends may listen to engine-wide signals (XR trackers coming and going): they must stop calling
             // into a host that is being deleted.
+            // The same teardown as RemoveBackend (docs/backends.md): devices disconnected, indices forgotten, the
+            // attachment ended (token canceled, posts refused) before Detached, Host cleared and waiting posts dropped.
             foreach (var backend in _backends.ToArray())
             {
-                try { backend.Detached(); }
+                try { RemoveBackend(backend); }
                 catch (System.Exception e) { GD.PushError($"[GodotEnhancedInput] backend {backend.Name} failed to detach: {e}"); }
-                backend.System = null;
             }
             _backends.Clear();
             return;
@@ -213,6 +252,7 @@ public partial class EnhancedInput : Node
 
     // The host leaving the tree or being deleted: nothing its users started keeps running on their devices or in the
     // InputMap.
+    [IgnoreMember]
     private void ReleaseUserOutputs(bool final = false)
     {
         foreach (var runtime in UserRuntimes())
@@ -225,11 +265,17 @@ public partial class EnhancedInput : Node
     }
 
     /// <summary>
-    /// Offers an event to the users the routes give it to (api-proposal.md §2.2): the host's window's events to the
+    /// Offers an event to the users the routes give it to: the host's window's events to the
     /// users claiming that window, a joypad's or a backend device's to the users claiming or selecting it. Returns
     /// true when a user's running rebind capture took it.
     /// </summary>
+    [IgnoreMember]
+    [ScriptBind("feed_event", Via = nameof(ScriptFeedEvent))]
     public bool FeedEvent(InputEvent @event, IntakeStage stage = IntakeStage.Direct) => FeedEvent(@event, stage, MainWindow, viaRelay: false);
+
+    // The event a backend took at the Early stage, so the Unhandled offer of the same event skips the users.
+    [IgnoreMember]
+    private InputEvent _backendTakenEvent;
 
     /// <summary>
     /// Offers an event that came from <paramref name="window"/>. <paramref name="viaRelay"/>: it came through the
@@ -237,15 +283,41 @@ public partial class EnhancedInput : Node
     /// through a relay only the window's own events (and its game action events) reach users: the rest already came
     /// through the host.
     /// </summary>
+    [IgnoreMember]
     internal bool FeedEvent(InputEvent @event, IntakeStage stage, Window window, bool viaRelay)
     {
         if (@event == null) return false;
         bool windowEvent = @event is InputEventFromWindow or InputEventAction;
         if (viaRelay && !windowEvent) return false;
+        // An event a backend took when it was first offered is not the users' when Godot offers it again, unhandled by
+        // the GUI (RespectGui reads presses at that stage): a backend's event never reaches a user (#154).
+        if (stage == IntakeStage.Unhandled && _backendTakenEvent != null && ReferenceEquals(@event, _backendTakenEvent))
+        {
+            _backendTakenEvent = null;
+            return false;
+        }
         // Events a backend turns into its own controls (MIDI): once, before any user sees them.
         if (stage != IntakeStage.Unhandled)
             foreach (var backend in _backends)
-                if (backend.HandleEvent(@event)) return false;
+            {
+                // A backend that fails on the event has not taken it: the other backends and the users still get it.
+                bool taken;
+                try
+                {
+                    taken = backend.HandleEvent(@event);
+                    BackendFaults.Succeeded(backend, nameof(InputBackend.HandleEvent));
+                }
+                catch (Exception e) when (FaultRuns.Recoverable(e))
+                {
+                    BackendFaults.Failed(backend, nameof(InputBackend.HandleEvent), e);
+                    taken = false;
+                }
+                if (taken)
+                {
+                    if (stage == IntakeStage.Early) _backendTakenEvent = @event;   // Godot may offer it again, unhandled
+                    return false;
+                }
+            }
         @event = ApplyDeviceProfile(@event);
         // A pad whose owner is still being asked (ResolveJoypadReconnect) gives nobody anything yet.
         if (@event is InputEventJoypadButton or InputEventJoypadMotion && IsJoypadReconnectPending(@event.Device)) return false;
@@ -253,6 +325,8 @@ public partial class EnhancedInput : Node
     }
 
     /// <summary>Every open user's <see cref="InputUserDiagnostics.DescribeState"/>, plus the host's settings.</summary>
+    [IgnoreMember]
+    [ApiTier(ApiTier.Tooling)]
     public string DescribeState(bool onlyActive = false)
     {
         var text = new System.Text.StringBuilder();
@@ -267,6 +341,13 @@ public partial class EnhancedInput : Node
     }
 
     /// <summary>Ticks every user (call it in <see cref="TickMode.Manual"/>; the host ticks itself otherwise).</summary>
+    /// <remarks>
+    /// A user whose tick throws does not keep the other users from ticking. A project's trigger, modifier, condition or
+    /// sequence node that throws does not reach here at all: its binding is refused for the evaluation (see
+    /// <see cref="InputEndReason.BindingChanged"/>). What does is a failure of the plugin itself: once every user has
+    /// ticked, the first one is thrown again as it was, and any later one in the same tick is logged.
+    /// </remarks>
+    [IgnoreMember]
     public void Tick(double delta)
     {
         PollBackends(delta);
@@ -289,6 +370,7 @@ public partial class EnhancedInput : Node
     // Ticks once per frame, by the game time since the last tick (not the wall clock: a stepped or fixed-fps run, a
     // movie render or a hitch must not run holds and taps on real time). A frame's own process delta is known only in
     // _Process, so a tick in the first physics step uses the time up to the previous frame; the sum stays exact.
+    [IgnoreMember]
     private void AutoTick(double fallbackDelta)
     {
         if (_tickedThisFrame) return;
@@ -345,6 +427,8 @@ public partial class EnhancedInput : Node
     /// after any tick in that loop, whatever the <see cref="TickMode"/>.
     /// </summary>
     /// <exception cref="System.ArgumentOutOfRangeException">Not a loop (<see cref="InputLoop.Process"/> or <see cref="InputLoop.Physics"/>).</exception>
+    [IgnoreMember]
+    [ScriptBind("publish_frames", Via = nameof(ScriptPublishFrames))]
     public void PublishFrames(InputLoop loop)
     {
         if (loop is not (InputLoop.Process or InputLoop.Physics))

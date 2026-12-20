@@ -22,4 +22,6 @@ saved by Godot from C# definitions in `SampleResourceWriter`: run the tests with
 one.
 
 The C# samples are in the `GodotEnhancedInput.Demo.*` namespaces so the API tiers treat them like the demo (not part of
-the plugin's API).
+the plugin's API). They compile into the game's assembly with the plugin, so the plugin's rule for what Godot registers
+for scripts applies to them too: a nonpublic member, or a public property with a private setter, is marked
+`[IgnoreMember]`, since Godot would otherwise let any script call or write it (`SB052`, see CONTRIBUTING.md).

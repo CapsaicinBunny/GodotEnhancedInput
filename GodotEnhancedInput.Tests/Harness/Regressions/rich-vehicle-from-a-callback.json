@@ -1,0 +1,91 @@
+{
+  "Version": 1,
+  "Scenario": "rich",
+  "Users": 1,
+  "Note": "A context change inside dispatch: crouching opens the vehicle from crouch\u0027s Started callback while W is held for move; move keeps W (held before the vehicle opened), a fresh W is the vehicle\u0027s, standing up closes it.",
+  "Ops": [
+    {
+      "Kind": "OnEvent",
+      "At": 1000000,
+      "Name": "crouch",
+      "Text": "Started",
+      "Then": {
+        "Kind": "AddContext",
+        "Name": "vehicle",
+        "Priority": 5
+      }
+    },
+    {
+      "Kind": "OnEvent",
+      "At": 1000000,
+      "Name": "crouch",
+      "Text": "Completed",
+      "Then": {
+        "Kind": "RemoveContext",
+        "Name": "vehicle"
+      }
+    },
+    {
+      "At": 1001000,
+      "Name": "W",
+      "Pressed": true
+    },
+    {
+      "Kind": "Tick",
+      "At": 1016667,
+      "Delta": 0.016666666666666666
+    },
+    {
+      "At": 1017667,
+      "Name": "C",
+      "Pressed": true
+    },
+    {
+      "Kind": "Tick",
+      "At": 1033334,
+      "Delta": 0.016666666666666666
+    },
+    {
+      "At": 1034334,
+      "Name": "W"
+    },
+    {
+      "Kind": "Tick",
+      "At": 1050001,
+      "Delta": 0.016666666666666666
+    },
+    {
+      "At": 1051001,
+      "Name": "W",
+      "Pressed": true
+    },
+    {
+      "Kind": "Tick",
+      "At": 1066668,
+      "Delta": 0.016666666666666666
+    },
+    {
+      "At": 1067668,
+      "Name": "W"
+    },
+    {
+      "At": 1067668,
+      "Name": "C"
+    },
+    {
+      "Kind": "Tick",
+      "At": 1083335,
+      "Delta": 0.016666666666666666
+    },
+    {
+      "Kind": "Tick",
+      "At": 1100002,
+      "Delta": 0.016666666666666666
+    },
+    {
+      "Kind": "Tick",
+      "At": 1116669,
+      "Delta": 0.016666666666666666
+    }
+  ]
+}

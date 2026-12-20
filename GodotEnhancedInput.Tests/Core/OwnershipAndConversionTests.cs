@@ -55,8 +55,8 @@ public class OwnershipAndConversionTests
     private static void WithGloves(Action<EnhancedInput, GloveRig, InputPlayer, EnhancedInputAction, ActionBinding, ActionBinding> test)
     {
         var grip = EnhancedInputAction.Custom("grip");
-        var left = Make.Bind(grip, InputSourcePath.Parse("@glove0:bends"));
-        var right = Make.Bind(grip, InputSourcePath.Parse("@glove1:bends"));
+        var left = Make.Bind(grip, InputSourcePath.Parse("@glove[0]:bends"));
+        var right = Make.Bind(grip, InputSourcePath.Parse("@glove[1]:bends"));
         var system = new EnhancedInput { TickMode = TickMode.Manual };
         var backend = new GloveRig();
         try
@@ -261,7 +261,7 @@ public class OwnershipAndConversionTests
         try
         {
             var player = Hosted.Backends(system);
-            player.AddContext(Make.Context("C", Make.Bind(head, InputSourcePath.Parse("pose(@ctl:aim)"))));
+            player.AddContext(Make.Context("C", Make.Bind(head, InputSourcePath.Parse("pose(@ctl:aim/*)"))));
             system.AddBackend(backend);
 
             var turn = Quaternion.FromEuler(new Vector3(0, 0.7f, 0));
@@ -377,7 +377,7 @@ public class OwnershipAndConversionTests
             player.InjectInput(grip, Glove(0.9f));
             system.Tick(Rig.Dt);
             player.GetState(grip).SourceBinding.Should().BeNull("the injected input owns it");
-            player.GetValue(grip).AsVector4().X.Should().BeApproximately(0.9f, 1e-6f);
+            player.GetValue(grip).Raw.X.Should().BeApproximately(0.9f, 1e-6f);
 
             // Strongest: the injection is compared like a binding.
             grip.Ownership = BindingOwnership.Strongest;
@@ -398,7 +398,7 @@ public class OwnershipAndConversionTests
             player.GetState(grip).ExplicitOwnerIsInjection.Should().BeTrue();
             player.InjectInput(grip, Glove(0.3f));
             system.Tick(Rig.Dt);
-            player.GetValue(grip).AsVector4().X.Should().BeApproximately(0.3f, 1e-6f, "the glove is actuated too, but the injection is the owner");
+            player.GetValue(grip).Raw.X.Should().BeApproximately(0.3f, 1e-6f, "the glove is actuated too, but the injection is the owner");
             player.SetBindingOwner(grip, left);
             player.GetState(grip).ExplicitOwnerIsInjection.Should().BeFalse();
         });
@@ -457,7 +457,7 @@ public class OwnershipAndConversionTests
         try
         {
             var player = Hosted.Backends(system);
-            player.AddContext(Make.Context("C", Make.Bind(aim, InputSourcePath.Parse("ray(@glove:aim)"))));
+            player.AddContext(Make.Context("C", Make.Bind(aim, InputSourcePath.Parse("ray(@glove:aim/*)"))));
             system.AddBackend(backend);
 
             var turn = Quaternion.FromEuler(new Vector3(0, 0.5f, 0));

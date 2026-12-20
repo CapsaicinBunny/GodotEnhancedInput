@@ -9,6 +9,7 @@ internal partial class InputPlayer
 {
     private InputProfiler _profiler;
     private ProfiledFrame _profileFrame;
+    [IgnoreMember]
     private ProfiledStepKind _profileStep;
     // Held in a plain class: an enum array field on a node would be saved by Godot when the editor
     // reloads the assembly.
@@ -64,6 +65,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Whether a profiler is attached and recording.</summary>
+    [IgnoreMember]
     public bool IsProfiling => _profiler != null && _profiler.Enabled;
 
     /// <summary>
@@ -144,6 +146,7 @@ internal partial class InputPlayer
         return null;
     }
 
+    [IgnoreMember]
     private void TraceEventStep(double fraction, double at)
     {
         var step = new ProfiledEventStep { ArrivalUsec = Raw.StepArrivalUsec, Fraction = fraction, TimeInTick = at };
@@ -220,16 +223,11 @@ internal partial class InputPlayer
         else
         {
             trace.Status = BindingTraceStatus.IgnoredUntilReleased;
-            var keys = compiled.Keys;
-            for (int i = 0; i < keys.Length; i++)
+            int rank = ClaimingRankOf(compiled);
+            if (rank >= 0)
             {
-                int rank = ConsumingRank(entry, Raw.PhysicalOf(keys[i]));
-                if (rank >= 0)
-                {
-                    trace.Status = BindingTraceStatus.Consumed;
-                    if (rank >= 0 && rank < _ordered.Count) trace.SuppressedBy = InputProfiler.ContextName(_ordered[rank].Context);
-                    break;
-                }
+                trace.Status = BindingTraceStatus.Consumed;
+                if (rank < _ordered.Count) trace.SuppressedBy = InputProfiler.ContextName(_ordered[rank].Context);
             }
         }
         return trace;

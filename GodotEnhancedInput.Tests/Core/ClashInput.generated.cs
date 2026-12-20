@@ -60,6 +60,21 @@ public sealed partial class ClashInput
     /// <summary>The action <c>user</c> (Digital).</summary>
     public EnhancedInputAction User { get; }
 
+    /// <summary>The action <c>GD</c> (Digital).</summary>
+    public EnhancedInputAction GD { get; }
+
+    /// <summary>The action <c>System</c> (Digital).</summary>
+    public EnhancedInputAction System { get; }
+
+    /// <summary>The action <c>ResourceLoader</c> (Digital).</summary>
+    public EnhancedInputAction ResourceLoader { get; }
+
+    /// <summary>The action <c>status</c> (Digital).</summary>
+    public EnhancedInputAction Status { get; }
+
+    /// <summary>The action <c>thing</c> (Custom).</summary>
+    public EnhancedInputAction Thing { get; }
+
     /// <summary>The mapping context <c>main</c> and its actions.</summary>
     public MainContext Main { get; }
 
@@ -68,6 +83,9 @@ public sealed partial class ClashInput
 
     /// <summary>The mapping context <c>for user</c> and its actions.</summary>
     public ForUserContext ForUser { get; }
+
+    /// <summary>The mapping context <c>enhanced input mapping</c> and its actions.</summary>
+    public EnhancedInputMappingContextType EnhancedInputMapping { get; }
 
     /// <summary>The value of <c>config</c> for a user (idle for a closed one).</summary>
     public bool ReadConfig2(InputUser user) => Required(user).Read<bool>(Config2);
@@ -355,12 +373,147 @@ public sealed partial class ClashInput
     public bool TryReadUser(InputFrame frame, out bool value, out ReadStatus status)
         => Required(frame).TryRead(User, out value, out status);
 
+    /// <summary>The value of <c>GD</c> for a user (idle for a closed one).</summary>
+    public bool ReadGD(InputUser user) => Required(user).Read<bool>(GD);
+
+    /// <summary>The value of <c>GD</c> as of the frame's latest publication.</summary>
+    public bool ReadGD(InputFrame frame) => Required(frame).Read<bool>(GD);
+
+    /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadGD(InputUser user, out bool value)
+        => Required(user).TryRead(GD, out value);
+
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadGD(InputUser user, out bool value, out ReadStatus status)
+        => Required(user).TryRead(GD, out value, out status);
+
+    /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadGD(InputFrame frame, out bool value)
+        => Required(frame).TryRead(GD, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadGD(InputFrame frame, out bool value, out ReadStatus status)
+        => Required(frame).TryRead(GD, out value, out status);
+
+    /// <summary>The value of <c>System</c> for a user (idle for a closed one).</summary>
+    public bool ReadSystem(InputUser user) => Required(user).Read<bool>(System);
+
+    /// <summary>The value of <c>System</c> as of the frame's latest publication.</summary>
+    public bool ReadSystem(InputFrame frame) => Required(frame).Read<bool>(System);
+
+    /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadSystem(InputUser user, out bool value)
+        => Required(user).TryRead(System, out value);
+
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadSystem(InputUser user, out bool value, out ReadStatus status)
+        => Required(user).TryRead(System, out value, out status);
+
+    /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadSystem(InputFrame frame, out bool value)
+        => Required(frame).TryRead(System, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadSystem(InputFrame frame, out bool value, out ReadStatus status)
+        => Required(frame).TryRead(System, out value, out status);
+
+    /// <summary>The value of <c>ResourceLoader</c> for a user (idle for a closed one).</summary>
+    public bool ReadResourceLoader(InputUser user) => Required(user).Read<bool>(ResourceLoader);
+
+    /// <summary>The value of <c>ResourceLoader</c> as of the frame's latest publication.</summary>
+    public bool ReadResourceLoader(InputFrame frame) => Required(frame).Read<bool>(ResourceLoader);
+
+    /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadResourceLoader(InputUser user, out bool value)
+        => Required(user).TryRead(ResourceLoader, out value);
+
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadResourceLoader(InputUser user, out bool value, out ReadStatus status)
+        => Required(user).TryRead(ResourceLoader, out value, out status);
+
+    /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadResourceLoader(InputFrame frame, out bool value)
+        => Required(frame).TryRead(ResourceLoader, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadResourceLoader(InputFrame frame, out bool value, out ReadStatus status)
+        => Required(frame).TryRead(ResourceLoader, out value, out status);
+
+    /// <summary>The value of <c>status</c> for a user (idle for a closed one).</summary>
+    public bool ReadStatus(InputUser user) => Required(user).Read<bool>(Status);
+
+    /// <summary>The value of <c>status</c> as of the frame's latest publication.</summary>
+    public bool ReadStatus(InputFrame frame) => Required(frame).Read<bool>(Status);
+
+    /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadStatus(InputUser user, out bool value)
+        => Required(user).TryRead(Status, out value);
+
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadStatus(InputUser user, out bool value, out ReadStatus status)
+        => Required(user).TryRead(Status, out value, out status);
+
+    /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadStatus(InputFrame frame, out bool value)
+        => Required(frame).TryRead(Status, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadStatus(InputFrame frame, out bool value, out ReadStatus status)
+        => Required(frame).TryRead(Status, out value, out status);
+
+    /// <summary>The value of <c>thing</c> for a user (idle for a closed one).</summary>
+    public ActionValue ReadThing(InputUser user) => Required(user).Read(Thing);
+
+    /// <summary>The value of <c>thing</c> as of the frame's latest publication.</summary>
+    public ActionValue ReadThing(InputFrame frame) => Required(frame).Read(Thing);
+
+    /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadThing(InputUser user, out ActionValue value)
+    {
+        var exists = Required(user).TryRead(Thing, out InputSample sample);
+        value = sample.Value;
+        return exists && value.IsPresent;
+    }
+
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadThing(InputUser user, out ActionValue value, out ReadStatus status)
+    {
+        var exists = Required(user).TryRead(Thing, out InputSample sample, out status);
+        value = sample.Value;
+        if (!exists || value.IsPresent) return exists;
+        status = global::GodotEnhancedInput.ReadStatus.Absent;
+        return false;
+    }
+
+    /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadThing(InputFrame frame, out ActionValue value)
+    {
+        var exists = Required(frame).TryRead(Thing, out InputSample sample);
+        value = sample.Value;
+        return exists && value.IsPresent;
+    }
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadThing(InputFrame frame, out ActionValue value, out ReadStatus status)
+    {
+        var exists = Required(frame).TryRead(Thing, out InputSample sample, out status);
+        value = sample.Value;
+        if (!exists || value.IsPresent) return exists;
+        status = global::GodotEnhancedInput.ReadStatus.Absent;
+        return false;
+    }
+
     /// <summary>Loads the config from <see cref="ConfigPath"/>.</summary>
-    public ClashInput() : this(ResourceLoader.Load<EnhancedInputConfig>(ConfigPath)) { }
+    public ClashInput() : this(global::Godot.ResourceLoader.Load<EnhancedInputConfig>(ConfigPath), true) { }
 
     /// <summary>Resolves the members from a loaded config (one with the same ids, e.g. a modded copy).</summary>
-    public ClashInput(EnhancedInputConfig config)
+    public ClashInput(EnhancedInputConfig config) : this(config, false) { }
+
+    private ClashInput(EnhancedInputConfig config, bool loaded)
     {
+        if (config == null)
+            global::Godot.GD.PushError(loaded ? $"ClashInput: the config at {ConfigPath} could not be loaded; every action and mapping context of ClashInput is null."
+                : "ClashInput: no config was given; every action and mapping context of ClashInput is null.");
         Config = config;
         Config2 = Resolve(config, "act.config");
         Shared2 = Resolve(config, "act.shared");
@@ -375,46 +528,54 @@ public sealed partial class ClashInput
         Context = Resolve(config, "act.context");
         For = Resolve(config, "act.for");
         User = Resolve(config, "act.user");
+        GD = Resolve(config, "act.gd");
+        System = Resolve(config, "act.system");
+        ResourceLoader = Resolve(config, "act.resource_loader");
+        Status = Resolve(config, "act.status");
+        Thing = Resolve(config, "act.thing");
         Main = new MainContext(config);
         MainContext2 = new MainContext2Context(config);
         ForUser = new ForUserContext(config);
+        EnhancedInputMapping = new EnhancedInputMappingContextType(config);
     }
 
     private static EnhancedInputAction Resolve(EnhancedInputConfig config, string id)
     {
-        var action = config?.FindAction(id);
-        if (action == null) GD.PushError($"ClashInput: no action '{id}' in {config?.ResourcePath ?? "the config"}; regenerate the class.");
+        if (config == null) return null;
+        var action = config.FindAction(id);
+        if (action == null) global::Godot.GD.PushError($"ClashInput: no action '{id}' in {(string.IsNullOrEmpty(config.ResourcePath) ? "the config" : config.ResourcePath)}; regenerate the class.");
         return action;
     }
 
-    private static InputUser Required(InputUser user) => user ?? throw new System.ArgumentNullException(nameof(user));
-    private static InputFrame Required(InputFrame frame) => frame ?? throw new System.ArgumentNullException(nameof(frame));
+    private static InputUser Required(InputUser user) => user ?? throw new global::System.ArgumentNullException(nameof(user));
+    private static InputFrame Required(InputFrame frame) => frame ?? throw new global::System.ArgumentNullException(nameof(frame));
 
     private static EnhancedInputMappingContext ResolveContext(EnhancedInputConfig config, string id)
     {
-        var context = config?.FindContext(id);
-        if (context == null) GD.PushError($"ClashInput: no mapping context '{id}' in {config?.ResourcePath ?? "the config"}; regenerate the class.");
+        if (config == null) return null;
+        var context = config.FindContext(id);
+        if (context == null) global::Godot.GD.PushError($"ClashInput: no mapping context '{id}' in {(string.IsNullOrEmpty(config.ResourcePath) ? "the config" : config.ResourcePath)}; regenerate the class.");
         return context;
     }
 
-    private static readonly System.Collections.Generic.HashSet<string> _missingWarned = new();
+    private static readonly global::System.Collections.Generic.HashSet<string> _missingWarned = new();
 
     // The user's own action with this stable id (its id or a former one, never a name). This class's own when the user is
     // closed, or has no configuration of its own; when its configuration lacks the id, this class's own too, with a
     // warning once (reads of it are idle).
     private static EnhancedInputAction Find(InputUser user, string id, EnhancedInputAction own)
     {
-        if (user == null) throw new System.InvalidOperationException("This ForUser2 has no user: get one from ClashInput.For2(user).");
+        if (user == null) throw new global::System.InvalidOperationException("This ForUser2 has no user: get one from ClashInput.For2(user).");
         if (!user.IsOpen) return own;
         EnhancedInputAction found = null;
         try { found = user.FindAction(id); }
-        catch (System.ArgumentException) { }   // the id is not there, and the lookup went on to a name several actions have
-        if (found != null && (found.Id == id || System.Array.IndexOf(found.FormerIds, id) >= 0)) return found;
+        catch (global::System.ArgumentException) { }   // the id is not there, and the lookup went on to a name several actions have
+        if (found != null && (found.Id == id || global::System.Array.IndexOf(found.FormerIds, id) >= 0)) return found;
         if (user.Configuration != null)
         {
             lock (_missingWarned)
                 if (_missingWarned.Add(id))
-                    GD.PushWarning($"ClashInput: the user's configuration has no action '{id}'; its reads through For2(user) are idle. Regenerate the class, or keep the id among the action's former ids.");
+                    global::Godot.GD.PushWarning($"ClashInput: the user's configuration has no action '{id}'; its reads through For2(user) are idle. Regenerate the class, or keep the id among the action's former ids.");
         }
         return own;
     }
@@ -423,24 +584,24 @@ public sealed partial class ClashInput
     // A configuration without it is an error: holding this class's context would hold one the user does not have.
     private static EnhancedInputMappingContext FindContext(InputUser user, string id, EnhancedInputMappingContext own)
     {
-        if (user == null) throw new System.InvalidOperationException("This ForUser2 has no user: get one from ClashInput.For2(user).");
+        if (user == null) throw new global::System.InvalidOperationException("This ForUser2 has no user: get one from ClashInput.For2(user).");
         if (!user.IsOpen) return own;
         EnhancedInputMappingContext found = null;
         try { found = user.FindContext(id); }
-        catch (System.ArgumentException) { }
-        if (found != null && (found.Id == id || System.Array.IndexOf(found.FormerIds, id) >= 0)) return found;
+        catch (global::System.ArgumentException) { }
+        if (found != null && (found.Id == id || global::System.Array.IndexOf(found.FormerIds, id) >= 0)) return found;
         if (user.Configuration == null) return own;
-        throw new System.InvalidOperationException($"ClashInput: the user's configuration has no mapping context '{id}'. Regenerate the class, or keep the id among the context's former ids.");
+        throw new global::System.InvalidOperationException($"ClashInput: the user's configuration has no mapping context '{id}'. Regenerate the class, or keep the id among the context's former ids.");
     }
 
     // A frame of the view's own user (it reads idle once the user is closed); another user's is an error, also once the
     // view's user has closed (user ids are never reused).
     private static InputFrame Owned(InputUser user, InputFrame frame)
     {
-        if (user == null) throw new System.InvalidOperationException("This ForUser2 has no user: get one from ClashInput.For2(user).");
+        if (user == null) throw new global::System.InvalidOperationException("This ForUser2 has no user: get one from ClashInput.For2(user).");
         Required(frame);
         if (frame.User is { } owner && !owner.Id.Equals(user.Id))
-            throw new System.ArgumentException("The frame is another user's: read it through that user's For2(user).", nameof(frame));
+            throw new global::System.ArgumentException("The frame is another user's: read it through that user's For2(user).", nameof(frame));
         return frame;
     }
 
@@ -794,6 +955,151 @@ public sealed partial class ClashInput
         public bool TryReadUser2(InputFrame frame, out bool value, out ReadStatus status)
             => Owned(User, frame).TryRead(User2, out value, out status);
 
+        /// <summary>The action <c>GD</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction GD => Find(User, "act.gd", _generated?.GD);
+
+        /// <summary>The value of <c>GD</c> for the user (idle once it is closed).</summary>
+        public bool ReadGD() => User.Read<bool>(GD);
+
+        /// <summary>The value of <c>GD</c> as of the latest publication of one of the user's frames.</summary>
+        public bool ReadGD(InputFrame frame) => Owned(User, frame).Read<bool>(GD);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadGD(out bool value)
+            => User.TryRead(GD, out value);
+
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadGD(out bool value, out ReadStatus status)
+            => User.TryRead(GD, out value, out status);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadGD(InputFrame frame, out bool value)
+            => Owned(User, frame).TryRead(GD, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadGD(InputFrame frame, out bool value, out ReadStatus status)
+            => Owned(User, frame).TryRead(GD, out value, out status);
+
+        /// <summary>The action <c>System</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction System => Find(User, "act.system", _generated?.System);
+
+        /// <summary>The value of <c>System</c> for the user (idle once it is closed).</summary>
+        public bool ReadSystem() => User.Read<bool>(System);
+
+        /// <summary>The value of <c>System</c> as of the latest publication of one of the user's frames.</summary>
+        public bool ReadSystem(InputFrame frame) => Owned(User, frame).Read<bool>(System);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadSystem(out bool value)
+            => User.TryRead(System, out value);
+
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadSystem(out bool value, out ReadStatus status)
+            => User.TryRead(System, out value, out status);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadSystem(InputFrame frame, out bool value)
+            => Owned(User, frame).TryRead(System, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadSystem(InputFrame frame, out bool value, out ReadStatus status)
+            => Owned(User, frame).TryRead(System, out value, out status);
+
+        /// <summary>The action <c>ResourceLoader</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction ResourceLoader => Find(User, "act.resource_loader", _generated?.ResourceLoader);
+
+        /// <summary>The value of <c>ResourceLoader</c> for the user (idle once it is closed).</summary>
+        public bool ReadResourceLoader() => User.Read<bool>(ResourceLoader);
+
+        /// <summary>The value of <c>ResourceLoader</c> as of the latest publication of one of the user's frames.</summary>
+        public bool ReadResourceLoader(InputFrame frame) => Owned(User, frame).Read<bool>(ResourceLoader);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadResourceLoader(out bool value)
+            => User.TryRead(ResourceLoader, out value);
+
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadResourceLoader(out bool value, out ReadStatus status)
+            => User.TryRead(ResourceLoader, out value, out status);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadResourceLoader(InputFrame frame, out bool value)
+            => Owned(User, frame).TryRead(ResourceLoader, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadResourceLoader(InputFrame frame, out bool value, out ReadStatus status)
+            => Owned(User, frame).TryRead(ResourceLoader, out value, out status);
+
+        /// <summary>The action <c>status</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction Status => Find(User, "act.status", _generated?.Status);
+
+        /// <summary>The value of <c>status</c> for the user (idle once it is closed).</summary>
+        public bool ReadStatus() => User.Read<bool>(Status);
+
+        /// <summary>The value of <c>status</c> as of the latest publication of one of the user's frames.</summary>
+        public bool ReadStatus(InputFrame frame) => Owned(User, frame).Read<bool>(Status);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadStatus(out bool value)
+            => User.TryRead(Status, out value);
+
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadStatus(out bool value, out ReadStatus status)
+            => User.TryRead(Status, out value, out status);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadStatus(InputFrame frame, out bool value)
+            => Owned(User, frame).TryRead(Status, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadStatus(InputFrame frame, out bool value, out ReadStatus status)
+            => Owned(User, frame).TryRead(Status, out value, out status);
+
+        /// <summary>The action <c>thing</c> (Custom) as the user's configuration has it.</summary>
+        public EnhancedInputAction Thing => Find(User, "act.thing", _generated?.Thing);
+
+        /// <summary>The value of <c>thing</c> for the user (idle once it is closed).</summary>
+        public ActionValue ReadThing() => User.Read(Thing);
+
+        /// <summary>The value of <c>thing</c> as of the latest publication of one of the user's frames.</summary>
+        public ActionValue ReadThing(InputFrame frame) => Owned(User, frame).Read(Thing);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadThing(out ActionValue value)
+        {
+            var exists = User.TryRead(Thing, out InputSample sample);
+            value = sample.Value;
+            return exists && value.IsPresent;
+        }
+
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadThing(out ActionValue value, out ReadStatus status)
+        {
+            var exists = User.TryRead(Thing, out InputSample sample, out status);
+            value = sample.Value;
+            if (!exists || value.IsPresent) return exists;
+            status = global::GodotEnhancedInput.ReadStatus.Absent;
+            return false;
+        }
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadThing(InputFrame frame, out ActionValue value)
+        {
+            var exists = Owned(User, frame).TryRead(Thing, out InputSample sample);
+            value = sample.Value;
+            return exists && value.IsPresent;
+        }
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadThing(InputFrame frame, out ActionValue value, out ReadStatus status)
+        {
+            var exists = Owned(User, frame).TryRead(Thing, out InputSample sample, out status);
+            value = sample.Value;
+            if (!exists || value.IsPresent) return exists;
+            status = global::GodotEnhancedInput.ReadStatus.Absent;
+            return false;
+        }
+
         /// <summary>Holds the mapping context <c>main</c> (as the user's configuration has it) on the user until the hold is released.</summary>
         public ContextHandle PushMain(int? priority = null, ContextOptions? options = null)
             => User.PushContext(FindContext(User, "ctx.main", _generated?.Main.Context), priority, options);
@@ -805,6 +1111,10 @@ public sealed partial class ClashInput
         /// <summary>Holds the mapping context <c>for user</c> (as the user's configuration has it) on the user until the hold is released.</summary>
         public ContextHandle PushForUser(int? priority = null, ContextOptions? options = null)
             => User.PushContext(FindContext(User, "ctx.for_user", _generated?.ForUser.Context), priority, options);
+
+        /// <summary>Holds the mapping context <c>enhanced input mapping</c> (as the user's configuration has it) on the user until the hold is released.</summary>
+        public ContextHandle PushEnhancedInputMapping(int? priority = null, ContextOptions? options = null)
+            => User.PushContext(FindContext(User, "ctx.mapping", _generated?.EnhancedInputMapping.Context), priority, options);
     }
 
     /// <summary>The mapping context <c>main</c> and the actions it maps.</summary>
@@ -851,6 +1161,21 @@ public sealed partial class ClashInput
 
         /// <summary>The action <c>user</c> (Digital).</summary>
         public EnhancedInputAction User { get; }
+
+        /// <summary>The action <c>GD</c> (Digital).</summary>
+        public EnhancedInputAction GD { get; }
+
+        /// <summary>The action <c>System</c> (Digital).</summary>
+        public EnhancedInputAction System { get; }
+
+        /// <summary>The action <c>ResourceLoader</c> (Digital).</summary>
+        public EnhancedInputAction ResourceLoader { get; }
+
+        /// <summary>The action <c>status</c> (Digital).</summary>
+        public EnhancedInputAction Status { get; }
+
+        /// <summary>The action <c>thing</c> (Custom).</summary>
+        public EnhancedInputAction Thing { get; }
 
         /// <summary>The value of <c>config</c> for a user (idle for a closed one).</summary>
         public bool ReadConfig(InputUser user) => Required(user).Read<bool>(Config);
@@ -1138,6 +1463,136 @@ public sealed partial class ClashInput
         public bool TryReadUser(InputFrame frame, out bool value, out ReadStatus status)
             => Required(frame).TryRead(User, out value, out status);
 
+        /// <summary>The value of <c>GD</c> for a user (idle for a closed one).</summary>
+        public bool ReadGD(InputUser user) => Required(user).Read<bool>(GD);
+
+        /// <summary>The value of <c>GD</c> as of the frame's latest publication.</summary>
+        public bool ReadGD(InputFrame frame) => Required(frame).Read<bool>(GD);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadGD(InputUser user, out bool value)
+            => Required(user).TryRead(GD, out value);
+
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadGD(InputUser user, out bool value, out ReadStatus status)
+            => Required(user).TryRead(GD, out value, out status);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadGD(InputFrame frame, out bool value)
+            => Required(frame).TryRead(GD, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadGD(InputFrame frame, out bool value, out ReadStatus status)
+            => Required(frame).TryRead(GD, out value, out status);
+
+        /// <summary>The value of <c>System</c> for a user (idle for a closed one).</summary>
+        public bool ReadSystem(InputUser user) => Required(user).Read<bool>(System);
+
+        /// <summary>The value of <c>System</c> as of the frame's latest publication.</summary>
+        public bool ReadSystem(InputFrame frame) => Required(frame).Read<bool>(System);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadSystem(InputUser user, out bool value)
+            => Required(user).TryRead(System, out value);
+
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadSystem(InputUser user, out bool value, out ReadStatus status)
+            => Required(user).TryRead(System, out value, out status);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadSystem(InputFrame frame, out bool value)
+            => Required(frame).TryRead(System, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadSystem(InputFrame frame, out bool value, out ReadStatus status)
+            => Required(frame).TryRead(System, out value, out status);
+
+        /// <summary>The value of <c>ResourceLoader</c> for a user (idle for a closed one).</summary>
+        public bool ReadResourceLoader(InputUser user) => Required(user).Read<bool>(ResourceLoader);
+
+        /// <summary>The value of <c>ResourceLoader</c> as of the frame's latest publication.</summary>
+        public bool ReadResourceLoader(InputFrame frame) => Required(frame).Read<bool>(ResourceLoader);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadResourceLoader(InputUser user, out bool value)
+            => Required(user).TryRead(ResourceLoader, out value);
+
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadResourceLoader(InputUser user, out bool value, out ReadStatus status)
+            => Required(user).TryRead(ResourceLoader, out value, out status);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadResourceLoader(InputFrame frame, out bool value)
+            => Required(frame).TryRead(ResourceLoader, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadResourceLoader(InputFrame frame, out bool value, out ReadStatus status)
+            => Required(frame).TryRead(ResourceLoader, out value, out status);
+
+        /// <summary>The value of <c>status</c> for a user (idle for a closed one).</summary>
+        public bool ReadStatus(InputUser user) => Required(user).Read<bool>(Status);
+
+        /// <summary>The value of <c>status</c> as of the frame's latest publication.</summary>
+        public bool ReadStatus(InputFrame frame) => Required(frame).Read<bool>(Status);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadStatus(InputUser user, out bool value)
+            => Required(user).TryRead(Status, out value);
+
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadStatus(InputUser user, out bool value, out ReadStatus status)
+            => Required(user).TryRead(Status, out value, out status);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadStatus(InputFrame frame, out bool value)
+            => Required(frame).TryRead(Status, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadStatus(InputFrame frame, out bool value, out ReadStatus status)
+            => Required(frame).TryRead(Status, out value, out status);
+
+        /// <summary>The value of <c>thing</c> for a user (idle for a closed one).</summary>
+        public ActionValue ReadThing(InputUser user) => Required(user).Read(Thing);
+
+        /// <summary>The value of <c>thing</c> as of the frame's latest publication.</summary>
+        public ActionValue ReadThing(InputFrame frame) => Required(frame).Read(Thing);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadThing(InputUser user, out ActionValue value)
+        {
+            var exists = Required(user).TryRead(Thing, out InputSample sample);
+            value = sample.Value;
+            return exists && value.IsPresent;
+        }
+
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadThing(InputUser user, out ActionValue value, out ReadStatus status)
+        {
+            var exists = Required(user).TryRead(Thing, out InputSample sample, out status);
+            value = sample.Value;
+            if (!exists || value.IsPresent) return exists;
+            status = global::GodotEnhancedInput.ReadStatus.Absent;
+            return false;
+        }
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadThing(InputFrame frame, out ActionValue value)
+        {
+            var exists = Required(frame).TryRead(Thing, out InputSample sample);
+            value = sample.Value;
+            return exists && value.IsPresent;
+        }
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadThing(InputFrame frame, out ActionValue value, out ReadStatus status)
+        {
+            var exists = Required(frame).TryRead(Thing, out InputSample sample, out status);
+            value = sample.Value;
+            if (!exists || value.IsPresent) return exists;
+            status = global::GodotEnhancedInput.ReadStatus.Absent;
+            return false;
+        }
+
         internal MainContext(EnhancedInputConfig config)
         {
             Context = ResolveContext(config, "ctx.main");
@@ -1154,6 +1609,11 @@ public sealed partial class ClashInput
             Context2 = Resolve(config, "act.context");
             For = Resolve(config, "act.for");
             User = Resolve(config, "act.user");
+            GD = Resolve(config, "act.gd");
+            System = Resolve(config, "act.system");
+            ResourceLoader = Resolve(config, "act.resource_loader");
+            Status = Resolve(config, "act.status");
+            Thing = Resolve(config, "act.thing");
         }
 
         /// <summary>Holds the mapping context on a user until the hold is released (or the user closes).</summary>
@@ -1212,6 +1672,35 @@ public sealed partial class ClashInput
         internal ForUserContext(EnhancedInputConfig config)
         {
             Context = ResolveContext(config, "ctx.for_user");
+        }
+
+        /// <summary>Holds the mapping context on a user until the hold is released (or the user closes).</summary>
+        public ContextHandle Push(InputUser user, int? priority = null)
+            => Push(user, priority, null);
+
+        /// <summary>Holds the mapping context with explicit activation options.</summary>
+        public ContextHandle Push(InputUser user, int? priority, ContextOptions? options)
+            => Required(user).PushContext(Context, priority, options);
+
+        /// <summary>Holds the mapping context on a user for the user's whole life (or until it is deactivated).</summary>
+        public void Activate(InputUser user, int? priority = null) => Push(user, priority);
+
+        /// <summary>Holds the mapping context for the user's lifetime with explicit activation options.</summary>
+        public void Activate(InputUser user, int? priority, ContextOptions? options) => Push(user, priority, options);
+
+        /// <summary>Ends the mapping context's activation on a user for every holder, whoever pushed it (forceful). False when it was not active.</summary>
+        public bool ForceDeactivate(InputUser user) => Required(user).ForceRemoveContext(Context);
+    }
+
+    /// <summary>The mapping context <c>enhanced input mapping</c> and the actions it maps.</summary>
+    public sealed partial class EnhancedInputMappingContextType
+    {
+        /// <summary>The mapping context.</summary>
+        public EnhancedInputMappingContext Context { get; }
+
+        internal EnhancedInputMappingContextType(EnhancedInputConfig config)
+        {
+            Context = ResolveContext(config, "ctx.mapping");
         }
 
         /// <summary>Holds the mapping context on a user until the hold is released (or the user closes).</summary>

@@ -28,6 +28,7 @@ public partial class ActionTriggeredCondition : InputCondition
     private EnhancedInputAction _action;
 
     /// <summary>A condition on an action being triggered.</summary>
+    [IgnoreMember]
     public static ActionTriggeredCondition Of(EnhancedInputAction action) => new() { Action = action };
 
     /// <inheritdoc/>

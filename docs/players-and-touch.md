@@ -4,18 +4,34 @@
 
 Each local player is an `InputUser`, made by a host (the `EnhancedInput` autoload, or a host of your own) with a
 route that says where its input comes from. Each user has its own contexts, raw input, action states and
-rebinding profile. Nothing exists until the game makes it: there is no default player.
+rebinding profile. The game creates each user explicitly, or adds an `InputUserNode` to own it.
 
 Create a window user for keyboard and pointer input, and give the second user a route for its gamepad.
+In these examples `pad` is a connected gamepad selected by the lobby, and `gameplay`
+is its mapping context. Run the example when the window and pad have no other exclusive claims.
 
 # [C#](#tab/csharp)
 
 ```csharp
 var host = EnhancedInput.Instance;
-InputUser first = host.CreateUser(InputRoute.ForWindow(GetWindow()));            // keyboard, mouse, touch, pen
-InputUser second = host.CreateUser(InputRoute.ForDevices(host.GetJoypadDevice(1)), new InputUserOptions { Name = "P2" });
-second.PushContext(gameplay);
+var first = host.CreateUser(InputRoute.ForWindow(GetWindow()));
+var options = new InputUserOptions { Name = "P2" };
+var second = host.CreateUser(InputRoute.ForDevices(pad), options);
+var gameplayContext = second.PushContext(gameplay);
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+var host = EnhancedInput
+var first: InputUser = host.create_user(host.window_route(get_window()), null)
+var options := InputUserOptions.new()
+options.name = "P2"
+var second: InputUser = host.create_user(host.device_route([pad]), options)
+var gameplay_context: ContextHandle = second.push_context(gameplay)
+```
+
+---
 
 | Route | The user receives |
 |---|---|
@@ -29,13 +45,32 @@ every route claiming the same window or device is `.Shared()`; a conflict throws
 (`TrySetRoute` reports it instead) and changes nothing. A pad a route names reaches that user only; joypad sources
 with device −1 read any pad the user has, so one context works for every user.
 
+Two players on one keyboard (one on WASD, one on the arrow keys) is not supported in this version. The keyboard is
+part of the window: one user receives it, or every user whose window route is `.Shared()` receives every key. No
+route splits the keys between users.
+
 ### Joypads
 
+Given a connected `pad` from the host and a second user with a window route,
+transfer the pad, inspect which users receive it, then remove the pad from that route.
+
+# [C#](#tab/csharp)
+
 ```csharp
-host.TransferDevice(pad, second);                  // takes it from every other route
-IReadOnlyList<InputUser> users = host.GetDeviceUsers(pad);
-second.SetRoute(second.Route.WithoutDevices(pad)); // gives it up
+host.TransferDevice(pad, second);
+var users = host.GetDeviceUsers(pad);
+second.SetRoute(second.Route.WithoutDevices(pad));
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+host.transfer_device(pad, second)
+var users: Array[InputUser] = host.get_device_users(pad)
+second.set_route(second.get_route().without_devices([pad]))
+```
+
+---
 
 - A user that loses a window or a device by a route change has what it held there end as cut off
   (`InputEndReason.DeviceReassigned`), never released: no release trigger fires.
@@ -50,18 +85,39 @@ second.SetRoute(second.Route.WithoutDevices(pad)); // gives it up
 
 ### Joining
 
+Attach this script to a lobby node. The callback receives the user and device
+so the lobby can create a seat for that user.
+
+# [C#](#tab/csharp)
+
 ```csharp
-var joining = new InputJoinAdapter { MaxUsers = 4 };
-joining.UserJoined += (user, device) => SpawnCharacterFor(user);
-AddChild(joining);
+public override void _Ready()
+{
+    var joining = new InputJoinAdapter { MaxUsers = 4 };
+    joining.UserJoined += (user, device) => GD.Print("Player joined");
+    AddChild(joining);
+}
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+func _ready() -> void:
+    var joining := InputJoinAdapter.new()
+    joining.MaxUsers = 4
+    joining.UserJoined.connect(func(_user, _device): print("Player joined"))
+    add_child(joining)
+```
+
+---
 
 A button pressed on a joypad no route claims or selects raises the host's `UnclaimedDeviceUsed`; the adapter makes a
 user for that pad (`InputRoute.ForDevices(device)`), up to `MaxUsers` of its users open at once. With
 `ConsumeJoinPress` (on by default) the joining press does not also trigger an action. The users it makes are the
 game's: close them when their players leave.
 
-The demo uses this: press a button on a second joypad and a second avatar appears.
+Run `samples/couch_coop/couch_coop.tscn` and press a button on an unassigned
+joypad to create another seat. Once all seats are ready, the sample starts its match.
 
 ### Split screen
 
@@ -154,8 +210,13 @@ pixels, and `SafeAreaOverride` sets it by hand (tests, custom frames).
 
 Put on-screen controls under a `TouchLayoutRoot` to let players move, resize and fade them:
 
-Assign a saved layout to the `TouchLayoutRoot` and apply it. In the C# JSON workflow, `TouchLayout.LoadJson` reads a file, with `Capture()` as a fallback when no layout exists. Enable `EditMode` for drag editing, then disable it and save the new snapshot using `Capture().SaveJson(path)`.
+Assign a saved layout to the `TouchLayoutRoot` and apply it. In the C# JSON workflow, `TouchLayout.LoadJson` reads a file, with `Capture()` as a fallback when no layout exists (or the file is no layout this version reads: not JSON, or of another format number). Enable `EditMode` for drag editing, then disable it and save the new snapshot using `Capture().SaveJson(path)`.
+
+The capture and apply workflow uses the C# API. GDScript projects can set up
+the layout and on-screen controls in the Inspector.
 
 A `TouchLayout` stores each control's rect by node name as fractions of the screen, so it survives
 resolution and orientation changes, plus a `Scale` for every control (bigger buttons) and an
-`Opacity`.
+`Opacity`. The fractions are of the root's size, or of the viewport's while the root has none. Out of the scene
+tree a root with no size has neither: `Apply` then sets only the opacity (the layout is applied again when the root
+enters the tree), and `Capture` records nothing.

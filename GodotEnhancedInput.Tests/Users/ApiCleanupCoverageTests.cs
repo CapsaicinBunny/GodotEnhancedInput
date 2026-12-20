@@ -40,8 +40,8 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
             user.PushContext(plain, 1);
             var asked = user.PushContext(plain, 1, ignoring);
             asked.Conflict.Should().Be(ContextConflict.Options, "the priority matches: only the options were not applied");
-            asked.get_conflict().Should().Be((int)ContextConflict.Options);
-            user.PushContext(plain, 2, ignoring).get_conflict().Should().Be((int)(ContextConflict.Priority | ContextConflict.Options));
+            asked.get_conflict().Should().Be(ContextConflict.Options);
+            user.PushContext(plain, 2, ignoring).get_conflict().Should().Be(ContextConflict.Priority | ContextConflict.Options);
             user.GetContextPriority(plain).Should().Be(1);
         }
         finally { host.Free(); }
@@ -309,8 +309,8 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
             var scope = user.CreateScope(owner);
             var looping = scope.PlayHaptic(HapticEffect.Constant(0.5f, 0.5f, 1f), 0.7f, loop: true);
             var shortOne = scope.PlayHaptic(HapticEffect.Constant(0.5f, 0.5f, 0.1f));
-            var onPad = scope.PlayHaptic(HapticEffect.Constant(0.5f, 0.5f, 1f), host.GetJoypadDevice(0), loop: true);
-            looping.Loop.Should().BeTrue();
+            var onPad = scope.PlayHaptic(host.GetJoypadDevice(0), HapticEffect.Constant(0.5f, 0.5f, 1f), loop: true);
+            looping.IsLooping.Should().BeTrue();
             looping.Strength.Should().Be(0.7f);
             onPad.Device.Should().BeSameAs(host.GetJoypadDevice(0));
             host.Tick(0.25);
@@ -345,12 +345,12 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
         {
             host.NotifyJoypadConnection(1, true, "guid-1", "serial-1", "DualSense Wireless Controller");
             var scope = user.CreateScope();
-            scope.PlayHaptic(HapticEffect.Click(), host.GetJoypadDevice(1)).Should().BeNull("not the user's pad");
+            scope.PlayHaptic(host.GetJoypadDevice(1), HapticEffect.Click()).Should().BeNull("not the user's pad");
             scope.Release();
 
             using var rig = new Rig();
             var playerScope = rig.Player.CreateScope();
-            Assert.Throws<InvalidOperationException>(() => playerScope.PlayHaptic(HapticEffect.Click(), host.GetJoypadDevice(0)));
+            Assert.Throws<InvalidOperationException>(() => playerScope.PlayHaptic(host.GetJoypadDevice(0), HapticEffect.Click()));
         }
         finally { host.Free(); }
     }
@@ -409,7 +409,7 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
     // ------------------------------------------------------------------
 
     [Fact]
-    public void Capture_IsEachLoopsOwnPublication_WhileCaptureFrameIsTheLatestTick()
+    public void Capture_IsEachLoopsOwnPublication_WhileCaptureTickIsTheLatestTick()
     {
         var host = Host();
         try
@@ -432,7 +432,7 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
 
             var process = user.Process.Capture();
             var physics = user.Physics.Capture();
-            var latest = user.CaptureFrame();
+            var latest = user.CaptureTick();
             (process.Loop, process.Epoch, process.Tick, process.InputTime).Should().Be((InputLoop.Process, 1UL, 1UL, 0.25));
             process.GetState(jump).IsInputDown.Should().BeTrue("the process loop was published after the press");
             (physics.Loop, physics.Epoch, physics.Tick, physics.InputTime).Should().Be((InputLoop.Physics, 1UL, 2UL, 0.5));
@@ -531,16 +531,16 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
 
         s.Profiles.ApplyPreset("garbage").Should().Be(ProfileLoadStatus.NotAProfile, "a preset found by name, that is no profile");
         s.Profiles.ApplyPreset("future").Should().Be(ProfileLoadStatus.UnsupportedFormat);
-        s.Profiles.ImportPreset(future).Should().Be(ProfileLoadStatus.UnsupportedFormat);
-        s.Profiles.ImportPreset(garbage).Should().Be(ProfileLoadStatus.NotAProfile);
+        s.Profiles.ApplyPreset(future).Should().Be(ProfileLoadStatus.UnsupportedFormat);
+        s.Profiles.ApplyPreset(garbage).Should().Be(ProfileLoadStatus.NotAProfile);
         s.Profiles.ApplyPreset("absent").Should().Be(ProfileLoadStatus.Missing, "neither a preset's name nor a file");
         s.Profiles.Current.HasSetting("zoom").Should().BeFalse();
 
         s.Profiles.ApplyPreset("good").Should().Be(ProfileLoadStatus.Loaded);
         s.Profiles.Current.GetSetting("zoom").Should().Be(2);
         s.Profiles.LastLoadStatus.Should().Be(ProfileLoadStatus.None, "presets are not loads of the user's profile");
-        s.Profiles.apply_preset("future", false).Should().Be((int)ProfileLoadStatus.UnsupportedFormat);
-        s.Profiles.import_preset(garbage, true).Should().Be((int)ProfileLoadStatus.NotAProfile);
+        s.Profiles.apply_preset("future", false).Should().Be(ProfileLoadStatus.UnsupportedFormat);
+        s.Profiles.apply_preset(garbage, true).Should().Be(ProfileLoadStatus.NotAProfile);
         s.Profiles.Current.GetSetting("zoom").Should().Be(2, "a replace that does not load keeps the profile");
     }
 
@@ -551,7 +551,7 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
         foreach (var name in new[] { null, "", "   ", "a/b", "a\\b", "c:d", "../x" })
         {
             s.Profiles.Delete(name).Should().Be(Error.InvalidParameter, name ?? "null");
-            s.Profiles.delete(name).Should().Be((int)Error.InvalidParameter, name ?? "null");
+            s.Profiles.delete(name).Should().Be(Error.InvalidParameter, name ?? "null");
         }
         s.Profiles.Delete("never_saved").Should().Be(Error.FileNotFound);
 
@@ -574,7 +574,7 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
         ApiTiers.Of(typeof(InputUserLayouts.LayoutChangedEventHandler)).Should().Be(ApiTier.Gameplay, "a nested type is in its outer type's tier");
         ApiTiers.Of(typeof(InputModifier)).Should().Be(ApiTier.Extension);
         ApiTiers.Of(typeof(TriggerMemory)).Should().Be(ApiTier.Extension);
-        ApiTiers.Of(typeof(SourceKey)).Should().Be(ApiTier.Extension, "a listed struct");
+        ApiTiers.Of(typeof(InputControlDescriptor)).Should().Be(ApiTier.Extension, "a listed type");
         ApiTiers.Of(typeof(ApiTiers)).Should().Be(ApiTier.Tooling, "the classification itself is tooling");
         ApiTiers.Of(typeof(EnhancedInputPlugin)).Should().Be(ApiTier.Tooling, "the editor plugin's script");
         ApiTiers.Of(typeof(EnhancedInputDock)).Should().Be(ApiTier.Tooling, "a script under the editor folder");
@@ -582,7 +582,9 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
         ApiTiers.Of(typeof(GodotEnhancedInput.Demo.Demo)).Should().Be(ApiTier.Unsupported);
         ApiTiers.Of(typeof(ReentryGuard<BranchModifier>)).Should().Be(ApiTiers.Of(typeof(ReentryGuard<>)), "a constructed generic is its definition's");
         ApiTiers.Of(typeof(HoldTrigger)).Should().Be(ApiTier.Gameplay, "a built-in stage is not the extension contract");
-        ApiTiers.Of(typeof(CodeTrigger)).Should().Be(ApiTier.Gameplay, "a type outside the lists and the editor or demo");
-        ApiTiers.Of(typeof(string)).Should().Be(ApiTier.Gameplay);
+        ApiTiers.Of(typeof(CodeTrigger)).Should().Be(ApiTier.Unsupported, "a type in no list carries no promise until it is classified");
+        ApiTiers.IsClassified(typeof(CodeTrigger)).Should().BeFalse();
+        ApiTiers.IsClassified(typeof(HoldTrigger)).Should().BeTrue();
+        ApiTiers.Of(typeof(string)).Should().Be(ApiTier.Unsupported);
     }
 }

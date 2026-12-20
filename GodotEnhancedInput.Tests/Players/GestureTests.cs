@@ -139,6 +139,26 @@ public class GestureTests(EngineFixture fixture)
         }
     }
 
+    // KeepInSafeArea fits the control once it is ready, a frame later (a deferred call), with no call from the game.
+    [Fact]
+    public void SafeArea_IsFitOnTheFrameAfterReady()
+    {
+        using var rig = new UserRig();
+        var button = new VirtualButton { User = rig.User, Position = new Vector2(-30, 500), Size = new Vector2(80, 80), SafeAreaOverride = new Rect2(20, 20, 600, 400) };
+        fixture.Tree.Root.AddChild(button);
+        try
+        {
+            button.GlobalPosition.Should().Be(new Vector2(-30, 500), "the fit waits for the frame's deferred calls");
+            fixture.Frame(1.0 / 60.0);
+            button.GlobalPosition.Should().Be(new Vector2(20, 340));
+        }
+        finally
+        {
+            button.GetParent().RemoveChild(button);
+            button.Free();
+        }
+    }
+
     [Fact]
     public void TouchLayout_ApplyCaptureEditAndSave()
     {

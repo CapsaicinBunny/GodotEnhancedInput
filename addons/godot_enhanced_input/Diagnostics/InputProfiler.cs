@@ -9,7 +9,7 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-/// <summary>Which evaluation step of a tick a profiled action belongs to (see <see cref="InputPlayer.Tick"/>).</summary>
+/// <summary>Which evaluation step of a tick a profiled action belongs to (see <see cref="EnhancedInput.Tick"/>).</summary>
 public enum ProfiledStepKind
 {
     /// <summary>Time passing up to an input event, under the input as it was before it.</summary>
@@ -33,7 +33,7 @@ public enum BindingTraceStatus
     IgnoredUntilReleased,
     /// <summary>The tree is paused and the action does not run while paused.</summary>
     Paused,
-    /// <summary>The action is disabled (by the active mode, or explicitly).</summary>
+    /// <summary>The action is disabled (by the active control scheme, or explicitly).</summary>
     Disabled,
 }
 
@@ -66,7 +66,7 @@ public sealed class ProfiledBinding
 {
     /// <summary>The binding's mapping context (resource name or file).</summary>
     public string Context { get; set; } = string.Empty;
-    /// <summary>The context's priority on the player.</summary>
+    /// <summary>The context's priority on the user.</summary>
     public int ContextPriority { get; set; }
     /// <summary>The binding's index in its context.</summary>
     public int Index { get; set; }
@@ -116,7 +116,7 @@ public sealed class ProfiledAction
     public ProfiledStepKind Step { get; set; }
     /// <summary>Seconds into the tick at which the step was evaluated (follows the tick's delta).</summary>
     public double TimeInTick { get; set; }
-    /// <summary>The player's clock at the step, in seconds (event arrival times placed within the frame).</summary>
+    /// <summary>The user's clock at the step, in seconds (event arrival times placed within the frame).</summary>
     public double Clock { get; set; }
     /// <summary>Whether the action consumes the channels it reads (see <see cref="EnhancedInputAction.ConsumeInput"/>).</summary>
     public bool ConsumesInput { get; set; }
@@ -175,7 +175,7 @@ public sealed class ProfiledAction
 /// <summary>An input event evaluated on its own within a profiled tick.</summary>
 public sealed class ProfiledEventStep
 {
-    /// <summary>When it reached the player, in microseconds on the player's clock (0 when unknown).</summary>
+    /// <summary>When it reached the user, in microseconds on the user's clock (0 when unknown).</summary>
     public ulong ArrivalUsec { get; set; }
     /// <summary>Where in the tick it was placed (0 = start, 1 = end).</summary>
     public double Fraction { get; set; }
@@ -192,15 +192,15 @@ public sealed class ProfiledFrame
     public string User { get; set; } = string.Empty;
     /// <summary>The name of the user profiled.</summary>
     public string UserName { get; set; } = string.Empty;
-    /// <summary>The player's tick number.</summary>
+    /// <summary>The user's tick number.</summary>
     public ulong Tick { get; set; }
     /// <summary>The tick's time step, in seconds.</summary>
     public double Delta { get; set; }
-    /// <summary>The player's input time at the start of the tick (sum of deltas so far).</summary>
+    /// <summary>The user's input time at the start of the tick (sum of deltas so far).</summary>
     public double InputTime { get; set; }
-    /// <summary>Start of the span the tick covers, in microseconds on the player's clock.</summary>
+    /// <summary>Start of the span the tick covers, in microseconds on the user's clock.</summary>
     public ulong StartUsec { get; set; }
-    /// <summary>End of the span the tick covers, in microseconds on the player's clock.</summary>
+    /// <summary>End of the span the tick covers, in microseconds on the user's clock.</summary>
     public ulong EndUsec { get; set; }
     /// <summary>How many evaluation steps the tick ran (one per input event, plus the frame).</summary>
     public int Steps { get; set; }
@@ -210,7 +210,7 @@ public sealed class ProfiledFrame
 
     /// <summary>
     /// The longest an input event of this tick waited before its actions were evaluated: from when it reached the
-    /// player to the end of the tick that processed it (microseconds; 0 without events). The time the game then
+    /// user to the end of the tick that processed it (microseconds; 0 without events). The time the game then
     /// takes to show the result is not included.
     /// </summary>
     public double InputToActionUsec()
@@ -248,7 +248,7 @@ public readonly struct ProfilerSample
         Tick = tick;
     }
 
-    /// <summary>Input time in seconds (the player's <see cref="InputPlayer.InputTime"/> at the step).</summary>
+    /// <summary>Input time in seconds (the user's <see cref="InputUserDiagnostics.InputTime"/> at the step).</summary>
     public double Time { get; }
     /// <summary>The value read from the sources, before modifiers.</summary>
     public Vector4 Input { get; }
@@ -263,7 +263,7 @@ public readonly struct ProfilerSample
 }
 
 /// <summary>
-/// How often input events from one device reached a player, measured from their arrival times. This is
+/// How often input events from one device reached a user, measured from their arrival times. This is
 /// the rate Godot delivered events at — not the device's hardware polling rate (Godot sends a joypad axis
 /// only when it changes, and coalesces events per frame unless agile event flushing is on), and not
 /// end-to-end latency (nothing in Godot's event stream tells when the hardware sampled the input).
@@ -288,7 +288,14 @@ public sealed class EventArrivalStats
     public ulong MinIntervalUsec { get; private set; } = ulong.MaxValue;
 
     /// <summary>Average events per second over the whole span measured.</summary>
-    public double AverageRate => Count < 2 || LastUsec <= FirstUsec ? 0.0 : (Count - 1) * 1_000_000.0 / (LastUsec - FirstUsec);
+    public double AverageRate => _readRate ?? (Count < 2 || LastUsec <= FirstUsec ? 0.0 : (Count - 1) * 1_000_000.0 / (LastUsec - FirstUsec));
+
+    // A trace holds a device's count and average rate, not its times: what a read trace reports until it counts more.
+    private double? _readRate;
+
+    /// <summary>Stats read from a trace (<see cref="InputProfiler.FromJson"/>): its count and average rate, no times.</summary>
+    internal static EventArrivalStats Read(string device, long count, double averagePerSecond)
+        => new(device) { Count = count, _readRate = averagePerSecond };
 
     /// <summary>Events per second over the last second before <paramref name="nowUsec"/>.</summary>
     public double RecentRate(ulong nowUsec)
@@ -306,6 +313,7 @@ public sealed class EventArrivalStats
     /// <summary>Counts one event that arrived at <paramref name="usec"/>.</summary>
     public void Add(ulong usec)
     {
+        _readRate = null;
         if (Count == 0) FirstUsec = usec;
         else if (usec >= LastUsec) MinIntervalUsec = Math.Min(MinIntervalUsec, usec - LastUsec);
         LastUsec = usec;
@@ -321,13 +329,13 @@ public sealed class EventArrivalStats
 }
 
 /// <summary>
-/// An opt-in recorder of a player's whole input pipeline, tick by tick: the input events evaluated on
+/// An opt-in recorder of a user's whole input pipeline, tick by tick: the input events evaluated on
 /// their own (with their arrival times), and for each action every binding's raw source value, its value
 /// after each modifier, each trigger's phase, why a binding was left out (blocked, consumed, ignored,
 /// paused), the context and its priority, the action's own modifiers and triggers, its final value, phase
-/// and events. Attach with <see cref="InputPlayer.StartProfiling"/>; while no profiler is attached the
+/// and events. Attach with <see cref="InputUserDiagnostics.StartProfiling"/>; while no profiler is attached the
 /// pipeline does no tracing work and allocates nothing for it. Keeps the last <see cref="Capacity"/> ticks.
-/// <para>Times are what the player can know: when events <i>reached</i> it on its clock, and the tick
+/// <para>Times are what the user can know: when events <i>reached</i> it on its clock, and the tick
 /// deltas. Hardware polling rates and end-to-end latency are not visible to Godot's event delivery; see
 /// <see cref="EventArrivalStats"/>.</para>
 /// </summary>
@@ -368,7 +376,21 @@ public sealed class InputProfiler
     public IReadOnlyDictionary<string, EventArrivalStats> Arrivals => _arrivals;
 
     /// <summary>Raised after each recorded tick.</summary>
+    /// <remarks>
+    /// Raised inside the user's tick: a handler that throws is logged (once while it keeps failing, and once when it
+    /// works again) and does not stop the tick; the frame is recorded all the same, and so are the next ones. As for any
+    /// C# event, the handlers added after it are not called for that frame. Raised by <see cref="AddFrame"/>, a handler
+    /// that throws reaches that call.
+    /// </remarks>
     public event Action<ProfiledFrame> FrameRecorded;
+
+    // A FrameRecorded handler that throws inside the tick, logged as a run of failures (created at the first one).
+    private FaultRuns _handlerFaults;
+    private const string FrameRecordedHandler = "a FrameRecorded handler";
+
+    // Tests: the lines logged for a failing FrameRecorded handler and its recoveries.
+    internal int HandlerFaultsLogged => _handlerFaults?.Logged ?? 0;
+    internal int HandlerRecoveriesLogged => _handlerFaults?.Recoveries ?? 0;
 
     /// <summary>The recorded ticks, oldest first.</summary>
     public IReadOnlyList<ProfiledFrame> Frames
@@ -399,10 +421,15 @@ public sealed class InputProfiler
     public void AddFrame(ProfiledFrame frame)
     {
         if (frame == null) return;
+        Store(frame);
+        FrameRecorded?.Invoke(frame);
+    }
+
+    private void Store(ProfiledFrame frame)
+    {
         _ring[_head] = frame;
         _head = (_head + 1) % Capacity;
         if (_count < Capacity) _count++;
-        FrameRecorded?.Invoke(frame);
     }
 
     /// <summary>Names of every action seen in the recorded ticks, sorted.</summary>
@@ -416,7 +443,7 @@ public sealed class InputProfiler
 
     /// <summary>
     /// An action's evaluations over the recorded ticks, in time order: one sample per step it was
-    /// evaluated in, timed on the player's input time.
+    /// evaluated in, timed on the user's input time.
     /// </summary>
     public List<ProfilerSample> GetTimeline(string action)
     {
@@ -451,7 +478,16 @@ public sealed class InputProfiler
         // Measured only while profiling: how long the tick took to process (including recording it).
         if (frame.BeganTicks != 0)
             frame.ProcessUsec = (System.Diagnostics.Stopwatch.GetTimestamp() - frame.BeganTicks) * 1_000_000.0 / System.Diagnostics.Stopwatch.Frequency;
-        AddFrame(frame);
+        Store(frame);
+        // Inside the tick: a handler's failure is the game's, not the tick's (owner decision D2 of the Step 7 closure, #147).
+        var handlers = FrameRecorded;
+        if (handlers == null) return;
+        try
+        {
+            handlers(frame);
+            _handlerFaults?.Succeeded(this, FrameRecordedHandler);
+        }
+        catch (Exception e) when (FaultRuns.Recoverable(e)) { (_handlerFaults ??= new FaultRuns()).Failed(this, FrameRecordedHandler, e); }
     }
 
     internal bool Wants(EnhancedInputAction action)
@@ -522,7 +558,7 @@ public sealed class InputProfiler
         }
         if (value.Kind == ActionValueKind.Enum) text.Append("option=").Append(value.AsOptionIndex());
         if (value.Kind == ActionValueKind.Custom)
-            text.Append(" type=").Append((value.Payload as ICustomInputPayload)?.TypeId ?? value.Payload?.GetType().Name ?? "-");
+            text.Append(" type=").Append(CustomPayloads.DisplayType(value.Payload));
         text.Append(" [").Append(value.Flags.ToString()).Append(']');
         if (value.Phase != ContactPhase.None) text.Append(' ').Append(value.Phase);
         if (value.Sample.TimestampUsec != 0 || value.Sample.Sequence != 0)
@@ -657,15 +693,15 @@ public sealed class InputProfiler
     {
         var frame = new ProfiledFrame
         {
-            User = (string)node["user"] ?? string.Empty, UserName = (string)node["user_name"] ?? string.Empty, Tick = (ulong?)node["tick"] ?? 0, Delta = (double?)node["dt"] ?? 0,
-            InputTime = (double?)node["time"] ?? 0, StartUsec = (ulong?)node["start"] ?? 0, EndUsec = (ulong?)node["end"] ?? 0,
-            Steps = (int?)node["steps"] ?? 0, ProcessUsec = (double?)node["process_us"] ?? 0,
+            User = (string)node["user"] ?? string.Empty, UserName = (string)node["user_name"] ?? string.Empty, Tick = JsonIO.ULong(node["tick"]) ?? 0, Delta = JsonIO.FiniteDouble(node["dt"]) ?? 0,
+            InputTime = JsonIO.FiniteDouble(node["time"]) ?? 0, StartUsec = JsonIO.ULong(node["start"]) ?? 0, EndUsec = JsonIO.ULong(node["end"]) ?? 0,
+            Steps = JsonIO.Int(node["steps"]) ?? 0, ProcessUsec = JsonIO.FiniteDouble(node["process_us"]) ?? 0,
         };
         if (node["events"] is JsonArray events)
             foreach (var en in events)
             {
                 if (en is not JsonObject e) continue;
-                var step = new ProfiledEventStep { ArrivalUsec = (ulong?)e["usec"] ?? 0, Fraction = (double?)e["f"] ?? 0, TimeInTick = (double?)e["t"] ?? 0 };
+                var step = new ProfiledEventStep { ArrivalUsec = JsonIO.ULong(e["usec"]) ?? 0, Fraction = JsonIO.FiniteDouble(e["f"]) ?? 0, TimeInTick = JsonIO.FiniteDouble(e["t"]) ?? 0 };
                 if (e["ch"] is JsonArray ch) foreach (var c in ch) step.Channels.Add((string)c);
                 frame.Events.Add(step);
             }
@@ -676,9 +712,9 @@ public sealed class InputProfiler
                 var action = new ProfiledAction
                 {
                     Action = (string)a["a"] ?? string.Empty, Kind = JsonIO.EnumOr(a["k"], ActionValueKind.Digital), Step = JsonIO.EnumOr(a["s"], ProfiledStepKind.Frame),
-                    TimeInTick = (double?)a["t"] ?? 0, Clock = (double?)a["clock"] ?? 0, ConsumesInput = (bool?)a["consume"] ?? false,
+                    TimeInTick = JsonIO.FiniteDouble(a["t"]) ?? 0, Clock = JsonIO.FiniteDouble(a["clock"]) ?? 0, ConsumesInput = (bool?)a["consume"] ?? false,
                     Combined = JsonIO.ToVector4(a["comb"]), Injected = (bool?)a["inj"] ?? false, Value = JsonIO.ToVector4(a["v"]), RawValue = JsonIO.ToVector4(a["raw"]),
-                    InputValue = JsonIO.ToVector4(a["in"]), Phase = JsonIO.EnumOr(a["p"], TriggerPhase.Idle), Events = (ActionEvents)((int?)a["ev"] ?? 0),
+                    InputValue = JsonIO.ToVector4(a["in"]), Phase = JsonIO.EnumOr(a["p"], TriggerPhase.Idle), Events = (ActionEvents)(JsonIO.Int(a["ev"]) ?? 0),
                     EndReason = a["end"] != null ? JsonIO.EnumOr(a["end"], InputEndReason.Released) : null,
                     Sample = SampleFromJson(a["sample"], JsonIO.EnumOr(a["k"], ActionValueKind.Digital)),
                 };
@@ -690,7 +726,7 @@ public sealed class InputProfiler
                         if (bn is not JsonObject b) continue;
                         var binding = new ProfiledBinding
                         {
-                            Context = (string)b["ctx"] ?? string.Empty, ContextPriority = (int?)b["prio"] ?? 0, Index = (int?)b["i"] ?? 0,
+                            Context = (string)b["ctx"] ?? string.Empty, ContextPriority = JsonIO.Int(b["prio"]) ?? 0, Index = JsonIO.Int(b["i"]) ?? 0,
                             Source = (string)b["src"] ?? string.Empty, Status = JsonIO.EnumOr(b["st"], BindingTraceStatus.Evaluated),
                             SuppressedBy = (string)b["by"] ?? string.Empty, RawValue = JsonIO.ToVector4(b["raw"]), Value = JsonIO.ToVector4(b["v"]),
                             Phase = JsonIO.EnumOr(b["p"], TriggerPhase.Idle), Fires = (bool?)b["fires"] ?? false,
@@ -720,8 +756,8 @@ public sealed class InputProfiler
     private static ActionValue SampleFromJson(JsonNode node, ActionValueKind kind)
     {
         if (node is not JsonObject o) return ActionValue.Zero(kind);
-        return new ActionValue(JsonIO.EnumOr(o["k"], kind), JsonIO.ToVector4(o["l0"]), JsonIO.ToVector4(o["l1"]), JsonIO.ToVector4(o["l2"]), JsonIO.ToVector4(o["l3"]), (ActionValueFlags)((int?)o["flags"] ?? 0),
-            JsonIO.EnumOr(o["phase"], ContactPhase.None), new InputSampleInfo((ulong?)o["usec"] ?? 0, (uint?)o["seq"] ?? 0, (int?)o["src"] ?? 0),
+        return new ActionValue(JsonIO.EnumOr(o["k"], kind), JsonIO.ToVector4(o["l0"]), JsonIO.ToVector4(o["l1"]), JsonIO.ToVector4(o["l2"]), JsonIO.ToVector4(o["l3"]), (ActionValueFlags)(JsonIO.Int(o["flags"]) ?? 0),
+            JsonIO.EnumOr(o["phase"], ContactPhase.None), new InputSampleInfo(JsonIO.ULong(o["usec"]) ?? 0, JsonIO.UInt(o["seq"]) ?? 0, JsonIO.Int(o["src"]) ?? 0),
             o["payload"] != null ? CustomPayloads.Read(o["payload"], out _) : null);
     }
 
@@ -753,25 +789,38 @@ public sealed class InputProfiler
             arrivals.Add(new JsonObject { ["device"] = s.Device, ["count"] = s.Count, ["average_per_second"] = Math.Round(s.AverageRate, 2), ["kind"] = "measured_event_arrival" });
         return new JsonObject
         {
-            ["format"] = 2,   // 2: a frame names its user ("user", "user_name") instead of a player index
+            ["format"] = FormatVersion,
             ["note"] = "Arrival times are when events reached the user; hardware polling rate and end-to-end latency are not measured.",
             ["arrivals"] = arrivals,
             ["frames"] = frames,
         }.ToJsonString(JsonIO.Compact);
     }
 
-    /// <summary>Reads a trace written by <see cref="ToJson"/> into a new profiler, or returns null.</summary>
+    /// <summary>The format number of the trace <see cref="ToJson"/> writes, and the only one <see cref="FromJson"/> reads (2: a frame names its user, "user" and "user_name", instead of a player index).</summary>
+    internal const int FormatVersion = 2;
+
+    /// <summary>Reads a trace written by <see cref="ToJson"/> into a new profiler, or returns null (also for a trace of another format, or without one).</summary>
     public static InputProfiler FromJson(string text, int capacity = 0)
     {
         try
         {
-            if (JsonNode.Parse(text) is not JsonObject root || root["frames"] is not JsonArray frames) return null;
+            // The envelope (JSON object, no repeated key, a format number this version reads, a "frames" key) is checked
+            // as every saved format's is.
+            if (SavedJsonFormats.ProfilerTrace.Open(text, out var root, out _, out _) != SavedJsonStatus.Ok
+                || root["frames"] is not JsonArray frames) return null;
             var profiler = new InputProfiler(capacity > 0 ? capacity : Math.Max(1, frames.Count));
             foreach (var f in frames)
                 if (f is JsonObject o) profiler.AddFrame(FrameFromJson(o));
+            // The arrival counts too, so a trace read and written again says what it said (they were dropped before).
+            if (root["arrivals"] is JsonArray arrivals)
+                foreach (var a in arrivals)
+                    if (a is JsonObject o && o["device"] is JsonValue name && name.TryGetValue(out string device) && device.Length > 0)
+                        profiler._arrivals[device] = EventArrivalStats.Read(device, Math.Max(0, JsonIO.Long(o["count"]) ?? 0),
+                            Math.Max(0, JsonIO.FiniteDouble(o["average_per_second"]) ?? 0));
             return profiler;
         }
-        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException)
+        // ArgumentException: an object that repeats a key throws it when first read, not when the text is parsed.
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or ArgumentException)
         {
             return null;
         }

@@ -11,7 +11,7 @@ namespace GodotEnhancedInput;
 /// </summary>
 /// <remarks>
 /// Each step declares its own exported <c>Source</c>, <c>Input</c> and <c>Action</c> (with its own help line) and hands
-/// them over through <see cref="GetSource"/>, <see cref="GetInput"/> and <see cref="GetAction"/>: Godot lists a base
+/// them over through internal accessors (<c>GetSource</c>, <c>GetInput</c>, <c>GetAction</c>): Godot lists a base
 /// script's exported properties after the derived script's, so declared here they would move to the end of the
 /// Inspector and of saved files. The accessors are methods, not properties, so Godot does not list them.
 /// </remarks>
@@ -22,14 +22,20 @@ public abstract partial class InputStepNode : SequenceNode
     private const string InputProperty = "Input";
     private const string ActionProperty = "Action";
 
+    // Only the built-in steps derive from it.
+    private protected InputStepNode() { }
+
     /// <summary>What the step reads (its exported <c>Source</c>).</summary>
-    protected abstract StepSource GetSource();
+    [IgnoreMember]
+    private protected abstract StepSource GetSource();
 
     /// <summary>The input it reads with <see cref="StepSource.Input"/> (its exported <c>Input</c>).</summary>
-    protected abstract InputSource GetInput();
+    [IgnoreMember]
+    private protected abstract InputSource GetInput();
 
     /// <summary>The action it reads with <see cref="StepSource.Action"/> (its exported <c>Action</c>).</summary>
-    protected abstract EnhancedInputAction GetAction();
+    [IgnoreMember]
+    private protected abstract EnhancedInputAction GetAction();
 
     /// <summary>Whether what the step reads (its action or its input, by source) has a structured value.</summary>
     private protected bool ReadsStructured => GetSource() == StepSource.Action ? IsStructured(GetAction()) : IsStructured(GetInput());
@@ -50,6 +56,7 @@ public abstract partial class InputStepNode : SequenceNode
     }
 
     /// <inheritdoc/>
+    [ApiTier(ApiTier.Extension)]
     public override bool TakesValue => true;
 
     /// <inheritdoc/>

@@ -21,7 +21,7 @@ namespace GodotEnhancedInput;
 /// "eyes/closed_left", "eyes/closed_right", "eyes/wide", "jaw_open".</item>
 /// </list>
 /// Bind with <c>InputSource.ForDeviceControl("xr", "trigger")</c> or the path <c>@xr:hand/pinch</c>. Device
-/// indices are stable per tracker name (<see cref="IndexOf"/>). Vibration goes to the controller it is
+/// indices are stable per tracker name (assigned on first sight). Vibration goes to the controller it is
 /// played on (per hand) at the effect's frequency. Add it with
 /// <c>EnhancedInput.Instance.AddBackend(new XRInputBackend())</c>.
 /// </summary>
@@ -63,7 +63,7 @@ public sealed class XRInputBackend : InputBackend
     public override string Name => "XR";
 
     /// <summary>The device index a tracker name maps to (assigned on first sight, then stable).</summary>
-    public int IndexOf(string trackerName)
+    internal int IndexOf(string trackerName)
     {
         if (!_indices.TryGetValue(trackerName, out var index))
             _indices[trackerName] = index = _indices.Count;
@@ -130,11 +130,11 @@ public sealed class XRInputBackend : InputBackend
         if (_trackers.ContainsKey(trackerName)) return;
         _trackers[trackerName] = tracker;
         int index = IndexOf(trackerName);
-        var host = System;
+        var host = Host;
         var device = AddDevice(DeviceType, index, trackerName, trackerName);
 
         // DeviceConnectionChanged handlers can remove this backend or tracker before registration returns.
-        if (!ReferenceEquals(host, System) || !_trackers.TryGetValue(trackerName, out var registered)
+        if (!ReferenceEquals(host, Host) || !_trackers.TryGetValue(trackerName, out var registered)
             || !ReferenceEquals(tracker, registered) || !GodotObject.IsInstanceValid(tracker)) return;
         if (tracker is not XRPositionalTracker positional || tracker is XRHandTracker) return;
         // Which controller it is, from the interaction profile (it can change: a runtime switching controllers).

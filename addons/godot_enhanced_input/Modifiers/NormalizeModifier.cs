@@ -64,6 +64,7 @@ public partial class NormalizeModifier : InputModifier
     }
 
     // Unit mode (a three-component value comes with W zero, which stays zero).
+    [IgnoreMember]
     private Vector4 Unit(Vector4 value)
     {
         float length = value.Length();
@@ -73,6 +74,7 @@ public partial class NormalizeModifier : InputModifier
     }
 
     // A round gate to a square or back, on X and Y (Z passes through).
+    [IgnoreMember]
     private Vector3 Gate(Vector3 value)
     {
         var flat = new Vector2(value.X, value.Y);

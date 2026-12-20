@@ -7,18 +7,20 @@ namespace GodotEnhancedInput;
 internal partial class InputPlayer
 {
     /// <summary>Raised when the active mode changes.</summary>
-    [Signal] public delegate void ModeChangedEventHandler(InputMode mode);
+    [Signal] public delegate void ControlSchemeChangedEventHandler(InputControlScheme mode);
 
     /// <summary>The modes this player can be in (first one is the starting mode when none is set).</summary>
-    [Export] public Array<InputMode> Modes { get; set; } = new();
+    [Export] public Array<InputControlScheme> ControlSchemes { get; set; } = new();
 
-    private InputMode _activeMode;
+    [IgnoreMember]
+    private InputControlScheme _activeMode;
 
     /// <summary>
     /// The active mode, or null (then every binding is evaluated regardless of its groups). Setting it
     /// directly does not lock it; see <see cref="LockMode"/>.
     /// </summary>
-    public InputMode ActiveMode
+    [IgnoreMember]
+    public InputControlScheme ActiveMode
     {
         get => _activeMode;
         set
@@ -27,25 +29,28 @@ internal partial class InputPlayer
             _activeMode = value;
             _planDirty = true;
             InvalidatePrompts();
-            _planChangeReason = InputEndReason.ModeChanged;
-            EmitSignal(SignalName.ModeChanged, value);
+            _planChangeReason = InputEndReason.ControlSchemeChanged;
+            EmitSignal(SignalName.ControlSchemeChanged, value);
         }
     }
 
-    /// <summary>When on (default), using a device switches to the first unlocked mode that lists it in <see cref="InputMode.SwitchOn"/>.</summary>
+    /// <summary>When on (default), using a device switches to the first unlocked mode that lists it in <see cref="InputControlScheme.SwitchOn"/>.</summary>
     [Export] public bool AutoSwitchModes { get; set; } = true;
 
     /// <summary>Whether the mode is locked (the player chose it; devices do not switch it).</summary>
+    [IgnoreMember]
     public bool IsModeLocked { get; private set; }
 
     /// <summary>Activates a mode and keeps it until <see cref="UnlockMode"/>.</summary>
-    public void LockMode(InputMode mode)
+    [IgnoreMember]
+    public void LockMode(InputControlScheme mode)
     {
         ActiveMode = mode;
         IsModeLocked = true;
     }
 
     /// <summary>Lets devices switch the mode again, starting with the device used last.</summary>
+    [IgnoreMember]
     public void UnlockMode()
     {
         IsModeLocked = false;
@@ -53,14 +58,16 @@ internal partial class InputPlayer
     }
 
     /// <summary>Whether a binding is evaluated in the active mode, in a context (see <see cref="GetEffectiveGroups"/>).</summary>
+    [IgnoreMember]
     public bool IsBindingActive(ActionBinding binding, EnhancedInputMappingContext context = null) => _activeMode == null || _activeMode.Allows(GetEffectiveGroups(binding, context));
 
+    [IgnoreMember]
     private void SwitchModeFor(InputDeviceKind kind)
     {
-        if (!AutoSwitchModes || IsModeLocked || Modes.Count == 0) return;
+        if (!AutoSwitchModes || IsModeLocked || ControlSchemes.Count == 0) return;
         // A device kind the active mode can also use (its OptionalDevices: a pen beside the mouse) keeps the mode.
         if (_activeMode != null && _activeMode.OptionalDevices.Has(kind)) return;
-        foreach (var mode in Modes)
+        foreach (var mode in ControlSchemes)
         {
             if (mode == null || !mode.SwitchOn.Has(kind)) continue;
             if (!RequiredDevicesAvailable(mode)) continue;
@@ -119,7 +126,8 @@ internal partial class InputPlayer
     /// its own or unowned): the device kinds, each required role as a separate device, and the required
     /// capabilities.
     /// </summary>
-    public bool RequiredDevicesAvailable(InputMode mode)
+    [IgnoreMember]
+    public bool RequiredDevicesAvailable(InputControlScheme mode)
     {
         if (mode == null) return false;
         if (GetParent() is EnhancedInput)
@@ -162,6 +170,7 @@ internal partial class InputPlayer
     /// else <paramref name="fallback"/>. Modifiers and triggers read sensitivities, deadzones and timing
     /// scales through this.
     /// </summary>
+    [IgnoreMember]
     public double GetSetting(string name, double fallback = 0)
     {
         if (string.IsNullOrEmpty(name)) return fallback;
@@ -172,6 +181,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>A yes/no setting (see <see cref="GetSetting"/>).</summary>
+    [IgnoreMember]
     public bool GetFlag(string name, bool fallback = false) => GetSetting(name, fallback ? 1 : 0) != 0;
 
     // ------------------------------------------------------------------
@@ -179,12 +189,15 @@ internal partial class InputPlayer
     // ------------------------------------------------------------------
 
     /// <summary>The setting that turns an action from "hold" into "press to toggle": "toggle:&lt;action name&gt;".</summary>
+    [IgnoreMember]
     public static string ToggleSettingName(EnhancedInputAction action) => "toggle:" + action?.Name;
 
     /// <summary>Makes an action toggle on each press instead of being held (stored in the profile).</summary>
+    [IgnoreMember]
     public void SetHoldToToggle(EnhancedInputAction action, bool toggle) => Profile.SetFlag(ToggleSettingName(action), toggle);
 
     /// <summary>Whether an action toggles instead of being held.</summary>
+    [IgnoreMember]
     public bool IsHoldToToggle(EnhancedInputAction action)
     {
         if (action == null) return false;

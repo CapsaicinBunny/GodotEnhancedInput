@@ -16,9 +16,9 @@ Open http://localhost:8080 to preview the generated site. Rebuild the assembly a
 API changes. The build writes the assembly to `docs/obj/`, the reference metadata to `docs/api/`,
 and the HTML site to `docs/_site/`.
 
-Use Node.js for the API table-of-contents step. It groups the types produced by DocFX and adds
-links from available API types to their manual pages. When rebuilding against another checkout,
-start with fresh API metadata so the reference matches that checkout.
+Use Node.js for the API table-of-contents step. It groups the types produced by DocFX,
+links them to their manual pages, and clears generated type pages left by an earlier
+assembly. Run metadata generation before the grouping step when rebuilding against another checkout.
 
 Use the Debug configuration so the API reference includes Godot's editor-only plugin and dock types.
 
@@ -51,7 +51,7 @@ for example to publish a tag whose run was missed.
 
 The site publishes every stable release, and the newest prerelease while it is newer than the newest
 stable release. Older prereleases are not published. Each edition has a stable path, such as
-`versions/v0.2.0/` or `versions/v0.3.0-alpha.2/`. The site root serves the newest stable edition, or
+`versions/v1.0.0-alpha.6/`. The site root serves the newest stable edition, or
 the newest prerelease when no stable edition exists. The version menu opens the equivalent page in the
 chosen edition when available and that edition's home otherwise. Local and pull-request builds show a
 **Preview** label.

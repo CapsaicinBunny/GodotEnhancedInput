@@ -1,4 +1,5 @@
 #if TOOLS
+using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
@@ -73,6 +74,7 @@ public partial class EnhancedInputDebuggerTab : VBoxContainer
         var session = Session;
         if (session == null || !session.IsActive()) return;
         _running = !_running;
+        if (_running) OnProfilingStarted();
         if (_running) session.SendMessage(EnhancedInput.DebuggerCapture + ":profile_start", new Godot.Collections.Array { Profiler.Capacity, _actions.Text });
         else session.SendMessage(EnhancedInput.DebuggerCapture + ":profile_stop", new Godot.Collections.Array());
         _toggle.Text = _running ? "Stop profiling" : "Start profiling";
@@ -88,6 +90,7 @@ public partial class EnhancedInputDebuggerTab : VBoxContainer
     public void OnSessionStarted()
     {
         Profiler.Clear();
+        OnProfilingStarted();
         _running = false;
         _toggle.Text = "Start profiling";
         _view.Refresh();
@@ -98,6 +101,21 @@ public partial class EnhancedInputDebuggerTab : VBoxContainer
     {
         _running = false;
         _toggle.Text = "Start profiling";
+    }
+
+    /// <summary>Tests: the status line (ticks received, dropped ticks, arrivals).</summary>
+    internal string StatusText => _status.Text;
+
+    // The ticks the game dropped since profiling started, and how many of them were too large to send. Each message
+    // counts only what was dropped since the one before it, and one send can go in several messages, so the tab adds
+    // them up: a later message that dropped nothing does not hide what an earlier one reported.
+    private int _droppedTotal, _tooLargeTotal;
+
+    /// <summary>Profiling starts (again), or a new run of the game: the drop counts start from zero.</summary>
+    internal void OnProfilingStarted()
+    {
+        _droppedTotal = 0;
+        _tooLargeTotal = 0;
     }
 
     /// <summary>Handles a message from the game; false when it is not one of ours.</summary>
@@ -126,8 +144,13 @@ public partial class EnhancedInputDebuggerTab : VBoxContainer
                 foreach (var f in frames)
                     if (f is JsonObject o) profiler.AddFrame(InputProfiler.FrameFromJson(o));
             var status = $"{profiler.FrameCount} ticks";
-            int dropped = (int?)root["dropped"] ?? 0;
-            if (dropped > 0) status += $" ({dropped} dropped: the editor fell behind)";
+            int dropped = (int?)root["dropped"] ?? 0, tooLarge = (int?)root["too_large"] ?? 0;
+            _droppedTotal += System.Math.Max(0, dropped);
+            _tooLargeTotal += System.Math.Max(0, tooLarge);
+            if (_droppedTotal > 0)
+                status += _tooLargeTotal > 0
+                    ? $" ({_droppedTotal} dropped since profiling started, {_tooLargeTotal} of them too large to send)"
+                    : $" ({_droppedTotal} dropped since profiling started)";
             if (root["arrivals"] is JsonArray arrivals && arrivals.Count > 0)
             {
                 status += "   measured event arrivals:";
@@ -137,7 +160,9 @@ public partial class EnhancedInputDebuggerTab : VBoxContainer
             }
             _status.Text = status;
         }
-        catch (JsonException e)
+        // A value of the wrong type (InvalidOperationException, FormatException) or an object that repeats a key
+        // (ArgumentException, thrown when it is first read) is a message this version cannot read, not a crash.
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or ArgumentException)
         {
             _status.Text = "Could not read a profiler message: " + e.Message;
         }
@@ -165,7 +190,20 @@ public partial class EnhancedInputDebuggerTab : VBoxContainer
 
     private void WriteTrace(string path)
     {
-        _status.Text = TextFiles.Write(path, Profiler.ToJson()) == Error.Ok ? $"Saved {path}." : $"Could not write {path}.";
+        string json;
+        try { json = Profiler.ToJson(); }
+        catch (Exception e) when (CustomPayloads.PayloadFailed(e, out var payload))   // a custom payload's own ToJson
+        {
+            _status.Text = $"Could not write {path}: {CustomPayloads.RefusedSave(payload, e)}";
+            return;
+        }
+        // What the writer cannot write: a NaN or infinity the game sent (ArgumentException), more nesting than a file may have.
+        catch (Exception e) when (FaultRuns.Recoverable(e))
+        {
+            _status.Text = $"Could not write {path}: {e.Message}";
+            return;
+        }
+        _status.Text = SavedFileBackups.Save(SavedJsonFormats.ProfilerTrace, path, json) == Error.Ok ? $"Saved {path}." : $"Could not write {path}.";
     }
 }
 #endif

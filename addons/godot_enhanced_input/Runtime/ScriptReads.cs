@@ -4,7 +4,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// GDScript's getters, shared by <see cref="InputUser"/> and <see cref="InputFrame"/> (api-proposal.md §5): one getter
+/// GDScript's getters, shared by <see cref="InputUser"/> and <see cref="InputFrame"/>: one getter
 /// per type <c>Read&lt;T&gt;</c> reads, through the same conversion. GDScript never throws: an unknown action, an
 /// incompatible kind or an unsupported type reports an error and returns the neutral value.
 /// </summary>
@@ -29,7 +29,7 @@ internal static class ScriptReads
         return null;
     }
 
-    /// <summary>A typed read (see <see cref="ValueReads.TryConvert{T}"/>): the neutral value, with an error, when it makes no sense.</summary>
+    /// <summary>A typed read (see <see cref="ValueReads.TryConvert{T}(EnhancedInputAction, in ActionFacts, out T, out Exception)"/>): the neutral value, with an error, when it makes no sense.</summary>
     public static T Get<T>(EnhancedInputAction action, in ActionFacts facts, string method, T neutral = default)
     {
         if (action == null) return neutral;
@@ -90,11 +90,25 @@ internal static class ScriptReads
         }
     }
 
-    /// <summary>A virtual control's value (<see cref="Numbers"/>); false, with an error, for anything else.</summary>
+    /// <summary>
+    /// A virtual control's value (<see cref="Numbers"/>); false, with an error, for anything else and for a number that is
+    /// NaN or an infinity (as C# refuses it).
+    /// </summary>
     public static bool ControlNumbers(Variant value, string method, out Quaternion? rotation, out Vector4 numbers)
     {
-        if (Numbers(value, out rotation, out numbers)) return true;
-        GD.PushError($"[GodotEnhancedInput] {method}: expected a number, a Vector2, Vector3, Vector4 or a Quaternion; got {value.VariantType}.");
+        if (!Numbers(value, out rotation, out numbers))
+        {
+            GD.PushError($"[GodotEnhancedInput] {method}: expected a number, a Vector2, Vector3, Vector4 or a Quaternion; got {value.VariantType}.");
+            return false;
+        }
+        return FiniteNumbers(rotation is { } r ? Lanes.Of(r) : numbers, method);
+    }
+
+    /// <summary>True for finite numbers; false, with an error, for NaN or an infinity.</summary>
+    public static bool FiniteNumbers(Vector4 numbers, string method)
+    {
+        if (FiniteInput.IsFinite(numbers)) return true;
+        GD.PushError($"[GodotEnhancedInput] {method}: {numbers} {FiniteInput.Problem}.");
         return false;
     }
 
@@ -104,7 +118,8 @@ internal static class ScriptReads
     /// </summary>
     public static InputEndReason? EndReason(Variant value, string method)
     {
-        if (value.VariantType == Variant.Type.Int && (InputEndReason)value.AsInt32() is var numbered && Enum.IsDefined(numbered)) return numbered;
+        if (value.VariantType == Variant.Type.Int && value.AsInt64() is >= int.MinValue and <= int.MaxValue
+            && (InputEndReason)value.AsInt32() is var numbered && Enum.IsDefined(numbered)) return numbered;
         if (value.VariantType is Variant.Type.String or Variant.Type.StringName)
             foreach (var defined in Enum.GetValues<InputEndReason>())
                 if (string.Equals(defined.ToString(), value.AsString(), StringComparison.OrdinalIgnoreCase)) return defined;
@@ -112,12 +127,103 @@ internal static class ScriptReads
         return null;
     }
 
-    /// <summary>Event flags from GDScript: an int of <see cref="ActionEvents"/>, or a name ("triggered") or an array of names.</summary>
+    /// <summary>An end reason from GDScript, as <see cref="EndReason"/> reads it: an ArgumentException (reported by the binding) for anything else.</summary>
+    public static InputEndReason EndReasonOf(Variant value)
+    {
+        if (value.VariantType == Variant.Type.Int && value.AsInt64() is >= int.MinValue and <= int.MaxValue
+            && (InputEndReason)value.AsInt32() is var numbered && Enum.IsDefined(numbered)) return numbered;
+        if (value.VariantType is Variant.Type.String or Variant.Type.StringName)
+            foreach (var defined in Enum.GetValues<InputEndReason>())
+                if (string.Equals(defined.ToString(), value.AsString(), StringComparison.OrdinalIgnoreCase)) return defined;
+        throw new ArgumentException($"no end reason \"{value}\".");
+    }
+
+    /// <summary>A priority from GDScript: null (the context's default) or a whole number; anything else is an ArgumentException.</summary>
+    public static int? Priority(Variant priority) => priority.VariantType switch
+    {
+        Variant.Type.Nil => null,
+        Variant.Type.Int when priority.AsInt64() is >= int.MinValue and <= int.MaxValue => priority.AsInt32(),
+        Variant.Type.Float when priority.AsDouble() is var d && d == Math.Floor(d) && d >= int.MinValue && d <= int.MaxValue => (int)d,
+        _ => throw new ArgumentException($"a priority is a whole number or null; got {priority.VariantType} {priority}."),
+    };
+
+    private const string IgnoreHeldKey = "ignore_held_sources_until_released";
+
+    /// <summary>
+    /// Context options from GDScript: null (none asked for), or a Dictionary of known keys with bool values (exactly those
+    /// options, a key left out at its default: {} asks for the defaults); anything else is an ArgumentException.
+    /// </summary>
+    public static ContextOptions? Options(Variant options)
+    {
+        if (options.VariantType == Variant.Type.Nil) return null;
+        if (options.VariantType != Variant.Type.Dictionary)
+            throw new ArgumentException($"options are null or a Dictionary; got {options.VariantType}.");
+        var result = new ContextOptions();
+        foreach (var (key, value) in options.AsGodotDictionary())
+        {
+            if (key.AsString() != IgnoreHeldKey)
+                throw new ArgumentException($"unknown context option \"{key}\" (known: {IgnoreHeldKey}).");
+            if (value.VariantType != Variant.Type.Bool)
+                throw new ArgumentException($"the option {IgnoreHeldKey} is a bool; got {value.VariantType}.");
+            result.IgnoreHeldSourcesUntilReleased = value.AsBool();
+        }
+        return result;
+    }
+
+    /// <summary>An optional value from GDScript: null, or a value of the type (an int for a float); anything else is an ArgumentException.</summary>
+    public static float? OptionalFloat(Variant value) => value.VariantType switch
+    {
+        Variant.Type.Nil => null,
+        Variant.Type.Float or Variant.Type.Int => (float)value.AsDouble(),
+        _ => throw Expected(Variant.Type.Float, value),
+    };
+
+    /// <inheritdoc cref="OptionalFloat"/>
+    public static Vector2? OptionalVector2(Variant value)
+        => value.VariantType == Variant.Type.Nil ? null : value.VariantType == Variant.Type.Vector2 ? value.AsVector2() : throw Expected(Variant.Type.Vector2, value);
+
+    /// <inheritdoc cref="OptionalFloat"/>
+    public static Basis? OptionalBasis(Variant value)
+        => value.VariantType == Variant.Type.Nil ? null : value.VariantType == Variant.Type.Basis ? value.AsBasis() : throw Expected(Variant.Type.Basis, value);
+
+    /// <inheritdoc cref="OptionalFloat"/>
+    public static Transform2D? OptionalTransform2D(Variant value)
+        => value.VariantType == Variant.Type.Nil ? null : value.VariantType == Variant.Type.Transform2D ? value.AsTransform2D() : throw Expected(Variant.Type.Transform2D, value);
+
+    /// <summary>A device kind from GDScript as an int (64-bit, never cut to its low bits), −1 (any negative) for the last used one; an ArgumentException for an undefined one.</summary>
+    public static InputDeviceKind? DeviceKindOrLast(long kind) => kind < 0 ? null : Defined<InputDeviceKind>(kind);
+
+    /// <summary>A joypad style from GDScript as an int (64-bit, never cut to its low bits), −1 (any negative) for the detected one; an ArgumentException for an undefined one.</summary>
+    public static JoypadStyle? StyleOrDetected(long style) => style < 0 ? null : Defined<JoypadStyle>(style);
+
+    /// <summary>A forced joypad style from GDScript: null (detected) or a defined style as an int; anything else is an ArgumentException.</summary>
+    public static JoypadStyle? OptionalJoypadStyle(Variant style) => style.VariantType switch
+    {
+        Variant.Type.Nil => null,
+        Variant.Type.Int => Defined<JoypadStyle>(style.AsInt64()),
+        _ => throw new ArgumentException($"expected null or a JoypadStyle as an int, got {style.VariantType}."),
+    };
+
+    private static T Defined<T>(long value) where T : struct, Enum
+    {
+        foreach (var defined in Enum.GetValues<T>())
+            if (Convert.ToInt64(defined) == value) return defined;
+        throw new ArgumentException($"no {typeof(T).Name} {value} ({string.Join(", ", Enum.GetNames<T>())}, by their number).");
+    }
+
+    private static ArgumentException Expected(Variant.Type type, Variant value) => new($"expected null or a {type}, got {value.VariantType}.");
+
+    /// <summary>
+    /// Event flags from GDScript: an int of <see cref="ActionEvents"/>, or a name ("triggered") or an array of names. Null
+    /// for an int with a bit that is no event (a 64-bit int is never cut to its low bits).
+    /// </summary>
     public static ActionEvents? Events(Variant events)
     {
         switch (events.VariantType)
         {
-            case Variant.Type.Int: return (ActionEvents)events.AsInt32();
+            case Variant.Type.Int:
+                long flags = events.AsInt64();
+                return (flags & ~(long)ActionEvents.All) == 0 ? (ActionEvents)flags : null;
             case Variant.Type.String:
             case Variant.Type.StringName: return Event(events.AsString());
             case Variant.Type.Array:

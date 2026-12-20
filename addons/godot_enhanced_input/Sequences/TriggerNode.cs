@@ -7,10 +7,11 @@ namespace GodotEnhancedInput;
 /// <summary>
 /// Waits until a trigger fires on an input or an action: any of the plugin's triggers (or the project's own) as a
 /// step — "hold A for 1 s", "double-tap X", "pulse while held", "the throttle passes 80 %". The trigger keeps its own
-/// memory for this step and player; it starts afresh each time the step is reached, so an input already held then
+/// memory for this step and user; it starts afresh each time the step is reached, so an input already held then
 /// does not fire a press.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class TriggerNode : InputStepNode
 {
     /// <summary>What is read.</summary>
@@ -26,13 +27,16 @@ public partial class TriggerNode : InputStepNode
     [Export] public EnhancedInputAction Action { get; set; }
 
     /// <inheritdoc/>
-    protected override StepSource GetSource() => Source;
+    [IgnoreMember]
+    private protected override StepSource GetSource() => Source;
 
     /// <inheritdoc/>
-    protected override InputSource GetInput() => Input;
+    [IgnoreMember]
+    private protected override InputSource GetInput() => Input;
 
     /// <inheritdoc/>
-    protected override EnhancedInputAction GetAction() => Action;
+    [IgnoreMember]
+    private protected override EnhancedInputAction GetAction() => Action;
 
     /// <summary>
     /// The triggers, combined as on a binding: the step is done when the explicit ones are satisfied (any of them; with
@@ -42,6 +46,7 @@ public partial class TriggerNode : InputStepNode
     [Export] public Array<InputTrigger> Triggers { get; set; } = new();
 
     /// <summary>A step for a trigger on an input.</summary>
+    [IgnoreMember]
     public static TriggerNode Of(InputSource input, params InputTrigger[] triggers)
     {
         var node = new TriggerNode { Input = input };
@@ -50,9 +55,10 @@ public partial class TriggerNode : InputStepNode
     }
 
     /// <inheritdoc/>
-    public override bool ReadsUnsupportedValue => ReadsStructured;
+    internal override bool ReadsUnsupportedValue => ReadsStructured;
 
     /// <inheritdoc/>
+    [ApiTier(ApiTier.Extension)]
     public override ActionValueKind? StepValueKind => Source == StepSource.Action ? Action?.ValueKind : Input == null ? null : KindOf(Input);
 
     /// <inheritdoc/>
@@ -60,6 +66,7 @@ public partial class TriggerNode : InputStepNode
 
     // Whether the step has a trigger at all: a step without one (or with only disabled ones) is never done, and the
     // validator reports it.
+    [IgnoreMember]
     internal bool HasTrigger()
     {
         if (Triggers == null) return false;
@@ -115,7 +122,7 @@ public partial class TriggerNode : InputStepNode
             if (base.ReadsOtherActions) return true;   // its action or its condition
             if (Triggers != null)
                 foreach (var trigger in Triggers)
-                    if (trigger != null && trigger.ReadsOtherActions) return true;
+                    if (trigger != null && trigger.ReadsActions()) return true;
             return false;
         }
     }

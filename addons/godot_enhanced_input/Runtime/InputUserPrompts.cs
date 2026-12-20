@@ -5,7 +5,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// A user's prompts (api-proposal.md §2.3, module "Prompts"): what to show for an action on the device the user is
+/// A user's prompts: what to show for an action on the device the user is
 /// using, read through the one effective-binding resolver (§2.7). A handle under the lifecycle contract of the user's
 /// feature objects: on a closed user, reads answer empty and changes throw <see cref="ObjectDisposedException"/>; a
 /// disposed handle throws on every member.
@@ -13,6 +13,10 @@ namespace GodotEnhancedInput;
 [GlobalClass]
 public sealed partial class InputUserPrompts : RefCounted, IUserFeature
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
     private readonly FeatureAccess _a;
 
     /// <summary>For Godot only: belongs to no user.</summary>
@@ -38,7 +42,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     /// <summary>
     /// Raised when the user's prompts may read differently: the one signal a label, glyph or hint connects to. Raised
     /// at the end of a tick in which anything a prompt is read from changed, at most once per tick: the active
-    /// contexts or their bindings (pushing or releasing a context, a rebind, a profile load, a layout, a mode, an edit),
+    /// contexts or their bindings (pushing or releasing a context, a rebind, a profile load, a layout, a control scheme, an edit),
     /// the device in use (<see cref="InputDeviceChanged"/>, <see cref="DeviceSwitched"/>), the joypad style or its
     /// override, the icon set or the configuration that supplies it, the devices the user's route gives it, and a
     /// device connecting or disconnecting. It can be raised when the text stays the same. A change made between ticks
@@ -46,8 +50,8 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     /// change at once. Also raised for an edit to a chord: a condition trigger or a trigger group turned on or off,
     /// its condition, mode or role, or the action a condition requires (any user's prompts, as those resources may be
     /// shared). Not seen: Godot's InputMap edited (InputMap action sources), the OS keyboard layout switched, an icon set
-    /// or the host's device profiles edited in place, a group's trigger list edited in place (call <see cref="Refresh"/>),
-    /// and a source edited in place (call <see cref="InputUser.RefreshBindings"/>). A change made by a handler is
+    /// or the host's device profiles edited in place, and a group's trigger list edited in place (call <see cref="Refresh"/>).
+    /// A binding or source edited in place is seen like any other edit to an active context. A change made by a handler is
     /// raised at the end of the next tick. Handlers run like action callbacks (a Close from one finishes
     /// when the tick ends). Like <see cref="InputDeviceChanged"/>, the handlers belong to this object: disposing it
     /// drops them (unlike <see cref="DeviceSwitched"/>, kept with the user).
@@ -58,14 +62,16 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     /// How many times <see cref="Changed"/> was raised: a UI that polls instead of connecting compares it with the
     /// value it drew with. 0 on a closed user.
     /// </summary>
+    [IgnoreMember]
     public ulong Version => _a.Reading?.PromptsVersion ?? 0;
 
     /// <summary>
     /// Raises <see cref="Changed"/> at the end of the next tick (of this one, from a callback), for a change the user's prompts cannot see: Godot's
     /// InputMap edited, the OS keyboard layout switched, an icon set or device profile edited in place. Rebuilds no
-    /// bindings (after editing a source in place, use <see cref="InputUser.RefreshBindings"/>, which also raises it).
+    /// bindings (<see cref="InputUser.RefreshBindings"/> does, and also raises it).
     /// </summary>
     /// <exception cref="ObjectDisposedException">The user is closed.</exception>
+    [IgnoreMember]
     [UserChange]
     public void Refresh() => _a.Changing().InvalidatePrompts();
 
@@ -76,6 +82,10 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     /// Raised when the device the user uses switched (from, to). Kept with the user, so a fresh handle has the same
     /// handlers; they are let go when the user closes.
     /// </summary>
+    /// <remarks>
+    /// A handler that throws is logged and does not keep the input that switched the device from being taken. As for any
+    /// C# event, the handlers added after it are not called for that switch.
+    /// </remarks>
     public event Action<InputDeviceInfo, InputDeviceInfo> DeviceSwitched
     {
         add
@@ -90,10 +100,13 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     }
 
     /// <summary>The user (its tombstone once closed).</summary>
+    [IgnoreMember]
     public InputUser User => _a.User;
 
     /// <summary>The action's prompts: the sources that drive it now, for one device kind (by default the last used one).</summary>
     [UserRead]
+    [ScriptBind("list", Via = nameof(ScriptList))]
+    [ScriptBind("list_for", Via = nameof(ScriptListFor))]
     public IReadOnlyList<ActionPrompt> List(EnhancedInputAction action, InputDeviceKind? kind = null, JoypadStyle? style = null)
     {
         ArgumentNullException.ThrowIfNull(action);
@@ -102,6 +115,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
 
     /// <summary>The action's prompts as text ("Space / A").</summary>
     [UserRead]
+    [ScriptBind("text", "text_for")]
     public string Text(EnhancedInputAction action, InputDeviceKind? kind = null, string separator = " / ")
     {
         ArgumentNullException.ThrowIfNull(action);
@@ -110,6 +124,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
 
     /// <summary>The action's first prompt as an icon from <see cref="IconSet"/>, or null.</summary>
     [UserRead]
+    [ScriptBind("icon", "icon_for")]
     public Texture2D Icon(EnhancedInputAction action, InputDeviceKind? kind = null)
     {
         ArgumentNullException.ThrowIfNull(action);
@@ -118,6 +133,8 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
 
     /// <summary>The action's prompts as BBCode (icons, or bold text where there is none).</summary>
     [UserRead]
+    [ScriptBind("bbcode", Via = nameof(ScriptBBCode))]
+    [ScriptBind("bbcode_for")]
     public string BBCode(EnhancedInputAction action, InputDeviceKind? kind = null, string separator = " / ", int height = 0)
     {
         ArgumentNullException.ThrowIfNull(action);
@@ -125,6 +142,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     }
 
     /// <summary>The icons prompts are drawn with.</summary>
+    [IgnoreMember]
     public PromptIconSet IconSet
     {
         get => _a.Reading?.PromptIcons;
@@ -132,15 +150,19 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     }
 
     /// <summary>The kind of device the user last used deliberately.</summary>
+    [IgnoreMember]
     public InputDeviceKind LastDeviceKind => _a.Reading?.LastDeviceKind ?? default;
 
     /// <summary>The joypad the user last used, or −1.</summary>
+    [IgnoreMember]
     public int LastJoypad => _a.Reading?.LastJoypad ?? -1;
 
     /// <summary>The device the user uses now, or null.</summary>
+    [IgnoreMember]
     public InputDeviceInfo CurrentDevice => _a.Reading?.CurrentDevice;
 
     /// <summary>The style of the joypad the user uses.</summary>
+    [IgnoreMember]
     public JoypadStyle JoypadStyle => _a.Reading?.JoypadStyle ?? default;
 
     /// <summary>Forces a joypad style for the user's prompts (null: detected).</summary>
@@ -151,10 +173,12 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     }
 
     /// <summary>Whether the user owns or reads a connected joypad other than <paramref name="except"/>.</summary>
+    [IgnoreMember]
     [UserRead]
-    public bool HasOtherJoypad(int except) => _a.Reading?.HasOtherJoypad(except) ?? false;
+    internal bool HasOtherJoypad(int except) => _a.Reading?.HasOtherJoypad(except) ?? false;
 
     /// <summary>Mouse motion below this many pixels does not count as using the mouse.</summary>
+    [IgnoreMember]
     public float MouseMotionThreshold
     {
         get => _a.Reading?.MouseMotionThreshold ?? 0f;
@@ -162,6 +186,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     }
 
     /// <summary>Stick motion below this does not count as using the pad.</summary>
+    [IgnoreMember]
     public float JoyAxisThreshold
     {
         get => _a.Reading?.JoyAxisThreshold ?? 0f;
@@ -171,157 +196,35 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     // ------------------------------------------------------------------
     //  GDScript: an action is the resource, its id or its name; a device kind is an int, −1 for the last used one; a
     //  joypad style is an int, −1 for the detected one. The short forms (text, icon, bbcode, list) take C#'s defaults;
-    //  the _for forms take every argument C# does.
+    //  the _for forms take every argument C# does. Generated from the members above; the list forms and bbcode's short
+    //  form (which takes the icon height) go through these adapters.
     // ------------------------------------------------------------------
 
-    // An InputDeviceKind as an int (−1: the last used device); false, with an error, for an undefined one.
-    private bool Kind(string method, int kind, out InputDeviceKind? result)
-    {
-        result = null;
-        if (kind < 0) return true;
-        if (!_a.Defined(method, kind, out InputDeviceKind defined)) return false;
-        result = defined;
-        return true;
-    }
-
-    // A JoypadStyle as an int (−1: the detected one); false, with an error, for an undefined one.
-    private bool Style(string method, int style, out JoypadStyle? result)
-    {
-        result = null;
-        if (style < 0) return true;
-        if (!_a.Defined(method, style, out JoypadStyle defined)) return false;
-        result = defined;
-        return true;
-    }
-
+    // The prompts' dictionary schema (D5): text, source_text, chord_text, icon_key, device_kind, style, binding, context.
     private static Godot.Collections.Dictionary PromptData(ActionPrompt p) => new()
     {
         ["text"] = p.Text, ["source_text"] = p.SourceText, ["chord_text"] = p.ChordText, ["icon_key"] = p.IconKey,
         ["device_kind"] = (int)p.DeviceKind, ["style"] = (int)p.Style, ["binding"] = p.Binding, ["context"] = p.Context,
     };
 
-    /// <summary>GDScript: the user.</summary>
-    [UserRead]
-    public InputUser get_user() => User;
+    // list / list_for: the prompts as Dictionaries (PromptData), for a device kind (−1: the last used) and a style (−1: the detected one).
+    [IgnoreMember]
+    private Godot.Collections.Array<Godot.Collections.Dictionary> ScriptList(Variant action, long kind, string method)
+        => Listed(method, action, ScriptReads.DeviceKindOrLast(kind), null);
 
-    /// <summary>GDScript: the action's prompts for a device kind (−1: the last used), as Dictionaries (text, source_text, chord_text, icon_key, device_kind, style, binding, context).</summary>
-    [UserRead]
-    public Godot.Collections.Array<Godot.Collections.Dictionary> list(Variant action, int kind) => Listed("list", action, kind, -1);
+    [IgnoreMember]
+    private Godot.Collections.Array<Godot.Collections.Dictionary> ScriptListFor(Variant action, long kind, long style, string method)
+        => Listed(method, action, ScriptReads.DeviceKindOrLast(kind), ScriptReads.StyleOrDetected(style));
 
-    /// <summary>GDScript: <see cref="list"/> with a joypad style to name pad buttons in (<paramref name="style"/> −1: the detected one), as <see cref="List"/>.</summary>
-    [UserRead]
-    public Godot.Collections.Array<Godot.Collections.Dictionary> list_for(Variant action, int kind, int style) => Listed("list_for", action, kind, style);
-
-    private Godot.Collections.Array<Godot.Collections.Dictionary> Listed(string method, Variant action, int kind, int style)
+    private Godot.Collections.Array<Godot.Collections.Dictionary> Listed(string method, Variant action, InputDeviceKind? kind, JoypadStyle? style)
     {
         var all = new Godot.Collections.Array<Godot.Collections.Dictionary>();
-        if (_a.Action(action, method) is not { } a || !Kind(method, kind, out var k) || !Style(method, style, out var s)) return all;
-        foreach (var p in List(a, k, s)) all.Add(PromptData(p));
+        if (_a.Action(action, method) is not { } a) return all;
+        foreach (var p in List(a, kind, style)) all.Add(PromptData(p));
         return all;
     }
 
-    /// <summary>GDScript: the action's prompts as text ("Space / A") for the last used device.</summary>
-    [UserRead]
-    public string text(Variant action) => _a.Action(action, "text") is { } a ? Text(a) : string.Empty;
-
-    /// <summary>GDScript: the action's prompts as text for a device kind (−1: the last used), joined by <paramref name="separator"/>, as <see cref="Text"/>.</summary>
-    [UserRead]
-    public string text_for(Variant action, int kind, string separator)
-        => _a.Action(action, "text_for") is { } a && Kind("text_for", kind, out var k) ? Text(a, k, separator ?? string.Empty) : string.Empty;
-
-    /// <summary>GDScript: the action's first prompt as an icon, or null.</summary>
-    [UserRead]
-    public Texture2D icon(Variant action) => _a.Action(action, "icon") is { } a ? Icon(a) : null;
-
-    /// <summary>GDScript: the action's first prompt for a device kind (−1: the last used) as an icon, or null, as <see cref="Icon"/>.</summary>
-    [UserRead]
-    public Texture2D icon_for(Variant action, int kind)
-        => _a.Action(action, "icon_for") is { } a && Kind("icon_for", kind, out var k) ? Icon(a, k) : null;
-
-    /// <summary>GDScript: the action's prompts as BBCode, icons <paramref name="height"/> pixels high (0: the text's).</summary>
-    [UserRead]
-    public string bbcode(Variant action, int height) => _a.Action(action, "bbcode") is { } a ? BBCode(a, null, " / ", height) : string.Empty;
-
-    /// <summary>GDScript: the action's prompts as BBCode for a device kind (−1: the last used), joined by <paramref name="separator"/>, icons <paramref name="height"/> pixels high (0: the text's), as <see cref="BBCode"/>.</summary>
-    [UserRead]
-    public string bbcode_for(Variant action, int kind, string separator, int height)
-        => _a.Action(action, "bbcode_for") is { } a && Kind("bbcode_for", kind, out var k) ? BBCode(a, k, separator ?? string.Empty, height) : string.Empty;
-
-    /// <summary>GDScript: how many times <c>Changed</c> was raised (see <see cref="Version"/>).</summary>
-    [UserRead]
-    public long get_version() => (long)Version;
-
-    /// <summary>GDScript: raises <c>Changed</c> at the end of the next tick, or of this one from a callback (see <see cref="Refresh"/>). False, with an error, on a closed user.</summary>
-    [UserChange]
-    public bool refresh() => _a.Change("refresh", Refresh);
-
-    /// <summary>GDScript: the icon set.</summary>
-    [UserRead]
-    public PromptIconSet get_icon_set() => IconSet;
-
-    /// <summary>GDScript: sets the icon set (null: none). False, with an error, on a closed user.</summary>
-    [UserChange]
-    public bool set_icon_set(PromptIconSet icons) => _a.Change("set_icon_set", () => IconSet = icons);
-
-    /// <summary>GDScript: the kind of device last used (as <see cref="InputDeviceKind"/>).</summary>
-    [UserRead]
-    public int get_last_device_kind() => (int)LastDeviceKind;
-
-    /// <summary>GDScript: the joypad last used, or −1.</summary>
-    [UserRead]
-    public int get_last_joypad() => LastJoypad;
-
-    /// <summary>GDScript: the device in use, or null.</summary>
-    [UserRead]
-    public InputDeviceInfo get_current_device() => CurrentDevice;
-
-    /// <summary>GDScript: the joypad style in use (as <see cref="GodotEnhancedInput.JoypadStyle"/>).</summary>
-    [UserRead]
-    public int get_joypad_style() => (int)JoypadStyle;
-
-    /// <summary>GDScript: the forced joypad style, or null.</summary>
-    [UserRead]
-    public Variant get_joypad_style_override() => JoypadStyleOverride is { } style ? (Variant)(int)style : default(Variant);
-
-    /// <summary>
-    /// GDScript: forces a joypad style, a <see cref="GodotEnhancedInput.JoypadStyle"/> as an int (null: detected). False,
-    /// with an error, on a closed user or for anything else (an undefined style, a string).
-    /// </summary>
-    [UserChange]
-    public bool set_joypad_style_override(Variant style)
-    {
-        if (!_a.Open("set_joypad_style_override")) return false;
-        JoypadStyle? value = null;
-        if (style.VariantType == Variant.Type.Int)
-        {
-            if (!_a.Defined("set_joypad_style_override", style.AsInt64(), out JoypadStyle defined)) return false;
-            value = defined;
-        }
-        else if (style.VariantType != Variant.Type.Nil)
-        {
-            _a.Error("set_joypad_style_override", $"expected null or a JoypadStyle as an int, got {style.VariantType}.");
-            return false;
-        }
-        return _a.Change("set_joypad_style_override", () => JoypadStyleOverride = value);
-    }
-
-    /// <summary>GDScript: whether another connected joypad than <paramref name="except"/> is the user's.</summary>
-    [UserRead]
-    public bool has_other_joypad(int except) => HasOtherJoypad(except);
-
-    /// <summary>GDScript: the mouse motion threshold, in pixels.</summary>
-    [UserRead]
-    public float get_mouse_motion_threshold() => MouseMotionThreshold;
-
-    /// <summary>GDScript: sets the mouse motion threshold. False, with an error, on a closed user.</summary>
-    [UserChange]
-    public bool set_mouse_motion_threshold(float pixels) => _a.Change("set_mouse_motion_threshold", () => MouseMotionThreshold = pixels);
-
-    /// <summary>GDScript: the stick motion threshold.</summary>
-    [UserRead]
-    public float get_joy_axis_threshold() => JoyAxisThreshold;
-
-    /// <summary>GDScript: sets the stick motion threshold. False, with an error, on a closed user.</summary>
-    [UserChange]
-    public bool set_joy_axis_threshold(float threshold) => _a.Change("set_joy_axis_threshold", () => JoyAxisThreshold = threshold);
+    // bbcode: the short form, with the icon height (0: the text's).
+    [IgnoreMember]
+    private string ScriptBBCode(Variant action, int height, string method) => _a.Action(action, method) is { } a ? BBCode(a, height: height) : string.Empty;
 }

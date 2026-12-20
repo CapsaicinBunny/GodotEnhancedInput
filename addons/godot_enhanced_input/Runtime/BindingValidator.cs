@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Globalization;
 
 namespace GodotEnhancedInput;
 
@@ -140,12 +141,34 @@ public static class BindingValidator
                 Add(IssueSeverity.Error, IssueRules.SourceCycle, $"The input contains itself through its parts ({DescribeCycle(sourceCycle)}): it reads nothing.");
             else if (binding.Source?.CompositeDepth is int depth && depth > InputSource.MaxCompositeDepth)
                 Add(IssueSeverity.Error, IssueRules.SourceTooDeep, $"The input nests composites {depth} deep: players read {InputSource.MaxCompositeDepth}, so its deepest parts are never read (and it cannot be saved in a profile).");
+            else if (InputSource.WhyInvalid(binding.Source) is { } invalid)
+                Add(IssueSeverity.Error, IssueRules.InvalidSource, $"The input is not one: {invalid}.");
             if ((binding.Source == null || binding.Source.Kind == SourceKind.None) && !FiresWithoutInput(binding.Triggers))
                 Add(binding.IsRebindable ? IssueSeverity.Info : IssueSeverity.Warning, IssueRules.NoInput,
                     binding.IsRebindable ? "No default input (left for the player to choose)." : "The binding has no input.");
 
-            CheckLists(binding.Modifiers, binding.Triggers, binding.Action, bound, Add);
-            if (binding.Action != null) CheckStructuredBinding(binding, Add);
+            int walkIssues = issues.Count;
+            var outer = StageGuard.BeginScope();
+            StageFault threw;
+            try
+            {
+                BeginWalk();
+                bool bindingTooDeep = false;
+                CheckLists(binding.Modifiers, binding.Triggers, binding.Action, bound, (severity, rule, message, subject) =>
+                {
+                    bindingTooDeep |= rule == IssueRules.NestingTooDeep;
+                    Add(severity, rule, message, subject);
+                });
+                CheckNestedWork(binding.Modifiers, binding.Triggers, bindingTooDeep, Add);
+                if (binding.Action != null) CheckStructuredBinding(binding, Add);
+            }
+            finally { threw = StageGuard.EndScope(outer); }
+            if (threw != null)
+            {
+                // What the walk said may follow from the failure (a fallback answer): only the failure is reported.
+                issues.RemoveRange(walkIssues, issues.Count - walkIssues);
+                Add(IssueSeverity.Error, IssueRules.StageThrew, StageThrewMessage(threw, "binding"), threw.Where);
+            }
 
             if (binding.Action != null && binding.Source != null && binding.Source.Kind != SourceKind.None)
             {
@@ -155,8 +178,8 @@ public static class BindingValidator
             }
 
             // A limit to some controllers only acts on pad input.
-            if (binding.Controllers != ControllerTypes.None && binding.Source != null && binding.Source.Kind != SourceKind.None && !ReadsPad(binding.Source))
-                Add(IssueSeverity.Info, IssueRules.ControllersWithoutPad, $"{Describe(binding.Source)} reads no pad or XR controller: limiting it to {ControllerTypeSets.Describe(binding.Controllers)} changes nothing.");
+            if (binding.Controllers != ControllerFamilies.None && binding.Source != null && binding.Source.Kind != SourceKind.None && !ReadsPad(binding.Source))
+                Add(IssueSeverity.Info, IssueRules.ControllersWithoutPad, $"{Describe(binding.Source)} reads no pad or XR controller: limiting it to {ControllerSets.Describe(binding.Controllers)} changes nothing.");
 
             if (binding.IsRebindable)
             {
@@ -165,7 +188,8 @@ public static class BindingValidator
                 else rebindIds.TryAdd(binding.RebindId, i);
             }
 
-            // Two plain bindings of one input to different actions in the same context both fire.
+            // Two plain bindings of one input to different actions in the same context both fire (one press fires both:
+            // see InputSource.Conflicts).
             if (binding.Source == null) continue;
             var keys = keysOf[i] = new List<SourceKey>();
             binding.Source.CollectKeys(keys);
@@ -186,7 +210,7 @@ public static class BindingValidator
                 var other = bindings[j];
                 if (other?.Action == null || binding.Action == null || other.Source == null) continue;
                 // An Xbox mapping and a PlayStation mapping of one button never fire together.
-                if (!ControllerTypeSets.Overlap(binding.Controllers, other.Controllers)) continue;
+                if (!ControllerSets.Overlap(binding.Controllers, other.Controllers)) continue;
                 if (!InputSource.Overlaps(binding.Source, keys, other.Source, keysOf[j])) continue;
                 if (other.Action == binding.Action)
                 {
@@ -194,7 +218,8 @@ public static class BindingValidator
                         Add(IssueSeverity.Info, IssueRules.DuplicateInput, $"{Describe(binding.Source)} is bound to {binding.Action.Name} twice (also #{j}).");
                     continue;
                 }
-                if (IsPlain(binding) && IsPlain(other))
+                // As rebinding judges conflicts: Ctrl alone and Ctrl + S share a channel, but no press fires both.
+                if (IsPlain(binding) && IsPlain(other) && InputSource.Conflicts(binding.Source, other.Source))
                     Add(IssueSeverity.Warning, IssueRules.InputDrivesTwoActions, $"{Describe(binding.Source)} drives both {binding.Action.Name} and {other.Action.Name} (#{j}) in this context.", other.Action.Name);
             }
         }
@@ -216,18 +241,44 @@ public static class BindingValidator
             else if (names.TryGetValue(action.Name, out var other) && other != action) Add(IssueSeverity.Warning, IssueRules.DuplicateActionName, $"Two different actions are named \"{action.Name}\".");
             else names[action.Name] = action;
 
-            CheckLists(action.Modifiers, action.Triggers, action, bound, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
-            CheckStructuredAction(action, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
+            bool actionTooDeep = false;
+            void AddForAction(IssueSeverity severity, string rule, string message, string subject = "")
+            {
+                actionTooDeep |= rule == IssueRules.NestingTooDeep;
+                Add(severity, rule, $"{action.Name}: {message}", subject);
+            }
+            int walkIssues = issues.Count;
+            var outer = StageGuard.BeginScope();
+            StageFault threw;
+            try
+            {
+                BeginWalk();
+                CheckLists(action.Modifiers, action.Triggers, action, bound, AddForAction);
+                CheckNestedWork(action.Modifiers, action.Triggers, actionTooDeep, AddForAction);
+                CheckStructuredAction(action, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
+            }
+            finally { threw = StageGuard.EndScope(outer); }
+            if (threw != null)
+            {
+                issues.RemoveRange(walkIssues, issues.Count - walkIssues);
+                Add(IssueSeverity.Error, IssueRules.StageThrew, $"{action.Name}: {StageThrewMessage(threw, "action's own stages")}", threw.Where);
+            }
             if (action.Events != null)
                 for (int e = 0; e < action.Events.Count; e++)
                     if (action.Events[e] is { Kind: SequenceEventKind.SetVariable } set && !float.IsFinite(set.Value))
-                        Add(IssueSeverity.Error, IssueRules.SettingOutOfRange, $"{action.Name}: event {e + 1} sets {set.Variable} to {set.Value}, which a setting cannot hold: it is never set.", $"event {e + 1}");
+                        Add(IssueSeverity.Error, IssueRules.SettingOutOfRange, string.Create(CultureInfo.InvariantCulture, $"{action.Name}: event {e + 1} sets {set.Variable} to {set.Value}, which a setting cannot hold: it is never set."), string.Create(CultureInfo.InvariantCulture, $"event {e + 1}"));
             if (EventLoopsOf(action, a => a.Events) is { Count: > 0 } loops)
                 Add(IssueSeverity.Error, IssueRules.ActionEventLoop, $"{action.Name}: its events fire it again ({loops[0].Path}) when it starts, triggers, completes or is canceled: it would fire on every frame without end (players skip the event that closes the loop).");
             if (inputs.TryGetValue(action, out var mixed) && mixed.Delta != null && mixed.Other != null)
                 CheckDeltaTime(action, mixed.Delta, mixed.Other, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
         }
     }
+
+    // What a stage-threw issue says: the stage and member that threw, and what players do about it.
+    private static string StageThrewMessage(StageFault fault, string what)
+        => $"{fault.Where} {fault.What}. Players cannot read what they need of this {what} while it throws: one the plan needs "
+           + "to compile it is left out of the plan until a plan compiles it again (after an edit of its stages or contexts, or "
+           + "RefreshBindings()), and one read while it is evaluated refuses that evaluation (it gives no input).";
 
     // An action that mixes per-tick inputs (mouse motion, drags) with held ones (a stick, keys) cannot tell them apart
     // in its own modifiers and treats the sum as held: a delta-time step there multiplies the mouse's movement by delta
@@ -273,7 +324,7 @@ public static class BindingValidator
                 add(IssueSeverity.Warning, IssueRules.NoRecord, $"{Describe(source)} carries no record: a {kind} action gets its {(kind == ActionValueKind.Skeleton ? "skeleton" : "record")} from a backend control (SetSkeleton / SetCustom).");
                 break;
             case ActionValueKind.Pose3D or ActionValueKind.Pose2D or ActionValueKind.Ray3D when button:
-                add(IssueSeverity.Error, IssueRules.WrongSource, $"{Describe(source)} cannot give a {kind}: bind a tracked pose (pose(@xr:aim)), a ray (ray(@xr:aim), ray(mouse:position)) or virtual controls.");
+                add(IssueSeverity.Error, IssueRules.WrongSource, $"{Describe(source)} cannot give a {kind}: bind a tracked pose (pose(@xr:aim/*)), a ray (ray(@xr:aim/*), ray(mouse:position)) or virtual controls.");
                 break;
             case ActionValueKind.TouchContact when !(source.Kind == SourceKind.Touch && source.TouchChannel == TouchChannel.Contact):
                 add(IssueSeverity.Warning, IssueRules.PositionOnly, $"{Describe(source)} only gives a position: contact phases, pressure and the finger come from touch:contact.");
@@ -329,7 +380,7 @@ public static class BindingValidator
             // A numeric kind has only the whole value: a modifier either takes it or is skipped.
             if (modifiers != null)
                 for (int m = 0; m < modifiers.Count; m++)
-                    if (modifiers[m] is { Enabled: true } modifier && !modifier.SupportsValueKind(kind))
+                    if (modifiers[m] is { Enabled: true } modifier && !modifier.SupportsKind(kind))
                         add(IssueSeverity.Error, IssueRules.UnsupportedModifier, $"{InputProfiler.NameOf(modifier)} does not work on {kind} values (it is skipped).", $"modifier {m + 1}");
             return;
         }
@@ -339,15 +390,15 @@ public static class BindingValidator
                 var modifier = modifiers[m];
                 if (modifier is not { Enabled: true }) continue;   // a disabled modifier never runs: nothing to skip
                 var field = ValueFields.Resolve(kind, modifier.Field);
-                if (!modifier.SupportsValueKind(kind))
+                if (!modifier.SupportsKind(kind))
                     add(IssueSeverity.Error, IssueRules.UnsupportedModifier, $"{InputProfiler.NameOf(modifier)} does not work on {kind} values (it is skipped).", $"modifier {m + 1}");
-                else if (modifier is not FieldMaskModifier && !modifier.Supports(kind, field))   // a mask takes the whole value: its Field is not read
-                    add(IssueSeverity.Error, IssueRules.UnsupportedModifier, $"{InputProfiler.NameOf(modifier)} cannot change the {field} of a {kind} value (it is skipped; it can change: {modifier.SupportedFieldsFor(kind)}).", $"modifier {m + 1}");
+                else if (modifier is not FieldMaskModifier && !modifier.SupportsField(kind, field))   // a mask takes the whole value: its Field is not read
+                    add(IssueSeverity.Error, IssueRules.UnsupportedModifier, $"{InputProfiler.NameOf(modifier)} cannot change the {field} of a {kind} value (it is skipped; it can change: {modifier.FieldsFor(kind)}).", $"modifier {m + 1}");
             }
         if (triggers != null)
             for (int t = 0; t < triggers.Count; t++)
                 foreach (var trigger in TriggerGroup.Leaves(new[] { triggers[t] }, enabledOnly: true))   // a group's triggers are at its slot
-                    if (trigger.SupportsFieldTargeting && !ValueFields.Has(kind, ValueFields.Resolve(kind, trigger.Field)))
+                    if (trigger.TargetsFields() && !ValueFields.Has(kind, ValueFields.Resolve(kind, trigger.Field)))
                         add(IssueSeverity.Warning, IssueRules.MissingTriggerField, $"{InputProfiler.NameOf(trigger)} looks at {trigger.Field}, which a {kind} value does not have (it reads zero).", $"trigger {t + 1}");
     }
 
@@ -368,6 +419,16 @@ public static class BindingValidator
         }
         return false;
     }
+
+    // The branches (with the kind they receive) and groups already checked in the walk of one binding's or action's
+    // lists. A branch or group that several chains share is checked once, where it is first met: walking it again for
+    // every way down to it took time exponential in how deep shared branches nest.
+    [System.ThreadStatic] private static HashSet<(object Stage, ActionValueKind? Kind)> _walked;
+
+    private static void BeginWalk() => (_walked ??= new()).Clear();
+
+    // False when the walk of these lists already checked this branch or group for this kind.
+    private static bool FirstVisit(object stage, ActionValueKind? kind) => _walked?.Add((stage, kind)) ?? true;
 
     private static void CheckLists(
         Godot.Collections.Array<InputModifier> modifiers,
@@ -392,7 +453,8 @@ public static class BindingValidator
                 // A disabled trigger is not part of the configuration now: what it holds is checked by validations run while it is enabled.
                 // A group that holds itself is still a broken resource, enabled or not.
                 case TriggerGroup { Enabled: false } group:
-                    if (FindGroupCycle(group) is { } disabledCycle) ReportGroupCycle(disabledCycle, at, add);
+                    if (GroupNestsTooDeep(group)) ReportNestingTooDeep("Trigger groups", at, add);
+                    else if (FindGroupCycle(group) is { } disabledCycle) ReportGroupCycle(disabledCycle, at, add);
                     break;
                 case { Enabled: false }:
                     break;
@@ -400,7 +462,7 @@ public static class BindingValidator
                     CheckCondition(condition.Condition, at, "A Condition trigger", self, bound, add);
                     break;
                 case HoldTrigger { FireOnRelease: true } hold when hold.MaxSeconds > 0f && hold.MaxSeconds < hold.HoldSeconds:
-                    add(IssueSeverity.Warning, IssueRules.ReleaseWindowTooShort, $"A Hold trigger fires on release after {hold.HoldSeconds:0.###} s but only up to {hold.MaxSeconds:0.###} s (it never fires).", at);
+                    add(IssueSeverity.Warning, IssueRules.ReleaseWindowTooShort, string.Create(CultureInfo.InvariantCulture, $"A Hold trigger fires on release after {hold.HoldSeconds:0.###} s but only up to {hold.MaxSeconds:0.###} s (it never fires)."), at);
                     break;
                 case TapTrigger { Taps: <= 1, TapSeconds: <= 0f }:
                     add(IssueSeverity.Info, IssueRules.TapOfAnyLength, "A single Tap of any length fires on every release (a Released trigger says so more plainly).", at);
@@ -418,12 +480,139 @@ public static class BindingValidator
     private static List<InputTrigger> FindGroupCycle(TriggerGroup group)
         => ResourceGraph.FindCycle<InputTrigger>(group, t => t is TriggerGroup g ? g.Triggers : System.Array.Empty<InputTrigger>());
 
+    // Groups nested inside groups, deeper than players evaluate them (they stay idle there). Checked before the cycle
+    // walk, which would otherwise recurse as deep as the groups go.
+    private static bool GroupNestsTooDeep(TriggerGroup group)
+        => ResourceGraph.ExceedsDepth<InputTrigger>(group, t => t is TriggerGroup g ? g.Triggers.Where(static c => c is TriggerGroup) : System.Array.Empty<InputTrigger>(), ReentryGuard.MaxDepth);
+
+    // What a player enters while evaluating one list's stages (ReentryGuard): trigger groups, macros reached through
+    // Sequence triggers, and branch modifiers, in any mix. The per-kind checks above count each kind on its own; the
+    // player counts them together, so a mix can be cut although each kind is within the limit.
+    private static IEnumerable<object> NestedStages(object stage)
+    {
+        switch (stage)
+        {
+            case TriggerGroup group:
+                foreach (var inner in StagesIn(group.Triggers)) yield return inner;
+                break;
+            case InputSequence sequence:
+                foreach (var node in sequence.Nodes)
+                {
+                    if (node is TriggerNode step)
+                        foreach (var inner in StagesIn(step.Triggers)) yield return inner;
+                    else if (node is ModifierNode { Modifier: BranchModifier branch }) yield return branch;
+                }
+                break;
+            case BranchModifier branch:
+                foreach (var chain in branch.Chains())
+                    foreach (var inner in StagesIn(chain)) yield return inner;
+                break;
+        }
+    }
+
+    private static IEnumerable<object> StagesIn(Godot.Collections.Array<InputTrigger> triggers)
+    {
+        if (triggers == null) yield break;
+        foreach (var trigger in triggers)
+        {
+            if (trigger is TriggerGroup group) yield return group;
+            else if (trigger is SequenceTrigger { Sequence: { } sequence }) yield return sequence;
+        }
+    }
+
+    private static IEnumerable<object> StagesIn(Godot.Collections.Array<InputModifier> modifiers)
+    {
+        if (modifiers == null) yield break;
+        foreach (var modifier in modifiers)
+            if (modifier is BranchModifier branch) yield return branch;
+    }
+
+    /// <summary>
+    /// The nesting checks a player applies to one evaluation of a list's stages, counted as it counts them: the depth
+    /// of all kinds together (<see cref="ReentryGuard.MaxDepth"/>; nothing more is reported when the per-kind checks
+    /// found a list too deep), and how many stages one evaluation enters in all (<see cref="ReentryGuard.MaxEntries"/>), where a
+    /// stage reached many ways (shared by both halves of a group or branch) counts once per way. Counted with a table
+    /// per stage and depth, so the walk is linear in the graph, not in the ways through it.
+    /// </summary>
+    private static void CheckNestedWork(Godot.Collections.Array<InputModifier> modifiers, Godot.Collections.Array<InputTrigger> triggers,
+        bool tooDeepReported, AddIssue add)
+    {
+        var roots = new List<(object Stage, string At)>();
+        if (modifiers != null)
+            for (int m = 0; m < modifiers.Count; m++)
+                if (modifiers[m] is BranchModifier branch) roots.Add((branch, $"modifier {m + 1}"));
+        if (triggers != null)
+            for (int t = 0; t < triggers.Count; t++)
+                if (triggers[t] is TriggerGroup group) roots.Add((group, $"trigger {t + 1}"));
+                else if (triggers[t] is SequenceTrigger { Sequence: { } sequence }) roots.Add((sequence, $"trigger {t + 1}"));
+        if (roots.Count == 0 || tooDeepReported) return;   // too deep already gives nothing: one error says so
+        foreach (var (stage, at) in roots)
+            if (ResourceGraph.ExceedsDepth(stage, NestedStages, ReentryGuard.MaxDepth))
+            {
+                add(IssueSeverity.Error, IssueRules.NestingTooDeep, $"Trigger groups, macros and branch modifiers nest more than {ReentryGuard.MaxDepth} deep together: players stop there and the binding gives nothing.", at);
+                return;
+            }
+        long work = 0;
+        var known = new Dictionary<(object, int), long>();
+        var onPath = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        foreach (var (stage, _) in roots)
+            work = System.Math.Min(work + Entries(stage, 0), ReentryGuard.MaxEntries + 1L);
+        if (work > ReentryGuard.MaxEntries)
+            add(IssueSeverity.Error, IssueRules.NestingTooManyPaths, string.Create(CultureInfo.InvariantCulture,
+                $"One evaluation would enter more than {ReentryGuard.MaxEntries:N0} trigger groups, macros and branch modifiers (a stage held twice by the stage above it, at many levels, is entered once per way): players stop there and the binding gives nothing."));
+
+        // Entries for a stage entered at a depth: itself and, within the depth limit, what it runs. A Switch branch runs
+        // one chain, the costliest counted; a Blend branch, a group and a macro (each of its steps) run all of them.
+        // Counts are capped just past the budget, so a product of capped counts stays far inside a long.
+        long Entries(object stage, int depth)
+        {
+            if (depth >= ReentryGuard.MaxDepth) return 1;   // refused there
+            if (known.TryGetValue((stage, depth), out long counted)) return counted;
+            if (!onPath.Add(stage)) return 0;   // a cycle, reported on its own
+            long total;
+            if (stage is BranchModifier { Mix: BranchMix.Switch } branch)
+            {
+                long costliest = 0;
+                foreach (var chain in branch.Chains())
+                {
+                    long sum = 0;
+                    foreach (var inner in StagesIn(chain)) sum = System.Math.Min(sum + Entries(inner, depth + 1), ReentryGuard.MaxEntries + 1L);
+                    costliest = System.Math.Max(costliest, sum);
+                }
+                total = costliest;
+            }
+            else
+            {
+                // A macro enters what its steps hold up to three times an evaluation: a step's triggers run in its update
+                // and again when the run restarts after completing (Enter), so a macro nested in a macro is stepped about
+                // 2.6 times per level (issue #128, a Beta 1 fix). Counted as three, an upper bound: the validator may
+                // report a chain that still runs, never miss one that is cut.
+                int times = stage is InputSequence ? 3 : 1;
+                total = 0;
+                foreach (var inner in NestedStages(stage)) total = System.Math.Min(total + times * Entries(inner, depth + 1), ReentryGuard.MaxEntries + 1L);
+            }
+            onPath.Remove(stage);
+            total = System.Math.Min(total + 1, ReentryGuard.MaxEntries + 1L);
+            known[(stage, depth)] = total;
+            return total;
+        }
+    }
+
+    private static void ReportNestingTooDeep(string what, string at, AddIssue add)
+        => add(IssueSeverity.Error, IssueRules.NestingTooDeep, $"{what} nest more than {ReentryGuard.MaxDepth} deep: players stop there and the binding gives nothing.", at);
+
     private static void ReportGroupCycle(List<InputTrigger> cycle, string at, AddIssue add)
         => add(IssueSeverity.Error, IssueRules.TriggerGroupCycle, $"A trigger group holds itself ({string.Join(" → ", cycle.ConvertAll(InputProfiler.NameOf))}): it stays idle.", at);
 
     // A group must not hold itself, should combine something, and its triggers are checked as a set's are.
     private static void CheckGroup(TriggerGroup group, string at, EnhancedInputAction self, HashSet<EnhancedInputAction> bound, AddIssue add)
     {
+        if (GroupNestsTooDeep(group))
+        {
+            ReportNestingTooDeep("Trigger groups", at, add);
+            return;
+        }
+        if (!FirstVisit(group, null)) return;
         if (FindGroupCycle(group) is { } cycle)
         {
             ReportGroupCycle(cycle, at, add);
@@ -449,6 +638,7 @@ public static class BindingValidator
         }
         if (sequence.FindNestedCycle() is { } nested)
             add(IssueSeverity.Error, IssueRules.SequenceNestedCycle, $"The macro contains itself through a Trigger step's Sequence trigger ({DescribeCycle(nested)}): that step never fires.", at);
+        else if (sequence.NestsTooDeep()) ReportNestingTooDeep("Macros (Sequence triggers on Trigger steps)", at, add);
         var start = sequence.Start;
         if (start == null)
         {
@@ -466,7 +656,7 @@ public static class BindingValidator
         foreach (var node in sequence.Nodes)
         {
             if (node == null) { add(IssueSeverity.Warning, IssueRules.EmptySlot, "Empty node slot in the sequence.", at); continue; }
-            string where = $"{at} node {node.Id} ({node.Describe()})";
+            string where = $"{at} node {node.Id} ({node.DescribeSafely()})";
             if (node is EndNode && reached.Contains(node.Id)) ends = true;
             if (node is ModifierNode wired)
             {
@@ -479,8 +669,8 @@ public static class BindingValidator
             }
             if (!reached.Contains(node.Id) && node is not StartNode)
                 add(IssueSeverity.Warning, IssueRules.SequenceUnreachableNode, "Nothing leads to this node: it is never reached.", where);
-            if (node.HasWindow && node.MaxSeconds > 0f && node.MinSeconds > node.MaxSeconds)
-                add(IssueSeverity.Warning, IssueRules.SequenceWindowSwapped, $"Its window opens at {node.MinSeconds:0.##} s but closes at {node.MaxSeconds:0.##} s: it never counts.", where);
+            if (node.Windowed() && node.MaxSeconds > 0f && node.MinSeconds > node.MaxSeconds)
+                add(IssueSeverity.Warning, IssueRules.SequenceWindowSwapped, string.Create(CultureInfo.InvariantCulture, $"Its window opens at {node.MinSeconds:0.##} s but closes at {node.MaxSeconds:0.##} s: it never counts."), where);
             switch (node)
             {
                 case PressNode press when press.Source == StepSource.Input ? press.Input == null || press.Input.Kind == SourceKind.None : press.Action == null:
@@ -506,7 +696,7 @@ public static class BindingValidator
                     add(IssueSeverity.Error, IssueRules.SequenceEmptyEvent, "This marker has no event name, action or effect.", where);
                     break;
                 case EventNode { Kind: SequenceEventKind.SetVariable } marker when !float.IsFinite(marker.Value):
-                    add(IssueSeverity.Error, IssueRules.SettingOutOfRange, $"This marker sets {marker.Variable} to {marker.Value}, which a setting cannot hold: it is never set.", where);
+                    add(IssueSeverity.Error, IssueRules.SettingOutOfRange, string.Create(CultureInfo.InvariantCulture, $"This marker sets {marker.Variable} to {marker.Value}, which a setting cannot hold: it is never set."), where);
                     break;
                 case ConditionNode wait:
                     CheckCondition(wait.Condition, where, "A condition step", self, bound, add);
@@ -514,7 +704,7 @@ public static class BindingValidator
             }
             if (node.Only != null) CheckCondition(node.Only, where, "A step's Only", self, bound, add);
             var actions = new List<EnhancedInputAction>();
-            if (node is PressNode or MotionNode or ChordNode or TriggerNode) node.CollectActions(actions);
+            if (node is PressNode or MotionNode or ChordNode or TriggerNode) node.GatherActions(actions);
             foreach (var action in actions)
                 if (action != null && action != self && !bound.Contains(action))
                     add(IssueSeverity.Warning, IssueRules.UnboundTriggerAction, $"This step waits for {action.Name}, which is not bound in any of these contexts.", where);
@@ -532,9 +722,9 @@ public static class BindingValidator
         {
             if (node == null) continue;
             if (!byId.TryAdd(node.Id, node))
-                add(IssueSeverity.Error, IssueRules.SequenceDuplicateId, $"Two nodes share id {node.Id} ({byId[node.Id].Describe()}, {node.Describe()}): links reach only the first.", $"{at} node {node.Id}");
+                add(IssueSeverity.Error, IssueRules.SequenceDuplicateId, $"Two nodes share id {node.Id} ({byId[node.Id].DescribeSafely()}, {node.DescribeSafely()}): links reach only the first.", $"{at} node {node.Id}");
         }
-        string Where(SequenceNode node) => $"{at} node {node.Id} ({node.Describe()})";
+        string Where(SequenceNode node) => $"{at} node {node.Id} ({node.DescribeSafely()})";
         IEnumerable<int> Next(int id) => sequence.NextIds(id).Where(byId.ContainsKey);
 
         foreach (var link in sequence.Links)
@@ -544,7 +734,7 @@ public static class BindingValidator
         {
             if (link == null) continue;
             bool fromOk = byId.TryGetValue(link.From, out var from) && from is ModifierNode;
-            bool toOk = byId.TryGetValue(link.To, out var to) && (to is ModifierNode || to.TakesValue);
+            bool toOk = byId.TryGetValue(link.To, out var to) && (to is ModifierNode || to.Takes());
             if (!fromOk || !toOk)
                 add(IssueSeverity.Error, IssueRules.SequenceDanglingLink, $"A value wire from node {link.From} to node {link.To} does not join a modifier node to a step or another modifier.", at);
         }
@@ -612,16 +802,16 @@ public static class BindingValidator
         {
             if (node.ReadsUnsupportedValue)
                 add(IssueSeverity.Error, IssueRules.SequenceStructuredValue, "This step reads a structured value (a pose, a ray, a contact, a pen…) as numbers, which loses its fields and flags: it never counts. Wait for the action's input or events with a Press step, or use a numeric action.", Where(node));
-            if (node.TakesValue)
+            if (node.Takes())
             {
                 var chain = sequence.ModifiersOf(node.Id);
-                var kind = node.StepValueKind;
+                var kind = node.StepKind();
                 foreach (var wired in chain)
                 {
                     if (wired.Modifier is not { Enabled: true }) continue;   // a disabled modifier never runs: nothing to skip
                     if (kind == null)
                         add(IssueSeverity.Warning, IssueRules.SequenceModifierKind, $"{BindingEditing.ShortName(wired.Modifier)} is wired into a step that runs no modifiers (it waits for an action's input or events).", Where(node));
-                    else if (!node.StepKindFromSamples && !wired.Modifier.SupportsValueKind(kind.Value))
+                    else if (!node.StepKindFromSamples && !wired.Modifier.SupportsKind(kind.Value))
                         add(IssueSeverity.Warning, IssueRules.SequenceModifierKind, $"{BindingEditing.ShortName(wired.Modifier)} cannot apply to this step's {kind.Value} value: it is skipped.", Where(node));
                 }
             }
@@ -657,9 +847,9 @@ public static class BindingValidator
             var signatures = new Dictionary<string, SequenceNode>();
             foreach (var step in waited)
             {
-                string signature = $"{step.GetType().Name}|{step.Describe()}|{step.Only?.Describe()}|{step.MinSeconds}|{step.MaxSeconds}";
+                string signature = $"{step.GetType().Name}|{step.DescribeSafely()}|{step.Only?.DescribeSafely()}|{step.MinSeconds}|{step.MaxSeconds}";
                 if (!signatures.TryAdd(signature, step))
-                    add(IssueSeverity.Warning, IssueRules.SequenceAmbiguousAlternatives, $"Two alternatives after this step both wait for {step.Describe()}: the first always wins, so the way after node {step.Id} is never taken.", Where(node));
+                    add(IssueSeverity.Warning, IssueRules.SequenceAmbiguousAlternatives, $"Two alternatives after this step both wait for {step.DescribeSafely()}: the first always wins, so the way after node {step.Id} is never taken.", Where(node));
             }
         }
     }
@@ -670,9 +860,9 @@ public static class BindingValidator
     /// Each firing would raise the event again on the next frame, without end. <paramref name="eventsOf"/> gives an
     /// action's events as they apply: its own, or as a layout has them. Self-loops and loops through others alike.
     /// </summary>
-    internal static List<(ActionEvent Event, string Path)> EventLoopsOf(EnhancedInputAction action, System.Func<EnhancedInputAction, IList<ActionEvent>> eventsOf)
+    internal static List<(ActionEventEffect Event, string Path)> EventLoopsOf(EnhancedInputAction action, System.Func<EnhancedInputAction, IList<ActionEventEffect>> eventsOf)
     {
-        var loops = new List<(ActionEvent, string)>();
+        var loops = new List<(ActionEventEffect, string)>();
         var own = action == null ? null : eventsOf(action);
         if (own == null) return loops;
         foreach (var e in own)
@@ -694,7 +884,7 @@ public static class BindingValidator
     }
 
     // A fire-action event at a moment of its action's own phases (which a fired action goes through again).
-    private static bool FiresOnItsMoments(ActionEvent e)
+    private static bool FiresOnItsMoments(ActionEventEffect e)
         => e != null && e.Kind == SequenceEventKind.FireAction && e.Action != null && IsPhaseMoment(e.When);
 
     /// <summary>
@@ -711,6 +901,12 @@ public static class BindingValidator
         if (ConditionGraph.FindCycle(condition) is { } cycle)
         {
             add(IssueSeverity.Error, IssueRules.ConditionCycle, $"{owner}'s condition holds itself ({ConditionGraph.Describe(cycle)}): it never holds.", at);
+            return;
+        }
+        // Too deep to ask whole: reported once, at the top, and not walked (the walk would go as deep as the conditions).
+        if (ConditionGraph.NestsTooDeep(condition))
+        {
+            add(IssueSeverity.Error, IssueRules.NestingTooDeep, $"{owner}'s conditions nest more than {ConditionGuard.MaxDepth} deep: players stop there and it never holds.", at);
             return;
         }
         CheckConditionParts(condition, at, owner, self, bound, add);
@@ -772,7 +968,7 @@ public static class BindingValidator
         }
 
         var actions = new List<EnhancedInputAction>();
-        condition.CollectActions(actions);
+        condition.GatherActions(actions);
         bool needsAction = condition is ActionHeldCondition or ActionTriggeredCondition or ActionEventCondition or ActionValueCondition or ActionStatusCondition or OptionCondition;
         string name = condition.GetType().Name;
         if (needsAction && actions.Count == 0)
@@ -804,9 +1000,9 @@ public static class BindingValidator
     {
         if (modifier is not { Enabled: true } || self == null) return null;
         var kind = self.ValueKind;
-        if (!ValueFields.IsStructured(kind)) return modifier.SupportsValueKind(kind) ? kind : null;
+        if (!ValueFields.IsStructured(kind)) return modifier.SupportsKind(kind) ? kind : null;
         var field = ValueFields.Resolve(kind, modifier.Field);
-        return modifier is not FieldMaskModifier && modifier.Supports(kind, field) ? modifier.ContextKindFor(kind, field) : null;
+        return modifier is not FieldMaskModifier && modifier.SupportsField(kind, field) ? modifier.ContextKindFor(kind, field) : null;
     }
 
     // A modifier that reads another action needs one, bound somewhere; a branch's chains are checked too. seen: the
@@ -830,6 +1026,9 @@ public static class BindingValidator
             case LatchModifier { Mode: LatchMode.Sample } latch:
                 (needs, needed, what) = (true, latch.Action, "A Latch modifier in Sample mode");
                 break;
+            case BranchModifier branch when BranchModifier.NestsTooDeep(branch):
+                ReportNestingTooDeep("Branch modifiers", at, add);
+                return;
             case BranchModifier branch when BranchModifier.FindCycle(branch) is { } cycle:
                 // Not walked further: its chains would lead back to it without end.
                 add(IssueSeverity.Error, IssueRules.ModifierCycle, $"A Branch modifier holds itself ({DescribeCycle(cycle)}): there it passes its value through.", at);
@@ -853,11 +1052,11 @@ public static class BindingValidator
         string problem = stage switch
         {
             DeadzoneModifier deadzone when !(deadzone.Upper > deadzone.Lower)
-                => $"A Deadzone modifier's Upper ({deadzone.Upper:0.###}) is not above its Lower ({deadzone.Lower:0.###}): any value past Lower is at full strength.",
+                => string.Create(CultureInfo.InvariantCulture, $"A Deadzone modifier's Upper ({deadzone.Upper:0.###}) is not above its Lower ({deadzone.Lower:0.###}): any value past Lower is at full strength."),
             SmoothingModifier { Mode: SmoothingMode.Average or SmoothingMode.Median, Samples: < 1 } smoothing
                 => $"A Smoothing modifier keeps {smoothing.Samples} samples: it keeps one, and smooths nothing.",
             QuantizeModifier { Mode: QuantizeMode.Steps } quantize when !(quantize.Step > 0f)
-                => $"A Quantize modifier's Step ({quantize.Step:0.###}) is not above zero: values pass unchanged.",
+                => string.Create(CultureInfo.InvariantCulture, $"A Quantize modifier's Step ({quantize.Step:0.###}) is not above zero: values pass unchanged."),
             QuantizeModifier { Mode: QuantizeMode.Directions, Directions: < 2 } quantize
                 => $"A Quantize modifier snaps to {quantize.Directions} directions (two at least): directions pass unchanged.",
             RemapModifier remap when EmptyRange(remap.InputMin, remap.InputMax, axes)
@@ -865,7 +1064,7 @@ public static class BindingValidator
             TapTrigger { Taps: < 1 } tap
                 => $"A Tap trigger asks for {tap.Taps} taps: it is a single tap.",
             PulseTrigger pulse when !(pulse.IntervalSeconds > 0f)
-                => $"A Pulse trigger's IntervalSeconds ({pulse.IntervalSeconds:0.###}) is not above zero: it pulses at every evaluation.",
+                => string.Create(CultureInfo.InvariantCulture, $"A Pulse trigger's IntervalSeconds ({pulse.IntervalSeconds:0.###}) is not above zero: it pulses at every evaluation."),
             _ => null,
         };
         if (problem != null) add(IssueSeverity.Warning, IssueRules.SettingOutOfRange, problem, at);
@@ -881,6 +1080,7 @@ public static class BindingValidator
     // A branch's options must be its Enum action's, and the chains it runs are checked like any list.
     private static void CheckBranch(BranchModifier branch, string at, EnhancedInputAction self, HashSet<EnhancedInputAction> bound, AddIssue add, ActionValueKind? seen)
     {
+        if (!FirstVisit(branch, seen)) return;
         bool blend = branch.Mix == BranchMix.Blend;
         bool cases = !blend && branch.Condition == BranchCondition.OptionCases;
         if (!blend && branch.Condition == BranchCondition.Condition)
@@ -922,7 +1122,7 @@ public static class BindingValidator
             var kind = seen;
             bool runs = kind != null && modifier is { Enabled: true };
             CheckModifier(modifier, where, self, bound, add, runs ? kind : null);
-            if (runs && !modifier.SupportsValueKind(kind.Value))
+            if (runs && !modifier.SupportsKind(kind.Value))
                 add(IssueSeverity.Error, IssueRules.UnsupportedModifier,
                     ValueFields.IsStructured(self.ValueKind)
                         ? $"{InputProfiler.NameOf(modifier)} inside a Branch modifier receives {kind.Value} values here (a field of the {self.ValueKind} value) and does not work on them (it is skipped)."
@@ -955,15 +1155,31 @@ public static class BindingValidator
             foreach (var binding in context.Bindings)
             {
                 if (binding?.Action == null) continue;
-                foreach (var trigger in TriggerGroup.Leaves(binding.Triggers, enabledOnly: true)) collector.Trigger(trigger);
-                foreach (var modifier in binding.Modifiers) collector.Modifier(modifier);
-                Note(binding.Action);
+                if (ReadsSafely(collector, binding.Triggers, binding.Modifiers) is not { } threw) Note(binding.Action);
+                else
+                {
+                    collector.Clear();
+                    if (!issues.Exists(i => i.Rule == IssueRules.StageThrew && ReferenceEquals(i.Binding, binding)))
+                        issues.Add(new BindingIssue
+                        {
+                            Severity = IssueSeverity.Error, Context = context, Binding = binding, BindingIndex = context.Bindings.IndexOf(binding),
+                            Action = binding.Action, Rule = IssueRules.StageThrew, Message = StageThrewMessage(threw, "binding"), Subject = threw.Where,
+                        });
+                }
             }
         foreach (var action in actions)
         {
-            foreach (var trigger in TriggerGroup.Leaves(action.Triggers, enabledOnly: true)) collector.Trigger(trigger);
-            foreach (var modifier in action.Modifiers) collector.Modifier(modifier);
-            Note(action);
+            if (ReadsSafely(collector, action.Triggers, action.Modifiers) is not { } threw) Note(action);
+            else
+            {
+                collector.Clear();
+                if (!issues.Exists(i => i.Rule == IssueRules.StageThrew && i.Action == action && i.Binding == null))
+                    issues.Add(new BindingIssue
+                    {
+                        Severity = IssueSeverity.Error, Action = action, Rule = IssueRules.StageThrew,
+                        Message = $"{action.Name}: {StageThrewMessage(threw, "action's own stages")}", Subject = threw.Where,
+                    });
+            }
         }
 
         foreach (var action in actions)
@@ -994,6 +1210,20 @@ public static class BindingValidator
                 Message = $"{action.Name} reads actions that read it back ({string.Join(" → ", path)}): within that loop one of them sees the other as it was at its previous evaluation.",
             });
         }
+    }
+
+    // What stages read, into the collector; the failure when a stage of the project's throws on the way.
+    private static StageFault ReadsSafely(ReadCollector collector, Godot.Collections.Array<InputTrigger> triggers, Godot.Collections.Array<InputModifier> modifiers)
+    {
+        var outer = StageGuard.BeginScope();
+        StageFault threw;
+        try
+        {
+            foreach (var trigger in TriggerGroup.Leaves(triggers, enabledOnly: true)) collector.Trigger(trigger);
+            foreach (var modifier in modifiers) collector.Modifier(modifier);
+        }
+        finally { threw = StageGuard.EndScope(outer); }
+        return threw;
     }
 
     /// <summary>
@@ -1149,6 +1379,26 @@ internal static class IssueRules
 
     /// <summary>A composite input nests composites deeper than <see cref="InputSource.MaxCompositeDepth"/>.</summary>
     public const string SourceTooDeep = "source-too-deep";
+    public const string NestingTooDeep = "nesting-too-deep";
+
+    /// <summary>
+    /// One evaluation of a list's stages would enter more trigger groups, macros and branch modifiers than players
+    /// allow (<see cref="ReentryGuard.MaxEntries"/>): a stage reached many ways counts once per way.
+    /// </summary>
+    public const string NestingTooManyPaths = "nesting-too-many-paths";
+
+    /// <summary>
+    /// A stage of the project's (a custom modifier, trigger, condition or sequence node) threw while the validator read
+    /// what players read of it (what it reads, the kinds and fields it supports, its role): players refuse the binding
+    /// or action while it does (see <see cref="StageGuard"/>).
+    /// </summary>
+    public const string StageThrew = "stage-threw";
+
+    /// <summary>
+    /// An input that is not one (a sentinel joypad button or axis, a side on a key that has none, a composite whose part
+    /// count does not fit its mode…): it has no source path (<see cref="InputSourcePath"/>).
+    /// </summary>
+    public const string InvalidSource = "invalid-source";
     public const string ModifierCycle = "modifier-cycle";
     public const string SequenceNestedCycle = "sequence-nested-cycle";
     public const string ActionReadCycle = "action-read-cycle";
@@ -1224,6 +1474,10 @@ internal static class IssueRules
         [StatusKindMismatch] = "Status the action's kind never has",
         [SourceCycle] = "Input holds itself",
         [SourceTooDeep] = "Input nested too deep",
+        [NestingTooDeep] = "Nested too deep",
+        [NestingTooManyPaths] = "Nested too many ways",
+        [StageThrew] = "A stage threw",
+        [InvalidSource] = "Input is not an input",
         [ModifierCycle] = "Branch holds itself",
         [SequenceNestedCycle] = "Macro holds itself",
         [ActionReadCycle] = "Actions read each other",

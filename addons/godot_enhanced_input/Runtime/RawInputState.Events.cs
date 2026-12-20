@@ -88,10 +88,12 @@ internal sealed partial class RawInputState
             {
                 if (!StageAllows(stage, raising: mouseButton.Pressed)) return false;
                 bool wheel = IsWheel(mouseButton.ButtonIndex);
+                // A wheel notch whose amount is not a finite number is a broken sample: its movement is dropped.
+                if (wheel && mouseButton.Pressed && !float.IsFinite(mouseButton.Factor)) return false;
                 float strength = mouseButton.Factor > 0f && wheel ? mouseButton.Factor : 1f;
                 Set(SourceKey.ForMouseButton(mouseButton.ButtonIndex), mouseButton.Pressed ? strength : 0f);
                 if (wheel && mouseButton.Pressed) _wheel += WheelDirection(mouseButton.ButtonIndex) * strength;
-                if (stage != IntakeStage.Unhandled) SetMousePosition(mouseButton.Position);
+                if (stage != IntakeStage.Unhandled && Finite(mouseButton.Position)) SetMousePosition(mouseButton.Position);
                 if (mouseButton.ButtonIndex == MouseButton.Left && !mouseButton.Pressed)
                 {
                     Set(SourceKey.ForPen(PenChannel.Pressure), 0f);
@@ -104,11 +106,13 @@ internal sealed partial class RawInputState
                 // Position is never contested by the GUI; movement is "raising" input.
                 if (stage != IntakeStage.Unhandled)
                 {
-                    SetMousePosition(motion.Position);
+                    if (Finite(motion.Position)) SetMousePosition(motion.Position);
                     // Pen data rides on motion events. A mouse dragged with its left button reports pressure 1 on
                     // some platforms, so only a pressure between 0 and 1, tilt or the eraser shows a pen is there.
-                    if ((motion.Pressure > 0f && motion.Pressure < 1f) || motion.Tilt != Vector2.Zero || motion.PenInverted) PenSeen = true;
-                    if (PenSeen && (motion.Pressure > 0f || motion.Tilt != Vector2.Zero || motion.PenInverted || GetCurrent(SourceKey.ForPen(PenChannel.Pressure)) != Vector4.Zero))
+                    // A pen sample that is not finite is broken: the pen keeps its last reading.
+                    bool penFinite = float.IsFinite(motion.Pressure) && Finite(motion.Tilt);
+                    if (penFinite && ((motion.Pressure > 0f && motion.Pressure < 1f) || motion.Tilt != Vector2.Zero || motion.PenInverted)) PenSeen = true;
+                    if (penFinite && PenSeen && (motion.Pressure > 0f || motion.Tilt != Vector2.Zero || motion.PenInverted || GetCurrent(SourceKey.ForPen(PenChannel.Pressure)) != Vector4.Zero))
                     {
                         Set(SourceKey.ForPen(PenChannel.Pressure), motion.Pressure);
                         Set(SourceKey.ForPen(PenChannel.Tilt), V4(motion.Tilt.X, motion.Tilt.Y, 0f));
@@ -117,14 +121,15 @@ internal sealed partial class RawInputState
                 }
                 if (StageAllows(stage, raising: true))
                 {
-                    _motion += motion.Relative;
-                    _screenMotion += motion.ScreenRelative;
+                    // A movement that is not finite is dropped, not added.
+                    if (Finite(motion.Relative)) _motion += motion.Relative;
+                    if (Finite(motion.ScreenRelative)) _screenMotion += motion.ScreenRelative;
                 }
                 return true;
             }
             case InputEventPanGesture pan:
             {
-                if (!StageAllows(stage, raising: true)) return false;
+                if (!StageAllows(stage, raising: true) || !Finite(pan.Delta)) return false;
                 _wheel += pan.Delta;
                 return true;
             }
@@ -137,8 +142,11 @@ internal sealed partial class RawInputState
             case InputEventJoypadMotion joyMotion:
             {
                 var key = SourceKey.ForJoyAxis(joyMotion.Axis, joyMotion.Device);
-                float previous = GetCurrent(key).X;
                 float value = joyMotion.AxisValue;
+                // A reading that is not a finite number is a broken sample: dropped, so the axis keeps its last valid
+                // value (a release is a reading of 0, never a broken one). Sign would also throw on NaN.
+                if (!float.IsFinite(value)) return false;
+                float previous = GetCurrent(key).X;
                 if (previous != 0f && value != 0f && Mathf.Sign(value) != Mathf.Sign(previous))
                 {
                     // A reversal is a release of the old direction and a press of the new one. The release
@@ -157,8 +165,18 @@ internal sealed partial class RawInputState
             {
                 bool down = touch.Pressed && !touch.Canceled;
                 if (!StageAllows(stage, raising: down)) return false;
-                GestureTouch(touch.Index, touch.Position, down, touch.Canceled);
-                Set(SourceKey.ForTouch(TouchChannel.Position, touch.Index), V4(touch.Position.X, touch.Position.Y, 0f));
+                // The touch and the lift always count; a position that is not finite is not taken (the finger keeps its
+                // last valid one, and a gesture its last valid point).
+                if (Finite(touch.Position))
+                {
+                    GestureTouch(touch.Index, touch.Position, down, touch.Canceled);
+                    Set(SourceKey.ForTouch(TouchChannel.Position, touch.Index), V4(touch.Position.X, touch.Position.Y, 0f));
+                }
+                else if (!down)
+                {
+                    _gestureFingers.Remove(touch.Index);
+                    _gestureTracks.Remove(touch.Index);
+                }
                 var pressed = SourceKey.ForTouch(TouchChannel.Pressed, touch.Index);
                 // A touch the system took away (a system gesture, an incoming call) was not lifted.
                 if (touch.Canceled)
@@ -181,35 +199,42 @@ internal sealed partial class RawInputState
             case InputEventScreenDrag drag:
             {
                 // Like the mouse: position is never contested; movement is "raising" input.
-                if (stage != IntakeStage.Unhandled)
+                // A part that is not finite is a broken sample: not taken (positions, pressure and speed keep their
+                // last valid values; a movement is dropped).
+                bool positionFinite = Finite(drag.Position), velocityFinite = Finite(drag.Velocity);
+                if (stage != IntakeStage.Unhandled && positionFinite)
                     Set(SourceKey.ForTouch(TouchChannel.Position, drag.Index), V4(drag.Position.X, drag.Position.Y, 0f));
                 if (stage != IntakeStage.Unhandled)
                 {
-                    Set(SourceKey.ForTouch(TouchChannel.Pressure, drag.Index), drag.Pressure);
-                    Set(SourceKey.ForTouch(TouchChannel.Velocity, drag.Index), V4(drag.Velocity.X, drag.Velocity.Y, 0f));
+                    if (float.IsFinite(drag.Pressure)) Set(SourceKey.ForTouch(TouchChannel.Pressure, drag.Index), drag.Pressure);
+                    if (velocityFinite) Set(SourceKey.ForTouch(TouchChannel.Velocity, drag.Index), V4(drag.Velocity.X, drag.Velocity.Y, 0f));
                 }
                 if (StageAllows(stage, raising: true))
                 {
-                    AddTouchDrag(drag.Index, drag.Relative);
-                    GestureDrag(drag.Index, drag.Position, drag.Velocity);
+                    if (Finite(drag.Relative)) AddTouchDrag(drag.Index, drag.Relative);
+                    if (positionFinite && velocityFinite) GestureDrag(drag.Index, drag.Position, drag.Velocity);
                 }
                 return true;
             }
             case InputEventMagnifyGesture magnify:
             {
-                if (!StageAllows(stage, raising: true)) return false;
+                if (!StageAllows(stage, raising: true) || !float.IsFinite(magnify.Factor)) return false;
                 _pinch += magnify.Factor - 1f;
                 return true;
             }
             case InputEventAction action:
             {
                 if (!StageAllows(stage, raising: action.Pressed)) return false;
+                if (action.Pressed && !float.IsFinite(action.Strength)) return false;   // broken: keeps its last strength
                 Set(SourceKey.ForInputMapAction(action.Action), action.Pressed ? action.Strength : 0f);
                 return true;
             }
         }
         return false;
     }
+
+    // Whether a sample's numbers are all finite: one that is not (NaN, an infinity) is a broken sample, never taken.
+    private static bool Finite(Vector2 v) => float.IsFinite(v.X) && float.IsFinite(v.Y);
 
     private static bool StageAllows(IntakeStage stage, bool raising) => stage switch
     {

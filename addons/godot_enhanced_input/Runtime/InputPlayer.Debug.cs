@@ -10,6 +10,7 @@ internal partial class InputPlayer
     /// their flags and ignored sources, a running capture, profile overrides, and every action's phase,
     /// value, last events and timings (only non-idle ones with <paramref name="onlyActive"/>).
     /// </summary>
+    [Godot.IgnoreMember]
     public string DescribeState(bool onlyActive = false)
     {
         var text = new StringBuilder();
@@ -55,7 +56,7 @@ internal partial class InputPlayer
             text.Append($"    {state.Action?.Name,-16} {state.Phase,-9} {state.Value,-20}");
             if (state.LastTick == _tick && state.Events != ActionEvents.None) text.Append($" [{state.Events}]");
             if (state.Phase != TriggerPhase.Idle || state.ElapsedSeconds > 0)
-                text.Append($" {state.ElapsedSeconds:0.000}s / {state.TriggeredSeconds:0.000}s");
+                text.Append(System.Globalization.CultureInfo.InvariantCulture, $" {state.ElapsedSeconds:0.000}s / {state.TriggeredSeconds:0.000}s");
             text.AppendLine();
         }
         if (shown == 0) text.AppendLine(onlyActive ? "    (none active)" : "    (none evaluated yet)");

@@ -1,0 +1,65 @@
+# Engine and managed-bridge errors the test suite provokes on purpose (read by Test-EngineLog.ps1).
+#
+# Every ERROR:/SCRIPT ERROR:/USER ERROR:/FATAL line in a test run's output, and every line that says "Handle is not
+# initialized", "nonexistent connection" or "Program crashed", must match one of these patterns or the run fails. The
+# add-on's own "ERROR: [GodotEnhancedInput] ..." diagnostics are not engine errors and need no entry.
+#
+# How a test declares an error it provokes: add one line here, in the same change as the test,
+#   <the test class, namespace included> | <.NET regular expression matched against the whole log line>
+# An entry may add two narrowing fields, in this order:
+#   ... | after: <.NET regular expression, multiline, matched against the next 6 lines: the engine's "at:" line and the
+#         start of the C# backtrace>
+#   ... | max: <how many such lines one log may have>
+# A line that matches the pattern but not its "after:", or one more than its "max:", is not allowed by that entry.
+# The class must exist in GodotEnhancedInput.Tests (checked). Make the pattern as narrow as the error allows: anchor it
+# with ^, and include what only this test's error has, such as the temporary folder it uses, the function it calls or
+# the message its fault throws. Never add an error the test does not mean to cause: that is a defect to fix (or, with
+# the owner's approval, a known defect below, with its issue).
+
+# Behaviour parity: rows check that a C# member is not reachable from GDScript, so the engine reports the call.
+GodotEnhancedInput.Tests.Api.Behavior.BehaviorParityTests | ^SCRIPT ERROR: Invalid call\. Nonexistent function '[^']+' in base '(Resource \(PredicateCondition\.cs\)|Node \(EnhancedInput\.cs\)|Control \(TouchLayoutRoot\)|RefCounted \((InputUser|InputUserDiagnostics|InputUserHaptics|InputUserProfiles|RebindCapture)\))'\.$
+# A scripted stage that calls a method of nothing.
+GodotEnhancedInput.Tests.Core.ScriptedStageSafetyTests | ^SCRIPT ERROR: Invalid call\. Nonexistent function 'no_such_method' in base 'Nil'\.$
+# The profiler stream with no debugger attached.
+GodotEnhancedInput.Tests.Diagnostics.DebuggerStreamFaultTests | ^ERROR: Can't send message\. No active debugger$
+# A pad axis outside JoyAxis's range.
+GodotEnhancedInput.Tests.HostileInputTests | ^ERROR: Condition "p_axis < JoyAxis::INVALID \|\| p_axis > JoyAxis::MAX" is true\.$
+# A prompt handler that throws, caught and logged by the bridge.
+GodotEnhancedInput.Tests.Prompts.PromptChangeTests | ^ERROR: System\.InvalidOperationException: a failing prompt handler$
+# Saves into, and loads from, damaged files in the test's own temporary folders (gei-resource-save-*).
+GodotEnhancedInput.Tests.EditorResourceSaveTests | ^ERROR: .*gei-resource-save-[^\\/]+[\\/]action\.t?res\b
+GodotEnhancedInput.Tests.EditorResourceSaveTests | ^ERROR: Invalid string length, corrupt binary resource\.$
+# Import InputMap into folders holding damaged action files, in the test's own temporary folders
+# (gei-inputmap-import-<process>-<guid>): the preflight loads each one it would write over, and Godot reports why it
+# does not load (an empty file, text that is no resource, a broken header).
+GodotEnhancedInput.Tests.EditorInputMapImportTests | ^ERROR: .*[\\/]gei-inputmap-import-\d+-[0-9a-f]{32}[\\/](move_left|zzz|input_map|Input_Map_\d+|a|c)\.tres:\d+ - Parse Error: .*$
+GodotEnhancedInput.Tests.EditorInputMapImportTests | ^ERROR: Failed loading resource: .*[\\/]gei-inputmap-import-\d+-[0-9a-f]{32}[\\/](move_left|zzz|input_map|Input_Map_\d+|a|c)\.tres\.$
+GodotEnhancedInput.Tests.EditorInputMapImportTests | ^ERROR: Error loading resource: '.*[\\/]gei-inputmap-import-\d+-[0-9a-f]{32}[\\/](move_left|zzz|input_map|Input_Map_\d+|a|c)\.tres'\.$
+# A generated class whose config is missing or lacks an action: KindsInput's ConfigPath (res://kinds.tres) names no
+# file, so Godot reports the failed load, and the class says once what is missing.
+GodotEnhancedInput.Tests.Core.CodeGenTests | ^ERROR: (Cannot open file 'res://kinds\.tres'\.|Error loading resource: 'res://kinds\.tres'\.|Failed loading resource: res://kinds\.tres\.)$
+GodotEnhancedInput.Tests.Core.CodeGenTests | ^ERROR: KindsInput: (the config at res://kinds\.tres could not be loaded|no config was given); every action and mapping context of KindsInput is null\.$
+GodotEnhancedInput.Tests.Core.CodeGenTests | ^ERROR: KindsInput: no action 'kind_digital' in the config; regenerate the class\.$
+
+# Known defect, approved for Alpha 6 (owner, 2026-12-18); cause unconfirmed; Beta 1 issue: teardown disconnect.
+# A behaviour-parity world's explicit teardown now and then finds one of a user's C# event-signal middlemen already
+# disconnected. Allowed only as seen: the exact message, about a parity user (p1/p2), an InputUser middleman of the
+# signal it names, raised by the managed Dispose that ParityWorld.Dispose calls (not by a finalizer, not during a row),
+# at most once per log. Any other disconnect still fails.
+GodotEnhancedInput.Tests.Api.Behavior.BehaviorParityTests | ^ERROR: Attempt to disconnect a nonexistent connection from 'p[12] \(user \d+\.\d+@\d+\)'\. Signal: '(?<signal>[A-Za-z]+)', callable: 'RefCounted\(InputUser\.cs\)::EventSignalMiddleman::\k<signal>'\.$ | after: ^\s+C# backtrace \(most recent call first\):\n\s+\[0\] void Godot\.GodotObject\.Dispose\(bool\)\n\s+\[1\] void Godot\.GodotObject\.Dispose\(\)\n\s+\[2\] void GodotEnhancedInput\.Tests\.Api\.Behavior\.ParityWorld\.Dispose\(\)( |$) | max: 1
+
+# Other known defects: none approved. Errors seen in a full run that no test means to cause fail the check until fixed or
+# approved here with their issue. The four seen at 186a65de from tests and TouchLayoutRoot are fixed, and so are the
+# exit leaks ("Leaked unsafe reference to object: user ...", "1 resources still in use at exit": InputTesters the
+# GDScript sweep made and never closed). Seen before now and then, and not allowed:
+# - From finalizer timing: "ERROR: Attempt to disconnect a nonexistent connection from '<RefCounted#...>'.
+#   Signal: '...', callable: 'RefCounted(InputUser*.cs)::EventSignalMiddleman::...'" from GodotObject.Finalize, the
+#   bridge-lifetime class of #169.
+# A read whose piece Godot cannot allocate (TextFiles.Faults.FailNextReadOf asks for 2^61 bytes): Godot's own allocation
+# failure, two "mem" and two "mem_new" lines and one resize error (with that size) for each of the class's 11 failed reads.
+# The maximums are those counts, so a real allocation failure anywhere else in the run is one too many and fails it. The
+# "at:" line is matched with or without its class: Windows builds print "at: FileAccess::get_buffer (", Linux and macOS
+# builds "at: get_buffer (".
+GodotEnhancedInput.Tests.ReadFailureTests | ^ERROR: Can't resize data to 2305843009213693952 elements\.$ | after: ^\s+at: (FileAccess::)?get_buffer \( | max: 11
+GodotEnhancedInput.Tests.ReadFailureTests | ^ERROR: Parameter "mem" is null\.$ | after: ^\s+at: (Memory::)?alloc_static \( | max: 22
+GodotEnhancedInput.Tests.ReadFailureTests | ^ERROR: Parameter "mem_new" is null\.$ | after: ^\s+at: (CowData<unsigned char>::)?_alloc_exact \( | max: 22

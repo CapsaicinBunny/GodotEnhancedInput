@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Godot;
+using System.Globalization;
 
 namespace GodotEnhancedInput;
 
@@ -56,10 +57,10 @@ public partial class ActionValueCondition : InputCondition
         string what = Component is >= 0 and <= 3 ? $"{NameOf(Action)}.{"xyzw"[Component]}" : NameOf(Action);
         return Comparison switch
         {
-            ValueComparison.Below => $"{what} ≤ {Level:0.###}",
-            ValueComparison.Between => $"{what} in {Level:0.###}…{UpperLevel:0.###}",
-            ValueComparison.Outside => $"{what} outside {Level:0.###}…{UpperLevel:0.###}",
-            _ => $"{what} ≥ {Level:0.###}",
+            ValueComparison.Below => string.Create(CultureInfo.InvariantCulture, $"{what} ≤ {Level:0.###}"),
+            ValueComparison.Between => string.Create(CultureInfo.InvariantCulture, $"{what} in {Level:0.###}…{UpperLevel:0.###}"),
+            ValueComparison.Outside => string.Create(CultureInfo.InvariantCulture, $"{what} outside {Level:0.###}…{UpperLevel:0.###}"),
+            _ => string.Create(CultureInfo.InvariantCulture, $"{what} ≥ {Level:0.###}"),
         };
     }
 }

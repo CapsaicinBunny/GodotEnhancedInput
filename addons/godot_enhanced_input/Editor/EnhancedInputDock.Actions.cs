@@ -306,10 +306,10 @@ public partial class EnhancedInputDock
     private void ChangeAction(string label, EnhancedInputAction action, IReadOnlyList<(StringName Property, Variant Value)> changes)
     {
         if (action == null || changes.Count == 0) return;
-        _plugin.GetUndoRedo().Commit(label, undo =>
+        Commit(label, undo =>
         {
             foreach (var (property, value) in changes) undo.SetProperty(action, property, value);
-        }, this, MethodName.SaveAction, action);
+        }, MethodName.SaveAction, action);
     }
 
     private void SaveAction(EnhancedInputAction action)
@@ -317,8 +317,8 @@ public partial class EnhancedInputDock
         var path = action.ResourcePath;
         if (!string.IsNullOrEmpty(path) && !path.Contains("::"))
         {
-            var error = ResourceSaver.Save(action, path);
-            if (error != Error.Ok) SetStatus($"Could not save {path}: {error}");
+            var error = SafeResourceSave.Save(action, path);
+            if (error != Error.Ok) SetStatus(SafeResourceSave.Failure(path, error, edit: true));
             Revalidate();
             return;
         }

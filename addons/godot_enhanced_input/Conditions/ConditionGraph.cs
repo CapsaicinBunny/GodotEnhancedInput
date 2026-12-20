@@ -26,6 +26,9 @@ public static class ConditionGraph
         return path.GetRange(start, path.Count - start);
     }
 
+    /// <summary>Whether conditions nest inside <paramref name="root"/> more than <see cref="ConditionGuard.MaxDepth"/> deep (never asked whole).</summary>
+    internal static bool NestsTooDeep(InputCondition root) => ResourceGraph.ExceedsDepth(root, ChildrenOf, ConditionGuard.MaxDepth);
+
     /// <summary>Whether <paramref name="target"/> is <paramref name="root"/> or held by it, at any depth (safe on cycles).</summary>
     public static bool Contains(InputCondition root, InputCondition target) => ResourceGraph.Reaches(root, target, ChildrenOf);
 
@@ -46,16 +49,16 @@ public static class ConditionGraph
     private static List<InputCondition> ChildrenOf(InputCondition condition)
     {
         var children = new List<InputCondition>();
-        condition.CollectConditions(children);
+        condition.GatherConditions(children);
         return children;
     }
 }
 
 /// <summary>
 /// Stops a walk through conditions from entering the same condition again while it is still inside it, for the same
-/// question: the same player and action when asking, the same list when collecting actions. It is a stack of what is
+/// question: the same user and action when asking, the same list when collecting actions. It is a stack of what is
 /// being walked, by reference, so it allocates nothing after first use. A shared condition asked again for another
-/// action (a rule reading another action whose trigger shares it) is not a repeat: the player orders actions itself.
+/// action (a rule reading another action whose trigger shares it) is not a repeat: the user orders actions itself.
 /// </summary>
 internal static class ConditionGuard
 {

@@ -7,13 +7,20 @@ what changing it means.
 | Tier | What is in it | Promise |
 | --- | --- | --- |
 | **Gameplay** | The host, users, frames, actions, contexts, routes, resources, built-in modifiers, triggers, conditions and sequence nodes, scene nodes | Stable from v1.0: a breaking change waits for a major version |
-| **Extension** | What custom code builds on: `InputModifier`, `InputTrigger`, `InputCondition`, `SequenceNode` and their contexts and memories, `InputBackend`, `ISourceReader`, the haptics output interfaces, custom payloads | Stable from v1.0, like gameplay |
+| **Extension** | What custom code builds on: `InputModifier`, `InputTrigger`, `InputCondition`, `SequenceNode` and their contexts and memories, `InputBackend` and `BackendAttachment`, the haptics output interfaces, custom payloads | Stable from v1.0, like gameplay |
 | **Tooling** | Editor integration, validation, code generation, import, diagnostics and profiling | May change in a minor version |
-| **Unsupported** | The demo and anything public only for Godot | No promise |
+| **Unsupported** | Sample game code and anything public only for Godot | No promise |
 
-`ApiTiers.Of(type)` answers for any public type. A type is Gameplay unless the assembly lists it as Extension or
-Tooling (`Runtime/ApiTier.cs`) or its script lives under `addons/godot_enhanced_input/Editor/` (Tooling) or in the demo
-(Unsupported). A nested type is in its outer type's tier.
+`ApiTiers.Of(type)` answers for any public type; a member is in its type's tier unless it says otherwise (below). Every tier is a list the
+assembly states: Gameplay in `Runtime/ApiTier.Gameplay.cs`, Extension and Tooling in `Runtime/ApiTier.cs`; scripts
+under `addons/godot_enhanced_input/Editor/` are Tooling and sample code is Unsupported. A public type that no list names is
+**Unsupported**, so a type made public by accident carries no promise until someone decides its tier (a test fails
+until they do). A nested type is in its outer type's tier.
+
+A member can sit in a lower tier than its type: `[ApiTier(ApiTier.Tooling)]` on a method of a Gameplay type (the
+editor's cycle checks on `InputSource`, for example) or `[ApiTier(ApiTier.Extension)]` on the helpers custom stages
+use (`ActionValue.Shape`, `ActionValue.ToQuaternion`). Each tier's baseline lists those members under their type,
+marked "members only".
 
 ## Extension memory
 
@@ -39,7 +46,33 @@ The public API reports a failure the same way for the same kind of failure:
 | A file operation (save, export, delete) | Godot's `Error` | the `Error` code (`ERR_UNAVAILABLE` on a closed user) |
 | Reading a profile or preset | `ProfileLoadStatus` | the status as an integer (`0`, none, on a closed user) |
 | A device the request cannot reach | `bool` (accepted or not) or a null handle | the same |
+| An output command (light, trigger resistance, force feedback, handheld vibration) | `bool`: sent to at least one device that reports the capability ([what it means](sources-and-devices.md#what-a-commands-result-means)) | the same |
 
 For example: `user.SetRoute(route)` throws on a conflict and `user.TrySetRoute(route, out conflicts)` returns them;
 `user.Layouts.Set("southpaw")` throws for a layout the configuration does not have and `TrySet` returns false;
 `user.Profiles.Save()` returns an `Error` and `user.Profiles.Load()` a `ProfileLoadStatus`.
+
+## What a read hands out
+
+A read never gives a caller a way to change authored data by accident. Three rules:
+
+- **Collections are copies, taken at the call.** A C# read returns an `IReadOnlyList<T>` of its own (results such as
+  `ResolvedBinding.Modifiers`, `Triggers` and `Groups` and `ResolvedAction.Modifiers`, `Triggers` and `Events` are
+  read-only wrappers, so a cast cannot change them either). A GDScript read returns a new `Array` or
+  `PackedStringArray`: changing it changes nothing else. A copy does not follow later edits: read again to see them.
+- **A profile's sources are deep copies.** A rebind lives in the user's profile and changes only through
+  `user.Rebinding` or the profile, so every read that can carry one (slots, conflicts, prompts, effective sources,
+  `user.Layouts.Resolve`) hands out a copy.
+- **Authored resources are shared.** The elements of those collections, and the sources, actions, contexts and layouts
+  a read names, are the game's own resources, not copies. Change them where they are authored: the binding's or
+  action's own lists and properties, or the layout's `Set…` methods (seen from the next tick, see
+  [ownership and live edits](ownership.md)). They are shared rather than deep-copied because
+  the game already holds them, prompts recognise an authored source by reference, and the runtime matches a trigger's
+  or modifier's state to its resource by identity; a copy on every read would allocate a resource per element and
+  break the last two.
+
+Some objects are live on purpose: `user.Profiles.Current` (the profile; its changes raise `Changed`), a layout's
+overrides (`FindOverride`, `FindActionOverride`), and `user.Process` and `user.Physics`, reusable views of the latest
+publication; `user.CaptureTick()` gives a snapshot to keep.
+
+Internally the runtime resolves without copying: only the public reads copy, so evaluation does not allocate for them.

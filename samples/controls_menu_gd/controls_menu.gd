@@ -8,6 +8,7 @@ const KEYBOARD_MOUSE := 1  # InputDeviceKind.KeyboardMouse
 
 var user: InputUser
 var session: InputRebindSession
+var pending: RebindCapture  # this menu's capture, while one runs
 var buttons := {}          # slot id -> Button
 var status: Label
 
@@ -36,21 +37,23 @@ func _ready() -> void:
 		add_child(button)
 	# Deferred: while these signals run for a capture, the session has not counted the capture yet.
 	user.rebinding.RebindCaptured.connect(func(_id, _source): refresh.call_deferred())
-	user.rebinding.RebindCaptureCanceled.connect(func(_id): refresh.call_deferred())
+	user.rebinding.RebindCaptureCanceled.connect(func(_id, _reason): refresh.call_deferred())
 	user.rebinding.BindingsChanged.connect(refresh.call_deferred)
 	refresh()
 
 
 func capture(id: String) -> void:
-	user.rebinding.start_capture(id, {"joypad": false, "conflict_policy": SWAP}, -1)
+	# The handle is this menu's own capture: canceling it never ends one another screen began.
+	pending = user.rebinding.begin_capture(id, {"joypad": false, "conflict_policy": SWAP}, -1)
 	refresh()
 
 
 func slot_text(id: String) -> String:
-	if user.rebinding.is_capturing() and user.rebinding.get_capture_id() == id:
+	var running = user.rebinding.get_current_capture()
+	if running != null and running.get_id() == id:
 		return "press a key… (Esc cancels)"
 	# A slot has no text of its own: find its binding among the action's keyboard prompts.
-	var slot := user.rebinding.get_slot(id)
+	var slot = user.rebinding.get_slot(id)
 	for prompt: Dictionary in user.prompts.list(slot["action"], KEYBOARD_MOUSE):
 		if prompt["binding"].RebindId == id:
 			return prompt["text"]

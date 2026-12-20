@@ -425,8 +425,8 @@ public partial class SequenceWorkspace
     {
         var ui = Ui;
         string key = $"{path}|{bindingIndex}";
-        var triggers = binding.Triggers ?? new Godot.Collections.Array<InputTrigger>();
-        var modifiers = binding.Modifiers ?? new Godot.Collections.Array<InputModifier>();
+        IReadOnlyList<InputTrigger> triggers = binding.Triggers ?? new Godot.Collections.Array<InputTrigger>();
+        IReadOnlyList<InputModifier> modifiers = binding.Modifiers ?? new Godot.Collections.Array<InputModifier>();
         if (Host?.EditingLayout is { } shownIn && context != null)
         {
             // The layout's own copies when it overrides them: what the blocks edit.
@@ -573,7 +573,7 @@ public partial class SequenceWorkspace
         if ((fields & BindingOverrideFields.Triggers) != 0) names.Add("triggers");
         if ((fields & BindingOverrideFields.Enabled) != 0) names.Add("on/off");
         if ((fields & BindingOverrideFields.Glyph) != 0) names.Add("glyph");
-        if ((fields & BindingOverrideFields.Groups) != 0) names.Add("modes");
+        if ((fields & BindingOverrideFields.Groups) != 0) names.Add("control schemes");
         if ((fields & BindingOverrideFields.Controllers) != 0) names.Add("controllers");
         if ((fields & BindingOverrideFields.RebindId) != 0) names.Add("rebind id");
         return string.Join(", ", names);
@@ -653,8 +653,7 @@ public partial class SequenceWorkspace
                 var step = stages[st][a];
                 var item = new GraphItem($"s{key}|{sequenceItem.Index}|{st}|{a}", GraphKind.Step, sequenceItem.Path, sequenceItem.Binding, sequenceItem.Index, step, st, a);
                 string prefix = a == 0 ? $"{st + 1}." : "or";
-                string timing = !step.HasWindow || (step.MinSeconds <= 0f && step.MaxSeconds <= 0f) ? string.Empty
-                    : step.MaxSeconds > 0f ? $" · within {step.MinSeconds:0.##}–{step.MaxSeconds:0.##} s" : $" · after {step.MinSeconds:0.##} s";
+                string timing = StepTiming(step);
                 void Remove() => EditStages(sequenceItem, trigger, list => list[item.Stage].RemoveAt(item.Alt), "Remove step");
                 Control row = step.TakesValue
                     ? StepBox(item, sequence, step, prefix, timing, Remove)
@@ -665,9 +664,15 @@ public partial class SequenceWorkspace
             }
     }
 
-    private static string StepSummary(SequenceNode step) => step switch
+    // A step's timing window as a suffix (" · within 0.1–0.5 s"), or empty; invariant, as every read-out of the dock.
+    internal static string StepTiming(SequenceNode step)
+        => !step.HasWindow || (step.MinSeconds <= 0f && step.MaxSeconds <= 0f) ? string.Empty
+            : step.MaxSeconds > 0f ? $" · within {Fmt.Num(step.MinSeconds, Fmt.Brief2)}–{Fmt.Num(step.MaxSeconds, Fmt.Brief2)} s"
+            : $" · after {Fmt.Num(step.MinSeconds, Fmt.Brief2)} s";
+
+    internal static string StepSummary(SequenceNode step) => step switch
     {
-        WaitNode wait => $"{wait.Seconds:0.##} s",
+        WaitNode wait => $"{Fmt.Num(wait.Seconds, Fmt.Brief2)} s",
         ConditionNode condition => condition.Condition?.Describe() ?? "(no condition)",
         EventNode marker => marker.Describe().TrimStart('⚡', ' '),
         _ => step.Describe(),
@@ -1438,7 +1443,7 @@ public partial class SequenceWorkspace
             }
             case GraphKind.ActionEvent:
             {
-                var shared = (ActionEvent)item.Target;
+                var shared = (ActionEventEffect)item.Target;
                 _form.AddChild(ui.Subheading($"Event: {shared.Name}"));
                 _form.AddChild(ui.MutedLabel("Shared by every binding of the action. It runs at its moment, or when a macro's Event step names it. "
                                              + "Your game gets it as SequenceEvent, with when it ran and, for a failed macro, why.", small: true, wrap: true));
@@ -1570,7 +1575,7 @@ public partial class SequenceWorkspace
         return stages != null && item.Stage >= 0 && item.Stage < stages.Count && item.Alt >= 0 && item.Alt < stages[item.Stage].Count ? stages[item.Stage][item.Alt] : null;
     }
 
-    private void EditActionEvents(EnhancedInputAction action, Action<Godot.Collections.Array<ActionEvent>> change, string label)
+    private void EditActionEvents(EnhancedInputAction action, Action<Godot.Collections.Array<ActionEventEffect>> change, string label)
     {
         if (Host?.EditingLayout != null && Host.ActionLayoutOwner(action, ActionOverrideFields.Events, null) is { } inLayout)
         {
@@ -1580,14 +1585,14 @@ public partial class SequenceWorkspace
             Host.EditLayout(label, u => u.SetProperty(inLayout, ActionLayoutOverride.PropertyName.Events, edited, was));
             return;
         }
-        var copy = ArrayEdit.Edited(action.Events ?? new Godot.Collections.Array<ActionEvent>(), change);
+        var copy = ArrayEdit.Edited(action.Events ?? new Godot.Collections.Array<ActionEventEffect>(), change);
         Host?.EditAction(action, label, u => u.SetProperty(action, EnhancedInputAction.PropertyName.Events, copy, action.Events));
     }
 
     private void AddActionEvent(EnhancedInputAction action)
     {
         int n = ActionInLayout(action).Events.Count + 1;
-        var made = ActionEvent.Named($"{action.Name}_event{n}");
+        var made = ActionEventEffect.Named($"{action.Name}_event{n}");
         _selectAfterBuild = made;
         EditActionEvents(action, l => l.Add(made), "Add event");
     }

@@ -4,7 +4,7 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-/// <summary>Which devices a filter route selects (api-proposal.md §2.2 rule 4). A filter is a live rule, not a claim.</summary>
+/// <summary>Which devices a filter route selects. A filter is a live rule, not a claim.</summary>
 public enum DeviceFilter
 {
     /// <summary>Every joypad that no route claims explicitly.</summary>
@@ -18,24 +18,38 @@ public enum DeviceFilter
 }
 
 /// <summary>
-/// How events reach an <see cref="InputUser"/> (api-proposal.md §2.2). Immutable: every With… returns a new route.
+/// How events reach an <see cref="InputUser"/>. Immutable: every With… returns a new route.
 /// A route claims a window (its keyboard, mouse, touch, pen and InputEventAction events), joypads and backend
 /// devices named explicitly, and devices selected by a filter. It is exclusive unless it is <see cref="Shared"/>.
 /// A <see cref="Manual"/> route receives nothing from Godot. A window route can narrow its pointer events to a
 /// region (split screen), and one route of the main host can poll Godot's InputMap.
 /// </summary>
 [GlobalClass]
-public sealed partial class InputRoute : RefCounted
+public sealed partial class InputRoute : RefCounted, IScriptCalls
 {
+    // Before Godot's constructor: the first plugin object holds the plugin's scripts (ScriptRetention,
+    // a workaround for godotengine/godot#109711).
+    [IgnoreMember] private readonly bool _pluginScriptsHeld = ScriptRetention.Ensure();
+
+    bool IScriptCalls.ScriptRefused(string method, Exception error)
+    {
+        GD.PushError($"[GodotEnhancedInput] {method}: {error.Message}");
+        return true;
+    }
+
     private static readonly InputDeviceInfo[] NoDevices = Array.Empty<InputDeviceInfo>();
+    [IgnoreMember]
     private InputDeviceInfo[] _devices = NoDevices;
+    [IgnoreMember]
     private bool _built;   // made by a factory below, not by Godot's parameterless constructor
 
     /// <summary>A route that receives nothing from Godot: only what is fed or injected through the user.</summary>
+    [IgnoreMember]
     public static InputRoute Manual() => new() { IsManual = true, _built = true };
 
     /// <summary>A window's keyboard, mouse, touch, pen and InputEventAction events, as the window receives them.</summary>
     /// <exception cref="ArgumentNullException">No window.</exception>
+    [IgnoreMember]
     public static InputRoute ForWindow(Window window)
     {
         ArgumentNullException.ThrowIfNull(window);
@@ -47,16 +61,22 @@ public sealed partial class InputRoute : RefCounted
     /// one: they come with a window (<see cref="ForWindow"/>).
     /// </summary>
     /// <exception cref="ArgumentException">A null device, or one that is not a joypad or a backend device.</exception>
+    [IgnoreMember]
+    [ScriptBind("device_route", Via = "ScriptDeviceRoute", On = typeof(EnhancedInput))]
     public static InputRoute ForDevices(params InputDeviceInfo[] devices)
         => new() { _devices = Checked(devices), _built = true };
 
     /// <summary>The devices a filter selects, re-evaluated as devices come and go and claims change.</summary>
+    [IgnoreMember]
+    [ScriptIgnore("device_route takes a filter name as well as an array of devices")]
     public static InputRoute ForDevices(DeviceFilter filter) => new() { Filter = filter, _built = true };
 
     /// <summary>Whether the route takes nothing from Godot.</summary>
+    [IgnoreMember]
     public bool IsManual { get; private init; }
 
     /// <summary>The window whose events the route claims, or null.</summary>
+    [IgnoreMember]
     public Window Window { get; private init; }
 
     private System.Collections.ObjectModel.ReadOnlyCollection<InputDeviceInfo> _devicesView;
@@ -68,15 +88,20 @@ public sealed partial class InputRoute : RefCounted
     public DeviceFilter? Filter { get; private init; }
 
     /// <summary>Whether <see cref="Filter"/> yields to every other route's filter (<see cref="WithYieldingFilter"/>).</summary>
+    [IgnoreMember]
     internal bool FilterYields { get; private init; }
 
     /// <summary>Whether the route's claims may overlap other shared claims (sharing is mutual, §2.2 rule 2).</summary>
+    [IgnoreMember]
     public bool IsShared { get; private init; }
 
     /// <summary>The region its window's pointer events must start in to reach the user, or null (the whole window).</summary>
+    [IgnoreMember]
     public Control PointerRegion { get; private init; }
 
     /// <summary>Whether the user polls Godot's InputMap (<see cref="WithInputMap"/>).</summary>
+    [IgnoreMember]
+    [ScriptBind("polls_input_map")]
     public bool PollsInputMap { get; private init; }
 
     /// <summary>
@@ -87,6 +112,7 @@ public sealed partial class InputRoute : RefCounted
     /// </summary>
     /// <exception cref="ArgumentNullException">No region.</exception>
     /// <exception cref="ArgumentException">The route claims no window.</exception>
+    [IgnoreMember]
     public InputRoute WithPointerRegion(Control region)
     {
         ArgumentNullException.ThrowIfNull(region);
@@ -100,6 +126,7 @@ public sealed partial class InputRoute : RefCounted
     /// route at a time.
     /// </summary>
     /// <exception cref="ArgumentException">A manual route, which receives nothing from Godot.</exception>
+    [IgnoreMember]
     public InputRoute WithInputMap()
     {
         if (IsManual) throw new ArgumentException("A manual route receives nothing from Godot, InputMap included.");
@@ -108,6 +135,8 @@ public sealed partial class InputRoute : RefCounted
 
     /// <summary>This route plus more devices, claimed explicitly.</summary>
     /// <exception cref="ArgumentException">A manual route, or a device that cannot be claimed (see <see cref="ForDevices(InputDeviceInfo[])"/>).</exception>
+    [IgnoreMember]
+    [ScriptBind("with_devices", Via = nameof(ScriptWithDevices))]
     public InputRoute WithDevices(params InputDeviceInfo[] devices)
     {
         if (IsManual) throw new ArgumentException("A manual route takes no devices.", nameof(devices));
@@ -123,14 +152,17 @@ public sealed partial class InputRoute : RefCounted
     /// single-player route. Its claims conflict like the window's and the filter's would apart.
     /// </summary>
     /// <exception cref="ArgumentException">A manual route.</exception>
+    [IgnoreMember]
+    [ScriptBind("with_filter", Via = nameof(ScriptWithFilter))]
     public InputRoute WithDevices(DeviceFilter filter)
     {
         if (IsManual) throw new ArgumentException("A manual route takes no devices.", nameof(filter));
         if (!Enum.IsDefined(filter)) throw new ArgumentException($"{filter} is not a device filter.", nameof(filter));
         return new InputRoute
         {
-            Window = Window, _devices = _devices, Filter = filter, FilterYields = FilterYields, IsShared = IsShared, _built = _built,
-            PointerRegion = PointerRegion, PollsInputMap = PollsInputMap,
+            // A yield belongs to the filter it was given with (the Single Player preset's pads): a new filter does not yield.
+            Window = Window, _devices = _devices, Filter = filter, FilterYields = FilterYields && filter == Filter, IsShared = IsShared,
+            _built = _built, PointerRegion = PointerRegion, PollsInputMap = PollsInputMap,
         };
     }
 
@@ -139,6 +171,7 @@ public sealed partial class InputRoute : RefCounted
     /// route claims them and no other route's filter (<see cref="DeviceFilter.UnclaimedJoypads"/> included) selects them,
     /// and it conflicts with no filter. The <see cref="InputUserNodeRoute.SinglePlayer"/> preset's pads.
     /// </summary>
+    [IgnoreMember]
     internal InputRoute WithYieldingFilter() => new()
     {
         IsManual = IsManual, Window = Window, _devices = _devices, Filter = Filter, FilterYields = Filter != null, IsShared = IsShared,
@@ -146,6 +179,8 @@ public sealed partial class InputRoute : RefCounted
     };
 
     /// <summary>This route without these devices (a device it does not claim is ignored).</summary>
+    [IgnoreMember]
+    [ScriptBind("without_devices", Via = nameof(ScriptWithoutDevices))]
     public InputRoute WithoutDevices(params InputDeviceInfo[] devices)
     {
         var kept = new List<InputDeviceInfo>(_devices);
@@ -155,6 +190,7 @@ public sealed partial class InputRoute : RefCounted
 
     /// <summary>This route with one device in place of another (the new one at the old one's place).</summary>
     /// <exception cref="ArgumentException">The route does not claim <paramref name="from"/>, or <paramref name="to"/> cannot be claimed.</exception>
+    [IgnoreMember]
     public InputRoute Replace(InputDeviceInfo from, InputDeviceInfo to)
     {
         int at = Array.IndexOf(_devices, from);
@@ -167,6 +203,7 @@ public sealed partial class InputRoute : RefCounted
     }
 
     /// <summary>This route, with claims that may overlap other shared claims.</summary>
+    [IgnoreMember]
     public InputRoute Shared() => new()
     {
         IsManual = IsManual, Window = Window, _devices = _devices, Filter = Filter, FilterYields = FilterYields, IsShared = true, _built = _built,
@@ -174,11 +211,14 @@ public sealed partial class InputRoute : RefCounted
     };
 
     /// <summary>Whether the route was made by one of its factories (Godot's parameterless constructor makes an empty one).</summary>
+    [IgnoreMember]
     internal bool IsBuilt => _built;
 
+    [IgnoreMember]
     internal bool ClaimsDevice(InputDeviceInfo device) => Array.IndexOf(_devices, device) >= 0;
 
     /// <summary>Whether the filter selects this device at all, before claims and other filters are considered.</summary>
+    [IgnoreMember]
     internal static bool FilterMatches(DeviceFilter filter, InputDeviceInfo device) => filter switch
     {
         DeviceFilter.AnyJoypad or DeviceFilter.UnclaimedJoypads => device.Kind == InputDeviceKind.Joypad,
@@ -191,6 +231,7 @@ public sealed partial class InputRoute : RefCounted
     /// Whether two filters can select the same device. UnclaimedJoypads yields to every other filter, so it overlaps
     /// only another UnclaimedJoypads route: those share the leftover pads only when both are shared, like any claim.
     /// </summary>
+    [IgnoreMember]
     internal static bool FiltersOverlap(DeviceFilter a, DeviceFilter b)
     {
         if (a == b) return true;
@@ -198,12 +239,14 @@ public sealed partial class InputRoute : RefCounted
         return (a, b) is (DeviceFilter.AnyXR, DeviceFilter.AnyBackendDevice) or (DeviceFilter.AnyBackendDevice, DeviceFilter.AnyXR);
     }
 
+    [IgnoreMember]
     private InputRoute Copy(InputDeviceInfo[] devices, Control region, bool pollsInputMap) => new()
     {
         IsManual = IsManual, Window = Window, _devices = devices, Filter = Filter, FilterYields = FilterYields, IsShared = IsShared, _built = _built,
         PointerRegion = region, PollsInputMap = pollsInputMap,
     };
 
+    [IgnoreMember]
     private static InputDeviceInfo[] Checked(InputDeviceInfo[] devices)
     {
         if (devices == null || devices.Length == 0) return NoDevices;
@@ -223,58 +266,26 @@ public sealed partial class InputRoute : RefCounted
     //  GDScript cannot call a C# class's static methods.
     // ------------------------------------------------------------------
 
-    /// <summary>GDScript: this route plus more devices (<see cref="WithDevices"/>). Null, with an error, when it cannot.</summary>
-    public InputRoute with_devices(Godot.Collections.Array devices) => Scripted(() => WithDevices(EnhancedInput.DevicesOf(devices)), "with_devices");
+    // Generated from the members above; these adapters take the devices as an array and the filter by name (null,
+    // with an error, when it cannot). get_filter reads the filter's name (FilterName).
 
-    /// <summary>
-    /// GDScript: this route plus the devices a filter selects (<see cref="WithDevices(DeviceFilter)"/>), by name:
-    /// "any_joypad", "unclaimed_joypads", "any_xr" or "any_backend_device". Null, with an error, when it cannot.
-    /// </summary>
-    public InputRoute with_filter(string filter)
+    [IgnoreMember]
+    private InputRoute ScriptWithDevices(Godot.Collections.Array devices, string method) => Scripted(() => WithDevices(EnhancedInput.DevicesOf(devices)), method);
+
+    // with_filter: "any_joypad", "unclaimed_joypads", "any_xr" or "any_backend_device".
+    [IgnoreMember]
+    private InputRoute ScriptWithFilter(string filter, string method)
     {
         if (ParseFilter(filter) is not { } parsed)
         {
-            GD.PushError($"[GodotEnhancedInput] with_filter: expected any_joypad, unclaimed_joypads, any_xr or any_backend_device, got \"{filter}\".");
+            GD.PushError($"[GodotEnhancedInput] {method}: expected any_joypad, unclaimed_joypads, any_xr or any_backend_device, got \"{filter}\".");
             return null;
         }
-        return Scripted(() => WithDevices(parsed), "with_filter");
+        return Scripted(() => WithDevices(parsed), method);
     }
 
-    /// <summary>GDScript: this route without these devices (<see cref="WithoutDevices"/>).</summary>
-    public InputRoute without_devices(Godot.Collections.Array devices) => Scripted(() => WithoutDevices(EnhancedInput.DevicesOf(devices)), "without_devices");
-
-    /// <summary>GDScript: this route with one device in place of another (<see cref="Replace"/>).</summary>
-    public InputRoute replace(InputDeviceInfo from, InputDeviceInfo to) => Scripted(() => Replace(from, to), "replace");
-
-    /// <summary>GDScript: this route with its pointer events narrowed to a region (<see cref="WithPointerRegion"/>).</summary>
-    public InputRoute with_pointer_region(Control region) => Scripted(() => WithPointerRegion(region), "with_pointer_region");
-
-    /// <summary>GDScript: this route plus Godot's InputMap, polled (<see cref="WithInputMap"/>).</summary>
-    public InputRoute with_input_map() => Scripted(WithInputMap, "with_input_map");
-
-    /// <summary>GDScript: the pointer region, or null.</summary>
-    public Control get_pointer_region() => PointerRegion;
-
-    /// <summary>GDScript: whether the route polls Godot's InputMap.</summary>
-    public bool polls_input_map() => PollsInputMap;
-
-    /// <summary>GDScript: this route, shared (<see cref="Shared"/>).</summary>
-    public InputRoute shared() => Shared();
-
-    /// <summary>GDScript: whether the route takes nothing from Godot.</summary>
-    public bool is_manual() => IsManual;
-
-    /// <summary>GDScript: whether the route is shared.</summary>
-    public bool is_shared() => IsShared;
-
-    /// <summary>GDScript: the claimed window, or null.</summary>
-    public Window get_window() => Window;
-
-    /// <summary>GDScript: the devices claimed explicitly.</summary>
-    public Godot.Collections.Array<InputDeviceInfo> get_devices() => new(_devices);
-
-    /// <summary>GDScript: the filter's name ("any_joypad", "unclaimed_joypads", "any_xr", "any_backend_device"), or "".</summary>
-    public string get_filter() => FilterName(Filter);
+    [IgnoreMember]
+    private InputRoute ScriptWithoutDevices(Godot.Collections.Array devices, string method) => Scripted(() => WithoutDevices(EnhancedInput.DevicesOf(devices)), method);
 
     /// <summary>A filter's GDScript name (see <see cref="ParseFilter"/>), or "" for none.</summary>
     internal static string FilterName(DeviceFilter? filter) => filter switch

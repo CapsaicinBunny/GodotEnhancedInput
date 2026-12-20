@@ -49,12 +49,19 @@ public sealed class GdscriptValidationTests
 
     /// <summary>The snake_case methods GDScript sees on <paramref name="type"/> (its own and its plugin bases').</summary>
     internal static List<MethodInfo> SnakeCase(Type type)
-        => type.GetMethods(BindingFlags.Public | BindingFlags.Instance)
+        => type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+            .Where(IsScriptForm)
             .Where(m => !m.IsSpecialName && m.DeclaringType!.Assembly == typeof(EnhancedInput).Assembly && !m.IsGenericMethod)
             .Where(m => m.Name.Length > 0 && char.IsLower(m.Name[0]) && m.Name.All(c => char.IsLower(c) || char.IsDigit(c) || c == '_'))
             .OrderBy(m => m.Name, StringComparer.Ordinal).ThenBy(m => m.GetParameters().Length).ToList();
 
-    /// <summary>The snake_case properties GDScript reads on <paramref name="type"/> (<c>user.modes</c>, <c>user.physics</c>).</summary>
+    /// <summary>
+    /// A method scripts call: a public one, or a private script form Godot registers all the same, kept by a
+    /// [ScriptReachable] decision (the user lists' adapters, generated [ScriptReleasedArray], #169).
+    /// </summary>
+    internal static bool IsScriptForm(MethodInfo m) => m.IsPublic || m.GetCustomAttribute<ScriptReachableAttribute>() != null;
+
+    /// <summary>The snake_case properties GDScript reads on <paramref name="type"/> (<c>user.control_schemes</c>, <c>user.physics</c>).</summary>
     internal static List<PropertyInfo> SnakeCaseProperties(Type type)
         => type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Where(p => p.CanRead && p.GetIndexParameters().Length == 0 && p.DeclaringType!.Assembly == typeof(EnhancedInput).Assembly)
@@ -62,11 +69,12 @@ public sealed class GdscriptValidationTests
             .OrderBy(p => p.Name, StringComparer.Ordinal).ToList();
 
     /// <summary>
-    /// Every class GDScript can make or get with snake_case methods: public, concrete, a Godot object, in the plugin.
+    /// Every class GDScript can make or get with snake_case methods or properties (InputUserOptions has only properties):
+    /// public, concrete, a Godot object, in the plugin.
     /// </summary>
-    private static List<Type> GdscriptTypes()
+    internal static List<Type> GdscriptTypes()
         => typeof(EnhancedInput).Assembly.GetTypes()
-            .Where(t => t.IsPublic && !t.IsAbstract && typeof(GodotObject).IsAssignableFrom(t) && SnakeCase(t).Count > 0)
+            .Where(t => t.IsPublic && !t.IsAbstract && typeof(GodotObject).IsAssignableFrom(t) && (SnakeCase(t).Count > 0 || SnakeCaseProperties(t).Count > 0))
             .Where(t => t.GetCustomAttributes<ScriptPathAttribute>(inherit: false).Any())   // a script Godot knows: its own file
             .OrderBy(t => t.FullName, StringComparer.Ordinal).ToList();
 
@@ -157,10 +165,10 @@ public sealed class GdscriptValidationTests
         [typeof(EnhancedInput)] = (w => w.Host, null),
         [typeof(InputUser)] = (w => w.User, w => Closing(w, u => u)),
         [typeof(InputFrame)] = (w => w.User.Process, w => Closing(w, u => u.Physics)),
-        [typeof(InputFrameCapture)] = (w => w.User.CaptureFrame(), w => Closing(w, u => u.CaptureFrame())),
+        [typeof(InputFrameSnapshot)] = (w => w.User.CaptureTick(), w => Closing(w, u => u.CaptureTick())),
         [typeof(InputUserLayouts)] = (w => w.User.Layouts, w => Closing(w, u => u.Layouts)),
         [typeof(InputUserPrompts)] = (w => w.User.Prompts, w => Closing(w, u => u.Prompts)),
-        [typeof(InputUserModes)] = (w => w.User.Modes, w => Closing(w, u => u.Modes)),
+        [typeof(InputUserControlSchemes)] = (w => w.User.ControlSchemes, w => Closing(w, u => u.ControlSchemes)),
         [typeof(InputUserView)] = (w => w.User.View, w => Closing(w, u => u.View)),
         [typeof(InputUserSensors)] = (w => w.User.Sensors, w => Closing(w, u => u.Sensors)),
         [typeof(InputUserRebinding)] = (w => w.User.Rebinding, w => Closing(w, u => u.Rebinding)),
@@ -227,10 +235,15 @@ public sealed class GdscriptValidationTests
             yield return ("live", w => NodeWithUser(w, type, live: true));
             yield return ("dead", w => NodeWithUser(w, type, live: false));
         }
+        // A blank InputTester has a host and user of its own: closed with the world, as a game closes it. Left open it is
+        // never freed, and Godot reported its user at exit ("Leaked unsafe reference to object: user 0.1@...").
         if (type.GetConstructor(Type.EmptyTypes) is { IsPublic: true })
-            yield return ("blank", w => typeof(Node).IsAssignableFrom(type)
-                ? w.Own((Node)Activator.CreateInstance(type)!)
-                : (GodotObject)Activator.CreateInstance(type));
+            yield return ("blank", w => Activator.CreateInstance(type) switch
+            {
+                Node node => w.Own(node),
+                InputTester tester => w.Own(tester),
+                var made => (GodotObject)made!,
+            });
     }
 
     // ------------------------------------------------------------------
@@ -475,7 +488,7 @@ public sealed class GdscriptValidationTests
         var missing = GdscriptTypes().Where(t => !called.Contains(t.Name) && !NotCalled.ContainsKey(t)).Select(t => t.Name).ToList();
         Assert.Empty(missing);
         // Classes the parity test names are among them.
-        foreach (var t in new[] { typeof(InputUser), typeof(EnhancedInput), typeof(InputUserModes), typeof(InputRebindSession), typeof(VirtualButton), typeof(InputDebugOverlay) })
+        foreach (var t in new[] { typeof(InputUser), typeof(EnhancedInput), typeof(InputUserControlSchemes), typeof(InputRebindSession), typeof(VirtualButton), typeof(InputDebugOverlay) })
             Assert.Contains(t.Name, called);
         // Every call ran (a call GDScript could not make is an engine error naming callv).
         var notRun = sweep.Calls.Where(c => c.Errors.Any(e => e.Message.Contains("callv") || e.Function == "callv")).Select(c => $"{c}: {c.Errors[0]}").ToList();
@@ -533,13 +546,13 @@ public sealed class GdscriptValidationTests
     // Godot's error types (ERR_HANDLER_*): GD.PushError's and engine errors are 0, warnings 1.
     private const int ErrorTypeError = 0;
 
-    // How a report names the method: a feature's as GDScript reaches it ("modes.lock"), the tester's as "tester.tick",
+    // How a report names the method: a feature's as GDScript reaches it ("control_schemes.lock"), the tester's as "tester.tick",
     // the rest by the method's name alone.
     private static string QualifiedName(Call c)
     {
         var type = typeof(EnhancedInput).Assembly.GetType("GodotEnhancedInput." + c.Type);
         if (type != null && typeof(IUserFeature).IsAssignableFrom(type))
-            return char.ToLowerInvariant(c.Type["InputUser".Length]) + c.Type["InputUser".Length..][1..] + "." + c.Method;
+            return System.Text.RegularExpressions.Regex.Replace(c.Type["InputUser".Length..], "(?<=.)([A-Z])", "_$1").ToLowerInvariant() + "." + c.Method;
         if (type == typeof(InputTester)) return "tester." + c.Method;
         return c.Method;
     }

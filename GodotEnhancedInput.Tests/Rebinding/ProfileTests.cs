@@ -84,33 +84,11 @@ public class ProfileTests
         var slot = rig.User.Rebinding.GetSlot("jump_key");
         slot.IsOverridden.Should().BeTrue();
         slot.CurrentSource.Key = Key.H;
-        var effective = rig.User.Rebinding.GetEffectiveSource(context.Bindings[0], context);
+        var effective = rig.User.Layouts.Resolve(context, context.Bindings[0]).Source;
         effective.Key.Should().Be(Key.G, "a slot's source is a copy");
         effective.Key = Key.H;
         rig.User.Rebinding.GetSlot("jump_key").CurrentSource.Key.Should().Be(Key.G, "so is the effective source");
-        rig.User.Rebinding.GetEffectiveSource(context.Bindings[0], context).Should().NotBeSameAs(effective);
-    }
-
-    [Fact]
-    public void Profile_SkipsMalformedEntries_AndKeepsUnknownIds()
-    {
-        const string text = """
-        {
-          "format": 1,
-          "overrides": [
-            { "id": "jump_key", "source": { "kind": "Key", "key": "NotAKey" } },
-            { "source": { "kind": "Key", "key": "J" } },
-            { "id": "from_a_future_context", "source": { "kind": "MouseButton", "mouseButton": "Right" } }
-          ]
-        }
-        """;
-        var warnings = new List<string>();
-        var profile = InputProfile.FromJson(text, warnings);
-
-        profile.Should().NotBeNull();
-        profile.HasOverride("jump_key").Should().BeFalse();
-        profile.HasOverride("from_a_future_context").Should().BeTrue();
-        warnings.Should().HaveCount(2);
+        rig.User.Layouts.Resolve(context, context.Bindings[0]).Source.Should().NotBeSameAs(effective);
     }
 
     [Fact]

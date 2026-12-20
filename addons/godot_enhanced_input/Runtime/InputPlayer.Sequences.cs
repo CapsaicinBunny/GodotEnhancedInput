@@ -4,7 +4,7 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-/// <summary>An event ran: a macro's event step, or an action's event (<see cref="InputPlayer.SequenceEventRaised"/>).</summary>
+/// <summary>An event ran: a macro's event step, or an action's event (<see cref="InputUser.SequenceEventRaised"/>).</summary>
 public readonly struct SequenceEventArgs
 {
     internal SequenceEventArgs(InputPlayer player, EnhancedInputAction action, EventNode node, IEventEffect effect = null,
@@ -62,6 +62,7 @@ internal partial class InputPlayer
     /// Whether an input was cut off in this step (its device lost, focus lost, input cleared…) rather than let go: a
     /// sequence's release step does not count it. Only asked when the input just went up and something was canceled.
     /// </summary>
+    [IgnoreMember]
     internal bool WasCut(InputSource source)
     {
         if (source == null || !Raw.AnyCanceled) return false;
@@ -71,6 +72,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Queues a macro's event step reached during a step; it runs once the step's events have been dispatched.</summary>
+    [IgnoreMember]
     internal void QueueSequenceMarker(EnhancedInputAction action, EventNode node)
     {
         if (node == null) return;
@@ -84,6 +86,7 @@ internal partial class InputPlayer
     }
 
     /// <summary>Queues the action's events for a moment (its own, or one of its macros').</summary>
+    [IgnoreMember]
     internal void QueueActionMoment(EnhancedInputAction action, ActionEventMoment moment, SequenceBreak reason = SequenceBreak.None, int step = -1)
     {
         var events = action == null ? null : ActionEventsOf(action);   // as the layout has them
@@ -95,8 +98,8 @@ internal partial class InputPlayer
 
     // Per action, its fire-action events (as the layout has them) that would fire it again, directly or through others:
     // found once per plan, skipped with a warning (the validator reports them as errors).
-    private readonly Dictionary<EnhancedInputAction, HashSet<ActionEvent>> _eventLoops = new();
-    private readonly HashSet<ActionEvent> _warnedEventLoops = new();
+    private readonly Dictionary<EnhancedInputAction, HashSet<ActionEventEffect>> _eventLoops = new();
+    private readonly HashSet<ActionEventEffect> _warnedEventLoops = new();
 
     /// <summary>
     /// Whether a fire-action event of <paramref name="owner"/> closes a loop: the action it fires leads back to
@@ -106,10 +109,10 @@ internal partial class InputPlayer
     /// </summary>
     private bool IsLoopingFire(EnhancedInputAction owner, IEventEffect effect)
     {
-        if (owner == null || effect is not ActionEvent e || !BindingValidator.IsPhaseMoment(e.When)) return false;
+        if (owner == null || effect is not ActionEventEffect e || !BindingValidator.IsPhaseMoment(e.When)) return false;
         if (!_eventLoops.TryGetValue(owner, out var looping))
         {
-            _eventLoops[owner] = looping = new HashSet<ActionEvent>();
+            _eventLoops[owner] = looping = new HashSet<ActionEventEffect>();
             foreach (var (loop, path) in BindingValidator.EventLoopsOf(owner, a => ActionEventsOf(a)))
             {
                 looping.Add(loop);
@@ -129,6 +132,7 @@ internal partial class InputPlayer
         _ => null,
     };
 
+    [IgnoreMember]
     private void FlushSequenceMarkers()
     {
         if (_sequenceMarkers.Count == 0) return;

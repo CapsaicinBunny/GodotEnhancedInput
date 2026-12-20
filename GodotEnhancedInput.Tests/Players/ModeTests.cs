@@ -7,8 +7,8 @@ namespace GodotEnhancedInput.Tests.Players;
 [Collection("Godot")]
 public class ModeTests
 {
-    private static readonly InputMode KeyboardMode = InputMode.Create("Keyboard & mouse", DeviceKinds.KeyboardMouse, new[] { "kbm" }, DeviceKinds.KeyboardMouse);
-    private static readonly InputMode PadMode = InputMode.Create("Gamepad", DeviceKinds.Joypad, new[] { "pad" }, DeviceKinds.Joypad);
+    private static readonly InputControlScheme KeyboardMode = InputControlScheme.Create("Keyboard & mouse", DeviceKinds.KeyboardMouse, new[] { "kbm" }, DeviceKinds.KeyboardMouse);
+    private static readonly InputControlScheme PadMode = InputControlScheme.Create("Gamepad", DeviceKinds.Joypad, new[] { "pad" }, DeviceKinds.Joypad);
 
     private static (Rig rig, EnhancedInputAction jump) Setup()
     {
@@ -18,8 +18,8 @@ public class ModeTests
         context.Add(jump, InputSource.ForJoyButton(JoyButton.A)).InGroups("pad");
         context.Add(jump, InputSource.ForVirtual("touch_jump"));   // no groups: always on
         var rig = new Rig().Add(context);
-        rig.Player.Modes.Add(KeyboardMode);
-        rig.Player.Modes.Add(PadMode);
+        rig.Player.ControlSchemes.Add(KeyboardMode);
+        rig.Player.ControlSchemes.Add(PadMode);
         return (rig, jump);
     }
 
@@ -59,8 +59,8 @@ public class ModeTests
         var (rig, jump) = Setup();
         using (rig)
         {
-            InputMode changed = null;
-            rig.Player.ModeChanged += m => changed = m;
+            InputControlScheme changed = null;
+            rig.Player.ControlSchemeChanged += m => changed = m;
             rig.Player.JoypadDevices.Add(0);
 
             rig.Player.FeedEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true, Device = 0 });
@@ -79,6 +79,56 @@ public class ModeTests
             rig.Press(Key.R);
             rig.Player.ActiveMode.Should().BeSameAs(KeyboardMode);
         }
+    }
+
+    [Fact]
+    public void SwitchingScheme_WhileABindingIsHeld_EndsItAsSchemeChanged_NotAsARelease()
+    {
+        // The held key's binding leaves with the scheme while the action keeps other bindings (pad A, an ungrouped
+        // virtual control): the key was not let go, so the action ends as cut off and a release trigger stays quiet.
+        var jump = Make.Action("jump");
+        var grenade = Make.Action("grenade");
+        var context = Make.Context("C");
+        context.Add(jump, InputSource.ForKey(Key.Space)).InGroups("kbm");
+        context.Add(jump, InputSource.ForJoyButton(JoyButton.A)).InGroups("pad");
+        context.Add(jump, InputSource.ForVirtual("touch_jump"));
+        context.Add(grenade, InputSource.ForKey(Key.G)).InGroups("kbm").Triggers.Add(new ReleasedTrigger());
+        context.Add(grenade, InputSource.ForJoyButton(JoyButton.B)).InGroups("pad").Triggers.Add(new ReleasedTrigger());
+        var drop = Make.Action("drop");   // its release trigger on the action, after every binding
+        drop.Triggers.Add(new ReleasedTrigger());
+        context.Add(drop, InputSource.ForKey(Key.H)).InGroups("kbm");
+        context.Add(drop, InputSource.ForJoyButton(JoyButton.X)).InGroups("pad");
+        using var rig = new Rig().Add(context);
+        rig.Player.ControlSchemes.Add(KeyboardMode);
+        rig.Player.ControlSchemes.Add(PadMode);
+        rig.Player.LockMode(KeyboardMode);
+        rig.Press(Key.Space).Press(Key.G).Press(Key.H).Tick();
+        rig.Player.IsTriggered(jump).Should().BeTrue();
+        rig.Player.GetPhase(drop).Should().Be(TriggerPhase.Ongoing);
+        rig.Player.GetPhase(grenade).Should().Be(TriggerPhase.Ongoing);
+
+        rig.Player.LockMode(PadMode);   // both keys still held
+        rig.Tick();
+        rig.Player.IsTriggered(jump).Should().BeFalse("the key's binding is off in the gamepad scheme");
+        rig.Player.GetState(jump).EndReason.Should().Be(InputEndReason.ControlSchemeChanged);
+        rig.Player.WasTriggered(grenade).Should().BeFalse("the key was never released");
+        rig.Player.GetState(grenade).EndReason.Should().Be(InputEndReason.ControlSchemeChanged);
+        rig.Player.WasTriggered(drop).Should().BeFalse("the action's release trigger sees no release either");
+        rig.Player.GetState(drop).EndReason.Should().Be(InputEndReason.ControlSchemeChanged);
+
+        // Back to the keyboard with G held all along: its release is one, released in the gamepad scheme it is none.
+        rig.Player.LockMode(KeyboardMode);
+        rig.Tick();
+        rig.Player.WasTriggered(grenade).Should().BeFalse();
+        rig.Release(Key.G).Tick();
+        rig.Player.WasTriggered(grenade).Should().BeTrue("G was held since the scheme came back");
+        rig.Press(Key.G).Tick();
+        rig.Player.LockMode(PadMode);
+        rig.Tick();
+        rig.Release(Key.G).Tick();
+        rig.Player.LockMode(KeyboardMode);
+        rig.Tick(2);
+        rig.Player.GetEvents(grenade).Should().Be(ActionEvents.None, "G was let go while its binding was off");
     }
 
     [Fact]
@@ -106,7 +156,7 @@ public class ModeTests
     public void Settings_ProfileThenModeDefaultThenFallback()
     {
         using var rig = new Rig();
-        var mode = InputMode.Create("Pad", DeviceKinds.None, null);
+        var mode = InputControlScheme.Create("Pad", DeviceKinds.None, null);
         mode.SettingDefaults["look_sensitivity"] = 2.5;
         rig.Player.GetSetting("look_sensitivity", 1).Should().Be(1);
         rig.Player.ActiveMode = mode;
@@ -115,19 +165,31 @@ public class ModeTests
         rig.Player.GetSetting("look_sensitivity", 1).Should().Be(3);
     }
 
-    [Fact]
-    public void HoldToToggle_TurnsHoldsIntoPresses()
+    // Also kills (mutation E20): the toggled-on value always 1 instead of the value it was pressed with.
+    [Theory]
+    [InlineData(ActionValueKind.Digital, 1f)]
+    [InlineData(ActionValueKind.Axis1D, 0.6f)]
+    public void HoldToToggle_TurnsHoldsIntoPresses_KeepingThePressedValue(ActionValueKind kind, float pressed)
     {
-        var aim = Make.Action("aim");
-        using var rig = new Rig().Add(Make.Context("C", Make.Bind(aim, Key.Q)));
+        var aim = Make.Action("aim", kind);
+        using var rig = new Rig().Add(Make.Context("C", Make.Bind(aim, InputSource.ForVirtual("v"))));
         rig.Player.SetHoldToToggle(aim, true);
+        void Tap()
+        {
+            rig.Player.SetVirtualControl("v", pressed);
+            rig.Tick();
+            rig.Player.SetVirtualControl("v", 0f);
+            rig.Tick();
+        }
 
-        rig.Press(Key.Q).Tick().Release(Key.Q).Tick();
+        Tap();
         rig.Player.IsTriggered(aim).Should().BeTrue("toggled on, held without holding");
         rig.Tick(5);
         rig.Player.IsTriggered(aim).Should().BeTrue();
-        rig.Press(Key.Q).Tick().Release(Key.Q).Tick();
+        rig.Player.GetValue(aim).AsFloat().Should().Be(pressed, "the value it was pressed with, kept while toggled on");
+        Tap();
         rig.Player.IsTriggered(aim).Should().BeFalse("toggled off");
+        rig.Player.GetValue(aim).AsFloat().Should().Be(0f);
     }
 
     [Fact]

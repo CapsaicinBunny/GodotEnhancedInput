@@ -66,9 +66,11 @@ public partial class EnhancedInput
     private readonly Dictionary<Window, (WindowInputRelay Relay, System.Action Exiting, System.Action Entered)> _userWindowRelays = new();
 
     /// <summary>Whether the host has open users (checked before anything is allocated for them on a hot path).</summary>
+    [IgnoreMember]
     private bool HasUsers => _world.Open.Count > 0;
 
     /// <summary>The window the host's own events come from (its window when it is in the tree), or null.</summary>
+    [IgnoreMember]
     internal Window MainWindow => IsInsideTree() ? GetWindow() : null;
 
     // ------------------------------------------------------------------
@@ -77,6 +79,7 @@ public partial class EnhancedInput
 
     /// <exception cref="ArgumentNullException">No route.</exception>
     /// <exception cref="ArgumentException">An empty route, or a device of another host.</exception>
+    [IgnoreMember]
     private void CheckRoute(InputRoute route)
     {
         ArgumentNullException.ThrowIfNull(route);
@@ -120,7 +123,7 @@ public partial class EnhancedInput
     /// <summary>
     /// The open users a joypad or backend device reaches: the users claiming it explicitly; else the users whose
     /// filter selects it (AnyJoypad, AnyXR, AnyBackendDevice); else, for a joypad, the UnclaimedJoypads users; else the
-    /// users whose filter yields (the Single Player preset's pads).
+    /// users whose filter yields (the Single User preset's pads).
     /// </summary>
     private void DeviceTargets(InputDeviceInfo device, List<UserState> into)
     {
@@ -144,6 +147,7 @@ public partial class EnhancedInput
     }
 
     /// <summary>The open users a device reaches now, by claim or by filter (in creation order).</summary>
+    [ScriptReleasedArray("GDScript's form, not C# API: its array is released on the engine thread once Godot holds it (#169)")]
     public IReadOnlyList<InputUser> GetDeviceUsers(InputDeviceInfo device)
     {
         var targets = new List<UserState>();
@@ -159,6 +163,7 @@ public partial class EnhancedInput
     [Signal] public delegate void UnclaimedDeviceUsedEventHandler(InputDeviceInfo device, InputEvent @event);
 
     // The event that raised UnclaimedDeviceUsed at the early stage: it comes back from _UnhandledInput, and is dropped there.
+    [IgnoreMember]
     private InputEvent _joinEvent;
 
     /// <summary>
@@ -171,6 +176,7 @@ public partial class EnhancedInput
     private readonly Dictionary<PointerAddress, UserState> _userPointerCapture = new();
 
     /// <summary>Hands an event of a window or a joypad to the users its routes give it to.</summary>
+    [IgnoreMember]
     private bool RouteToUsers(InputEvent @event, IntakeStage stage, Window window)
     {
         List<UserState> targets;
@@ -248,6 +254,7 @@ public partial class EnhancedInput
     private readonly HashSet<(InputDeviceInfo Device, string Control, int Axis)> _unclaimedPushed = new();
 
     /// <summary>Whether a pad event is a use worth a join: a button pressed, or a stick or trigger pushed past half.</summary>
+    [IgnoreMember]
     private bool IsUse(InputDeviceInfo device, InputEvent @event) => @event switch
     {
         InputEventJoypadButton button => button.Pressed,
@@ -261,6 +268,7 @@ public partial class EnhancedInput
     /// <summary>
     /// Notifies a join listener when an unrouted backend control is pushed past half.
     /// </summary>
+    [IgnoreMember]
     private bool UnclaimedBackendUse(string deviceType, int runtime, string control, Vector4 value, bool tracked, bool clear)
     {
         if (tracked) return false;
@@ -299,6 +307,8 @@ public partial class EnhancedInput
     /// manual.
     /// </exception>
     /// <exception cref="ObjectDisposedException">The user is closing or closed.</exception>
+    [IgnoreMember]
+    [UserChange]
     public void TransferDevice(InputDeviceInfo device, InputUser to)
     {
         ArgumentNullException.ThrowIfNull(device);
@@ -379,12 +389,14 @@ public partial class EnhancedInput
     private static readonly object InputMapClaim = new();
 
     /// <summary>Whether a route polls the InputMap here: it asks to, and this is the main host (rule 10).</summary>
+    [IgnoreMember]
     private bool PollsHere(InputRoute route) => route.PollsInputMap && IsMainHost;
 
     /// <summary>
     /// The host stopped (or started again) being the main host: a route that polls the InputMap loses it, cut off like
     /// any lost claim (<see cref="InputEndReason.DeviceReassigned"/>), or gets it back. The route itself is kept.
     /// </summary>
+    [IgnoreMember]
     private void MainHostChanged()
     {
         if (!HasUsers) return;
@@ -505,6 +517,7 @@ public partial class EnhancedInput
     }
 
     /// <summary>A device (re)connected: each user that missed it and that it reaches again raises DeviceRegained.</summary>
+    [IgnoreMember]
     private void DeviceCame(InputDeviceInfo device)
     {
         if (device == null || !HasUsers) return;
@@ -537,9 +550,11 @@ public partial class EnhancedInput
     }
 
     // A claimed window on its way out of the tree (still in it while TreeExiting is raised): it gives nothing more.
+    [IgnoreMember]
     private Window _leavingWindow;
 
     /// <summary>Raises DevicesAvailableChanged on every open user whose <see cref="InputUser.HasDevices"/> flipped.</summary>
+    [IgnoreMember]
     private void RefreshAvailability()
     {
         if (!HasUsers) return;
@@ -556,10 +571,11 @@ public partial class EnhancedInput
 
     /// <summary>
     /// Tells a user's runtime which connected pads and backend devices reach it now (claimed or selected), so what the
-    /// runtime does per device — haptics, force feedback, sensors, a mode's required devices — follows the route, and an
-    /// effect on a device the user lost ends (api-proposal.md §2.3: outputs stop through the world's ownership of the
+    /// runtime does per device — haptics, force feedback, sensors, a control scheme's required devices — follows the route, and an
+    /// effect on a device the user lost ends (outputs stop through the plugin's ownership of the
     /// device). Routing itself does not read these: events reach a user by its route.
     /// </summary>
+    [IgnoreMember]
     private void SyncAllDeviceOwnership()
     {
         foreach (var state in _world.Open)
@@ -643,6 +659,7 @@ public partial class EnhancedInput
     }
 
     /// <summary>A joypad record claimed explicitly by an open user (it goes back to that user when it returns).</summary>
+    [IgnoreMember]
     private bool ClaimedByAUser(InputDeviceInfo device)
     {
         foreach (var state in _world.Open)
@@ -656,8 +673,9 @@ public partial class EnhancedInput
 
     /// <summary>
     /// Keeps a relay in every window an open user claims, other than the host's own window (whose events the host
-    /// receives itself) and the windows attached for players (whose relay already hands their events to users).
+    /// receives itself) and the windows attached for users (whose relay already hands their events to users).
     /// </summary>
+    [IgnoreMember]
     private void SyncUserWindowRelays()
     {
         var wanted = new HashSet<Window>();
@@ -698,6 +716,7 @@ public partial class EnhancedInput
         if (gone != null) foreach (var address in gone) _userPointerCapture.Remove(address);
     }
 
+    [IgnoreMember]
     private void RemoveUserWindowRelay(Window window)
     {
         ForgetPointerCaptures(null, window);
@@ -714,6 +733,7 @@ public partial class EnhancedInput
 
     // A claimed window left the tree: what its users held through it ends as cut off, as for a detached window. The
     // claim and the relay stay, so the window works again if it comes back.
+    [IgnoreMember]
     private void OnUserWindowExiting(Window window)
     {
         foreach (var state in _world.Open)
@@ -725,6 +745,7 @@ public partial class EnhancedInput
         finally { _leavingWindow = null; }
     }
 
+    [IgnoreMember]
     private void RemoveAllUserWindowRelays()
     {
         foreach (var window in new List<Window>(_userWindowRelays.Keys)) RemoveUserWindowRelay(window);

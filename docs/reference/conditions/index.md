@@ -20,3 +20,7 @@ Use conditions to gate bindings, choose a modifier branch, or control sequence p
 - [RuleCondition](RuleCondition.md)
 - [SettingCondition](SettingCondition.md)
 - [TimeCondition](TimeCondition.md)
+
+Use [`TimeMeasure`](xref:GodotEnhancedInput.TimeMeasure) to choose the clock or
+duration a time condition compares. [`RuleScope`](xref:GodotEnhancedInput.RuleScope)
+is the read-only scope for a rule or GDScript predicate.
