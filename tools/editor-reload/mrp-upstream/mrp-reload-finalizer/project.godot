@@ -1,0 +1,11 @@
+config_version=5
+
+[application]
+config/name="ReloadFinalizerRepro"
+config/features=PackedStringArray("4.8", "C#")
+
+[dotnet]
+project/assembly_name="ReloadFinalizerRepro"
+
+[editor_plugins]
+enabled=PackedStringArray("res://addons/reload_repro/plugin.cfg")
