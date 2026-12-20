@@ -348,7 +348,9 @@ public sealed class InputTesterTests
         var other = disposed.Host;
         disposed.Dispose();
         GodotObject.IsInstanceValid(other).Should().BeFalse();
-        Assert.Throws<ArgumentOutOfRangeException>(() => new InputTester().StepSeconds = -1);
+        var refused = new InputTester();
+        using (refused)
+            Assert.Throws<ArgumentOutOfRangeException>(() => refused.StepSeconds = -1);
     }
 
     [Fact]
