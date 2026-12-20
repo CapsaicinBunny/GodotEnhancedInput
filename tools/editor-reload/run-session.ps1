@@ -36,11 +36,16 @@ if (-not $finished) { $p.Kill($true); $status = 'KILLED' } else { $status = $p.E
 # Godot writes a file opened for WRITE to "<name><NNN>.tmp" and renames it on close, so a killed or aborted editor leaves the .tmp.
 if (-not (Test-Path $plog)) { $tmp = Get-ChildItem -Path "$plog*.tmp" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if ($tmp) { Move-Item $tmp.FullName $plog } }
 Remove-Item Env:GEI_STEPS, Env:GEI_PROBE_LOG
-Get-Content "$log.err" -ErrorAction SilentlyContinue | Add-Content $log
+$stdoutLines = @(Get-Content $log -ErrorAction SilentlyContinue)
+$stderrLines = @(Get-Content "$log.err" -ErrorAction SilentlyContinue)
+$stderrLines | Add-Content $log
 $dur = [int]((Get-Date) - $start).TotalSeconds
 $all = Get-Content $log
-$cut = ($all | Select-String -Pattern 'PROBE t=\d+ done' | Select-Object -First 1)
-$pre = if ($cut) { $all[0..($cut.LineNumber - 1)] } else { $all }
+# Start-Process keeps stdout and stderr in separate files, and stderr is appended after stdout above, so the "done"
+# cut can only apply to stdout. All of stderr is counted (it includes Godot's exit-time errors), so on Windows the
+# counts of a completed session include shutdown lines that the Linux runner leaves out.
+$cut = ($stdoutLines | Select-String -Pattern 'PROBE t=\d+ done' | Select-Object -First 1)
+$pre = @(if ($cut) { $stdoutLines[0..($cut.LineNumber - 1)] } else { $stdoutLines }) + $stderrLines
 $pre | Set-Content (Join-Path $Out "$Label.pre.log")
 function Count($pat) { ($pre | Where-Object { $_ -notmatch '^PROBE' } | Select-String -Pattern $pat).Count }
 $fatal = ($all | Select-String -Pattern 'FATAL: Condition "[^"]+" is true' | Select-Object -First 1)
