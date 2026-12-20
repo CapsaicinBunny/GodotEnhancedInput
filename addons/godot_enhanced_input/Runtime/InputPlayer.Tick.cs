@@ -438,7 +438,8 @@ internal partial class InputPlayer
     private long _tickStarts, _aliasesCheckedAt = -1;
 
     // The lists the plan compiled that may change through an alias (modifier and trigger lists handed out, a
-    // composite's parts), and a copy of each as compiled. Kept across compiles (see BeginWatching): a context switch
+    // composite's parts), and a copy of each as compiled: only the lists the current plan reads, compared once a tick
+    // (PlanIsStale) in one native pass. Copies are kept across compiles (see BeginWatching and Watch): a context switch
     // compiles every binding again, and copying every list each time made one cost about ten times what it did.
     [IgnoreMember]
     private Godot.Collections.Array _watchedLists = new();
@@ -447,7 +448,8 @@ internal partial class InputPlayer
     [IgnoreMember]
     private int _watchedListsVersion = -1;
 
-    // Each watched list (by reference) with its slot in the two arrays above and the last compile that read it.
+    // Every list watched (by reference), with its copy, its slot in the two arrays above (-1 while the plan does not
+    // read it: kept, uncompared, for a context switched back in) and the last compile that read it.
     [IgnoreMember]
     private readonly Dictionary<object, WatchedList> _watchedByList = new(ReferenceEqualityComparer.Instance);
     [IgnoreMember]
@@ -455,7 +457,9 @@ internal partial class InputPlayer
 
     private sealed class WatchedList
     {
-        public int Slot;
+        public Godot.Collections.Array Live;   // the list itself (an untyped view of it, not a copy)
+        public Godot.Collections.Array Copy;   // what it held when last compiled or checked
+        public int Slot = -1;
         public int UsedBy;
     }
 
@@ -500,69 +504,85 @@ internal partial class InputPlayer
         foreach (var part in parts) CollectSourceNodes(part, depth + 1);
     }
 
-    // A list the plan compiled, compared once a tick with its copy (PlanIsStale). A list already watched keeps its copy,
-    // which BeginWatching found still exact; a new one is copied as it is now, which is what was just compiled.
+    // A list the plan compiled, compared once a tick with its copy (PlanIsStale). A list compared until now keeps its
+    // copy, which BeginWatching (or this tick's comparison) found exact; one known but not compared since (its context
+    // was out) is checked first and copied again if it changed meanwhile; a new one is copied as it is now, which is
+    // what was just compiled.
     private void Watch<[MustBeVariant] T>(Godot.Collections.Array<T> list)
     {
         ref var watched = ref CollectionsMarshal.GetValueRefOrAddDefault(_watchedByList, list, out bool known);
         if (!known)
         {
-            watched = new WatchedList { Slot = _watchedLists.Count, UsedBy = _watchCompile - 1 };
-            _watchedLists.Add(Variant.From(list));
-            _watchedSnapshot.Add(Variant.From(list.Duplicate()));
+            var live = (Godot.Collections.Array)list;
+            watched = new WatchedList { Live = live, Copy = live.Duplicate(), UsedBy = _watchCompile - 1 };
+        }
+        else if (watched.Slot < 0 && !watched.Live.RecursiveEqual(watched.Copy)) watched.Copy = watched.Live.Duplicate();
+        if (watched.Slot < 0)
+        {
+            watched.Slot = _watchedLists.Count;
+            AddVariant(_watchedLists, watched.Live);
+            AddVariant(_watchedSnapshot, watched.Copy);
         }
         if (watched.UsedBy == _watchCompile) return;
         watched.UsedBy = _watchCompile;
         _liveWatched++;
     }
 
-    // Before a compile: the copies are kept only while every watched list still holds exactly what its copy holds (one
-    // native pass, the same comparison as at every tick). Otherwise (a list edited through an alias, the usual reason for
-    // this compile) every list is copied afresh as the compile reads it.
+    [IgnoreMember]
+    private static void AddVariant(Godot.Collections.Array to, Godot.Collections.Array item)
+    {
+        using var value = Variant.From(item);
+        to.Add(value);
+    }
+
+    // Before a compile: the compared lists keep their copies while they all still hold exactly what their copies hold
+    // (one native pass, the same comparison as at every tick). Otherwise (a list edited through an alias, the usual
+    // reason for this compile) only the lists that changed are copied afresh, as the compile is about to read them.
     [IgnoreMember]
     private void BeginWatching()
     {
         _watchCompile++;
         _liveWatched = 0;
-        if (_watchedLists.Count != 0 && !_watchedLists.RecursiveEqual(_watchedSnapshot)) ForgetWatched();
+        if (_watchedLists.Count == 0 || _watchedLists.RecursiveEqual(_watchedSnapshot)) return;
+        foreach (var watched in _watchedByList.Values)
+        {
+            if (watched.Slot < 0 || watched.Live.RecursiveEqual(watched.Copy)) continue;
+            watched.Copy = watched.Live.Duplicate();
+            using var copy = Variant.From(watched.Copy);
+            _watchedSnapshot[watched.Slot] = copy;
+        }
     }
 
-    [IgnoreMember]
-    private void ForgetWatched()
-    {
-        _watchedByList.Clear();
-        _watchedLists.Clear();
-        _watchedSnapshot.Clear();
-    }
-
-    // After a compile: lists no binding of the plan reads any more (a context removed, a binding replaced) are still
-    // compared, which is harmless (a change there costs one needless compile, which copies afresh) and lets a context
-    // switched back in find them still copied. Once they outnumber the lists in use they are dropped, so neither the
-    // comparison nor the references held grow without end.
+    // After a compile: lists no binding of the plan reads any more (a context removed, a binding replaced) leave the
+    // comparison, since no edit to them can change what the plan does; their copies are kept for a context switched back
+    // in (Watch checks them then). Once they outnumber the lists in use (and 64) they are dropped, so the references
+    // held do not grow without end.
     [IgnoreMember]
     private void EndWatching()
     {
+        if (_liveWatched < _watchedLists.Count)
+        {
+            _watchedLists.Clear();
+            _watchedSnapshot.Clear();
+            foreach (var watched in _watchedByList.Values)
+            {
+                if (watched.UsedBy != _watchCompile)
+                {
+                    watched.Slot = -1;
+                    continue;
+                }
+                watched.Slot = _watchedLists.Count;
+                AddVariant(_watchedLists, watched.Live);
+                AddVariant(_watchedSnapshot, watched.Copy);
+            }
+        }
         int unused = _watchedByList.Count - _liveWatched;
         if (unused <= 64 || unused <= _liveWatched) return;
-        var lists = new Godot.Collections.Array();
-        var copies = new Godot.Collections.Array();
         _staleWatched.Clear();
         foreach (var (list, watched) in _watchedByList)
-        {
-            if (watched.UsedBy != _watchCompile)
-            {
-                _staleWatched.Add(list);
-                continue;
-            }
-            int slot = watched.Slot;
-            watched.Slot = lists.Count;
-            lists.Add(_watchedLists[slot]);
-            copies.Add(_watchedSnapshot[slot]);
-        }
+            if (watched.UsedBy != _watchCompile) _staleWatched.Add(list);
         foreach (var list in _staleWatched) _watchedByList.Remove(list);
         _staleWatched.Clear();
-        _watchedLists = lists;
-        _watchedSnapshot = copies;
     }
 
     [IgnoreMember]
@@ -610,7 +630,10 @@ internal partial class InputPlayer
             entry.PlanVersion = context.Version;
             int count = bindings.Count;
             entry.PlanCount = count;
-            entry.PlanItems = context.BindingList.Shared ? bindings.Duplicate() : null;
+            // A handed-out list is compared with a copy once a tick; the copy taken last time is kept while it still
+            // matches (a context switch or a priority change compiles again with the same bindings).
+            if (!context.BindingList.Shared) entry.PlanItems = null;
+            else if (entry.PlanItems == null || !bindings.RecursiveEqual(entry.PlanItems)) entry.PlanItems = bindings.Duplicate();
             var added = _layout?.AddedBindings(context);
             int slots = count + (added?.Count ?? 0);
             if (entry.Memories.Length < slots) Array.Resize(ref entry.Memories, slots);

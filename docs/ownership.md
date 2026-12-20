@@ -54,9 +54,10 @@ Elsewhere they rebuild the same plan.
   bindings were compiled is compared item by item with what was compiled the first time, then watched like the rest.
 - Copies are kept across compiles, so a context switch (which compiles every binding again) copies only lists the user
   was not watching yet. Before each compile the same exact comparison runs once; if any list no longer matches its
-  copy, every list is copied afresh. Lists of a context taken out stay compared until they outnumber the lists in use
-  (and there are more than 64): an edit to one then costs one needless compile, and a context switched back in finds
-  its lists already copied.
+  copy, only the lists that changed are copied afresh. Only the lists the user's current bindings read are compared:
+  the lists of a context taken out leave the comparison (an edit to one changes nothing the user does), and their
+  copies are kept, until they outnumber the lists in use (and there are more than 64), for a context switched back in,
+  which compares each with its copy first and copies it again if it was edited meanwhile.
 
 ## How this is checked
 
