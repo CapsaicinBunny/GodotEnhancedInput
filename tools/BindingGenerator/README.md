@@ -123,6 +123,15 @@ is not initialized". Each such form is an entry of the approved list like any ot
 new one fails `SB055` until the owner approves it. A script *property* that returns a collection is `SB057`: a getter
 can't be made private.
 
+A script form that takes a `Variant` (an action or context by name or object, a value; #169, option B) is GDScript's
+alone the same way: private, `[ScriptReachable]` with `Analyzer.ArgumentsReason` (`Analyzer.ReleasedBothReason` when it
+also returns a collection), and its body is wrapped in a `try`/`finally` that disposes each `Variant` parameter
+(`ScriptMethod.ReleasedArguments`): the copy Godot's glue makes of the script's argument for the call, which nothing
+else disposes. The `finally` covers the checks, a refusal (the guard's `catch`), an early return and the call, so
+every path releases it; only that copy is disposed, never what it names, and parameters of other types are left as
+they are. A script property assigned a `Variant` is `SB057` too. Plugin code that calls such a form (a scope's forms
+call its user's) calls it by its Godot name, as a script does.
+
 `SB059` keeps the builders of those collections honest: every plugin method a collection-returning form reaches (the
 `Data` converters, the `Script*` readers, and what they call) builds on `ScriptData` (`Put`, `PutOwned`, `Append`,
 `AppendOwned`), which disposes each Variant and nested collection it adds once the collection holds its own copy. The

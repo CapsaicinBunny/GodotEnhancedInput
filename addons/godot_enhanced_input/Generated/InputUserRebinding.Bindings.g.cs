@@ -11,10 +11,18 @@ partial class InputUserRebinding
 {
     /// <inheritdoc cref="BeginCapture"/>
     [UserChange]
-    public RebindCapture begin_capture(string id, Variant options, int part)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private RebindCapture begin_capture(string id, Variant options, int part)
     {
-        try { return ScriptBeginCapture(id, options, part, "begin_capture"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("begin_capture", e)) { return default; }
+        try
+        {
+            try { return ScriptBeginCapture(id, options, part, "begin_capture"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("begin_capture", e)) { return default; }
+        }
+        finally
+        {
+            options.Dispose();
+        }
     }
 
     /// <inheritdoc cref="BeginSession"/>
@@ -36,11 +44,18 @@ partial class InputUserRebinding
 
     /// <inheritdoc cref="FindConflicts"/>
     [UserRead]
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
     private Godot.Collections.Array<Godot.Collections.Dictionary> find_conflicts(string id, Variant source, long scope)
     {
-        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptFindConflicts(id, source, scope, "find_conflicts")); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("find_conflicts", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<Godot.Collections.Dictionary>()); }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptFindConflicts(id, source, scope, "find_conflicts")); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("find_conflicts", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<Godot.Collections.Dictionary>()); }
+        }
+        finally
+        {
+            source.Dispose();
+        }
     }
 
     /// <inheritdoc cref="ForceCancelCapture"/>
@@ -104,30 +119,52 @@ partial class InputUserRebinding
 
     /// <inheritdoc cref="Rebind"/>
     [UserChange]
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
     private Godot.Collections.Dictionary rebind(string id, Variant source, long policy, long scope)
     {
-        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptRebind(id, source, policy, scope, "rebind")); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("rebind", e)) { return default; }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptRebind(id, source, policy, scope, "rebind")); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("rebind", e)) { return default; }
+        }
+        finally
+        {
+            source.Dispose();
+        }
     }
 
     /// <inheritdoc cref="RebindPart"/>
     [UserChange]
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
     private Godot.Collections.Dictionary rebind_part(string id, int part, Variant source, long policy, long scope)
     {
-        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptRebindPart(id, part, source, policy, scope, "rebind_part")); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("rebind_part", e)) { return default; }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptRebindPart(id, part, source, policy, scope, "rebind_part")); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("rebind_part", e)) { return default; }
+        }
+        finally
+        {
+            source.Dispose();
+        }
     }
 
     /// <inheritdoc cref="RegisterContext"/>
     [UserChange]
-    public bool register_context(Variant context)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool register_context(Variant context)
     {
-        if (!((global::GodotEnhancedInput.IScriptCalls)this).ScriptOpen("register_context")) return default;
-        if (((IUserFeature)this).ScriptContext(context, "register_context") is not { } resolved0) return default;
-        try { RegisterContext(resolved0); return true; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("register_context", e)) { return default; }
+        try
+        {
+            if (!((global::GodotEnhancedInput.IScriptCalls)this).ScriptOpen("register_context")) return default;
+            if (((IUserFeature)this).ScriptContext(context, "register_context") is not { } resolved0) return default;
+            try { RegisterContext(resolved0); return true; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("register_context", e)) { return default; }
+        }
+        finally
+        {
+            context.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Reset"/>
@@ -148,11 +185,19 @@ partial class InputUserRebinding
 
     /// <inheritdoc cref="UnregisterContext"/>
     [UserChange]
-    public bool unregister_context(Variant context)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool unregister_context(Variant context)
     {
-        if (!((global::GodotEnhancedInput.IScriptCalls)this).ScriptOpen("unregister_context")) return default;
-        if (((IUserFeature)this).ScriptContext(context, "unregister_context") is not { } resolved0) return default;
-        try { UnregisterContext(resolved0); return true; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("unregister_context", e)) { return default; }
+        try
+        {
+            if (!((global::GodotEnhancedInput.IScriptCalls)this).ScriptOpen("unregister_context")) return default;
+            if (((IUserFeature)this).ScriptContext(context, "unregister_context") is not { } resolved0) return default;
+            try { UnregisterContext(resolved0); return true; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("unregister_context", e)) { return default; }
+        }
+        finally
+        {
+            context.Dispose();
+        }
     }
 }

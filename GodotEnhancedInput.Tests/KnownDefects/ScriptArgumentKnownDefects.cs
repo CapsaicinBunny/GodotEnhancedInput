@@ -3,14 +3,16 @@ using Godot;
 namespace GodotEnhancedInput.Tests.KnownDefects;
 
 /// <summary>
-/// #169, found while measuring option A: an object GDScript passes to a generated form's <c>Variant</c> parameter (the
-/// forms that take an action or a context by name or by object: <c>is_pressed(action)</c>, <c>get_state(action)</c>,
-/// <c>layouts.get_bindings(context)</c>…) reaches C# as a Variant Godot's glue copies for the call
-/// (<c>VariantUtils.ConvertTo&lt;Variant&gt;</c>), which nothing disposes: the .NET finalizer releases the object's
-/// reference on its own thread, as it did the returned collections'. A HUD that polls an action object every frame
-/// leaves one such release per call. Typed object parameters (an <c>InputDeviceInfo</c>) are not copied and leave
-/// nothing. Reported for a decision (a public form's Variant can be its C# caller's, so the form cannot dispose it);
-/// not fixed. The measure is ScriptCollectionPollReleaseTests'.
+/// #169. <see cref="AnActionPassedFromGDScript_LeavesNothingForTheFinalizer"/>: an object GDScript passes to a generated
+/// form's <c>Variant</c> parameter (an action or context by name or by object: <c>is_pressed(action)</c>,
+/// <c>get_state(action)</c>…) reaches C# as a Variant Godot's glue copies for the call (<c>VariantUtils.ConvertTo</c>),
+/// which nothing else disposes. Fixed by option B (the form disposes it when it returns); kept as the measure's control.
+/// <para>
+/// <see cref="ADeviceArrayPassedFromGDScript_LeavesNothingForTheFinalizer"/>: still open, outside options A and B. A form
+/// that takes a typed Godot collection (<c>InputRoute.with_devices(Array)</c>, <c>without_devices</c>,
+/// <c>EnhancedInput.set_device_pose(Dictionary)</c>) gets a C# wrapper of it made by Godot's glue, which nothing
+/// disposes: the finalizer releases the array, and with it the devices it holds, on its own thread.
+/// </para>
 /// </summary>
 [Collection("Godot")]
 public sealed class ScriptArgumentKnownDefects
@@ -18,7 +20,7 @@ public sealed class ScriptArgumentKnownDefects
     private const string PollSource = """
         extends RefCounted
         func poll(user, jump):
-            user.is_pressed(jump)
+            user.is_input_down(jump)
             user.is_triggered(jump)
         """;
 
@@ -45,8 +47,12 @@ public sealed class ScriptArgumentKnownDefects
             Assert.True(GC.TryStartNoGCRegion(16 * 1024 * 1024));
             try
             {
-                using Variant u = user, j = jump;
-                using (var again = runner.Call("poll", u, j)) { }
+                Variant u = user, j = jump;
+                try
+                {
+                    using (var again = runner.Call("poll", u, j)) { }
+                }
+                finally { u.Dispose(); j.Dispose(); }   // the test's own references, released before the count
                 inside = jump.GetReferenceCount();
             }
             finally { GC.EndNoGCRegion(); }
@@ -54,5 +60,41 @@ public sealed class ScriptArgumentKnownDefects
             Assert.Equal(inside, jump.GetReferenceCount());
         }
         finally { host.Free(); }
+    }
+
+    private const string WithDevicesSource = """
+        extends RefCounted
+        func route(route, pad):
+            return route.with_devices([pad])
+        """;
+
+    [Fact(Explicit = true)]
+    [Trait("KnownDefect", "#169")]
+    public void ADeviceArrayPassedFromGDScript_LeavesNothingForTheFinalizer()
+    {
+        using var w = new Api.Behavior.ParityWorld();
+        var pad = w.Pad;
+        var route = InputRoute.ForDevices();
+        var script = new GDScript { SourceCode = WithDevicesSource };
+        Assert.Equal(Error.Ok, script.Reload());
+        var runner = new RefCounted();
+        runner.SetScript(script);
+        Variant r = route, p = pad;
+        try
+        {
+            using (var first = runner.Call("route", r, p)) { }
+            Users.LifecycleBoundsTests.Collect();
+            int inside;
+            Assert.True(GC.TryStartNoGCRegion(16 * 1024 * 1024));
+            try
+            {
+                using (var again = runner.Call("route", r, p)) { }
+                inside = pad.GetReferenceCount();
+            }
+            finally { GC.EndNoGCRegion(); }
+            Users.LifecycleBoundsTests.Collect();
+            Assert.Equal(inside, pad.GetReferenceCount());
+        }
+        finally { r.Dispose(); p.Dispose(); }
     }
 }

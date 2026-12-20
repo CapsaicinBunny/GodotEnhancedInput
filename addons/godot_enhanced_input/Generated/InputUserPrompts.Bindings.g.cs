@@ -11,19 +11,35 @@ partial class InputUserPrompts
 {
     /// <inheritdoc cref="BBCode"/>
     [UserRead]
-    public string bbcode(Variant action, int height)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private string bbcode(Variant action, int height)
     {
-        try { return ScriptBBCode(action, height, "bbcode"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("bbcode", e)) { return string.Empty; }
+        try
+        {
+            try { return ScriptBBCode(action, height, "bbcode"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("bbcode", e)) { return string.Empty; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="BBCode"/>
     [UserRead]
-    public string bbcode_for(Variant action, long kind, string separator, int height)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private string bbcode_for(Variant action, long kind, string separator, int height)
     {
-        if (((IUserFeature)this).ScriptAction(action, "bbcode_for") is not { } resolved0) return string.Empty;
-        try { return BBCode(resolved0, global::GodotEnhancedInput.ScriptReads.DeviceKindOrLast(kind), separator, height); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("bbcode_for", e)) { return string.Empty; }
+        try
+        {
+            if (((IUserFeature)this).ScriptAction(action, "bbcode_for") is not { } resolved0) return string.Empty;
+            try { return BBCode(resolved0, global::GodotEnhancedInput.ScriptReads.DeviceKindOrLast(kind), separator, height); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("bbcode_for", e)) { return string.Empty; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="CurrentDevice"/>
@@ -108,38 +124,68 @@ partial class InputUserPrompts
 
     /// <inheritdoc cref="Icon"/>
     [UserRead]
-    public Texture2D icon(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private Texture2D icon(Variant action)
     {
-        if (((IUserFeature)this).ScriptAction(action, "icon") is not { } resolved0) return default;
-        try { return Icon(resolved0); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("icon", e)) { return default; }
+        try
+        {
+            if (((IUserFeature)this).ScriptAction(action, "icon") is not { } resolved0) return default;
+            try { return Icon(resolved0); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("icon", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Icon"/>
     [UserRead]
-    public Texture2D icon_for(Variant action, long kind)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private Texture2D icon_for(Variant action, long kind)
     {
-        if (((IUserFeature)this).ScriptAction(action, "icon_for") is not { } resolved0) return default;
-        try { return Icon(resolved0, global::GodotEnhancedInput.ScriptReads.DeviceKindOrLast(kind)); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("icon_for", e)) { return default; }
+        try
+        {
+            if (((IUserFeature)this).ScriptAction(action, "icon_for") is not { } resolved0) return default;
+            try { return Icon(resolved0, global::GodotEnhancedInput.ScriptReads.DeviceKindOrLast(kind)); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("icon_for", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="List"/>
     [UserRead]
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
     private Godot.Collections.Array<Godot.Collections.Dictionary> list(Variant action, long kind)
     {
-        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptList(action, kind, "list")); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("list", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<Godot.Collections.Dictionary>()); }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptList(action, kind, "list")); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("list", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<Godot.Collections.Dictionary>()); }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="List"/>
     [UserRead]
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
     private Godot.Collections.Array<Godot.Collections.Dictionary> list_for(Variant action, long kind, long style)
     {
-        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptListFor(action, kind, style, "list_for")); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("list_for", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<Godot.Collections.Dictionary>()); }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptListFor(action, kind, style, "list_for")); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("list_for", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<Godot.Collections.Dictionary>()); }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Refresh"/>
@@ -168,10 +214,18 @@ partial class InputUserPrompts
 
     /// <inheritdoc cref="JoypadStyleOverride"/>
     [UserChange]
-    public bool set_joypad_style_override(Variant joypad_style_override)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool set_joypad_style_override(Variant joypad_style_override)
     {
-        try { JoypadStyleOverride = global::GodotEnhancedInput.ScriptReads.OptionalJoypadStyle(joypad_style_override); return true; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_joypad_style_override", e)) { return default; }
+        try
+        {
+            try { JoypadStyleOverride = global::GodotEnhancedInput.ScriptReads.OptionalJoypadStyle(joypad_style_override); return true; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_joypad_style_override", e)) { return default; }
+        }
+        finally
+        {
+            joypad_style_override.Dispose();
+        }
     }
 
     /// <inheritdoc cref="MouseMotionThreshold"/>
@@ -184,19 +238,35 @@ partial class InputUserPrompts
 
     /// <inheritdoc cref="Text"/>
     [UserRead]
-    public string text(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private string text(Variant action)
     {
-        if (((IUserFeature)this).ScriptAction(action, "text") is not { } resolved0) return string.Empty;
-        try { return Text(resolved0); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("text", e)) { return string.Empty; }
+        try
+        {
+            if (((IUserFeature)this).ScriptAction(action, "text") is not { } resolved0) return string.Empty;
+            try { return Text(resolved0); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("text", e)) { return string.Empty; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Text"/>
     [UserRead]
-    public string text_for(Variant action, long kind, string separator)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private string text_for(Variant action, long kind, string separator)
     {
-        if (((IUserFeature)this).ScriptAction(action, "text_for") is not { } resolved0) return string.Empty;
-        try { return Text(resolved0, global::GodotEnhancedInput.ScriptReads.DeviceKindOrLast(kind), separator); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("text_for", e)) { return string.Empty; }
+        try
+        {
+            if (((IUserFeature)this).ScriptAction(action, "text_for") is not { } resolved0) return string.Empty;
+            try { return Text(resolved0, global::GodotEnhancedInput.ScriptReads.DeviceKindOrLast(kind), separator); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("text_for", e)) { return string.Empty; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 }

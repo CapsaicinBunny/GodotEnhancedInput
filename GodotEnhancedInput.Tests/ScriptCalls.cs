@@ -18,6 +18,16 @@ internal static class ScriptCalls
         return result.VariantType == Variant.Type.Nil ? null : result.AsGodotDictionary();
     }
 
+    /// <summary>
+    /// Any other form (#169 option B: those taking a Variant are GDScript's alone too). The arguments are converted as a
+    /// script's would be; the form releases Godot's copies of them, and the result's Variant is released here.
+    /// </summary>
+    public static T ScriptCall<[MustBeVariant] T>(this GodotObject target, StringName method, params Variant[] args)
+    {
+        using var result = target.Call(method, args);
+        return result.As<T>();
+    }
+
     /// <summary>A form returning a typed Array (Array[T] in GDScript).</summary>
     public static Array<T> ScriptArray<[MustBeVariant] T>(this GodotObject target, StringName method, params Variant[] args)
     {

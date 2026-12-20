@@ -44,11 +44,19 @@ partial class InputUserControlSchemes
 
     /// <inheritdoc cref="IsBindingActive"/>
     [UserRead]
-    public bool is_binding_active(Variant context, ActionBinding binding)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool is_binding_active(Variant context, ActionBinding binding)
     {
-        if (((IUserFeature)this).ScriptContext(context, "is_binding_active") is not { } resolved0) return default;
-        try { return IsBindingActive(resolved0, binding); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_binding_active", e)) { return default; }
+        try
+        {
+            if (((IUserFeature)this).ScriptContext(context, "is_binding_active") is not { } resolved0) return default;
+            try { return IsBindingActive(resolved0, binding); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_binding_active", e)) { return default; }
+        }
+        finally
+        {
+            context.Dispose();
+        }
     }
 
     /// <inheritdoc cref="IsLocked"/>

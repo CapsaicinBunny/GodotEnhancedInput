@@ -10,17 +10,34 @@ namespace GodotEnhancedInput;
 partial class InputUser
 {
     /// <inheritdoc cref="AddToVirtualControl(string, Vector4)"/>
-    public bool add_to_virtual_control(string name, Variant delta)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool add_to_virtual_control(string name, Variant delta)
     {
-        try { return ScriptAddToVirtualControl(name, delta, "add_to_virtual_control"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("add_to_virtual_control", e)) { return default; }
+        try
+        {
+            try { return ScriptAddToVirtualControl(name, delta, "add_to_virtual_control"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("add_to_virtual_control", e)) { return default; }
+        }
+        finally
+        {
+            delta.Dispose();
+        }
     }
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, ActionValue)"/>
-    public InjectionHandle begin_injection(Variant action, Variant value)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private InjectionHandle begin_injection(Variant action, Variant value)
     {
-        try { return ScriptBeginInjection(action, value, "begin_injection"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("begin_injection", e)) { return default; }
+        try
+        {
+            try { return ScriptBeginInjection(action, value, "begin_injection"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("begin_injection", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+            value.Dispose();
+        }
     }
 
     /// <inheritdoc cref="CancelVirtualControl"/>
@@ -33,10 +50,18 @@ partial class InputUser
 
     /// <inheritdoc cref="CancelVirtualControl"/>
     [UserChange]
-    public bool cancel_virtual_control_with_reason(string name, Variant reason)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool cancel_virtual_control_with_reason(string name, Variant reason)
     {
-        try { CancelVirtualControl(name, global::GodotEnhancedInput.ScriptReads.EndReasonOf(reason)); return true; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("cancel_virtual_control_with_reason", e)) { return default; }
+        try
+        {
+            try { CancelVirtualControl(name, global::GodotEnhancedInput.ScriptReads.EndReasonOf(reason)); return true; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("cancel_virtual_control_with_reason", e)) { return default; }
+        }
+        finally
+        {
+            reason.Dispose();
+        }
     }
 
     /// <inheritdoc cref="CaptureTick"/>
@@ -64,10 +89,18 @@ partial class InputUser
 
     /// <inheritdoc cref="ClearInput"/>
     [UserChange]
-    public bool clear_input_with_reason(Variant reason)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool clear_input_with_reason(Variant reason)
     {
-        try { ClearInput(global::GodotEnhancedInput.ScriptReads.EndReasonOf(reason)); return true; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("clear_input_with_reason", e)) { return default; }
+        try
+        {
+            try { ClearInput(global::GodotEnhancedInput.ScriptReads.EndReasonOf(reason)); return true; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("clear_input_with_reason", e)) { return default; }
+        }
+        finally
+        {
+            reason.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Close"/>
@@ -134,33 +167,69 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="ForceRemoveContext"/>
-    public bool force_remove_context(Variant context)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool force_remove_context(Variant context)
     {
-        try { return ForceRemoveContext(ScriptContext(context)); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("force_remove_context", e)) { return default; }
+        try
+        {
+            try { return ForceRemoveContext(ScriptContext(context)); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("force_remove_context", e)) { return default; }
+        }
+        finally
+        {
+            context.Dispose();
+        }
     }
 
     /// <inheritdoc cref="ForceSwitchContext"/>
-    public ContextHandle force_switch_context(Variant from, Variant to)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private ContextHandle force_switch_context(Variant from, Variant to)
     {
-        try { return ForceSwitchContext(ScriptContext(from), ScriptContext(to)); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("force_switch_context", e)) { return default; }
+        try
+        {
+            try { return ForceSwitchContext(ScriptContext(from), ScriptContext(to)); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("force_switch_context", e)) { return default; }
+        }
+        finally
+        {
+            from.Dispose();
+            to.Dispose();
+        }
     }
 
     /// <inheritdoc cref="ForceSwitchContext"/>
-    public ContextHandle force_switch_context_at(Variant from, Variant to, Variant priority, Variant options)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private ContextHandle force_switch_context_at(Variant from, Variant to, Variant priority, Variant options)
     {
-        try { return ForceSwitchContext(ScriptContext(from), ScriptContext(to), global::GodotEnhancedInput.ScriptReads.Priority(priority), global::GodotEnhancedInput.ScriptReads.Options(options)); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("force_switch_context_at", e)) { return default; }
+        try
+        {
+            try { return ForceSwitchContext(ScriptContext(from), ScriptContext(to), global::GodotEnhancedInput.ScriptReads.Priority(priority), global::GodotEnhancedInput.ScriptReads.Options(options)); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("force_switch_context_at", e)) { return default; }
+        }
+        finally
+        {
+            from.Dispose();
+            to.Dispose();
+            priority.Dispose();
+            options.Dispose();
+        }
     }
 
     /// <inheritdoc cref="ForceUnbindAll"/>
     [UserChange]
-    public bool force_unbind_all(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool force_unbind_all(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "force_unbind_all") is not { } resolved0) return default;
-        try { ForceUnbindAll(resolved0); return true; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("force_unbind_all", e)) { return default; }
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "force_unbind_all") is not { } resolved0) return default;
+            try { ForceUnbindAll(resolved0); return true; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("force_unbind_all", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="GetAllStates"/>
@@ -172,10 +241,18 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public bool get_bool(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool get_bool(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptActionReads.Get<bool>(this, action, "get_bool"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_bool", e)) { return default; }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptActionReads.Get<bool>(this, action, "get_bool"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_bool", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Configuration"/>
@@ -186,10 +263,18 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="GetContextPriority"/>
-    public Variant get_context_priority(Variant context)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private Variant get_context_priority(Variant context)
     {
-        try { return ScriptValues.OrNull(ScriptGetContextPriority(context, "get_context_priority")); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_context_priority", e)) { return default; }
+        try
+        {
+            try { return ScriptValues.OrNull(ScriptGetContextPriority(context, "get_context_priority")); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_context_priority", e)) { return default; }
+        }
+        finally
+        {
+            context.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Contexts"/>
@@ -201,11 +286,18 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
     private Godot.Collections.Dictionary get_custom(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Custom, v => global::GodotEnhancedInput.ScriptValues.CustomData(v), "get_custom")); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_custom", e)) { return default; }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Custom, v => global::GodotEnhancedInput.ScriptValues.CustomData(v), "get_custom")); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_custom", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="EmitActionSignals"/>
@@ -217,10 +309,18 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public float get_float(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private float get_float(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptActionReads.Get<float>(this, action, "get_float"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_float", e)) { return default; }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptActionReads.Get<float>(this, action, "get_float"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_float", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Host"/>
@@ -238,10 +338,18 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public int get_int(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private int get_int(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptActionReads.Get<int>(this, action, "get_int"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_int", e)) { return default; }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptActionReads.Get<int>(this, action, "get_int"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_int", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Name"/>
@@ -252,10 +360,18 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public string get_option_id(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private string get_option_id(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptActionReads.Get<string>(this, action, "get_option_id"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_option_id", e)) { return string.Empty; }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptActionReads.Get<string>(this, action, "get_option_id"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_option_id", e)) { return string.Empty; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="GetOwnedDevices"/>
@@ -267,57 +383,109 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
     private Godot.Collections.Dictionary get_pen(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.PenSample, v => global::GodotEnhancedInput.ScriptValues.PenData(v), "get_pen")); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_pen", e)) { return default; }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.PenSample, v => global::GodotEnhancedInput.ScriptValues.PenData(v), "get_pen")); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_pen", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="GetPhase"/>
-    public TriggerPhase get_phase(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private TriggerPhase get_phase(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "get_phase") is not { } resolved0) return default;
-        try { return GetPhase(resolved0); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_phase", e)) { return default; }
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "get_phase") is not { } resolved0) return default;
+            try { return GetPhase(resolved0); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_phase", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
     private Godot.Collections.Dictionary get_pose(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Pose3D, v => global::GodotEnhancedInput.ScriptValues.PoseData(v), "get_pose")); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_pose", e)) { return default; }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Pose3D, v => global::GodotEnhancedInput.ScriptValues.PoseData(v), "get_pose")); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_pose", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
     private Godot.Collections.Dictionary get_pose2d(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Pose2D, v => global::GodotEnhancedInput.ScriptValues.Pose2DData(v), "get_pose2d")); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_pose2d", e)) { return default; }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Pose2D, v => global::GodotEnhancedInput.ScriptValues.Pose2DData(v), "get_pose2d")); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_pose2d", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
     private Godot.Collections.Dictionary get_ray(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Ray3D, v => global::GodotEnhancedInput.ScriptValues.RayData(v), "get_ray")); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_ray", e)) { return default; }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Ray3D, v => global::GodotEnhancedInput.ScriptValues.RayData(v), "get_ray")); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_ray", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="TryRead{T}(EnhancedInputAction, out T, out ReadStatus)"/>
-    public ReadStatus get_read_status(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private ReadStatus get_read_status(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptActionReads.ReadStatus(this, action, "get_read_status"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_read_status", e)) { return default; }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptActionReads.ReadStatus(this, action, "get_read_status"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_read_status", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public Quaternion get_rotation(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private Quaternion get_rotation(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptActionReads.Get<Quaternion>(this, action, "get_rotation"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_rotation", e)) { return default; }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptActionReads.Get<Quaternion>(this, action, "get_rotation"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_rotation", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Route"/>
@@ -328,45 +496,80 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
     private Godot.Collections.Dictionary get_sample(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptValues.SampleData(global::GodotEnhancedInput.ScriptActionReads.Get<InputSample>(this, action, "get_sample"))); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_sample", e)) { return default; }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptValues.SampleData(global::GodotEnhancedInput.ScriptActionReads.Get<InputSample>(this, action, "get_sample"))); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_sample", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
     private Godot.Collections.Dictionary get_skeleton(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Skeleton, v => global::GodotEnhancedInput.ScriptValues.SkeletonData(v), "get_skeleton")); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_skeleton", e)) { return default; }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Skeleton, v => global::GodotEnhancedInput.ScriptValues.SkeletonData(v), "get_skeleton")); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_skeleton", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="GetState"/>
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
     private Godot.Collections.Dictionary get_state(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "get_state") is not { } resolved0) return default;
-        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptValues.SnapshotData(GetState(resolved0))); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_state", e)) { return default; }
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "get_state") is not { } resolved0) return default;
+            try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptValues.SnapshotData(GetState(resolved0))); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_state", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
     private Godot.Collections.Dictionary get_touch(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.TouchContact, v => global::GodotEnhancedInput.ScriptValues.TouchData(v), "get_touch")); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_touch", e)) { return default; }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.TouchContact, v => global::GodotEnhancedInput.ScriptValues.TouchData(v), "get_touch")); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_touch", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="GetTriggerProgress(EnhancedInputAction)"/>
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
     private Godot.Collections.Array get_trigger_progress(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "get_trigger_progress") is not { } resolved0) return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array());
-        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptArguments.ArrayOf(GetTriggerProgress(resolved0), x => ScriptValues.ProgressData(x))); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_trigger_progress", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array()); }
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "get_trigger_progress") is not { } resolved0) return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array());
+            try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptArguments.ArrayOf(GetTriggerProgress(resolved0), x => ScriptValues.ProgressData(x))); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_trigger_progress", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array()); }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="GetUsableDevices"/>
@@ -378,24 +581,48 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public Vector2 get_vector2(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private Vector2 get_vector2(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptActionReads.Get<Vector2>(this, action, "get_vector2"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_vector2", e)) { return default; }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptActionReads.Get<Vector2>(this, action, "get_vector2"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_vector2", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public Vector3 get_vector3(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private Vector3 get_vector3(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptActionReads.Get<Vector3>(this, action, "get_vector3"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_vector3", e)) { return default; }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptActionReads.Get<Vector3>(this, action, "get_vector3"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_vector3", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public Vector4 get_vector4(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private Vector4 get_vector4(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptActionReads.Get<Vector4>(this, action, "get_vector4"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_vector4", e)) { return default; }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptActionReads.Get<Vector4>(this, action, "get_vector4"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_vector4", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Haptics"/>
@@ -409,11 +636,19 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="HasBufferedTrigger"/>
-    public bool has_buffered_trigger(Variant action, double within_seconds)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool has_buffered_trigger(Variant action, double within_seconds)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "has_buffered_trigger") is not { } resolved0) return default;
-        try { return HasBufferedTrigger(resolved0, within_seconds); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("has_buffered_trigger", e)) { return default; }
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "has_buffered_trigger") is not { } resolved0) return default;
+            try { return HasBufferedTrigger(resolved0, within_seconds); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("has_buffered_trigger", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="HasDevices"/>
@@ -424,40 +659,81 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="TryRead{T}(EnhancedInputAction, out T)"/>
-    public bool has_value(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool has_value(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptActionReads.HasValue(this, action, "has_value"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("has_value", e)) { return default; }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptActionReads.HasValue(this, action, "has_value"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("has_value", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
-    public VirtualControlHandle hold_virtual_control(string name, Variant value)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private VirtualControlHandle hold_virtual_control(string name, Variant value)
     {
-        try { return ScriptHoldVirtualControl(name, value, "hold_virtual_control"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("hold_virtual_control", e)) { return default; }
+        try
+        {
+            try { return ScriptHoldVirtualControl(name, value, "hold_virtual_control"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("hold_virtual_control", e)) { return default; }
+        }
+        finally
+        {
+            value.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Inject(EnhancedInputAction, ActionValue)"/>
-    public bool inject(Variant action, Variant value)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool inject(Variant action, Variant value)
     {
-        try { return ScriptInject(action, value, "inject"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("inject", e)) { return default; }
+        try
+        {
+            try { return ScriptInject(action, value, "inject"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("inject", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+            value.Dispose();
+        }
     }
 
     /// <inheritdoc cref="IsActionEnabled"/>
-    public bool is_action_enabled(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool is_action_enabled(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "is_action_enabled") is not { } resolved0) return default;
-        try { return IsActionEnabled(resolved0); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_action_enabled", e)) { return default; }
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "is_action_enabled") is not { } resolved0) return default;
+            try { return IsActionEnabled(resolved0); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_action_enabled", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="IsInputDown"/>
-    public bool is_input_down(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool is_input_down(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "is_input_down") is not { } resolved0) return default;
-        try { return IsInputDown(resolved0); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_input_down", e)) { return default; }
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "is_input_down") is not { } resolved0) return default;
+            try { return IsInputDown(resolved0); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_input_down", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="IsOpen"/>
@@ -468,11 +744,19 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="IsTriggered"/>
-    public bool is_triggered(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool is_triggered(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "is_triggered") is not { } resolved0) return default;
-        try { return IsTriggered(resolved0); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_triggered", e)) { return default; }
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "is_triggered") is not { } resolved0) return default;
+            try { return IsTriggered(resolved0); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_triggered", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Layouts"/>
@@ -494,45 +778,100 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="On"/>
-    public ActionSubscription on(Variant action, Variant events, Variant callable)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private ActionSubscription on(Variant action, Variant events, Variant callable)
     {
-        try { return ScriptOn(action, events, callable, "on"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("on", e)) { return default; }
+        try
+        {
+            try { return ScriptOn(action, events, callable, "on"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("on", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+            events.Dispose();
+            callable.Dispose();
+        }
     }
 
     /// <inheritdoc cref="OnCanceled(EnhancedInputAction, System.Action{GodotEnhancedInput.ActionEventArgs})"/>
-    public ActionSubscription on_canceled(Variant action, Variant callable)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private ActionSubscription on_canceled(Variant action, Variant callable)
     {
-        try { return ScriptOnCanceled(action, callable, "on_canceled"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("on_canceled", e)) { return default; }
+        try
+        {
+            try { return ScriptOnCanceled(action, callable, "on_canceled"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("on_canceled", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+            callable.Dispose();
+        }
     }
 
     /// <inheritdoc cref="OnCompleted(EnhancedInputAction, System.Action{GodotEnhancedInput.ActionEventArgs})"/>
-    public ActionSubscription on_completed(Variant action, Variant callable)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private ActionSubscription on_completed(Variant action, Variant callable)
     {
-        try { return ScriptOnCompleted(action, callable, "on_completed"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("on_completed", e)) { return default; }
+        try
+        {
+            try { return ScriptOnCompleted(action, callable, "on_completed"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("on_completed", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+            callable.Dispose();
+        }
     }
 
     /// <inheritdoc cref="OnOngoing(EnhancedInputAction, System.Action{GodotEnhancedInput.ActionEventArgs})"/>
-    public ActionSubscription on_ongoing(Variant action, Variant callable)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private ActionSubscription on_ongoing(Variant action, Variant callable)
     {
-        try { return ScriptOnOngoing(action, callable, "on_ongoing"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("on_ongoing", e)) { return default; }
+        try
+        {
+            try { return ScriptOnOngoing(action, callable, "on_ongoing"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("on_ongoing", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+            callable.Dispose();
+        }
     }
 
     /// <inheritdoc cref="OnStarted(EnhancedInputAction, System.Action{GodotEnhancedInput.ActionEventArgs})"/>
-    public ActionSubscription on_started(Variant action, Variant callable)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private ActionSubscription on_started(Variant action, Variant callable)
     {
-        try { return ScriptOnStarted(action, callable, "on_started"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("on_started", e)) { return default; }
+        try
+        {
+            try { return ScriptOnStarted(action, callable, "on_started"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("on_started", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+            callable.Dispose();
+        }
     }
 
     /// <inheritdoc cref="OnTriggered(EnhancedInputAction, System.Action{GodotEnhancedInput.ActionEventArgs})"/>
-    public ActionSubscription on_triggered(Variant action, Variant callable)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private ActionSubscription on_triggered(Variant action, Variant callable)
     {
-        try { return ScriptOnTriggered(action, callable, "on_triggered"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("on_triggered", e)) { return default; }
+        try
+        {
+            try { return ScriptOnTriggered(action, callable, "on_triggered"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("on_triggered", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+            callable.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Ownership"/>
@@ -586,26 +925,51 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="PushContext(EnhancedInputMappingContext, int?, ContextOptions?)"/>
-    public ContextHandle push_context(Variant context)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private ContextHandle push_context(Variant context)
     {
-        try { return PushContext(ScriptContext(context)); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("push_context", e)) { return default; }
+        try
+        {
+            try { return PushContext(ScriptContext(context)); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("push_context", e)) { return default; }
+        }
+        finally
+        {
+            context.Dispose();
+        }
     }
 
     /// <inheritdoc cref="PushContext(EnhancedInputMappingContext, int?, ContextOptions?)"/>
-    public ContextHandle push_context_at(Variant context, Variant priority, Variant options)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private ContextHandle push_context_at(Variant context, Variant priority, Variant options)
     {
-        try { return PushContext(ScriptContext(context), global::GodotEnhancedInput.ScriptReads.Priority(priority), global::GodotEnhancedInput.ScriptReads.Options(options)); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("push_context_at", e)) { return default; }
+        try
+        {
+            try { return PushContext(ScriptContext(context), global::GodotEnhancedInput.ScriptReads.Priority(priority), global::GodotEnhancedInput.ScriptReads.Options(options)); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("push_context_at", e)) { return default; }
+        }
+        finally
+        {
+            context.Dispose();
+            priority.Dispose();
+            options.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Read(EnhancedInputAction)"/>
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
     private Godot.Collections.Dictionary read(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "read") is not { } resolved0) return default;
-        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptValues.ValueData(Read(resolved0))); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("read", e)) { return default; }
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "read") is not { } resolved0) return default;
+            try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptValues.ValueData(Read(resolved0))); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("read", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Rebinding"/>
@@ -648,18 +1012,35 @@ partial class InputUser
 
     /// <inheritdoc cref="SetActionEnabled"/>
     [UserChange]
-    public bool set_action_enabled(Variant action, bool enabled)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool set_action_enabled(Variant action, bool enabled)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "set_action_enabled") is not { } resolved0) return default;
-        try { SetActionEnabled(resolved0, enabled); return true; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_action_enabled", e)) { return default; }
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "set_action_enabled") is not { } resolved0) return default;
+            try { SetActionEnabled(resolved0, enabled); return true; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_action_enabled", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="SetContextPriority"/>
-    public bool set_context_priority(Variant context, Variant priority)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool set_context_priority(Variant context, Variant priority)
     {
-        try { return ScriptSetContextPriority(context, priority, "set_context_priority"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_context_priority", e)) { return default; }
+        try
+        {
+            try { return ScriptSetContextPriority(context, priority, "set_context_priority"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_context_priority", e)) { return default; }
+        }
+        finally
+        {
+            context.Dispose();
+            priority.Dispose();
+        }
     }
 
     /// <inheritdoc cref="EmitActionSignals"/>
@@ -686,10 +1067,18 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="SetVirtualControl(string, Vector4)"/>
-    public bool set_virtual_control(string name, Variant value)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool set_virtual_control(string name, Variant value)
     {
-        try { return ScriptSetVirtualControl(name, value, "set_virtual_control"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_virtual_control", e)) { return default; }
+        try
+        {
+            try { return ScriptSetVirtualControl(name, value, "set_virtual_control"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_virtual_control", e)) { return default; }
+        }
+        finally
+        {
+            value.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Settings"/>
@@ -703,25 +1092,51 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="SwitchContext"/>
-    public ContextHandle switch_context(ContextHandle from, Variant to)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private ContextHandle switch_context(ContextHandle from, Variant to)
     {
-        try { return SwitchContext(from, ScriptContext(to)); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("switch_context", e)) { return default; }
+        try
+        {
+            try { return SwitchContext(from, ScriptContext(to)); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("switch_context", e)) { return default; }
+        }
+        finally
+        {
+            to.Dispose();
+        }
     }
 
     /// <inheritdoc cref="SwitchContext"/>
-    public ContextHandle switch_context_at(ContextHandle from, Variant to, Variant priority, Variant options)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private ContextHandle switch_context_at(ContextHandle from, Variant to, Variant priority, Variant options)
     {
-        try { return SwitchContext(from, ScriptContext(to), global::GodotEnhancedInput.ScriptReads.Priority(priority), global::GodotEnhancedInput.ScriptReads.Options(options)); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("switch_context_at", e)) { return default; }
+        try
+        {
+            try { return SwitchContext(from, ScriptContext(to), global::GodotEnhancedInput.ScriptReads.Priority(priority), global::GodotEnhancedInput.ScriptReads.Options(options)); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("switch_context_at", e)) { return default; }
+        }
+        finally
+        {
+            to.Dispose();
+            priority.Dispose();
+            options.Dispose();
+        }
     }
 
     /// <inheritdoc cref="TryConsumeBufferedTrigger"/>
-    public bool try_consume_buffered_trigger(Variant action, double within_seconds)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool try_consume_buffered_trigger(Variant action, double within_seconds)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "try_consume_buffered_trigger") is not { } resolved0) return default;
-        try { return TryConsumeBufferedTrigger(resolved0, within_seconds); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("try_consume_buffered_trigger", e)) { return default; }
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "try_consume_buffered_trigger") is not { } resolved0) return default;
+            try { return TryConsumeBufferedTrigger(resolved0, within_seconds); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("try_consume_buffered_trigger", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="TrySetRoute"/>
@@ -743,50 +1158,98 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="WasCanceled"/>
-    public bool was_canceled(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool was_canceled(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "was_canceled") is not { } resolved0) return default;
-        try { return WasCanceled(resolved0); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("was_canceled", e)) { return default; }
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "was_canceled") is not { } resolved0) return default;
+            try { return WasCanceled(resolved0); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("was_canceled", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="WasCompleted"/>
-    public bool was_completed(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool was_completed(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "was_completed") is not { } resolved0) return default;
-        try { return WasCompleted(resolved0); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("was_completed", e)) { return default; }
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "was_completed") is not { } resolved0) return default;
+            try { return WasCompleted(resolved0); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("was_completed", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="WasPressed"/>
-    public bool was_pressed(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool was_pressed(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "was_pressed") is not { } resolved0) return default;
-        try { return WasPressed(resolved0); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("was_pressed", e)) { return default; }
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "was_pressed") is not { } resolved0) return default;
+            try { return WasPressed(resolved0); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("was_pressed", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="WasReleased"/>
-    public bool was_released(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool was_released(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "was_released") is not { } resolved0) return default;
-        try { return WasReleased(resolved0); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("was_released", e)) { return default; }
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "was_released") is not { } resolved0) return default;
+            try { return WasReleased(resolved0); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("was_released", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="WasStarted"/>
-    public bool was_started(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool was_started(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "was_started") is not { } resolved0) return default;
-        try { return WasStarted(resolved0); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("was_started", e)) { return default; }
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "was_started") is not { } resolved0) return default;
+            try { return WasStarted(resolved0); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("was_started", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="WasTriggered"/>
-    public bool was_triggered(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool was_triggered(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "was_triggered") is not { } resolved0) return default;
-        try { return WasTriggered(resolved0); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("was_triggered", e)) { return default; }
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "was_triggered") is not { } resolved0) return default;
+            try { return WasTriggered(resolved0); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("was_triggered", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 }

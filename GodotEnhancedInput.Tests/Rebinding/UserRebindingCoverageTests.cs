@@ -888,14 +888,14 @@ public sealed class UserRebindingCoverageTests
         var r = s.Rebinding;
         var menu = Make.Context("menu");
         menu.Add(Make.Action("confirm"), InputSource.ForKey(Key.Enter)).Rebindable("confirm_key");
-        r.register_context(menu).Should().BeTrue();
+        r.ScriptCall<bool>("register_context", menu).Should().BeTrue();
         r.ScriptArray<EnhancedInputMappingContext>("get_known_contexts").Should().Equal(s.Game, menu);
-        r.unregister_context(menu).Should().BeTrue();
+        r.ScriptCall<bool>("unregister_context", menu).Should().BeTrue();
         r.ScriptArray<EnhancedInputMappingContext>("get_known_contexts").Should().Equal(s.Game);
-        r.register_context("menu").Should().BeFalse("a name the user does not know");
-        r.register_context(new RefCounted()).Should().BeFalse("an object that is no context");
-        r.register_context(default).Should().BeFalse();
-        r.unregister_context(12).Should().BeFalse();
+        r.ScriptCall<bool>("register_context", "menu").Should().BeFalse("a name the user does not know");
+        r.ScriptCall<bool>("register_context", new RefCounted()).Should().BeFalse("an object that is no context");
+        r.ScriptCall<bool>("register_context", default(Variant)).Should().BeFalse();
+        r.ScriptCall<bool>("unregister_context", 12).Should().BeFalse();
 
         ResolvedSource(s.User.Layouts.ScriptDictionary("resolve", "game", s.JumpKey)).Key.Should().Be(Key.Space);
         ResolvedSource(s.User.Layouts.ScriptDictionary("resolve", s.Game, s.JumpKey)).Key.Should().Be(Key.Space);
@@ -909,10 +909,10 @@ public sealed class UserRebindingCoverageTests
         using var s = new Setup();
         var r = s.Rebinding;
         r.get_current_capture().Should().BeNull();
-        r.begin_capture("nope", default, -1).Should().BeNull();
+        r.ScriptCall<RebindCapture>("begin_capture", "nope", default(Variant), -1).Should().BeNull();
 
         var options = new Godot.Collections.Dictionary { ["keyboard"] = false, ["mouse"] = false, ["any_joypad"] = false, ["axis_threshold"] = 0.9 };
-        r.begin_capture("jump_key", options, -1).Should().NotBeNull();
+        r.ScriptCall<RebindCapture>("begin_capture", "jump_key", options, -1).Should().NotBeNull();
         r.get_current_capture().get_id().Should().Be("jump_key");
         s.Feed(Rig.KeyEvent(Key.K, true)).Should().BeFalse("the keyboard is off");
         s.Feed(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true }).Should().BeFalse("the mouse is off");
@@ -921,7 +921,7 @@ public sealed class UserRebindingCoverageTests
         var bound = s.Current("jump_key");
         (bound.JoyAxis, bound.AxisRange, bound.Device).Should().Be((JoyAxis.LeftX, JoyAxisRange.Negative, 1));
 
-        var part = r.begin_capture("move_keys", default, 2);
+        var part = r.ScriptCall<RebindCapture>("begin_capture", "move_keys", default(Variant), 2);
         part.Should().NotBeNull();
         r.get_current_capture().get_part().Should().Be(2);
         r.force_cancel_capture().Should().BeTrue();
@@ -940,8 +940,8 @@ public sealed class UserRebindingCoverageTests
         r.ScriptDictionary("clear", "jump_key").Should().BeNull();
         r.reset("jump_key").Should().BeFalse();
         r.reset_all().Should().BeFalse();
-        r.register_context(s.Game).Should().BeFalse();
-        r.begin_capture("jump_key", default, -1).Should().BeNull();
+        r.ScriptCall<bool>("register_context", s.Game).Should().BeFalse();
+        r.ScriptCall<RebindCapture>("begin_capture", "jump_key", default(Variant), -1).Should().BeNull();
         r.force_cancel_capture().Should().BeFalse();
         r.begin_session(null).Should().BeNull();
         r.ScriptArray<Godot.Collections.Dictionary>("get_slots").Should().BeEmpty();

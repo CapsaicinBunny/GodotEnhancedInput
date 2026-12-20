@@ -6,24 +6,28 @@ using GodotEnhancedInput.Tests.Api.Behavior;
 namespace GodotEnhancedInput.Tests.Users;
 
 /// <summary>
-/// #169, option A: every generated script form that returns a Godot collection is GDScript's alone (private, kept for
-/// scripts by its approved [ScriptReachable] entry), and hands its collection to <see cref="ScriptCollectionRelease"/>;
-/// its builder releases every Variant and nested collection it made (<see cref="ScriptData"/>). Godot's glue leaves the
-/// returned wrapper to the .NET finalizer otherwise, and the finalizer's release of an object only C# holds (a device,
-/// a route, an action or context built in code) swaps that object's GC handle off the engine thread ("Handle is not
-/// initialized").
+/// #169, options A and B: every generated script form that returns a Godot collection or takes a <c>Variant</c> is
+/// GDScript's alone (private, kept for scripts by its approved [ScriptReachable] entry). A collection form hands its
+/// collection to <see cref="ScriptCollectionRelease"/>, and its builder releases every Variant and nested collection it
+/// made (<see cref="ScriptData"/>); a form that takes a Variant disposes, when it returns, the copy of each such argument
+/// Godot's glue made for the call. Godot's glue leaves the returned wrapper and the argument copies to the .NET finalizer
+/// otherwise, and the finalizer's release of an object only C# holds (a device, a route, an action or context built in
+/// code) swaps that object's GC handle off the engine thread ("Handle is not initialized").
 /// <para>
 /// The measure is the one <see cref="SignalEmitterLifetimeTests"/> uses: the native reference count of every object a
 /// world holds right after the script's calls and the end of their frame, with the finalizer kept from running (a
 /// no-GC region), against the count once the finalizers have run. Any reference left for the finalizer shows as a
-/// difference. Each behavior row (<see cref="BehaviorCases"/>) that calls a collection form is run so: the rows give
-/// every form real arguments, and the parity rows themselves compare what the forms return with the C# members.
+/// difference. Each behavior row (<see cref="BehaviorCases"/>) that calls such a form is run so: the rows give every form
+/// real arguments (objects, names, nulls, wrong types), and the parity rows themselves compare what the forms return
+/// with the C# members.
 /// </para>
 /// </summary>
 [Collection("Godot")]
 public sealed class ScriptCollectionReleaseTests(EngineFixture fixture)
 {
     private const string Reason = "GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)";
+    private const string ArgumentsReason = "GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)";
+    private const string BothReason = "GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)";
 
     private static bool IsCollection(Type t)
         => t == typeof(Godot.Collections.Array) || t == typeof(Godot.Collections.Dictionary)
@@ -36,6 +40,15 @@ public sealed class ScriptCollectionReleaseTests(EngineFixture fixture)
             .SelectMany(GdscriptValidationTests.SnakeCase)
             .Where(m => IsCollection(m.ReturnType))
             .ToList();
+
+    /// <summary>Every script form that takes a Variant (an action or context by name or object, a value; option B).</summary>
+    internal static List<MethodInfo> ArgumentForms()
+        => GdscriptValidationTests.GdscriptTypes()
+            .SelectMany(GdscriptValidationTests.SnakeCase)
+            .Where(TakesVariant)
+            .ToList();
+
+    private static bool TakesVariant(MethodInfo m) => m.GetParameters().Any(p => p.ParameterType == typeof(Variant));
 
     private static string FormKey(MethodInfo m) => $"{m.DeclaringType!.Name}.{m.Name}";
 
@@ -52,14 +65,43 @@ public sealed class ScriptCollectionReleaseTests(EngineFixture fixture)
     {
         var forms = CollectionForms();
         Assert.Equal(52, forms.Select(FormKey).Distinct().Count());
-        var wrong = forms.Where(m => m.IsPublic || m.GetCustomAttribute<ScriptReachableAttribute>()?.Reason != Reason)
+        var wrong = forms.Where(m => m.IsPublic || m.GetCustomAttribute<ScriptReachableAttribute>()?.Reason != (TakesVariant(m) ? BothReason : Reason))
             .Select(FormKey).ToList();
         Assert.Empty(wrong);
         // And no form that returns something else is private by this rule.
         var others = GdscriptValidationTests.GdscriptTypes().SelectMany(GdscriptValidationTests.SnakeCase)
-            .Where(m => !IsCollection(m.ReturnType) && m.GetCustomAttribute<ScriptReachableAttribute>()?.Reason == Reason)
+            .Where(m => !IsCollection(m.ReturnType) && m.GetCustomAttribute<ScriptReachableAttribute>()?.Reason is Reason or BothReason)
             .Select(FormKey).ToList();
         Assert.Empty(others);
+    }
+
+    /// <summary>
+    /// Option B's inventory: the 145 forms that take a Variant, 31 of them collection forms and 114 not, are each private,
+    /// kept for scripts with the reason that names what they release; no form without a Variant carries that reason.
+    /// </summary>
+    [Fact]
+    public void EveryFormTakingAVariant_IsPrivate_AndKeptForScriptsWithTheArgumentReason()
+    {
+        var forms = ArgumentForms();
+        Assert.Equal(145, forms.Select(FormKey).Distinct().Count());
+        Assert.Equal(31, forms.Where(m => IsCollection(m.ReturnType)).Select(FormKey).Distinct().Count());
+        var wrong = forms.Where(m => m.IsPublic || m.GetCustomAttribute<ScriptReachableAttribute>()?.Reason != (IsCollection(m.ReturnType) ? BothReason : ArgumentsReason))
+            .Select(FormKey).ToList();
+        Assert.Empty(wrong);
+        var others = GdscriptValidationTests.GdscriptTypes().SelectMany(GdscriptValidationTests.SnakeCase)
+            .Where(m => !TakesVariant(m) && m.GetCustomAttribute<ScriptReachableAttribute>()?.Reason is ArgumentsReason or BothReason)
+            .Select(FormKey).ToList();
+        Assert.Empty(others);
+    }
+
+    /// <summary>Each form that takes a Variant has a behavior row run below.</summary>
+    [Fact]
+    public void EveryFormTakingAVariant_HasARowMeasuredHere()
+    {
+        var measured = Rows().Select(r => r.Data).ToHashSet();
+        var covered = BehaviorCases.All.Where(r => measured.Contains(r.Name)).SelectMany(r => r.Covers).ToHashSet();
+        var missing = ArgumentForms().Select(FormKey).Distinct().Where(k => !covered.Contains(k)).Order(StringComparer.Ordinal).ToList();
+        Assert.True(missing.Count == 0, "forms taking a Variant no row measures: " + string.Join(", ", missing));
     }
 
     /// <summary>Each collection form has a behavior row run below, so none escapes the measure.</summary>
@@ -78,32 +120,54 @@ public sealed class ScriptCollectionReleaseTests(EngineFixture fixture)
 
     public static TheoryData<string> Rows()
     {
-        var forms = CollectionForms().Select(FormKey).ToHashSet();
+        var forms = CollectionForms().Concat(ArgumentForms()).Select(FormKey).ToHashSet();
+        var unreleased = CollectionArgumentForms().Select(m => $".{m.Name}(").ToList();
         var data = new TheoryData<string>();
         foreach (var row in BehaviorCases.All)
-            if (row.Covers.Any(forms.Contains)) data.Add(row.Name);
+            if (row.Covers.Any(forms.Contains) && !unreleased.Any(row.Gd.Contains)) data.Add(row.Name);
         return data;
     }
 
     /// <summary>
+    /// The forms that take a typed Godot collection (an Array of devices, a pose Dictionary): Godot's glue makes that
+    /// parameter's C# wrapper, which nothing disposes. Not part of options A or B (the owner's scope: collections returned,
+    /// Variants taken), so a row that calls one is not measured above; reported as a residual
+    /// (<see cref="KnownDefects.ScriptArgumentKnownDefects"/>).
+    /// </summary>
+    internal static List<MethodInfo> CollectionArgumentForms()
+        => GdscriptValidationTests.GdscriptTypes()
+            .SelectMany(GdscriptValidationTests.SnakeCase)
+            .Where(m => m.GetParameters().Any(p => IsCollection(p.ParameterType)))
+            .DistinctBy(FormKey)
+            .ToList();
+
+    /// <summary>The rows left out for a typed collection argument are only those, and the forms are the three known.</summary>
+    [Fact]
+    public void OnlyTheThreeFormsTakingATypedCollection_AreLeftOutOfTheMeasure()
+    {
+        Assert.Equal(new[] { "EnhancedInput.set_device_pose", "InputRoute.with_devices", "InputRoute.without_devices" },
+            CollectionArgumentForms().Select(FormKey).Order(StringComparer.Ordinal));
+        var forms = CollectionForms().Concat(ArgumentForms()).Select(FormKey).ToHashSet();
+        var measured = Rows().Select(r => r.Data).ToHashSet();
+        var left = BehaviorCases.All.Where(r => r.Covers.Any(forms.Contains) && !measured.Contains(r.Name)).Select(r => r.Name).ToList();
+        Assert.Equal(new[] { "host: route get_devices in order" }, left);
+    }
+
+    /// <summary>
     /// A row's script, run once to settle what it creates, then again in a no-GC region: by the end of its frame no
-    /// wrapper waits, and the finalizers, once run, change the reference count of no object the row did not pass as an
-    /// argument. An object GDScript passes to a form's <c>Variant</c> parameter (an action or context it accepts by
-    /// name or object) is not measured here: Godot's glue copies such an argument into a C# Variant the form does not
-    /// own, which the finalizer releases, in every form that takes one, collection or not
-    /// (<see cref="KnownDefects.ScriptArgumentKnownDefects"/>, reported for a decision).
+    /// wrapper waits, and the finalizers, once run, change the reference count of no object the world holds, the
+    /// actions, contexts and values the script passed included (option B).
     /// </summary>
     [Theory]
     [MemberData(nameof(Rows))]
-    public void ACollectionFormRow_LeavesNothingForTheFinalizer(string name)
+    public void AReleasedFormRow_LeavesNothingForTheFinalizer(string name)
     {
         var row = BehaviorCases.All.Single(r => r.Name == name);
         using var w = new ParityWorld();
         row.Arrange?.Invoke(w);
         var runner = Runner(row);
         Run(runner, w);   // what the row creates on its first run (a capture, a playing effect) settles
-        var passed = Passed(row, w);
-        var watched = Watched(w).Where(o => !passed.Contains(o.GetInstanceId())).ToList();
+        var watched = Watched(w).ToList();
         fixture.Frame(0);
         LifecycleBoundsTests.Collect();
 
@@ -180,7 +244,7 @@ public sealed class ScriptCollectionReleaseTests(EngineFixture fixture)
                 kept["resolved"].size(), kept["value"]["lanes"].size()]
         """;
 
-    private static ParityWorld Pressed()
+    internal static ParityWorld Pressed()
     {
         var w = new ParityWorld();
         // A rebindable binding, so the user has a slot.
@@ -472,7 +536,7 @@ public sealed class ScriptCollectionReleaseTests(EngineFixture fixture)
             Assert.True(states.AsInt32() > 0);   // the next calls answer normally
     }
 
-    private sealed class ThrowingPayload : ICustomInputPayload
+    internal sealed class ThrowingPayload : ICustomInputPayload
     {
         public string TypeId => "test.throwing/v1";
         public System.Text.Json.Nodes.JsonNode ToJson() => new System.Text.Json.Nodes.JsonObject();
@@ -488,7 +552,7 @@ public sealed class ScriptCollectionReleaseTests(EngineFixture fixture)
         return Script(source.ToString());
     }
 
-    private static RefCounted Script(string source)
+    internal static RefCounted Script(string source)
     {
         var script = new GDScript { SourceCode = source };
         Assert.Equal(Error.Ok, script.Reload());
@@ -506,7 +570,7 @@ public sealed class ScriptCollectionReleaseTests(EngineFixture fixture)
         finally { OS.RemoveLogger(log); }
     }
 
-    private static void Do(GodotObject target, StringName method, params Variant[] args)
+    internal static void Do(GodotObject target, StringName method, params Variant[] args)
     {
         try { using var result = target.Call(method, args); }
         finally { foreach (var arg in args) arg.Dispose(); }
@@ -522,7 +586,7 @@ public sealed class ScriptCollectionReleaseTests(EngineFixture fixture)
         finally { foreach (var arg in args) arg.Dispose(); }
     }
 
-    private static string[] Strings(GodotObject target, StringName method, params Variant[] args)
+    internal static string[] Strings(GodotObject target, StringName method, params Variant[] args)
     {
         try
         {
@@ -541,7 +605,7 @@ public sealed class ScriptCollectionReleaseTests(EngineFixture fixture)
 
     // Every RefCounted a world holds: its objects by name, the host's devices, each user's route, devices, contexts and
     // their bindings, actions and sources. Read once, before the measure.
-    private static List<RefCounted> Watched(ParityWorld w)
+    internal static List<RefCounted> Watched(ParityWorld w)
     {
         var seen = new HashSet<ulong>();
         var list = new List<RefCounted>();
@@ -574,25 +638,9 @@ public sealed class ScriptCollectionReleaseTests(EngineFixture fixture)
         return list;
     }
 
-    // The world's objects the row's script passes in a call (w.name inside a call's parentheses).
-    private static HashSet<ulong> Passed(BehaviorCase row, ParityWorld w)
-    {
-        var names = System.Text.RegularExpressions.Regex.Matches(row.Gd, @"\(([^()]*)\)")
-            .SelectMany(m => System.Text.RegularExpressions.Regex.Matches(m.Groups[1].Value, @"\bw\.(\w+)").Select(n => n.Groups[1].Value))
-            .ToHashSet();
-        var ids = new HashSet<ulong>();
-        foreach (var name in names)
-        {
-            if (!w.Objects.ContainsKey(name)) continue;
-            using var value = w.Objects[name];
-            if (value.VariantType == Variant.Type.Object && value.AsGodotObject() is { } o) ids.Add(o.GetInstanceId());
-        }
-        return ids;
-    }
+    internal static int[] Refs(List<RefCounted> watched) => watched.Select(o => o.GetReferenceCount()).ToArray();
 
-    private static int[] Refs(List<RefCounted> watched) => watched.Select(o => o.GetReferenceCount()).ToArray();
-
-    private static string Describe(RefCounted o) => o switch
+    internal static string Describe(RefCounted o) => o switch
     {
         InputDeviceInfo d => $"device {d.Id}",
         InputUser u => $"user {u.Name}",
@@ -600,7 +648,7 @@ public sealed class ScriptCollectionReleaseTests(EngineFixture fixture)
         _ => $"{o.GetType().Name} {o.GetInstanceId()}",
     };
 
-    private static void NoGC(Action body)
+    internal static void NoGC(Action body)
     {
         Assert.True(GC.TryStartNoGCRegion(64 * 1024 * 1024));
         try { body(); }

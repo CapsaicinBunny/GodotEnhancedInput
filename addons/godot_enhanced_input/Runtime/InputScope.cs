@@ -303,27 +303,37 @@ public sealed partial class InputScope : RefCounted
     // on / on_triggered / ...: calls the callable (as the user's on forms do) until the scope ends.
     [IgnoreMember]
     private ActionSubscription ScriptOn(Variant action, Variant events, Variant callable, string method)
-        => ForUser(method, callable) is { } user ? Keep(user.on(action, events, callable)) : null;
+        => ForUser(method, callable) is { } user ? Keep(UserForm<ActionSubscription>(user, InputUser.MethodName.on, action, events, callable)) : null;
 
     [IgnoreMember]
     private ActionSubscription ScriptOnTriggered(Variant action, Variant callable, string method)
-        => ForUser(method, callable) is { } user ? Keep(user.on_triggered(action, callable)) : null;
+        => ForUser(method, callable) is { } user ? Keep(UserForm<ActionSubscription>(user, InputUser.MethodName.on_triggered, action, callable)) : null;
 
     [IgnoreMember]
     private ActionSubscription ScriptOnStarted(Variant action, Variant callable, string method)
-        => ForUser(method, callable) is { } user ? Keep(user.on_started(action, callable)) : null;
+        => ForUser(method, callable) is { } user ? Keep(UserForm<ActionSubscription>(user, InputUser.MethodName.on_started, action, callable)) : null;
 
     [IgnoreMember]
     private ActionSubscription ScriptOnOngoing(Variant action, Variant callable, string method)
-        => ForUser(method, callable) is { } user ? Keep(user.on_ongoing(action, callable)) : null;
+        => ForUser(method, callable) is { } user ? Keep(UserForm<ActionSubscription>(user, InputUser.MethodName.on_ongoing, action, callable)) : null;
 
     [IgnoreMember]
     private ActionSubscription ScriptOnCompleted(Variant action, Variant callable, string method)
-        => ForUser(method, callable) is { } user ? Keep(user.on_completed(action, callable)) : null;
+        => ForUser(method, callable) is { } user ? Keep(UserForm<ActionSubscription>(user, InputUser.MethodName.on_completed, action, callable)) : null;
 
     [IgnoreMember]
     private ActionSubscription ScriptOnCanceled(Variant action, Variant callable, string method)
-        => ForUser(method, callable) is { } user ? Keep(user.on_canceled(action, callable)) : null;
+        => ForUser(method, callable) is { } user ? Keep(UserForm<ActionSubscription>(user, InputUser.MethodName.on_canceled, action, callable)) : null;
+
+    // A user's script form, called by its Godot name as a script calls it (#169): the user's forms are GDScript's alone,
+    // and each releases the copies Godot's glue makes of its Variant arguments; the Variant of the handle it answers is
+    // released here, once the scope holds the handle.
+    [IgnoreMember]
+    private static T UserForm<T>(InputUser user, StringName form, params Variant[] arguments) where T : GodotObject
+    {
+        using Variant result = user.Call(form, arguments);
+        return result.AsGodotObject() as T;
+    }
 
     // The user the scope's GDScript forms go through (it disposes the callable's Variant). A player's scope has none:
     // an error, and the callable is released here.
@@ -340,21 +350,25 @@ public sealed partial class InputScope : RefCounted
     // push_context / push_context_at: holds a context (the resource, its id or its name) until the scope ends.
     [IgnoreMember]
     private ContextHandle ScriptPushContext(Variant context, string method)
-        => ForUser(method, default) is { } user ? Keep(user.push_context(context)) : null;
+        => ForUser(method, default) is { } user ? Keep(UserForm<ContextHandle>(user, InputUser.MethodName.push_context, context)) : null;
 
     [IgnoreMember]
     private ContextHandle ScriptPushContextAt(Variant context, Variant priority, Variant options, string method)
-        => ForUser(method, default) is { } user ? Keep(user.push_context_at(context, priority, options)) : null;
+        => ForUser(method, default) is { } user ? Keep(UserForm<ContextHandle>(user, InputUser.MethodName.push_context_at, context, priority, options)) : null;
 
     // begin_injection: any value scripts pass to the user's begin_injection, released when the scope ends.
     [IgnoreMember]
     private InjectionHandle ScriptBeginInjection(Variant action, Variant value, string method)
-        => ForUser(method, default) is { } user ? Keep(user.begin_injection(action, value)) : null;
+        => ForUser(method, default) is { } user ? Keep(UserForm<InjectionHandle>(user, InputUser.MethodName.begin_injection, action, value)) : null;
 
     // hold_virtual_control: any value scripts pass to the user's hold_virtual_control, until the scope ends.
     [IgnoreMember]
     private VirtualControlHandle ScriptHoldVirtualControl(string name, Variant value, string method)
-        => ForUser(method, default) is { } user ? Keep(user.hold_virtual_control(name, value)) : null;
+    {
+        if (ForUser(method, default) is not { } user) return null;
+        using Variant control = name;
+        return Keep(UserForm<VirtualControlHandle>(user, InputUser.MethodName.hold_virtual_control, control, value));
+    }
 
     // play_haptic / play_haptic_on: the user's haptics play it, a refusal (a caller error, as the generated forms
     // classify one) reported under the method the script called; null, with an error, for no effect.

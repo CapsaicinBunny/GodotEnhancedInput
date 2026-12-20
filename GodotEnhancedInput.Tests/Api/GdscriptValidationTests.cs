@@ -49,15 +49,23 @@ public sealed class GdscriptValidationTests
 
     /// <summary>The snake_case methods GDScript sees on <paramref name="type"/> (its own and its plugin bases').</summary>
     internal static List<MethodInfo> SnakeCase(Type type)
-        => type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+        => Bases(type).SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             .Where(IsScriptForm)
             .Where(m => !m.IsSpecialName && m.DeclaringType!.Assembly == typeof(EnhancedInput).Assembly && !m.IsGenericMethod)
             .Where(m => m.Name.Length > 0 && char.IsLower(m.Name[0]) && m.Name.All(c => char.IsLower(c) || char.IsDigit(c) || c == '_'))
+            .DistinctBy(m => (m.Name, string.Join(",", m.GetParameters().Select(p => p.ParameterType.FullName))))   // an override once: the most derived
             .OrderBy(m => m.Name, StringComparer.Ordinal).ThenBy(m => m.GetParameters().Length).ToList();
+
+    // The type and the classes it extends: a private form is found only on its declaring class (TouchControl's, on TouchZone).
+    private static IEnumerable<Type> Bases(Type type)
+    {
+        for (var t = type; t != null; t = t.BaseType) yield return t;
+    }
 
     /// <summary>
     /// A method scripts call: a public one, or a private script form Godot registers all the same, kept by a
-    /// [ScriptReachable] decision (the user lists' adapters, every generated form that returns a Godot collection, #169).
+    /// [ScriptReachable] decision (the user lists' adapters, every generated form that returns a Godot collection or takes a
+    /// Variant, #169).
     /// </summary>
     internal static bool IsScriptForm(MethodInfo m) => m.IsPublic || m.GetCustomAttribute<ScriptReachableAttribute>() != null;
 

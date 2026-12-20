@@ -26,11 +26,18 @@ partial class InputFrameSnapshot
     public InputLoop get_loop() => Loop;
 
     /// <inheritdoc cref="GetState"/>
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
     private Godot.Collections.Dictionary get_state(Variant action)
     {
-        if (ScriptAction(action, "get_state") is not { } resolved0) return default;
-        return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptValues.SnapshotData(GetState(resolved0)));
+        try
+        {
+            if (ScriptAction(action, "get_state") is not { } resolved0) return default;
+            return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptValues.SnapshotData(GetState(resolved0)));
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Tick"/>

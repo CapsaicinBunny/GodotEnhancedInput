@@ -627,17 +627,48 @@ internal sealed class Analyzer
                         $"{entry.Type}.{entry.Member}: its script property {m.Name} returns a Godot collection; a collection crosses to scripts through a method, whose wrapper the plugin releases (#169).", Where(spec.Symbol)));
                 return null;
             }
-            attributes.Add($"ScriptReachable({SymbolDisplay.FormatLiteral(ReleasedReason, quote: true)})");
             m = m with { Private = true, Body = $"{Release}({m.Body})" };
         }
+        var released = m.Parameters.Where(IsVariant).Select(p => p.Name).ToList();
+        if (released.Count > 0)
+        {
+            // A script form that takes a Variant (an action or context by name or object, a value, a reason; #169 option B)
+            // is GDScript's alone too: Godot's glue hands it a copy of the script's argument that nothing else disposes, so
+            // the form disposes that copy when it returns, on every path (checks, refusals, exceptions). Only the glue's
+            // copy is released: the action, context or value it names stays the game's. A script property assigned a
+            // Variant could not do that from its setter.
+            if (m.IsProperty || spec.Kind == FormKind.PropertySetter)
+            {
+                if (report)
+                    _diagnostics.Add(new Diagnostic(Severity.Error, "SB057",
+                        $"{entry.Type}.{entry.Member}: its script property {m.Name} takes a Variant; a Variant crosses from scripts through a method, which releases Godot's copy of it (#169).", Where(spec.Symbol)));
+                return null;
+            }
+            m = m with { Private = true, ReleasedArguments = released };
+        }
+        if (m.Private)
+            attributes.Add($"ScriptReachable({SymbolDisplay.FormatLiteral(ReachableReason(m), quote: true)})");
         return m with { Attributes = attributes, Cref = Cref(spec.Symbol, type) };
     }
+
+    /// <summary>The [ScriptReachable] reason of a form made GDScript's alone (#169): what it releases.</summary>
+    public static string ReachableReason(ScriptMethod m)
+        => m.ReleasedArguments.Count == 0 ? ReleasedReason : ReturnsCollection(m) ? ReleasedBothReason : ArgumentsReason;
+
+    /// <summary>Whether a script form's parameter is a Variant, which Godot's glue copies for the call (#169).</summary>
+    public static bool IsVariant(BindingParameter p) => p.CSharpType is "Variant" or "Godot.Variant" or "global::Godot.Variant";
 
     /// <summary>What a collection form hands its collection to (#169).</summary>
     public const string Release = "global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling";
 
     /// <summary>The [ScriptReachable] reason of every collection-returning script form (#169).</summary>
     public const string ReleasedReason = "GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)";
+
+    /// <summary>The [ScriptReachable] reason of every script form that takes a Variant and returns no collection (#169 option B).</summary>
+    public const string ArgumentsReason = "GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)";
+
+    /// <summary>The [ScriptReachable] reason of every collection-returning script form that takes a Variant (#169 options A and B).</summary>
+    public const string ReleasedBothReason = "GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)";
 
     /// <summary>Whether a script form returns a Godot Array or Dictionary (typed or not).</summary>
     public static bool ReturnsCollection(ScriptMethod m)

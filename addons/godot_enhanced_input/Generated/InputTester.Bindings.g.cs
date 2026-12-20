@@ -172,10 +172,18 @@ partial class InputTester
 
     /// <inheritdoc cref="SetControl(InputDeviceInfo, string, Vector4)"/>
     [UserChange]
-    public bool set_control(InputDeviceInfo device, string control, Variant value)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool set_control(InputDeviceInfo device, string control, Variant value)
     {
-        try { return ScriptSetControl(device, control, value, "set_control"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_control", e)) { return default; }
+        try
+        {
+            try { return ScriptSetControl(device, control, value, "set_control"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_control", e)) { return default; }
+        }
+        finally
+        {
+            value.Dispose();
+        }
     }
 
     /// <inheritdoc cref="StepSeconds"/>

@@ -353,10 +353,10 @@ public sealed class UserFeatureCoverageTests(EngineFixture fixture)
             view.ResolveViewportSize().Should().Be(new Vector2(320, 240));
             view.ResolveCanvasTransform().Should().Be(shifted);
 
-            view.set_fov_override(Variant.From("wide")).Should().BeFalse("not a number");
+            view.ScriptCall<bool>("set_fov_override", Variant.From("wide")).Should().BeFalse("not a number");
             view.FovOverride.Should().Be(90f, "a refused value changes nothing");
-            view.set_basis_override(default).Should().BeTrue("null clears");
-            view.set_fov_override(default).Should().BeTrue();
+            view.ScriptCall<bool>("set_basis_override", default(Variant)).Should().BeTrue("null clears");
+            view.ScriptCall<bool>("set_fov_override", default(Variant)).Should().BeTrue();
             view.ResolveBasis().Should().Be(camera.Basis, "back to the camera");
             view.ResolveFov().Should().Be(60f);
 

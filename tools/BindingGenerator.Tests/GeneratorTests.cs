@@ -127,8 +127,9 @@ public sealed class GeneratorTests
             """);
         Assert.Equal("", Codes(r));
         var file = r.Files["addons/x/Generated/Reader.Bindings.g.cs"];
-        Assert.Contains("public bool was_pressed(Variant action)\n    {\n        if (((IReader)this).ScriptAction(action, \"was_pressed\") is not { } resolved0) return default;\n        return WasPressed(resolved0);\n    }", file);
-        Assert.Contains("if (((IReader)this).ScriptAction(action, \"get_state\") is not { } resolved0) return default;\n        return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(Convert.Data(GetState(resolved0)));", file);
+        Assert.Contains("private bool was_pressed(Variant action)\n    {\n        try\n        {\n            if (((IReader)this).ScriptAction(action, \"was_pressed\") is not { } resolved0) return default;\n"
+                        + "            return WasPressed(resolved0);\n        }\n        finally\n        {\n            action.Dispose();\n        }\n    }", file);
+        Assert.Contains("if (((IReader)this).ScriptAction(action, \"get_state\") is not { } resolved0) return default;\n            return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(Convert.Data(GetState(resolved0)));", file);
         Assert.Equal("Act", Method(r, "Reader", "was_pressed").Parameters[0].Accepts);
     }
 
@@ -414,9 +415,91 @@ public sealed class GeneratorTests
             """);
         Assert.Equal("", Codes(r));
         var file = r.Files["addons/x/Generated/Reader.Bindings.g.cs"];
-        Assert.Contains("public bool get_bool(Variant action) => global::GodotEnhancedInput.ScriptActionReads.Get<bool>(this, action, \"get_bool\");", file);
+        Assert.Contains("private bool get_bool(Variant action)\n    {\n        try\n        {\n            return global::GodotEnhancedInput.ScriptActionReads.Get<bool>(this, action, \"get_bool\");\n        }\n        finally\n        {\n            action.Dispose();\n        }\n    }", file);
         Assert.Contains("ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Pose3D, v => global::GodotEnhancedInput.Values.Pose(v), \"get_pose\")", file);
-        Assert.Contains("public bool has_value(Variant action) => global::GodotEnhancedInput.ScriptActionReads.HasValue(this, action, \"has_value\");", file);
+        Assert.Contains("private bool has_value(Variant action)\n    {\n        try\n        {\n            return global::GodotEnhancedInput.ScriptActionReads.HasValue(this, action, \"has_value\");\n        }\n        finally\n        {\n            action.Dispose();\n        }\n    }", file);
+    }
+
+    // #169 option B: a script form that takes a Variant is GDScript's alone too: written private, [ScriptReachable] with
+    // the reason, and it disposes Godot's copy of each Variant argument in a finally that covers the checks, a refusal
+    // (the guard's catch), an early return and the call; parameters of other types are not disposed. A collection form
+    // that takes one releases both, under the reason that says so. The script contract is what a public form's would be.
+    private const string ReleasedArguments = Header + """
+        [assembly: ScriptApi(typeof(Thing))]
+        [assembly: ScriptParameter(typeof(Act), "ScriptAction")]
+        public partial class Act : Resource { }
+        internal interface IReader { Act ScriptAction(Variant action, string method); }
+        public partial class Thing : RefCounted, IReader
+        {
+            Act IReader.ScriptAction(Variant action, string method) => null;
+            public bool WasPressed(Act action) => false;
+            public Godot.Collections.Dictionary Describe(Act action, int depth) => null;
+            public void Mark(string name, int count) { }
+            [ScriptBind("set_value", Via = nameof(ScriptSetValue))] public void SetValue(float value) { }
+            [IgnoreMember] private bool ScriptSetValue(Variant value, Variant extra, string method) => true;
+        }
+        internal static class ScriptCollectionRelease
+        {
+            internal static Godot.Collections.Dictionary AfterMarshalling(Godot.Collections.Dictionary dictionary) => dictionary;
+        }
+        """;
+
+    [Fact]
+    public void AFormTakingAVariant_IsAPrivateAdapter_ThatDisposesTheGluesCopies_OnEveryPath()
+    {
+        var r = Run(ReleasedArguments, strict: true);
+        Assert.Equal("", Codes(r));
+        var file = r.Files["addons/x/Generated/Thing.Bindings.g.cs"];
+        Assert.Contains($"    [ScriptReachable({SymbolDisplay(Analyzer.ArgumentsReason)})]\n    private bool was_pressed(Variant action)\n    {{\n        try\n        {{\n"
+                        + "            if (((IReader)this).ScriptAction(action, \"was_pressed\") is not { } resolved0) return default;\n"
+                        + "            return WasPressed(resolved0);\n        }\n        finally\n        {\n            action.Dispose();\n        }\n    }", file);
+        Assert.Contains($"    [ScriptReachable({SymbolDisplay(Analyzer.ReleasedBothReason)})]\n    private Godot.Collections.Dictionary describe(Variant action, int depth)", file);
+        Assert.Contains("return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(Describe(resolved0, depth));\n        }\n        finally\n        {\n            action.Dispose();\n        }", file);
+        Assert.Contains("    public void mark(string name, int count) => Mark(name, count);", file);
+        Assert.Contains("finally\n        {\n            value.Dispose();\n            extra.Dispose();\n        }", file);
+        Assert.DoesNotContain("depth.Dispose()", file);
+        Assert.DoesNotContain("name.Dispose()", file);
+        foreach (var form in new[] { "was_pressed", "describe", "set_value" })
+        {
+            var m = Method(r, "Thing", form);
+            Assert.True(m.Private, form);
+            Assert.NotEmpty(m.ReleasedArguments);
+        }
+        Assert.False(Method(r, "Thing", "mark").Private);
+        Assert.Empty(Method(r, "Thing", "mark").ReleasedArguments);
+        Assert.Equal("Act", Method(r, "Thing", "was_pressed").Parameters[0].Accepts);   // the script contract is unchanged
+        Assert.Contains("\"name\": \"was_pressed\"", r.Files["docs/bindings/gdscript.json"]);
+    }
+
+    // Negative control: without its approved entry the released form fails SB055 like any other script-only member.
+    [Fact]
+    public void AFormTakingAVariant_NeedsItsApprovedEntry()
+    {
+        Assert.Equal("Debug: SB055 SB055 SB055 | ExportDebug: SB055 SB055 SB055 | ExportRelease: SB055 SB055 SB055",
+            Summary(ApprovalErrors(ReleasedArguments, Array.Empty<ApprovedMember>())));
+        string Entry(string name, string signature) => $$"""
+            { "declaringType": "GodotEnhancedInput.Thing", "kind": "method", "name": "{{name}}", "signature": "{{signature}}",
+              "configurations": ["Debug", "ExportDebug", "ExportRelease"], "reason": "why", "approval": "test" }
+            """;
+        var approved = Approvals.Parse("{ \"approved\": [" + string.Join(",",
+            Entry("was_pressed", "private System.Boolean was_pressed(Godot.Variant)"),
+            Entry("describe", "private Godot.Collections.Dictionary describe(Godot.Variant, System.Int32)"),
+            Entry("set_value", "private System.Boolean set_value(Godot.Variant, Godot.Variant)")) + "] }");
+        Assert.Equal("Debug:  | ExportDebug:  | ExportRelease: ", Summary(ApprovalErrors(ReleasedArguments, approved)));
+    }
+
+    [Fact]
+    public void AScriptPropertyAssignedAVariant_IsAnError()
+    {
+        var r = Run(Header + """
+            [assembly: ScriptApi(typeof(Thing))]
+            [assembly: ScriptBind(typeof(Thing), nameof(Thing.Value), "value", Property = true)]
+            public partial class Thing : RefCounted
+            {
+                public Variant Value { get; set; }
+            }
+            """);
+        Assert.Contains("SB057", Codes(r));
     }
 
     // A Via adapter that takes the script's number as a long (checking it itself) keeps the member's enum in the
@@ -965,7 +1048,8 @@ public sealed class GeneratorTests
     // The repository's list: the exceptions the owner approved, and no other. #172: the calibration wizard's editor
     // callback, for the editor build only. #169: every script form that returns a Godot collection, private adapters
     // whose collections are released on the engine thread, in every build (the four user lists on 2026-12-18, the other
-    // 48 on 2026-12-20, option A).
+    // 48 on 2026-12-20, option A); and every script form that takes a Variant, private adapters that release the copies
+    // Godot's glue makes of their Variant arguments (the other 114 on 2026-12-20, option B).
     [Fact]
     public void TheRepositorysApprovedList_IsTheApprovedExceptions()
     {
@@ -981,7 +1065,13 @@ public sealed class GeneratorTests
             ("GodotEnhancedInput.EnhancedInput", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.InputUser] get_device_users(GodotEnhancedInput.InputDeviceInfo)", Every),
             ("GodotEnhancedInput.EnhancedInput", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.InputUser] get_reconnect_candidates(GodotEnhancedInput.InputDeviceInfo)", Every),
             ("GodotEnhancedInput.EnhancedInput", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.InputUser] get_users()", Every),
+            ("GodotEnhancedInput.EnhancedInput", "method", "private GodotEnhancedInput.EnhancedInputAction find_action(Godot.Variant)", Every),
+            ("GodotEnhancedInput.EnhancedInput", "method", "private GodotEnhancedInput.InputRoute device_route(Godot.Variant)", Every),
+            ("GodotEnhancedInput.EnhancedInput", "method", "private System.Boolean reset_all_input(Godot.Variant)", Every),
+            ("GodotEnhancedInput.EnhancedInput", "method", "private System.Boolean set_device_control(System.String, System.Int32, System.String, Godot.Variant)", Every),
             ("GodotEnhancedInput.InjectionHandle", "method", "private Godot.Collections.Dictionary get_value()", Every),
+            ("GodotEnhancedInput.InjectionHandle", "method", "private System.Boolean cancel_with_reason(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InjectionHandle", "method", "private System.Boolean update(Godot.Variant)", Every),
             ("GodotEnhancedInput.InputFrame", "method", "private Godot.Collections.Dictionary get_custom(Godot.Variant)", Every),
             ("GodotEnhancedInput.InputFrame", "method", "private Godot.Collections.Dictionary get_pen(Godot.Variant)", Every),
             ("GodotEnhancedInput.InputFrame", "method", "private Godot.Collections.Dictionary get_pose(Godot.Variant)", Every),
@@ -992,11 +1082,43 @@ public sealed class GeneratorTests
             ("GodotEnhancedInput.InputFrame", "method", "private Godot.Collections.Dictionary get_state(Godot.Variant)", Every),
             ("GodotEnhancedInput.InputFrame", "method", "private Godot.Collections.Dictionary get_touch(Godot.Variant)", Every),
             ("GodotEnhancedInput.InputFrame", "method", "private Godot.Collections.Dictionary read(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private Godot.Quaternion get_rotation(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private Godot.Vector2 get_vector2(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private Godot.Vector3 get_vector3(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private Godot.Vector4 get_vector4(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private GodotEnhancedInput.ReadStatus get_read_status(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private GodotEnhancedInput.TriggerPhase get_phase(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private System.Boolean get_bool(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private System.Boolean has_buffered_trigger(Godot.Variant, System.Double)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private System.Boolean has_value(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private System.Boolean is_input_down(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private System.Boolean is_triggered(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private System.Boolean try_consume_buffered_trigger(Godot.Variant, System.Double)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private System.Boolean was_canceled(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private System.Boolean was_completed(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private System.Boolean was_pressed(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private System.Boolean was_released(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private System.Boolean was_started(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private System.Boolean was_triggered(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private System.Int32 get_int(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private System.Single get_float(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private System.String get_option_id(Godot.Variant)", Every),
             ("GodotEnhancedInput.InputFrameSnapshot", "method", "private Godot.Collections.Array get_actions()", Every),
             ("GodotEnhancedInput.InputFrameSnapshot", "method", "private Godot.Collections.Dictionary get_state(Godot.Variant)", Every),
             ("GodotEnhancedInput.InputJoinAdapter", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.InputUser] get_users()", Every),
             ("GodotEnhancedInput.InputRoute", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.InputDeviceInfo] get_devices()", Every),
+            ("GodotEnhancedInput.InputScope", "method", "private GodotEnhancedInput.ActionSubscription on(Godot.Variant, Godot.Variant, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputScope", "method", "private GodotEnhancedInput.ActionSubscription on_canceled(Godot.Variant, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputScope", "method", "private GodotEnhancedInput.ActionSubscription on_completed(Godot.Variant, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputScope", "method", "private GodotEnhancedInput.ActionSubscription on_ongoing(Godot.Variant, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputScope", "method", "private GodotEnhancedInput.ActionSubscription on_started(Godot.Variant, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputScope", "method", "private GodotEnhancedInput.ActionSubscription on_triggered(Godot.Variant, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputScope", "method", "private GodotEnhancedInput.ContextHandle push_context(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputScope", "method", "private GodotEnhancedInput.ContextHandle push_context_at(Godot.Variant, Godot.Variant, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputScope", "method", "private GodotEnhancedInput.InjectionHandle begin_injection(Godot.Variant, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputScope", "method", "private GodotEnhancedInput.VirtualControlHandle hold_virtual_control(System.String, Godot.Variant)", Every),
             ("GodotEnhancedInput.InputTester", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.InputFrameSnapshot] get_captures()", Every),
+            ("GodotEnhancedInput.InputTester", "method", "private System.Boolean set_control(GodotEnhancedInput.InputDeviceInfo, System.String, Godot.Variant)", Every),
             ("GodotEnhancedInput.InputUser", "method", "private Godot.Collections.Array get_all_states()", Every),
             ("GodotEnhancedInput.InputUser", "method", "private Godot.Collections.Array get_trigger_progress(Godot.Variant)", Every),
             ("GodotEnhancedInput.InputUser", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.EnhancedInputMappingContext] get_contexts()", Every),
@@ -1013,15 +1135,78 @@ public sealed class GeneratorTests
             ("GodotEnhancedInput.InputUser", "method", "private Godot.Collections.Dictionary get_state(Godot.Variant)", Every),
             ("GodotEnhancedInput.InputUser", "method", "private Godot.Collections.Dictionary get_touch(Godot.Variant)", Every),
             ("GodotEnhancedInput.InputUser", "method", "private Godot.Collections.Dictionary read(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private Godot.Quaternion get_rotation(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private Godot.Variant get_context_priority(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private Godot.Vector2 get_vector2(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private Godot.Vector3 get_vector3(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private Godot.Vector4 get_vector4(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private GodotEnhancedInput.ActionSubscription on(Godot.Variant, Godot.Variant, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private GodotEnhancedInput.ActionSubscription on_canceled(Godot.Variant, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private GodotEnhancedInput.ActionSubscription on_completed(Godot.Variant, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private GodotEnhancedInput.ActionSubscription on_ongoing(Godot.Variant, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private GodotEnhancedInput.ActionSubscription on_started(Godot.Variant, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private GodotEnhancedInput.ActionSubscription on_triggered(Godot.Variant, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private GodotEnhancedInput.ContextHandle force_switch_context(Godot.Variant, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private GodotEnhancedInput.ContextHandle force_switch_context_at(Godot.Variant, Godot.Variant, Godot.Variant, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private GodotEnhancedInput.ContextHandle push_context(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private GodotEnhancedInput.ContextHandle push_context_at(Godot.Variant, Godot.Variant, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private GodotEnhancedInput.ContextHandle switch_context(GodotEnhancedInput.ContextHandle, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private GodotEnhancedInput.ContextHandle switch_context_at(GodotEnhancedInput.ContextHandle, Godot.Variant, Godot.Variant, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private GodotEnhancedInput.InjectionHandle begin_injection(Godot.Variant, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private GodotEnhancedInput.ReadStatus get_read_status(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private GodotEnhancedInput.TriggerPhase get_phase(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private GodotEnhancedInput.VirtualControlHandle hold_virtual_control(System.String, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private System.Boolean add_to_virtual_control(System.String, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private System.Boolean cancel_virtual_control_with_reason(System.String, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private System.Boolean clear_input_with_reason(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private System.Boolean force_remove_context(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private System.Boolean force_unbind_all(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private System.Boolean get_bool(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private System.Boolean has_buffered_trigger(Godot.Variant, System.Double)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private System.Boolean has_value(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private System.Boolean inject(Godot.Variant, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private System.Boolean is_action_enabled(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private System.Boolean is_input_down(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private System.Boolean is_triggered(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private System.Boolean set_action_enabled(Godot.Variant, System.Boolean)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private System.Boolean set_context_priority(Godot.Variant, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private System.Boolean set_virtual_control(System.String, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private System.Boolean try_consume_buffered_trigger(Godot.Variant, System.Double)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private System.Boolean was_canceled(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private System.Boolean was_completed(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private System.Boolean was_pressed(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private System.Boolean was_released(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private System.Boolean was_started(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private System.Boolean was_triggered(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private System.Int32 get_int(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private System.Single get_float(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private System.String get_option_id(Godot.Variant)", Every),
             ("GodotEnhancedInput.InputUserControlSchemes", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.InputControlScheme] get_available()", Every),
+            ("GodotEnhancedInput.InputUserControlSchemes", "method", "private System.Boolean is_binding_active(Godot.Variant, GodotEnhancedInput.ActionBinding)", Every),
             ("GodotEnhancedInput.InputUserHaptics", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.HapticHandle] get_playing()", Every),
+            ("GodotEnhancedInput.InputUserHaptics", "method", "private GodotEnhancedInput.ActionSubscription bind(Godot.Variant, Godot.Variant, GodotEnhancedInput.HapticEffect, System.Single)", Every),
+            ("GodotEnhancedInput.InputUserHaptics", "method", "private System.Boolean set_force_feedback(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUserHaptics", "method", "private System.Boolean set_force_feedback_on(GodotEnhancedInput.InputDeviceInfo, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUserHaptics", "method", "private System.Boolean set_trigger_resistance(System.Int64, Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUserHaptics", "method", "private System.Boolean set_trigger_resistance_on(GodotEnhancedInput.InputDeviceInfo, System.Int64, Godot.Variant)", Every),
             ("GodotEnhancedInput.InputUserLayouts", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.ActionBinding] get_bindings(Godot.Variant)", Every),
             ("GodotEnhancedInput.InputUserLayouts", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.InputBindingLayout] get_available()", Every),
             ("GodotEnhancedInput.InputUserLayouts", "method", "private Godot.Collections.Dictionary resolve(Godot.Variant, GodotEnhancedInput.ActionBinding)", Every),
             ("GodotEnhancedInput.InputUserLayouts", "method", "private Godot.Collections.Dictionary resolve_action(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUserLayouts", "method", "private System.Boolean set_layout(Godot.Variant)", Every),
             ("GodotEnhancedInput.InputUserOwnership", "method", "private Godot.Collections.Dictionary get_owner(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUserOwnership", "method", "private System.Boolean clear(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUserOwnership", "method", "private System.Boolean select_binding(Godot.Variant, Godot.Variant, System.String)", Every),
+            ("GodotEnhancedInput.InputUserOwnership", "method", "private System.Boolean select_injection(Godot.Variant)", Every),
             ("GodotEnhancedInput.InputUserPrompts", "method", "private Godot.Collections.Array`1[Godot.Collections.Dictionary] list(Godot.Variant, System.Int64)", Every),
             ("GodotEnhancedInput.InputUserPrompts", "method", "private Godot.Collections.Array`1[Godot.Collections.Dictionary] list_for(Godot.Variant, System.Int64, System.Int64)", Every),
+            ("GodotEnhancedInput.InputUserPrompts", "method", "private Godot.Texture2D icon(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUserPrompts", "method", "private Godot.Texture2D icon_for(Godot.Variant, System.Int64)", Every),
+            ("GodotEnhancedInput.InputUserPrompts", "method", "private System.Boolean set_joypad_style_override(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUserPrompts", "method", "private System.String bbcode(Godot.Variant, System.Int32)", Every),
+            ("GodotEnhancedInput.InputUserPrompts", "method", "private System.String bbcode_for(Godot.Variant, System.Int64, System.String, System.Int32)", Every),
+            ("GodotEnhancedInput.InputUserPrompts", "method", "private System.String text(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUserPrompts", "method", "private System.String text_for(Godot.Variant, System.Int64, System.String)", Every),
             ("GodotEnhancedInput.InputUserRebinding", "method", "private Godot.Collections.Array`1[Godot.Collections.Dictionary] find_conflicts(System.String, Godot.Variant, System.Int64)", Every),
             ("GodotEnhancedInput.InputUserRebinding", "method", "private Godot.Collections.Array`1[Godot.Collections.Dictionary] get_slots()", Every),
             ("GodotEnhancedInput.InputUserRebinding", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.EnhancedInputMappingContext] get_known_contexts()", Every),
@@ -1029,6 +1214,19 @@ public sealed class GeneratorTests
             ("GodotEnhancedInput.InputUserRebinding", "method", "private Godot.Collections.Dictionary get_slot(System.String)", Every),
             ("GodotEnhancedInput.InputUserRebinding", "method", "private Godot.Collections.Dictionary rebind(System.String, Godot.Variant, System.Int64, System.Int64)", Every),
             ("GodotEnhancedInput.InputUserRebinding", "method", "private Godot.Collections.Dictionary rebind_part(System.String, System.Int32, Godot.Variant, System.Int64, System.Int64)", Every),
+            ("GodotEnhancedInput.InputUserRebinding", "method", "private GodotEnhancedInput.RebindCapture begin_capture(System.String, Godot.Variant, System.Int32)", Every),
+            ("GodotEnhancedInput.InputUserRebinding", "method", "private System.Boolean register_context(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUserRebinding", "method", "private System.Boolean unregister_context(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUserSettings", "method", "private System.Boolean is_hold_to_toggle(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUserSettings", "method", "private System.Boolean set_hold_to_toggle(Godot.Variant, System.Boolean)", Every),
+            ("GodotEnhancedInput.InputUserView", "method", "private System.Boolean set_basis_override(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUserView", "method", "private System.Boolean set_canvas_transform_override(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUserView", "method", "private System.Boolean set_fov_override(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUserView", "method", "private System.Boolean set_screen_dpi_override(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUserView", "method", "private System.Boolean set_viewport_size_override(Godot.Variant)", Every),
+            ("GodotEnhancedInput.TouchControl", "method", "private System.Boolean set_safe_area_override(Godot.Variant)", Every),
+            ("GodotEnhancedInput.VirtualControlHandle", "method", "private System.Boolean cancel_with_reason(Godot.Variant)", Every),
+            ("GodotEnhancedInput.VirtualControlHandle", "method", "private System.Boolean set_value(Godot.Variant)", Every),
         }, approved);
     }
 

@@ -11,21 +11,36 @@ partial class InputUserOwnership
 {
     /// <inheritdoc cref="Clear"/>
     [UserChange]
-    public bool clear(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool clear(Variant action)
     {
-        if (!((global::GodotEnhancedInput.IScriptCalls)this).ScriptOpen("clear")) return default;
-        if (((IUserFeature)this).ScriptAction(action, "clear") is not { } resolved0) return default;
-        try { Clear(resolved0); return true; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("clear", e)) { return default; }
+        try
+        {
+            if (!((global::GodotEnhancedInput.IScriptCalls)this).ScriptOpen("clear")) return default;
+            if (((IUserFeature)this).ScriptAction(action, "clear") is not { } resolved0) return default;
+            try { Clear(resolved0); return true; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("clear", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Get"/>
     [UserRead]
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
     private Godot.Collections.Dictionary get_owner(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptGetOwner(action, "get_owner")); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_owner", e)) { return default; }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptGetOwner(action, "get_owner")); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_owner", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="User"/>
@@ -38,19 +53,36 @@ partial class InputUserOwnership
 
     /// <inheritdoc cref="SelectBinding"/>
     [UserChange]
-    public bool select_binding(Variant action, Variant context, string binding_id)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool select_binding(Variant action, Variant context, string binding_id)
     {
-        try { return ScriptSelectBinding(action, context, binding_id, "select_binding"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("select_binding", e)) { return default; }
+        try
+        {
+            try { return ScriptSelectBinding(action, context, binding_id, "select_binding"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("select_binding", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+            context.Dispose();
+        }
     }
 
     /// <inheritdoc cref="SelectInjection"/>
     [UserChange]
-    public bool select_injection(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool select_injection(Variant action)
     {
-        if (!((global::GodotEnhancedInput.IScriptCalls)this).ScriptOpen("select_injection")) return default;
-        if (((IUserFeature)this).ScriptAction(action, "select_injection") is not { } resolved0) return default;
-        try { SelectInjection(resolved0); return true; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("select_injection", e)) { return default; }
+        try
+        {
+            if (!((global::GodotEnhancedInput.IScriptCalls)this).ScriptOpen("select_injection")) return default;
+            if (((IUserFeature)this).ScriptAction(action, "select_injection") is not { } resolved0) return default;
+            try { SelectInjection(resolved0); return true; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("select_injection", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 }

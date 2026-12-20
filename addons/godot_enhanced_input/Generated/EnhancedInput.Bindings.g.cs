@@ -25,10 +25,18 @@ partial class EnhancedInput
     }
 
     /// <inheritdoc cref="InputRoute.ForDevices(InputDeviceInfo[])"/>
-    public InputRoute device_route(Variant devices_or_filter)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private InputRoute device_route(Variant devices_or_filter)
     {
-        try { return ScriptDeviceRoute(devices_or_filter, "device_route"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("device_route", e)) { return default; }
+        try
+        {
+            try { return ScriptDeviceRoute(devices_or_filter, "device_route"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("device_route", e)) { return default; }
+        }
+        finally
+        {
+            devices_or_filter.Dispose();
+        }
     }
 
     /// <inheritdoc cref="FeedEvent(InputEvent, IntakeStage)"/>
@@ -39,10 +47,18 @@ partial class EnhancedInput
     }
 
     /// <inheritdoc cref="FindAction(string)"/>
-    public EnhancedInputAction find_action(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private EnhancedInputAction find_action(Variant action)
     {
-        try { return ScriptFindAction(action, "find_action"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("find_action", e)) { return default; }
+        try
+        {
+            try { return ScriptFindAction(action, "find_action"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("find_action", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="GetCustomDevice(string, int)"/>
@@ -164,10 +180,18 @@ partial class EnhancedInput
     }
 
     /// <inheritdoc cref="ResetAllInput(InputEndReason)"/>
-    public bool reset_all_input(Variant reason)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool reset_all_input(Variant reason)
     {
-        try { return ScriptResetAllInput(reason, "reset_all_input"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("reset_all_input", e)) { return default; }
+        try
+        {
+            try { return ScriptResetAllInput(reason, "reset_all_input"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("reset_all_input", e)) { return default; }
+        }
+        finally
+        {
+            reason.Dispose();
+        }
     }
 
     /// <inheritdoc cref="ResolveJoypadReconnect"/>
@@ -179,10 +203,18 @@ partial class EnhancedInput
 
     /// <inheritdoc cref="SetDeviceControl(string, int, string, Vector4)"/>
     [ApiTier(ApiTier.Extension)]
-    public bool set_device_control(string device_type, int index, string control, Variant value)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool set_device_control(string device_type, int index, string control, Variant value)
     {
-        try { return ScriptSetDeviceControl(device_type, index, control, value, "set_device_control"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_device_control", e)) { return default; }
+        try
+        {
+            try { return ScriptSetDeviceControl(device_type, index, control, value, "set_device_control"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_device_control", e)) { return default; }
+        }
+        finally
+        {
+            value.Dispose();
+        }
     }
 
     /// <inheritdoc cref="SetDevicePose(string, int, string, in InputPose)"/>

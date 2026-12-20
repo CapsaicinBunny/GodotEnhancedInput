@@ -35,7 +35,6 @@ static class GodotEnhancedInput.CustomPayloads
   public static void Register(string typeId, System.Func<System.Text.Json.Nodes.JsonNode, GodotEnhancedInput.ICustomInputPayload> reader)
 class GodotEnhancedInput.EnhancedInput : Godot.Node  // members only
   public bool notify_joypad_connection(int device, bool connected, string guid, string serial, string name)
-  public bool set_device_control(string device_type, int index, string control, Godot.Variant value)
   public bool set_device_pose(string device_type, int index, string pose_name, Godot.Collections.Dictionary pose)
   public void NotifyJoypadConnection(int device, bool connected, string guid = null)
   public void NotifyJoypadConnection(int device, bool connected, string guid, string serial, string name)

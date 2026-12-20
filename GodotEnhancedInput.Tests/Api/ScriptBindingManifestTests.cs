@@ -316,7 +316,10 @@ public sealed class ScriptBindingManifestTests
     private static string ScriptForm(Type type, string method)
     {
         if (Access(type, method) == "public") return "script";
-        var reachable = type.GetMember(method, All).Select(m => m.GetCustomAttribute<ScriptReachableAttribute>()).FirstOrDefault(a => a != null);
+        // A private form is its declaring class's: a class extending it (TouchZone of TouchControl) reaches it as Godot does.
+        ScriptReachableAttribute reachable = null;
+        for (var t = type; reachable == null && t != null && t.Assembly == typeof(EnhancedInput).Assembly; t = t.BaseType)
+            reachable = t.GetMember(method, All | BindingFlags.DeclaredOnly).Select(m => m.GetCustomAttribute<ScriptReachableAttribute>()).FirstOrDefault(a => a != null);
         return reachable == null ? null : "script, accepted: " + reachable.Reason;
     }
 

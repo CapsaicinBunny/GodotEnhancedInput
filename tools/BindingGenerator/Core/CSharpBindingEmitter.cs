@@ -73,7 +73,8 @@ internal static class CSharpBindingEmitter
     private static void Body(StringBuilder text, ScriptMethod m, string indent = "")
     {
         bool returnsVoid = m.CSharpReturn == "void";
-        if (m.Pre.Count == 0 && m.Guard == Guard.None)
+        bool releases = m.ReleasedArguments.Count > 0;
+        if (m.Pre.Count == 0 && m.Guard == Guard.None && !releases)
         {
             text.Append(" => ").Append(m.Body).Append(";\n");
             return;
@@ -85,6 +86,14 @@ internal static class CSharpBindingEmitter
             : m.CSharpReturn == "string[]" ? "System.Array.Empty<string>()" : m.CSharpReturn == "string" ? "string.Empty" : "default");
         string refused = returnsVoid ? "return;" : $"return {neutral};";
         text.Append('\n').Append(indent).Append("    {\n");
+        // A form that takes a Variant disposes Godot's copy of each when it returns (#169 option B): the checks, a refusal,
+        // the call and an exception all leave through the finally. The copy is the glue's; what it names is the game's.
+        string outer = indent;
+        if (releases)
+        {
+            text.Append(indent).Append("        try\n").Append(indent).Append("        {\n");
+            indent += "    ";
+        }
         // A change on a closed object is refused as closed before an action or context is looked up by its name, which a
         // closed user no longer has (IScriptCalls.ScriptOpen); other argument checks keep their place, as before generation.
         bool open = !m.OpenBeforeLookup;
@@ -107,6 +116,14 @@ internal static class CSharpBindingEmitter
             text.Append(indent).Append("        try { ").Append(call).Append(" }\n");
             text.Append(indent).Append("        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ")
                 .Append(Analyzer.ScriptCalls).Append(".ScriptRefused(\"").Append(m.Name).Append("\", e)) { ").Append(refused).Append(" }\n");
+        }
+        if (releases)
+        {
+            indent = outer;
+            text.Append(indent).Append("        }\n").Append(indent).Append("        finally\n").Append(indent).Append("        {\n");
+            foreach (var name in m.ReleasedArguments)
+                text.Append(indent).Append("            ").Append(Analyzer.Escape(name)).Append(".Dispose();\n");
+            text.Append(indent).Append("        }\n");
         }
         text.Append(indent).Append("    }\n");
     }

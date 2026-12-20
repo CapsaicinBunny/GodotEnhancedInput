@@ -70,8 +70,8 @@
       "name": "get_custom",
       "signature": "private Godot.Collections.Dictionary get_custom(Godot.Variant)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_custom(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's get_custom(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputFrame",
@@ -79,8 +79,8 @@
       "name": "get_pen",
       "signature": "private Godot.Collections.Dictionary get_pen(Godot.Variant)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_pen(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's get_pen(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputFrame",
@@ -88,8 +88,8 @@
       "name": "get_pose",
       "signature": "private Godot.Collections.Dictionary get_pose(Godot.Variant)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_pose(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's get_pose(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputFrame",
@@ -97,8 +97,8 @@
       "name": "get_pose2d",
       "signature": "private Godot.Collections.Dictionary get_pose2d(Godot.Variant)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_pose2d(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's get_pose2d(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputFrame",
@@ -106,8 +106,8 @@
       "name": "get_ray",
       "signature": "private Godot.Collections.Dictionary get_ray(Godot.Variant)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_ray(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's get_ray(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputFrame",
@@ -115,8 +115,8 @@
       "name": "get_sample",
       "signature": "private Godot.Collections.Dictionary get_sample(Godot.Variant)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_sample(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's get_sample(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputFrame",
@@ -124,8 +124,8 @@
       "name": "get_skeleton",
       "signature": "private Godot.Collections.Dictionary get_skeleton(Godot.Variant)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_skeleton(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's get_skeleton(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputFrame",
@@ -133,8 +133,8 @@
       "name": "get_state",
       "signature": "private Godot.Collections.Dictionary get_state(Godot.Variant)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_state(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's get_state(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputFrame",
@@ -142,8 +142,8 @@
       "name": "get_touch",
       "signature": "private Godot.Collections.Dictionary get_touch(Godot.Variant)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_touch(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's get_touch(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputFrame",
@@ -151,8 +151,8 @@
       "name": "read",
       "signature": "private Godot.Collections.Dictionary read(Godot.Variant)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's read(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's read(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputFrameSnapshot",
@@ -169,8 +169,8 @@
       "name": "get_state",
       "signature": "private Godot.Collections.Dictionary get_state(Godot.Variant)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_state(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's get_state(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputRoute",
@@ -214,8 +214,8 @@
       "name": "get_custom",
       "signature": "private Godot.Collections.Dictionary get_custom(Godot.Variant)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_custom(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's get_custom(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputUser",
@@ -232,8 +232,8 @@
       "name": "get_pen",
       "signature": "private Godot.Collections.Dictionary get_pen(Godot.Variant)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_pen(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's get_pen(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputUser",
@@ -241,8 +241,8 @@
       "name": "get_pose",
       "signature": "private Godot.Collections.Dictionary get_pose(Godot.Variant)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_pose(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's get_pose(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputUser",
@@ -250,8 +250,8 @@
       "name": "get_pose2d",
       "signature": "private Godot.Collections.Dictionary get_pose2d(Godot.Variant)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_pose2d(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's get_pose2d(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputUser",
@@ -259,8 +259,8 @@
       "name": "get_ray",
       "signature": "private Godot.Collections.Dictionary get_ray(Godot.Variant)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_ray(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's get_ray(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputUser",
@@ -268,8 +268,8 @@
       "name": "get_sample",
       "signature": "private Godot.Collections.Dictionary get_sample(Godot.Variant)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_sample(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's get_sample(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputUser",
@@ -277,8 +277,8 @@
       "name": "get_skeleton",
       "signature": "private Godot.Collections.Dictionary get_skeleton(Godot.Variant)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_skeleton(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's get_skeleton(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputUser",
@@ -286,8 +286,8 @@
       "name": "get_state",
       "signature": "private Godot.Collections.Dictionary get_state(Godot.Variant)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_state(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's get_state(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputUser",
@@ -295,8 +295,8 @@
       "name": "get_touch",
       "signature": "private Godot.Collections.Dictionary get_touch(Godot.Variant)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_touch(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's get_touch(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputUser",
@@ -304,8 +304,8 @@
       "name": "get_trigger_progress",
       "signature": "private Godot.Collections.Array get_trigger_progress(Godot.Variant)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_trigger_progress(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's get_trigger_progress(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputUser",
@@ -322,8 +322,8 @@
       "name": "read",
       "signature": "private Godot.Collections.Dictionary read(Godot.Variant)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's read(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's read(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputUser",
@@ -367,8 +367,8 @@
       "name": "get_bindings",
       "signature": "private Godot.Collections.Array`1[GodotEnhancedInput.ActionBinding] get_bindings(Godot.Variant)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_bindings(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's get_bindings(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputUserLayouts",
@@ -376,8 +376,8 @@
       "name": "resolve",
       "signature": "private Godot.Collections.Dictionary resolve(Godot.Variant, GodotEnhancedInput.ActionBinding)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's resolve(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's resolve(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputUserLayouts",
@@ -385,8 +385,8 @@
       "name": "resolve_action",
       "signature": "private Godot.Collections.Dictionary resolve_action(Godot.Variant)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's resolve_action(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's resolve_action(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputUserOwnership",
@@ -394,8 +394,8 @@
       "name": "get_owner",
       "signature": "private Godot.Collections.Dictionary get_owner(Godot.Variant)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_owner(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's get_owner(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputUserPrompts",
@@ -403,8 +403,8 @@
       "name": "list",
       "signature": "private Godot.Collections.Array`1[Godot.Collections.Dictionary] list(Godot.Variant, System.Int64)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's list(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's list(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputUserPrompts",
@@ -412,8 +412,8 @@
       "name": "list_for",
       "signature": "private Godot.Collections.Array`1[Godot.Collections.Dictionary] list_for(Godot.Variant, System.Int64, System.Int64)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's list_for(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's list_for(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputUserRebinding",
@@ -430,8 +430,8 @@
       "name": "find_conflicts",
       "signature": "private Godot.Collections.Array`1[Godot.Collections.Dictionary] find_conflicts(System.String, Godot.Variant, System.Int64)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's find_conflicts(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's find_conflicts(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputUserRebinding",
@@ -466,8 +466,8 @@
       "name": "rebind",
       "signature": "private Godot.Collections.Dictionary rebind(System.String, Godot.Variant, System.Int64, System.Int64)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's rebind(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's rebind(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     },
     {
       "declaringType": "GodotEnhancedInput.InputUserRebinding",
@@ -475,8 +475,1034 @@
       "name": "rebind_part",
       "signature": "private Godot.Collections.Dictionary rebind_part(System.String, System.Int32, Godot.Variant, System.Int64, System.Int64)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's rebind_part(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
-      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+      "reason": "GDScript's rebind_part(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, so the .NET finalizer releases neither what the collection holds nor the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20; its Variant arguments by #169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.EnhancedInput",
+      "kind": "method",
+      "name": "device_route",
+      "signature": "private GodotEnhancedInput.InputRoute device_route(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's device_route(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.EnhancedInput",
+      "kind": "method",
+      "name": "find_action",
+      "signature": "private GodotEnhancedInput.EnhancedInputAction find_action(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's find_action(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.EnhancedInput",
+      "kind": "method",
+      "name": "reset_all_input",
+      "signature": "private System.Boolean reset_all_input(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's reset_all_input(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.EnhancedInput",
+      "kind": "method",
+      "name": "set_device_control",
+      "signature": "private System.Boolean set_device_control(System.String, System.Int32, System.String, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's set_device_control(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InjectionHandle",
+      "kind": "method",
+      "name": "cancel_with_reason",
+      "signature": "private System.Boolean cancel_with_reason(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's cancel_with_reason(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InjectionHandle",
+      "kind": "method",
+      "name": "update",
+      "signature": "private System.Boolean update(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's update(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "get_bool",
+      "signature": "private System.Boolean get_bool(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_bool(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "get_float",
+      "signature": "private System.Single get_float(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_float(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "get_int",
+      "signature": "private System.Int32 get_int(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_int(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "get_option_id",
+      "signature": "private System.String get_option_id(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_option_id(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "get_phase",
+      "signature": "private GodotEnhancedInput.TriggerPhase get_phase(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_phase(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "get_read_status",
+      "signature": "private GodotEnhancedInput.ReadStatus get_read_status(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_read_status(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "get_rotation",
+      "signature": "private Godot.Quaternion get_rotation(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_rotation(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "get_vector2",
+      "signature": "private Godot.Vector2 get_vector2(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_vector2(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "get_vector3",
+      "signature": "private Godot.Vector3 get_vector3(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_vector3(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "get_vector4",
+      "signature": "private Godot.Vector4 get_vector4(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_vector4(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "has_buffered_trigger",
+      "signature": "private System.Boolean has_buffered_trigger(Godot.Variant, System.Double)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's has_buffered_trigger(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "has_value",
+      "signature": "private System.Boolean has_value(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's has_value(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "is_input_down",
+      "signature": "private System.Boolean is_input_down(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's is_input_down(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "is_triggered",
+      "signature": "private System.Boolean is_triggered(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's is_triggered(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "try_consume_buffered_trigger",
+      "signature": "private System.Boolean try_consume_buffered_trigger(Godot.Variant, System.Double)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's try_consume_buffered_trigger(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "was_canceled",
+      "signature": "private System.Boolean was_canceled(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's was_canceled(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "was_completed",
+      "signature": "private System.Boolean was_completed(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's was_completed(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "was_pressed",
+      "signature": "private System.Boolean was_pressed(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's was_pressed(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "was_released",
+      "signature": "private System.Boolean was_released(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's was_released(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "was_started",
+      "signature": "private System.Boolean was_started(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's was_started(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "was_triggered",
+      "signature": "private System.Boolean was_triggered(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's was_triggered(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputScope",
+      "kind": "method",
+      "name": "begin_injection",
+      "signature": "private GodotEnhancedInput.InjectionHandle begin_injection(Godot.Variant, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's begin_injection(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputScope",
+      "kind": "method",
+      "name": "hold_virtual_control",
+      "signature": "private GodotEnhancedInput.VirtualControlHandle hold_virtual_control(System.String, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's hold_virtual_control(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputScope",
+      "kind": "method",
+      "name": "on",
+      "signature": "private GodotEnhancedInput.ActionSubscription on(Godot.Variant, Godot.Variant, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's on(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputScope",
+      "kind": "method",
+      "name": "on_canceled",
+      "signature": "private GodotEnhancedInput.ActionSubscription on_canceled(Godot.Variant, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's on_canceled(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputScope",
+      "kind": "method",
+      "name": "on_completed",
+      "signature": "private GodotEnhancedInput.ActionSubscription on_completed(Godot.Variant, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's on_completed(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputScope",
+      "kind": "method",
+      "name": "on_ongoing",
+      "signature": "private GodotEnhancedInput.ActionSubscription on_ongoing(Godot.Variant, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's on_ongoing(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputScope",
+      "kind": "method",
+      "name": "on_started",
+      "signature": "private GodotEnhancedInput.ActionSubscription on_started(Godot.Variant, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's on_started(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputScope",
+      "kind": "method",
+      "name": "on_triggered",
+      "signature": "private GodotEnhancedInput.ActionSubscription on_triggered(Godot.Variant, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's on_triggered(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputScope",
+      "kind": "method",
+      "name": "push_context",
+      "signature": "private GodotEnhancedInput.ContextHandle push_context(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's push_context(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputScope",
+      "kind": "method",
+      "name": "push_context_at",
+      "signature": "private GodotEnhancedInput.ContextHandle push_context_at(Godot.Variant, Godot.Variant, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's push_context_at(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputTester",
+      "kind": "method",
+      "name": "set_control",
+      "signature": "private System.Boolean set_control(GodotEnhancedInput.InputDeviceInfo, System.String, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's set_control(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "add_to_virtual_control",
+      "signature": "private System.Boolean add_to_virtual_control(System.String, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's add_to_virtual_control(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "begin_injection",
+      "signature": "private GodotEnhancedInput.InjectionHandle begin_injection(Godot.Variant, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's begin_injection(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "cancel_virtual_control_with_reason",
+      "signature": "private System.Boolean cancel_virtual_control_with_reason(System.String, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's cancel_virtual_control_with_reason(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "clear_input_with_reason",
+      "signature": "private System.Boolean clear_input_with_reason(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's clear_input_with_reason(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "force_remove_context",
+      "signature": "private System.Boolean force_remove_context(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's force_remove_context(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "force_switch_context",
+      "signature": "private GodotEnhancedInput.ContextHandle force_switch_context(Godot.Variant, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's force_switch_context(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "force_switch_context_at",
+      "signature": "private GodotEnhancedInput.ContextHandle force_switch_context_at(Godot.Variant, Godot.Variant, Godot.Variant, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's force_switch_context_at(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "force_unbind_all",
+      "signature": "private System.Boolean force_unbind_all(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's force_unbind_all(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "get_bool",
+      "signature": "private System.Boolean get_bool(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_bool(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "get_context_priority",
+      "signature": "private Godot.Variant get_context_priority(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_context_priority(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "get_float",
+      "signature": "private System.Single get_float(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_float(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "get_int",
+      "signature": "private System.Int32 get_int(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_int(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "get_option_id",
+      "signature": "private System.String get_option_id(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_option_id(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "get_phase",
+      "signature": "private GodotEnhancedInput.TriggerPhase get_phase(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_phase(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "get_read_status",
+      "signature": "private GodotEnhancedInput.ReadStatus get_read_status(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_read_status(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "get_rotation",
+      "signature": "private Godot.Quaternion get_rotation(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_rotation(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "get_vector2",
+      "signature": "private Godot.Vector2 get_vector2(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_vector2(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "get_vector3",
+      "signature": "private Godot.Vector3 get_vector3(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_vector3(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "get_vector4",
+      "signature": "private Godot.Vector4 get_vector4(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_vector4(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "has_buffered_trigger",
+      "signature": "private System.Boolean has_buffered_trigger(Godot.Variant, System.Double)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's has_buffered_trigger(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "has_value",
+      "signature": "private System.Boolean has_value(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's has_value(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "hold_virtual_control",
+      "signature": "private GodotEnhancedInput.VirtualControlHandle hold_virtual_control(System.String, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's hold_virtual_control(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "inject",
+      "signature": "private System.Boolean inject(Godot.Variant, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's inject(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "is_action_enabled",
+      "signature": "private System.Boolean is_action_enabled(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's is_action_enabled(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "is_input_down",
+      "signature": "private System.Boolean is_input_down(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's is_input_down(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "is_triggered",
+      "signature": "private System.Boolean is_triggered(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's is_triggered(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "on",
+      "signature": "private GodotEnhancedInput.ActionSubscription on(Godot.Variant, Godot.Variant, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's on(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "on_canceled",
+      "signature": "private GodotEnhancedInput.ActionSubscription on_canceled(Godot.Variant, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's on_canceled(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "on_completed",
+      "signature": "private GodotEnhancedInput.ActionSubscription on_completed(Godot.Variant, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's on_completed(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "on_ongoing",
+      "signature": "private GodotEnhancedInput.ActionSubscription on_ongoing(Godot.Variant, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's on_ongoing(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "on_started",
+      "signature": "private GodotEnhancedInput.ActionSubscription on_started(Godot.Variant, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's on_started(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "on_triggered",
+      "signature": "private GodotEnhancedInput.ActionSubscription on_triggered(Godot.Variant, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's on_triggered(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "push_context",
+      "signature": "private GodotEnhancedInput.ContextHandle push_context(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's push_context(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "push_context_at",
+      "signature": "private GodotEnhancedInput.ContextHandle push_context_at(Godot.Variant, Godot.Variant, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's push_context_at(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "set_action_enabled",
+      "signature": "private System.Boolean set_action_enabled(Godot.Variant, System.Boolean)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's set_action_enabled(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "set_context_priority",
+      "signature": "private System.Boolean set_context_priority(Godot.Variant, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's set_context_priority(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "set_virtual_control",
+      "signature": "private System.Boolean set_virtual_control(System.String, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's set_virtual_control(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "switch_context",
+      "signature": "private GodotEnhancedInput.ContextHandle switch_context(GodotEnhancedInput.ContextHandle, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's switch_context(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "switch_context_at",
+      "signature": "private GodotEnhancedInput.ContextHandle switch_context_at(GodotEnhancedInput.ContextHandle, Godot.Variant, Godot.Variant, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's switch_context_at(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "try_consume_buffered_trigger",
+      "signature": "private System.Boolean try_consume_buffered_trigger(Godot.Variant, System.Double)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's try_consume_buffered_trigger(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "was_canceled",
+      "signature": "private System.Boolean was_canceled(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's was_canceled(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "was_completed",
+      "signature": "private System.Boolean was_completed(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's was_completed(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "was_pressed",
+      "signature": "private System.Boolean was_pressed(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's was_pressed(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "was_released",
+      "signature": "private System.Boolean was_released(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's was_released(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "was_started",
+      "signature": "private System.Boolean was_started(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's was_started(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "was_triggered",
+      "signature": "private System.Boolean was_triggered(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's was_triggered(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserControlSchemes",
+      "kind": "method",
+      "name": "is_binding_active",
+      "signature": "private System.Boolean is_binding_active(Godot.Variant, GodotEnhancedInput.ActionBinding)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's is_binding_active(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserHaptics",
+      "kind": "method",
+      "name": "bind",
+      "signature": "private GodotEnhancedInput.ActionSubscription bind(Godot.Variant, Godot.Variant, GodotEnhancedInput.HapticEffect, System.Single)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's bind(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserHaptics",
+      "kind": "method",
+      "name": "set_force_feedback",
+      "signature": "private System.Boolean set_force_feedback(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's set_force_feedback(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserHaptics",
+      "kind": "method",
+      "name": "set_force_feedback_on",
+      "signature": "private System.Boolean set_force_feedback_on(GodotEnhancedInput.InputDeviceInfo, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's set_force_feedback_on(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserHaptics",
+      "kind": "method",
+      "name": "set_trigger_resistance",
+      "signature": "private System.Boolean set_trigger_resistance(System.Int64, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's set_trigger_resistance(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserHaptics",
+      "kind": "method",
+      "name": "set_trigger_resistance_on",
+      "signature": "private System.Boolean set_trigger_resistance_on(GodotEnhancedInput.InputDeviceInfo, System.Int64, Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's set_trigger_resistance_on(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserLayouts",
+      "kind": "method",
+      "name": "set_layout",
+      "signature": "private System.Boolean set_layout(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's set_layout(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserOwnership",
+      "kind": "method",
+      "name": "clear",
+      "signature": "private System.Boolean clear(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's clear(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserOwnership",
+      "kind": "method",
+      "name": "select_binding",
+      "signature": "private System.Boolean select_binding(Godot.Variant, Godot.Variant, System.String)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's select_binding(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserOwnership",
+      "kind": "method",
+      "name": "select_injection",
+      "signature": "private System.Boolean select_injection(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's select_injection(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserPrompts",
+      "kind": "method",
+      "name": "bbcode",
+      "signature": "private System.String bbcode(Godot.Variant, System.Int32)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's bbcode(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserPrompts",
+      "kind": "method",
+      "name": "bbcode_for",
+      "signature": "private System.String bbcode_for(Godot.Variant, System.Int64, System.String, System.Int32)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's bbcode_for(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserPrompts",
+      "kind": "method",
+      "name": "icon",
+      "signature": "private Godot.Texture2D icon(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's icon(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserPrompts",
+      "kind": "method",
+      "name": "icon_for",
+      "signature": "private Godot.Texture2D icon_for(Godot.Variant, System.Int64)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's icon_for(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserPrompts",
+      "kind": "method",
+      "name": "set_joypad_style_override",
+      "signature": "private System.Boolean set_joypad_style_override(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's set_joypad_style_override(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserPrompts",
+      "kind": "method",
+      "name": "text",
+      "signature": "private System.String text(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's text(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserPrompts",
+      "kind": "method",
+      "name": "text_for",
+      "signature": "private System.String text_for(Godot.Variant, System.Int64, System.String)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's text_for(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserRebinding",
+      "kind": "method",
+      "name": "begin_capture",
+      "signature": "private GodotEnhancedInput.RebindCapture begin_capture(System.String, Godot.Variant, System.Int32)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's begin_capture(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserRebinding",
+      "kind": "method",
+      "name": "register_context",
+      "signature": "private System.Boolean register_context(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's register_context(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserRebinding",
+      "kind": "method",
+      "name": "unregister_context",
+      "signature": "private System.Boolean unregister_context(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's unregister_context(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserSettings",
+      "kind": "method",
+      "name": "is_hold_to_toggle",
+      "signature": "private System.Boolean is_hold_to_toggle(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's is_hold_to_toggle(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserSettings",
+      "kind": "method",
+      "name": "set_hold_to_toggle",
+      "signature": "private System.Boolean set_hold_to_toggle(Godot.Variant, System.Boolean)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's set_hold_to_toggle(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserView",
+      "kind": "method",
+      "name": "set_basis_override",
+      "signature": "private System.Boolean set_basis_override(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's set_basis_override(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserView",
+      "kind": "method",
+      "name": "set_canvas_transform_override",
+      "signature": "private System.Boolean set_canvas_transform_override(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's set_canvas_transform_override(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserView",
+      "kind": "method",
+      "name": "set_fov_override",
+      "signature": "private System.Boolean set_fov_override(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's set_fov_override(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserView",
+      "kind": "method",
+      "name": "set_screen_dpi_override",
+      "signature": "private System.Boolean set_screen_dpi_override(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's set_screen_dpi_override(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserView",
+      "kind": "method",
+      "name": "set_viewport_size_override",
+      "signature": "private System.Boolean set_viewport_size_override(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's set_viewport_size_override(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.TouchControl",
+      "kind": "method",
+      "name": "set_safe_area_override",
+      "signature": "private System.Boolean set_safe_area_override(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's set_safe_area_override(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.VirtualControlHandle",
+      "kind": "method",
+      "name": "cancel_with_reason",
+      "signature": "private System.Boolean cancel_with_reason(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's cancel_with_reason(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.VirtualControlHandle",
+      "kind": "method",
+      "name": "set_value",
+      "signature": "private System.Boolean set_value(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's set_value(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
+      "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
     }
   ]
 }

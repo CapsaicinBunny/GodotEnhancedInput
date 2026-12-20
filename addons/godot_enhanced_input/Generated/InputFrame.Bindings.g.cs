@@ -13,166 +13,458 @@ partial class InputFrame
     public InputFrameSnapshot capture() => Capture();
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public bool get_bool(Variant action) => global::GodotEnhancedInput.ScriptActionReads.Get<bool>(this, action, "get_bool");
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool get_bool(Variant action)
+    {
+        try
+        {
+            return global::GodotEnhancedInput.ScriptActionReads.Get<bool>(this, action, "get_bool");
+        }
+        finally
+        {
+            action.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
-    private Godot.Collections.Dictionary get_custom(Variant action) => global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Custom, v => global::GodotEnhancedInput.ScriptValues.CustomData(v), "get_custom"));
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
+    private Godot.Collections.Dictionary get_custom(Variant action)
+    {
+        try
+        {
+            return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Custom, v => global::GodotEnhancedInput.ScriptValues.CustomData(v), "get_custom"));
+        }
+        finally
+        {
+            action.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="Epoch"/>
     public long get_epoch() => unchecked((long)Epoch);
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public float get_float(Variant action) => global::GodotEnhancedInput.ScriptActionReads.Get<float>(this, action, "get_float");
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private float get_float(Variant action)
+    {
+        try
+        {
+            return global::GodotEnhancedInput.ScriptActionReads.Get<float>(this, action, "get_float");
+        }
+        finally
+        {
+            action.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public int get_int(Variant action) => global::GodotEnhancedInput.ScriptActionReads.Get<int>(this, action, "get_int");
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private int get_int(Variant action)
+    {
+        try
+        {
+            return global::GodotEnhancedInput.ScriptActionReads.Get<int>(this, action, "get_int");
+        }
+        finally
+        {
+            action.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="Loop"/>
     public InputLoop get_loop() => Loop;
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public string get_option_id(Variant action) => global::GodotEnhancedInput.ScriptActionReads.Get<string>(this, action, "get_option_id");
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private string get_option_id(Variant action)
+    {
+        try
+        {
+            return global::GodotEnhancedInput.ScriptActionReads.Get<string>(this, action, "get_option_id");
+        }
+        finally
+        {
+            action.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
-    private Godot.Collections.Dictionary get_pen(Variant action) => global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.PenSample, v => global::GodotEnhancedInput.ScriptValues.PenData(v), "get_pen"));
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
+    private Godot.Collections.Dictionary get_pen(Variant action)
+    {
+        try
+        {
+            return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.PenSample, v => global::GodotEnhancedInput.ScriptValues.PenData(v), "get_pen"));
+        }
+        finally
+        {
+            action.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="GetPhase"/>
-    public TriggerPhase get_phase(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private TriggerPhase get_phase(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "get_phase") is not { } resolved0) return default;
-        return GetPhase(resolved0);
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "get_phase") is not { } resolved0) return default;
+            return GetPhase(resolved0);
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
-    private Godot.Collections.Dictionary get_pose(Variant action) => global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Pose3D, v => global::GodotEnhancedInput.ScriptValues.PoseData(v), "get_pose"));
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
+    private Godot.Collections.Dictionary get_pose(Variant action)
+    {
+        try
+        {
+            return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Pose3D, v => global::GodotEnhancedInput.ScriptValues.PoseData(v), "get_pose"));
+        }
+        finally
+        {
+            action.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
-    private Godot.Collections.Dictionary get_pose2d(Variant action) => global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Pose2D, v => global::GodotEnhancedInput.ScriptValues.Pose2DData(v), "get_pose2d"));
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
+    private Godot.Collections.Dictionary get_pose2d(Variant action)
+    {
+        try
+        {
+            return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Pose2D, v => global::GodotEnhancedInput.ScriptValues.Pose2DData(v), "get_pose2d"));
+        }
+        finally
+        {
+            action.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
-    private Godot.Collections.Dictionary get_ray(Variant action) => global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Ray3D, v => global::GodotEnhancedInput.ScriptValues.RayData(v), "get_ray"));
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
+    private Godot.Collections.Dictionary get_ray(Variant action)
+    {
+        try
+        {
+            return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Ray3D, v => global::GodotEnhancedInput.ScriptValues.RayData(v), "get_ray"));
+        }
+        finally
+        {
+            action.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="TryRead{T}(EnhancedInputAction, out T, out ReadStatus)"/>
-    public ReadStatus get_read_status(Variant action) => global::GodotEnhancedInput.ScriptActionReads.ReadStatus(this, action, "get_read_status");
-
-    /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public Quaternion get_rotation(Variant action) => global::GodotEnhancedInput.ScriptActionReads.Get<Quaternion>(this, action, "get_rotation");
-
-    /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
-    private Godot.Collections.Dictionary get_sample(Variant action) => global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptValues.SampleData(global::GodotEnhancedInput.ScriptActionReads.Get<InputSample>(this, action, "get_sample")));
-
-    /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
-    private Godot.Collections.Dictionary get_skeleton(Variant action) => global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Skeleton, v => global::GodotEnhancedInput.ScriptValues.SkeletonData(v), "get_skeleton"));
-
-    /// <inheritdoc cref="GetState"/>
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
-    private Godot.Collections.Dictionary get_state(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private ReadStatus get_read_status(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "get_state") is not { } resolved0) return default;
-        return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptValues.SnapshotData(GetState(resolved0)));
+        try
+        {
+            return global::GodotEnhancedInput.ScriptActionReads.ReadStatus(this, action, "get_read_status");
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
-    private Godot.Collections.Dictionary get_touch(Variant action) => global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.TouchContact, v => global::GodotEnhancedInput.ScriptValues.TouchData(v), "get_touch"));
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private Quaternion get_rotation(Variant action)
+    {
+        try
+        {
+            return global::GodotEnhancedInput.ScriptActionReads.Get<Quaternion>(this, action, "get_rotation");
+        }
+        finally
+        {
+            action.Dispose();
+        }
+    }
+
+    /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
+    private Godot.Collections.Dictionary get_sample(Variant action)
+    {
+        try
+        {
+            return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptValues.SampleData(global::GodotEnhancedInput.ScriptActionReads.Get<InputSample>(this, action, "get_sample")));
+        }
+        finally
+        {
+            action.Dispose();
+        }
+    }
+
+    /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
+    private Godot.Collections.Dictionary get_skeleton(Variant action)
+    {
+        try
+        {
+            return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Skeleton, v => global::GodotEnhancedInput.ScriptValues.SkeletonData(v), "get_skeleton"));
+        }
+        finally
+        {
+            action.Dispose();
+        }
+    }
+
+    /// <inheritdoc cref="GetState"/>
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
+    private Godot.Collections.Dictionary get_state(Variant action)
+    {
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "get_state") is not { } resolved0) return default;
+            return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptValues.SnapshotData(GetState(resolved0)));
+        }
+        finally
+        {
+            action.Dispose();
+        }
+    }
+
+    /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
+    private Godot.Collections.Dictionary get_touch(Variant action)
+    {
+        try
+        {
+            return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.TouchContact, v => global::GodotEnhancedInput.ScriptValues.TouchData(v), "get_touch"));
+        }
+        finally
+        {
+            action.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="User"/>
     public InputUser get_user() => User;
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public Vector2 get_vector2(Variant action) => global::GodotEnhancedInput.ScriptActionReads.Get<Vector2>(this, action, "get_vector2");
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private Vector2 get_vector2(Variant action)
+    {
+        try
+        {
+            return global::GodotEnhancedInput.ScriptActionReads.Get<Vector2>(this, action, "get_vector2");
+        }
+        finally
+        {
+            action.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public Vector3 get_vector3(Variant action) => global::GodotEnhancedInput.ScriptActionReads.Get<Vector3>(this, action, "get_vector3");
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private Vector3 get_vector3(Variant action)
+    {
+        try
+        {
+            return global::GodotEnhancedInput.ScriptActionReads.Get<Vector3>(this, action, "get_vector3");
+        }
+        finally
+        {
+            action.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public Vector4 get_vector4(Variant action) => global::GodotEnhancedInput.ScriptActionReads.Get<Vector4>(this, action, "get_vector4");
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private Vector4 get_vector4(Variant action)
+    {
+        try
+        {
+            return global::GodotEnhancedInput.ScriptActionReads.Get<Vector4>(this, action, "get_vector4");
+        }
+        finally
+        {
+            action.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="HasBufferedTrigger"/>
-    public bool has_buffered_trigger(Variant action, double within_seconds)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool has_buffered_trigger(Variant action, double within_seconds)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "has_buffered_trigger") is not { } resolved0) return default;
-        return HasBufferedTrigger(resolved0, within_seconds);
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "has_buffered_trigger") is not { } resolved0) return default;
+            return HasBufferedTrigger(resolved0, within_seconds);
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="TryRead{T}(EnhancedInputAction, out T)"/>
-    public bool has_value(Variant action) => global::GodotEnhancedInput.ScriptActionReads.HasValue(this, action, "has_value");
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool has_value(Variant action)
+    {
+        try
+        {
+            return global::GodotEnhancedInput.ScriptActionReads.HasValue(this, action, "has_value");
+        }
+        finally
+        {
+            action.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="IsInputDown"/>
-    public bool is_input_down(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool is_input_down(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "is_input_down") is not { } resolved0) return default;
-        return IsInputDown(resolved0);
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "is_input_down") is not { } resolved0) return default;
+            return IsInputDown(resolved0);
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="IsTriggered"/>
-    public bool is_triggered(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool is_triggered(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "is_triggered") is not { } resolved0) return default;
-        return IsTriggered(resolved0);
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "is_triggered") is not { } resolved0) return default;
+            return IsTriggered(resolved0);
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Read(EnhancedInputAction)"/>
-    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
     private Godot.Collections.Dictionary read(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "read") is not { } resolved0) return default;
-        return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptValues.ValueData(Read(resolved0)));
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "read") is not { } resolved0) return default;
+            return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptValues.ValueData(Read(resolved0)));
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="TryConsumeBufferedTrigger"/>
-    public bool try_consume_buffered_trigger(Variant action, double within_seconds)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool try_consume_buffered_trigger(Variant action, double within_seconds)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "try_consume_buffered_trigger") is not { } resolved0) return default;
-        return TryConsumeBufferedTrigger(resolved0, within_seconds);
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "try_consume_buffered_trigger") is not { } resolved0) return default;
+            return TryConsumeBufferedTrigger(resolved0, within_seconds);
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="WasCanceled"/>
-    public bool was_canceled(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool was_canceled(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "was_canceled") is not { } resolved0) return default;
-        return WasCanceled(resolved0);
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "was_canceled") is not { } resolved0) return default;
+            return WasCanceled(resolved0);
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="WasCompleted"/>
-    public bool was_completed(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool was_completed(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "was_completed") is not { } resolved0) return default;
-        return WasCompleted(resolved0);
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "was_completed") is not { } resolved0) return default;
+            return WasCompleted(resolved0);
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="WasPressed"/>
-    public bool was_pressed(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool was_pressed(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "was_pressed") is not { } resolved0) return default;
-        return WasPressed(resolved0);
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "was_pressed") is not { } resolved0) return default;
+            return WasPressed(resolved0);
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="WasReleased"/>
-    public bool was_released(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool was_released(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "was_released") is not { } resolved0) return default;
-        return WasReleased(resolved0);
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "was_released") is not { } resolved0) return default;
+            return WasReleased(resolved0);
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="WasStarted"/>
-    public bool was_started(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool was_started(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "was_started") is not { } resolved0) return default;
-        return WasStarted(resolved0);
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "was_started") is not { } resolved0) return default;
+            return WasStarted(resolved0);
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="WasTriggered"/>
-    public bool was_triggered(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool was_triggered(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "was_triggered") is not { } resolved0) return default;
-        return WasTriggered(resolved0);
+        try
+        {
+            if (((IScriptActionReader)this).ScriptAction(action, "was_triggered") is not { } resolved0) return default;
+            return WasTriggered(resolved0);
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 }

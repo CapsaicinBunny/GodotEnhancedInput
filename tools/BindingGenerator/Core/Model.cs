@@ -99,10 +99,17 @@ internal sealed record ScriptMethod(
     public string? Summary { get; init; }
 
     /// <summary>
-    /// For a generated form that returns a Godot collection: written private (GDScript's form, not C# API; Godot
-    /// registers it all the same), its collection released on the engine thread after Godot marshals it (#169).
+    /// For a generated form that returns a Godot collection or takes a Variant: written private (GDScript's form, not C#
+    /// API; Godot registers it all the same), its collection released on the engine thread after Godot marshals it, its
+    /// Variant arguments when it returns (#169).
     /// </summary>
     public bool Private { get; init; }
+
+    /// <summary>
+    /// For a generated form that takes a Variant: the parameters whose glue-made copies it disposes when it returns, on
+    /// every path (#169 option B); such a form is private, GDScript's alone. Empty for any other form.
+    /// </summary>
+    public IReadOnlyList<string> ReleasedArguments { get; init; } = Array.Empty<string>();
 
     /// <summary>The C# return type the generated form declares.</summary>
     public string? CSharpReturn { get; init; }

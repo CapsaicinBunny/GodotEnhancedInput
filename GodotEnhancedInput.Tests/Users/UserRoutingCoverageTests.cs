@@ -444,23 +444,23 @@ public sealed class UserRoutingCoverageTests
     {
         using var p = new Pads();
         p.Host.window_route(null).Should().BeNull();
-        p.Host.device_route("anyjoypad").Should().BeNull();
-        p.Host.device_route("ANY_JOYPAD").Should().BeNull("filter names are exact");
-        p.Host.device_route(7).Should().BeNull();
-        p.Host.device_route(default).Should().BeNull();
-        p.Host.device_route(new Godot.Collections.Array { p.Pad0, "pad" }).Should().BeNull();
-        p.Host.device_route(new Godot.Collections.Array { p.Keyboard }).Should().BeNull();
-        p.Host.device_route(new Godot.Collections.Array()).Devices.Should().BeEmpty();
+        p.Host.ScriptCall<InputRoute>("device_route", "anyjoypad").Should().BeNull();
+        p.Host.ScriptCall<InputRoute>("device_route", "ANY_JOYPAD").Should().BeNull("filter names are exact");
+        p.Host.ScriptCall<InputRoute>("device_route", 7).Should().BeNull();
+        p.Host.ScriptCall<InputRoute>("device_route", default(Variant)).Should().BeNull();
+        p.Host.ScriptCall<InputRoute>("device_route", new Godot.Collections.Array { p.Pad0, "pad" }).Should().BeNull();
+        p.Host.ScriptCall<InputRoute>("device_route", new Godot.Collections.Array { p.Keyboard }).Should().BeNull();
+        p.Host.ScriptCall<InputRoute>("device_route", new Godot.Collections.Array()).Devices.Should().BeEmpty();
         p.Host.manual_route().IsManual.Should().BeTrue();
 
         foreach (var name in new[] { "any_joypad", "unclaimed_joypads", "any_xr", "any_backend_device" })
         {
-            var route = p.Host.device_route(name);
+            var route = p.Host.ScriptCall<InputRoute>("device_route", name);
             route.get_filter().Should().Be(name);
             route.Filter.Should().Be(InputRoute.ParseFilter(name));
             route.with_devices(new Godot.Collections.Array { p.Pad0 }).get_filter().Should().Be(name, "adding devices keeps the filter");
         }
-        p.Host.device_route(new StringName("any_xr")).Filter.Should().Be(DeviceFilter.AnyXR, "a StringName works too");
+        p.Host.ScriptCall<InputRoute>("device_route", new StringName("any_xr")).Filter.Should().Be(DeviceFilter.AnyXR, "a StringName works too");
         InputRoute.Manual().get_filter().Should().BeEmpty();
 
         var pad0 = InputRoute.ForDevices(p.Pad0);
@@ -490,9 +490,9 @@ public sealed class UserRoutingCoverageTests
     public void GDScript_UserLists_FollowTheHost()
     {
         using var p = new Pads();
-        var a = p.Host.create_user(p.Host.device_route(new Godot.Collections.Array { p.Pad0 }), null);
+        var a = p.Host.create_user(p.Host.ScriptCall<InputRoute>("device_route", new Godot.Collections.Array { p.Pad0 }), null);
         var b = p.Host.create_user(p.Host.manual_route(), new InputUserOptions { Name = "b" });
-        p.Host.create_user(p.Host.device_route(new Godot.Collections.Array { p.Pad0 }), null).Should().BeNull("a conflict is reported");
+        p.Host.create_user(p.Host.ScriptCall<InputRoute>("device_route", new Godot.Collections.Array { p.Pad0 }), null).Should().BeNull("a conflict is reported");
         ScriptUsers(p.Host, "get_users").Should().Equal(a, b);
         ScriptUsers(p.Host, "get_device_users", p.Pad0).Should().Equal(a);
         ScriptUsers(p.Host, "get_device_users", p.Pad1).Should().BeEmpty();
