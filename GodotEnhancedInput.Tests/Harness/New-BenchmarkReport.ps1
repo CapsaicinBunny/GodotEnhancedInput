@@ -150,7 +150,7 @@ function Get-StoredRunText([string] $platform, [string] $key, [switch] $Markdown
     }
     $sha = Short $c.Stored['sha']; $run = $c.Info['run']; $date = $c.Stored['date']
     $runText = if ($run -and $RepoUrl) { if ($Markdown) { "[run $run]($RepoUrl/actions/runs/$run)" } else { "<a href='$(Enc "$RepoUrl/actions/runs/$run")'>run $run</a>" } } elseif ($run) { "run $run" } else { '' }
-    $exact = if ($c.Info['exact'] -eq 'true') { 'same code' } elseif ($c.Info['exact'] -eq 'false') { 'older main' } else { '' }
+    $exact = if ($c.Info['exact'] -eq 'true') { 'measured at this commit' } elseif ($c.Info['exact'] -eq 'false') { 'older main commit (this one never measured)' } else { '' }
     $shaText = if ($Markdown) { "``$sha``" } else { "<code>$sha</code>" }
     return (@($shaText, $exact, $runText, $date) | Where-Object { $_ }) -join ' · '
 }
