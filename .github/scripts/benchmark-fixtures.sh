@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
-# Copies the current benchmark fixtures (ArchitectureBaselineTests.cs, LatencyTests.cs) into an older checkout, so both
-# revisions are measured with the same code, and makes them build there: each member the fixtures call that has been
-# renamed since gets the name that revision has. Prints the fixtures hash (with the checkout's PerformanceTests.cs),
-# taken before any rename, so results of an older revision stay comparable with the current code.
+# Copies the current benchmark fixtures (ArchitectureBaselineTests.cs, LatencyTests.cs, PerformanceTests.cs) into an
+# older checkout, so both revisions are measured with the same code, and makes them build there: each member the
+# fixtures call that has been renamed since gets the name that revision has. Prints the fixtures hash, taken before any
+# rename: the same hash the current code's own measurements record, so a stored measurement of an older revision
+# compares with one of the current code (runtime-benchmarks.yml checks the hashes match). PerformanceTests.cs used to
+# stay the checkout's own, which made every older revision's hash differ and its stored results never comparable.
 #   bash .github/scripts/benchmark-fixtures.sh <older checkout>
 set -euo pipefail
 target="${1:?usage: benchmark-fixtures.sh <older checkout>}"
 pipeline="$target/GodotEnhancedInput.Tests/Pipeline"
-fixtures=("$pipeline/ArchitectureBaselineTests.cs" "$pipeline/LatencyTests.cs")
-for fixture in ArchitectureBaselineTests.cs LatencyTests.cs; do
+fixtures=("$pipeline/ArchitectureBaselineTests.cs" "$pipeline/LatencyTests.cs" "$pipeline/PerformanceTests.cs")
+for fixture in ArchitectureBaselineTests.cs LatencyTests.cs PerformanceTests.cs; do
   cp "GodotEnhancedInput.Tests/Pipeline/$fixture" "$pipeline/$fixture"
 done
-cat "${fixtures[@]}" "$pipeline/PerformanceTests.cs" | git hash-object --stdin
+cat "${fixtures[@]}" | git hash-object --stdin
 
 # Renamed members the fixtures call: "current older" per line, where older does the same thing under its old name.
 # Add a line whenever a rename touches a member these fixtures use.
