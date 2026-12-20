@@ -16,6 +16,7 @@ public partial class EnhancedInput
         backend.Host = this;
         _backends.Add(backend);
         backend.OpenPosts();
+        _attachedBackends = null;   // after OpenPosts: the next copy has the new attachment
         try { backend.Attached(); }
         catch
         {
@@ -33,6 +34,7 @@ public partial class EnhancedInput
     public void RemoveBackend(InputBackend backend)
     {
         if (backend == null || !_backends.Remove(backend)) return;
+        _attachedBackends = null;
         BackendFaults.Forget(backend);
         try
         {
@@ -337,28 +339,42 @@ public partial class EnhancedInput
         }
     }
 
-    private readonly List<InputBackend> _pollingBackends = new();
+    // True while a tick polls the backends, so a Poll that makes the host tick again doesn't poll them twice.
+    [IgnoreMember]
+    private bool _pollingBackends;
 
     [IgnoreMember]
     private void PollBackends(double delta)
     {
-        if (_backends.Count == 0 || _pollingBackends.Count > 0) return;
-        _pollingBackends.AddRange(_backends);
+        if (_backends.Count == 0 || _pollingBackends) return;
+        _pollingBackends = true;
         try
         {
-            foreach (var backend in _pollingBackends)
+            // The backends attached when the tick started, by attachment, as FeedEvent offers an event: one removed
+            // meanwhile isn't polled, and one added meanwhile, or removed and added again, is first polled next tick
+            // (#162). The copy is made again only after a backend is added or removed.
+            foreach (var entry in AttachedBackends())
             {
-                if (!_backends.Contains(backend)) continue;
+                if (!entry.Attached) continue;
+                var backend = entry.Backend;
                 backend.RunPosted();   // what its own threads handed over, on this thread, just before it polls
-                if (!_backends.Contains(backend)) continue;
+                // A posted action may have removed it, or removed and added it again: that attachment's tick is over.
+                if (!entry.Attached) continue;
+                // The failure is the attachment's the call was made in: one that ended during the call (the backend
+                // removed itself) is logged and kept by none, so it neither keeps the backend alive nor counts against
+                // a later attachment (as in FeedEvent).
                 try
                 {
                     backend.Poll(delta);
-                    BackendFaults.Succeeded(backend, nameof(InputBackend.Poll));
+                    if (entry.Attached) BackendFaults.Succeeded(backend, nameof(InputBackend.Poll));
                 }
-                catch (Exception e) when (FaultRuns.Recoverable(e)) { BackendFaults.Failed(backend, nameof(InputBackend.Poll), e); }
+                catch (Exception e) when (FaultRuns.Recoverable(e))
+                {
+                    if (entry.Attached) BackendFaults.Failed(backend, nameof(InputBackend.Poll), e);
+                    else BackendFaults.FailedUnkept(backend, nameof(InputBackend.Poll), e);
+                }
             }
         }
-        finally { _pollingBackends.Clear(); }
+        finally { _pollingBackends = false; }
     }
 }

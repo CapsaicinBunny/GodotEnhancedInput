@@ -166,6 +166,10 @@ public abstract class InputBackend
         }
     }
 
+    // The host's read of the current attachment, on the main thread, which is the only one that sets it (OpenPosts,
+    // EndAttachment): no lock, as the host reads it for every backend each tick and each event.
+    internal BackendAttachment HostAttachment => Volatile.Read(ref _attachment);
+
     // From AddBackend, before Attached: posting opens for a new attachment.
     internal void OpenPosts()
     {
