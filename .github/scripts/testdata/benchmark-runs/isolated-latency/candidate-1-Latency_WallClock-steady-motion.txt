@@ -1,0 +1,5 @@
+latency [steady motion] intake: median 8.54 µs, p95 15.06, p99 22.05, worst 38.09: 8.54 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion] event to Started callback: median 29.60 µs, p95 45.58, p99 54.63, worst 479.88: 29.60 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion] tick (evaluation + dispatch): median 394.99 µs, p95 822.02, p99 916.03, worst 2559.57: 394.99 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion] frame publication: median 35.20 µs, p95 48.85, p99 73.36, worst 1600.48: 35.20 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion]: 0/400 missed updates, 66680 bytes per pressed tick at most: 0.00 µs per tick (median of 7×400), 66680 bytes per tick

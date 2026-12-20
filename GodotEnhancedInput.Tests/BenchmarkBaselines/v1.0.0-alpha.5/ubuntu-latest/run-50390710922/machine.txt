@@ -1,0 +1,6 @@
+os=Linux
+arch=X64
+cpu=AMD EPYC 9V74 80-Core Processor
+cores=4
+dotnet=10.0.405
+godot-sdk=4.8.0

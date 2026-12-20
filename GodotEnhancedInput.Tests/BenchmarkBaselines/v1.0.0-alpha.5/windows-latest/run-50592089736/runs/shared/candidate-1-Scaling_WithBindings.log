@@ -1,0 +1,21 @@
+Engine: 2dog 4.8.0.233, starting Godot instance...
+Engine: Godot instance created successfully!
+Godot Engine (2dog) v4.8.stable.mono.2dog.f308f9335 (2026-12-11 08:11:21 UTC) - https://2dog.dev
+
+Engine: Godot started successfully!
+scaling: 100 bindings, one key held, no events (172.9 ns per binding): 17.29 µs per tick (median of 7×400), 0 bytes per tick
+scaling: 100 bindings, one key event per tick: 50.62 µs per tick (median of 7×400), 0 bytes per tick
+scaling: 1000 bindings, one key held, no events (103.6 ns per binding): 103.64 µs per tick (median of 7×400), 0 bytes per tick
+scaling: 1000 bindings, one key event per tick: 89.05 µs per tick (median of 7×400), 0 bytes per tick
+scaling: 4000 bindings, one key held, no events (30.2 ns per binding): 120.81 µs per tick (median of 7×400), 0 bytes per tick
+[[32m+0[m/[31mx0[m/[33m?0[m] GodotEnhancedInput.Tests.dll (net10.0|x64) - GodotEnhancedInput.Tests.Pipeline.ArchitectureBaselineTests.Scaling_WithBindings (2s)
+
+scaling: 4000 bindings, one key event per tick: 413.05 µs per tick (median of 7×400), 0 bytes per tick
+Engine: Godot instance destroyed.
+
+[32mTest run summary: Passed![90m - [mD:\a\_temp\gei-target\GodotEnhancedInput.Tests\bin\Debug\net10.0\GodotEnhancedInput.Tests.dll (net10.0|x64)
+[m  total: 1
+  failed: 0
+[32m  succeeded: 1
+[m  skipped: 0
+  duration: 4s 299ms

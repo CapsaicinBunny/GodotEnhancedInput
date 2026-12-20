@@ -1,0 +1,1 @@
+structured steady (200 actions): 243.42 µs per tick (median of 7×400), 0 bytes per tick

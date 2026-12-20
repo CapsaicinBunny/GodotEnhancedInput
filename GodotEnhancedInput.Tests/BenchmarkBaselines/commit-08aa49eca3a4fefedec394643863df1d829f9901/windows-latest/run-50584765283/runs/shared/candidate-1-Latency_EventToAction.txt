@@ -1,0 +1,2 @@
+latency [initial]: press to triggered, 400/400 in the same tick; event + tick median 1191.40 µs, p99 2470.70 µs (620 bindings): 1191.40 µs per tick (median of 7×400), 0 bytes per tick
+latency [warmed]: press to triggered, 400/400 in the same tick; event + tick median 190.60 µs, p99 401.40 µs (620 bindings): 190.60 µs per tick (median of 7×400), 0 bytes per tick

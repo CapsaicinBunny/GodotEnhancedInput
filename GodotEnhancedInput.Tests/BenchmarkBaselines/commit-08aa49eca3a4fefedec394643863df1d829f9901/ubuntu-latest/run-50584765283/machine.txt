@@ -1,0 +1,6 @@
+os=Linux
+arch=X64
+cpu=INTEL(R) XEON(R) PLATINUM 8573C
+cores=4
+dotnet=10.0.405
+godot-sdk=4.8.0

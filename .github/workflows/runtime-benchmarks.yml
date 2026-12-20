@@ -3,10 +3,14 @@ name: Runtime benchmarks
 # Measures one revision twice on Linux, Windows and macOS (the pull request's merge result, the branch it is run from, or
 # the `ref` input), and compares it with stored measurements of two baselines instead of measuring them again:
 # - main: what this change does (the pull request's base; origin/main when run by hand), and
-# - the latest release tag (v*, highest version): what changed since the last release.
+# - the latest release tag (v*, highest version): what changed since the last release,
+# and, when run by hand with the `baseline` input, a third: any tag, branch or commit with stored results, e.g.
+#   gh workflow run runtime-benchmarks.yml --ref main -f baseline=v1.0.0-alpha.5
 #
 # Every run stores its own measurements as the artifact benchmark-runs-<os>-<git tree hash> (90 days), so a later run
-# finds the results of exactly the same code by its tree. A pull request merged without main moving in between leaves
+# finds the results of exactly the same code by its tree. When that artifact has expired, a committed baseline of the
+# same tree and runner is used instead (GodotEnhancedInput.Tests/BenchmarkBaselines, kept by archive-benchmark-baseline.yml
+# for releases), never one of another revision; the stored_source input "committed" uses only those, to check them. A pull request merged without main moving in between leaves
 # main's results behind automatically. For main, when its exact code was never measured, the newest stored measurement
 # of an older main commit is used and marked stale. When a baseline has no stored results, the report says so and how to
 # measure it once, e.g. for main and for a tag:
@@ -60,13 +64,22 @@ on:
         type: choice
         options: [ full, fast ]
         default: full
+      baseline:
+        description: 'Also compare with the stored measurement of this revision: a tag (v1.0.0-alpha.5), branch or commit. Empty: only main and the latest release. Measure it once with the ref input if it has no stored results.'
+        required: false
+        default: ''
+      stored_source:
+        description: 'Where the baselines come from: auto (an unexpired artifact of the same code, else a committed baseline) or committed (committed baselines only, to check them)'
+        type: choice
+        options: [ auto, committed ]
+        default: auto
 
 permissions:
   contents: read
   actions: read   # find and download stored measurements of earlier runs
 
 concurrency:
-  group: runtime-benchmarks-${{ github.event.pull_request.number || github.ref }}-${{ inputs.ref }}
+  group: runtime-benchmarks-${{ github.event.pull_request.number || github.ref }}-${{ inputs.ref }}-${{ inputs.baseline }}-${{ inputs.stored_source }}
   cancel-in-progress: true
 
 jobs:
@@ -115,6 +128,8 @@ jobs:
       TEST_PROJECT: GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj
       PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
       MEASURE_REF: ${{ inputs.ref }}
+      BASELINE_REF: ${{ inputs.baseline }}
+      STORED_SOURCE: ${{ inputs.stored_source || 'auto' }}
       MATRIX_OS: ${{ matrix.name }}
       SUITE: ${{ needs.plan.outputs.suite }}
       GH_TOKEN: ${{ github.token }}
@@ -186,13 +201,25 @@ jobs:
               echo "skipped=the measured revision is the same code as $ref" >> "$dir/baseline.txt"
               return
             fi
-            hit=$(find_exact "$tree")
+            hit=""
+            [[ "$STORED_SOURCE" == committed ]] || hit=$(find_exact "$tree")
             read -r run artifact <<< "$hit"
             if [[ -n "$hit" ]] && fetch "$dir" "$run" "$artifact"; then
-              printf 'run=%s\nartifact=%s\nexact=true\n' "$run" "$artifact" >> "$dir/baseline.txt"
+              printf 'run=%s\nartifact=%s\nexact=true\nsource=artifact\n' "$run" "$artifact" >> "$dir/baseline.txt"
               return
             fi
-            if [[ "$name" == main ]]; then
+            # No unexpired artifact of this code: a committed baseline of exactly this tree on this runner, verified
+            # against its checksums (a damaged one fails this step). Never one of another revision or platform.
+            archived=$(bash .github/scripts/benchmark-baseline-select.sh "$archives" "$MATRIX_OS" "$tree" "$fixtures_hash")
+            if [[ -n "$archived" ]]; then
+              rm -rf "$dir/stored"
+              mkdir -p "$dir/stored"
+              cp -R "$archived/." "$dir/stored/"
+              printf 'run=%s\nartifact=%s\nexact=true\nsource=archive\narchive=%s\n' "$(sed -n 's/^run=//p' "$archived/provenance.txt")" \
+                "$(sed -n 's/^artifact=//p' "$archived/provenance.txt")" "${archived#"$workspace"/}" >> "$dir/baseline.txt"
+              return
+            fi
+            if [[ "$name" == main && "$STORED_SOURCE" != committed ]]; then
               # Not this exact code: the newest stored measurement of an older main commit.
               while read -r run artifact; do
                 [[ -n "$run" ]] || continue
@@ -211,6 +238,13 @@ jobs:
             fi
           }
 
+          # Committed baselines (GodotEnhancedInput.Tests/BenchmarkBaselines), and the measurement code this run uses, which
+          # picks among several baselines of one revision.
+          # Forward slashes: a backslash in the Windows workspace path would escape the next character of a glob.
+          workspace="${GITHUB_WORKSPACE//\\//}"
+          archives="$workspace/GodotEnhancedInput.Tests/BenchmarkBaselines"
+          pipeline="$TARGET_DIR/GodotEnhancedInput.Tests/Pipeline"
+          fixtures_hash="${FIXTURES_HASH:-$(cat "$pipeline/ArchitectureBaselineTests.cs" "$pipeline/LatencyTests.cs" "$pipeline/PerformanceTests.cs" | git hash-object --stdin)}"
           main_sha="${PR_BASE_SHA:-$(git rev-parse origin/main)}"
           baseline main main "$main_sha"
           release_tag=$(git -c versionsort.suffix=- tag --list 'v*' --sort=-v:refname | sed -n 1p)
@@ -221,6 +255,11 @@ jobs:
             printf 'name=release\nref=%s\nsha=%s\nskipped=%s is the same code as main\n' "$release_tag" "$(git rev-parse "$release_tag^{commit}")" "$release_tag" > "$raw/vs-release/baseline.txt"
           else
             baseline release "$release_tag" "$(git rev-parse "$release_tag^{commit}")"
+          fi
+          if [[ -n "$BASELINE_REF" ]]; then
+            baseline_sha=$(git rev-parse --verify --quiet "$BASELINE_REF^{commit}" || git rev-parse --verify --quiet "origin/$BASELINE_REF^{commit}") ||
+              { echo "::error::Cannot find the baseline revision '$BASELINE_REF'."; exit 1; }
+            baseline baseline "$BASELINE_REF" "$baseline_sha"
           fi
           for f in "$raw"/vs-*/baseline.txt; do echo "== $f"; cat "$f"; done
 
@@ -258,6 +297,9 @@ jobs:
             echo "engine=$(sed -nE 's/.*Include="2dog.engine" Version="([^"]+)".*/\1/p' "$TARGET_DIR/$TEST_PROJECT" | sed -n 1p)"
             # Changes to the measurement code make timings incomparable; the report flags a different hash.
             echo "fixtures=${FIXTURES_HASH:-$(cat "$pipeline/ArchitectureBaselineTests.cs" "$pipeline/LatencyTests.cs" "$pipeline/PerformanceTests.cs" | git hash-object --stdin)}"
+            # The stress wall-clock workloads live in StressTests.cs, the measured revision's own (not copied into an older
+            # checkout, not in the fixtures hash): they are compared only with a stored run of the same file.
+            echo "stress=$(git hash-object "$pipeline/StressTests.cs" 2> /dev/null || echo none)"
             cat "$raw/machine.txt"
           } > "$raw/measured.txt"
           cat "$raw/measured.txt"
@@ -327,13 +369,17 @@ jobs:
           has_runs() { compgen -G "$1/candidate-*.txt" > /dev/null; }
           for dir in "$raw"/vs-*; do
             [[ -f "$dir/stored/measured.txt" ]] || continue
-            for key in schema configuration engine os arch cpu cores dotnet godot-sdk fixtures; do
-              a=$(sed -n "s/^$key=//p" "$dir/stored/measured.txt")
-              b=$(sed -n "s/^$key=//p" "$raw/measured.txt")
-              if [[ -z "$a" || -z "$b" || "$a" != "$b" ]]; then
-                printf "%s: %s != %s\n" "$key" "$a" "$b" >> "$dir/incompatible.txt"
-              fi
-            done
+            # Which way the comparison runs, against the commit the stored results measured, so the report never reads
+            # an older revision being faster as an improvement of the newer one.
+            stored_sha=$(sed -n 's/^sha=//p' "$dir/stored/measured.txt")
+            if ! git cat-file -e "$stored_sha^{commit}" 2> /dev/null; then relation=unknown
+            elif [[ "$stored_sha" == "$TARGET_SHA" ]]; then relation=same
+            elif git merge-base --is-ancestor "$TARGET_SHA" "$stored_sha" 2> /dev/null; then relation=older
+            elif git merge-base --is-ancestor "$stored_sha" "$TARGET_SHA" 2> /dev/null; then relation=newer
+            else relation=diverged; fi
+            echo "measured-is=$relation" >> "$dir/baseline.txt"
+            bash .github/scripts/benchmark-compatibility.sh "$dir/stored/measured.txt" "$raw/measured.txt" > "$dir/incompatible.txt"
+            [[ -s "$dir/incompatible.txt" ]] || rm "$dir/incompatible.txt"
             if [[ -f "$dir/incompatible.txt" ]]; then
               {
                 echo "skipped=stored environment or measurement schema is incompatible; use controlled benchmarks"
@@ -359,8 +405,14 @@ jobs:
                 continue
               fi
               mkdir -p "$dir$sub"
+              same_stress=false
+              [[ "$(sed -n 's/^stress=//p' "$dir/stored/measured.txt")" == "$(sed -n 's/^stress=//p' "$raw/measured.txt")" ]] && same_stress=true
               for file in "$dir/stored/runs/$mode"/candidate-*.txt; do
                 name=$(basename "$file")
+                # Different stress code on the two sides: listed as one side only, never compared.
+                if [[ "$same_stress" != true && "$name" =~ -(ManyActionsAndContexts_WallClock|WorstCase_ManyEventsInOneFrame_WallClock)\.txt$ ]]; then
+                  continue
+                fi
                 cp "$file" "$dir$sub/baseline-${name#candidate-}"
               done
               cp "$raw/runs/$mode"/candidate-*.txt "$dir$sub/"

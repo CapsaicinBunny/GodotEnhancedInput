@@ -1,0 +1,16 @@
+sha=deb553624271054e7bd26f867c85dbd538d73747
+tree=0a87fab57296e5bfbd1972d97a3be53fa993a54b
+ref=v1.0.0-alpha.5
+run=50590249360
+date=2026-12-20T06:18:43Z
+suite=full
+schema=2
+configuration=Debug-Optimize
+engine=4.8.0.233
+fixtures=2b482e63032c28b6785086e1cf36054f5ace2499
+os=macOS
+arch=ARM64
+cpu=Apple M1 (Virtual)
+cores=3
+dotnet=10.0.405
+godot-sdk=4.8.0

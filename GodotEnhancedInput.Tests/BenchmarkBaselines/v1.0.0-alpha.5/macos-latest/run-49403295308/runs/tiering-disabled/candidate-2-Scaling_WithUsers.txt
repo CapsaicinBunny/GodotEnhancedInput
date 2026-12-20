@@ -1,0 +1,3 @@
+users: 1 × 600 bindings, host tick with mouse motion (37.73 µs per user): 37.73 µs per tick (median of 7×400), 3777 bytes per tick
+users: 4 × 600 bindings, host tick with mouse motion (45.02 µs per user): 180.09 µs per tick (median of 7×400), 15089 bytes per tick
+users: 8 × 600 bindings, host tick with mouse motion (43.88 µs per user): 351.02 µs per tick (median of 7×400), 30178 bytes per tick

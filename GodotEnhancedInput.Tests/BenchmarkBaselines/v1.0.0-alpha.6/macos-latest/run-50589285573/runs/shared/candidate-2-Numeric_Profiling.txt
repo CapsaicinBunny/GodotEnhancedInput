@@ -1,0 +1,1 @@
+numeric profiling on: 369.12 µs per tick (median of 7×400), 96707 bytes per tick

@@ -1,0 +1,6 @@
+os=Windows
+arch=X64
+cpu=AMD EPYC 7763 64-Core Processor
+cores=4
+dotnet=10.0.405
+godot-sdk=4.8.0

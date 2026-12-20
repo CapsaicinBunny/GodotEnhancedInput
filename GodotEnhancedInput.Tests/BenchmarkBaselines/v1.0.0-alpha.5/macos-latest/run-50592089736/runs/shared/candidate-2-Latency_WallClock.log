@@ -1,0 +1,39 @@
+Engine: 2dog 4.8.0.233, starting Godot instance...
+Engine: Godot instance created successfully!
+Godot Engine (2dog) v4.8.stable.mono.2dog.f308f9335 (2026-12-11 08:11:21 UTC) - https://2dog.dev
+
+Engine: Godot started successfully!
+latency [idle] worst tick sample 201: 629.04 µs, 0 bytes, collections by generation 0/0/0
+latency [idle] intake: median 2.12 µs, p95 6.62, p99 11.17, worst 136.46: 2.12 µs per tick (median of 7×400), 0 bytes per tick
+latency [idle] event to Started callback: median 3.58 µs, p95 8.17, p99 17.42, worst 42.83: 3.58 µs per tick (median of 7×400), 0 bytes per tick
+latency [idle] tick (evaluation + dispatch): median 226.50 µs, p95 317.71, p99 416.79, worst 629.04: 226.50 µs per tick (median of 7×400), 0 bytes per tick
+latency [idle] frame publication: median 22.00 µs, p95 31.00, p99 102.21, worst 208.33: 22.00 µs per tick (median of 7×400), 0 bytes per tick
+latency [idle]: 0/400 missed updates, 0 bytes per pressed tick at most: 0.00 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion] worst tick sample 60: 910.33 µs, 0 bytes, collections by generation 0/0/0
+latency [steady motion] intake: median 3.00 µs, p95 8.46, p99 18.29, worst 208.79: 3.00 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion] event to Started callback: median 3.62 µs, p95 8.62, p99 19.17, worst 28.62: 3.62 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion] tick (evaluation + dispatch): median 244.83 µs, p95 364.12, p99 625.83, worst 910.33: 244.83 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion] frame publication: median 22.12 µs, p95 31.88, p99 41.12, worst 83.29: 22.12 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion]: 0/400 missed updates, 66680 bytes per pressed tick at most: 0.00 µs per tick (median of 7×400), 66680 bytes per tick
+latency [burst of 32 key events] worst tick sample 76: 31599.04 µs, 0 bytes, collections by generation 0/0/0
+latency [burst of 32 key events] intake: median 26.88 µs, p95 46.08, p99 129.29, worst 22964.21: 26.88 µs per tick (median of 7×400), 0 bytes per tick
+latency [burst of 32 key events] event to Started callback: median 522.71 µs, p95 1305.58, p99 2194.50, worst 31304.83: 522.71 µs per tick (median of 7×400), 0 bytes per tick
+latency [burst of 32 key events] tick (evaluation + dispatch): median 608.88 µs, p95 1574.08, p99 2327.12, worst 31599.04: 608.88 µs per tick (median of 7×400), 0 bytes per tick
+latency [burst of 32 key events] frame publication: median 9.42 µs, p95 17.17, p99 46.71, worst 68.71: 9.42 µs per tick (median of 7×400), 0 bytes per tick
+latency [burst of 32 key events]: 0/400 missed updates, 0 bytes per pressed tick at most: 0.00 µs per tick (median of 7×400), 0 bytes per tick
+[[32m+0[m/[31mx0[m/[33m?0[m] GodotEnhancedInput.Tests.dll (net10.0|arm64) - GodotEnhancedInput.Tests.Pipeline.LatencyTests.Latency_WallClock (3s)
+
+latency [context switch every tick] worst tick sample 303: 13426.25 µs, 12880 bytes, collections by generation 0/0/0
+latency [context switch every tick] intake: median 0.33 µs, p95 2.96, p99 9.12, worst 12.71: 0.33 µs per tick (median of 7×400), 0 bytes per tick
+latency [context switch every tick] event to Started callback: median 577.04 µs, p95 1259.88, p99 2561.50, worst 13305.92: 577.04 µs per tick (median of 7×400), 0 bytes per tick
+latency [context switch every tick] tick (evaluation + dispatch): median 725.88 µs, p95 1523.46, p99 2715.00, worst 13426.25: 725.88 µs per tick (median of 7×400), 0 bytes per tick
+latency [context switch every tick] frame publication: median 18.50 µs, p95 47.00, p99 95.96, worst 297.75: 18.50 µs per tick (median of 7×400), 0 bytes per tick
+latency [context switch every tick]: 0/400 missed updates, 12880 bytes per pressed tick at most: 0.00 µs per tick (median of 7×400), 12880 bytes per tick
+Engine: Godot instance destroyed.
+
+[32mTest run summary: Passed![90m - [m/Users/runner/work/_temp/gei-target/GodotEnhancedInput.Tests/bin/Debug/net10.0/GodotEnhancedInput.Tests.dll (net10.0|arm64)
+[m  total: 1
+  failed: 0
+[32m  succeeded: 1
+[m  skipped: 0
+  duration: 3s 721ms

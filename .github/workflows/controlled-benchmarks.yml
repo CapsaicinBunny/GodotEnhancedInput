@@ -90,7 +90,7 @@ jobs:
         run: |
           baseline=$(git rev-parse --verify "$BASELINE_COMMIT^{commit}")
           git worktree add --detach "$RUNNER_TEMP/gei-phase3" "$baseline"
-          # Instrument both revisions with the same latency fixture and warm-up.
+          # Measure both revisions with the same fixtures (benchmark-fixtures.sh copies all three into the baseline).
           bash .github/scripts/benchmark-fixtures.sh "$RUNNER_TEMP/gei-phase3" > /dev/null
           dotnet build "$TEST_PROJECT" -c Debug -p:Optimize=true
           dotnet build "$RUNNER_TEMP/gei-phase3/$TEST_PROJECT" -c Debug -p:Optimize=true
@@ -171,6 +171,8 @@ jobs:
         shell: pwsh
         run: |
           $summary = $env:GITHUB_STEP_SUMMARY
+          # Distinguishes these numbers from the stored historical comparisons of runtime-benchmarks.yml.
+          Add-Content -LiteralPath $summary -Encoding utf8 -Value "**Kind of comparison: controlled, same runner.** Both revisions were built and measured in this job on one machine, alternating (baseline, candidate, candidate, baseline), so the comparison does not depend on which runner the job got; drift during the job still shows as noise. Equivalent measurement code makes the numbers comparable; it does not show that the two revisions behave the same at runtime.`n"
           ./GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1 -Directory phase4-benchmarks -StepSummary $summary
           ./GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1 -Directory phase4-benchmarks/isolated-latency -IsolatedLatency -StepSummary $summary
           ./GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1 -Directory phase4-benchmarks/tiering-disabled -Diagnostic -StepSummary $summary

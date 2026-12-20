@@ -1,0 +1,6 @@
+os=macOS
+arch=ARM64
+cpu=Apple M1 (Virtual)
+cores=3
+dotnet=10.0.405
+godot-sdk=4.8.0

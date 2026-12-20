@@ -1,0 +1,1 @@
+numeric event bursts: 294.82 µs per tick (median of 7×400), 0 bytes per tick

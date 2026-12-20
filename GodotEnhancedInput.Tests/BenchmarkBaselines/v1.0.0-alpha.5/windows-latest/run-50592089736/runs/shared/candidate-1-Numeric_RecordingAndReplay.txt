@@ -1,0 +1,2 @@
+numeric recording: 107.90 µs per tick (median of 7×400), 2710 bytes per tick
+numeric replay: 55.99 µs per tick (median of 7×400), 0 bytes per tick

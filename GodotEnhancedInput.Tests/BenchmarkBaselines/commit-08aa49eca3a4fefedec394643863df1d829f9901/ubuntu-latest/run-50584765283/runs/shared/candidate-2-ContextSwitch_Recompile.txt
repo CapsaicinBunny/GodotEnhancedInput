@@ -1,0 +1,1 @@
+context switch every tick (600 + 20 bindings): add or remove + tick: 726.51 µs per tick (median of 7×400), 26468 bytes per tick
