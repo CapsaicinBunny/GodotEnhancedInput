@@ -193,6 +193,7 @@ public partial class EnhancedInput : Node
                 catch (System.Exception e) { GD.PushError($"[GodotEnhancedInput] backend {backend.Name} failed to detach: {e}"); }
             }
             _backends.Clear();
+            _eventBackends = null;
             return;
         }
         if (what == NotificationWMWindowFocusOut && _userWindowRelays.Count > 0)
@@ -273,6 +274,10 @@ public partial class EnhancedInput : Node
     [ScriptBind("feed_event", Via = nameof(ScriptFeedEvent))]
     public bool FeedEvent(InputEvent @event, IntakeStage stage = IntakeStage.Direct) => FeedEvent(@event, stage, MainWindow, viaRelay: false);
 
+    // The backends FeedEvent offers an event to: a copy of _backends, made again after one is added or removed.
+    [IgnoreMember]
+    private InputBackend[] _eventBackends;
+
     // The event a backend took at the Early stage, so the Unhandled offer of the same event skips the users.
     [IgnoreMember]
     private InputEvent _backendTakenEvent;
@@ -297,9 +302,12 @@ public partial class EnhancedInput : Node
             return false;
         }
         // Events a backend turns into its own controls (MIDI): once, before any user sees them.
-        if (stage != IntakeStage.Unhandled)
-            foreach (var backend in _backends)
+        // A backend may add or remove backends (itself) from HandleEvent, as from Poll (#162): the loop runs over a copy,
+        // and one removed meanwhile gets the event no more.
+        if (stage != IntakeStage.Unhandled && _backends.Count > 0)
+            foreach (var backend in _eventBackends ??= _backends.ToArray())
             {
+                if (!_backends.Contains(backend)) continue;
                 // A backend that fails on the event has not taken it: the other backends and the users still get it.
                 bool taken;
                 try
@@ -310,6 +318,8 @@ public partial class EnhancedInput : Node
                 catch (Exception e) when (FaultRuns.Recoverable(e))
                 {
                     BackendFaults.Failed(backend, nameof(InputBackend.HandleEvent), e);
+                    // One that removed itself before it threw is logged, and not kept (RemoveBackend forgot it).
+                    if (!_backends.Contains(backend)) BackendFaults.Forget(backend);
                     taken = false;
                 }
                 if (taken)
