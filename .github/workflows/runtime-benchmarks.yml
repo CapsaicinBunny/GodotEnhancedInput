@@ -10,7 +10,7 @@ name: Runtime benchmarks
 # Every run stores its own measurements as the artifact benchmark-runs-<os>-<git tree hash> (90 days), so a later run
 # finds the results of exactly the same code by its tree. When that artifact has expired, a committed baseline of the
 # same tree and runner is used instead (GodotEnhancedInput.Tests/BenchmarkBaselines, kept by archive-benchmark-baseline.yml
-# for releases), never one of another revision. A pull request merged without main moving in between leaves
+# for releases), never one of another revision; the stored_source input "committed" uses only those, to check them. A pull request merged without main moving in between leaves
 # main's results behind automatically. For main, when its exact code was never measured, the newest stored measurement
 # of an older main commit is used and marked stale. When a baseline has no stored results, the report says so and how to
 # measure it once, e.g. for main and for a tag:
@@ -68,13 +68,18 @@ on:
         description: 'Also compare with the stored measurement of this revision: a tag (v1.0.0-alpha.5), branch or commit. Empty: only main and the latest release. Measure it once with the ref input if it has no stored results.'
         required: false
         default: ''
+      stored_source:
+        description: 'Where the baselines come from: auto (an unexpired artifact of the same code, else a committed baseline) or committed (committed baselines only, to check them)'
+        type: choice
+        options: [ auto, committed ]
+        default: auto
 
 permissions:
   contents: read
   actions: read   # find and download stored measurements of earlier runs
 
 concurrency:
-  group: runtime-benchmarks-${{ github.event.pull_request.number || github.ref }}-${{ inputs.ref }}-${{ inputs.baseline }}
+  group: runtime-benchmarks-${{ github.event.pull_request.number || github.ref }}-${{ inputs.ref }}-${{ inputs.baseline }}-${{ inputs.stored_source }}
   cancel-in-progress: true
 
 jobs:
@@ -124,6 +129,7 @@ jobs:
       PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
       MEASURE_REF: ${{ inputs.ref }}
       BASELINE_REF: ${{ inputs.baseline }}
+      STORED_SOURCE: ${{ inputs.stored_source || 'auto' }}
       MATRIX_OS: ${{ matrix.name }}
       SUITE: ${{ needs.plan.outputs.suite }}
       GH_TOKEN: ${{ github.token }}
@@ -195,7 +201,8 @@ jobs:
               echo "skipped=the measured revision is the same code as $ref" >> "$dir/baseline.txt"
               return
             fi
-            hit=$(find_exact "$tree")
+            hit=""
+            [[ "$STORED_SOURCE" == committed ]] || hit=$(find_exact "$tree")
             read -r run artifact <<< "$hit"
             if [[ -n "$hit" ]] && fetch "$dir" "$run" "$artifact"; then
               printf 'run=%s\nartifact=%s\nexact=true\nsource=artifact\n' "$run" "$artifact" >> "$dir/baseline.txt"
@@ -212,7 +219,7 @@ jobs:
                 "$(sed -n 's/^artifact=//p' "$archived/provenance.txt")" "${archived#"$workspace"/}" >> "$dir/baseline.txt"
               return
             fi
-            if [[ "$name" == main ]]; then
+            if [[ "$name" == main && "$STORED_SOURCE" != committed ]]; then
               # Not this exact code: the newest stored measurement of an older main commit.
               while read -r run artifact; do
                 [[ -n "$run" ]] || continue

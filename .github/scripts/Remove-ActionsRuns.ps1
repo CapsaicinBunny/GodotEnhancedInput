@@ -30,20 +30,27 @@ function Invoke-GhJson([string] $path) {
     if (!$text) { throw "gh api $path returned nothing." }
     return ConvertFrom-Json -InputObject $text -NoEnumerate
 }
-function Get-Listed([string] $path, [string] $what, [string] $items) {
+function Get-Listed([string] $path, [string] $what, [string] $items, [string] $key = 'id') {
     $sep = if ($path.Contains('?')) { '&' } else { '?' }
-    Get-AllPages -What $what -ItemsProperty $items -FetchPage { param($page) Invoke-GhJson "$path${sep}per_page=$($script:PageSize)&page=$page" }
+    Get-AllPages -What $what -ItemsProperty $items -KeyProperty $key -FetchPage { param($page) Invoke-GhJson "$path${sep}per_page=$($script:PageSize)&page=$page" }
 }
 
 $pins = Read-RetentionPins $PinsFile
 Write-Output "Listing workflow runs, artifacts and tags of $Repo…"
 $runs = Get-Listed "repos/$Repo/actions/runs" 'workflow runs' 'workflow_runs'
 $artifacts = Get-Listed "repos/$Repo/actions/artifacts" 'artifacts' 'artifacts'
-$tags = Get-Listed "repos/$Repo/tags" 'tags' ''
-# The tags list has no total: check it against the tag refs, so a short read cannot unprotect a release.
+$tags = Get-Listed "repos/$Repo/tags" 'tags' '' 'name'
+# The tags list has no total: check it against the tag refs, name by name, so neither a short read nor a list of the
+# same length holding other tags can unprotect a release.
 $tagRefs = Invoke-GhJson "repos/$Repo/git/matching-refs/tags"
-$refCount = @($tagRefs | Where-Object { ([string]$_.ref).StartsWith('refs/tags/') }).Count
-if ($refCount -ne $tags.Count) { throw "Listing tags: $($tags.Count) tags but $refCount tag refs; incomplete." }
+$refNames = @($tagRefs | ForEach-Object { [string]$_.ref } | Where-Object { $_.StartsWith('refs/tags/') } | ForEach-Object { $_.Substring(10) })
+$tagDiff = @(Compare-Object -ReferenceObject @($refNames | Sort-Object) -DifferenceObject @($tags | ForEach-Object { [string]$_.name } | Sort-Object) -CaseSensitive)
+if ($refNames.Count -ne $tags.Count -or $tagDiff.Count) {
+    $onlyRefs = @($tagDiff | Where-Object SideIndicator -eq '<=' | ForEach-Object InputObject) -join ', '
+    $onlyTags = @($tagDiff | Where-Object SideIndicator -eq '=>' | ForEach-Object InputObject) -join ', '
+    throw "Listing tags: $($tags.Count) tags and $($refNames.Count) tag refs do not match (only in refs: $(if ($onlyRefs) { $onlyRefs } else { 'none' }); only in tags: $(if ($onlyTags) { $onlyTags } else { 'none' })); incomplete."
+}
+foreach ($t in $tags) { if (!$t.commit -or !$t.commit.sha) { throw "Listing tags: tag $($t.name) has no commit." } }
 
 $benchmarkRuns = [System.Collections.Generic.HashSet[long]]::new()
 foreach ($a in $artifacts) {

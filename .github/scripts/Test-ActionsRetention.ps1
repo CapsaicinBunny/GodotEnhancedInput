@@ -110,7 +110,12 @@ try {
     MustFail 'paging: the total changes while reading' { Get-AllPages -What 'things' -ItemsProperty 'things' -FetchPage { param($p) & $pageOf $all $p (249 + $p) } } '*changed*'
     MustFail 'paging: a page without the items' { Get-AllPages -What 'things' -ItemsProperty 'things' -FetchPage { param($p) [pscustomobject]@{ total_count = 1 } } } '*no things*'
     MustFail 'paging: a page without a total' { Get-AllPages -What 'things' -ItemsProperty 'things' -FetchPage { param($p) [pscustomobject]@{ things = @() } } } '*total_count*'
-    MustFail 'paging: a list that never ends' { Get-AllPages -What 'things' -ItemsProperty 'things' -MaxPages 5 -FetchPage { param($p) & $pageOf (1..10000) $p 10000 } } '*did not end*'
+    $dup = { param($p) $page = & $pageOf $all $p 250; if ($p -eq 2) { $page.things[0] = [pscustomobject]@{ id = 100 } }; $page }
+    MustFail 'paging: a record repeated across pages, with the total still adding up' { Get-AllPages -What 'things' -ItemsProperty 'things' -FetchPage $dup } '*came back twice*'
+    MustFail 'paging: a record repeated within one page' { Get-AllPages -What 'things' -ItemsProperty 'things' -FetchPage { param($p) [pscustomobject]@{ total_count = 2; things = @([pscustomobject]@{ id = 7 }, [pscustomobject]@{ id = 7 }) } } } '*came back twice*'
+    MustFail 'paging: an item without its key' { Get-AllPages -What 'things' -ItemsProperty 'things' -FetchPage { param($p) [pscustomobject]@{ total_count = 1; things = @([pscustomobject]@{ name = 'x' }) } } } '*has no id*'
+    MustFail 'paging: a tag repeated across pages of a plain array' { Get-AllPages -What 'tags' -ItemsProperty '' -KeyProperty 'name' -FetchPage { param($p) if ($p -eq 1) { , @(1..100 | ForEach-Object { [pscustomobject]@{ name = "t$_" } }) } else { , @([pscustomobject]@{ name = 't1' }) } } } '*name t1 came back twice*'
+    MustFail 'paging: a list that never ends' { Get-AllPages -What 'things' -ItemsProperty 'things' -MaxPages 5 -FetchPage { param($p) & $pageOf (1..600 | ForEach-Object { [pscustomobject]@{ id = $_ } }) $p 600 } } '*did not end*'
 
     # ---- Remove-ActionsRuns.ps1 end to end, against a mocked API ----------------------------------------------------
     $global:GeiMock_api = @{}
@@ -131,14 +136,16 @@ try {
     )
     # Remove-ActionsRuns.ps1 decides against the real clock: the same ages, from now.
     foreach ($r in $runs) { $r.created_at = [DateTimeOffset]::UtcNow.AddDays(-($now - [DateTimeOffset]::Parse($r.created_at)).TotalDays).ToString('o') }
-    function Set-Api([object[]] $runList, [int] $runTotal = -1, [int] $refs = 1) {
+    function Set-Api([object[]] $runList, [int] $runTotal = -1, [int] $refs = 1, [string[]] $refNames = @(), [object[]] $tagList = $null) {
         $t = if ($runTotal -ge 0) { $runTotal } else { $runList.Count }
         $global:GeiMock_api['repos/o/r/actions/runs'] = { param($p) [pscustomobject]@{ total_count = $t; workflow_runs = @($runList | Select-Object -Skip (($p - 1) * 100) -First 100) } }.GetNewClosure()
         $global:GeiMock_api['repos/o/r/actions/artifacts'] = { param($p) [pscustomobject]@{ total_count = 2; artifacts = @(if ($p -eq 1) {
             [pscustomobject]@{ id = 1; name = 'benchmark-runs-ubuntu-latest-abc'; expired = $false; workflow_run = [pscustomobject]@{ id = 104 } }
             [pscustomobject]@{ id = 2; name = 'benchmark-runs-ubuntu-latest-def'; expired = $true; workflow_run = [pscustomobject]@{ id = 106 } } }) } }
-        $global:GeiMock_api['repos/o/r/tags'] = { param($p) , @(if ($p -eq 1) { [pscustomobject]@{ name = 'v1.0.0-alpha.6'; commit = [pscustomobject]@{ sha = 'c' * 40 } } }) }
-        $global:GeiMock_api['repos/o/r/git/matching-refs/tags'] = { param($p) , @(1..$refs | ForEach-Object { [pscustomobject]@{ ref = "refs/tags/v$_" } }) }.GetNewClosure()
+        $tl = if ($null -ne $tagList) { $tagList } else { @([pscustomobject]@{ name = 'v1.0.0-alpha.6'; commit = [pscustomobject]@{ sha = 'c' * 40 } }) }
+        $global:GeiMock_api['repos/o/r/tags'] = { param($p) , @(if ($p -eq 1) { $tl }) }.GetNewClosure()
+        $rn = if ($refNames.Count) { $refNames } else { @('v1.0.0-alpha.6') + @(2..$refs | Where-Object { $refs -ge 2 } | ForEach-Object { "v0.$_" }) }
+        $global:GeiMock_api['repos/o/r/git/matching-refs/tags'] = { param($p) , @($rn | ForEach-Object { [pscustomobject]@{ ref = "refs/tags/$_" } }) }.GetNewClosure()
     }
     $pinFile = Write-Pins @('101 forever pinned for the test')
     $summary = Join-Path $root 'summary.md'
@@ -164,6 +171,10 @@ try {
         @{ Name = 'the tag refs cannot be listed'; Setup = { Set-Api $runs; $global:GeiMock_fail['repos/o/r/git/matching-refs/tags'] = $true } }
         @{ Name = 'fewer runs than the total'; Setup = { Set-Api $runs 8 } }
         @{ Name = 'fewer tags than tag refs'; Setup = { Set-Api $runs -1 2 } }
+        @{ Name = 'as many tags as tag refs but other names'; Setup = { Set-Api $runs -refNames @('v9.9.9') } }
+        @{ Name = 'tag names that differ only in case'; Setup = { Set-Api $runs -refNames @('V1.0.0-ALPHA.6') } }
+        @{ Name = 'a tag without its commit'; Setup = { Set-Api $runs -tagList @([pscustomobject]@{ name = 'v1.0.0-alpha.6'; commit = $null }) } }
+        @{ Name = 'the same run on two pages'; Setup = { $many = @(1..100 | ForEach-Object { Run (1000 + $_) 2 }) + @(Run 1001 2); Set-Api $many } }
         @{ Name = 'a run without its creation time'; Setup = { $broken = @($runs | ForEach-Object { $_.PSObject.Copy() }); $broken[3].created_at = $null; Set-Api $broken } }
     )
     foreach ($case in $failures) {

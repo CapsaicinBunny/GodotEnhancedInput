@@ -46,9 +46,11 @@ function Read-RetentionPins([string] $Path) {
 
 # Reads every page of a list endpoint. $FetchPage takes a page number and returns the parsed JSON of that page (an
 # object with $ItemsProperty and total_count, or an array when $ItemsProperty is empty). Throws when a page cannot be
-# read, when the total changes between pages (the list changed while being read), when the items read do not add up to
-# the total, or after $MaxPages pages.
-function Get-AllPages([scriptblock] $FetchPage, [string] $What, [string] $ItemsProperty, [int] $MaxPages = 200) {
+# read, when the total changes between pages (the list changed while being read), when the same record ($KeyProperty)
+# comes back twice (pages shifted while being read, so another record may have been skipped although the count adds
+# up), when an item has no $KeyProperty, when the items read do not add up to the total, or after $MaxPages pages.
+function Get-AllPages([scriptblock] $FetchPage, [string] $What, [string] $ItemsProperty, [string] $KeyProperty = 'id', [int] $MaxPages = 200) {
+    $seen = [System.Collections.Generic.HashSet[string]]::new()
     $items = [System.Collections.Generic.List[object]]::new()
     $total = $null
     for ($page = 1; ; $page++) {
@@ -65,7 +67,12 @@ function Get-AllPages([scriptblock] $FetchPage, [string] $What, [string] $ItemsP
         } else {
             $pageItems = @($response)
         }
-        foreach ($item in $pageItems) { $items.Add($item) }
+        foreach ($item in $pageItems) {
+            $key = if ($null -ne $item -and $item.PSObject.Properties.Name -contains $KeyProperty) { [string]$item.$KeyProperty } else { '' }
+            if (!$key) { throw "Listing ${What}: an item on page $page has no $KeyProperty." }
+            if (!$seen.Add($key)) { throw "Listing ${What}: $KeyProperty $key came back twice (page $page); the list moved while being read, run it again." }
+            $items.Add($item)
+        }
         if ($pageItems.Count -lt $script:PageSize) { break }
     }
     if ($null -ne $total -and $items.Count -ne $total) { throw "Listing ${What}: read $($items.Count) of $total; incomplete." }
