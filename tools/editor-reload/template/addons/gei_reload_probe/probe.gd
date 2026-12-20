@@ -221,7 +221,8 @@ func _do(step: String) -> void:
 			for pl in pls:
 				_p("forget-dock %s" % str(_stamp_node.call("ForgetDock", pl)))
 		"gc":
-			_p("gc requested (diagnostic only)")
+			# DIAGNOSTIC ONLY (tests whether objects waiting for the .NET finalizer cause the reload abort); never a fix.
+			_p("gc %s" % str(_stamp_node.call("DrainFinalizers")))
 		_:
 			_p("unknown step %s" % step)
 
