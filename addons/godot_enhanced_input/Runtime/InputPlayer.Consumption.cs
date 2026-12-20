@@ -54,7 +54,7 @@ internal partial class InputPlayer
     private readonly List<Claimant> _claimants = new();
     // Leaves by the channel they read (physical, on any device), highest priority first.
     [IgnoreMember]
-    private readonly Dictionary<SourceKey, List<ClaimRef>> _claimsByChannel = new();
+    private readonly Dictionary<SourceKey, ClaimList> _claimsByChannel = new();
     // Conditional claimants by the channels (physical, on any device) whose change can change what they claim.
     [IgnoreMember]
     private readonly Dictionary<SourceKey, List<Claimant>> _conditionalByChannel = new();
@@ -62,7 +62,7 @@ internal partial class InputPlayer
     private readonly List<ClaimNode> _claimScratch = new();
     // Kept from one build of the claimants to the next (BuildClaimants).
     [IgnoreMember]
-    private readonly Stack<List<ClaimRef>> _claimRefLists = new();
+    private readonly Stack<ClaimList> _claimRefLists = new();
     [IgnoreMember]
     private readonly Stack<List<Claimant>> _claimantLists = new();
     [IgnoreMember]
@@ -112,6 +112,7 @@ internal partial class InputPlayer
         }
         _conditionalByChannel.Clear();
         _frameClaims = _controllerClaims = false;
+        _claimBuild++;   // every answer kept for the claims before (ClaimSlot) is out of date
         foreach (var entry in _ordered) entry.ClaimsAbove = false;
 
         int lowest = _ordered.Count - 1;
@@ -166,7 +167,7 @@ internal partial class InputPlayer
                 if (program[i].Op != ClaimOp.Leaf) continue;
                 var channel = ClaimChannel(program[i].Key);
                 if (!_claimsByChannel.TryGetValue(channel, out var refs))
-                    _claimsByChannel[channel] = refs = _claimRefLists.TryPop(out var reuse) ? reuse : new List<ClaimRef>(2);
+                    _claimsByChannel[channel] = refs = _claimRefLists.TryPop(out var reuse) ? reuse : new ClaimList();
                 refs.Add(new ClaimRef(claimant, i, claimant.Rank));   // the plan is in priority order
             }
         }
@@ -414,14 +415,164 @@ internal partial class InputPlayer
         if (rank == 0 || _claimsByChannel.Count == 0) return -1;
         if (key.IsPerDevice && key.Device == SourceKey.AnyDevice) return -1;   // one device at a time
         var channel = key.IsPerDevice ? key.WithoutDevice() : key;
-        if (!_claimsByChannel.TryGetValue(channel, out var refs) || refs[0].Rank >= rank || !RawInUse(key)) return -1;
-        for (int i = 0; i < refs.Count; i++)
+        if (!_claimsByChannel.TryGetValue(channel, out var refs) || refs[0].Rank >= rank) return -1;
+        // A binding whose stages fail claims from its own memory of what it held (KeepOnlyHeldClaims): asked afresh.
+        if (!UseClaimCache || _failingStages != 0) return RawInUse(key) ? ClaimingRankFrom(refs, 0, rank, key) : -1;
+        int found = CachedClaimingRank(refs, rank, key);
+        if (VerifyClaimCache)
+        {
+            int fresh = RawInUse(key) ? ClaimingRankFrom(refs, 0, rank, key) : -1;
+            if (fresh != found)
+                throw new InvalidOperationException($"[GodotEnhancedInput] The claim kept for {key} from above rank {rank} is {found}, worked out afresh {fresh}.");
+        }
+        return found;
+    }
+
+    /// <summary>The first claim among a channel's leaves, from <paramref name="from"/> on, above <paramref name="rank"/> (the channel in use).</summary>
+    [IgnoreMember]
+    private int ClaimingRankFrom(ClaimList refs, int from, int rank, in SourceKey key)
+    {
+        for (int i = from; i < refs.Count; i++)
         {
             var claim = refs[i];
             if (claim.Rank >= rank) break;
             if (Claims(claim, key)) return claim.Rank;
         }
         return -1;
+    }
+
+    // Claims are asked for many times in a step with nothing they read changed in between: every binding below a claim
+    // asks for each channel it reads at each evaluation, and every masked read asks again. What a channel's leaves claim
+    // depends only on the input as the step sees it (RawInputState.Version and View), on which claimants run and what
+    // each context ignores (_maskVersion), on the claimants themselves (_claimBuild) and on whether InputMap actions are
+    // polled. An answer is kept on the channel's slot for the device while all of them stay the same, and is worked out
+    // again as soon as one changes. What may change with none of them is never kept (Volatile, _claimVolatile): an
+    // InputMap action read live from Godot, a device's kind of controller, the memory a sample reading follows.
+    // Leaves are asked in priority order as the uncached loop asks them, one more only when a lower context needs it,
+    // so the claimants asked are the ones the loop would ask; Claims does not depend on the rank asked from.
+
+    /// <summary>
+    /// Tests and diagnostics: off works every claim out afresh at each ask (the reference the kept answers are tested
+    /// against); <see cref="VerifyClaimCache"/> works it out afresh too and throws where the two differ.
+    /// </summary>
+    [IgnoreMember]
+    internal bool UseClaimCache = true;
+
+    [IgnoreMember]
+    internal bool VerifyClaimCache = VerifyClaimCacheByDefault;
+
+    /// <summary>Tests: <see cref="VerifyClaimCache"/> for every player made from now on.</summary>
+    [IgnoreMember]
+    internal static bool VerifyClaimCacheByDefault;
+
+    [IgnoreMember]
+    private int _claimBuild;
+
+    // Set by what a claim reads that no version counts (see above), while a claim is worked out.
+    [IgnoreMember]
+    private bool _claimVolatile;
+
+    /// <summary>A channel's claim leaves (physical, on any device), highest priority first, with what was found of them per device.</summary>
+    private sealed class ClaimList : List<ClaimRef>
+    {
+        private ClaimSlot _anyDevice;
+        private ClaimSlot[] _byDevice;
+        private Dictionary<int, ClaimSlot> _farDevices;
+
+        public ClaimList() : base(2) { }
+
+        public ClaimSlot SlotOf(int device)
+        {
+            if (device < 0) return _anyDevice ??= new ClaimSlot();
+            if (device < 64)
+            {
+                if (_byDevice == null || _byDevice.Length <= device) System.Array.Resize(ref _byDevice, System.Math.Max(4, System.Math.Min(64, device * 2 + 2)));
+                return _byDevice[device] ??= new ClaimSlot();
+            }
+            _farDevices ??= new Dictionary<int, ClaimSlot>();
+            if (!_farDevices.TryGetValue(device, out var slot)) _farDevices[device] = slot = new ClaimSlot();
+            return slot;
+        }
+    }
+
+    /// <summary>What a channel's leaves claim on one device, for one view of the input and one set of claims.</summary>
+    private sealed class ClaimSlot
+    {
+        public ulong Version = ulong.MaxValue, Mask;
+        public long View;
+        public int Build;
+        public bool Volatile;   // depends on something no version counts: worked out afresh at each ask
+        public sbyte InUse;     // −1 not known yet
+        public int Asked;       // how many leaves were asked (each claimed nothing, but the one at First)
+        public int First;       // the leaf that claims it, or −1 when none of the ones asked does
+    }
+
+    [IgnoreMember]
+    private int ClaimBuildStamp => _claimBuild * 2 + (PollInputMap && _replay == null ? 1 : 0);
+
+    [IgnoreMember]
+    private bool IsCurrent(ClaimSlot slot)
+        => slot.Version == Raw.Version && slot.View == Raw.View && slot.Mask == _maskVersion && slot.Build == ClaimBuildStamp;
+
+    [IgnoreMember]
+    private int CachedClaimingRank(ClaimList refs, int rank, in SourceKey key)
+    {
+        var slot = refs.SlotOf(key.Device);
+        if (!IsCurrent(slot))
+        {
+            slot.Version = Raw.Version;
+            slot.View = Raw.View;
+            slot.Mask = _maskVersion;
+            slot.Build = ClaimBuildStamp;
+            slot.Volatile = false;
+            slot.InUse = -1;
+            slot.Asked = 0;
+            slot.First = -1;
+        }
+        if (slot.Volatile) return RawInUse(key) ? ClaimingRankFrom(refs, 0, rank, key) : -1;
+
+        bool outer = _claimVolatile;
+        try
+        {
+            if (slot.InUse < 0)
+            {
+                _claimVolatile = false;
+                bool inUse = RawInUse(key);
+                if (_claimVolatile || !IsCurrent(slot))
+                {
+                    slot.Volatile |= _claimVolatile;
+                    return inUse ? ClaimingRankFrom(refs, 0, rank, key) : -1;
+                }
+                slot.InUse = inUse ? (sbyte)1 : (sbyte)0;
+            }
+            if (slot.InUse == 0) return -1;
+            if (slot.First >= 0) return refs[slot.First].Rank < rank ? refs[slot.First].Rank : -1;
+            for (int i = slot.Asked; i < refs.Count; i++)
+            {
+                var claim = refs[i];
+                if (claim.Rank >= rank) return -1;
+                _claimVolatile = false;
+                bool claims = Claims(claim, key);
+                // A lower context asking for the same channel inside Claims asks only from above this leaf's rank, so
+                // never past it: Asked is still i.
+                if (_claimVolatile || !IsCurrent(slot) || slot.Asked != i)
+                {
+                    slot.Volatile |= _claimVolatile;
+                    return claims ? claim.Rank : ClaimingRankFrom(refs, i + 1, rank, key);
+                }
+                slot.Asked = i + 1;
+                if (claims)
+                {
+                    slot.First = i;
+                    return claim.Rank;
+                }
+            }
+            return -1;
+        }
+        finally
+        {
+            _claimVolatile |= outer;
+        }
     }
 
     /// <summary>Whether a claimant's leaf claims a channel (physical, exact, in use) now.</summary>
@@ -550,8 +701,11 @@ internal partial class InputPlayer
                 return false;
         }
         var binding = claimant.Binding;
-        if (binding.Controllers != ControllerFamilies.None && key.Device >= 0 && IsControllerKey(key) &&
-            !ControllerSets.Allows(binding.Controllers, ControllerFamilyOf(key))) return false;
+        if (binding.Controllers != ControllerFamilies.None && key.Device >= 0 && IsControllerKey(key))
+        {
+            _claimVolatile = true;   // a device's kind can change with no input (CachedClaimingRank)
+            if (!ControllerSets.Allows(binding.Controllers, ControllerFamilyOf(key))) return false;
+        }
         var entry = binding.Entry;
         if (entry.Ignored.Count > 0 && (entry.Ignored.Contains(key) || entry.Ignored.Contains(key.WithoutDevice()))) return false;
         return !ownView || !ClaimedAbove(claimant.Rank, key);
@@ -609,6 +763,7 @@ internal partial class InputPlayer
         StructuredReadMemory memory = null;
         if (node.Sample)
         {
+            _claimVolatile = true;   // follows the binding's memory, which changes as it reads (CachedClaimingRank)
             var memories = binding.Entry.Memories;
             var own = binding.Index < memories.Length ? memories[binding.Index] : null;
             memory = (own != null && ReferenceEquals(own.Binding, binding.Binding) && ReferenceEquals(own.Source, binding.Source) ? own.Structured : null) ?? (claimant.PeekMemory ??= new StructuredReadMemory());
