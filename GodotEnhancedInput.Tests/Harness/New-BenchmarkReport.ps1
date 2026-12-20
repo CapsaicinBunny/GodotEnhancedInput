@@ -114,8 +114,12 @@ $order = @{ main = 0; release = 1; baseline = 2 }
 $comparisonKeys = @($comparisonInfo.Keys | Sort-Object { if ($order.ContainsKey($_)) { $order[$_] } else { 9 } }, { $_ })
 function Get-ComparisonLabel([string] $key) {
     $info = $comparisonInfo[$key]
-    # The baseline input can name main or the latest release too: say which comparison it is.
-    if ($key -eq 'baseline' -and $info['ref']) { return "$($info['ref']) (baseline input)" }
+    # The baseline input can name main or the latest release too: say which comparison it is. A full commit id is
+    # shortened; the full one is in the stored-measurement row.
+    if ($key -eq 'baseline' -and $info['ref']) {
+        $ref = if ($info['ref'] -match '^[0-9a-f]{40}$') { "commit $(Short $info['ref'])" } else { $info['ref'] }
+        return "$ref (baseline input)"
+    }
     if ($info['ref']) { return $info['ref'] }
     return $key
 }
