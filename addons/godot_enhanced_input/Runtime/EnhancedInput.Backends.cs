@@ -353,12 +353,20 @@ public partial class EnhancedInput
                 if (!_backends.Contains(backend)) continue;
                 backend.RunPosted();   // what its own threads handed over, on this thread, just before it polls
                 if (!_backends.Contains(backend)) continue;
+                // The failure is the attachment's the call was made in: one that ended during the call (the backend
+                // removed itself) is logged and kept by none, so it neither keeps the backend alive nor counts against
+                // a later attachment (as in FeedEvent, #162).
+                var attachment = backend.HostAttachment;
                 try
                 {
                     backend.Poll(delta);
-                    BackendFaults.Succeeded(backend, nameof(InputBackend.Poll));
+                    if (attachment is { IsActive: true }) BackendFaults.Succeeded(backend, nameof(InputBackend.Poll));
                 }
-                catch (Exception e) when (FaultRuns.Recoverable(e)) { BackendFaults.Failed(backend, nameof(InputBackend.Poll), e); }
+                catch (Exception e) when (FaultRuns.Recoverable(e))
+                {
+                    if (attachment is { IsActive: true }) BackendFaults.Failed(backend, nameof(InputBackend.Poll), e);
+                    else BackendFaults.FailedUnkept(backend, nameof(InputBackend.Poll), e);
+                }
             }
         }
         finally { _pollingBackends.Clear(); }

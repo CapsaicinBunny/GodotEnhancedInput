@@ -215,7 +215,7 @@ rest goes on:
 
 | Call | When it throws |
 |---|---|
-| `Poll` | the other backends are polled; this one is polled again next tick |
+| `Poll` | the other backends are polled; this one is polled again next tick. A backend that removed itself during the call is logged, and nothing of the failure is kept for a later attachment |
 | `HandleEvent` | the event was not taken: the other backends and the users get it. A backend that removed itself during the call is logged, and nothing of the failure is kept for a later attachment |
 | `DescribeDevice` | the device is not described (`Layout` is null, as for a backend that does not describe its devices) |
 | `Rumble`, `SetForceFeedback` | the command was not sent: `SetForceFeedback` does not count the device, and the next refresh sends rumble again; what was started is still stopped when it ends, and a stop that throws is tried again each tick while it is the same device connection |
