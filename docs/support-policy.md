@@ -350,6 +350,12 @@ How it is enforced:
   (input captures, diagnostics reports) equal to what the current code writes from the same input. Each folder's
   `SHA256SUMS` locks it: a fixture is never edited, and a folder is never captured over. `current-format/` changes only
   in an approved format-change commit.
+- Lists that Godot leaves out of a file while they are empty (an action's Modifiers and Triggers, a composite source's
+  Parts) are not in the snapshot or in `current-format/`'s values, which are taken from new objects. The scenario
+  fixtures hold populated Parts, but no fixture held an action's own Modifiers or Triggers. Their own tests and a
+  supplemental fixture (`Compatibility/SupplementalFixtures/conditional-lists`) save each such list empty, with one and
+  with several elements, and cleared, and load a file without the list as an empty one. A list may be left out of a
+  file only if it is listed there, with why an absent list loads the same as an empty one.
 - Each release run captures what the tagged code saves (`tools/compat/capture-fixtures.sh`, with the release's own
   capture code) as the `compat-fixtures-<version>` artifact. From rc.1 on, it is reviewed and committed as
   `Compatibility/Fixtures/<version>` after the release, and a later release cannot be prepared until every earlier
