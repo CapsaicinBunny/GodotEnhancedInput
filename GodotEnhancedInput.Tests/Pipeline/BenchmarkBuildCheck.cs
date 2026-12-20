@@ -17,10 +17,12 @@ internal static class BenchmarkBuildCheck
     internal static void RefuseUnoptimizedBenchmarks()
     {
         if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GEI_BENCH_OUT"))) return;
-        var unoptimized = new[] { typeof(EnhancedInput).Assembly, typeof(BenchmarkBuildCheck).Assembly }
-            .Where(a => a.GetCustomAttribute<DebuggableAttribute>()?.IsJITOptimizerDisabled == true)
-            .Select(a => $"{a.GetName().Name} ({a.Location})")
-            .ToArray();
+        // The assemblies this process actually loaded, not what the build was asked for.
+        var loaded = new[] { typeof(EnhancedInput).Assembly, typeof(BenchmarkBuildCheck).Assembly };
+        bool Unoptimized(Assembly a) => a.GetCustomAttribute<DebuggableAttribute>()?.IsJITOptimizerDisabled == true;
+        Console.Error.WriteLine("Benchmark build check: " + string.Join(", ",
+            loaded.Select(a => $"{a.GetName().Name} {(Unoptimized(a) ? "UNOPTIMIZED" : "optimized")} ({a.Location})")));
+        var unoptimized = loaded.Where(Unoptimized).Select(a => $"{a.GetName().Name} ({a.Location})").ToArray();
         if (unoptimized.Length == 0) return;
         Console.Error.WriteLine(
             $"Benchmark refused: built without optimization: {string.Join(", ", unoptimized)}. Build with " +
