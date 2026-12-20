@@ -90,6 +90,9 @@ jobs:
       # `dotnet run` launches the test executable directly; its exit code gates the job (8: no test ran, 9: fewer than
       # --minimum-expected-tests). 2dog boots Godot headless with dummy drivers (EngineFixture); on Linux xvfb-run is a
       # belt-and-braces wrapper in case a Godot subsystem still probes for X11.
+      # --no-progress: the runner's progress line ("[+passed/xfailed/?skipped] ...") is written in pieces into the same
+      # captured output as Godot's errors, so it can land inside an error block and break the line the engine-error
+      # check reads (an "at:" line, or the "ERROR:" at the start of a line).
       - name: Test
         shell: bash
         run: |
@@ -98,7 +101,7 @@ jobs:
           runner=()
           if [[ "$RUNNER_OS" == "Linux" ]]; then runner=(xvfb-run --auto-servernum); fi
           "${runner[@]}" dotnet run --project "$TEST_PROJECT" --configuration Debug --no-build -- \
-            --minimum-expected-tests "$MIN_TESTS" --results-directory "$GITHUB_WORKSPACE/test-results" \
+            --no-progress --minimum-expected-tests "$MIN_TESTS" --results-directory "$GITHUB_WORKSPACE/test-results" \
             --report-ctrf --report-ctrf-filename tests.json --report-junit --report-junit-filename tests.xml \
             2>&1 | tee "$GITHUB_WORKSPACE/test-output/tests.log"
 
@@ -109,7 +112,7 @@ jobs:
           runner=()
           if [[ "$RUNNER_OS" == "Linux" ]]; then runner=(xvfb-run --auto-servernum); fi
           "${runner[@]}" dotnet run --project "$TEST_PROJECT" --configuration Debug --no-build -- \
-            --explicit only --filter-method '*ComparePreCutoverCorpus' --minimum-expected-tests 1 \
+            --explicit only --filter-method '*ComparePreCutoverCorpus' --minimum-expected-tests 1 --no-progress \
             --results-directory "$GITHUB_WORKSPACE/test-results" \
             --report-ctrf --report-ctrf-filename differential.json --report-junit --report-junit-filename differential.xml \
             2>&1 | tee "$GITHUB_WORKSPACE/test-output/differential.log"

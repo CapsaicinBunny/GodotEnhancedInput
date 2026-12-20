@@ -77,11 +77,12 @@ jobs:
           start=$(( day * 6000 + SLOT * GEI_FUZZ_RUNS ))
           export GEI_FUZZ_START="$start"
           echo "Seeds $start to $(( start + GEI_FUZZ_RUNS - 1 ))" | tee -a "$GITHUB_STEP_SUMMARY"
+          # --no-progress keeps the runner's progress line out of the output the engine-error check reads (tests.yml).
           runner=()
           set -o pipefail
           if [[ "$RUNNER_OS" == "Linux" ]]; then runner=(xvfb-run --auto-servernum); fi
           "${runner[@]}" dotnet run --project "$TEST_PROJECT" --configuration Debug --no-build -- \
-            --explicit only --filter-method '*RotatingSeeds_KeepEveryProperty' --minimum-expected-tests 1 \
+            --explicit only --filter-method '*RotatingSeeds_KeepEveryProperty' --minimum-expected-tests 1 --no-progress \
             2>&1 | tee fuzz.log
           echo "Reproduce locally: GEI_FUZZ_START=$start GEI_FUZZ_RUNS=$GEI_FUZZ_RUNS dotnet run --project $TEST_PROJECT -- --explicit only --filter-method '*RotatingSeeds_KeepEveryProperty'" >> "$GITHUB_STEP_SUMMARY"
 
