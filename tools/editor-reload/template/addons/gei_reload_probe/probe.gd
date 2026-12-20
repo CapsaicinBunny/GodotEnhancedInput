@@ -193,6 +193,8 @@ func _do(step: String) -> void:
 				if l.begins_with("Description"):
 					line = l
 			_p("res now=\"%s\" script=%s file=%s" % [res.get("Description"), res.get_script() != null, line])
+		"audit":
+			_p("audit %s" % str(_stamp_node.call("AuditDelegates")).replace("\n", "\nPROBE-AUDIT "))
 		"stop":
 			if _host_probe and is_instance_valid(_host_probe) and _host_probe.has_method("Stop"):
 				_host_probe.call("Stop")

@@ -36,9 +36,16 @@ Steps are space separated; `a+b*3` repeats `a b` three times.
 | `edit`, `edit:save`, `undo`, `redo`, `res` | An undoable edit of a demo action (saved), undo and redo, and what the resource and its file hold |
 | `open:<scene>`, `save` | Opens a scene; saves all scenes |
 | `check` | One line: plugin instances, inspector plugins seen and still alive, docks, "Generate C# class" buttons, orphan nodes, the host's state |
+| `audit` | Lists the C# delegates connected in the editor that Godot's reload cannot serialize (their connections are left without a delegate) |
 | `wait:S` | Waits S seconds |
 
 The summary line per session gives the result (`ok`, `ABORT` with the fatal condition, `HANG-or-KILLED`,
 `UNFINISHED`), and counts, before the driver's last step, of "Handle is not initialized", `ObjectDisposedException`,
 dead delegate connections, failed disconnects, exceptions and engine errors. A headless editor does not show every
 editor behaviour; run interactive sessions too before concluding anything about editor reliability.
+
+`mrp-delegate/` is a Godot-only reproduction with no add-on (`TEMPLATE=mrp-delegate`, no `ADDON`): a node connects a C#
+delegate to `Input.joy_connection_changed` and disconnects it in `_ExitTree`. After one C# reload the disconnect fails
+("Attempt to disconnect a nonexistent connection") and the connection stays on `Input` after the node is freed.
+`analyze.sh <log folder>` prints one line per session: reloads, slow or failed assembly unloads, unserializable and dead
+delegates, failed disconnects, orphan nodes, inspector plugins alive.

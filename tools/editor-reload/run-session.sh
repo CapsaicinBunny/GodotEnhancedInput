@@ -4,12 +4,12 @@
 set -uo pipefail
 label="$1"; steps="$2"; mode="${3:-headless}"
 here=$(cd "$(dirname "$0")" && pwd)
-godot="${GODOT:?}"; addon="${ADDON:?}"; demo="${DEMO:-}"
-out="${OUT:-${TMPDIR:-/tmp}/gei-editor-reload}"; mkdir -p "$out"
+godot="${GODOT:?}"; addon="${ADDON:-}"; demo="${DEMO:-}"
+out="${OUT:-/home/user/e180/runs}"; mkdir -p "$out"
 proj=$(mktemp -d /tmp/e180proj.XXXX)
-cp -r "$here/template/." "$proj/"
+cp -r "$here/${TEMPLATE:-template}/." "$proj/"
 mkdir -p "$proj/addons"
-cp -r "$addon" "$proj/addons/godot_enhanced_input"
+[[ -n "$addon" ]] && cp -r "$addon" "$proj/addons/godot_enhanced_input"
 [[ -n "$demo" ]] && cp -r "$demo" "$proj/addons/godot_enhanced_input_demo"
 rm -rf "$proj/addons/godot_enhanced_input/.godot"
 log="$out/$label.log"; plog="$out/$label.probe.log"

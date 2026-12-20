@@ -88,6 +88,73 @@ public partial class ToolHostProbe : Node
         return 0;
     }
 
+    /// <summary>
+    /// Lists every C# delegate connected to a signal in the editor tree (and a few singletons) whose code is in a
+    /// reloadable assembly, by whether Godot 4.8's reload can serialize it (DelegateUtils.TrySerializeSingleDelegate's
+    /// rule): static, a live GodotObject target, or a compiler-generated closure whose public fields are all Variant
+    /// types. One that cannot is released at the reload, and its connection is left without a delegate.
+    /// </summary>
+    public string AuditDelegates()
+    {
+        var counts = new System.Collections.Generic.SortedDictionary<string, int>();
+        var seen = new System.Collections.Generic.HashSet<ulong>();
+        void Visit(GodotObject o)
+        {
+            if (o == null || !IsInstanceValid(o) || !seen.Add(o.GetInstanceId())) return;
+            foreach (var sig in o.GetSignalList())
+            {
+                var name = sig["name"].AsStringName();
+                foreach (var conn in o.GetSignalConnectionList(name))
+                {
+                    var c = conn["callable"].AsCallable();
+                    var d = c.Delegate;
+                    if (d == null || !d.Method.Module.Assembly.IsCollectible && (d.Target == null || !d.Target.GetType().IsCollectible)) continue;
+                    foreach (var one in d.GetInvocationList())
+                    {
+                        string verdict = Classify(one);
+                        string owner = o is Node on && on.IsInsideTree() ? OwnerPath(on) : o.GetClass(); string key = $"{verdict} {o.GetClass()}.{name} -> {one.Method.DeclaringType?.DeclaringType?.Name}/{one.Method.DeclaringType?.Name}.{one.Method.Name} at {owner}";
+                        counts[key] = counts.TryGetValue(key, out var k) ? k + 1 : 1;
+                    }
+                }
+            }
+            if (o is Node n) foreach (var child in n.GetChildren(true)) Visit(child);
+        }
+        Visit(GetTree().Root);
+        Visit(Input.Singleton);
+        Visit(EditorInterface.Singleton.GetResourceFilesystem());
+        Visit(EditorInterface.Singleton.GetInspector());
+        Visit(EditorInterface.Singleton.GetEditorSettings());
+        Visit(ProjectSettings.Singleton);
+        var sb = new StringBuilder();
+        int bad = 0, good = 0;
+        foreach (var kv in counts)
+        {
+            if (kv.Key.StartsWith("LOST")) bad += kv.Value; else good += kv.Value;
+            if (kv.Key.StartsWith("LOST")) sb.Append("\n  ").Append(kv.Value).Append(' ').Append(kv.Key);
+        }
+        return $"delegates kept={good} lost={bad}" + sb;
+    }
+
+    // The nearest ancestor with a script of the add-on, for a readable location.
+    private static string OwnerPath(Node n)
+    {
+        for (var a = n; a != null; a = a.GetParent())
+            if (a.GetScript().Obj is Script s && s.ResourcePath.Contains("godot_enhanced_input")) return s.ResourcePath.GetFile() + (a == n ? "" : "/…");
+        return "(editor)";
+    }
+
+    private static string Classify(Delegate d)
+    {
+        var target = d.Target;
+        if (target == null) return "kept-static";
+        if (target is GodotObject go) return IsInstanceValid(go) ? "kept-object" : "LOST-freed-target";
+        var t = target.GetType();
+        if (!t.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), true)) return "LOST-plain-target:" + t.Name;
+        foreach (var f in t.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public))
+            if (GD.TypeToVariantType(f.FieldType) == Variant.Type.Nil) return "LOST-closure-field:" + f.Name + ":" + f.FieldType.Name;
+        return "kept-closure";
+    }
+
     public string Report()
     {
         var sb = new StringBuilder();
