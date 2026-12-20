@@ -531,7 +531,7 @@ public partial class InputUIAdapter : Node
             // A handler may have freed the button, the menu or the adapter: nothing more then.
             if (!IsInstanceValid(this) || !IsInstanceValid(control)) return;
         }
-        EmitSignal(SignalName.Submitted, control);
+        EmitSubmittedSignal(control);
     }
 
     // As a click with the mouse does (BaseButton's own action, in its order): a toggle button flips, which unpresses the
@@ -558,7 +558,7 @@ public partial class InputUIAdapter : Node
         if (IsInstanceValid(button)) button.EmitSignal(BaseButton.SignalName.Pressed);
     }
 
-    private void OnCancel(ActionEventArgs e) => EmitSignal(SignalName.Canceled);
+    private void OnCancel(ActionEventArgs e) => EmitCanceledSignal();
 
     /// <inheritdoc/>
     public override void _Process(double delta)
@@ -656,7 +656,7 @@ public partial class InputUIAdapter : Node
         _focused = control;
         if (grab && control != null && control.IsInsideTree()) control.GrabFocus();
         ShowHighlight(control);
-        EmitSignal(SignalName.FocusChanged, control);
+        EmitFocusChangedSignal(control);
     }
 
     [IgnoreMember]

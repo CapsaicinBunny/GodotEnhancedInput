@@ -75,11 +75,9 @@ public partial class EnhancedInput
         if (a.Pending != null && !HasReconnectListener())
             GD.PushWarning($"[GodotEnhancedInput] A pad ({info.Name}, index {device}) waits for ResolveJoypadReconnect (ReconnectPolicy.Ask), "
                            + "but nothing listens to JoypadReconnectAmbiguous: its input reaches no user until the game resolves it.");
-        using var deviceArg = Variant.From(info);
-        using var candidates = (Godot.Collections.Array)Views(a, device);
-        using var candidatesArg = Variant.From(candidates);
-        using var chosenArg = Variant.From(chosen?.View());
-        EmitSignal(SignalName.JoypadReconnectAmbiguous, deviceArg, candidatesArg, chosenArg);
+        var candidates = Views(a, device);
+        try { EmitJoypadReconnectAmbiguousSignal(info, candidates, chosen?.View()); }
+        finally { ((Godot.Collections.Array)candidates).Dispose(); }   // the list made here; its users are not touched
     }
 
     // Whether anything listens to JoypadReconnectAmbiguous: a C# handler, or a script connection (the entry whose

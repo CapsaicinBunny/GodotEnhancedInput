@@ -103,7 +103,7 @@ public partial class InputProfilerTimeline : Control
         var position = ((InputEventMouse)@event).Position;
         if (position.X < LabelWidth) return;
         SetCursor(IndexAt(TimeAt(position.X, Size.X)));
-        EmitSignal(SignalName.CursorMoved, Cursor);
+        EmitCursorMovedSignal(Cursor);
         AcceptEvent();
     }
 

@@ -74,10 +74,7 @@ public partial class EnhancedInput
         var user = state.View();
         var configuration = options?.Configuration ?? Configuration;
         if (configuration != null) user.LoadConfiguration(configuration, options?.ActivateStartupContexts ?? true);
-        // A Variant holds a native reference to the user. Release it on the engine thread so the finalizer
-        // cannot race a live signal with Godot's strong-to-weak GC handle swap (#169).
-        using var arg = Variant.From(user);
-        EmitSignal(SignalName.UserCreated, arg);
+        EmitUserCreatedSignal(user);
         return user;
     }
 
@@ -183,7 +180,7 @@ public partial class EnhancedInput
         var user = state.ExistingView;
         if (user != null)
         {
-            user.EmitSignal(InputUser.SignalName.Closed);
+            user.EmitClosedSignal();
             if (IsInstanceValid(user)) EndConnections(user);   // a Closed handler may have disposed the handle
             else user = null;
         }
@@ -193,11 +190,7 @@ public partial class EnhancedInput
         state.RebindCompleted = null;
         // The host's listeners hear every close, also of a user whose only handle was disposed.
         var closedView = user ?? state.View();
-        if (IsInstanceValid(this))
-        {
-            using var arg = Variant.From(closedView);
-            EmitSignal(SignalName.UserClosed, arg);
-        }
+        if (IsInstanceValid(this)) EmitUserClosedSignal(closedView);
         // A UserClosed handler may have connected to the tombstone or its features: those end now too, at once.
         if (IsInstanceValid(closedView)) EndConnections(closedView);
         EndFeatureConnections(state);

@@ -1355,25 +1355,18 @@ internal partial class InputPlayer
         if (MomentOf(flag) is { } moment && ActionEventsOf(action) is { Count: > 0 }) QueueActionMoment(action, moment);
         if (!EmitActionSignals || CallbacksSuspended) return;
         // A user's signals are its handle's: the one a script connects to (skipped when no handle is held).
-        GodotObject target = this;
-        if (OwningUser != null)
-        {
-            if (OwningUser.ExistingView is not { } view) return;
-            target = view;
-        }
-        if (!target.HasConnections(signal)) return;
-        // The argument list and the action's variant are reused, so emitting does not allocate.
+        InputUser view = null;
+        if (OwningUser != null && (view = OwningUser.ExistingView) == null) return;
+        if (!((GodotObject)view ?? this).HasConnections(signal)) return;
+        // The action's variant is reused, so emitting does not allocate.
         if (!state.SignalArgReady)
         {
             state.SignalArg = Variant.From(action);
             state.SignalArgReady = true;
         }
-        _signalArgs[0] = state.SignalArg;
-        target.EmitSignal(signal, _signalArgs);
-        _signalArgs[0] = default;
+        if (view != null) ActionSignals.EmitBorrowed(view, flag, state.SignalArg);
+        else ActionSignals.EmitBorrowed(this, flag, state.SignalArg);
     }
-
-    private readonly Variant[] _signalArgs = new Variant[1];
 
     /// <summary>
     /// Emit the action signals (<c>ActionStarted</c>, <c>ActionTriggered</c>…) as well as the C# callbacks.

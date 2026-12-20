@@ -358,7 +358,7 @@ public partial class CalibrationWizard : PanelContainer
         _copy.Pressed += CopyResult;
         actions.AddChild(_copy);
         _save = new Button { Text = "Save to device profile…", Disabled = true };
-        _save.Pressed += () => EmitSignal(SignalName.SaveRequested);
+        _save.Pressed += () => EmitSaveRequestedSignal();
         actions.AddChild(_save);
         tuneBox.AddChild(actions);
         tune.AddChild(tuneBox);
@@ -924,7 +924,7 @@ public partial class CalibrationWizard : PanelContainer
             _corrected.Analyzer.Clear();
             if (AutoApply) Apply();
             Completed?.Invoke(result);
-            this.EmitAndRelease(SignalName.CalibrationFinished, (int)result.Target, result.Device);
+            EmitCalibrationFinishedSignal((int)result.Target, result.Device);
         }
         UpdateUi();
     }
@@ -1242,7 +1242,7 @@ public partial class CalibrationWizard : PanelContainer
                 var result = Result;
                 if (result == null || result.Rejected || CurrentStep < 4) break;
                 if (Applied != result) Apply();
-                else if (Profileable(result) && !Saved) EmitSignal(SignalName.SaveRequested);
+                else if (Profileable(result) && !Saved) EmitSaveRequestedSignal();
                 break;
         }
     }

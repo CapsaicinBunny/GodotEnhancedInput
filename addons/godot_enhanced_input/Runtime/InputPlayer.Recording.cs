@@ -208,7 +208,7 @@ internal partial class InputPlayer
         _replay = null;
         _replayIndex = 0;
         _replayEndsThisTick = false;
-        EmitSignal(SignalName.ReplayFinished);
+        EmitReplayFinishedSignal();
     }
 
     /// <summary>

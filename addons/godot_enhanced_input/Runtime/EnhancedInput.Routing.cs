@@ -194,7 +194,7 @@ public partial class EnhancedInput
                 if (device != null && device.IsDeviceConnected && stage != IntakeStage.Unhandled && IsUse(device, @event))
                 {
                     _joinEvent = stage == IntakeStage.Early ? @event : null;
-                    this.EmitAndRelease(SignalName.UnclaimedDeviceUsed, device, @event);
+                    EmitUnclaimedDeviceUsedSignal(device, @event);
                 }
                 return false;
             }
@@ -275,7 +275,7 @@ public partial class EnhancedInput
         var device = GetCustomDevice(deviceType, runtime);
         if (device == null || RecipientsOf(device).Count != 0) return false;
         if (Pushed((device, control, -1), !clear && value.LengthSquared() >= 0.25f))
-            this.EmitAndRelease(SignalName.UnclaimedDeviceUsed, device, default(Variant));
+            EmitUnclaimedDeviceUsedSignal(device, null);
         return true;
     }
 
@@ -356,7 +356,7 @@ public partial class EnhancedInput
         SyncUserWindowRelays();
         SyncAllDeviceOwnership();   // before RouteChanged: a handler that rumbles the new pad finds it the user's
         foreach (var (state, route) in changes)
-            if (state.IsOpen && state.Route == route) state.ExistingView?.EmitAndRelease(InputUser.SignalName.RouteChanged, route);
+            if (state.IsOpen && state.Route == route) state.ExistingView?.EmitRouteChangedSignal(route);
         RefreshAvailability();
     }
 
@@ -511,7 +511,7 @@ public partial class EnhancedInput
             // The device it used last is gone: its prompts fall back to another device it can use.
             state.Runtime.OnDeviceLost(device);
             if (!state.IsOpen) continue;   // a handler of the prompts' change may have closed the user
-            state.ExistingView?.EmitAndRelease(InputUser.SignalName.DeviceLost, device);
+            state.ExistingView?.EmitDeviceLostSignal(device);
         }
         RefreshAvailability();
     }
@@ -526,7 +526,7 @@ public partial class EnhancedInput
         DeviceTargets(device, targets);
         foreach (var state in targets)
             if (state.IsOpen && state.Missing != null && state.Missing.Remove(device))
-                state.ExistingView?.EmitAndRelease(InputUser.SignalName.DeviceRegained, device);
+                state.ExistingView?.EmitDeviceRegainedSignal(device);
         RefreshAvailability();
     }
 
@@ -565,7 +565,7 @@ public partial class EnhancedInput
             bool has = ComputeHasDevices(state);
             if (has == state.HasDevices) continue;
             state.HasDevices = has;
-            state.ExistingView?.EmitSignal(InputUser.SignalName.DevicesAvailableChanged, has);
+            state.ExistingView?.EmitDevicesAvailableChangedSignal(has);
         }
     }
 

@@ -329,7 +329,8 @@ public partial class Driver : Node
             Console.WriteLine($"GAME signal {signal} direct={counts[0]} lambda={counts[1]} typed={counts[2]} gdscript={counts[3]} expected={expected} {(notes.Count == 0 ? "ok" : string.Join("; ", notes))}");
         }
         var polls = _watcher.Call("polls").AsInt64();
-        Console.WriteLine($"GAME DONE gc={_gc} frames={_frames} players={_players} elapsedMs={elapsed} lost={lost} reordered={reordered} wrong={_wrong} badValues={_badValues} unexpected={unexpected} polls={polls} gen0={GC.CollectionCount(0)} gen2={GC.CollectionCount(2)} objects={Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
+        var reads = _watcher.Call("reads").AsInt64();
+        Console.WriteLine($"GAME DONE gc={_gc} frames={_frames} players={_players} elapsedMs={elapsed} lost={lost} reordered={reordered} wrong={_wrong} badValues={_badValues} unexpected={unexpected} polls={polls} reads={reads} gen0={GC.CollectionCount(0)} gen2={GC.CollectionCount(2)} objects={Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
         Console.Out.Flush();
         // The players leave before the game quits: their predicates call into the scene, which is freed first.
         foreach (var p in _users) p.User.Close();

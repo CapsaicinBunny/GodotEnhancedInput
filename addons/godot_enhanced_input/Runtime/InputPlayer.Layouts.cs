@@ -68,8 +68,8 @@ internal partial class InputPlayer
         InvalidatePrompts();
         _planChangeReason = InputEndReason.LayoutChanged;
         _layoutSwitched = true;
-        EmitSignal(SignalName.BindingsChanged);
-        EmitSignal(SignalName.LayoutChanged, LayoutId);
+        EmitBindingsChangedSignal();
+        EmitLayoutChangedSignal(LayoutId);
     }
 
     // The layout the profile names, once the configuration has it (a profile set before the config waits for it).

@@ -8,7 +8,8 @@ var _count := {}
 var _hash := {}
 var _users: Array = []
 var _polls := 0
-var _kept_state: Dictionary
+var _reads := 0
+var _kept_state
 var _kept_devices: Array
 var _kept_bindings: Array
 
@@ -58,6 +59,13 @@ func _process(_delta: float) -> void:
 		var _a = user.get_all_states()
 		var _u = user.get_usable_devices()
 		var _o = user.get_owned_devices()
+		# Read what came back, as a HUD does: a call on a returned object runs its C# code through its GC handle.
+		for d in _u:
+			if d != null and d.get_display_name() != "":
+				_reads += 1
+		var state_device = _kept_state.get("device") if _kept_state != null else null
+		if state_device != null and state_device.get_guid() != "":
+			_reads += 1
 		var _t = user.get_trigger_progress("jump")
 		var contexts: Array = user.get_contexts()
 		if not contexts.is_empty():
@@ -72,3 +80,6 @@ func result() -> Dictionary:
 
 func polls() -> int:
 	return _polls
+
+func reads() -> int:
+	return _reads
