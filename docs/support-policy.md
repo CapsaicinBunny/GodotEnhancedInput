@@ -83,10 +83,56 @@ the add-on's own, and an editor rebuild still unloads the game's assembly.
 - **Add-on objects made on another thread while the first one is still loading the scripts**, a fraction of a second
   once per session. Such an object does not wait for the load, so that no resource load can deadlock against it.
 
-A game can protect a class of its own the same way. Keep a
-reference to the class's script for as long as instances may be created and dropped, for example
-`static readonly Script Keep = GD.Load<Script>("res://MyClass.cs");`. This is a workaround, and it is the game's
-choice to make.
+**Make the first add-on object on the main thread, before any background load.** The add-on loads and keeps its
+scripts when the first add-on object of a session is made, on whatever thread makes it. If that is a
+`ResourceLoader.LoadThreadedRequest` worker, Godot 4.8 can abort while the scripts are bound there
+(`FATAL: Condition "!rc_owner" is true` in `_instance_binding_reference_callback`). In our runs, with the first add-on
+object made by a background load at startup:
+
+- Linux, machine shared with other work: 4 of 100 sessions (95% interval 1.1–9.9%), and later 1 of 103 (0.02–5.3%).
+- Linux, nothing else running: 1 of 108 sessions (0.02–5.1%).
+- Linux, exported game: none in 53 sessions (0–6.7%).
+- Windows, machine shared: none in 152 sessions (0–2.4%), and none in 30 exported-game sessions. This is an
+  observed absence, not a lower rate.
+
+The `EnhancedInput` autoload alone does not guarantee a main-thread start. It makes no add-on resources when it is
+created, and Godot creates every autoload before any of them enters the tree. In our runs, with the autoload alone
+(listed first or last), a threaded load started from `_Ready` still made the first add-on object (6 of 6 runs).
+
+A supported way to start on the main thread, with nothing new to call:
+
+- Set **Project Settings › Enhanced Input › General › Config** to your configuration. The `EnhancedInput` autoload
+  loads it on the main thread when it enters the tree. In our runs that came before every `_Ready`, including the
+  `_Ready` of a game autoload listed above it. Keep the autoload above any autoload that starts background loads in
+  `_EnterTree`; we did not test that case.
+- Or make one add-on object on the main thread before the first `LoadThreadedRequest`. For example, do it in the
+  `_Ready` of the node that starts the loads. We tested creating an `InputUserOptions` there. Loading your
+  configuration with `ResourceLoader.Load` does the same, which is what the setting above makes the autoload do.
+
+Either way, don't start background loads from an autoload's constructor, a static constructor or a static field
+initializer. Autoload constructors run before any autoload enters the tree. Static initializers run whenever a class
+is first used, which can be earlier still, or on a loader thread. With the procedure applied we saw no `!rc_owner` abort:
+
+- Linux: 103 sessions using the configuration setting and 100 making one add-on object first, against 1 of 103 in a
+  matched control.
+- Linux, exported game: 53 sessions, with a threaded load of a mapping context at startup.
+- Windows: 102 sessions using the configuration setting, and 30 sessions of the exported game. The control without
+  it showed no abort in 102 either, so these Windows runs show that the procedure works, not how much it lowers the
+  rate.
+
+In every one of those sessions the hold was in place before the first background load. That is an observed absence,
+not proof. The defect is Godot's; the procedure only removes the condition we know triggers it.
+
+A game can protect a class of its own the same way, by keeping a reference to the class's script for as long as
+instances may be created and dropped. Load the script once on the main thread, at startup, before any background
+load; for example, in the first autoload's `_Ready`, keep `GD.Load<Script>("res://MyClass.cs")` in a field. Don't
+use a static field initializer: it can run on whichever thread first touches the class, including a loader thread.
+This is a workaround, and it is the game's choice to make. It has two costs:
+
+- It makes the abort under repeated background loads that bypass the resource cache (below) more likely, as the
+  add-on's own hold does.
+- It creates a managed `Script` object, so it must be done on the main thread, not from code that may run while a
+  resource loads on a background thread.
 
 If the first add-on object of a session is made while Godot loads a resource on a background thread
 (`ResourceLoader.LoadThreadedRequest`), the scripts are loaded on that thread. Godot then reports more "ObjectDB
@@ -94,14 +140,118 @@ instances were leaked at exit" than it would without the hold: 45 to 120 more in
 number of scripts the hold loads, whether one threaded load followed or a thousand. They are plain reference-counted
 objects with no references left, most likely Godot's records of the nested loads, not add-on objects; Godot reports
 the same, with no add-on at all, for a resource that loads others while it is itself loaded on a thread. The scripts
-themselves are let go, and nothing else changes. Making any add-on object on the main thread first avoids the
-message.
+themselves are let go, and nothing else changes. Initializing on the main thread (above) avoids the message.
 
 **How it is checked.** The tests cannot show the defect, because their fixture keeps every script loaded.
 `tools/script-lifetime/run.sh` plays ordinary gameplay with the add-on as shipped in the official Godot binary, and
 fails if the game aborts. `tools/script-lifetime/monitor.sh` runs a Godot-only reproduction with no add-on, and
 reports whether the engine defect is still present. When it reports the defect as no longer reproduced, the
 workaround can be reviewed for removal.
+
+### Loading a C# resource again soon after it was freed (godotengine/godot#83762)
+
+Godot 4.8 can also end a game with:
+
+```text
+ERROR: FATAL: Condition "gchandle.is_released()" is true.
+```
+
+This is another engine defect, reported upstream as godotengine/godot#83762, with related reports such as
+godotengine/godot#112067. When nothing in the game holds a resource made from a C# script any more (a mapping
+context, a configuration), .NET can collect its C# object while Godot's resource cache still lists the resource. If
+the same file is loaded again before .NET's finalizer has run for that object, Godot aborts the process. It needs no
+add-on: any C#-scripted resource that is dropped and loaded again can reach it.
+
+Alpha 6 reaches it more often than Alpha 5 in one pattern: loading the same configuration again and again while
+nothing holds it. That is not because Alpha 6 loads more. Alpha 5 had a leak, fixed in Alpha 6 (#169): emitting a
+user's `UserCreated` and `UserClosed` signals left a value that kept the user, and through it the configuration it
+loaded, alive until the .NET finalizer ran. That leak hid the defect by accident. In a repeated-load test (the
+official Godot 4.8 player, 60 s per run, nothing else running), Alpha 5 and the commit before the fix aborted in none
+of 14 runs, and every revision with the fix in 8 of 8.
+
+**To reduce the risk**, keep a reference to the configuration and the contexts your game uses, and reuse them rather
+than loading or constructing them again. The host keeps the configuration it applies, and a generated class's `Shared`
+keeps one. In the same test, a configuration the main host held from the start aborted in none of 6 runs, against 4
+of 4 when nothing held it. That is one test and one workload. This lowers your exposure to the engine defect. It is
+not a guaranteed workaround: the defect remains in Godot 4.8.
+
+**Repeated background loads that bypass the resource cache.** The same fatal error appears in a second pattern; we
+have not established whether it is the same defect. A resource object loaded on a background thread can be finalized
+by .NET while a later background load reaches the same object again. Godot then aborts the process (`FATAL: Condition
+"gchandle.is_released()" is true` in `mono_object_disposed_baseref`).
+
+It shows when a game repeatedly loads a resource containing add-on resources, such as a mapping context, with
+`ResourceLoader.LoadThreadedRequest` and `ResourceLoader.CacheMode.Ignore`, and drops each result. Keeping scripts
+loaded makes it more likely, whether the add-on's hold keeps them or the game's own code does.
+
+How often 400 such loads in a row aborted varied a lot with platform and conditions. On Windows we have not seen it
+at all, but we ran far fewer sessions there:
+
+| Platform and conditions | Add-on's hold | No hold | Game's own code keeps the scripts |
+|---|---|---|---|
+| Linux, machine shared | 14 of 36 | 1 of 16 | 36 of 40 |
+| Linux, nothing else running | 0 of 7 | 0 of 8 | — |
+| Windows, machine shared | 0 of 8 | 0 of 8 | 0 of 8 |
+
+We have not seen it in the following cases. These are observed absences:
+
+- Loads that use the cache, which is the default: 0 of 38 runs of 1600 loads on Linux.
+- A game that kept the context it loaded first: 0 of 24 on Linux, 0 of 8 more nothing else running, and 0 of 8 on
+  Windows.
+
+Keep and reuse the contexts and configurations you load, rather than loading them again in the background with the
+cache bypassed. This lowers the risk. It does not rule the defect out, because the defect is Godot's.
+
+## Rebuilding C# in the editor
+
+When you build the project's C# while the editor is open, Godot reloads the C# assembly, and every C# object in the
+editor goes through that reload.
+
+**The editor can abort during a reload or a plugin toggle.** Godot may log engine errors ("Handle is not
+initialized") or abort the editor (`FATAL: Condition "gchandle.is_released()" is true`), and unsaved changes are lost
+when it aborts. This is not harmless logging. In Alpha 6 it is less frequent than before the script hold described
+above, but it still happens in our tests and its cause in the editor is not resolved. It has been seen:
+
+- while live Enhanced Input users remain in the editor across a rebuild;
+- when the add-on is turned off and on again in a running editor, most of all before the first rebuild of a session,
+  even with no users;
+- after many rebuilds in one editor session.
+
+Live users exist in the editor only when something makes them there: a `[Tool]` script of yours that creates an
+`EnhancedInput` host and users, or the Enhanced Input dock's live profiler or recording replay, which run on the
+dock's own host. A host in an open scene is not live in the editor (the add-on's host script is not a tool script).
+Opening scenes, the demo or the dock by itself creates no users.
+
+**To reduce the risk:**
+
+1. **Save before you build or toggle the add-on.**
+2. **Do not turn the add-on off and on again in a running editor.** To reset it, save, close the editor and open it
+   again.
+3. With live users, **close the editor, build, and open the editor again**, so no reload happens. This reduces the
+   risk; it does not rule out every abort.
+4. Or free the `[Tool]` hosts your scripts made (which closes their users), and stop the dock's profiler or replay,
+   before you build.
+
+**What a rebuild does to a host that survives it.** A host still in the editor after a rebuild does not keep its
+runtime state, and Alpha 6 does not try to keep it:
+
+- **Its users are gone.** It has no users, devices or join adapter list. Handles your tool code still holds read as
+  closed: `IsOpen` is false and the id reads "(none)". Every change throws `ObjectDisposedException` (from GDScript:
+  an engine error and a null result). The message says the user "is closed", although nothing closed it: its host
+  lost it in the reload. No `Closed` signal is raised for it.
+- **Lists GDScript was given** (`get_users()` and the others) hold those same closed handles.
+- **A join adapter in the tree stops joining.** After a rebuild, a press on an unclaimed pad no longer creates a user,
+  and nothing reports it. Remove the adapter and add it again, or restart the editor.
+- **Its name, process mode and priorities are kept** while it stays in the tree. A host that is out of the tree
+  during the rebuild gets the constructor's defaults again.
+
+Create tool hosts, their users and their join adapters again after a rebuild. A running game is not affected: an
+exported game or a game started from the editor does not reload C#.
+
+**The inspector after a rebuild.** After a rebuild, the add-on's previous inspector plugin can stay alive for a while,
+until .NET collects it. In our tests one such inspector was seen at a time, with no script and doing nothing. It was
+never registered a second time, never called into a disposed plugin, and did not accumulate across rebuilds. It needs
+no action.
 
 ## Saving files
 
