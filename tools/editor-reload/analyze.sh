@@ -14,6 +14,8 @@ for log in "$d"/*.pre.log; do
   ia_gt1=$(grep -o "inspectors_alive=[0-9]*" "$pl" | cut -d= -f2 | awk '$1>1' | wc -l)
   gb=$(grep -o "gen_buttons=[0-9-]*" "$pl" | cut -d= -f2 | sort -u | tr '\n' ',')
   pls=$(grep -o "plugins=[0-9]*" "$pl" | cut -d= -f2 | sort -u | tr '\n' ',')
+  ts="$d/$l.ts.log"; unload_ms=""
+  [[ -f "$ts" ]] && unload_ms=$(awk '/Unloading assembly load context/{t=$1} /unloaded successfully|Failed to unload assemblies\. Possible/{if(t!=""){printf "%s%d", sep, $1-t; sep=","; t=""}}' "$ts")
   fatal=$(grep -m1 -A1 "FATAL" "$full" | tr '\n' ' ' | cut -c1-160)
-  echo "$l reloads=$reloads notseen=$notseen unload_slow=$slow unload_failed=$failed recovered=$recovered gave_up=$gaveup nre=$nre docks=$dk delegate_unserializable=$ser delegate_null=$dnull disconnect_fail=$disc orphans=$o1->$o2 inspectors_alive_max=$ia checks_with_2plus_inspectors=$ia_gt1 scriptless_max=$isl gen_buttons=$gb plugins=$pls ${fatal:+FATAL=$fatal}"
+  echo "$l reloads=$reloads notseen=$notseen unload_slow=$slow unload_failed=$failed recovered=$recovered gave_up=$gaveup nre=$nre docks=$dk delegate_unserializable=$ser delegate_null=$dnull disconnect_fail=$disc orphans=$o1->$o2 inspectors_alive_max=$ia checks_with_2plus_inspectors=$ia_gt1 scriptless_max=$isl gen_buttons=$gb plugins=$pls ${unload_ms:+unload_ms=$unload_ms }${fatal:+FATAL=$fatal}"
 done

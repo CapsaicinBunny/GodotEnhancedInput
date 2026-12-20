@@ -32,6 +32,8 @@ $p = Start-Process -FilePath $Godot -ArgumentList $gargs -RedirectStandardOutput
 $null = $p.Handle  # without this, ExitCode can come back null for a -PassThru process
 $finished = $p.WaitForExit($TimeoutSec * 1000)
 if (-not $finished) { $p.Kill($true); $status = 'KILLED' } else { $status = $p.ExitCode }
+# Godot writes a file opened for WRITE to "<name><NNN>.tmp" and renames it on close, so a killed or aborted editor leaves the .tmp.
+if (-not (Test-Path $plog)) { $tmp = Get-ChildItem -Path "$plog*.tmp" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if ($tmp) { Move-Item $tmp.FullName $plog } }
 Remove-Item Env:GEI_STEPS, Env:GEI_PROBE_LOG
 Get-Content "$log.err" -ErrorAction SilentlyContinue | Add-Content $log
 $dur = [int]((Get-Date) - $start).TotalSeconds

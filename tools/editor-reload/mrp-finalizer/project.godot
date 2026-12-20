@@ -1,0 +1,11 @@
+config_version=5
+
+[application]
+config/name="E180FinalizerMrp"
+config/features=PackedStringArray("4.8", "C#")
+
+[dotnet]
+project/assembly_name="E180Reload"
+
+[editor_plugins]
+enabled=PackedStringArray("res://addons/gei_reload_probe/plugin.cfg")
