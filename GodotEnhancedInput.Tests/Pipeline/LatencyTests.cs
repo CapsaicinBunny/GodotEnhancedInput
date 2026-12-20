@@ -308,8 +308,9 @@ public sealed class LatencyTests(EngineFixture fixture)
                 var burst = new InputEvent[32];
                 for (int k = 0; k < 16; k++) { burst[k] = Rig.KeyEvent(Key.A + k, true); burst[16 + k] = Rig.KeyEvent(Key.A + k, false); }
                 for (int t = 0; t < 60; t++) system.Tick(Rig.Dt);
-                // Warm up the workload itself (compiled plans, states, JIT), untimed.
-                for (int w = 0; w < 200; w++)
+                // Warm up the workload itself (compiled plans, states, JIT), untimed, until the JIT has settled
+                // (PerformanceTests.WarmUp: 200 fixed steps left the idle tick measured partly on unoptimized code).
+                PerformanceTests.WarmUp($"Latency_WallClock {workload}", w =>
                 {
                     if (workload == "context switch every tick")
                     {
@@ -321,7 +322,7 @@ public sealed class LatencyTests(EngineFixture fixture)
                     Feed((w & 1) == 0 ? down : up);
                     system.Tick(Rig.Dt);
                     system.PublishFrames(InputLoop.Process);
-                }
+                }, minimum: 200);
                 if (player.IsTriggered(probe)) { Feed(up); system.Tick(Rig.Dt); }
 
                 const int samples = 400;
@@ -335,6 +336,7 @@ public sealed class LatencyTests(EngineFixture fixture)
                 int worstGen0 = 0, worstGen1 = 0, worstGen2 = 0;
                 long worstBytes = 0;
                 double tickToUs = 1_000_000.0 / Stopwatch.Frequency;
+                long jit = System.Runtime.JitInfo.GetCompiledMethodCount();
                 for (int s = 0; s < samples; s++)
                 {
                     long before = GC.GetAllocatedBytesForCurrentThread();
@@ -373,6 +375,7 @@ public sealed class LatencyTests(EngineFixture fixture)
                     system.Tick(Rig.Dt);
                     system.PublishFrames(InputLoop.Process);
                 }
+                PerformanceTests.LogJit($"Latency_WallClock {workload}", jit);
                 Console.WriteLine($"latency [{workload}] worst tick sample {worstSample}: " +
                     $"{evaluate[worstSample]:F2} µs, {worstBytes} bytes, collections by generation {worstGen0}/{worstGen1}/{worstGen2}");
                 Report(workload, "intake", intake);

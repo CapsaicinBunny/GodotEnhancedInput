@@ -78,14 +78,58 @@ public class PerformanceTests
     /// <summary>A reused mouse motion to the right.</summary>
     internal static readonly InputEventMouseMotion MotionRight = new() { Relative = new Vector2(1f, 0f) };
 
-    internal static (double Us, long Bytes) Measure(Rig rig, Action<int> beforeTick = null)
+    /// <summary>
+    /// Runs one step of a workload untimed until the JIT has settled: at least <paramref name="minimum"/> steps, then
+    /// until no method has been compiled for <see cref="JitQuietMs"/> ms of running it (at most <see cref="WarmUpLimitMs"/>).
+    /// A fixed count was not enough: tiered compilation promotes a method only after it has been called for a while
+    /// (a 100 ms delay that restarts while new methods are still being compiled), so 200 ticks of a 150 µs workload
+    /// were measured partly on unoptimized code, the isolated idle latency tick read 430 to 1000 µs instead of
+    /// 140 to 180 µs. What the warm-up ran, allocated and compiled goes to the log, so a one-time cost stays visible.
+    /// </summary>
+    internal static void WarmUp(string label, Action<int> step, int minimum = Ticks)
     {
-        // One untimed run first: the first case of a process otherwise pays for JIT and caches (seen up to 7× slower).
-        for (int t = 0; t < Ticks; t++)
+        var clock = Stopwatch.StartNew();
+        var quiet = Stopwatch.StartNew();
+        long bytes = GC.GetAllocatedBytesForCurrentThread();
+        long compiled = System.Runtime.JitInfo.GetCompiledMethodCount();
+        long startCompiled = compiled;
+        int i = 0;
+        while (true)
+        {
+            for (int k = 0; k < 50; k++) step(i++);
+            long now = System.Runtime.JitInfo.GetCompiledMethodCount();
+            if (now != compiled) { compiled = now; quiet.Restart(); }
+            if (i >= minimum && quiet.ElapsedMilliseconds >= JitQuietMs) break;
+            if (clock.ElapsedMilliseconds >= WarmUpLimitMs) break;
+        }
+        Log($"warm-up [{label}]: {i} steps in {clock.ElapsedMilliseconds} ms, {GC.GetAllocatedBytesForCurrentThread() - bytes} bytes, " +
+            $"{compiled - startCompiled} methods compiled, JIT quiet for {quiet.ElapsedMilliseconds} ms{(quiet.ElapsedMilliseconds < JitQuietMs ? " (NOT SETTLED: limit reached)" : "")}");
+    }
+
+    internal const int JitQuietMs = 250;
+    internal const int WarmUpLimitMs = 20_000;
+
+    /// <summary>Methods the JIT compiled since <paramref name="since"/> (a <see cref="System.Runtime.JitInfo.GetCompiledMethodCount"/> value), logged for a timed block.</summary>
+    internal static void LogJit(string label, long since) =>
+        Log($"jit [{label}]: {System.Runtime.JitInfo.GetCompiledMethodCount() - since} methods compiled during the timed runs");
+
+    /// <summary>A diagnostic line for the log only (not a result).</summary>
+    internal static void Log(string line)
+    {
+        Console.WriteLine(line);
+        TestContext.Current.TestOutputHelper?.WriteLine(line);
+    }
+
+    internal static (double Us, long Bytes) Measure(Rig rig, Action<int> beforeTick = null, [System.Runtime.CompilerServices.CallerMemberName] string label = "")
+    {
+        // Untimed first, until the JIT has settled: the first case of a process otherwise pays for JIT and caches (seen
+        // up to 7× slower).
+        WarmUp(label, t =>
         {
             beforeTick?.Invoke(t);
             rig.Player.Tick(Rig.Dt);
-        }
+        });
+        long jit = System.Runtime.JitInfo.GetCompiledMethodCount();
         var times = new double[Runs];
         long worstBytes = 0;
         for (int run = 0; run < Runs; run++)
@@ -102,6 +146,7 @@ public class PerformanceTests
             worstBytes = Math.Max(worstBytes, bytes);
             times[run] = watch.Elapsed.TotalMilliseconds * 1000.0 / Ticks;
         }
+        LogJit(label, jit);
         Array.Sort(times);
         return (times[Runs / 2], worstBytes);
     }
@@ -250,6 +295,14 @@ public class PerformanceTests
         var recording = rig.Player.StopRecording();
         Report("numeric recording", recordResult);
 
+        // A first replay of the same recording, untimed: the replay path is otherwise measured on its first, unoptimized
+        // run (the recording above warmed only recording).
+        WarmUp("replay", _ =>
+        {
+            if (!rig.Player.IsReplaying) rig.Player.StartReplay(recording);
+            rig.Player.Tick(Rig.Dt);
+        });
+        while (rig.Player.IsReplaying) rig.Player.Tick(Rig.Dt);
         rig.Player.StartReplay(recording);
         var watch = Stopwatch.StartNew();
         int ticks = 0;
@@ -359,18 +412,22 @@ public class PerformanceTests
                         foreach (var name in poses)
                             backend.Pose(d, name, pose with { Position = new Vector3(t, s, d) });
             }
-            for (int t = 0; t < 30; t++) { Feed(t); system.Tick(Rig.Dt); }
+            WarmUp("XR_PosesAt1kHz", t => { Feed(t); system.Tick(Rig.Dt); });
 
             var times = new double[Runs];
+            long bytes = 0;
             for (int run = 0; run < Runs; run++)
             {
+                long before = GC.GetAllocatedBytesForCurrentThread();
                 var watch = Stopwatch.StartNew();
                 for (int t = 0; t < Ticks; t++) { Feed(t); system.Tick(Rig.Dt); }
                 watch.Stop();
+                bytes = Math.Max(bytes, (GC.GetAllocatedBytesForCurrentThread() - before) / Ticks);
                 times[run] = watch.Elapsed.TotalMilliseconds * 1000.0 / Ticks;
             }
             Array.Sort(times);
-            Report("XR: 8 poses committed at 1 kHz (feed + tick)", (times[Runs / 2], 0));
+            // The allocation used to be reported as 0 without being measured.
+            Report("XR: 8 poses committed at 1 kHz (feed + tick)", (times[Runs / 2], bytes));
         }
         finally { system.Free(); }
     }
@@ -419,7 +476,7 @@ public class PerformanceTests
                     commits += 3;
                 }
             }
-            for (int t = 0; t < 30; t++) { Feed(t); system.Tick(Rig.Dt); }
+            WarmUp("Skeletons_TwoHandsAndABodyAt90Hz", t => { Feed(t); system.Tick(Rig.Dt); });
 
             var times = new double[Runs];
             long bytes = 0;
