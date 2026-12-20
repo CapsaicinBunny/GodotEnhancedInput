@@ -85,8 +85,16 @@ public sealed class Listing
 
     private static ulong Unsigned(object value) => value switch
     {
-        sbyte v => (byte)v, short v => (ushort)v, int v => (uint)v, long v => (ulong)v,
-        byte v => v, ushort v => v, uint v => v, ulong v => v, char v => v, bool v => v ? 1UL : 0UL,
+        sbyte v => (byte)v,
+        short v => (ushort)v,
+        int v => (uint)v,
+        long v => (ulong)v,
+        byte v => v,
+        ushort v => v,
+        uint v => v,
+        ulong v => v,
+        char v => v,
+        bool v => v ? 1UL : 0UL,
         _ => throw new NotSupportedException(value?.GetType().FullName),
     };
 

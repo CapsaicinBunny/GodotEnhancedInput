@@ -17,7 +17,9 @@ name: API gate
 # Require the "API gate" status on main (.github/rulesets/main.json); see the README for the owner's one-time setup.
 
 on:
-  workflow_run:
+  # The trigger is the point: it runs this file from the default branch, never the candidate's. Nothing the candidate
+  # wrote runs in any job, its checkout has no credentials, and only the report job can write (a commit status).
+  workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: [ CI ]
     types: [ requested ]
 
@@ -42,14 +44,14 @@ jobs:
     permissions: {}
     steps:
       - name: Check out the default branch (the trusted build files)
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
           path: trusted
           fetch-depth: 0
           persist-credentials: false
       - name: Check out the candidate
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ env.CANDIDATE_REPOSITORY }}
           ref: ${{ env.CANDIDATE }}
@@ -63,7 +65,7 @@ jobs:
           bash trusted/.github/api-gate/build.sh trusted trusted "$baseline" out/baseline
       - name: Build the candidate
         run: bash trusted/.github/api-gate/build.sh trusted candidate "$CANDIDATE" out/candidate
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: api-gate-build
           path: out
@@ -79,14 +81,14 @@ jobs:
       contents: read
     steps:
       - name: Check out the default branch (the checker, its policy, the keys and the trust record)
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
           path: trusted
           fetch-depth: 0
           persist-credentials: false
       - name: Check out the candidate (read as data only)
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ env.CANDIDATE_REPOSITORY }}
           ref: ${{ env.CANDIDATE }}
@@ -103,14 +105,14 @@ jobs:
       - uses: ./trusted/.github/actions/setup-dotnet
       - name: Build the checker from the default branch
         run: dotnet build trusted/tools/ApiGate/ApiGate.csproj -c Release -p:RestoreLockedMode=true -o gate -nologo -v:q
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: api-gate-build
           path: built
       - name: Check that what build compiled is each revision's package
         run: |
           baseline=$(sed -nE 's/^baseline ([0-9a-f]{40})$/\1/p' trusted/.github/api-gate/trust.txt)
-          echo "BASELINE=$baseline" >> "$GITHUB_ENV"
+          BASELINE=$baseline
           for side in baseline:trusted:$baseline candidate:candidate:$CANDIDATE; do
             IFS=: read -r name repo commit <<< "$side"
             git -C "$repo" archive --format=zip --output="$RUNNER_TEMP/$name.zip" "$commit" addons/godot_enhanced_input
@@ -130,6 +132,7 @@ jobs:
           dotnet gate/ApiGate.dll list --assembly built/candidate/package/ConsumerSmoke.dll --out lists/candidate-package --source src/candidate
       - name: Check the checker still reproduces the baseline's own committed listings
         run: |
+          BASELINE=$(sed -nE 's/^baseline ([0-9a-f]{40})$/\1/p' trusted/.github/api-gate/trust.txt)
           for tier in Gameplay Extension Tooling; do
             git -C trusted show "$BASELINE:GodotEnhancedInput.Tests/Api/PublicApi.$tier.txt" > "$RUNNER_TEMP/committed.txt"
             cmp "$RUNNER_TEMP/committed.txt" "lists/baseline-source/PublicApi.$tier.txt" \
@@ -137,6 +140,7 @@ jobs:
           done
       - name: Judge
         run: |
+          BASELINE=$(sed -nE 's/^baseline ([0-9a-f]{40})$/\1/p' trusted/.github/api-gate/trust.txt)
           # The candidate changes the judge only if its own commits touch the trust root (a branch made before a
           # change to the judge does not undo it): compared from where it left the default branch.
           git -C trusted fetch -q --no-tags "https://github.com/$CANDIDATE_REPOSITORY" "$CANDIDATE"
@@ -157,7 +161,7 @@ jobs:
             --approvals approvals --out verdict || status=$?
           cat verdict/summary.md >> "$GITHUB_STEP_SUMMARY"
           exit 0
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: api-gate-verdict
@@ -173,7 +177,7 @@ jobs:
     permissions:
       statuses: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
           name: api-gate-verdict
