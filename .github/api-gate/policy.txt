@@ -1,0 +1,8 @@
+# Which listings of the API gate need the owner's signed approval when they differ from the baseline ("block") and
+# which are only reported ("report"). A listing not named here blocks. Changing this file changes the judge: it needs
+# a new trust record signed by the owner (tools/ApiGate/README.md).
+block PublicApi.Gameplay.txt
+block PublicApi.Extension.txt
+block PublicApi.Tooling.txt
+block PublicApi.Unsupported.txt
+block ScriptSurface.txt

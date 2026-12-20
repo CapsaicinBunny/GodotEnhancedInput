@@ -1,0 +1,185 @@
+name: API gate
+
+# The API compatibility gate (tools/ApiGate/README.md). It compares the add-on a pull request (or main) would ship with
+# the approved baseline that the owner's signed trust record pins (.github/api-gate/trust.txt), and passes only when
+# the two are the same, or when an approval record the owner signed names exactly this baseline, this candidate and
+# this difference. A pull request cannot approve its own compatibility changes: this workflow, the checker, its policy
+# and the owner's public keys are always the default branch's, because a workflow_run workflow runs from the default
+# branch whatever the triggering run was, and the approval records live on the approvals branch, signed.
+#
+# Three jobs, each with only what it needs:
+#   build   no token, no secrets: compiles the baseline and the candidate (the default branch's project files with only
+#           the revision's addons/godot_enhanced_input, and the packaged add-on in a clean project). Nothing it compiles
+#           is run.
+#   judge   read-only: checks the trust record, re-makes each package with git archive and checks it against what build
+#           compiled, lists every assembly with the default branch's checker (metadata only), and judges.
+#   report  statuses: write and nothing else: posts the verdict as the "API gate" commit status on the candidate.
+# Require the "API gate" status on main (.github/rulesets/main.json); see the README for the owner's one-time setup.
+
+on:
+  workflow_run:
+    workflows: [ CI ]
+    types: [ requested ]
+
+permissions: {}
+
+concurrency:
+  group: api-gate-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: true
+
+env:
+  CANDIDATE: ${{ github.event.workflow_run.head_sha }}
+  CANDIDATE_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
+  TRIGGER_EVENT: ${{ github.event.workflow_run.event }}
+  REPOSITORY: ${{ github.repository }}
+  APPROVALS_BRANCH: api-approvals
+
+jobs:
+  build:
+    name: Build baseline and candidate (unprivileged)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: {}
+    steps:
+      - name: Check out the default branch (the trusted build files)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: trusted
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check out the candidate
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.CANDIDATE_REPOSITORY }}
+          ref: ${{ env.CANDIDATE }}
+          path: candidate
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: ./trusted/.github/actions/setup-dotnet
+      - name: Build the baseline the trust record names
+        run: |
+          baseline=$(sed -nE 's/^baseline ([0-9a-f]{40})$/\1/p' trusted/.github/api-gate/trust.txt)
+          bash trusted/.github/api-gate/build.sh trusted trusted "$baseline" out/baseline
+      - name: Build the candidate
+        run: bash trusted/.github/api-gate/build.sh trusted candidate "$CANDIDATE" out/candidate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: api-gate-build
+          path: out
+          retention-days: 7
+
+  judge:
+    name: Judge (trusted, read-only)
+    needs: build
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the default branch (the checker, its policy, the keys and the trust record)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: trusted
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check out the candidate (read as data only)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.CANDIDATE_REPOSITORY }}
+          ref: ${{ env.CANDIDATE }}
+          path: candidate
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Fetch the approval records
+        run: |
+          mkdir -p approvals
+          if git -C trusted fetch --depth=1 origin "$APPROVALS_BRANCH" 2>/dev/null; then
+            git -C trusted archive FETCH_HEAD | tar -x -C approvals
+          fi
+          ls -la approvals
+      - uses: ./trusted/.github/actions/setup-dotnet
+      - name: Build the checker from the default branch
+        run: dotnet build trusted/tools/ApiGate/ApiGate.csproj -c Release -p:RestoreLockedMode=true -o gate -nologo -v:q
+      - uses: actions/download-artifact@v4
+        with:
+          name: api-gate-build
+          path: built
+      - name: Check that what build compiled is each revision's package
+        run: |
+          baseline=$(sed -nE 's/^baseline ([0-9a-f]{40})$/\1/p' trusted/.github/api-gate/trust.txt)
+          echo "BASELINE=$baseline" >> "$GITHUB_ENV"
+          for side in baseline:trusted:$baseline candidate:candidate:$CANDIDATE; do
+            IFS=: read -r name repo commit <<< "$side"
+            git -C "$repo" archive --format=zip --output="$RUNNER_TEMP/$name.zip" "$commit" addons/godot_enhanced_input
+            [[ "$(sha256sum < "$RUNNER_TEMP/$name.zip" | cut -d' ' -f1)" == "$(cat "built/$name/package.sha256")" ]] \
+              || { echo "::error::The $name package build compiled is not $commit's."; exit 1; }
+            cmp -s "$RUNNER_TEMP/$name.zip" "built/$name/package.zip" || { echo "::error::The $name package differs."; exit 1; }
+            mkdir -p "src/$name" && unzip -q "$RUNNER_TEMP/$name.zip" -d "src/$name"
+          done
+          pinned=$(sed -nE 's/^baseline-addon-tree ([0-9a-f]{40})$/\1/p' trusted/.github/api-gate/trust.txt)
+          [[ "$(git -C trusted rev-parse "$BASELINE:addons/godot_enhanced_input")" == "$pinned" ]] \
+            || { echo "::error::The baseline's add-on tree is not the one the trust record pins."; exit 1; }
+      - name: List the assemblies (metadata only)
+        run: |
+          dotnet gate/ApiGate.dll list --assembly built/baseline/package/ConsumerSmoke.dll --out lists/baseline --source src/baseline
+          dotnet gate/ApiGate.dll list --assembly built/baseline/source/GodotEnhancedInput.dll --out lists/baseline-source --source src/baseline
+          dotnet gate/ApiGate.dll list --assembly built/candidate/source/GodotEnhancedInput.dll --out lists/candidate --source src/candidate
+          dotnet gate/ApiGate.dll list --assembly built/candidate/package/ConsumerSmoke.dll --out lists/candidate-package --source src/candidate
+      - name: Check the checker still reproduces the baseline's own committed listings
+        run: |
+          for tier in Gameplay Extension Tooling; do
+            git -C trusted show "$BASELINE:GodotEnhancedInput.Tests/Api/PublicApi.$tier.txt" > "$RUNNER_TEMP/committed.txt"
+            cmp "$RUNNER_TEMP/committed.txt" "lists/baseline-source/PublicApi.$tier.txt" \
+              || { echo "::error::The checker no longer reproduces the baseline's committed $tier listing."; exit 1; }
+          done
+      - name: Judge
+        run: |
+          parents=$(git -C candidate rev-list --parents -n 1 "$CANDIDATE" | cut -d' ' -f2-)
+          also=(); for p in $parents; do also+=(--also-candidate "$p"); done
+          # On main, a merge commit carries the approval of the pull request head it merged (its parent).
+          if [[ "$TRIGGER_EVENT" != push ]]; then also=(); fi
+          status=0
+          dotnet gate/ApiGate.dll judge --repository "$REPOSITORY" --baseline "$BASELINE" --candidate "$CANDIDATE" "${also[@]}" \
+            --baseline-dir lists/baseline --candidate-dir lists/candidate --package-dir lists/candidate-package \
+            --trusted-root trusted --checker-tree "$(git -C trusted rev-parse HEAD:tools/ApiGate)" \
+            --candidate-root candidate --candidate-checker-tree "$(git -C candidate rev-parse HEAD:tools/ApiGate 2>/dev/null || echo none)" \
+            --approvals approvals --out verdict || status=$?
+          cat verdict/summary.md >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: api-gate-verdict
+          path: verdict
+          retention-days: 30
+
+  report:
+    name: Report the verdict
+    needs: judge
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: api-gate-verdict
+          path: verdict
+      - name: Post the "API gate" status on the candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          verdict=$(head -1 verdict/verdict.txt 2>/dev/null || echo error)
+          reason=$(sed -n 2p verdict/verdict.txt 2>/dev/null | cut -c1-130)
+          case "$verdict" in
+            pass) state=success; description="No unapproved API difference" ;;
+            fail) state=failure; description="${reason:-Unapproved API difference}" ;;
+            *)    state=error;   description="The gate did not reach a verdict" ;;
+          esac
+          gh api "repos/$REPOSITORY/statuses/$CANDIDATE" -f state="$state" -f context="API gate" \
+            -f description="$description" -f target_url="$GITHUB_SERVER_URL/$REPOSITORY/actions/runs/$GITHUB_RUN_ID"
