@@ -1,0 +1,21 @@
+Engine: 2dog 4.8.0.233, starting Godot instance...
+Engine: Godot instance created successfully!
+Godot Engine (2dog) v4.8.stable.mono.2dog.f308f9335 (2026-12-11 08:11:21 UTC) - https://2dog.dev
+
+Engine: Godot started successfully!
+[[32m+0[m/[31mx0[m/[33m?0[m] GodotEnhancedInput.Tests.dll (net10.0|x64) - GodotEnhancedInput.Tests.Pipeline.LatencyTests.Latency_WallClock (3s)
+
+latency [burst of 32 key events] worst tick sample 108: 7580.70 µs, 0 bytes, collections by generation 0/0/0
+latency [burst of 32 key events] intake: median 11.30 µs, p95 21.00, p99 29.90, worst 34277.50: 11.30 µs per tick (median of 7×400), 0 bytes per tick
+latency [burst of 32 key events] event to Started callback: median 1483.60 µs, p95 1758.50, p99 2882.90, worst 7237.60: 1483.60 µs per tick (median of 7×400), 0 bytes per tick
+latency [burst of 32 key events] tick (evaluation + dispatch): median 1744.40 µs, p95 2067.80, p99 3412.40, worst 7580.70: 1744.40 µs per tick (median of 7×400), 0 bytes per tick
+latency [burst of 32 key events] frame publication: median 12.30 µs, p95 28.10, p99 41.80, worst 45.30: 12.30 µs per tick (median of 7×400), 0 bytes per tick
+latency [burst of 32 key events]: 0/400 missed updates, 0 bytes per pressed tick at most: 0.00 µs per tick (median of 7×400), 0 bytes per tick
+Engine: Godot instance destroyed.
+
+[32mTest run summary: Passed![90m - [mD:\a\GodotEnhancedInput\GodotEnhancedInput\GodotEnhancedInput.Tests\bin\Debug\net10.0\GodotEnhancedInput.Tests.dll (net10.0|x64)
+[m  total: 1
+  failed: 0
+[32m  succeeded: 1
+[m  skipped: 0
+  duration: 4s 594ms

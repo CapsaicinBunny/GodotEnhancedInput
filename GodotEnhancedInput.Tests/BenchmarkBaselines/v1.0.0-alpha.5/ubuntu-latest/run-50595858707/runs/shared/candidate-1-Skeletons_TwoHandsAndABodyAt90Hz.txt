@@ -1,0 +1,2 @@
+skeletons: 2 hands + body at 90 Hz (build + commit + tick), 3010 bytes per committed snapshot: 35.34 µs per tick (median of 7×400), 13548 bytes per tick
+skeletons held (tick only): 0.00 µs per tick (median of 7×400), 0 bytes per tick

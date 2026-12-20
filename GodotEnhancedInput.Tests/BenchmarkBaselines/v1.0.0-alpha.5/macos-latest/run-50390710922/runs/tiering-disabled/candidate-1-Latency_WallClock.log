@@ -1,0 +1,162 @@
+Engine: 2dog 4.8.0.233, starting Godot instance...
+Engine: Godot instance created successfully!
+Godot Engine (2dog) v4.8.stable.mono.2dog.f308f9335 (2026-12-11 08:11:21 UTC) - https://2dog.dev
+
+Engine: Godot started successfully!
+[[32m+0[m/[31mx0[m/[33m?0[m] GodotEnhancedInput.Tests.dll (net10.0|arm64)(3s)
+
+latency [idle] worst tick sample 290: 233.58 µs, 0 bytes, collections by generation 0/0/0
+latency [idle] intake: median 0.50 µs, p95 1.88, p99 10.00, worst 21.29: 0.50 µs per tick (median of 7×400), 0 bytes per tick
+latency [idle] event to Started callback: median 0.88 µs, p95 2.33, p99 7.21, worst 30.58: 0.88 µs per tick (median of 7×400), 0 bytes per tick
+latency [idle] tick (evaluation + dispatch): median 43.67 µs, p95 125.58, p99 141.12, worst 233.58: 43.67 µs per tick (median of 7×400), 0 bytes per tick
+latency [idle] frame publication: median 5.04 µs, p95 14.33, p99 15.12, worst 38.21: 5.04 µs per tick (median of 7×400), 0 bytes per tick
+latency [idle]: 0/400 missed updates, 0 bytes per pressed tick at most: 0.00 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion] worst tick sample 175: 349.96 µs, 0 bytes, collections by generation 0/0/0
+latency [steady motion] intake: median 0.79 µs, p95 2.17, p99 3.92, worst 8.46: 0.79 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion] event to Started callback: median 0.83 µs, p95 1.29, p99 3.25, worst 9.79: 0.83 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion] tick (evaluation + dispatch): median 56.29 µs, p95 73.92, p99 163.54, worst 349.96: 56.29 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion] frame publication: median 5.21 µs, p95 6.92, p99 15.71, worst 33.21: 5.21 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion]: 0/400 missed updates, 66680 bytes per pressed tick at most: 0.00 µs per tick (median of 7×400), 66680 bytes per tick
+ERROR: System.InvalidOperationException: Handle is not initialized.
+   at Godot.Bridge.ScriptManagerBridge.RaiseEventSignalViaTrampoline( raiseSignalTrampoline, IntPtr ownerGCHandlePtr, godot_variant** args, Int32 argCount, godot_variant_call_error* refCallError, godot_bool* outOwnerIsNull)
+   at: void Godot.NativeInterop.ExceptionUtils.LogException(System.Exception) (<unknown>:0)
+   C# backtrace (most recent call first):
+       [0] void Godot.NativeInterop.ExceptionUtils.LogException(System.Exception)
+       [1] void Godot.Bridge.ScriptManagerBridge.RaiseEventSignalViaTrampoline(System.Void(System.Object, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant_call_error&), nint, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop.godot_variant_call_error*, Godot.NativeInterop.godot_bool*)
+       [2] int Godot.NativeCalls.godot_icall_2_931(nint, nint, Godot.NativeInterop.godot_string_name, System.ReadOnlySpan`1[Godot.Variant], Godot.NativeInterop.godot_string_name)
+       [3] Godot.Error Godot.GodotObject.EmitSignal(Godot.StringName, Godot.Variant[])
+       [4] void GodotEnhancedInput.InputPlayer.Raise(GodotEnhancedInput.EnhancedInputAction, GodotEnhancedInput.ActionState, GodotEnhancedInput.ActionEvents) (/Users/runner/work/_temp/gei-target/addons/godot_enhanced_input/Runtime/InputPlayer.Tick.cs:1049)
+       [5] void GodotEnhancedInput.InputPlayer.Dispatch(bool) (/Users/runner/work/_temp/gei-target/addons/godot_enhanced_input/Runtime/InputPlayer.Tick.cs:979)
+       [6] void GodotEnhancedInput.InputPlayer.Tick(double) (/Users/runner/work/_temp/gei-target/addons/godot_enhanced_input/Runtime/InputPlayer.Tick.cs:107)
+       [7] void GodotEnhancedInput.EnhancedInput.TickOne(GodotEnhancedInput.UserState, double, bool) (/Users/runner/work/_temp/gei-target/addons/godot_enhanced_input/Runtime/EnhancedInput.Users.cs:262)
+       [8] void GodotEnhancedInput.EnhancedInput.TickUsers(double, bool) (/Users/runner/work/_temp/gei-target/addons/godot_enhanced_input/Runtime/EnhancedInput.Users.cs:245)
+       [9] void GodotEnhancedInput.Tests.Pipeline.LatencyTests.Latency_WallClock() (/Users/runner/work/_temp/gei-target/GodotEnhancedInput.Tests/Pipeline/LatencyTests.cs:322)
+       [10] object System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(object, System.IntPtr*)
+       [11] object System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(object, System.Reflection.BindingFlags)
+       [12] object System.Reflection.RuntimeMethodInfo.Invoke(object, System.Reflection.BindingFlags, System.Reflection.Binder, System.Object[], System.Globalization.CultureInfo)
+       [13] void Xunit.v3.TestRunner`2+<>c__DisplayClass5_0+<<InvokeTest>b__1>d.MoveNext() (/_/src/xunit.v3.core/Runners/TestRunner.cs:167)
+       [14] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [15] System.Threading.Tasks.ValueTask Xunit.v3.TestRunner`2+<>c__DisplayClass5_0.<InvokeTest>b__1()
+       [16] void Xunit.v3.ExceptionAggregator+<RunAsync>d__13.MoveNext() (/_/src/xunit.v3.core/Exceptions/ExceptionAggregator.cs:124)
+       [17] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [18] System.Threading.Tasks.ValueTask Xunit.v3.ExceptionAggregator.RunAsync(System.Func`1[System.Threading.Tasks.ValueTask])
+       [19] System.Threading.Tasks.ValueTask Xunit.v3.TestRunner`2+<>c__DisplayClass5_0.<InvokeTest>b__0() (/_/src/xunit.v3.core/Runners/TestRunner.cs:144)
+       [20] void Xunit.v3.ExecutionTimer+<MeasureAsync>d__2.MoveNext() (/_/src/xunit.v3.core/Utility/ExecutionTimer.cs:58)
+       [21] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [22] System.Threading.Tasks.ValueTask`1[System.TimeSpan] Xunit.v3.ExecutionTimer.MeasureAsync(System.Func`1[System.Threading.Tasks.ValueTask])
+       [23] System.Threading.Tasks.ValueTask`1[System.TimeSpan] Xunit.v3.TestRunner`2.InvokeTest(TContext, object) (/_/src/xunit.v3.core/Runners/TestRunner.cs:143)
+       [24] void Xunit.v3.ExceptionAggregator+<RunAsync>d__14`1.MoveNext() (/_/src/xunit.v3.core/Exceptions/ExceptionAggregator.cs:146)
+       [25] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [26] void Xunit.v3.TestRunner`2+<>c__DisplayClass15_1+<<RunTest>g__runTest|0>d.MoveNext() (/_/src/xunit.v3.core/Runners/TestRunner.cs:388)
+       [27] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [28] void Xunit.v3.TestRunner`2+<>c__DisplayClass15_1.<RunTest>g__runTest|0(object)
+       [29] void System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext, System.Threading.ContextCallback, object)
+       [30] void Xunit.v3.TestRunner`2+<RunTest>d__15.MoveNext() (/_/src/xunit.v3.core/Runners/TestRunner.cs:356)
+       [31] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [32] System.Threading.Tasks.ValueTask`1[System.TimeSpan] Xunit.v3.TestRunner`2.RunTest(TContext)
+       [33] void Xunit.v3.ExceptionAggregator+<RunAsync>d__14`1.MoveNext() (/_/src/xunit.v3.core/Exceptions/ExceptionAggregator.cs:146)
+       [34] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [35] void Xunit.v3.TestRunnerBase`2+<Run>d__13.MoveNext() (/_/src/xunit.v3.core/Runners/TestRunnerBase.cs:427)
+       [36] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [37] System.Threading.Tasks.ValueTask`1[Xunit.v3.RunSummary] Xunit.v3.TestRunnerBase`2.Run(TContext)
+       [38] void Xunit.v3.XunitTestRunner+<Run>d__2.MoveNext() (/_/src/xunit.v3.core/Runners/XunitTestRunner.cs:55)
+       [39] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [40] System.Threading.Tasks.ValueTask`1[Xunit.v3.RunSummary] Xunit.v3.XunitTestRunner.Run(Xunit.v3.IXunitTest, Xunit.v3.IMessageBus, System.Object[], Xunit.Sdk.ExplicitOption, Xunit.v3.ExceptionAggregator, System.Threading.CancellationTokenSource, System.Collections.Generic.IReadOnlyCollection`1[Xunit.v3.IBeforeAfterTestAttribute])
+       [41] void Xunit.v3.TestCaseRunner`3+<RunTestCase>d__3.MoveNext() (/_/src/xunit.v3.core/Runners/TestCaseRunner.cs:74)
+       [42] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [43] System.Threading.Tasks.ValueTask`1[Xunit.v3.RunSummary] Xunit.v3.TestCaseRunner`3.RunTestCase(TContext, System.Exception)
+       [44] void Xunit.v3.XunitTestCaseRunnerBase`3+<RunTestCase>d__0.MoveNext() (/_/src/xunit.v3.core/Runners/XunitTestCaseRunnerBase.cs:38)
+       [45] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [46] System.Threading.Tasks.ValueTask`1[Xunit.v3.RunSummary] Xunit.v3.XunitTestCaseRunnerBase`3.RunTestCase(TContext, System.Exception)
+       [47] void Xunit.v3.ExceptionAggregator+<RunAsync>d__14`1.MoveNext() (/_/src/xunit.v3.core/Exceptions/ExceptionAggregator.cs:146)
+       [48] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [49] void Xunit.v3.TestCaseRunnerBase`2+<Run>d__5.MoveNext() (/_/src/xunit.v3.core/Runners/TestCaseRunnerBase.cs:196)
+       [50] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [51] System.Threading.Tasks.ValueTask`1[Xunit.v3.RunSummary] Xunit.v3.TestCaseRunnerBase`2.Run(TContext)
+       [52] void Xunit.v3.XunitTestCaseRunner+<Run>d__4.MoveNext() (/_/src/xunit.v3.core/Runners/XunitTestCaseRunner.cs:72)
+       [53] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [54] System.Threading.Tasks.ValueTask`1[Xunit.v3.RunSummary] Xunit.v3.XunitTestCaseRunner.Run(Xunit.v3.IXunitTestCase, System.Collections.Generic.IReadOnlyCollection`1[Xunit.v3.IXunitTest], Xunit.v3.IMessageBus, Xunit.v3.ExceptionAggregator, System.Threading.CancellationTokenSource, string, string, Xunit.Sdk.ExplicitOption, System.Object[])
+       [55] void Xunit.v3.XunitRunnerHelper+<RunXunitTestCase>d__3.MoveNext() (/_/src/xunit.v3.core/Internal/XunitRunnerHelper.cs:224)
+       [56] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [57] System.Threading.Tasks.ValueTask`1[Xunit.v3.RunSummary] Xunit.v3.XunitRunnerHelper.RunXunitTestCase(Xunit.v3.IXunitTestCase, Xunit.v3.IMessageBus, System.Threading.CancellationTokenSource, Xunit.v3.ExceptionAggregator, Xunit.Sdk.ExplicitOption, System.Object[])
+       [58] void Xunit.v3.TestMethodRunner`3+<RunTestCases>d__7.MoveNext() (/_/src/xunit.v3.core/Runners/TestMethodRunner.cs:250)
+       [59] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [60] System.Threading.Tasks.ValueTask`1[Xunit.v3.RunSummary] Xunit.v3.TestMethodRunner`3.RunTestCases(TContext, System.Exception)
+       [61] void Xunit.v3.ExceptionAggregator+<RunAsync>d__14`1.MoveNext() (/_/src/xunit.v3.core/Exceptions/ExceptionAggregator.cs:146)
+       [62] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [63] void Xunit.v3.TestMethodRunner`3+<Run>d__6.MoveNext() (/_/src/xunit.v3.core/Runners/TestMethodRunner.cs:201)
+       [64] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [65] System.Threading.Tasks.ValueTask`1[Xunit.v3.RunSummary] Xunit.v3.TestMethodRunner`3.Run(TContext)
+       [66] void Xunit.v3.XunitTestMethodRunner+<Run>d__4.MoveNext() (/_/src/xunit.v3.core/Runners/XunitTestMethodRunner.cs:59)
+       [67] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [68] System.Threading.Tasks.ValueTask`1[Xunit.v3.RunSummary] Xunit.v3.XunitTestMethodRunner.Run(Xunit.v3.IXunitTestMethod, System.Collections.Generic.IReadOnlyCollection`1[Xunit.v3.IXunitTestCase], Xunit.Sdk.ExplicitOption, Xunit.v3.IMessageBus, Xunit.v3.ExceptionAggregator, System.Threading.CancellationTokenSource, System.Object[])
+       [69] void Xunit.v3.TestClassRunner`4+<RunTestMethods>d__9.MoveNext() (/_/src/xunit.v3.core/Runners/TestClassRunner.cs:303)
+       [70] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [71] System.Threading.Tasks.ValueTask`1[Xunit.v3.RunSummary] Xunit.v3.TestClassRunner`4.RunTestMethods(TContext, System.Exception)
+       [72] void Xunit.v3.ExceptionAggregator+<RunAsync>d__14`1.MoveNext() (/_/src/xunit.v3.core/Exceptions/ExceptionAggregator.cs:146)
+       [73] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [74] void Xunit.v3.TestClassRunner`4+<Run>d__8.MoveNext() (/_/src/xunit.v3.core/Runners/TestClassRunner.cs:235)
+       [75] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [76] System.Threading.Tasks.ValueTask`1[Xunit.v3.RunSummary] Xunit.v3.TestClassRunner`4.Run(TContext)
+       [77] void Xunit.v3.ExceptionAggregator+<RunAsync>d__14`1.MoveNext() (/_/src/xunit.v3.core/Exceptions/ExceptionAggregator.cs:146)
+       [78] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [79] void Xunit.v3.XunitTestClassRunner+<Run>d__4.MoveNext() (/_/src/xunit.v3.core/Runners/XunitTestClassRunner.cs:67)
+       [80] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [81] System.Threading.Tasks.ValueTask`1[Xunit.v3.RunSummary] Xunit.v3.XunitTestCollectionRunner.RunTestClass(Xunit.v3.XunitTestCollectionRunnerContext, Xunit.v3.IXunitTestClass, System.Collections.Generic.IReadOnlyCollection`1[Xunit.v3.IXunitTestCase]) (/_/src/xunit.v3.core/Runners/XunitTestCollectionRunner.cs:88)
+       [82] void Xunit.v3.TestCollectionRunner`4+<RunTestClasses>d__7.MoveNext() (/_/src/xunit.v3.core/Runners/TestCollectionRunner.cs:257)
+       [83] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [84] System.Threading.Tasks.ValueTask`1[Xunit.v3.RunSummary] Xunit.v3.TestCollectionRunner`4.RunTestClasses(TContext, System.Exception)
+       [85] void Xunit.v3.ExceptionAggregator+<RunAsync>d__14`1.MoveNext() (/_/src/xunit.v3.core/Exceptions/ExceptionAggregator.cs:146)
+       [86] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [87] void Xunit.v3.TestCollectionRunner`4+<Run>d__6.MoveNext() (/_/src/xunit.v3.core/Runners/TestCollectionRunner.cs:202)
+       [88] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [89] System.Threading.Tasks.ValueTask`1[Xunit.v3.RunSummary] Xunit.v3.TestCollectionRunner`4.Run(TContext)
+       [90] void Xunit.v3.XunitTestCollectionRunner+<Run>d__4.MoveNext() (/_/src/xunit.v3.core/Runners/XunitTestCollectionRunner.cs:66)
+       [91] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [92] void Xunit.v3.XunitTestAssemblyRunnerBaseContext`2+<RunTestCollection>d__38.MoveNext() (/_/src/xunit.v3.core/Runners/XunitTestAssemblyRunnerBaseContext.cs:164)
+       [93] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [94] System.Threading.Tasks.ValueTask`1[Xunit.v3.RunSummary] Xunit.v3.XunitTestAssemblyRunnerBaseContext`2.RunTestCollection(Xunit.v3.IXunitTestCollection, System.Collections.Generic.IReadOnlyCollection`1[TTestCase], Xunit.v3.ITestCaseOrderer)
+       [95] void Xunit.v3.TestAssemblyRunner`4+<RunTestCollections>d__10.MoveNext() (/_/src/xunit.v3.core/Runners/TestAssemblyRunner.cs:286)
+       [96] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [97] System.Threading.Tasks.ValueTask`1[Xunit.v3.RunSummary] Xunit.v3.TestAssemblyRunner`4.RunTestCollections(TContext, System.Exception)
+       [98] void Xunit.v3.XunitTestAssemblyRunnerBase`4+<RunTestCollections>d__4.MoveNext() (/_/src/xunit.v3.core/Runners/XunitTestAssemblyRunnerBase.cs:106)
+       [99] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [100] System.Threading.Tasks.ValueTask`1[Xunit.v3.RunSummary] Xunit.v3.XunitTestAssemblyRunnerBase`4.RunTestCollections(TContext, System.Exception)
+       [101] void Xunit.v3.ExceptionAggregator+<RunAsync>d__14`1.MoveNext() (/_/src/xunit.v3.core/Exceptions/ExceptionAggregator.cs:146)
+       [102] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [103] void Xunit.v3.TestAssemblyRunner`4+<Run>d__9.MoveNext() (/_/src/xunit.v3.core/Runners/TestAssemblyRunner.cs:234)
+       [104] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [105] System.Threading.Tasks.ValueTask`1[Xunit.v3.RunSummary] Xunit.v3.TestAssemblyRunner`4.Run(TContext)
+       [106] void Xunit.v3.XunitTestAssemblyRunner+<Run>d__4.MoveNext() (/_/src/xunit.v3.core/Runners/XunitTestAssemblyRunner.cs:55)
+       [107] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [108] System.Threading.Tasks.ValueTask`1[Xunit.v3.RunSummary] Xunit.v3.XunitTestAssemblyRunner.Run(Xunit.v3.IXunitTestAssembly, System.Collections.Generic.IReadOnlyCollection`1[Xunit.v3.IXunitTestCase], Xunit.Sdk.IMessageSink, Xunit.Sdk.ITestFrameworkExecutionOptions, System.Threading.CancellationToken)
+       [109] void twodog.Testing.Xunit.GodotTestFrameworkExecutor+<RunTestCases>d__1.MoveNext()
+       [110] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [111] System.Threading.Tasks.ValueTask twodog.Testing.Xunit.GodotTestFrameworkExecutor.RunTestCases(System.Collections.Generic.IReadOnlyCollection`1[Xunit.v3.IXunitTestCase], Xunit.Sdk.IMessageSink, Xunit.Sdk.ITestFrameworkExecutionOptions, System.Threading.CancellationToken)
+       [112] void Xunit.v3.TestFrameworkExecutor`1+<>c__DisplayClass11_0+<<Xunit-v3-ITestFrameworkExecutor-RunTestCases>b__0>d.MoveNext() (/_/src/xunit.v3.core/Framework/TestFrameworkExecutor.cs:90)
+       [113] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [114] void Xunit.v3.TestFrameworkExecutor`1+<>c__DisplayClass11_0.<Xunit.v3.ITestFrameworkExecutor.RunTestCases>b__0(object)
+       [115] void System.Threading.QueueUserWorkItemCallback.Execute()
+       [116] bool System.Threading.ThreadPoolWorkQueue.Dispatch()
+       [117] void System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()
+       [118] void System.Threading.Thread.StartCallback()
+latency [burst of 32 key events] worst tick sample 180: 4402.04 µs, 0 bytes, collections by generation 0/0/0
+latency [burst of 32 key events] intake: median 11.96 µs, p95 34.46, p99 56.04, worst 98.58: 11.96 µs per tick (median of 7×400), 0 bytes per tick
+latency [burst of 32 key events] event to Started callback: median 541.08 µs, p95 1452.38, p99 1857.33, worst 4273.50: 541.08 µs per tick (median of 7×400), 0 bytes per tick
+latency [burst of 32 key events] tick (evaluation + dispatch): median 644.33 µs, p95 1726.17, p99 2173.88, worst 4402.04: 644.33 µs per tick (median of 7×400), 0 bytes per tick
+latency [burst of 32 key events] frame publication: median 8.50 µs, p95 25.88, p99 29.58, worst 35.17: 8.50 µs per tick (median of 7×400), 0 bytes per tick
+latency [burst of 32 key events]: 0/400 missed updates, 0 bytes per pressed tick at most: 0.00 µs per tick (median of 7×400), 0 bytes per tick
+latency [context switch every tick] worst tick sample 280: 3413.08 µs, 9008 bytes, collections by generation 1/0/0
+latency [context switch every tick] intake: median 0.62 µs, p95 5.46, p99 11.12, worst 47.83: 0.62 µs per tick (median of 7×400), 0 bytes per tick
+latency [context switch every tick] event to Started callback: median 286.58 µs, p95 865.25, p99 1039.96, worst 3288.08: 286.58 µs per tick (median of 7×400), 0 bytes per tick
+latency [context switch every tick] tick (evaluation + dispatch): median 376.21 µs, p95 1158.83, p99 1580.58, worst 3413.08: 376.21 µs per tick (median of 7×400), 0 bytes per tick
+latency [context switch every tick] frame publication: median 20.96 µs, p95 60.71, p99 84.00, worst 107.08: 20.96 µs per tick (median of 7×400), 0 bytes per tick
+latency [context switch every tick]: 0/400 missed updates, 12880 bytes per pressed tick at most: 0.00 µs per tick (median of 7×400), 12880 bytes per tick
+Engine: Godot instance destroyed.
+
+[32mTest run summary: Passed![90m - [m/Users/runner/work/_temp/gei-target/GodotEnhancedInput.Tests/bin/Debug/net10.0/GodotEnhancedInput.Tests.dll (net10.0|arm64)
+[m  total: 1
+  failed: 0
+[32m  succeeded: 1
+[m  skipped: 0
+  duration: 5s 416ms

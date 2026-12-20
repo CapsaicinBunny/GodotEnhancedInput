@@ -1,0 +1,16 @@
+sha=deb553624271054e7bd26f867c85dbd538d73747
+tree=0a87fab57296e5bfbd1972d97a3be53fa993a54b
+ref=v1.0.0-alpha.5
+run=50592089736
+date=2026-12-20T06:39:21Z
+suite=fast
+schema=2
+configuration=Debug-Optimize
+engine=4.8.0.233
+fixtures=035973b2680599fab5d4271090e3658fe4831550
+os=Linux
+arch=X64
+cpu=Intel(R) Xeon(R) 6975P-C
+cores=4
+dotnet=10.0.405
+godot-sdk=4.8.0

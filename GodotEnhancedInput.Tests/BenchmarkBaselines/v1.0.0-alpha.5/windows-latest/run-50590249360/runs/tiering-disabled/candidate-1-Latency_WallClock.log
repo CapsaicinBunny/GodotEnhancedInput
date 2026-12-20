@@ -1,0 +1,39 @@
+Engine: 2dog 4.8.0.233, starting Godot instance...
+Engine: Godot instance created successfully!
+Godot Engine (2dog) v4.8.stable.mono.2dog.f308f9335 (2026-12-11 08:11:21 UTC) - https://2dog.dev
+
+Engine: Godot started successfully!
+[[32m+0[m/[31mx0[m/[33m?0[m] GodotEnhancedInput.Tests.dll (net10.0|x64)(3s)
+
+latency [idle] worst tick sample 189: 136.80 µs, 0 bytes, collections by generation 0/0/0
+latency [idle] intake: median 1.00 µs, p95 1.70, p99 2.40, worst 2.60: 1.00 µs per tick (median of 7×400), 0 bytes per tick
+latency [idle] event to Started callback: median 1.50 µs, p95 2.20, p99 4.10, worst 21.20: 1.50 µs per tick (median of 7×400), 0 bytes per tick
+latency [idle] tick (evaluation + dispatch): median 66.90 µs, p95 94.10, p99 99.40, worst 136.80: 66.90 µs per tick (median of 7×400), 0 bytes per tick
+latency [idle] frame publication: median 9.30 µs, p95 10.70, p99 20.10, worst 23.60: 9.30 µs per tick (median of 7×400), 0 bytes per tick
+latency [idle]: 0/400 missed updates, 0 bytes per pressed tick at most: 0.00 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion] worst tick sample 5: 142.40 µs, 16760 bytes, collections by generation 0/0/0
+latency [steady motion] intake: median 1.50 µs, p95 2.50, p99 3.70, worst 9.80: 1.50 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion] event to Started callback: median 1.60 µs, p95 2.20, p99 5.50, worst 21.00: 1.60 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion] tick (evaluation + dispatch): median 99.10 µs, p95 127.10, p99 130.20, worst 142.40: 99.10 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion] frame publication: median 9.90 µs, p95 11.00, p99 16.70, worst 34.40: 9.90 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion]: 0/400 missed updates, 66680 bytes per pressed tick at most: 0.00 µs per tick (median of 7×400), 66680 bytes per tick
+latency [burst of 32 key events] worst tick sample 370: 1318.70 µs, 0 bytes, collections by generation 0/0/0
+latency [burst of 32 key events] intake: median 16.60 µs, p95 18.50, p99 31.50, worst 42.40: 16.60 µs per tick (median of 7×400), 0 bytes per tick
+latency [burst of 32 key events] event to Started callback: median 817.30 µs, p95 857.50, p99 1048.40, worst 1111.90: 817.30 µs per tick (median of 7×400), 0 bytes per tick
+latency [burst of 32 key events] tick (evaluation + dispatch): median 944.10 µs, p95 988.10, p99 1193.00, worst 1318.70: 944.10 µs per tick (median of 7×400), 0 bytes per tick
+latency [burst of 32 key events] frame publication: median 15.00 µs, p95 17.20, p99 26.30, worst 38.50: 15.00 µs per tick (median of 7×400), 0 bytes per tick
+latency [burst of 32 key events]: 0/400 missed updates, 0 bytes per pressed tick at most: 0.00 µs per tick (median of 7×400), 0 bytes per tick
+latency [context switch every tick] worst tick sample 93: 664.30 µs, 12880 bytes, collections by generation 0/0/0
+latency [context switch every tick] intake: median 1.20 µs, p95 2.10, p99 2.80, worst 5.30: 1.20 µs per tick (median of 7×400), 0 bytes per tick
+latency [context switch every tick] event to Started callback: median 427.00 µs, p95 462.20, p99 473.40, worst 504.00: 427.00 µs per tick (median of 7×400), 0 bytes per tick
+latency [context switch every tick] tick (evaluation + dispatch): median 583.50 µs, p95 604.90, p99 624.30, worst 664.30: 583.50 µs per tick (median of 7×400), 0 bytes per tick
+latency [context switch every tick] frame publication: median 32.00 µs, p95 41.90, p99 48.80, worst 61.70: 32.00 µs per tick (median of 7×400), 0 bytes per tick
+latency [context switch every tick]: 0/400 missed updates, 12880 bytes per pressed tick at most: 0.00 µs per tick (median of 7×400), 12880 bytes per tick
+Engine: Godot instance destroyed.
+
+[32mTest run summary: Passed![90m - [mD:\a\_temp\gei-target\GodotEnhancedInput.Tests\bin\Debug\net10.0\GodotEnhancedInput.Tests.dll (net10.0|x64)
+[m  total: 1
+  failed: 0
+[32m  succeeded: 1
+[m  skipped: 0
+  duration: 5s 971ms

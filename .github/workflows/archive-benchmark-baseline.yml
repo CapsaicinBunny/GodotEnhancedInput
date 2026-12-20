@@ -1,0 +1,65 @@
+name: Archive benchmark baseline
+
+# Manual only (Actions › Archive benchmark baseline › Run workflow). Copies the stored measurements of finished Runtime
+# benchmarks runs (their benchmark-runs-* artifacts, which expire after 90 days) into the layout of the committed
+# baselines, GodotEnhancedInput.Tests/BenchmarkBaselines (see its README.md), with provenance and checksums:
+#   gh workflow run archive-benchmark-baseline.yml -f runs="49403295308 50589285573"
+# It changes nothing in the repository and deletes nothing: the result is the artifact benchmark-baselines (and, for
+# reading without the web page, the same files as a base64 tar.gz in the log). Review it and commit it in a pull
+# request. Each download is checked against the digest GitHub recorded; a run that is not a successful Runtime
+# benchmarks run, or whose artifacts are expired, incomplete or do not match their commit, fails the job.
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: 'Run ids of Runtime benchmarks runs, separated by spaces'
+        required: true
+
+permissions:
+  contents: read
+  actions: read   # read the runs and download their artifacts
+
+jobs:
+  archive:
+    name: Archive stored benchmark measurements
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download, verify and seal
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS: ${{ inputs.runs }}
+        run: |
+          out="$RUNNER_TEMP/benchmark-baselines"
+          mkdir -p "$out"
+          read -ra ids <<< "$RUNS"
+          (( ${#ids[@]} )) || { echo "::error::No run ids given."; exit 1; }
+          for id in "${ids[@]}"; do
+            bash .github/scripts/benchmark-baseline-fetch.sh "$GITHUB_REPOSITORY" "$id" "$out"
+          done
+          while IFS= read -r sums; do
+            bash .github/scripts/benchmark-baseline-verify.sh "$(dirname "$sums")"
+          done < <(find "$out" -name SHA256SUMS | sort)
+          (cd "$out" && find . -type f | sort | xargs sha256sum)
+          echo "BASELINES=$out" >> "$GITHUB_ENV"
+
+      - name: Upload the archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: benchmark-baselines
+          path: ${{ env.BASELINES }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Print the archive
+        run: |
+          echo "tar.gz of the archive, base64 (decode with: base64 -d | tar xz):"
+          echo "----- BEGIN BENCHMARK BASELINES -----"
+          tar -C "$BASELINES" -czf - . | base64 -w 100
+          echo "----- END BENCHMARK BASELINES -----"

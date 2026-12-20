@@ -1,0 +1,6 @@
+scaling: 100 bindings, one key held, no events (77.6 ns per binding): 7.76 µs per tick (median of 7×400), 0 bytes per tick
+scaling: 100 bindings, one key event per tick: 13.91 µs per tick (median of 7×400), 0 bytes per tick
+scaling: 1000 bindings, one key held, no events (56.7 ns per binding): 56.73 µs per tick (median of 7×400), 0 bytes per tick
+scaling: 1000 bindings, one key event per tick: 142.09 µs per tick (median of 7×400), 0 bytes per tick
+scaling: 4000 bindings, one key held, no events (49.7 ns per binding): 198.68 µs per tick (median of 7×400), 0 bytes per tick
+scaling: 4000 bindings, one key event per tick: 602.92 µs per tick (median of 7×400), 0 bytes per tick

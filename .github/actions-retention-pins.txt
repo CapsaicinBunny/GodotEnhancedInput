@@ -1,0 +1,23 @@
+# Workflow runs that "Clean up Actions" (.github/scripts/Remove-ActionsRuns.ps1) never deletes, besides the runs its
+# rules protect anyway (its own runs, runs younger than 30 days, controlled benchmark runs, runs with stored benchmark
+# results, tagged releases). One per line: <run id> <until: YYYY-MM-DD, or forever> <reason>. A pin keeps the run's
+# page, logs and report; GitHub still expires its artifacts (90 days), so measurements that must outlive them are also
+# archived in GodotEnhancedInput.Tests/BenchmarkBaselines. A malformed line stops the cleanup.
+
+# Runs archived in GodotEnhancedInput.Tests/BenchmarkBaselines (their provenance links here).
+49403295308 forever alpha 5 stored benchmark results, measured at the release
+50390710922 forever alpha 5 stored benchmark results, re-measured with main's fixtures of then
+50590249360 forever alpha 5 stored benchmark results, re-measured with main's fixtures of then
+50592089736 forever alpha 5 stored benchmark results, re-measured with alpha 6 main's fixtures
+50595858707 forever alpha 5 stored benchmark results, re-measured with alpha 6 main's fixtures and stress hash
+50589285573 forever alpha 6 stored benchmark results, main at the release
+50584765283 forever alpha 6 stored benchmark results, release branch head (same tree)
+50599320730 forever the archive run that sealed the baselines above
+# Beta 1 evidence (PR 181): main vs alpha 5 controlled run, and the baseline-input checks.
+50587944526 forever controlled benchmarks, main vs alpha 5 on three platforms (Beta 1 starting point)
+50595799841 2027-06-30 PR 181 check: baseline input, a tag
+50595804323 2027-06-30 PR 181 check: baseline input, a branch
+50595809672 2027-06-30 PR 181 check: baseline input, a commit with identical production code
+50595815387 2027-06-30 PR 181 check: baseline input without stored results
+50595820647 2027-06-30 PR 181 check: baseline input that does not exist (fails)
+50600566466 2027-06-30 PR 181: the benchmark report from real data (branch vs main and alpha 5, full suite)
