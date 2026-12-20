@@ -97,9 +97,8 @@ public sealed class InputDeviceLayout
     {
         foreach (var c in _controls)
             if (string.Equals(c.Name, nameOrPath, StringComparison.OrdinalIgnoreCase) || string.Equals(c.Path, nameOrPath, StringComparison.Ordinal)) return c;
-        var source = nameOrPath != null && nameOrPath.Contains(':') ? InputSourcePath.ParseOrNull(nameOrPath) : null;
-        if (source == null) return null;
-        string canonical = InputSourcePath.Format(source);
+        string canonical = nameOrPath != null && nameOrPath.Contains(':') ? InputSourcePath.Canonical(nameOrPath) : null;
+        if (canonical == null) return null;
         foreach (var c in _controls)
             if (string.Equals(c.Path, canonical, StringComparison.Ordinal)) return c;
         return null;
@@ -131,10 +130,10 @@ public sealed class InputDeviceLayout
             JoyButton.LeftStick, JoyButton.RightStick, JoyButton.Back, JoyButton.Start, JoyButton.Guide,
             JoyButton.DpadUp, JoyButton.DpadDown, JoyButton.DpadLeft, JoyButton.DpadRight,
         })
-            controls.Add(Button(InputSourcePath.Format(InputSource.ForJoyButton(button)), NameStyle.SnakeSeparateNumbers(button.ToString()), InputPrompts.JoyButtonName(button, style)));
+            controls.Add(Button(InputSourcePath.FormatTemporary(InputSource.ForJoyButton(button)), NameStyle.SnakeSeparateNumbers(button.ToString()), InputPrompts.JoyButtonName(button, style)));
         if ((features & ControllerFeatures.BackButtons) != 0)
             foreach (var paddle in new[] { JoyButton.Paddle1, JoyButton.Paddle2, JoyButton.Paddle3, JoyButton.Paddle4 })
-                controls.Add(Button(InputSourcePath.Format(InputSource.ForJoyButton(paddle)), NameStyle.SnakeSeparateNumbers(paddle.ToString()), InputPrompts.JoyButtonName(paddle, style)));
+                controls.Add(Button(InputSourcePath.FormatTemporary(InputSource.ForJoyButton(paddle)), NameStyle.SnakeSeparateNumbers(paddle.ToString()), InputPrompts.JoyButtonName(paddle, style)));
         if ((features & (ControllerFeatures.Touchpad | ControllerFeatures.Trackpads)) != 0)
             controls.Add(Button("pad:touchpad", "touchpad", InputPrompts.JoyButtonName(JoyButton.Touchpad, style)));
         if ((features & ControllerFeatures.Touchpad) != 0)
@@ -177,7 +176,7 @@ public sealed class InputDeviceLayout
         {
             if (key == Key.None || key == Key.Unknown || key == Key.Special) continue;
             string name = NameStyle.SnakeSeparateNumbers(key.ToString());
-            controls.Add(Button(InputSourcePath.Format(InputSource.ForKey(key)), name, OS.GetKeycodeString(key)));
+            controls.Add(Button(InputSourcePath.FormatTemporary(InputSource.ForKey(key)), name, OS.GetKeycodeString(key)));
         }
         return new InputDeviceLayout("Keyboard and mouse", controls);
     }
