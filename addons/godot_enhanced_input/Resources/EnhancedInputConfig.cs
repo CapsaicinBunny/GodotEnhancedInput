@@ -87,7 +87,7 @@ public partial class EnhancedInputConfig : EnhancedInputResource
         foreach (var action in Actions) if (action != null && action.Matches(idOrName)) return action;
         foreach (var context in Contexts)
             if (context != null)
-                foreach (var binding in context.Bindings)
+                foreach (var binding in context.BindingList.Items)
                     if (binding?.Action != null && binding.Action.Matches(idOrName)) return binding.Action;
         return null;
     }

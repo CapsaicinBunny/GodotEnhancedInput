@@ -250,7 +250,7 @@ internal partial class InputPlayer
         foreach (var context in contexts)
         {
             if (context == null) continue;
-            foreach (var binding in context.Bindings) Move(binding);
+            foreach (var binding in context.BindingList.Items) Move(binding);
             if (_layout != null)
                 foreach (var binding in _layout.AddedBindings(context)) Move(binding);
         }
@@ -518,7 +518,7 @@ internal partial class InputPlayer
             removed = profile.RemoveOverride(id);
             foreach (var context in GetKnownContexts())
             {
-                foreach (var binding in context.Bindings) RemoveFormerIds(binding, context);
+                foreach (var binding in context.BindingList.Items) RemoveFormerIds(binding, context);
                 if (_layout != null)
                     foreach (var binding in _layout.AddedBindings(context)) RemoveFormerIds(binding, context);
             }

@@ -98,7 +98,7 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
         ArgumentNullException.ThrowIfNull(context);
         if (_a.Reading is { } runtime) return runtime.GetBindings(context);
         var bindings = new List<ActionBinding>();
-        foreach (var binding in context.Bindings)
+        foreach (var binding in context.BindingList.Items)
             if (binding != null) bindings.Add(binding);
         return bindings;
     }

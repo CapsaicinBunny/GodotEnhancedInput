@@ -77,7 +77,7 @@ public partial class ActionBinding : Resource
     {
         string id = Id;
         if (context == null || string.IsNullOrEmpty(id)) return false;
-        foreach (var other in context.Bindings)
+        foreach (var other in context.BindingList.Items)
             if (other != null && !ReferenceEquals(other, this) && other.Id == id) return true;
         return false;
     }

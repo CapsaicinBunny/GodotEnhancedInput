@@ -378,8 +378,10 @@ public partial class InputBindingLayout : Resource
     internal static ResolvedAction ResolveActionLive(InputBindingLayout layout, EnhancedInputAction action)
     {
         if (action == null) return default;
-        var modifiers = action.Modifiers;
-        var triggers = action.Triggers;
+        // Not through the getters: they would mark the lists handed out, and a shared action never sleeps (the runtime
+        // reads its lists live). These references stay inside the runtime (Snapshot copies them for callers).
+        var modifiers = action.Stages.Modifiers;
+        var triggers = action.Stages.Triggers;
         var events = action.Events;
         var accumulation = action.Accumulation;
         var overridden = ActionOverrideFields.None;
@@ -432,7 +434,7 @@ public partial class InputBindingLayout : Resource
     {
         var all = new List<ActionBinding>();
         if (context == null) return all;
-        foreach (var binding in context.Bindings)
+        foreach (var binding in context.BindingList.Items)
             if (binding != null) all.Add(binding);
         if (layout != null) all.AddRange(layout.AddedBindings(context));
         return all;
@@ -516,7 +518,7 @@ public partial class InputBindingLayout : Resource
     {
         if (binding == null) return null;
         var scope = ContextScope(new[] { context }, contexts);
-        if (!binding.SharesIdIn(context) && !scope.Any(c => c.Bindings.Contains(binding) && binding.SharesIdIn(c)))
+        if (!binding.SharesIdIn(context) && !scope.Any(c => c.BindingList.Items.Contains(binding) && binding.SharesIdIn(c)))
             return binding.EnsureId(context);
         if (layouts == null)
             throw new InvalidOperationException($"Binding '{binding.Id}' shares its id in a context. Call PinId with all affected layouts before editing it.");
@@ -540,7 +542,7 @@ public partial class InputBindingLayout : Resource
                 if (entry?.Find(binding.Id) != null && !scope.Any(entry.IsFor))
                     throw new InvalidOperationException($"Layout '{layout.Name}' overrides '{binding.Id}' in context '{entry.ContextId}'. Supply all affected contexts before changing the id.");
             foreach (var owner in scope)
-                if ((owner == context || owner.Bindings.Contains(binding) || layout.AddedBindings(owner).Contains(binding))
+                if ((owner == context || owner.BindingList.Items.Contains(binding) || layout.AddedBindings(owner).Contains(binding))
                     && layout.FindOverride(owner, binding) is { } found)
                     copies.Add((layout, owner, found));
         }
@@ -870,7 +872,7 @@ public partial class InputBindingLayout : Resource
             {
                 if (context == null) continue;
                 var seen = new HashSet<string>();
-                foreach (var binding in context.Bindings)
+                foreach (var binding in context.BindingList.Items)
                 {
                     string id = binding?.Id;
                     if (string.IsNullOrEmpty(id) || seen.Add(id)) continue;
@@ -945,7 +947,7 @@ public partial class InputBindingLayout : Resource
                     Action = binding.Action, Id = binding.Id, Source = resolved.Source, Modifiers = resolved.ModifierList, Triggers = resolved.TriggerList,
                     Groups = resolved.GroupList, Controllers = resolved.Controllers, RebindId = resolved.RebindId,
                 };
-                copy.Bindings.Add(shown);
+                copy.AddBinding(shown);
                 originals[shown] = binding;
             }
             resolvedContexts.Add(copy);
@@ -1017,7 +1019,7 @@ public partial class InputBindingLayout : Resource
         foreach (var context in contexts)
         {
             var seen = new System.Collections.Generic.Dictionary<string, ActionBinding>();
-            foreach (var binding in context.Bindings)
+            foreach (var binding in context.BindingList.Items)
             {
                 string id = binding?.Id;
                 if (string.IsNullOrEmpty(id) || split.Contains(binding)) continue;

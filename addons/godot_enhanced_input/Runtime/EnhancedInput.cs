@@ -83,7 +83,7 @@ public partial class EnhancedInput : Node
         foreach (var action in config.Actions) candidates.Add(action);
         foreach (var context in config.Contexts)
             if (context != null)
-                foreach (var binding in context.Bindings)
+                foreach (var binding in context.BindingList.Items)
                     if (binding?.Action != null) candidates.Add(binding.Action);
         try { return InputUser.Lookup(candidates, idOrName, a => a.Id, a => a.FormerIds, a => a.Name, "action"); }
         catch (ArgumentException) { ambiguous = true; return null; }

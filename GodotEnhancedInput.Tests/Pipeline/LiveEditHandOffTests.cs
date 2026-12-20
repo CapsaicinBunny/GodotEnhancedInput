@@ -163,6 +163,35 @@ public class LiveEditHandOffTests
         rig.Player.GetValue(move).AsFloat().Should().Be(-1f, "the list no longer holds what was compiled");
     }
 
+    // The plugin's own reads (validation, lookups, a layout resolving an action) take no reference out, so they leave
+    // every list unwatched; an edit through a list handed out afterwards is still seen.
+    [Fact]
+    public void ThePluginsOwnReads_HandNoListOut()
+    {
+        var jump = Make.Action("jump");
+        jump.Stages.Triggers.Add(new DownTrigger());   // an action with a stage of its own, never handed out
+        var context = Make.Context("C");
+        var binding = context.Add(jump, InputSource.ForKey(Key.K), new NegateModifier(), new DownTrigger());
+        var config = new EnhancedInputConfig { Contexts = new Array<EnhancedInputMappingContext> { context } };
+        BindingValidator.Validate(new[] { context });
+        config.FindAction("jump").Should().BeSameAs(jump);
+        InputBindingLayout.ResolveAction(null, jump);
+        using var rig = new Rig().Add(context);
+        rig.Player.SetLayout(new InputBindingLayout { Id = "alt" });
+        rig.Tick();
+        binding.ModifiersShared.Should().BeFalse();
+        binding.TriggersShared.Should().BeFalse();
+        context.BindingList.Shared.Should().BeFalse();
+        jump.Stages.Shared.Should().BeFalse("a layout resolving the action reads its lists, which hands nothing out");
+        Watched(rig.Player).Should().BeEmpty();
+
+        binding.Triggers[0] = new PressedTrigger();   // handed out now, and edited at once
+        rig.Press(Key.K).Tick();
+        rig.Player.IsTriggered(jump).Should().BeTrue();
+        rig.Tick();
+        rig.Player.IsTriggered(jump).Should().BeFalse("the Pressed trigger that replaced Down fires once");
+    }
+
     internal static System.Collections.Generic.List<object> Watched(InputPlayer player)
     {
         var field = typeof(InputPlayer).GetField("_watchedByList", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;

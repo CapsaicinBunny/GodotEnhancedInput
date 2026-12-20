@@ -987,7 +987,7 @@ internal partial class InputPlayer
     {
         if (source == null) return 0;
         var pointer = source.IsPointerPosition && action.ValueKind == ActionValueKind.Ray3D ? source
-            : source.Kind == SourceKind.Composite && source.CompositeMode == CompositeMode.Ray && source.Parts.Count == 1 && source.Parts[0] != null && source.Parts[0].IsPointerPosition ? source.Parts[0]
+            : source.Kind == SourceKind.Composite && source.CompositeMode == CompositeMode.Ray && source.PartList is { Count: 1 } parts && parts[0] != null && parts[0].IsPointerPosition ? parts[0]
             : null;
         if (pointer == null) return 0;
         return pointer.Kind == SourceKind.Touch ? 2 : 1;
@@ -997,10 +997,11 @@ internal partial class InputPlayer
     private static bool UsesSensors(InputSource source)
     {
         if (source.Kind is SourceKind.Motion or SourceKind.JoyTouchpad) return true;
-        if (source.Kind != SourceKind.Composite || source.Parts == null || !InputSource.EnterParts()) return false;
+        // The parts as they are (PartList): reading Parts would make an empty list for a composite that has none.
+        if (source.Kind != SourceKind.Composite || source.PartList is not { } parts || !InputSource.EnterParts()) return false;
         try
         {
-            foreach (var part in source.Parts)
+            foreach (var part in parts)
                 if (part != null && UsesSensors(part)) return true;
             return false;
         }

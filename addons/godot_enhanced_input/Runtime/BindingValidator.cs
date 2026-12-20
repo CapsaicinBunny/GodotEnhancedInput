@@ -90,13 +90,13 @@ public static class BindingValidator
         var bound = new HashSet<EnhancedInputAction>();
         var actions = new List<EnhancedInputAction>();
         foreach (var context in list)
-            foreach (var binding in context.Bindings)
+            foreach (var binding in context.BindingList.Items)
                 if (binding?.Action != null && bound.Add(binding.Action)) actions.Add(binding.Action);
 
         // Each action's first per-tick input (mouse motion) and first other input, across the contexts.
         var inputs = new Dictionary<EnhancedInputAction, (InputSource Delta, InputSource Other)>();
         foreach (var context in list)
-            foreach (var binding in context.Bindings)
+            foreach (var binding in context.BindingList.Items)
             {
                 var source = binding?.Source;
                 if (binding?.Action == null || source == null || source.Kind == SourceKind.None) continue;
@@ -119,7 +119,7 @@ public static class BindingValidator
 
     private static void CheckContext(EnhancedInputMappingContext context, HashSet<EnhancedInputAction> bound, List<BindingIssue> issues)
     {
-        var bindings = context.Bindings;
+        var bindings = context.BindingList.Items;
         if (bindings.Count == 0)
             issues.Add(new BindingIssue { Severity = IssueSeverity.Info, Context = context, Rule = IssueRules.EmptyContext, Message = "The context has no bindings." });
 
@@ -143,7 +143,7 @@ public static class BindingValidator
                 Add(IssueSeverity.Error, IssueRules.SourceTooDeep, $"The input nests composites {depth} deep: players read {InputSource.MaxCompositeDepth}, so its deepest parts are never read (and it cannot be saved in a profile).");
             else if (InputSource.WhyInvalid(binding.Source) is { } invalid)
                 Add(IssueSeverity.Error, IssueRules.InvalidSource, $"The input is not one: {invalid}.");
-            if ((binding.Source == null || binding.Source.Kind == SourceKind.None) && !FiresWithoutInput(binding.Triggers))
+            if ((binding.Source == null || binding.Source.Kind == SourceKind.None) && !FiresWithoutInput(binding.TriggerList))
                 Add(binding.IsRebindable ? IssueSeverity.Info : IssueSeverity.Warning, IssueRules.NoInput,
                     binding.IsRebindable ? "No default input (left for the player to choose)." : "The binding has no input.");
 
@@ -154,12 +154,12 @@ public static class BindingValidator
             {
                 BeginWalk();
                 bool bindingTooDeep = false;
-                CheckLists(binding.Modifiers, binding.Triggers, binding.Action, bound, (severity, rule, message, subject) =>
+                CheckLists(binding.ModifierList, binding.TriggerList, binding.Action, bound, (severity, rule, message, subject) =>
                 {
                     bindingTooDeep |= rule == IssueRules.NestingTooDeep;
                     Add(severity, rule, message, subject);
                 });
-                CheckNestedWork(binding.Modifiers, binding.Triggers, bindingTooDeep, Add);
+                CheckNestedWork(binding.ModifierList, binding.TriggerList, bindingTooDeep, Add);
                 if (binding.Action != null) CheckStructuredBinding(binding, Add);
             }
             finally { threw = StageGuard.EndScope(outer); }
@@ -173,7 +173,7 @@ public static class BindingValidator
             if (binding.Action != null && binding.Source != null && binding.Source.Kind != SourceKind.None)
             {
                 int needed = Dimensions(binding.Action.ValueKind);
-                if (binding.Source.Axes is int given && given < needed && !HasSwizzle(binding.Modifiers))
+                if (binding.Source.Axes is int given && given < needed && !HasSwizzle(binding.ModifierList))
                     Add(IssueSeverity.Info, IssueRules.FewerAxes, $"{Describe(binding.Source)} gives {given} axis value(s) but {binding.Action.Name} is {binding.Action.ValueKind}; only the first axis moves (add a swizzle to use another).");
             }
 
@@ -253,8 +253,8 @@ public static class BindingValidator
             try
             {
                 BeginWalk();
-                CheckLists(action.Modifiers, action.Triggers, action, bound, AddForAction);
-                CheckNestedWork(action.Modifiers, action.Triggers, actionTooDeep, AddForAction);
+                CheckLists(action.Stages.Modifiers, action.Stages.Triggers, action, bound, AddForAction);
+                CheckNestedWork(action.Stages.Modifiers, action.Stages.Triggers, actionTooDeep, AddForAction);
                 CheckStructuredAction(action, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
             }
             finally { threw = StageGuard.EndScope(outer); }
@@ -285,7 +285,7 @@ public static class BindingValidator
     // time too, which leaves it almost still. The held inputs' bindings are where it belongs.
     private static void CheckDeltaTime(EnhancedInputAction action, InputSource delta, InputSource other, AddIssue add)
     {
-        var modifiers = action.Modifiers;
+        var modifiers = action.Stages.Modifiers;
         if (modifiers == null) return;
         for (int m = 0; m < modifiers.Count; m++)
         {
@@ -310,7 +310,7 @@ public static class BindingValidator
     {
         var action = binding.Action;
         var kind = action.ValueKind;
-        CheckFields(kind, binding.Modifiers, binding.Triggers, add);
+        CheckFields(kind, binding.ModifierList, binding.TriggerList, add);
         var source = binding.Source;
         if (source == null || source.Kind == SourceKind.None) return;
 
@@ -347,7 +347,7 @@ public static class BindingValidator
     private static void CheckStructuredAction(EnhancedInputAction action, AddIssue add)
     {
         var kind = action.ValueKind;
-        CheckFields(kind, action.Modifiers, action.Triggers, add);
+        CheckFields(kind, action.Stages.Modifiers, action.Stages.Triggers, add);
         if (ValueFields.IsStructured(kind) && action.Accumulation != ValueAccumulation.Strongest)
             add(IssueSeverity.Info, IssueRules.AccumulationIgnored, $"Accumulation does not apply to {kind} actions: one binding's whole sample is the value.");
         if (kind == ActionValueKind.Enum)
@@ -1152,24 +1152,24 @@ public static class BindingValidator
             collector.Clear();
         }
         foreach (var context in contexts)
-            foreach (var binding in context.Bindings)
+            foreach (var binding in context.BindingList.Items)
             {
                 if (binding?.Action == null) continue;
-                if (ReadsSafely(collector, binding.Triggers, binding.Modifiers) is not { } threw) Note(binding.Action);
+                if (ReadsSafely(collector, binding.TriggerList, binding.ModifierList) is not { } threw) Note(binding.Action);
                 else
                 {
                     collector.Clear();
                     if (!issues.Exists(i => i.Rule == IssueRules.StageThrew && ReferenceEquals(i.Binding, binding)))
                         issues.Add(new BindingIssue
                         {
-                            Severity = IssueSeverity.Error, Context = context, Binding = binding, BindingIndex = context.Bindings.IndexOf(binding),
+                            Severity = IssueSeverity.Error, Context = context, Binding = binding, BindingIndex = context.BindingList.Items.IndexOf(binding),
                             Action = binding.Action, Rule = IssueRules.StageThrew, Message = StageThrewMessage(threw, "binding"), Subject = threw.Where,
                         });
                 }
             }
         foreach (var action in actions)
         {
-            if (ReadsSafely(collector, action.Triggers, action.Modifiers) is not { } threw) Note(action);
+            if (ReadsSafely(collector, action.Stages.Triggers, action.Stages.Modifiers) is not { } threw) Note(action);
             else
             {
                 collector.Clear();
@@ -1259,7 +1259,7 @@ public static class BindingValidator
     }
 
     private static bool IsPlain(ActionBinding binding)
-        => !HasAny(binding.Triggers) && !HasAny(binding.Action.Triggers);
+        => !HasAny(binding.TriggerList) && !HasAny(binding.Action.Stages.Triggers);
 
     private static bool HasAny(Godot.Collections.Array<InputTrigger> triggers)
     {
