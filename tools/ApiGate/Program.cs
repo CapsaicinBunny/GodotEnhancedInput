@@ -15,7 +15,7 @@ public static class Program
             {
                 "list" => List(options),
                 "diff" => Diff(options),
-                "judge" => Judge(options),
+                "judge" => JudgeOrRefuse(options),
                 "trust-record" => TrustRecord(options),
                 _ => Usage(),
             };
@@ -68,6 +68,22 @@ public static class Program
         Console.Write(Gate.Text(entries));
         Console.Error.WriteLine($"{entries.Count} differences, sha256:{Gate.Sha256(Gate.Text(entries))}");
         return entries.Count == 0 ? 0 : 1;
+    }
+
+    // A judge that cannot judge (no trust record, a stale one, a missing listing) still leaves a failing verdict.
+    private static int JudgeOrRefuse(Options o)
+    {
+        try { return Judge(o); }
+        catch (GateException e)
+        {
+            string outDir = o.Required("out");
+            Directory.CreateDirectory(outDir);
+            File.WriteAllText(Path.Combine(outDir, "verdict.txt"), $"fail\nthe gate refused to judge: {e.Message}\n");
+            File.WriteAllText(Path.Combine(outDir, "summary.md"), $"## API compatibility gate\n\n**Fail.** The gate refused to judge: {e.Message}\n");
+            File.WriteAllText(Path.Combine(outDir, "diff.txt"), "");
+            Console.Error.WriteLine("api-gate: " + e.Message);
+            return 1;
+        }
     }
 
     /// <summary>
