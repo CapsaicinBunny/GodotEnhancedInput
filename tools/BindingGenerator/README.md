@@ -143,6 +143,24 @@ What Godot really binds is also checked against the running engine, in the plugi
 - `GdscriptValidationTests` calls every snake_case method from GDScript with hostile arguments, an undefined enum value
   among them, and requires each to be refused with a report.
 
+## Signal emitters (#169)
+
+Every `[Signal]` the add-on declares gets an emitter in `Generated/{Type}.Signals.g.cs` (`Core/SignalEmitters.cs`):
+`Emit{X}Signal(typed arguments)`, internal and `[IgnoreMember]`, so scripts and the editor's reload never see it. It
+makes one `Variant` per argument, emits through the span overload (no array), and disposes the variants it made in a
+`finally`, on the emitting thread, in reverse order: an argument that fails to convert, or a handler that throws, still
+releases what was made. A `Variant` parameter is the caller's and is passed through untouched. Where any argument is not
+a `Variant`, `Emit{X}SignalBorrowed(in Variant ...)` also exists for a caller that owns cached variants (the action
+signals' per-state argument): it never disposes. Left to the .NET finalizer, a temporary's release can take an object
+only C# holds to one reference on the finalizer thread, where Godot swaps its GC handle while the engine thread uses it.
+
+`SB058` keeps every emission on that path. It rejects, in the add-on's code: `EmitSignal` of an add-on signal (by
+`SignalName.X` of an add-on class, by a string literal or a `static readonly` name with an add-on signal's name),
+`EmitSignal` with a name it cannot resolve, Godot's generated `EmitSignal{X}` for an add-on signal, and an implicit
+conversion into a `Variant` parameter of an emitter (it would make a temporary nobody releases). Engine signals
+(`SignalName` of a Godot class, such as `Resource.SignalName.Changed`) and user signals added at run time under a name
+no declared signal has stay allowed.
+
 ## Languages
 
 `Core/` is language-neutral: the analysis, the model (`Model.cs`), the C# emitter. Godot calls a method by the same name
