@@ -842,7 +842,6 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   protected void EmitSignalUserCreated(GodotEnhancedInput.InputUser user)
   public .ctor()
   public Godot.Collections.Array<GodotEnhancedInput.DeviceProfile> DeviceProfiles { get; set; }
-  public Godot.Collections.Array<GodotEnhancedInput.InputDeviceInfo> get_devices()
   public GodotEnhancedInput.EnhancedInputAction FindAction(string idOrName)
   public GodotEnhancedInput.EnhancedInputAction find_action(Godot.Variant action)
   public GodotEnhancedInput.EnhancedInputConfig Configuration { get; set; }
@@ -1194,7 +1193,6 @@ class GodotEnhancedInput.IdleTrigger : GodotEnhancedInput.InputTrigger
 sealed class GodotEnhancedInput.InjectionHandle : Godot.RefCounted
   protected override void Dispose(bool disposing)
   public .ctor()
-  public Godot.Collections.Dictionary get_value()
   public GodotEnhancedInput.ActionValue Value { get; }
   public GodotEnhancedInput.EnhancedInputAction Action { get; }
   public GodotEnhancedInput.EnhancedInputAction get_action()
@@ -1371,16 +1369,6 @@ class GodotEnhancedInput.InputEnumOption : Godot.Resource
   public string Id { get; set; }
 sealed class GodotEnhancedInput.InputFrame : Godot.RefCounted
   public .ctor()
-  public Godot.Collections.Dictionary get_custom(Godot.Variant action)
-  public Godot.Collections.Dictionary get_pen(Godot.Variant action)
-  public Godot.Collections.Dictionary get_pose(Godot.Variant action)
-  public Godot.Collections.Dictionary get_pose2d(Godot.Variant action)
-  public Godot.Collections.Dictionary get_ray(Godot.Variant action)
-  public Godot.Collections.Dictionary get_sample(Godot.Variant action)
-  public Godot.Collections.Dictionary get_skeleton(Godot.Variant action)
-  public Godot.Collections.Dictionary get_state(Godot.Variant action)
-  public Godot.Collections.Dictionary get_touch(Godot.Variant action)
-  public Godot.Collections.Dictionary read(Godot.Variant action)
   public Godot.Quaternion get_rotation(Godot.Variant action)
   public Godot.Vector2 get_vector2(Godot.Variant action)
   public Godot.Vector3 get_vector3(Godot.Variant action)
@@ -1429,8 +1417,6 @@ sealed class GodotEnhancedInput.InputFrame : Godot.RefCounted
   public ulong Epoch { get; }
 sealed class GodotEnhancedInput.InputFrameSnapshot : Godot.RefCounted
   public .ctor()
-  public Godot.Collections.Array get_actions()
-  public Godot.Collections.Dictionary get_state(Godot.Variant action)
   public GodotEnhancedInput.ActionSnapshot GetState(GodotEnhancedInput.EnhancedInputAction action)
   public GodotEnhancedInput.InputLoop Loop { get; }
   public GodotEnhancedInput.InputLoop get_loop()
@@ -1604,7 +1590,6 @@ sealed class GodotEnhancedInput.InputRecording
   public string ToJson()
 sealed class GodotEnhancedInput.InputRoute : Godot.RefCounted
   public .ctor()
-  public Godot.Collections.Array<GodotEnhancedInput.InputDeviceInfo> get_devices()
   public Godot.Control PointerRegion { get; }
   public Godot.Control get_pointer_region()
   public Godot.Window Window { get; }
@@ -1861,7 +1846,6 @@ sealed class GodotEnhancedInput.InputTester : Godot.RefCounted
   protected override void Dispose(bool disposing)
   public .ctor()
   public .ctor(GodotEnhancedInput.EnhancedInputConfig configuration)
-  public Godot.Collections.Array<GodotEnhancedInput.InputFrameSnapshot> get_captures()
   public GodotEnhancedInput.EnhancedInput Host { get; }
   public GodotEnhancedInput.EnhancedInput get_host()
   public GodotEnhancedInput.InputDeviceInfo AddDevice(string deviceType, string name = null, string guid = null)
@@ -1959,22 +1943,6 @@ delegate GodotEnhancedInput.InputUIAdapter.FocusChangedEventHandler(Godot.Contro
 delegate GodotEnhancedInput.InputUIAdapter.SubmittedEventHandler(Godot.Control control) -> void
 sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public .ctor()
-  public Godot.Collections.Array get_all_states()
-  public Godot.Collections.Array get_trigger_progress(Godot.Variant action)
-  public Godot.Collections.Array<GodotEnhancedInput.EnhancedInputMappingContext> get_contexts()
-  public Godot.Collections.Array<GodotEnhancedInput.InputDeviceInfo> get_owned_devices()
-  public Godot.Collections.Array<GodotEnhancedInput.InputDeviceInfo> get_usable_devices()
-  public Godot.Collections.Array<GodotEnhancedInput.InputRouteConflict> try_set_route(GodotEnhancedInput.InputRoute route)
-  public Godot.Collections.Dictionary get_custom(Godot.Variant action)
-  public Godot.Collections.Dictionary get_pen(Godot.Variant action)
-  public Godot.Collections.Dictionary get_pose(Godot.Variant action)
-  public Godot.Collections.Dictionary get_pose2d(Godot.Variant action)
-  public Godot.Collections.Dictionary get_ray(Godot.Variant action)
-  public Godot.Collections.Dictionary get_sample(Godot.Variant action)
-  public Godot.Collections.Dictionary get_skeleton(Godot.Variant action)
-  public Godot.Collections.Dictionary get_state(Godot.Variant action)
-  public Godot.Collections.Dictionary get_touch(Godot.Variant action)
-  public Godot.Collections.Dictionary read(Godot.Variant action)
   public Godot.Quaternion get_rotation(Godot.Variant action)
   public Godot.Variant get_context_priority(Godot.Variant context)
   public Godot.Vector2 get_vector2(Godot.Variant action)
@@ -2190,7 +2158,6 @@ delegate GodotEnhancedInput.InputUser.RouteChangedEventHandler(GodotEnhancedInpu
 delegate GodotEnhancedInput.InputUser.SequenceEventEventHandler(GodotEnhancedInput.EnhancedInputAction action, Godot.StringName name) -> void
 sealed class GodotEnhancedInput.InputUserControlSchemes : Godot.RefCounted
   public .ctor()
-  public Godot.Collections.Array<GodotEnhancedInput.InputControlScheme> get_available()
   public GodotEnhancedInput.InputControlScheme Active { get; set; }
   public GodotEnhancedInput.InputControlScheme get_active()
   public GodotEnhancedInput.InputUser User { get; }
@@ -2214,7 +2181,6 @@ sealed class GodotEnhancedInput.InputUserControlSchemes : Godot.RefCounted
 delegate GodotEnhancedInput.InputUserControlSchemes.ControlSchemeChangedEventHandler(GodotEnhancedInput.InputControlScheme scheme) -> void
 sealed class GodotEnhancedInput.InputUserHaptics : Godot.RefCounted
   public .ctor()
-  public Godot.Collections.Array<GodotEnhancedInput.HapticHandle> get_playing()
   public GodotEnhancedInput.ActionSubscription Bind(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.ActionEvents events, GodotEnhancedInput.HapticEffect effect, float strength = 1f)
   public GodotEnhancedInput.ActionSubscription bind(Godot.Variant action, Godot.Variant events, GodotEnhancedInput.HapticEffect effect, float strength)
   public GodotEnhancedInput.HapticHandle Play(GodotEnhancedInput.HapticEffect effect, float strength = 1f, bool loop = false)
@@ -2272,10 +2238,6 @@ readonly struct GodotEnhancedInput.InputUserId : System.IEquatable<GodotEnhanced
   public static bool op_Inequality(GodotEnhancedInput.InputUserId a, GodotEnhancedInput.InputUserId b)
 sealed class GodotEnhancedInput.InputUserLayouts : Godot.RefCounted
   public .ctor()
-  public Godot.Collections.Array<GodotEnhancedInput.ActionBinding> get_bindings(Godot.Variant context)
-  public Godot.Collections.Array<GodotEnhancedInput.InputBindingLayout> get_available()
-  public Godot.Collections.Dictionary resolve(Godot.Variant context, GodotEnhancedInput.ActionBinding binding)
-  public Godot.Collections.Dictionary resolve_action(Godot.Variant action)
   public GodotEnhancedInput.InputBindingLayout Layout { get; }
   public GodotEnhancedInput.InputBindingLayout get_layout()
   public GodotEnhancedInput.InputUser User { get; }
@@ -2357,7 +2319,6 @@ sealed class GodotEnhancedInput.InputUserOptions : Godot.RefCounted
   public string profile_id { get; set; }
 sealed class GodotEnhancedInput.InputUserOwnership : Godot.RefCounted
   public .ctor()
-  public Godot.Collections.Dictionary get_owner(Godot.Variant action)
   public GodotEnhancedInput.ExplicitOwner Get(GodotEnhancedInput.EnhancedInputAction action)
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
@@ -2402,8 +2363,6 @@ sealed class GodotEnhancedInput.InputUserProfiles : Godot.RefCounted
   public string[] list()
 sealed class GodotEnhancedInput.InputUserPrompts : Godot.RefCounted
   public .ctor()
-  public Godot.Collections.Array<Godot.Collections.Dictionary> list(Godot.Variant action, long kind)
-  public Godot.Collections.Array<Godot.Collections.Dictionary> list_for(Godot.Variant action, long kind, long style)
   public Godot.Texture2D Icon(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.InputDeviceKind? kind = null)
   public Godot.Texture2D icon(Godot.Variant action)
   public Godot.Texture2D icon_for(Godot.Variant action, long kind)
@@ -2447,13 +2406,6 @@ delegate GodotEnhancedInput.InputUserPrompts.ChangedEventHandler() -> void
 delegate GodotEnhancedInput.InputUserPrompts.InputDeviceChangedEventHandler(GodotEnhancedInput.InputDeviceKind kind, int joypad) -> void
 sealed class GodotEnhancedInput.InputUserRebinding : Godot.RefCounted
   public .ctor()
-  public Godot.Collections.Array<Godot.Collections.Dictionary> find_conflicts(string id, Godot.Variant source, long scope)
-  public Godot.Collections.Array<Godot.Collections.Dictionary> get_slots()
-  public Godot.Collections.Array<GodotEnhancedInput.EnhancedInputMappingContext> get_known_contexts()
-  public Godot.Collections.Dictionary clear(string id)
-  public Godot.Collections.Dictionary get_slot(string id)
-  public Godot.Collections.Dictionary rebind(string id, Godot.Variant source, long policy, long scope)
-  public Godot.Collections.Dictionary rebind_part(string id, int part, Godot.Variant source, long policy, long scope)
   public GodotEnhancedInput.InputRebindSession BeginSession(Godot.Node closeWith = null)
   public GodotEnhancedInput.InputRebindSession Session { get; }
   public GodotEnhancedInput.InputRebindSession begin_session(Godot.Node close_with)

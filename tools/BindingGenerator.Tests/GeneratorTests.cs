@@ -76,7 +76,7 @@ public sealed class GeneratorTests
         Assert.Contains("public string get_name() => Name;", file);
         Assert.Contains("public void set_name(string name) => Name = name;", file);
         Assert.Contains("public int add(int left, int right) => Add(left, right);", file);
-        Assert.Contains("public Godot.Collections.Array<Node> get_nodes() => new Godot.Collections.Array<Node>(Nodes);", file);
+        Assert.Contains("private Godot.Collections.Array<Node> get_nodes() => global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<Node>(Nodes));", file);
         Assert.Contains("public string[] get_ids() => [.. Ids];", file);
         Assert.Contains("/// <inheritdoc cref=\"Add\"/>", file);
         Assert.Equal("Array[Node]", GDScriptTarget.TypeName(Method(r, "Thing", "get_nodes").Returns));
@@ -128,7 +128,7 @@ public sealed class GeneratorTests
         Assert.Equal("", Codes(r));
         var file = r.Files["addons/x/Generated/Reader.Bindings.g.cs"];
         Assert.Contains("public bool was_pressed(Variant action)\n    {\n        if (((IReader)this).ScriptAction(action, \"was_pressed\") is not { } resolved0) return default;\n        return WasPressed(resolved0);\n    }", file);
-        Assert.Contains("if (((IReader)this).ScriptAction(action, \"get_state\") is not { } resolved0) return default;\n        return Convert.Data(GetState(resolved0));", file);
+        Assert.Contains("if (((IReader)this).ScriptAction(action, \"get_state\") is not { } resolved0) return default;\n        return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(Convert.Data(GetState(resolved0)));", file);
         Assert.Equal("Act", Method(r, "Reader", "was_pressed").Parameters[0].Accepts);
     }
 
@@ -738,67 +738,79 @@ public sealed class GeneratorTests
     private static string Summary(Dictionary<string, List<Diagnostic>> errors)
         => string.Join(" | ", errors.Select(e => $"{e.Key}: {string.Join(" ", e.Value.Select(d => d.Code))}"));
 
-    // [ScriptReleasedArray] (#169): the member's script form is a private adapter, not C# API, that hands its typed array
-    // to ScriptArrayRelease; the script contract (name, parameters, Array[T]) is the public form's.
+    // #169: a script form that returns a Godot collection is GDScript's alone: written private (C# code uses the member),
+    // [ScriptReachable] with the reason, and its collection handed to ScriptCollectionRelease; the script contract
+    // (name, parameters, Array[T] or Dictionary) is what a public form's would be. A form that returns anything else stays public.
     private const string Released = Header + """
         [assembly: ScriptApi(typeof(Thing))]
         public partial class Thing : RefCounted
         {
-            [ScriptReleasedArray("why")]
             public System.Collections.Generic.IReadOnlyList<Node> Nodes => null;
-            public System.Collections.Generic.IReadOnlyList<Node> Others => null;
+            public Godot.Collections.Dictionary Describe(int depth) => null;
+            public int Count => 0;
+            public System.Collections.Generic.IReadOnlyList<string> Ids => null;
         }
-        internal static class ScriptArrayRelease
+        internal static class ScriptCollectionRelease
         {
             internal static Godot.Collections.Array<T> AfterMarshalling<[MustBeVariant] T>(Godot.Collections.Array<T> array) => array;
+            internal static Godot.Collections.Dictionary AfterMarshalling(Godot.Collections.Dictionary dictionary) => dictionary;
         }
         """;
 
     [Fact]
-    public void AReleasedArrayMember_IsAPrivateAdapter_ThatReleasesItsArray_WithTheSameScriptContract()
+    public void ACollectionReturningForm_IsAPrivateAdapter_ThatReleasesItsCollection_WithTheSameScriptContract()
     {
         var r = Run(Released, strict: true);
         Assert.Equal("", Codes(r));
         var file = r.Files["addons/x/Generated/Thing.Bindings.g.cs"];
-        Assert.Contains("    [ScriptReachable(\"why\")]\n    private Godot.Collections.Array<Node> get_nodes() => "
-                        + "global::GodotEnhancedInput.ScriptArrayRelease.AfterMarshalling(new Godot.Collections.Array<Node>(Nodes));", file);
-        Assert.Contains("    public Godot.Collections.Array<Node> get_others() => new Godot.Collections.Array<Node>(Others);", file);
-        var nodes = Method(r, "Thing", "get_nodes");
-        var others = Method(r, "Thing", "get_others");
-        Assert.True(nodes.Private);
-        Assert.False(others.Private);
-        Assert.Equal((others.Returns, others.Parameters.Count, others.Origin), (nodes.Returns, nodes.Parameters.Count, nodes.Origin));
+        var reason = SymbolDisplay(Analyzer.ReleasedReason);
+        Assert.Contains($"    [ScriptReachable({reason})]\n    private Godot.Collections.Array<Node> get_nodes() => "
+                        + "global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<Node>(Nodes));", file);
+        Assert.Contains($"    [ScriptReachable({reason})]\n    private Godot.Collections.Dictionary describe(int depth) => "
+                        + "global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(Describe(depth));", file);
+        Assert.Contains("    public int get_count() => Count;", file);
+        Assert.Contains("    public string[] get_ids() => ", file);
+        Assert.True(Method(r, "Thing", "get_nodes").Private);
+        Assert.True(Method(r, "Thing", "describe").Private);
+        Assert.False(Method(r, "Thing", "get_count").Private);
+        Assert.False(Method(r, "Thing", "get_ids").Private);
         Assert.Contains("\"name\": \"get_nodes\"", r.Files["docs/bindings/gdscript.json"]);
+        Assert.Contains("\"name\": \"describe\"", r.Files["docs/bindings/gdscript.json"]);
     }
 
+    private static string SymbolDisplay(string text) => Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(text, quote: true);
+
     [Fact]
-    public void AReleasedArray_OnAMemberThatReturnsNoArrayOfObjects_IsAnError()
+    public void ACollectionReturningScriptProperty_IsAnError()
     {
         var r = Run(Header + """
             [assembly: ScriptApi(typeof(Thing))]
+            [assembly: ScriptBind(typeof(Thing), nameof(Thing.Nodes), "nodes", Property = true)]
             public partial class Thing : RefCounted
             {
-                [ScriptReleasedArray("why")] public int Count => 0;
-                [ScriptReleasedArray("why")] public System.Collections.Generic.IReadOnlyList<string> Ids => null;
+                public System.Collections.Generic.IReadOnlyList<Node> Nodes => null;
             }
             """);
-        Assert.Equal("SB057 SB057", Codes(r));
+        Assert.Equal("SB057", Codes(r));
     }
 
     // The adapter stays registered for scripts by its decision, so it is an approved entry in each configuration it is
     // built in (SB055), in the source and in the built assembly; unapproved, every configuration fails.
     [Fact]
-    public void AReleasedArrayAdapter_NeedsItsApprovedEntry_InEveryConfiguration()
+    public void ACollectionAdapter_NeedsItsApprovedEntry_InEveryConfiguration()
     {
-        Assert.Equal("Debug: SB055 | ExportDebug: SB055 | ExportRelease: SB055", Summary(ApprovalErrors(Released, Array.Empty<ApprovedMember>())));
+        Assert.Equal("Debug: SB055 SB055 | ExportDebug: SB055 SB055 | ExportRelease: SB055 SB055", Summary(ApprovalErrors(Released, Array.Empty<ApprovedMember>())));
         var approved = Approvals.Parse("""
             { "approved": [ {
                 "declaringType": "GodotEnhancedInput.Thing", "kind": "method", "name": "get_nodes",
                 "signature": "private Godot.Collections.Array`1[Godot.Node] get_nodes()", "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+                "reason": "why", "approval": "test" }, {
+                "declaringType": "GodotEnhancedInput.Thing", "kind": "method", "name": "describe",
+                "signature": "private Godot.Collections.Dictionary describe(System.Int32)", "configurations": ["Debug", "ExportDebug", "ExportRelease"],
                 "reason": "why", "approval": "test" } ] }
             """);
         Assert.Equal("Debug:  | ExportDebug:  | ExportRelease: ", Summary(ApprovalErrors(Released, approved)));
-        Assert.Equal("Debug: SB055 | ExportDebug: SB055 | ExportRelease: SB055", Summary(BuiltErrors(Released, Array.Empty<ApprovedMember>(), withBindings: true)));
+        Assert.Equal("Debug: SB055 SB055 | ExportDebug: SB055 SB055 | ExportRelease: SB055 SB055", Summary(BuiltErrors(Released, Array.Empty<ApprovedMember>(), withBindings: true)));
         Assert.Equal("Debug:  | ExportDebug:  | ExportRelease: ", Summary(BuiltErrors(Released, approved, withBindings: true)));
     }
 
@@ -951,8 +963,9 @@ public sealed class GeneratorTests
     }
 
     // The repository's list: the exceptions the owner approved, and no other. #172: the calibration wizard's editor
-    // callback, for the editor build only. #169 (Defect B): GDScript's four lists of users, private adapters whose
-    // arrays are released on the engine thread ([ScriptReleasedArray]), in every build.
+    // callback, for the editor build only. #169: every script form that returns a Godot collection, private adapters
+    // whose collections are released on the engine thread, in every build (the four user lists on 2026-12-18, the other
+    // 48 on 2026-12-20, option A).
     [Fact]
     public void TheRepositorysApprovedList_IsTheApprovedExceptions()
     {
@@ -960,15 +973,62 @@ public sealed class GeneratorTests
             .Select(a => (a.DeclaringType, a.Kind, a.Signature, string.Join(",", a.Configurations)))
             .OrderBy(a => a.DeclaringType, StringComparer.Ordinal).ThenBy(a => a.Signature, StringComparer.Ordinal)
             .ToArray();
-        const string Users = "private Godot.Collections.Array`1[GodotEnhancedInput.InputUser]";
         const string Every = "Debug,ExportDebug,ExportRelease";
         Assert.Equal(new[]
         {
             ("GodotEnhancedInput.CalibrationWizard", "method", "private System.Void OnJoyConnectionChangedInEditor(System.Int64, System.Boolean)", "Debug"),
-            ("GodotEnhancedInput.EnhancedInput", "method", Users + " get_device_users(GodotEnhancedInput.InputDeviceInfo)", Every),
-            ("GodotEnhancedInput.EnhancedInput", "method", Users + " get_reconnect_candidates(GodotEnhancedInput.InputDeviceInfo)", Every),
-            ("GodotEnhancedInput.EnhancedInput", "method", Users + " get_users()", Every),
-            ("GodotEnhancedInput.InputJoinAdapter", "method", Users + " get_users()", Every),
+            ("GodotEnhancedInput.EnhancedInput", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.InputDeviceInfo] get_devices()", Every),
+            ("GodotEnhancedInput.EnhancedInput", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.InputUser] get_device_users(GodotEnhancedInput.InputDeviceInfo)", Every),
+            ("GodotEnhancedInput.EnhancedInput", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.InputUser] get_reconnect_candidates(GodotEnhancedInput.InputDeviceInfo)", Every),
+            ("GodotEnhancedInput.EnhancedInput", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.InputUser] get_users()", Every),
+            ("GodotEnhancedInput.InjectionHandle", "method", "private Godot.Collections.Dictionary get_value()", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private Godot.Collections.Dictionary get_custom(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private Godot.Collections.Dictionary get_pen(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private Godot.Collections.Dictionary get_pose(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private Godot.Collections.Dictionary get_pose2d(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private Godot.Collections.Dictionary get_ray(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private Godot.Collections.Dictionary get_sample(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private Godot.Collections.Dictionary get_skeleton(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private Godot.Collections.Dictionary get_state(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private Godot.Collections.Dictionary get_touch(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrame", "method", "private Godot.Collections.Dictionary read(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputFrameSnapshot", "method", "private Godot.Collections.Array get_actions()", Every),
+            ("GodotEnhancedInput.InputFrameSnapshot", "method", "private Godot.Collections.Dictionary get_state(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputJoinAdapter", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.InputUser] get_users()", Every),
+            ("GodotEnhancedInput.InputRoute", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.InputDeviceInfo] get_devices()", Every),
+            ("GodotEnhancedInput.InputTester", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.InputFrameSnapshot] get_captures()", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private Godot.Collections.Array get_all_states()", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private Godot.Collections.Array get_trigger_progress(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.EnhancedInputMappingContext] get_contexts()", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.InputDeviceInfo] get_owned_devices()", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.InputDeviceInfo] get_usable_devices()", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.InputRouteConflict] try_set_route(GodotEnhancedInput.InputRoute)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private Godot.Collections.Dictionary get_custom(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private Godot.Collections.Dictionary get_pen(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private Godot.Collections.Dictionary get_pose(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private Godot.Collections.Dictionary get_pose2d(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private Godot.Collections.Dictionary get_ray(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private Godot.Collections.Dictionary get_sample(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private Godot.Collections.Dictionary get_skeleton(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private Godot.Collections.Dictionary get_state(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private Godot.Collections.Dictionary get_touch(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUser", "method", "private Godot.Collections.Dictionary read(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUserControlSchemes", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.InputControlScheme] get_available()", Every),
+            ("GodotEnhancedInput.InputUserHaptics", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.HapticHandle] get_playing()", Every),
+            ("GodotEnhancedInput.InputUserLayouts", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.ActionBinding] get_bindings(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUserLayouts", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.InputBindingLayout] get_available()", Every),
+            ("GodotEnhancedInput.InputUserLayouts", "method", "private Godot.Collections.Dictionary resolve(Godot.Variant, GodotEnhancedInput.ActionBinding)", Every),
+            ("GodotEnhancedInput.InputUserLayouts", "method", "private Godot.Collections.Dictionary resolve_action(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUserOwnership", "method", "private Godot.Collections.Dictionary get_owner(Godot.Variant)", Every),
+            ("GodotEnhancedInput.InputUserPrompts", "method", "private Godot.Collections.Array`1[Godot.Collections.Dictionary] list(Godot.Variant, System.Int64)", Every),
+            ("GodotEnhancedInput.InputUserPrompts", "method", "private Godot.Collections.Array`1[Godot.Collections.Dictionary] list_for(Godot.Variant, System.Int64, System.Int64)", Every),
+            ("GodotEnhancedInput.InputUserRebinding", "method", "private Godot.Collections.Array`1[Godot.Collections.Dictionary] find_conflicts(System.String, Godot.Variant, System.Int64)", Every),
+            ("GodotEnhancedInput.InputUserRebinding", "method", "private Godot.Collections.Array`1[Godot.Collections.Dictionary] get_slots()", Every),
+            ("GodotEnhancedInput.InputUserRebinding", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.EnhancedInputMappingContext] get_known_contexts()", Every),
+            ("GodotEnhancedInput.InputUserRebinding", "method", "private Godot.Collections.Dictionary clear(System.String)", Every),
+            ("GodotEnhancedInput.InputUserRebinding", "method", "private Godot.Collections.Dictionary get_slot(System.String)", Every),
+            ("GodotEnhancedInput.InputUserRebinding", "method", "private Godot.Collections.Dictionary rebind(System.String, Godot.Variant, System.Int64, System.Int64)", Every),
+            ("GodotEnhancedInput.InputUserRebinding", "method", "private Godot.Collections.Dictionary rebind_part(System.String, System.Int32, Godot.Variant, System.Int64, System.Int64)", Every),
         }, approved);
     }
 

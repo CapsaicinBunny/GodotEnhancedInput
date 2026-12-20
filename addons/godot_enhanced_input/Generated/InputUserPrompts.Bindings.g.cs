@@ -126,18 +126,20 @@ partial class InputUserPrompts
 
     /// <inheritdoc cref="List"/>
     [UserRead]
-    public Godot.Collections.Array<Godot.Collections.Dictionary> list(Variant action, long kind)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Array<Godot.Collections.Dictionary> list(Variant action, long kind)
     {
-        try { return ScriptList(action, kind, "list"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("list", e)) { return new(); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptList(action, kind, "list")); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("list", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<Godot.Collections.Dictionary>()); }
     }
 
     /// <inheritdoc cref="List"/>
     [UserRead]
-    public Godot.Collections.Array<Godot.Collections.Dictionary> list_for(Variant action, long kind, long style)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Array<Godot.Collections.Dictionary> list_for(Variant action, long kind, long style)
     {
-        try { return ScriptListFor(action, kind, style, "list_for"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("list_for", e)) { return new(); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptListFor(action, kind, style, "list_for")); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("list_for", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<Godot.Collections.Dictionary>()); }
     }
 
     /// <inheritdoc cref="Refresh"/>

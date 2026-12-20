@@ -21,9 +21,10 @@ partial class InputUserOwnership
 
     /// <inheritdoc cref="Get"/>
     [UserRead]
-    public Godot.Collections.Dictionary get_owner(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary get_owner(Variant action)
     {
-        try { return ScriptGetOwner(action, "get_owner"); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptGetOwner(action, "get_owner")); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_owner", e)) { return default; }
     }
 

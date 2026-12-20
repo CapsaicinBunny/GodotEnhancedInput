@@ -311,7 +311,7 @@ public sealed class ScriptBindingManifestTests
         => scriptPath.StartsWith("res://addons/godot_enhanced_input/", StringComparison.Ordinal)
            && File.ReadLines(ProjectSettings.GlobalizePath(scriptPath)).FirstOrDefault()?.Trim() != "#if TOOLS";
 
-    // A generated script form: "script", and for a private one (a [ScriptReleasedArray] adapter, #169) the recorded
+    // A generated script form: "script", and for a private one (a form that returns a Godot collection, #169) the recorded
     // decision that keeps it, which a nonpublic form needs as any nonpublic member does.
     private static string ScriptForm(Type type, string method)
     {

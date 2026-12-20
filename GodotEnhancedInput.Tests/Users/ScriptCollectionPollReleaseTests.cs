@@ -1,17 +1,15 @@
 using Godot;
 
-namespace GodotEnhancedInput.Tests.KnownDefects;
+namespace GodotEnhancedInput.Tests.Users;
 
 /// <summary>
-/// #169, the collections the other generated script forms return. docs/gdscript.md ("Lists of users") gives the
-/// reason the four user lists release their C# wrapper on the main thread since Alpha 6: a release left to the .NET
-/// finalizer can make an object's C# handlers miss signals or abort the engine. The other 48 collection forms still
-/// leave their wrapper, and the dictionaries also leave every value they were built with, to the finalizer. The
-/// measure is the one SignalEmitterLifetimeTests use: each object's native count right after the calls, against the
-/// count once the finalizers have run, in a no-GC region. See KnownDefects/README.md.
+/// #169, the known-defect test of the 48 collection forms (KnownDefects until option A), now an ordinary test: a
+/// state and a device list GDScript polls leave nothing for the .NET finalizer. The measure is the one
+/// SignalEmitterLifetimeTests use: each object's native count right after the calls, against the count once the
+/// finalizers have run, in a no-GC region. ScriptCollectionReleaseTests measures every collection form so.
 /// </summary>
 [Collection("Godot")]
-public sealed class ScriptCollectionKnownDefects
+public sealed class ScriptCollectionPollReleaseTests
 {
     private const string PollSource = """
         extends RefCounted
@@ -20,8 +18,7 @@ public sealed class ScriptCollectionKnownDefects
             user.get_usable_devices()
         """;
 
-    [Fact(Explicit = true)]
-    [Trait("KnownDefect", "#169")]
+    [Fact]
     public void APolledStateAndDeviceList_LeaveNothingForTheFinalizer()
     {
         var host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
@@ -42,7 +39,7 @@ public sealed class ScriptCollectionKnownDefects
             GodotObject[] watched = [pad, jump, game];
 
             runner.Call("poll", user);
-            Users.LifecycleBoundsTests.Collect();
+            LifecycleBoundsTests.Collect();
             int[] inside;
             Assert.True(GC.TryStartNoGCRegion(16 * 1024 * 1024));
             try
@@ -51,7 +48,7 @@ public sealed class ScriptCollectionKnownDefects
                 inside = watched.Select(o => ((RefCounted)o).GetReferenceCount()).ToArray();
             }
             finally { GC.EndNoGCRegion(); }
-            Users.LifecycleBoundsTests.Collect();
+            LifecycleBoundsTests.Collect();
             var left = watched.Select((o, i) => (o, i)).Where(x => ((RefCounted)x.o).GetReferenceCount() != inside[x.i])
                 .Select(x => $"{x.o.GetType().Name}: {inside[x.i]} right after, {((RefCounted)x.o).GetReferenceCount()} once the finalizers ran")
                 .ToList();

@@ -22,7 +22,8 @@ partial class InjectionHandle
     public InputUser get_user() => User;
 
     /// <inheritdoc cref="Value"/>
-    public Godot.Collections.Dictionary get_value() => ScriptValues.ValueData(Value);
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary get_value() => global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptValues.ValueData(Value));
 
     /// <inheritdoc cref="IsActive"/>
     public bool is_active() => IsActive;

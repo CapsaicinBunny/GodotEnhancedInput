@@ -99,8 +99,8 @@ internal sealed record ScriptMethod(
     public string? Summary { get; init; }
 
     /// <summary>
-    /// For a generated form of a [ScriptReleasedArray] member: written private (a GDScript-facing adapter, not C# API;
-    /// Godot registers it all the same), its array released on the engine thread after Godot marshals it (#169).
+    /// For a generated form that returns a Godot collection: written private (GDScript's form, not C# API; Godot
+    /// registers it all the same), its collection released on the engine thread after Godot marshals it (#169).
     /// </summary>
     public bool Private { get; init; }
 

@@ -606,14 +606,14 @@ EnhancedInput.feed_event() public script
 EnhancedInput.find_action() public script
 EnhancedInput.get_custom_device() public script
 EnhancedInput.get_device() public script
-EnhancedInput.get_device_users() private script, accepted: GDScript's form, not C# API: its array is released on the engine thread once Godot holds it (#169)
-EnhancedInput.get_devices() public script
+EnhancedInput.get_device_users() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
+EnhancedInput.get_devices() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 EnhancedInput.get_joypad_device() public script
 EnhancedInput.get_mirrored_strength() public script
-EnhancedInput.get_reconnect_candidates() private script, accepted: GDScript's form, not C# API: its array is released on the engine thread once Godot holds it (#169)
+EnhancedInput.get_reconnect_candidates() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 EnhancedInput.get_stuck_input_released() public script
 EnhancedInput.get_user() public script
-EnhancedInput.get_users() private script, accepted: GDScript's form, not C# API: its array is released on the engine thread once Godot holds it (#169)
+EnhancedInput.get_users() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 EnhancedInput.is_input_map_mirroring() public script
 EnhancedInput.is_joypad_reconnect_correctable() public script
 EnhancedInput.is_joypad_reconnect_pending() public script
@@ -843,7 +843,7 @@ InjectionHandle.cancel() public script
 InjectionHandle.cancel_with_reason() public script
 InjectionHandle.get_action() public script
 InjectionHandle.get_user() public script
-InjectionHandle.get_value() public script
+InjectionHandle.get_value() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InjectionHandle.is_active() public script
 InjectionHandle.release() public script
 InjectionHandle.update() public script
@@ -924,23 +924,23 @@ InputEnumOption._id private read-write editor
 InputFrame.ToString() public native
 InputFrame.capture() public script
 InputFrame.get_bool() public script
-InputFrame.get_custom() public script
+InputFrame.get_custom() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputFrame.get_epoch() public script
 InputFrame.get_float() public script
 InputFrame.get_int() public script
 InputFrame.get_loop() public script
 InputFrame.get_option_id() public script
-InputFrame.get_pen() public script
+InputFrame.get_pen() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputFrame.get_phase() public script
-InputFrame.get_pose() public script
-InputFrame.get_pose2d() public script
-InputFrame.get_ray() public script
+InputFrame.get_pose() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
+InputFrame.get_pose2d() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
+InputFrame.get_ray() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputFrame.get_read_status() public script
 InputFrame.get_rotation() public script
-InputFrame.get_sample() public script
-InputFrame.get_skeleton() public script
-InputFrame.get_state() public script
-InputFrame.get_touch() public script
+InputFrame.get_sample() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
+InputFrame.get_skeleton() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
+InputFrame.get_state() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
+InputFrame.get_touch() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputFrame.get_user() public script
 InputFrame.get_vector2() public script
 InputFrame.get_vector3() public script
@@ -949,7 +949,7 @@ InputFrame.has_buffered_trigger() public script
 InputFrame.has_value() public script
 InputFrame.is_input_down() public script
 InputFrame.is_triggered() public script
-InputFrame.read() public script
+InputFrame.read() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputFrame.try_consume_buffered_trigger() public script
 InputFrame.was_canceled() public script
 InputFrame.was_completed() public script
@@ -958,12 +958,12 @@ InputFrame.was_released() public script
 InputFrame.was_started() public script
 InputFrame.was_triggered() public script
 InputFrameSnapshot.ToString() public native
-InputFrameSnapshot.get_actions() public script
+InputFrameSnapshot.get_actions() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputFrameSnapshot.get_delta() public script
 InputFrameSnapshot.get_epoch() public script
 InputFrameSnapshot.get_input_time() public script
 InputFrameSnapshot.get_loop() public script
-InputFrameSnapshot.get_state() public script
+InputFrameSnapshot.get_state() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputFrameSnapshot.get_tick() public script
 InputFrameSnapshot.get_user() public script
 InputFrameSnapshot.is_publication() public script
@@ -975,7 +975,7 @@ InputJoinAdapter.UserJoined signal
 InputJoinAdapter._EnterTree() public engine callback
 InputJoinAdapter._ExitTree() public engine callback
 InputJoinAdapter.get_host() public script
-InputJoinAdapter.get_users() private script, accepted: GDScript's form, not C# API: its array is released on the engine thread once Godot holds it (#169)
+InputJoinAdapter.get_users() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputJoinAdapter.set_host() public script
 InputModifier.Enabled public read-write export
 InputModifier.Field public read-write export
@@ -1058,7 +1058,7 @@ InputRebindSession.has_changes() public script
 InputRebindSession.is_open() public script
 InputRebindSession.undo() public script
 InputRoute.ToString() public native
-InputRoute.get_devices() public script
+InputRoute.get_devices() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputRoute.get_filter() public script
 InputRoute.get_pointer_region() public script
 InputRoute.get_window() public script
@@ -1276,7 +1276,7 @@ InputTester.clear_captures() public script
 InputTester.close() public script
 InputTester.feed() public script
 InputTester.get_capture_every_tick() public script
-InputTester.get_captures() public script
+InputTester.get_captures() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputTester.get_host() public script
 InputTester.get_step_seconds() public script
 InputTester.get_user() public script
@@ -1368,12 +1368,12 @@ InputUser.force_remove_context() public script
 InputUser.force_switch_context() public script
 InputUser.force_switch_context_at() public script
 InputUser.force_unbind_all() public script
-InputUser.get_all_states() public script
+InputUser.get_all_states() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputUser.get_bool() public script
 InputUser.get_configuration() public script
 InputUser.get_context_priority() public script
-InputUser.get_contexts() public script
-InputUser.get_custom() public script
+InputUser.get_contexts() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
+InputUser.get_custom() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputUser.get_emit_action_signals() public script
 InputUser.get_float() public script
 InputUser.get_host() public script
@@ -1381,21 +1381,21 @@ InputUser.get_id() public script
 InputUser.get_int() public script
 InputUser.get_name() public script
 InputUser.get_option_id() public script
-InputUser.get_owned_devices() public script
-InputUser.get_pen() public script
+InputUser.get_owned_devices() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
+InputUser.get_pen() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputUser.get_phase() public script
-InputUser.get_pose() public script
-InputUser.get_pose2d() public script
-InputUser.get_ray() public script
+InputUser.get_pose() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
+InputUser.get_pose2d() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
+InputUser.get_ray() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputUser.get_read_status() public script
 InputUser.get_rotation() public script
 InputUser.get_route() public script
-InputUser.get_sample() public script
-InputUser.get_skeleton() public script
-InputUser.get_state() public script
-InputUser.get_touch() public script
-InputUser.get_trigger_progress() public script
-InputUser.get_usable_devices() public script
+InputUser.get_sample() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
+InputUser.get_skeleton() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
+InputUser.get_state() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
+InputUser.get_touch() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
+InputUser.get_trigger_progress() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
+InputUser.get_usable_devices() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputUser.get_vector2() public script
 InputUser.get_vector3() public script
 InputUser.get_vector4() public script
@@ -1424,7 +1424,7 @@ InputUser.profiles public read-only script
 InputUser.prompts public read-only script
 InputUser.push_context() public script
 InputUser.push_context_at() public script
-InputUser.read() public script
+InputUser.read() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputUser.rebinding public read-only script
 InputUser.recording public read-only script
 InputUser.refresh_bindings() public script
@@ -1439,7 +1439,7 @@ InputUser.settings public read-only script
 InputUser.switch_context() public script
 InputUser.switch_context_at() public script
 InputUser.try_consume_buffered_trigger() public script
-InputUser.try_set_route() public script
+InputUser.try_set_route() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputUser.view public read-only script
 InputUser.was_canceled() public script
 InputUser.was_completed() public script
@@ -1450,7 +1450,7 @@ InputUser.was_triggered() public script
 InputUserControlSchemes.ControlSchemeChanged signal
 InputUserControlSchemes.get_active() public script
 InputUserControlSchemes.get_auto_switch() public script
-InputUserControlSchemes.get_available() public script
+InputUserControlSchemes.get_available() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputUserControlSchemes.get_user() public script
 InputUserControlSchemes.is_binding_active() public script
 InputUserControlSchemes.is_locked() public script
@@ -1475,7 +1475,7 @@ InputUserDiagnostics.stop_hardware_monitor() public script
 InputUserDiagnostics.stop_profiling() public script
 InputUserHaptics.bind() public script
 InputUserHaptics.get_force_feedback_strength_setting() public script
-InputUserHaptics.get_playing() public script
+InputUserHaptics.get_playing() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputUserHaptics.get_refresh_seconds() public script
 InputUserHaptics.get_user() public script
 InputUserHaptics.get_vibration_strength_setting() public script
@@ -1499,13 +1499,13 @@ InputUserHaptics.stop_rumble() public script
 InputUserHaptics.stop_rumble_on() public script
 InputUserHaptics.vibrate_handheld() public script
 InputUserLayouts.LayoutChanged signal
-InputUserLayouts.get_available() public script
-InputUserLayouts.get_bindings() public script
+InputUserLayouts.get_available() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
+InputUserLayouts.get_bindings() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputUserLayouts.get_id() public script
 InputUserLayouts.get_layout() public script
 InputUserLayouts.get_user() public script
-InputUserLayouts.resolve() public script
-InputUserLayouts.resolve_action() public script
+InputUserLayouts.resolve() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
+InputUserLayouts.resolve_action() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputUserLayouts.set_layout() public script
 InputUserLayouts.use_base() public script
 InputUserNode.ActionCanceled signal
@@ -1542,7 +1542,7 @@ InputUserOptions.name public read-write script
 InputUserOptions.profile_id public read-write script
 InputUserOptions.route_game_action_events public read-write script
 InputUserOwnership.clear() public script
-InputUserOwnership.get_owner() public script
+InputUserOwnership.get_owner() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputUserOwnership.get_user() public script
 InputUserOwnership.select_binding() public script
 InputUserOwnership.select_injection() public script
@@ -1577,8 +1577,8 @@ InputUserPrompts.get_user() public script
 InputUserPrompts.get_version() public script
 InputUserPrompts.icon() public script
 InputUserPrompts.icon_for() public script
-InputUserPrompts.list() public script
-InputUserPrompts.list_for() public script
+InputUserPrompts.list() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
+InputUserPrompts.list_for() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputUserPrompts.refresh() public script
 InputUserPrompts.set_icon_set() public script
 InputUserPrompts.set_joy_axis_threshold() public script
@@ -1591,17 +1591,17 @@ InputUserRebinding.RebindCaptureCanceled signal
 InputUserRebinding.RebindCaptured signal
 InputUserRebinding.begin_capture() public script
 InputUserRebinding.begin_session() public script
-InputUserRebinding.clear() public script
-InputUserRebinding.find_conflicts() public script
+InputUserRebinding.clear() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
+InputUserRebinding.find_conflicts() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputUserRebinding.force_cancel_capture() public script
 InputUserRebinding.get_current_capture() public script
-InputUserRebinding.get_known_contexts() public script
+InputUserRebinding.get_known_contexts() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputUserRebinding.get_session() public script
-InputUserRebinding.get_slot() public script
-InputUserRebinding.get_slots() public script
+InputUserRebinding.get_slot() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
+InputUserRebinding.get_slots() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputUserRebinding.get_user() public script
-InputUserRebinding.rebind() public script
-InputUserRebinding.rebind_part() public script
+InputUserRebinding.rebind() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
+InputUserRebinding.rebind_part() private script, accepted: GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)
 InputUserRebinding.register_context() public script
 InputUserRebinding.reset() public script
 InputUserRebinding.reset_all() public script

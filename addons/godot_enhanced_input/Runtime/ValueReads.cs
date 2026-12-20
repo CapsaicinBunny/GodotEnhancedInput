@@ -226,123 +226,114 @@ internal static class ValueReads
 /// </summary>
 internal static class ScriptValues
 {
-    public static Godot.Collections.Dictionary Common(in ActionValue value) => new()
-    {
-        ["present"] = value.IsPresent,
-        ["valid"] = value.IsValid,
-        ["actuated"] = value.IsActuated,
-        ["flags"] = (int)value.Flags,
-        ["timestamp"] = value.Sample.TimestampSeconds,
-    };
+    // The builders put every value in through ScriptData (#169): the Variants they make, and the nested collections, are
+    // released before they return (SB059).
+    public static Godot.Collections.Dictionary Common(in ActionValue value) => new Godot.Collections.Dictionary()
+        .Put("present", value.IsPresent)
+        .Put("valid", value.IsValid)
+        .Put("actuated", value.IsActuated)
+        .Put("flags", (int)value.Flags)
+        .Put("timestamp", value.Sample.TimestampSeconds);
+
+    /// <summary>A value's four lanes.</summary>
+    private static Godot.Collections.Array Lanes(in ActionValue value)
+        => new Godot.Collections.Array().Append(value.Raw).Append(value.Lane1).Append(value.Lane2).Append(value.Lane3);
 
     /// <summary>A whole value: its kind, flags and four lanes.</summary>
     public static Godot.Collections.Dictionary ValueData(in ActionValue value)
-    {
-        var data = Common(value);
-        data["kind"] = value.Kind.ToString();
-        data["value"] = value.Raw;
-        data["lanes"] = new Godot.Collections.Array { value.Raw, value.Lane1, value.Lane2, value.Lane3 };
-        return data;
-    }
+        => Common(value)
+            .Put("kind", value.Kind.ToString())
+            .Put("value", value.Raw)
+            .PutOwned("lanes", Lanes(value));
 
     /// <summary>A sample: the value with its tracking, validity and change time.</summary>
-    public static Godot.Collections.Dictionary SampleData(in InputSample sample) => new()
-    {
-        ["value"] = ValueData(sample.Value),
-        ["tracked"] = sample.IsTracked,
-        ["valid"] = sample.IsValid,
-        ["timestamp"] = sample.Timestamp,
-    };
+    public static Godot.Collections.Dictionary SampleData(in InputSample sample) => new Godot.Collections.Dictionary()
+        .PutOwned("value", ValueData(sample.Value))
+        .Put("tracked", sample.IsTracked)
+        .Put("valid", sample.IsValid)
+        .Put("timestamp", sample.Timestamp);
 
     public static Godot.Collections.Dictionary PoseData(in ActionValue value)
     {
         value.TryAsPose(out var pose);
-        var data = Common(value);
-        data["position"] = pose.Position;
-        data["rotation"] = pose.Rotation;
-        data["linear_velocity"] = pose.LinearVelocity;
-        data["angular_velocity"] = pose.AngularVelocity;
-        data["tracking"] = (int)pose.Tracking;
-        data["state"] = pose.State.ToString();
-        data["transform"] = pose.Transform;
-        return data;
+        return Common(value)
+            .Put("position", pose.Position)
+            .Put("rotation", pose.Rotation)
+            .Put("linear_velocity", pose.LinearVelocity)
+            .Put("angular_velocity", pose.AngularVelocity)
+            .Put("tracking", (int)pose.Tracking)
+            .Put("state", pose.State.ToString())
+            .Put("transform", pose.Transform);
     }
 
     public static Godot.Collections.Dictionary Pose2DData(in ActionValue value)
     {
         value.TryAsPose2D(out var pose);
-        var data = Common(value);
-        data["position"] = pose.Position;
-        data["heading"] = pose.Heading;
-        data["velocity"] = pose.Velocity;
-        data["angular_velocity"] = pose.AngularVelocity;
-        data["tracking"] = (int)pose.Tracking;
-        data["transform"] = pose.Transform;
-        return data;
+        return Common(value)
+            .Put("position", pose.Position)
+            .Put("heading", pose.Heading)
+            .Put("velocity", pose.Velocity)
+            .Put("angular_velocity", pose.AngularVelocity)
+            .Put("tracking", (int)pose.Tracking)
+            .Put("transform", pose.Transform);
     }
 
     public static Godot.Collections.Dictionary RayData(in ActionValue value)
     {
         value.TryAsRay(out var ray);
-        var data = Common(value);
-        data["origin"] = ray.Origin;
-        data["direction"] = ray.Direction;
-        data["has_origin"] = ray.HasOrigin;
-        return data;
+        return Common(value)
+            .Put("origin", ray.Origin)
+            .Put("direction", ray.Direction)
+            .Put("has_origin", ray.HasOrigin);
     }
 
     public static Godot.Collections.Dictionary TouchData(in ActionValue value)
     {
         value.TryAsTouch(out var touch);
-        var data = Common(value);
-        data["finger"] = touch.FingerId;
-        data["position"] = touch.Position;
-        data["delta"] = touch.Delta;
-        data["velocity"] = touch.Velocity;
-        data["velocity_valid"] = touch.VelocityValid;
-        data["pressure"] = touch.Pressure;
-        data["phase"] = touch.Phase.ToString();
-        return data;
+        return Common(value)
+            .Put("finger", touch.FingerId)
+            .Put("position", touch.Position)
+            .Put("delta", touch.Delta)
+            .Put("velocity", touch.Velocity)
+            .Put("velocity_valid", touch.VelocityValid)
+            .Put("pressure", touch.Pressure)
+            .Put("phase", touch.Phase.ToString());
     }
 
     public static Godot.Collections.Dictionary PenData(in ActionValue value)
     {
         value.TryAsPen(out var pen);
-        var data = Common(value);
-        data["position"] = pen.Position;
-        data["delta"] = pen.Delta;
-        data["pressure"] = pen.Pressure;
-        data["tilt"] = pen.Tilt;
-        data["eraser"] = pen.Eraser;
-        data["in_contact"] = pen.InContact;
-        data["hovering"] = pen.Hovering;
-        data["barrel_rotation"] = pen.BarrelRotation;
-        return data;
+        return Common(value)
+            .Put("position", pen.Position)
+            .Put("delta", pen.Delta)
+            .Put("pressure", pen.Pressure)
+            .Put("tilt", pen.Tilt)
+            .Put("eraser", pen.Eraser)
+            .Put("in_contact", pen.InContact)
+            .Put("hovering", pen.Hovering)
+            .Put("barrel_rotation", pen.BarrelRotation);
     }
 
     public static Godot.Collections.Dictionary SkeletonData(in ActionValue value)
     {
-        var data = Common(value);
         var skeleton = value.AsSkeleton();
         var joints = new Godot.Collections.Array();
         if (skeleton != null)
             for (int i = 0; i < skeleton.JointCount; i++)
             {
                 var joint = skeleton.GetJoint(i);
-                joints.Add(new Godot.Collections.Dictionary
-                {
-                    ["name"] = joint.Name, ["position"] = joint.Position, ["rotation"] = joint.Rotation, ["radius"] = joint.Radius, ["tracked"] = joint.IsTracked,
-                });
+                joints.AppendOwned(new Godot.Collections.Dictionary()
+                    .Put("name", joint.Name).Put("position", joint.Position).Put("rotation", joint.Rotation)
+                    .Put("radius", joint.Radius).Put("tracked", joint.IsTracked));
             }
-        data["layout"] = skeleton?.Layout.Name ?? string.Empty;
-        data["root"] = skeleton?.RootTransform ?? Transform3D.Identity;
-        data["joints"] = joints;
-        return data;
+        return Common(value)
+            .Put("layout", skeleton?.Layout.Name ?? string.Empty)
+            .Put("root", skeleton?.RootTransform ?? Transform3D.Identity)
+            .PutOwned("joints", joints);
     }
 
     public static Godot.Collections.Dictionary CustomData(in ActionValue value)
     {
-        var data = Common(value);
         var payload = value.AsCustom<ICustomInputPayload>();
         string type = string.Empty;
         Variant converted = default;
@@ -350,6 +341,7 @@ internal static class ScriptValues
         {
             // The payload's own code, for a script: its failure refuses the script's call (the script-call convention,
             // IScriptCalls: an error and the call's neutral answer), never a value made up for it (D3 of the Step 7 closure).
+            // It runs before anything is built, so a failure leaves nothing to release.
             try
             {
                 type = payload.TypeId ?? string.Empty;
@@ -360,10 +352,12 @@ internal static class ScriptValues
                 throw new System.InvalidOperationException($"the custom payload {payload.GetType().FullName} could not be given to GDScript ({e.GetType().Name}: {e.Message}).", e);
             }
         }
-        data["type"] = type;
-        data["lanes"] = new Godot.Collections.Array { value.Raw, value.Lane1, value.Lane2, value.Lane3 };
-        data["payload"] = converted;
-        return data;
+        // The payload's Variant is the payload's answer for this call: the dictionary takes its own reference to the value
+        // and the Variant is released here.
+        return Common(value)
+            .Put("type", type)
+            .PutOwned("lanes", Lanes(value))
+            .PutOwned("payload", converted);
     }
 
     /// <summary>A snapshot: phase, value, edges, events, counts and the ordered event log.</summary>
@@ -372,40 +366,36 @@ internal static class ScriptValues
         if (s == null) return null;   // no state held for the action (a frame snapshot's get_state)
         var log = new Godot.Collections.Array();
         foreach (var record in s.EventLog)
-            log.Add(new Godot.Collections.Dictionary
-            {
-                ["event"] = record.Event.ToString(), ["time"] = record.Time, ["end_reason"] = record.EndReason?.ToString() ?? string.Empty,
-                ["binding"] = record.Provenance.Binding, ["device"] = record.Provenance.Device, ["device_id"] = record.Provenance.DeviceId,
-            });
-        return new Godot.Collections.Dictionary
-        {
-            ["action"] = s.Action,
-            ["phase"] = s.Phase.ToString(),
-            ["previous_phase"] = s.PreviousPhase.ToString(),
-            ["value"] = ValueData(s.Value),
-            ["is_input_down"] = s.IsInputDown,
-            ["input_edges"] = (int)s.InputEdges,
-            ["events"] = (int)s.Events,
-            ["event_log"] = log,
-            ["press_count"] = s.PressCount,
-            ["release_count"] = s.ReleaseCount,
-            ["started_count"] = s.StartedCount,
-            ["triggered_count"] = s.TriggeredCount,
-            ["completed_count"] = s.CompletedCount,
-            ["canceled_count"] = s.CanceledCount,
-            ["dropped_event_count"] = s.DroppedEventCount,
-            ["event_log_truncated"] = s.EventLogTruncated,
-            ["end_reason"] = s.EndReason.ToString(),
-            ["elapsed_seconds"] = s.ElapsedSeconds,
-            ["triggered_seconds"] = s.TriggeredSeconds,
-            ["last_triggered_time"] = s.LastTriggeredTime,
-            ["activation_count"] = (long)s.ActivationCount,
-            ["binding"] = s.Provenance.Binding,
-            ["context"] = s.Provenance.Context,
-            ["device"] = s.Provenance.Device,
-            ["device_id"] = s.Provenance.DeviceId,
-            ["is_tracked"] = s.IsTracked,
-        };
+            log.AppendOwned(new Godot.Collections.Dictionary()
+                .Put("event", record.Event.ToString()).Put("time", record.Time).Put("end_reason", record.EndReason?.ToString() ?? string.Empty)
+                .Put("binding", record.Provenance.Binding).Put("device", record.Provenance.Device).Put("device_id", record.Provenance.DeviceId));
+        return new Godot.Collections.Dictionary()
+            .Put("action", s.Action)
+            .Put("phase", s.Phase.ToString())
+            .Put("previous_phase", s.PreviousPhase.ToString())
+            .PutOwned("value", ValueData(s.Value))
+            .Put("is_input_down", s.IsInputDown)
+            .Put("input_edges", (int)s.InputEdges)
+            .Put("events", (int)s.Events)
+            .PutOwned("event_log", log)
+            .Put("press_count", s.PressCount)
+            .Put("release_count", s.ReleaseCount)
+            .Put("started_count", s.StartedCount)
+            .Put("triggered_count", s.TriggeredCount)
+            .Put("completed_count", s.CompletedCount)
+            .Put("canceled_count", s.CanceledCount)
+            .Put("dropped_event_count", s.DroppedEventCount)
+            .Put("event_log_truncated", s.EventLogTruncated)
+            .Put("end_reason", s.EndReason.ToString())
+            .Put("elapsed_seconds", s.ElapsedSeconds)
+            .Put("triggered_seconds", s.TriggeredSeconds)
+            .Put("last_triggered_time", s.LastTriggeredTime)
+            .Put("activation_count", (long)s.ActivationCount)
+            .Put("binding", s.Provenance.Binding)
+            .Put("context", s.Provenance.Context)
+            .Put("device", s.Provenance.Device)
+            .Put("device_id", s.Provenance.DeviceId)
+            .Put("is_tracked", s.IsTracked);
     }
 
     /// <summary>One trigger's progress, as GDScript reads it.</summary>
@@ -430,19 +420,17 @@ internal static class ScriptValues
     /// <inheritdoc cref="OrNull(int?)"/>
     public static Variant OrNull(JoypadStyle? value) => value is { } v ? Variant.From((int)v) : default;
 
-    public static Godot.Collections.Dictionary ProgressData(in TriggerProgress p) => new()
-    {
-        ["trigger"] = p.Trigger,
-        ["binding"] = p.Binding,
-        ["context"] = p.Context,
-        ["phase"] = p.Phase.ToString(),
-        ["elapsed"] = p.Elapsed,
-        ["duration"] = p.Duration,
-        ["remaining"] = p.Remaining,
-        ["fraction"] = p.Fraction,
-        ["count"] = p.Count,
-        ["target"] = p.Target,
-    };
+    public static Godot.Collections.Dictionary ProgressData(in TriggerProgress p) => new Godot.Collections.Dictionary()
+        .Put("trigger", p.Trigger)
+        .Put("binding", p.Binding)
+        .Put("context", p.Context)
+        .Put("phase", p.Phase.ToString())
+        .Put("elapsed", p.Elapsed)
+        .Put("duration", p.Duration)
+        .Put("remaining", p.Remaining)
+        .Put("fraction", p.Fraction)
+        .Put("count", p.Count)
+        .Put("target", p.Target);
 
     /// <summary>One dispatched event, as a GDScript callback gets it.</summary>
     public static Godot.Collections.Dictionary EventData(in ActionEventArgs e)

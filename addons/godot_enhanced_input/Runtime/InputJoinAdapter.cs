@@ -38,7 +38,6 @@ public partial class InputJoinAdapter : Node
     public EnhancedInput Host { get; set; }
 
     /// <summary>The users the adapter created that are still open, in joining order.</summary>
-    [ScriptReleasedArray("GDScript's form, not C# API: its array is released on the engine thread once Godot holds it (#169)")]
     public IReadOnlyList<InputUser> Users
     {
         get

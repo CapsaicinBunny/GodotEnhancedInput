@@ -27,10 +27,11 @@ partial class InputUserControlSchemes
 
     /// <inheritdoc cref="Available"/>
     [UserRead]
-    public Godot.Collections.Array<InputControlScheme> get_available()
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Array<InputControlScheme> get_available()
     {
-        try { return new Godot.Collections.Array<InputControlScheme>(Available); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_available", e)) { return new(); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<InputControlScheme>(Available)); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_available", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<InputControlScheme>()); }
     }
 
     /// <inheritdoc cref="User"/>

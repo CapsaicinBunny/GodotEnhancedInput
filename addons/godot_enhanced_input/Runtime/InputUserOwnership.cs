@@ -137,9 +137,7 @@ public sealed partial class InputUserOwnership : RefCounted, IUserFeature
     private Godot.Collections.Dictionary ScriptGetOwner(Variant action, string method)
     {
         var owner = _a.Action(action, method) is { } a ? Get(a) : default;
-        return new Godot.Collections.Dictionary
-        {
-            ["kind"] = owner.Kind.ToString().ToLowerInvariant(), ["context"] = owner.Binding.Context, ["binding_id"] = owner.Binding.BindingId ?? string.Empty,
-        };
+        return new Godot.Collections.Dictionary()
+            .Put("kind", owner.Kind.ToString().ToLowerInvariant()).Put("context", owner.Binding.Context).Put("binding_id", owner.Binding.BindingId ?? string.Empty);
     }
 }

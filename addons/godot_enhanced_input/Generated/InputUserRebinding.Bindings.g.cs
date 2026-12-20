@@ -27,18 +27,20 @@ partial class InputUserRebinding
 
     /// <inheritdoc cref="Clear"/>
     [UserChange]
-    public Godot.Collections.Dictionary clear(string id)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary clear(string id)
     {
-        try { return InputUserRebinding.ResultData(Clear(id)); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(InputUserRebinding.ResultData(Clear(id))); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("clear", e)) { return default; }
     }
 
     /// <inheritdoc cref="FindConflicts"/>
     [UserRead]
-    public Godot.Collections.Array<Godot.Collections.Dictionary> find_conflicts(string id, Variant source, long scope)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Array<Godot.Collections.Dictionary> find_conflicts(string id, Variant source, long scope)
     {
-        try { return ScriptFindConflicts(id, source, scope, "find_conflicts"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("find_conflicts", e)) { return new(); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptFindConflicts(id, source, scope, "find_conflicts")); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("find_conflicts", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<Godot.Collections.Dictionary>()); }
     }
 
     /// <inheritdoc cref="ForceCancelCapture"/>
@@ -59,10 +61,11 @@ partial class InputUserRebinding
 
     /// <inheritdoc cref="GetKnownContexts"/>
     [UserRead]
-    public Godot.Collections.Array<EnhancedInputMappingContext> get_known_contexts()
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Array<EnhancedInputMappingContext> get_known_contexts()
     {
-        try { return new Godot.Collections.Array<EnhancedInputMappingContext>(GetKnownContexts()); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_known_contexts", e)) { return new(); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<EnhancedInputMappingContext>(GetKnownContexts())); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_known_contexts", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<EnhancedInputMappingContext>()); }
     }
 
     /// <inheritdoc cref="Session"/>
@@ -75,18 +78,20 @@ partial class InputUserRebinding
 
     /// <inheritdoc cref="GetSlot"/>
     [UserRead]
-    public Godot.Collections.Dictionary get_slot(string id)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary get_slot(string id)
     {
-        try { return InputUserRebinding.SlotData(GetSlot(id)); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(InputUserRebinding.SlotData(GetSlot(id))); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_slot", e)) { return default; }
     }
 
     /// <inheritdoc cref="GetSlots"/>
     [UserRead]
-    public Godot.Collections.Array<Godot.Collections.Dictionary> get_slots()
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Array<Godot.Collections.Dictionary> get_slots()
     {
-        try { return ScriptGetSlots("get_slots"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_slots", e)) { return new(); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptGetSlots("get_slots")); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_slots", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<Godot.Collections.Dictionary>()); }
     }
 
     /// <inheritdoc cref="User"/>
@@ -99,17 +104,19 @@ partial class InputUserRebinding
 
     /// <inheritdoc cref="Rebind"/>
     [UserChange]
-    public Godot.Collections.Dictionary rebind(string id, Variant source, long policy, long scope)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary rebind(string id, Variant source, long policy, long scope)
     {
-        try { return ScriptRebind(id, source, policy, scope, "rebind"); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptRebind(id, source, policy, scope, "rebind")); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("rebind", e)) { return default; }
     }
 
     /// <inheritdoc cref="RebindPart"/>
     [UserChange]
-    public Godot.Collections.Dictionary rebind_part(string id, int part, Variant source, long policy, long scope)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary rebind_part(string id, int part, Variant source, long policy, long scope)
     {
-        try { return ScriptRebindPart(id, part, source, policy, scope, "rebind_part"); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptRebindPart(id, part, source, policy, scope, "rebind_part")); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("rebind_part", e)) { return default; }
     }
 

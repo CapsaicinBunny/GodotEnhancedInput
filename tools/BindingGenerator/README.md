@@ -112,12 +112,24 @@ that configuration, and each entry approved for a configuration must be there (`
 on a nested class, a member under `#if !TOOLS` or a changed accessor is another entry, which only the owner adds. The
 engine test `ScriptBindingManifestTests` checks the running editor build against the same file.
 
-`[ScriptReleasedArray("why")]` on a member makes its script form a private GDScript-facing adapter, not C# API: the
-form a member returning a typed array of Godot objects would get, written `private`, marked
-`[ScriptReachable("why")]`, and handing its array to `ScriptArrayRelease`, which disposes the array's C# wrapper on the
-engine thread once Godot's glue has its own reference (#169: the finalizer's release of a returned array of users
-raced the users' C# signals). Scripts see the same method, typed return included; C# code uses the member. Each form
-is an entry of the approved list like any other `[ScriptReachable]` member; the mark on any other member is `SB057`.
+A script form that returns a Godot collection (`Array`, `Array[T]` or `Dictionary`) is GDScript's alone, not C# API
+(#169, option A): the generator writes it `private`, marks it `[ScriptReachable]` with the reason
+`Analyzer.ReleasedReason`, and hands its collection to `ScriptCollectionRelease.AfterMarshalling`, which disposes the
+collection's C# wrapper on the engine thread once Godot's glue holds its own reference (at the next such call or at the
+end of the frame). Scripts see the same method, its name, parameters, defaults and return type unchanged; C# code uses
+the member the form comes from. Left to the .NET finalizer, the wrapper's release of what it holds (devices, routes,
+actions, contexts only C# keeps) swaps those objects' GC handles off the engine thread, which Godot reports as "Handle
+is not initialized". Each such form is an entry of the approved list like any other `[ScriptReachable]` member, so a
+new one fails `SB055` until the owner approves it. A script *property* that returns a collection is `SB057`: a getter
+can't be made private.
+
+`SB059` keeps the builders of those collections honest: every plugin method a collection-returning form reaches (the
+`Data` converters, the `Script*` readers, and what they call) builds on `ScriptData` (`Put`, `PutOwned`, `Append`,
+`AppendOwned`), which disposes each Variant and nested collection it adds once the collection holds its own copy. The
+check refuses, in those methods, an implicit conversion to `Variant`, `Variant.From` or `VariantUtils`, a collection
+mutator (`Add`, `Insert`, `Merge`, an indexer set and the like), putting a collection with `Put` instead of
+`PutOwned`, putting a Variant the builder made itself, and a typed collection of collections built from a list. A
+Variant passed in as a parameter is the caller's and is put as it is.
 
 `--check-built` checks what the compiled assemblies really register, not the source: it reads
 `.godot/mono/temp/bin/{Debug,ExportDebug,ExportRelease}/GodotEnhancedInput.dll` with System.Reflection.Metadata (nothing

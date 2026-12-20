@@ -57,7 +57,7 @@ public sealed class GdscriptValidationTests
 
     /// <summary>
     /// A method scripts call: a public one, or a private script form Godot registers all the same, kept by a
-    /// [ScriptReachable] decision (the user lists' adapters, generated [ScriptReleasedArray], #169).
+    /// [ScriptReachable] decision (the user lists' adapters, every generated form that returns a Godot collection, #169).
     /// </summary>
     internal static bool IsScriptForm(MethodInfo m) => m.IsPublic || m.GetCustomAttribute<ScriptReachableAttribute>() != null;
 

@@ -149,22 +149,22 @@ public sealed class OverrideHandOutTests
         var before = Peek(s.Profile, "fire_key");
         var r = s.User.Rebinding;
 
-        foreach (var slot in r.get_slots())
+        foreach (var slot in r.ScriptArray<Godot.Collections.Dictionary>("get_slots"))
             if ((string)slot["id"] == "fire_key") Vandalise(slot["current_source"].As<InputSource>());
         ShouldBeUntouched(s.Profile, "fire_key", before, "get_slots");
-        Vandalise(r.get_slot("fire_key")["current_source"].As<InputSource>());
+        Vandalise(r.ScriptDictionary("get_slot", "fire_key")["current_source"].As<InputSource>());
         ShouldBeUntouched(s.Profile, "fire_key", before, "get_slot");
-        Vandalise(s.User.Layouts.resolve(s.Game, s.FireKey)["source"].As<InputSource>());
+        Vandalise(s.User.Layouts.ScriptDictionary("resolve", s.Game, s.FireKey)["source"].As<InputSource>());
         ShouldBeUntouched(s.Profile, "fire_key", before, "resolve's source");
-        var conflicts = r.find_conflicts("jump_key", CtrlJ(), (int)ConflictScope.SameContext);
+        var conflicts = r.ScriptArray<Godot.Collections.Dictionary>("find_conflicts", "jump_key", CtrlJ(), (int)ConflictScope.SameContext);
         conflicts.Count.Should().Be(1);
         Vandalise(conflicts[0]["source"].As<InputSource>());
         ShouldBeUntouched(s.Profile, "fire_key", before, "find_conflicts");
-        var resolved = s.User.Layouts.resolve(s.Game, s.FireKey);
+        var resolved = s.User.Layouts.ScriptDictionary("resolve", s.Game, s.FireKey);
         resolved["is_rebound"].AsBool().Should().BeTrue();
         Vandalise(resolved["source"].As<InputSource>());
         ShouldBeUntouched(s.Profile, "fire_key", before, "resolve");
-        var result = r.rebind("jump_key", CtrlJ(), (int)RebindConflictPolicy.Allow, (int)ConflictScope.SameContext);
+        var result = r.ScriptDictionary("rebind", "jump_key", CtrlJ(), (int)RebindConflictPolicy.Allow, (int)ConflictScope.SameContext);
         Vandalise(result["conflicts"].AsGodotArray()[0].AsGodotDictionary()["source"].As<InputSource>());
         ShouldBeUntouched(s.Profile, "fire_key", before, "rebind's conflicts");
     }
@@ -210,7 +210,7 @@ public sealed class OverrideHandOutTests
         rebound.PromptGlyph.Should().BeNull("a rebound input shows its own glyph");
         rebound.RebindId.Should().Be("fire_key");
         rebound.Enabled.Should().BeTrue();
-        var data = layouts.resolve(s.Game, s.FireKey);
+        var data = layouts.ScriptDictionary("resolve", s.Game, s.FireKey);
         data["source"].As<InputSource>().Key.Should().Be(Key.G);
         data["is_rebound"].AsBool().Should().BeTrue();
         data["layout_source"].As<InputSource>().Key.Should().Be(Key.F);
@@ -222,7 +222,7 @@ public sealed class OverrideHandOutTests
 
         Assert.Throws<ArgumentNullException>(() => layouts.Resolve(s.Game, null));
         Assert.Throws<ArgumentNullException>(() => layouts.Resolve(null, s.FireKey));
-        layouts.resolve(s.Game, null).Should().BeNull();
+        layouts.ScriptDictionary("resolve", s.Game, default(Variant)).Should().BeNull();
 
         s.User.Close();
         var closed = layouts.Resolve(s.Game, s.FireKey);

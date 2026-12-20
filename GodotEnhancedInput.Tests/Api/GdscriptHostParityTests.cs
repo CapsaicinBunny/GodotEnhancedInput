@@ -333,7 +333,7 @@ public sealed class GdscriptHostParityTests
         Assert.True(tester.User.IsTriggered(head));
 
         // What GDScript reads back is what it can commit again.
-        var back = tester.User.get_pose(head);
+        var back = tester.User.ScriptDictionary("get_pose", head);
         Assert.True(Invoke(script, host, "set_device_pose", "tracker", tracker.Index, "head", back).AsBool());
         tester.Tick();
         Assert.True(tester.User.Read(head).TryAsPose(out var again));

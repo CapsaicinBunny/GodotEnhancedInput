@@ -79,7 +79,10 @@ internal static class CSharpBindingEmitter
             return;
         }
         // A refused call answers the neutral value: nothing for a list (an empty one), else the type's default.
-        string neutral = m.Refused ?? (m.Returns.Kind is VariantKind.Array ? "new()" : m.CSharpReturn == "string[]" ? "System.Array.Empty<string>()" : m.CSharpReturn == "string" ? "string.Empty" : "default");
+        // A collection form's empty list goes the way of its result (#169): released once Godot holds it, not by the finalizer.
+        string neutral = m.Refused ?? (m.Returns.Kind is VariantKind.Array
+            ? (Analyzer.ReturnsCollection(m) ? $"{Analyzer.Release}(new {m.CSharpReturn}())" : "new()")
+            : m.CSharpReturn == "string[]" ? "System.Array.Empty<string>()" : m.CSharpReturn == "string" ? "string.Empty" : "default");
         string refused = returnsVoid ? "return;" : $"return {neutral};";
         text.Append('\n').Append(indent).Append("    {\n");
         // A change on a closed object is refused as closed before an action or context is looked up by its name, which a

@@ -46,6 +46,7 @@ internal static class Generator
                 .Concat(ScriptSurface.SecondSurface(built, trees).Where(e => e.Decided || InFolder(e.Type, addonRelative))).ToList();
             found.AddRange(CheckApprovals(exposed, approved, configuration));
             found.AddRange(SignalEmitters.Check(built, addonRelative));
+            found.AddRange(ScriptBuilders.Check(built, addonRelative));
             return (configuration, found, Exposed: exposed, Built: built);
         })).ToArray();
         var diagnostics = (List<Diagnostic>)result.Diagnostics;

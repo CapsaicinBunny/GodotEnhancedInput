@@ -16,7 +16,7 @@
       "name": "get_device_users",
       "signature": "private Godot.Collections.Array`1[GodotEnhancedInput.InputUser] get_device_users(GodotEnhancedInput.InputDeviceInfo)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_device_users(), generated private from EnhancedInput.GetDeviceUsers ([ScriptReleasedArray]): C# code uses GetDeviceUsers, and the array's C# wrapper is disposed on the engine thread once Godot holds the array, so the .NET finalizer never releases its users. Every build: it is runtime script API.",
+      "reason": "GDScript's get_device_users(), generated private from EnhancedInput.GetDeviceUsers (it returns a Godot collection, #169): C# code uses GetDeviceUsers, and the array's C# wrapper is disposed on the engine thread once Godot holds the array, so the .NET finalizer never releases its users. Every build: it is runtime script API.",
       "approval": "#169 (Defect B), approved by the project owner on 2026-12-18"
     },
     {
@@ -25,7 +25,7 @@
       "name": "get_reconnect_candidates",
       "signature": "private Godot.Collections.Array`1[GodotEnhancedInput.InputUser] get_reconnect_candidates(GodotEnhancedInput.InputDeviceInfo)",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_reconnect_candidates(), generated private from EnhancedInput.GetReconnectCandidates ([ScriptReleasedArray]): C# code uses GetReconnectCandidates, and the array's C# wrapper is disposed on the engine thread once Godot holds the array, so the .NET finalizer never releases its users. Every build: it is runtime script API.",
+      "reason": "GDScript's get_reconnect_candidates(), generated private from EnhancedInput.GetReconnectCandidates (it returns a Godot collection, #169): C# code uses GetReconnectCandidates, and the array's C# wrapper is disposed on the engine thread once Godot holds the array, so the .NET finalizer never releases its users. Every build: it is runtime script API.",
       "approval": "#169 (Defect B), approved by the project owner on 2026-12-18"
     },
     {
@@ -34,7 +34,7 @@
       "name": "get_users",
       "signature": "private Godot.Collections.Array`1[GodotEnhancedInput.InputUser] get_users()",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_users(), generated private from EnhancedInput.Users ([ScriptReleasedArray]): C# code uses Users, and the array's C# wrapper is disposed on the engine thread once Godot holds the array, so the .NET finalizer never releases its users. Every build: it is runtime script API.",
+      "reason": "GDScript's get_users(), generated private from EnhancedInput.Users (it returns a Godot collection, #169): C# code uses Users, and the array's C# wrapper is disposed on the engine thread once Godot holds the array, so the .NET finalizer never releases its users. Every build: it is runtime script API.",
       "approval": "#169 (Defect B), approved by the project owner on 2026-12-18"
     },
     {
@@ -43,8 +43,440 @@
       "name": "get_users",
       "signature": "private Godot.Collections.Array`1[GodotEnhancedInput.InputUser] get_users()",
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
-      "reason": "GDScript's get_users(), generated private from InputJoinAdapter.Users ([ScriptReleasedArray]): C# code uses Users, and the array's C# wrapper is disposed on the engine thread once Godot holds the array, so the .NET finalizer never releases its users. Every build: it is runtime script API.",
+      "reason": "GDScript's get_users(), generated private from InputJoinAdapter.Users (it returns a Godot collection, #169): C# code uses Users, and the array's C# wrapper is disposed on the engine thread once Godot holds the array, so the .NET finalizer never releases its users. Every build: it is runtime script API.",
       "approval": "#169 (Defect B), approved by the project owner on 2026-12-18"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.EnhancedInput",
+      "kind": "method",
+      "name": "get_devices",
+      "signature": "private Godot.Collections.Array`1[GodotEnhancedInput.InputDeviceInfo] get_devices()",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_devices(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InjectionHandle",
+      "kind": "method",
+      "name": "get_value",
+      "signature": "private Godot.Collections.Dictionary get_value()",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_value(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "get_custom",
+      "signature": "private Godot.Collections.Dictionary get_custom(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_custom(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "get_pen",
+      "signature": "private Godot.Collections.Dictionary get_pen(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_pen(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "get_pose",
+      "signature": "private Godot.Collections.Dictionary get_pose(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_pose(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "get_pose2d",
+      "signature": "private Godot.Collections.Dictionary get_pose2d(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_pose2d(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "get_ray",
+      "signature": "private Godot.Collections.Dictionary get_ray(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_ray(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "get_sample",
+      "signature": "private Godot.Collections.Dictionary get_sample(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_sample(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "get_skeleton",
+      "signature": "private Godot.Collections.Dictionary get_skeleton(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_skeleton(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "get_state",
+      "signature": "private Godot.Collections.Dictionary get_state(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_state(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "get_touch",
+      "signature": "private Godot.Collections.Dictionary get_touch(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_touch(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrame",
+      "kind": "method",
+      "name": "read",
+      "signature": "private Godot.Collections.Dictionary read(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's read(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrameSnapshot",
+      "kind": "method",
+      "name": "get_actions",
+      "signature": "private Godot.Collections.Array get_actions()",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_actions(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputFrameSnapshot",
+      "kind": "method",
+      "name": "get_state",
+      "signature": "private Godot.Collections.Dictionary get_state(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_state(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputRoute",
+      "kind": "method",
+      "name": "get_devices",
+      "signature": "private Godot.Collections.Array`1[GodotEnhancedInput.InputDeviceInfo] get_devices()",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_devices(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputTester",
+      "kind": "method",
+      "name": "get_captures",
+      "signature": "private Godot.Collections.Array`1[GodotEnhancedInput.InputFrameSnapshot] get_captures()",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_captures(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "get_all_states",
+      "signature": "private Godot.Collections.Array get_all_states()",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_all_states(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "get_contexts",
+      "signature": "private Godot.Collections.Array`1[GodotEnhancedInput.EnhancedInputMappingContext] get_contexts()",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_contexts(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "get_custom",
+      "signature": "private Godot.Collections.Dictionary get_custom(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_custom(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "get_owned_devices",
+      "signature": "private Godot.Collections.Array`1[GodotEnhancedInput.InputDeviceInfo] get_owned_devices()",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_owned_devices(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "get_pen",
+      "signature": "private Godot.Collections.Dictionary get_pen(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_pen(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "get_pose",
+      "signature": "private Godot.Collections.Dictionary get_pose(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_pose(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "get_pose2d",
+      "signature": "private Godot.Collections.Dictionary get_pose2d(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_pose2d(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "get_ray",
+      "signature": "private Godot.Collections.Dictionary get_ray(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_ray(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "get_sample",
+      "signature": "private Godot.Collections.Dictionary get_sample(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_sample(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "get_skeleton",
+      "signature": "private Godot.Collections.Dictionary get_skeleton(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_skeleton(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "get_state",
+      "signature": "private Godot.Collections.Dictionary get_state(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_state(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "get_touch",
+      "signature": "private Godot.Collections.Dictionary get_touch(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_touch(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "get_trigger_progress",
+      "signature": "private Godot.Collections.Array get_trigger_progress(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_trigger_progress(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "get_usable_devices",
+      "signature": "private Godot.Collections.Array`1[GodotEnhancedInput.InputDeviceInfo] get_usable_devices()",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_usable_devices(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "read",
+      "signature": "private Godot.Collections.Dictionary read(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's read(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUser",
+      "kind": "method",
+      "name": "try_set_route",
+      "signature": "private Godot.Collections.Array`1[GodotEnhancedInput.InputRouteConflict] try_set_route(GodotEnhancedInput.InputRoute)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's try_set_route(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserControlSchemes",
+      "kind": "method",
+      "name": "get_available",
+      "signature": "private Godot.Collections.Array`1[GodotEnhancedInput.InputControlScheme] get_available()",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_available(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserHaptics",
+      "kind": "method",
+      "name": "get_playing",
+      "signature": "private Godot.Collections.Array`1[GodotEnhancedInput.HapticHandle] get_playing()",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_playing(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserLayouts",
+      "kind": "method",
+      "name": "get_available",
+      "signature": "private Godot.Collections.Array`1[GodotEnhancedInput.InputBindingLayout] get_available()",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_available(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserLayouts",
+      "kind": "method",
+      "name": "get_bindings",
+      "signature": "private Godot.Collections.Array`1[GodotEnhancedInput.ActionBinding] get_bindings(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_bindings(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserLayouts",
+      "kind": "method",
+      "name": "resolve",
+      "signature": "private Godot.Collections.Dictionary resolve(Godot.Variant, GodotEnhancedInput.ActionBinding)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's resolve(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserLayouts",
+      "kind": "method",
+      "name": "resolve_action",
+      "signature": "private Godot.Collections.Dictionary resolve_action(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's resolve_action(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserOwnership",
+      "kind": "method",
+      "name": "get_owner",
+      "signature": "private Godot.Collections.Dictionary get_owner(Godot.Variant)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_owner(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserPrompts",
+      "kind": "method",
+      "name": "list",
+      "signature": "private Godot.Collections.Array`1[Godot.Collections.Dictionary] list(Godot.Variant, System.Int64)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's list(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserPrompts",
+      "kind": "method",
+      "name": "list_for",
+      "signature": "private Godot.Collections.Array`1[Godot.Collections.Dictionary] list_for(Godot.Variant, System.Int64, System.Int64)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's list_for(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserRebinding",
+      "kind": "method",
+      "name": "clear",
+      "signature": "private Godot.Collections.Dictionary clear(System.String)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's clear(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserRebinding",
+      "kind": "method",
+      "name": "find_conflicts",
+      "signature": "private Godot.Collections.Array`1[Godot.Collections.Dictionary] find_conflicts(System.String, Godot.Variant, System.Int64)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's find_conflicts(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserRebinding",
+      "kind": "method",
+      "name": "get_known_contexts",
+      "signature": "private Godot.Collections.Array`1[GodotEnhancedInput.EnhancedInputMappingContext] get_known_contexts()",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_known_contexts(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserRebinding",
+      "kind": "method",
+      "name": "get_slot",
+      "signature": "private Godot.Collections.Dictionary get_slot(System.String)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_slot(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserRebinding",
+      "kind": "method",
+      "name": "get_slots",
+      "signature": "private Godot.Collections.Array`1[Godot.Collections.Dictionary] get_slots()",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's get_slots(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserRebinding",
+      "kind": "method",
+      "name": "rebind",
+      "signature": "private Godot.Collections.Dictionary rebind(System.String, Godot.Variant, System.Int64, System.Int64)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's rebind(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputUserRebinding",
+      "kind": "method",
+      "name": "rebind_part",
+      "signature": "private Godot.Collections.Dictionary rebind_part(System.String, System.Int32, Godot.Variant, System.Int64, System.Int64)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's rebind_part(), generated private because it returns a Godot collection: C# code uses the C# member it comes from, and the collection's C# wrapper is disposed on the engine thread once Godot holds it, so the .NET finalizer never releases what it holds. Every build: it is runtime script API.",
+      "approval": "#169 option A (the 48 collection-returning forms made script-only), approved by the project owner on 2026-12-20"
     }
   ]
 }

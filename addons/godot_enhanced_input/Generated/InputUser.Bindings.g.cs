@@ -164,10 +164,11 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="GetAllStates"/>
-    public Godot.Collections.Array get_all_states()
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Array get_all_states()
     {
-        try { return global::GodotEnhancedInput.ScriptArguments.ArrayOf(GetAllStates(), x => ScriptValues.SnapshotData(x)); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_all_states", e)) { return new(); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptArguments.ArrayOf(GetAllStates(), x => ScriptValues.SnapshotData(x))); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_all_states", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array()); }
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
@@ -192,16 +193,18 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="Contexts"/>
-    public Godot.Collections.Array<EnhancedInputMappingContext> get_contexts()
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Array<EnhancedInputMappingContext> get_contexts()
     {
-        try { return new Godot.Collections.Array<EnhancedInputMappingContext>(Contexts); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_contexts", e)) { return new(); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<EnhancedInputMappingContext>(Contexts)); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_contexts", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<EnhancedInputMappingContext>()); }
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public Godot.Collections.Dictionary get_custom(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary get_custom(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Custom, v => global::GodotEnhancedInput.ScriptValues.CustomData(v), "get_custom"); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Custom, v => global::GodotEnhancedInput.ScriptValues.CustomData(v), "get_custom")); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_custom", e)) { return default; }
     }
 
@@ -256,16 +259,18 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="GetOwnedDevices"/>
-    public Godot.Collections.Array<InputDeviceInfo> get_owned_devices()
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Array<InputDeviceInfo> get_owned_devices()
     {
-        try { return new Godot.Collections.Array<InputDeviceInfo>(GetOwnedDevices()); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_owned_devices", e)) { return new(); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<InputDeviceInfo>(GetOwnedDevices())); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_owned_devices", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<InputDeviceInfo>()); }
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public Godot.Collections.Dictionary get_pen(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary get_pen(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.PenSample, v => global::GodotEnhancedInput.ScriptValues.PenData(v), "get_pen"); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.PenSample, v => global::GodotEnhancedInput.ScriptValues.PenData(v), "get_pen")); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_pen", e)) { return default; }
     }
 
@@ -278,23 +283,26 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public Godot.Collections.Dictionary get_pose(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary get_pose(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Pose3D, v => global::GodotEnhancedInput.ScriptValues.PoseData(v), "get_pose"); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Pose3D, v => global::GodotEnhancedInput.ScriptValues.PoseData(v), "get_pose")); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_pose", e)) { return default; }
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public Godot.Collections.Dictionary get_pose2d(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary get_pose2d(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Pose2D, v => global::GodotEnhancedInput.ScriptValues.Pose2DData(v), "get_pose2d"); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Pose2D, v => global::GodotEnhancedInput.ScriptValues.Pose2DData(v), "get_pose2d")); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_pose2d", e)) { return default; }
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public Godot.Collections.Dictionary get_ray(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary get_ray(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Ray3D, v => global::GodotEnhancedInput.ScriptValues.RayData(v), "get_ray"); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Ray3D, v => global::GodotEnhancedInput.ScriptValues.RayData(v), "get_ray")); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_ray", e)) { return default; }
     }
 
@@ -320,47 +328,53 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public Godot.Collections.Dictionary get_sample(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary get_sample(Variant action)
     {
-        try { return ScriptValues.SampleData(global::GodotEnhancedInput.ScriptActionReads.Get<InputSample>(this, action, "get_sample")); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptValues.SampleData(global::GodotEnhancedInput.ScriptActionReads.Get<InputSample>(this, action, "get_sample"))); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_sample", e)) { return default; }
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public Godot.Collections.Dictionary get_skeleton(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary get_skeleton(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Skeleton, v => global::GodotEnhancedInput.ScriptValues.SkeletonData(v), "get_skeleton"); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Skeleton, v => global::GodotEnhancedInput.ScriptValues.SkeletonData(v), "get_skeleton")); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_skeleton", e)) { return default; }
     }
 
     /// <inheritdoc cref="GetState"/>
-    public Godot.Collections.Dictionary get_state(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary get_state(Variant action)
     {
         if (((IScriptActionReader)this).ScriptAction(action, "get_state") is not { } resolved0) return default;
-        try { return ScriptValues.SnapshotData(GetState(resolved0)); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptValues.SnapshotData(GetState(resolved0))); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_state", e)) { return default; }
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public Godot.Collections.Dictionary get_touch(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary get_touch(Variant action)
     {
-        try { return global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.TouchContact, v => global::GodotEnhancedInput.ScriptValues.TouchData(v), "get_touch"); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.TouchContact, v => global::GodotEnhancedInput.ScriptValues.TouchData(v), "get_touch")); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_touch", e)) { return default; }
     }
 
     /// <inheritdoc cref="GetTriggerProgress(EnhancedInputAction)"/>
-    public Godot.Collections.Array get_trigger_progress(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Array get_trigger_progress(Variant action)
     {
-        if (((IScriptActionReader)this).ScriptAction(action, "get_trigger_progress") is not { } resolved0) return new();
-        try { return global::GodotEnhancedInput.ScriptArguments.ArrayOf(GetTriggerProgress(resolved0), x => ScriptValues.ProgressData(x)); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_trigger_progress", e)) { return new(); }
+        if (((IScriptActionReader)this).ScriptAction(action, "get_trigger_progress") is not { } resolved0) return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array());
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptArguments.ArrayOf(GetTriggerProgress(resolved0), x => ScriptValues.ProgressData(x))); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_trigger_progress", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array()); }
     }
 
     /// <inheritdoc cref="GetUsableDevices"/>
-    public Godot.Collections.Array<InputDeviceInfo> get_usable_devices()
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Array<InputDeviceInfo> get_usable_devices()
     {
-        try { return new Godot.Collections.Array<InputDeviceInfo>(GetUsableDevices()); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_usable_devices", e)) { return new(); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<InputDeviceInfo>(GetUsableDevices())); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_usable_devices", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<InputDeviceInfo>()); }
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
@@ -586,10 +600,11 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="Read(EnhancedInputAction)"/>
-    public Godot.Collections.Dictionary read(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary read(Variant action)
     {
         if (((IScriptActionReader)this).ScriptAction(action, "read") is not { } resolved0) return default;
-        try { return ScriptValues.ValueData(Read(resolved0)); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptValues.ValueData(Read(resolved0))); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("read", e)) { return default; }
     }
 
@@ -710,9 +725,10 @@ partial class InputUser
     }
 
     /// <inheritdoc cref="TrySetRoute"/>
-    public Godot.Collections.Array<GodotEnhancedInput.InputRouteConflict> try_set_route(InputRoute route)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Array<GodotEnhancedInput.InputRouteConflict> try_set_route(InputRoute route)
     {
-        try { return ScriptTrySetRoute(route, "try_set_route"); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptTrySetRoute(route, "try_set_route")); }
         catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("try_set_route", e)) { return null; }
     }
 

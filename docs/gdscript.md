@@ -161,39 +161,112 @@ print(result["applied"])
 
 Signals keep their C# names (`Closed`, `ActionTriggered`): Godot does not rename them.
 
-### Lists of users
+### Collections scripts get
 
-`get_users()`, `get_device_users(device)` and `get_reconnect_candidates(device)` on the host, and `get_users()` on an
-`InputJoinAdapter`, return a new `Array[InputUser]` on each call, which the script owns: keep it across frames, store it
-in a variable, change it or pass it to another script. Changing it changes neither the host's users nor another call's
-array, and a user that closes stays in it, closed, until the script drops it.
+Every generated method that returns a Godot collection (an `Array`, an `Array[T]` or a `Dictionary`: the 52 listed
+below) gives a new collection on each call, which the script owns: keep it across frames,
+store it, change it, pass it to another script, or keep a part of it (one dictionary of a list, an `event_log`, a
+`lanes` array) after dropping the rest. Changing it changes neither the plugin nor what another call returns. The
+objects in it (devices, users, actions, contexts, bindings, sources) are the plugin's own, shared and never copied: a
+user that closes stays in a kept list, closed, until the script drops it.
 
-These four are GDScript's alone. Godot's script glue left the array's C# wrapper to the .NET finalizer, whose release of
-the users on its own thread could make their C# signal handlers miss signals while the engine raised them, or abort
-the engine (#169). Since Alpha 6 they are private, generated for scripts only, and the plugin releases each array's
-wrapper on the main thread once Godot has the array: at the next such call or at the end of the frame. Call them on the
-main thread, as the rest of the plugin.
+These methods are GDScript's alone: C# code uses the C# members, below. Godot's script glue leaves a returned
+collection's C# wrapper to the .NET finalizer, and the finalizer's release of what the wrapper holds, on its own
+thread, can be the release that leaves an object only C# holds (a device, a route, an action or context built in
+code) with one reference: Godot then swaps that object's GC handle off the engine thread while the engine uses it,
+which shows as "Handle is not initialized" errors, a C# handler missing a signal, or an abort (#169). So each such
+method is private, generated for scripts only (Godot registers it all the same), and:
 
-C# code uses the C# members, which return a list the caller owns, unchanged:
+- the plugin releases the collection's wrapper on the main thread once Godot has the collection: at the next such call
+  or at the end of the frame, whichever comes first. One wrapper waits at most, and it holds its contents until then;
+- the values and nested collections it was built from are released while it is built, before it returns;
+- what the script holds is never released by the plugin: only the plugin's own wrapper and temporaries are.
 
-| GDScript | C# |
-|---|---|
-| `host.get_users()` | `host.Users` |
-| `host.get_device_users(device)` | `host.GetDeviceUsers(device)` |
-| `host.get_reconnect_candidates(device)` | `host.GetReconnectCandidates(device)` |
-| `join.get_users()` | `join.Users` |
+Limits, not changed by this:
 
-C# that called the snake_case methods before Alpha 6 no longer compiles. Use the C# member; where a Godot array is
-needed (to pass to a script or a signal), make one from it and dispose it when done:
+- A call from a thread other than the main thread (the plugin is used on the main thread) gives the same answer, but
+  its wrapper is left to the finalizer as before: only that thread knows when Godot is done with it.
+- An object a script passes as an argument to a method that takes an action or a context "by name or object" (a
+  `Variant` parameter: `is_pressed(action)`, `get_state(action)`, `layouts.get_bindings(context)`…) reaches C# as a
+  copy Godot makes for the call, which the finalizer releases. Passing the name (`"jump"`) leaves nothing. This is
+  #169 too, and is not fixed here.
+- The defect itself is in Godot's C# glue, which leaves those wrappers to the finalizer; the plugin works around it
+  for what it returns. Your own C# methods that return Godot collections to scripts are not covered.
+
+C# code uses the C# members, which return a list or a value the caller owns:
+
+| GDScript | Returns | C# |
+|---|---|---|
+| `host.get_users()` | Array[InputUser] | `host.Users` |
+| `host.get_device_users(device)` | Array[InputUser] | `host.GetDeviceUsers(device)` |
+| `host.get_reconnect_candidates(device)` | Array[InputUser] | `host.GetReconnectCandidates(device)` |
+| `join.get_users()` | Array[InputUser] | `join.Users` |
+| `host.get_devices()` | Array[InputDeviceInfo] | `host.Devices` |
+| `handle.get_value()` | Dictionary | `handle.Value` |
+| `frame.get_custom(action)` | Dictionary | `frame.Read(action).AsCustom<T>()` |
+| `frame.get_pen(action)` | Dictionary | `frame.Read(action).AsPen()` |
+| `frame.get_pose(action)` | Dictionary | `frame.Read(action).AsPose()` |
+| `frame.get_pose2d(action)` | Dictionary | `frame.Read(action).AsPose2D()` |
+| `frame.get_ray(action)` | Dictionary | `frame.Read(action).AsRay()` |
+| `frame.get_sample(action)` | Dictionary | `frame.Read<InputSample>(action)` |
+| `frame.get_skeleton(action)` | Dictionary | `frame.Read(action).AsSkeleton()` |
+| `frame.get_state(action)` | Dictionary | `frame.GetState(action)` |
+| `frame.get_touch(action)` | Dictionary | `frame.Read(action).AsTouch()` |
+| `frame.read(action)` | Dictionary | `frame.Read(action)` |
+| `snapshot.get_actions()` | Array | `snapshot.Actions` |
+| `snapshot.get_state(action)` | Dictionary | `snapshot.GetState(action)` |
+| `route.get_devices()` | Array[InputDeviceInfo] | `route.Devices` |
+| `tester.get_captures()` | Array[InputFrameSnapshot] | `tester.Captures` |
+| `user.get_all_states()` | Array | `user.GetAllStates()` |
+| `user.get_contexts()` | Array[EnhancedInputMappingContext] | `user.Contexts` |
+| `user.get_custom(action)` | Dictionary | `user.Read(action).AsCustom<T>()` |
+| `user.get_owned_devices()` | Array[InputDeviceInfo] | `user.GetOwnedDevices()` |
+| `user.get_pen(action)` | Dictionary | `user.Read(action).AsPen()` |
+| `user.get_pose(action)` | Dictionary | `user.Read(action).AsPose()` |
+| `user.get_pose2d(action)` | Dictionary | `user.Read(action).AsPose2D()` |
+| `user.get_ray(action)` | Dictionary | `user.Read(action).AsRay()` |
+| `user.get_sample(action)` | Dictionary | `user.Read<InputSample>(action)` |
+| `user.get_skeleton(action)` | Dictionary | `user.Read(action).AsSkeleton()` |
+| `user.get_state(action)` | Dictionary | `user.GetState(action)` |
+| `user.get_touch(action)` | Dictionary | `user.Read(action).AsTouch()` |
+| `user.get_trigger_progress(action)` | Array | `user.GetTriggerProgress(action)` |
+| `user.get_usable_devices()` | Array[InputDeviceInfo] | `user.GetUsableDevices()` |
+| `user.read(action)` | Dictionary | `user.Read(action)` |
+| `user.try_set_route(route)` | Array[InputRouteConflict] | `user.TrySetRoute(route, out var conflicts)` |
+| `user.control_schemes.get_available()` | Array[InputControlScheme] | `user.ControlSchemes.Available` |
+| `user.haptics.get_playing()` | Array[HapticHandle] | `user.Haptics.Playing` |
+| `user.layouts.get_available()` | Array[InputBindingLayout] | `user.Layouts.Available` |
+| `user.layouts.get_bindings(context)` | Array[ActionBinding] | `user.Layouts.GetBindings(context)` |
+| `user.layouts.resolve(context, binding)` | Dictionary | `user.Layouts.Resolve(context, binding)` |
+| `user.layouts.resolve_action(action)` | Dictionary | `user.Layouts.ResolveAction(action)` |
+| `user.ownership.get_owner(action)` | Dictionary | `user.Ownership.Get(action)` |
+| `user.prompts.list(action, kind)` | Array[Dictionary] | `user.Prompts.List(action, kind)` |
+| `user.prompts.list_for(action, kind, style)` | Array[Dictionary] | `user.Prompts.List(action, kind, style)` |
+| `user.rebinding.clear(id)` | Dictionary | `user.Rebinding.Clear(id)` |
+| `user.rebinding.find_conflicts(id, source, scope)` | Array[Dictionary] | `user.Rebinding.FindConflicts(id, source, scope)` |
+| `user.rebinding.get_known_contexts()` | Array[EnhancedInputMappingContext] | `user.Rebinding.GetKnownContexts()` |
+| `user.rebinding.get_slot(id)` | Dictionary | `user.Rebinding.GetSlot(id)` |
+| `user.rebinding.get_slots()` | Array[Dictionary] | `user.Rebinding.GetSlots()` |
+| `user.rebinding.rebind(id, source, policy, scope)` | Dictionary | `user.Rebinding.Rebind(id, source, policy, scope)` |
+| `user.rebinding.rebind_part(id, part, source, policy, scope)` | Dictionary | `user.Rebinding.RebindPart(id, part, source, policy, scope)` |
+
+C# that calls one of these snake_case methods no longer compiles (the four lists of users since Alpha 6, the other 48
+since Beta 1). Use the C# member; where a Godot collection is needed (to pass to a script or a signal), make one from
+it and dispose it when done:
 
 ```csharp
-// Before Alpha 6
+// Before
+Godot.Collections.Dictionary state = user.get_state(jump);
 Godot.Collections.Array<InputUser> users = host.get_users();
 
-// Alpha 6
+// Now
+ActionSnapshot state = user.GetState(jump);
 IReadOnlyList<InputUser> users = host.Users;
 using var array = new Godot.Collections.Array<InputUser>(host.GetDeviceUsers(pad));
 ```
+
+A test or tool that has to call the script form itself from C# calls it through Godot, as a script does:
+`using var state = user.Call("get_state", "jump");`.
 
 ## Dictionaries
 

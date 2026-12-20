@@ -147,7 +147,6 @@ public partial class EnhancedInput
     }
 
     /// <summary>The open users a device reaches now, by claim or by filter (in creation order).</summary>
-    [ScriptReleasedArray("GDScript's form, not C# API: its array is released on the engine thread once Godot holds it (#169)")]
     public IReadOnlyList<InputUser> GetDeviceUsers(InputDeviceInfo device)
     {
         var targets = new List<UserState>();

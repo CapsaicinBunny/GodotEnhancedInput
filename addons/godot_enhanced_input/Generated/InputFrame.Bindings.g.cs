@@ -16,7 +16,8 @@ partial class InputFrame
     public bool get_bool(Variant action) => global::GodotEnhancedInput.ScriptActionReads.Get<bool>(this, action, "get_bool");
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public Godot.Collections.Dictionary get_custom(Variant action) => global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Custom, v => global::GodotEnhancedInput.ScriptValues.CustomData(v), "get_custom");
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary get_custom(Variant action) => global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Custom, v => global::GodotEnhancedInput.ScriptValues.CustomData(v), "get_custom"));
 
     /// <inheritdoc cref="Epoch"/>
     public long get_epoch() => unchecked((long)Epoch);
@@ -34,7 +35,8 @@ partial class InputFrame
     public string get_option_id(Variant action) => global::GodotEnhancedInput.ScriptActionReads.Get<string>(this, action, "get_option_id");
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public Godot.Collections.Dictionary get_pen(Variant action) => global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.PenSample, v => global::GodotEnhancedInput.ScriptValues.PenData(v), "get_pen");
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary get_pen(Variant action) => global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.PenSample, v => global::GodotEnhancedInput.ScriptValues.PenData(v), "get_pen"));
 
     /// <inheritdoc cref="GetPhase"/>
     public TriggerPhase get_phase(Variant action)
@@ -44,13 +46,16 @@ partial class InputFrame
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public Godot.Collections.Dictionary get_pose(Variant action) => global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Pose3D, v => global::GodotEnhancedInput.ScriptValues.PoseData(v), "get_pose");
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary get_pose(Variant action) => global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Pose3D, v => global::GodotEnhancedInput.ScriptValues.PoseData(v), "get_pose"));
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public Godot.Collections.Dictionary get_pose2d(Variant action) => global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Pose2D, v => global::GodotEnhancedInput.ScriptValues.Pose2DData(v), "get_pose2d");
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary get_pose2d(Variant action) => global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Pose2D, v => global::GodotEnhancedInput.ScriptValues.Pose2DData(v), "get_pose2d"));
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public Godot.Collections.Dictionary get_ray(Variant action) => global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Ray3D, v => global::GodotEnhancedInput.ScriptValues.RayData(v), "get_ray");
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary get_ray(Variant action) => global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Ray3D, v => global::GodotEnhancedInput.ScriptValues.RayData(v), "get_ray"));
 
     /// <inheritdoc cref="TryRead{T}(EnhancedInputAction, out T, out ReadStatus)"/>
     public ReadStatus get_read_status(Variant action) => global::GodotEnhancedInput.ScriptActionReads.ReadStatus(this, action, "get_read_status");
@@ -59,20 +64,24 @@ partial class InputFrame
     public Quaternion get_rotation(Variant action) => global::GodotEnhancedInput.ScriptActionReads.Get<Quaternion>(this, action, "get_rotation");
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public Godot.Collections.Dictionary get_sample(Variant action) => ScriptValues.SampleData(global::GodotEnhancedInput.ScriptActionReads.Get<InputSample>(this, action, "get_sample"));
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary get_sample(Variant action) => global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptValues.SampleData(global::GodotEnhancedInput.ScriptActionReads.Get<InputSample>(this, action, "get_sample")));
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public Godot.Collections.Dictionary get_skeleton(Variant action) => global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Skeleton, v => global::GodotEnhancedInput.ScriptValues.SkeletonData(v), "get_skeleton");
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary get_skeleton(Variant action) => global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.Skeleton, v => global::GodotEnhancedInput.ScriptValues.SkeletonData(v), "get_skeleton"));
 
     /// <inheritdoc cref="GetState"/>
-    public Godot.Collections.Dictionary get_state(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary get_state(Variant action)
     {
         if (((IScriptActionReader)this).ScriptAction(action, "get_state") is not { } resolved0) return default;
-        return ScriptValues.SnapshotData(GetState(resolved0));
+        return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptValues.SnapshotData(GetState(resolved0)));
     }
 
     /// <inheritdoc cref="Read{T}(EnhancedInputAction)"/>
-    public Godot.Collections.Dictionary get_touch(Variant action) => global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.TouchContact, v => global::GodotEnhancedInput.ScriptValues.TouchData(v), "get_touch");
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary get_touch(Variant action) => global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptActionReads.Structured(this, action, global::GodotEnhancedInput.ActionValueKind.TouchContact, v => global::GodotEnhancedInput.ScriptValues.TouchData(v), "get_touch"));
 
     /// <inheritdoc cref="User"/>
     public InputUser get_user() => User;
@@ -111,10 +120,11 @@ partial class InputFrame
     }
 
     /// <inheritdoc cref="Read(EnhancedInputAction)"/>
-    public Godot.Collections.Dictionary read(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary read(Variant action)
     {
         if (((IScriptActionReader)this).ScriptAction(action, "read") is not { } resolved0) return default;
-        return ScriptValues.ValueData(Read(resolved0));
+        return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptValues.ValueData(Read(resolved0)));
     }
 
     /// <inheritdoc cref="TryConsumeBufferedTrigger"/>

@@ -148,7 +148,6 @@ public partial class EnhancedInput
     /// user that closed, changed its route or had the missing pad's claim transferred away is no candidate any more;
     /// the user the claim went to is.
     /// </summary>
-    [ScriptReleasedArray("GDScript's form, not C# API: its array is released on the engine thread once Godot holds it (#169)")]
     public IReadOnlyList<InputUser> GetReconnectCandidates(InputDeviceInfo device)
     {
         var users = new List<InputUser>();

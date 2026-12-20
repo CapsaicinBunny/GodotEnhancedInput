@@ -10,7 +10,8 @@ namespace GodotEnhancedInput;
 partial class InputFrameSnapshot
 {
     /// <inheritdoc cref="Actions"/>
-    public Godot.Collections.Array get_actions() => global::GodotEnhancedInput.ScriptArguments.ArrayOf(Actions, x => ScriptValues.SnapshotData(x));
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Array get_actions() => global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(global::GodotEnhancedInput.ScriptArguments.ArrayOf(Actions, x => ScriptValues.SnapshotData(x)));
 
     /// <inheritdoc cref="Delta"/>
     public double get_delta() => Delta;
@@ -25,10 +26,11 @@ partial class InputFrameSnapshot
     public InputLoop get_loop() => Loop;
 
     /// <inheritdoc cref="GetState"/>
-    public Godot.Collections.Dictionary get_state(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary get_state(Variant action)
     {
         if (ScriptAction(action, "get_state") is not { } resolved0) return default;
-        return ScriptValues.SnapshotData(GetState(resolved0));
+        return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptValues.SnapshotData(GetState(resolved0)));
     }
 
     /// <inheritdoc cref="Tick"/>

@@ -467,7 +467,7 @@ public sealed class UserRoutingCoverageTests
         pad0.with_devices(new Godot.Collections.Array { 1 }).Should().BeNull();
         pad0.without_devices(new Godot.Collections.Array { "x" }).Should().BeNull();
         pad0.replace(p.Pad1, p.Pad0).Should().BeNull();
-        pad0.replace(p.Pad0, p.Pad1).get_devices().Should().Equal(p.Pad1);
+        pad0.replace(p.Pad0, p.Pad1).ScriptArray<InputDeviceInfo>("get_devices").Should().Equal(p.Pad1);
         pad0.with_pointer_region(null).Should().BeNull();
         InputRoute.Manual().with_input_map().Should().BeNull();
         InputRoute.Manual().with_devices(new Godot.Collections.Array { p.Pad0 }).Should().BeNull();
@@ -499,7 +499,7 @@ public sealed class UserRoutingCoverageTests
         ScriptUsers(p.Host, "get_device_users", default(Variant)).Should().BeEmpty();
         p.Host.get_device(p.Pad0.Id).Should().BeSameAs(p.Pad0);
         p.Host.get_device("no such device").Should().BeNull();
-        p.Host.get_devices().Should().Contain(new[] { p.Pad0, p.Pad1 });
+        p.Host.ScriptArray<InputDeviceInfo>("get_devices").Should().Contain(new[] { p.Pad0, p.Pad1 });
         b.Close();
         ScriptUsers(p.Host, "get_users").Should().Equal(a);
     }
