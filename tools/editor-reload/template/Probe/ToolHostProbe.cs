@@ -20,6 +20,19 @@ public partial class ToolHostProbe : Node
     private int _joinedSignals;
     private string _lastError = "";
 
+    /// <summary>DIAGNOSTIC ONLY: runs every pending .NET finalizer now, on the main thread's request, so a following
+    /// reload starts with none outstanding. Used to test a hypothesis, never as a fix.</summary>
+    public string DrainFinalizers()
+    {
+        long before = GC.GetTotalMemory(false);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        return $"ms={sw.ElapsedMilliseconds} bytes_before={before} bytes_after={GC.GetTotalMemory(false)}";
+    }
+
     public string GetStamp() => AssemblyStamp;
 
     public void Start(int users, bool join)
