@@ -156,37 +156,122 @@ public static partial class Gate
 
     // ------------------------------------------------------------------ the trust record
 
-    /// <summary>The fields a trust record pins, by name, from the repository at the revision the judge runs from.</summary>
-    public static IReadOnlyDictionary<string, string> TrustFields(string repoRoot, string checkerTree)
-        => new SortedDictionary<string, string>(StringComparer.Ordinal)
-        {
-            ["checker-tree"] = checkerTree,
-            ["workflow"] = Pin(Path.Combine(repoRoot, ".github", "workflows", "api-gate.yml")),
-            ["policy"] = Pin(Path.Combine(repoRoot, ".github", "api-gate", "policy.txt")),
-            ["allowed-signers"] = Pin(Path.Combine(repoRoot, ".github", "api-gate", "allowed_signers")),
-        };
+    /// <summary>
+    /// Everything on the trusted revision that can change a verdict, pinned by the trust record: the checker, the gate's
+    /// workflow, scripts, policy and keys, the composite action that installs .NET, and every build input the build job
+    /// takes from the trusted revision (project file, lock file, project.godot, .editorconfig, the consumer project
+    /// template) plus the files MSBuild and NuGet would pick up if they appeared (global.json, nuget.config,
+    /// Directory.Build.*, Directory.Packages.props). A path that does not exist is pinned as missing, so adding it is a
+    /// change too. The trust record and its signature are the only files under .github/api-gate it does not pin.
+    /// </summary>
+    public static readonly string[] TrustRoot =
+    {
+        "tools/ApiGate",
+        ".github/workflows/api-gate.yml",
+        ".github/api-gate",
+        ".github/actions/setup-dotnet",
+        "GodotEnhancedInput.csproj",
+        "packages.lock.json",
+        "project.godot",
+        ".editorconfig",
+        ".github/consumer-smoke/ConsumerSmoke.csproj.template",
+        ".github/consumer-smoke/project.godot",
+        "global.json",
+        "nuget.config",
+        "NuGet.Config",
+        "NuGet.config",
+        "Directory.Build.props",
+        "Directory.Build.targets",
+        "Directory.Build.rsp",
+        "Directory.Packages.props",
+    };
 
-    private static string Pin(string path) => File.Exists(path) ? "sha256:" + Sha256File(path) : "missing";
+    private static readonly string[] TrustRecordFiles = { ".github/api-gate/trust.txt", ".github/api-gate/trust.txt.sig" };
 
     /// <summary>
-    /// Checks the trust record: signed for <see cref="TrustNamespace"/> by an allowed signer, and every pinned hash equal
-    /// to the repository's. Returns the baseline it pins (and its addon tree), or throws why not.
+    /// The pins of <see cref="TrustRoot"/> at an exact commit, read from git (never a working tree, so nothing untracked
+    /// or locally edited counts): each path's blobs and their ids, hashed; "missing" for a path the commit lacks.
     /// </summary>
-    public static (string Baseline, string AddonTree) CheckTrust(string repoRoot, string checkerTree, string repository, string allowedSigners)
+    public static IReadOnlyDictionary<string, string> TrustFields(string repo, string commit)
     {
-        string dir = Path.Combine(repoRoot, ".github", "api-gate");
-        string record = Path.Combine(dir, "trust.txt");
-        if (!File.Exists(record)) throw new GateException("no trust record (.github/api-gate/trust.txt)");
-        var why = VerifySignature(record, record + ".sig", allowedSigners, TrustNamespace);
+        var fields = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var path in TrustRoot)
+        {
+            var (code, listing) = Run("git", ["-C", repo, "ls-tree", "-r", "--full-tree", Commit(commit), "--", path], null);
+            if (code != 0) throw new GateException($"git ls-tree failed for {commit}:{path}");
+            var lines = listing.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .Where(l => !TrustRecordFiles.Contains(l[(l.IndexOf('\t') + 1)..], StringComparer.Ordinal)).ToList();
+            fields["pin " + path] = lines.Count == 0 ? "missing" : "sha256:" + Sha256(string.Concat(lines.Select(l => l + "\n")));
+        }
+        return fields;
+    }
+
+    /// <summary>A file at an exact commit, written to a temporary file (for ssh-keygen), or null when the commit lacks it.</summary>
+    public static string FileAt(string repo, string commit, string path)
+    {
+        var start = new ProcessStartInfo("git") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        foreach (var a in new[] { "-C", repo, "show", $"{Commit(commit)}:{path}" }) start.ArgumentList.Add(a);
+        using var p = Process.Start(start) ?? throw new GateException("cannot run git");
+        using var bytes = new MemoryStream();
+        p.StandardOutput.BaseStream.CopyTo(bytes);
+        p.StandardError.ReadToEnd();
+        p.WaitForExit();
+        if (p.ExitCode != 0) return null;
+        string file = Path.Combine(Path.GetTempPath(), "api-gate-" + Guid.NewGuid().ToString("N") + "-" + Path.GetFileName(path));
+        File.WriteAllBytes(file, bytes.ToArray());
+        return file;
+    }
+
+    public static string Git(string repo, params string[] args)
+    {
+        var (code, output) = Run("git", ["-C", repo, .. args], null);
+        return code == 0 ? output.Trim() : null;
+    }
+
+    /// <summary>The trust record's text for a commit, for the owner to review and sign (namespace gei-api-trust).</summary>
+    public static string TrustRecord(string repo, string commit, string repository, string baseline)
+    {
+        var text = new StringBuilder("gei-api-trust 1\n")
+            .Append($"repository {repository}\n")
+            .Append($"baseline {Commit(baseline)}\n")
+            .Append($"baseline-addon-tree {Git(repo, "rev-parse", $"{baseline}:addons/godot_enhanced_input") ?? throw new GateException("the baseline has no add-on")}\n");
+        foreach (var (name, value) in TrustFields(repo, commit)) text.Append($"{name} {value}\n");
+        return text.ToString();
+    }
+
+    /// <summary>
+    /// Checks the trust record of an exact commit: signed for <see cref="TrustNamespace"/> by a key in
+    /// <paramref name="allowedSigners"/> (always the trusted revision's), for this repository, with every pin equal to
+    /// the commit's own <see cref="TrustFields"/> and nothing it does not know. Returns the baseline it pins (and its add-on
+    /// tree), or throws why not.
+    /// </summary>
+    public static (string Baseline, string AddonTree) CheckTrust(string repo, string commit, string repository, string allowedSigners)
+    {
+        string record = FileAt(repo, commit, TrustRecordFiles[0]) ?? throw new GateException($"no trust record (.github/api-gate/trust.txt) at {commit}");
+        string signature = FileAt(repo, commit, TrustRecordFiles[1]);
+        var why = VerifySignature(record, signature ?? record + ".none", allowedSigners, TrustNamespace);
         if (why != null) throw new GateException("the trust record is not signed by the owner: " + why);
-        var lines = File.ReadAllText(record).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        var text = File.ReadAllText(record);
+        if (text.Contains('\r')) throw new GateException("the trust record has carriage returns");
+        var lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
         if (lines.FirstOrDefault() != "gei-api-trust 1") throw new GateException("the trust record has no header");
-        var fields = lines.Skip(1).Where(l => !l.StartsWith("note ", StringComparison.Ordinal))
-            .Select(l => l.Split(' ', 2)).ToDictionary(p => p[0], p => p.Length > 1 ? p[1] : "", StringComparer.Ordinal);
-        if (!fields.TryGetValue("repository", out var repo) || repo != repository) throw new GateException("the trust record is for another repository");
-        foreach (var (name, value) in TrustFields(repoRoot, checkerTree))
+        var fields = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var line in lines.Skip(1).Where(l => !l.StartsWith("note ", StringComparison.Ordinal)))
+        {
+            int cut = line.LastIndexOf(' ');
+            if (cut <= 0 || !fields.TryAdd(line[..cut], line[(cut + 1)..])) throw new GateException($"the trust record has a malformed or repeated line: {line}");
+        }
+        if (fields.GetValueOrDefault("repository") != repository) throw new GateException("the trust record is for another repository");
+        var actual = TrustFields(repo, commit);
+        foreach (var (name, value) in actual)
             if (!fields.TryGetValue(name, out var pinned) || pinned != value)
                 throw new GateException($"the trust record pins {name} {pinned ?? "(nothing)"}, but it is {value}: a change to the judge needs a new signed trust record");
-        return (Commit(fields.GetValueOrDefault("baseline") ?? ""), fields.GetValueOrDefault("baseline-addon-tree") ?? throw new GateException("the trust record pins no addon tree"));
+        var unknown = fields.Keys.Where(k => k.StartsWith("pin ", StringComparison.Ordinal) && !actual.ContainsKey(k)).ToList();
+        if (unknown.Count > 0) throw new GateException("the trust record pins paths this checker does not: " + string.Join(", ", unknown));
+        string baseline = Commit(fields.GetValueOrDefault("baseline") ?? "");
+        string tree = fields.GetValueOrDefault("baseline-addon-tree") ?? throw new GateException("the trust record pins no add-on tree");
+        if (Git(repo, "rev-parse", $"{baseline}:addons/godot_enhanced_input") != tree)
+            throw new GateException("the baseline's add-on tree is not the one the trust record pins");
+        return (baseline, tree);
     }
 }

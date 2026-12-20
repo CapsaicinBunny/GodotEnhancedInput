@@ -3,58 +3,107 @@ name: API gate
 # The API compatibility gate (tools/ApiGate/README.md). It compares the add-on a pull request (or main) would ship with
 # the approved baseline that the owner's signed trust record pins (.github/api-gate/trust.txt), and passes only when
 # the two are the same, or when an approval record the owner signed names exactly this baseline, this candidate and
-# this difference. A pull request cannot approve its own compatibility changes: this workflow, the checker, its policy
-# and the owner's public keys are always the default branch's, because a workflow_run workflow runs from the default
-# branch whatever the triggering run was, and the approval records live on the approvals branch, signed.
+# this difference. A pull request cannot approve its own compatibility changes: every job uses one trusted commit of
+# the default branch (the commit this run started from, never a branch name resolved again), whose signed trust record
+# pins the checker, this workflow, its scripts, policy and keys and every build input; the approval records live on
+# the approvals branch, signed.
 #
-# Three jobs, each with only what it needs:
-#   build   no token, no secrets: compiles the baseline and the candidate (the default branch's project files with only
-#           the revision's addons/godot_enhanced_input, and the packaged add-on in a clean project). Nothing it compiles
-#           is run.
-#   judge   read-only: checks the trust record, re-makes each package with git archive and checks it against what build
-#           compiled, lists every assembly with the default branch's checker (metadata only), and judges.
-#   report  statuses: write and nothing else: posts the verdict as the "API gate" commit status on the candidate.
-# Require the "API gate" status on main (.github/rulesets/main.json); see the README for the owner's one-time setup.
+# Jobs, each with only what it needs:
+#   resolve  checks the inputs and fixes the candidate and the trusted commit for every other job.
+#   build    no token, no secrets: compiles the baseline and the candidate (the trusted commit's project files with only
+#            the revision's addons/godot_enhanced_input, and the packaged add-on in a clean project). Nothing it
+#            compiles is run.
+#   judge    read-only: re-makes each package with git archive and checks it against what build compiled, lists every
+#            assembly with the trusted checker (metadata only), checks the trust record and judges.
+#   report   decides (.github/api-gate/decide.sh: success only from a finished judge's pass about this very candidate
+#            and trusted commit that is still current) and posts it: as the gate's GitHub App (secrets of the main-only
+#            "api-gate" environment) a check run named "API gate", the only result the ruleset may require.
+# Re-running for an existing candidate (after a signed approval): tools/ApiGate/README.md, "Re-running".
 
 on:
-  # The trigger is the point: it runs this file from the default branch, never the candidate's. Nothing the candidate
-  # wrote runs in any job, its checkout has no credentials, and only the report job can write (a commit status).
+  # workflow_run is the point: it runs this file from the default branch, never the candidate's. Nothing the candidate
+  # wrote runs in any job, its checkout has no credentials, and only the report job can write (a check or a status).
   workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: [ CI ]
     types: [ requested ]
+  # The trusted re-run: judge an existing candidate again (after an approval was signed, or the trust record changed)
+  # without a new commit. Only from the default branch; the resolve job refuses any other ref.
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: Candidate commit to judge again (full 40-character SHA)
+        required: true
+        type: string
+      repository:
+        description: Repository the candidate is in (owner/name); empty for this repository
+        required: false
+        type: string
 
 permissions: {}
 
+# One run per candidate at a time: a newer run cancels the older, and a cancelled run reports nothing.
 concurrency:
-  group: api-gate-${{ github.event.workflow_run.head_sha }}
+  group: api-gate-${{ github.event.workflow_run.head_sha || inputs.candidate }}
   cancel-in-progress: true
 
-env:
-  CANDIDATE: ${{ github.event.workflow_run.head_sha }}
-  CANDIDATE_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
-  TRIGGER_EVENT: ${{ github.event.workflow_run.event }}
-  REPOSITORY: ${{ github.repository }}
-  APPROVALS_BRANCH: api-approvals
-
 jobs:
+  resolve:
+    name: Fix the candidate and the trusted commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      candidate: ${{ steps.fix.outputs.candidate }}
+      repository: ${{ steps.fix.outputs.repository }}
+      trusted: ${{ steps.fix.outputs.trusted }}
+    steps:
+      - id: fix
+        env:
+          EVENT: ${{ github.event_name }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
+          INPUT_CANDIDATE: ${{ inputs.candidate }}
+          INPUT_REPOSITORY: ${{ inputs.repository }}
+          REF: ${{ github.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          TRUSTED: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          # The trusted commit is the default-branch commit this run started from (github.sha): the same in every job,
+          # and on every re-run of this run.
+          [[ "$REF" == "refs/heads/$DEFAULT_BRANCH" ]] || { echo "::error::The gate runs only from the default branch."; exit 1; }
+          if [[ "$EVENT" == workflow_dispatch ]]; then
+            candidate="$INPUT_CANDIDATE"; repository="${INPUT_REPOSITORY:-$REPOSITORY}"
+          else
+            candidate="$RUN_SHA"; repository="$RUN_REPOSITORY"
+          fi
+          [[ "$candidate" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::The candidate must be a full commit SHA."; exit 1; }
+          [[ "$repository" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "::error::Not a repository name."; exit 1; }
+          [[ "$TRUSTED" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No trusted commit."; exit 1; }
+          { echo "candidate=$candidate"; echo "repository=$repository"; echo "trusted=$TRUSTED"; } >> "$GITHUB_OUTPUT"
+          echo "Candidate $candidate ($repository), trusted commit $TRUSTED."
+
   build:
     name: Build baseline and candidate (unprivileged)
+    needs: resolve
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions: {}
+    env:
+      CANDIDATE: ${{ needs.resolve.outputs.candidate }}
     steps:
-      - name: Check out the default branch (the trusted build files)
+      - name: Check out the trusted commit (the build files)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: ${{ needs.resolve.outputs.trusted }}
           path: trusted
           fetch-depth: 0
           persist-credentials: false
       - name: Check out the candidate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: ${{ env.CANDIDATE_REPOSITORY }}
-          ref: ${{ env.CANDIDATE }}
+          repository: ${{ needs.resolve.outputs.repository }}
+          ref: ${{ needs.resolve.outputs.candidate }}
           path: candidate
           fetch-depth: 1
           persist-credentials: false
@@ -73,37 +122,39 @@ jobs:
 
   judge:
     name: Judge (trusted, read-only)
-    needs: build
-    if: always()
+    needs: [ resolve, build ]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
+    env:
+      CANDIDATE: ${{ needs.resolve.outputs.candidate }}
+      CANDIDATE_REPOSITORY: ${{ needs.resolve.outputs.repository }}
+      TRUSTED: ${{ needs.resolve.outputs.trusted }}
+      REPOSITORY: ${{ github.repository }}
+      APPROVALS_BRANCH: api-approvals
     steps:
-      - name: Check out the default branch (the checker, its policy, the keys and the trust record)
+      - name: Check out the trusted commit (the checker, its policy, the keys and the trust record)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: ${{ needs.resolve.outputs.trusted }}
           path: trusted
           fetch-depth: 0
           persist-credentials: false
-      - name: Check out the candidate (read as data only)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ${{ env.CANDIDATE_REPOSITORY }}
-          ref: ${{ env.CANDIDATE }}
-          path: candidate
-          fetch-depth: 2
-          persist-credentials: false
-      - name: Fetch the approval records
+      - name: Fetch the candidate (as data) and the approval records into the trusted repository
         run: |
+          git -C trusted fetch -q --no-tags "https://github.com/$CANDIDATE_REPOSITORY" "$CANDIDATE"
           mkdir -p approvals
-          if git -C trusted fetch --depth=1 origin "$APPROVALS_BRANCH" 2>/dev/null; then
-            git -C trusted archive FETCH_HEAD | tar -x -C approvals
+          approvals_commit=none
+          if git -C trusted fetch -q --no-tags "https://github.com/$REPOSITORY" "refs/heads/$APPROVALS_BRANCH:refs/gate/approvals" 2>/dev/null; then
+            approvals_commit=$(git -C trusted rev-parse refs/gate/approvals)
+            git -C trusted archive refs/gate/approvals | tar -x -C approvals
           fi
+          echo "$approvals_commit" > approvals-commit
+          echo "Approvals branch head: $approvals_commit"
           ls -la approvals
       - uses: ./trusted/.github/actions/setup-dotnet
-      - name: Build the checker from the default branch
+      - name: Build the checker from the trusted commit
         run: dotnet build trusted/tools/ApiGate/ApiGate.csproj -c Release -p:RestoreLockedMode=true -o gate -nologo -v:q
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -112,18 +163,14 @@ jobs:
       - name: Check that what build compiled is each revision's package
         run: |
           baseline=$(sed -nE 's/^baseline ([0-9a-f]{40})$/\1/p' trusted/.github/api-gate/trust.txt)
-          BASELINE=$baseline
-          for side in baseline:trusted:$baseline candidate:candidate:$CANDIDATE; do
-            IFS=: read -r name repo commit <<< "$side"
-            git -C "$repo" archive --format=zip --output="$RUNNER_TEMP/$name.zip" "$commit" addons/godot_enhanced_input
+          for side in "baseline:$baseline" "candidate:$CANDIDATE"; do
+            IFS=: read -r name commit <<< "$side"
+            git -C trusted archive --format=zip --output="$RUNNER_TEMP/$name.zip" "$commit" addons/godot_enhanced_input
             [[ "$(sha256sum < "$RUNNER_TEMP/$name.zip" | cut -d' ' -f1)" == "$(cat "built/$name/package.sha256")" ]] \
               || { echo "::error::The $name package build compiled is not $commit's."; exit 1; }
             cmp -s "$RUNNER_TEMP/$name.zip" "built/$name/package.zip" || { echo "::error::The $name package differs."; exit 1; }
             mkdir -p "src/$name" && unzip -q "$RUNNER_TEMP/$name.zip" -d "src/$name"
           done
-          pinned=$(sed -nE 's/^baseline-addon-tree ([0-9a-f]{40})$/\1/p' trusted/.github/api-gate/trust.txt)
-          [[ "$(git -C trusted rev-parse "$BASELINE:addons/godot_enhanced_input")" == "$pinned" ]] \
-            || { echo "::error::The baseline's add-on tree is not the one the trust record pins."; exit 1; }
       - name: List the assemblies (metadata only)
         run: |
           dotnet gate/ApiGate.dll list --assembly built/baseline/package/ConsumerSmoke.dll --out lists/baseline --source src/baseline
@@ -132,36 +179,24 @@ jobs:
           dotnet gate/ApiGate.dll list --assembly built/candidate/package/ConsumerSmoke.dll --out lists/candidate-package --source src/candidate
       - name: Check the checker still reproduces the baseline's own committed listings
         run: |
-          BASELINE=$(sed -nE 's/^baseline ([0-9a-f]{40})$/\1/p' trusted/.github/api-gate/trust.txt)
+          baseline=$(sed -nE 's/^baseline ([0-9a-f]{40})$/\1/p' trusted/.github/api-gate/trust.txt)
           for tier in Gameplay Extension Tooling; do
-            git -C trusted show "$BASELINE:GodotEnhancedInput.Tests/Api/PublicApi.$tier.txt" > "$RUNNER_TEMP/committed.txt"
+            git -C trusted show "$baseline:GodotEnhancedInput.Tests/Api/PublicApi.$tier.txt" > "$RUNNER_TEMP/committed.txt"
             cmp "$RUNNER_TEMP/committed.txt" "lists/baseline-source/PublicApi.$tier.txt" \
               || { echo "::error::The checker no longer reproduces the baseline's committed $tier listing."; exit 1; }
           done
       - name: Judge
         run: |
-          BASELINE=$(sed -nE 's/^baseline ([0-9a-f]{40})$/\1/p' trusted/.github/api-gate/trust.txt)
-          # The candidate changes the judge only if its own commits touch the trust root (a branch made before a
-          # change to the judge does not undo it): compared from where it left the default branch.
-          git -C trusted fetch -q --no-tags "https://github.com/$CANDIDATE_REPOSITORY" "$CANDIDATE"
-          base=$(git -C trusted merge-base HEAD "$CANDIDATE" || true)
-          touches=()
-          if [[ -z "$base" ]] || [[ -n "$(git -C trusted diff --name-only "$base" "$CANDIDATE" -- tools/ApiGate .github/api-gate .github/workflows/api-gate.yml)" ]]; then
-            touches=(--candidate-root candidate --candidate-checker-tree "$(git -C candidate rev-parse HEAD:tools/ApiGate 2>/dev/null || echo missing)")
-          fi
-          parents=$(git -C candidate rev-list --parents -n 1 "$CANDIDATE" | cut -d' ' -f2-)
-          also=(); for p in $parents; do also+=(--also-candidate "$p"); done
-          # On main, a merge commit carries the approval of the pull request head it merged (its parent).
-          if [[ "$TRIGGER_EVENT" != push ]]; then also=(); fi
-          # The verdict, pass or fail, goes to the report job as an artifact; this step fails only if the judge crashed.
-          dotnet gate/ApiGate.dll judge --repository "$REPOSITORY" --baseline "$BASELINE" --candidate "$CANDIDATE" "${also[@]}" \
+          baseline=$(sed -nE 's/^baseline ([0-9a-f]{40})$/\1/p' trusted/.github/api-gate/trust.txt)
+          # The judge checks the trusted checkout is exactly $TRUSTED and its signed trust record, and whether the
+          # candidate's own commits change the trust root. The verdict, pass or fail, goes to the report job; this step
+          # fails only if the judge left no verdict.
+          dotnet gate/ApiGate.dll judge --repository "$REPOSITORY" --candidate "$CANDIDATE" --baseline "$baseline" \
+            --trusted-root trusted --trusted-commit "$TRUSTED" \
             --baseline-dir lists/baseline --candidate-dir lists/candidate --package-dir lists/candidate-package \
-            --trusted-root trusted --checker-tree "$(git -C trusted rev-parse HEAD:tools/ApiGate)" \
-            "${touches[@]}" \
-            --approvals approvals --out verdict || [[ -f verdict/verdict.txt ]]
+            --approvals approvals --approvals-commit "$(cat approvals-commit)" --out verdict || [[ -f verdict/verdict.txt ]]
           cat verdict/summary.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
         with:
           name: api-gate-verdict
           path: verdict
@@ -169,28 +204,45 @@ jobs:
 
   report:
     name: Report the verdict
-    needs: judge
-    if: always()
+    needs: [ resolve, judge ]
+    # Not on a cancelled run (a newer run for the same candidate replaced it). After a failed or skipped judge it runs,
+    # and reports failure.
+    if: ${{ !cancelled() && needs.resolve.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    environment: api-gate
     permissions:
+      contents: read
       statuses: write
+    env:
+      CANDIDATE: ${{ needs.resolve.outputs.candidate }}
+      TRUSTED: ${{ needs.resolve.outputs.trusted }}
+      JUDGE_RESULT: ${{ needs.judge.result }}
+      REPOSITORY: ${{ github.repository }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
     steps:
+      - name: Check out the trusted commit's gate scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.trusted }}
+          path: trusted
+          sparse-checkout: .github/api-gate
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
           name: api-gate-verdict
           path: verdict
-      - name: Post the "API gate" status on the candidate
+      - name: Decide and post
         env:
           GH_TOKEN: ${{ github.token }}
+          APP_ID: ${{ secrets.API_GATE_APP_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.API_GATE_APP_PRIVATE_KEY }}
         run: |
-          verdict=$(head -1 verdict/verdict.txt 2>/dev/null || echo error)
-          reason=$(sed -n 2p verdict/verdict.txt 2>/dev/null | cut -c1-130)
-          case "$verdict" in
-            pass) state=success; description="No unapproved API difference" ;;
-            fail) state=failure; description="${reason:-Unapproved API difference}" ;;
-            *)    state=error;   description="The gate did not reach a verdict" ;;
-          esac
-          gh api "repos/$REPOSITORY/statuses/$CANDIDATE" -f state="$state" -f context="API gate" \
-            -f description="$description" -f target_url="$GITHUB_SERVER_URL/$REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          # What is current now, read again: the default branch's trust record and the approvals branch head. A verdict
+          # made before either changed is stale and reported as a failure.
+          trust=$(gh api "repos/$REPOSITORY/contents/.github/api-gate/trust.txt?ref=$DEFAULT_BRANCH" --jq .sha 2>/dev/null || echo none)
+          approvals=$(gh api "repos/$REPOSITORY/git/ref/heads/api-approvals" --jq .object.sha 2>/dev/null || echo none)
+          IFS=$'\t' read -r state description < <(bash trusted/.github/api-gate/decide.sh "$JUDGE_RESULT" verdict "$CANDIDATE" "$TRUSTED" "$trust" "$approvals")
+          echo "Decision: $state ($description)"
+          bash trusted/.github/api-gate/report.sh "$state" "$description" "$CANDIDATE" "$GITHUB_SERVER_URL/$REPOSITORY/actions/runs/$GITHUB_RUN_ID"

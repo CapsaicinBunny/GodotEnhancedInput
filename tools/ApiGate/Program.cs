@@ -33,13 +33,11 @@ public static class Program
             usage:
               api-gate list  --assembly <GodotEnhancedInput.dll> --out <dir> [--source <repo or package root>] [--refs <dir>]
               api-gate diff  --baseline-dir <dir> --candidate-dir <dir>
-              api-gate trust-record --root <checkout> --repository <owner/name> --baseline <commit> --checker-tree <tree>
-              api-gate judge --repository <owner/name> --baseline <commit> --candidate <commit>
-                             --baseline-dir <dir> --candidate-dir <dir> [--package-dir <dir>]
-                             --trusted-root <default-branch checkout> --checker-tree <git tree of tools/ApiGate there>
-                             [--candidate-root <candidate checkout> --candidate-checker-tree <tree>]
-                             [--also-candidate <commit> ...]   (a merge commit's parents)
-                             --approvals <dir> --out <dir>
+              api-gate trust-record [--repo <git checkout>] [--commit <commit, default HEAD>] --repository <owner/name> --baseline <commit>
+              api-gate judge --repository <owner/name> --candidate <commit> [--baseline <commit built as the baseline>]
+                             --trusted-root <checkout of the trusted commit, with the candidate fetched into it>
+                             --trusted-commit <commit> --baseline-dir <dir> --candidate-dir <dir> [--package-dir <dir>]
+                             --approvals <dir> [--approvals-commit <commit>] --out <dir>
             """);
         return 64;
     }
@@ -87,43 +85,52 @@ public static class Program
     }
 
     /// <summary>
-    /// The verdict, in --out: verdict.txt ("pass" or "fail" and why), diff.txt, record.txt (what the owner would sign to
-    /// approve exactly this difference) and summary.md. Exit 0 for pass, 1 for fail.
+    /// The verdict, in --out: verdict.txt ("pass" or "fail", then why), binding.txt (what the verdict is about: the
+    /// candidate, the trusted commit, the baseline, the trust record and approvals it read, the difference), diff.txt,
+    /// record.txt (what the owner would sign to approve exactly this difference) and summary.md. Exit 0 for pass, 1 for
+    /// fail. Everything trusted is read from git at --trusted-commit, which must be what --trusted-root has checked out
+    /// (the checker running is built from that checkout).
     /// </summary>
     private static int Judge(Options o)
     {
         string outDir = o.Required("out");
         Directory.CreateDirectory(outDir);
-        string repository = o.Required("repository"), baseline = o.Required("baseline"), candidate = o.Required("candidate");
-        string trusted = o.Required("trusted-root");
-        string signers = Path.Combine(trusted, ".github", "api-gate", "allowed_signers");
+        string repository = o.Required("repository"), candidate = o.Required("candidate");
+        string trusted = o.Required("trusted-root"), trustedCommit = o.Required("trusted-commit");
         var summary = new StringBuilder("## API compatibility gate\n\n");
         var problems = new List<string>();
         var notes = new List<string>();
 
-        // 1. The judge itself: the default branch's trust record, signed, pins this checker, workflow, policy and signers.
-        var (pinned, _) = Gate.CheckTrust(trusted, o.Required("checker-tree"), repository, signers);
-        if (pinned != baseline) problems.Add($"the baseline given ({baseline}) is not the one the trust record pins ({pinned})");
+        // 1. One trusted revision: the checkout this checker was built from is exactly the commit every job was given.
+        string head = Gate.Git(trusted, "rev-parse", "HEAD");
+        if (head != trustedCommit) throw new GateException($"the trusted checkout is {head}, not the trusted commit {trustedCommit}");
+        if (!string.IsNullOrEmpty(Gate.Git(trusted, "status", "--porcelain", "--untracked-files=no")))
+            throw new GateException("the trusted checkout has local changes");
+        string signers = Gate.FileAt(trusted, trustedCommit, ".github/api-gate/allowed_signers") ?? throw new GateException("the trusted commit has no allowed signers");
 
-        // 2. A candidate that changes the judge, its policy or its signers needs a new trust record signed with the
-        //    default branch's keys (never keys the candidate brings).
-        if (o.Optional("candidate-root") is { } candidateRoot)
+        // 2. The judge itself: the trusted commit's trust record, signed, pins every file that can change a verdict.
+        var (baseline, addonTree) = Gate.CheckTrust(trusted, trustedCommit, repository, signers);
+        if (o.Optional("baseline") is { } given && given != baseline) problems.Add($"the baseline built ({given}) is not the one the trust record pins ({baseline})");
+
+        // 3. A candidate whose own commits (since it left the trusted line) change the trust root needs a trust record
+        //    for its changes signed with the trusted commit's keys, never keys it brings. A branch made before a change
+        //    to the judge does not undo it.
+        if (Gate.Git(trusted, "cat-file", "-e", candidate + "^{commit}") == null) throw new GateException($"the candidate {candidate} is not in the trusted repository");
+        string mergeBase = Gate.Git(trusted, "merge-base", trustedCommit, candidate);
+        bool touches = string.IsNullOrEmpty(mergeBase)
+                       || !Gate.TrustFields(trusted, mergeBase).SequenceEqual(Gate.TrustFields(trusted, candidate))
+                       || Gate.Git(trusted, "diff", "--quiet", mergeBase, candidate, "--", ".github/api-gate/trust.txt", ".github/api-gate/trust.txt.sig") == null;
+        if (touches)
         {
-            var mine = Gate.TrustFields(trusted, o.Required("checker-tree"));
-            var theirs = Gate.TrustFields(candidateRoot, o.Required("candidate-checker-tree"));
-            bool trustRecordChanged = !SameFile(Path.Combine(trusted, ".github/api-gate/trust.txt"), Path.Combine(candidateRoot, ".github/api-gate/trust.txt"));
-            if (!mine.SequenceEqual(theirs) || trustRecordChanged)
+            try
             {
-                try
-                {
-                    var (theirBaseline, _) = Gate.CheckTrust(candidateRoot, o.Required("candidate-checker-tree"), repository, signers);
-                    notes.Add($"The candidate changes the judge's trust root with a trust record the owner signed (baseline {theirBaseline}).");
-                }
-                catch (GateException e) { problems.Add("the candidate changes the judge's trust root: " + e.Message); }
+                var (theirs, _) = Gate.CheckTrust(trusted, candidate, repository, signers);
+                notes.Add($"The candidate changes the judge's trust root, with a trust record the owner signed (baseline {theirs}).");
             }
+            catch (GateException e) { problems.Add("the candidate changes the judge's trust root: " + e.Message); }
         }
 
-        // 3. The difference, and the packaged candidate's agreement with the source build.
+        // 4. The difference, and the packaged candidate's agreement with the source build.
         var entries = Gate.Difference(o.Required("baseline-dir"), o.Required("candidate-dir"));
         string diff = Gate.Text(entries);
         File.WriteAllText(Path.Combine(outDir, "diff.txt"), diff);
@@ -137,21 +144,26 @@ public static class Program
             }
         }
 
-        // 4. Which differences need approval (policy.txt on the default branch), and whether a signed record approves them.
-        var policy = Policy(Path.Combine(trusted, ".github", "api-gate", "policy.txt"));
+        // 5. Which differences need approval (the trusted policy), and whether a signed record approves exactly them. A
+        //    commit already on the trusted line (a merge into main) also carries its parents' approvals: the pull
+        //    request head the owner approved, with the same difference.
+        string policyFile = Gate.FileAt(trusted, trustedCommit, ".github/api-gate/policy.txt") ?? throw new GateException("the trusted commit has no policy");
+        var policy = Policy(policyFile);
         var blocking = entries.Where(e => policy.Blocks(e)).ToList();
         string record = Gate.ApprovalRecord(repository, baseline, candidate, diff);
         File.WriteAllText(Path.Combine(outDir, "record.txt"), record);
+        var candidates = new List<string> { candidate };
+        if (Gate.Git(trusted, "merge-base", "--is-ancestor", candidate, trustedCommit) != null)
+            candidates.AddRange((Gate.Git(trusted, "rev-list", "--parents", "-n", "1", candidate) ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1));
         string approvedBy = null;
         var refused = new List<string>();
+        string approvals = o.Required("approvals");
         if (blocking.Count > 0)
         {
-            foreach (var file in Directory.Exists(o.Required("approvals")) ? Directory.EnumerateFiles(o.Required("approvals"), "*.approval").Order(StringComparer.Ordinal) : Enumerable.Empty<string>())
+            foreach (var file in Directory.Exists(approvals) ? Directory.EnumerateFiles(approvals, "*.approval").Order(StringComparer.Ordinal) : Enumerable.Empty<string>())
             {
-                // The candidate itself, or (on the default branch) a parent of its merge commit: the pull request head
-                // the owner approved, with exactly this difference.
                 string why = null;
-                foreach (var c in o.All("also-candidate").Prepend(candidate))
+                foreach (var c in candidates)
                 {
                     why = Gate.CheckApproval(file, file + ".sig", signers, repository, baseline, c, diff);
                     if (why == null) { approvedBy = Path.GetFileName(file) + (c == candidate ? "" : $" (for {c}, which this merges)"); break; }
@@ -163,9 +175,13 @@ public static class Program
         }
 
         bool pass = problems.Count == 0;
+        File.WriteAllText(Path.Combine(outDir, "binding.txt"),
+            $"candidate {candidate}\ntrusted {trustedCommit}\nbaseline {baseline}\nbaseline-addon-tree {addonTree}\n"
+            + $"trust-record {Gate.Git(trusted, "rev-parse", trustedCommit + ":.github/api-gate/trust.txt")}\n"
+            + $"approvals {o.Optional("approvals-commit") ?? "none"}\ndiff sha256:{Gate.Sha256(diff)}\n");
         File.WriteAllText(Path.Combine(outDir, "verdict.txt"), (pass ? "pass" : "fail") + "\n" + string.Concat(problems.Select(p => p + "\n")));
         summary.Append(pass ? "**Pass.** " : "**Fail.** ")
-            .Append($"Baseline `{baseline}`, candidate `{candidate}`: {entries.Count} differences ({blocking.Count} needing approval), diff sha256 `{Gate.Sha256(diff)}`.\n\n");
+            .Append($"Baseline `{baseline}`, candidate `{candidate}`, trusted `{trustedCommit}`: {entries.Count} differences ({blocking.Count} needing approval), diff sha256 `{Gate.Sha256(diff)}`.\n\n");
         foreach (var p in problems) summary.Append($"- {p}\n");
         foreach (var n in notes) summary.Append($"- {n}\n");
         if (approvedBy != null) summary.Append($"- Approved by the signed record `{approvedBy}`.\n");
@@ -178,27 +194,21 @@ public static class Program
         }
         if (blocking.Count > 0 && approvedBy == null)
             summary.Append("\nTo approve exactly these differences, sign record.txt (artifact) with the owner's key:\n\n```\n")
-                .Append(record).Append("```\n\n`ssh-keygen -Y sign -f <key> -n ").Append(Gate.ApprovalNamespace).Append(" record.txt`, then add record.txt and record.txt.sig to the approvals branch as `<name>.approval` and `<name>.approval.sig`.\n");
+                .Append(record).Append("```\n\n`ssh-keygen -Y sign -f <key> -n ").Append(Gate.ApprovalNamespace)
+                .Append(" record.txt`, add record.txt and record.txt.sig to the approvals branch as `<name>.approval` and `<name>.approval.sig`, then re-run the gate for this candidate (tools/ApiGate/README.md, \"Re-running\").\n");
         File.WriteAllText(Path.Combine(outDir, "summary.md"), summary.ToString());
         Console.Write(summary);
         return pass ? 0 : 1;
     }
 
-    // The trust record for a checkout, for the owner to review and sign (ssh-keygen -Y sign -n gei-api-trust).
+    // The trust record for a commit, for the owner to review and sign (ssh-keygen -Y sign -n gei-api-trust).
     private static int TrustRecord(Options o)
     {
-        string root = o.Required("root"), baseline = o.Required("baseline");
-        var text = new StringBuilder("gei-api-trust 1\n")
-            .Append($"repository {o.Required("repository")}\n")
-            .Append($"baseline {baseline}\n")
-            .Append($"baseline-addon-tree {o.Required("baseline-addon-tree")}\n");
-        foreach (var (name, value) in Gate.TrustFields(root, o.Required("checker-tree"))) text.Append($"{name} {value}\n");
-        Console.Write(text);
+        string repo = o.Optional("repo") ?? ".";
+        string commit = Gate.Git(repo, "rev-parse", (o.Optional("commit") ?? "HEAD") + "^{commit}") ?? throw new GateException("no such commit");
+        Console.Write(Gate.TrustRecord(repo, commit, o.Required("repository"), o.Required("baseline")));
         return 0;
     }
-
-    private static bool SameFile(string a, string b)
-        => File.Exists(a) == File.Exists(b) && (!File.Exists(a) || File.ReadAllBytes(a).AsSpan().SequenceEqual(File.ReadAllBytes(b)));
 
     private sealed record PolicyRules(HashSet<string> Block, HashSet<string> Report)
     {
