@@ -161,10 +161,12 @@ public static partial class Gate
         => new SortedDictionary<string, string>(StringComparer.Ordinal)
         {
             ["checker-tree"] = checkerTree,
-            ["workflow"] = "sha256:" + Sha256File(Path.Combine(repoRoot, ".github", "workflows", "api-gate.yml")),
-            ["policy"] = "sha256:" + Sha256File(Path.Combine(repoRoot, ".github", "api-gate", "policy.txt")),
-            ["allowed-signers"] = "sha256:" + Sha256File(Path.Combine(repoRoot, ".github", "api-gate", "allowed_signers")),
+            ["workflow"] = Pin(Path.Combine(repoRoot, ".github", "workflows", "api-gate.yml")),
+            ["policy"] = Pin(Path.Combine(repoRoot, ".github", "api-gate", "policy.txt")),
+            ["allowed-signers"] = Pin(Path.Combine(repoRoot, ".github", "api-gate", "allowed_signers")),
         };
+
+    private static string Pin(string path) => File.Exists(path) ? "sha256:" + Sha256File(path) : "missing";
 
     /// <summary>
     /// Checks the trust record: signed for <see cref="TrustNamespace"/> by an allowed signer, and every pinned hash equal

@@ -137,6 +137,14 @@ jobs:
           done
       - name: Judge
         run: |
+          # The candidate changes the judge only if its own commits touch the trust root (a branch made before a
+          # change to the judge does not undo it): compared from where it left the default branch.
+          git -C trusted fetch -q --no-tags "https://github.com/$CANDIDATE_REPOSITORY" "$CANDIDATE"
+          base=$(git -C trusted merge-base HEAD "$CANDIDATE" || true)
+          touches=()
+          if [[ -z "$base" ]] || [[ -n "$(git -C trusted diff --name-only "$base" "$CANDIDATE" -- tools/ApiGate .github/api-gate .github/workflows/api-gate.yml)" ]]; then
+            touches=(--candidate-root candidate --candidate-checker-tree "$(git -C candidate rev-parse HEAD:tools/ApiGate 2>/dev/null || echo missing)")
+          fi
           parents=$(git -C candidate rev-list --parents -n 1 "$CANDIDATE" | cut -d' ' -f2-)
           also=(); for p in $parents; do also+=(--also-candidate "$p"); done
           # On main, a merge commit carries the approval of the pull request head it merged (its parent).
@@ -145,7 +153,7 @@ jobs:
           dotnet gate/ApiGate.dll judge --repository "$REPOSITORY" --baseline "$BASELINE" --candidate "$CANDIDATE" "${also[@]}" \
             --baseline-dir lists/baseline --candidate-dir lists/candidate --package-dir lists/candidate-package \
             --trusted-root trusted --checker-tree "$(git -C trusted rev-parse HEAD:tools/ApiGate)" \
-            --candidate-root candidate --candidate-checker-tree "$(git -C candidate rev-parse HEAD:tools/ApiGate 2>/dev/null || echo none)" \
+            "${touches[@]}" \
             --approvals approvals --out verdict || status=$?
           cat verdict/summary.md >> "$GITHUB_STEP_SUMMARY"
           exit 0
