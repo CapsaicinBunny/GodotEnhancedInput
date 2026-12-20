@@ -351,9 +351,10 @@ How it is enforced:
   `SHA256SUMS` locks it: a fixture is never edited, and a folder is never captured over. `current-format/` changes only
   in an approved format-change commit.
 - Each release run captures what the tagged code saves (`tools/compat/capture-fixtures.sh`, with the release's own
-  capture code) as the `compat-fixtures-<version>` artifact, which is reviewed and committed as
-  `Compatibility/Fixtures/<version>` after the release. From rc.1 on, a later release cannot be prepared until every
-  earlier release's folder is in (`SupportPolicyTests`); the release being prepared is never asked for its own.
+  capture code) as the `compat-fixtures-<version>` artifact. From rc.1 on, it is reviewed and committed as
+  `Compatibility/Fixtures/<version>` after the release, and a later release cannot be prepared until every earlier
+  release's folder is in (`SupportPolicyTests`); the release being prepared is never asked for its own. An alpha's or
+  beta's capture is for inspection only and is not committed, since pre-release formats are not kept compatible.
 - Hand-written damaged files (`Compatibility/MalformedJson`, with the outcome each must have in `expected.tsv`) are
   read on every run.
 

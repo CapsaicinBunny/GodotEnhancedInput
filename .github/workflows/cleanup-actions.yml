@@ -3,7 +3,8 @@ name: Clean up Actions
 # Manual only (Actions › Clean up Actions › Run workflow). Deletes finished workflow runs, with their logs and artifacts,
 # to keep the Actions list and storage small. By default it deletes every finished run except:
 # - runs holding stored benchmark results (unexpired benchmark-runs-* artifacts), which later benchmark runs compare
-#   with: deleting them means re-measuring main or a release, and
+#   with: deleting them means re-measuring main or a release ("only main and release benchmarks" keeps just those, and
+#   lets results of feature branches and intermediate commits go, which no later run compares with), and
 # - runs of tagged releases: run on a v* tag, or on a commit a tag points to (the Release addon run, the docs publish).
 # It never deletes a run that has not finished or itself. Use "dry run" first to see the list in the job summary.
 # Deleted runs cannot be restored. Uses .github/scripts/Remove-ActionsRuns.ps1, which also runs locally with -DryRun.
@@ -32,6 +33,10 @@ on:
         description: 'Keep runs with stored benchmark results (benchmark-runs-*)'
         type: boolean
         default: true
+      only_main_and_release_benchmarks:
+        description: 'Of those, keep only results of code main or a release tag has (what later runs compare with); delete measurements of feature branches and intermediate commits'
+        type: boolean
+        default: false
       keep_tagged_releases:
         description: 'Keep runs of tagged releases (on a tag or a tagged commit)'
         type: boolean
@@ -76,6 +81,7 @@ jobs:
           -Workflows $env:WORKFLOWS
           -Conclusion '${{ inputs.conclusion }}'
           -KeepBenchmarkResults $${{ inputs.keep_benchmark_results }}
+          -OnlyMainAndReleaseBenchmarks $${{ inputs.only_main_and_release_benchmarks }}
           -KeepTaggedReleases $${{ inputs.keep_tagged_releases }}
           -DeleteCaches $${{ inputs.delete_caches }}
           -MaxDeletions ${{ inputs.max_deletions }}

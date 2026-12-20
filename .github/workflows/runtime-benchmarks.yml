@@ -3,7 +3,9 @@ name: Runtime benchmarks
 # Measures one revision twice on Linux, Windows and macOS (the pull request's merge result, the branch it is run from, or
 # the `ref` input), and compares it with stored measurements of two baselines instead of measuring them again:
 # - main: what this change does (the pull request's base; origin/main when run by hand), and
-# - the latest release tag (v*, highest version): what changed since the last release.
+# - the latest release tag (v*, highest version): what changed since the last release,
+# and, when run by hand with the `baseline` input, a third: any tag, branch or commit with stored results, e.g.
+#   gh workflow run runtime-benchmarks.yml --ref main -f baseline=v1.0.0-alpha.5
 #
 # Every run stores its own measurements as the artifact benchmark-runs-<os>-<git tree hash> (90 days), so a later run
 # finds the results of exactly the same code by its tree. A pull request merged without main moving in between leaves
@@ -60,13 +62,17 @@ on:
         type: choice
         options: [ full, fast ]
         default: full
+      baseline:
+        description: 'Also compare with the stored measurement of this revision: a tag (v1.0.0-alpha.5), branch or commit. Empty: only main and the latest release. Measure it once with the ref input if it has no stored results.'
+        required: false
+        default: ''
 
 permissions:
   contents: read
   actions: read   # find and download stored measurements of earlier runs
 
 concurrency:
-  group: runtime-benchmarks-${{ github.event.pull_request.number || github.ref }}-${{ inputs.ref }}
+  group: runtime-benchmarks-${{ github.event.pull_request.number || github.ref }}-${{ inputs.ref }}-${{ inputs.baseline }}
   cancel-in-progress: true
 
 jobs:
@@ -115,6 +121,7 @@ jobs:
       TEST_PROJECT: GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj
       PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
       MEASURE_REF: ${{ inputs.ref }}
+      BASELINE_REF: ${{ inputs.baseline }}
       MATRIX_OS: ${{ matrix.name }}
       SUITE: ${{ needs.plan.outputs.suite }}
       GH_TOKEN: ${{ github.token }}
@@ -221,6 +228,11 @@ jobs:
             printf 'name=release\nref=%s\nsha=%s\nskipped=%s is the same code as main\n' "$release_tag" "$(git rev-parse "$release_tag^{commit}")" "$release_tag" > "$raw/vs-release/baseline.txt"
           else
             baseline release "$release_tag" "$(git rev-parse "$release_tag^{commit}")"
+          fi
+          if [[ -n "$BASELINE_REF" ]]; then
+            baseline_sha=$(git rev-parse --verify --quiet "$BASELINE_REF^{commit}" || git rev-parse --verify --quiet "origin/$BASELINE_REF^{commit}") ||
+              { echo "::error::Cannot find the baseline revision '$BASELINE_REF'."; exit 1; }
+            baseline baseline "$BASELINE_REF" "$baseline_sha"
           fi
           for f in "$raw"/vs-*/baseline.txt; do echo "== $f"; cat "$f"; done
 

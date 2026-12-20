@@ -13,6 +13,7 @@ param(
     [string] $Workflows = '',
     [ValidateSet('any', 'success', 'failure', 'cancelled', 'skipped', 'timed_out', 'startup_failure')] [string] $Conclusion = 'any',
     [bool] $KeepBenchmarkResults = $true,
+    [bool] $OnlyMainAndReleaseBenchmarks = $false,
     [bool] $KeepTaggedReleases = $true,
     [bool] $DeleteCaches = $false,
     [int] $MaxDeletions = 1000,
@@ -32,9 +33,32 @@ Write-Output "Listing workflow runs of $Repo…"
 $runs = Get-GhList "repos/$Repo/actions/runs?per_page=100" '.workflow_runs[] | {id, name, path, event, head_branch, head_sha, status, conclusion, created_at}'
 $tags = if ($KeepTaggedReleases) { Get-GhList "repos/$Repo/tags?per_page=100" '.[] | {name, sha: .commit.sha}' } else { @() }
 $benchmarkRuns = [System.Collections.Generic.HashSet[long]]::new()
+$otherBenchmarkRuns = [System.Collections.Generic.HashSet[long]]::new()
 if ($KeepBenchmarkResults) {
-    $ids = Get-GhList "repos/$Repo/actions/artifacts?per_page=100" '.artifacts[] | select(.expired | not) | select(.name | startswith("benchmark-runs-")) | {id: .workflow_run.id}'
-    foreach ($a in $ids) { [void]$benchmarkRuns.Add([long]$a.id) }
+    $ids = Get-GhList "repos/$Repo/actions/artifacts?per_page=100" '.artifacts[] | select(.expired | not) | select(.name | startswith("benchmark-runs-")) | {id: .workflow_run.id, name}'
+    # Later runs look stored results up by the tree of main's code or of a release tag (runtime-benchmarks.yml); a
+    # measurement of any other code (a feature branch, an intermediate commit) is never compared with again.
+    $wanted = $null
+    if ($OnlyMainAndReleaseBenchmarks) {
+        $wanted = [System.Collections.Generic.HashSet[string]]::new()
+        # Main's own commits: its first-parent line, so the commits of a merged branch do not count.
+        $mainCommits = Get-GhList "repos/$Repo/commits?sha=main&per_page=100" '.[] | {sha, tree: .commit.tree.sha, parent: .parents[0].sha}'
+        $bySha = @{}
+        foreach ($c in $mainCommits) { $bySha[$c.sha] = $c }
+        $c = $mainCommits | Select-Object -First 1
+        while ($c) { [void]$wanted.Add($c.tree); $c = if ($c.parent) { $bySha[$c.parent] } else { $null } }
+        foreach ($tag in Get-GhList "repos/$Repo/tags?per_page=100" '.[] | {sha: .commit.sha}') {
+            $t = & gh api "repos/$Repo/commits/$($tag.sha)" --jq '.commit.tree.sha'
+            if ($LASTEXITCODE) { throw "Reading tagged commit $($tag.sha) failed ($LASTEXITCODE)" }
+            [void]$wanted.Add($t)
+        }
+    }
+    foreach ($a in $ids) {
+        $tree = if ($a.name -match '([0-9a-f]{40})$') { $Matches[1] } else { '' }
+        if ($null -eq $wanted -or $wanted.Contains($tree)) { [void]$benchmarkRuns.Add([long]$a.id) } else { [void]$otherBenchmarkRuns.Add([long]$a.id) }
+    }
+    # A run that stored results for several platforms keeps them all if one is wanted.
+    $otherBenchmarkRuns.ExceptWith($benchmarkRuns)
 }
 $tagNames = [System.Collections.Generic.HashSet[string]]::new([string[]]@($tags | ForEach-Object name))
 $tagShas = [System.Collections.Generic.HashSet[string]]::new([string[]]@($tags | ForEach-Object sha))
@@ -84,7 +108,7 @@ $md.Add("## Clean up Actions$(if ($DryRun) { ' (dry run: nothing deleted)' })")
 $md.Add('')
 $md.Add("$verb **$(if ($DryRun) { $toDelete.Count } else { $deleted })** of $($runs.Count) workflow runs$(if ($DeleteCaches) { " and $(if ($DryRun) { $cacheCount } else { $cachesDeleted }) caches" }).$(if ($over -gt 0) { " $over more match but are over the limit of $MaxDeletions; run it again." })")
 $md.Add('')
-$md.Add("Options: older than $(if ($OlderThanDays -gt 0) { "$OlderThanDays days" } else { 'any age' }) · workflows: $(if ($only.Count) { $only -join ', ' } else { 'all' }) · conclusion: $Conclusion · keep stored benchmark results: $KeepBenchmarkResults · keep tagged releases: $KeepTaggedReleases · delete caches: $DeleteCaches")
+$md.Add("Options: older than $(if ($OlderThanDays -gt 0) { "$OlderThanDays days" } else { 'any age' }) · workflows: $(if ($only.Count) { $only -join ', ' } else { 'all' }) · conclusion: $Conclusion · keep stored benchmark results: $KeepBenchmarkResults$(if ($KeepBenchmarkResults -and $OnlyMainAndReleaseBenchmarks) { " (only of main's and release tags' code; $($otherBenchmarkRuns.Count) other run(s) not kept for it)" }) · keep tagged releases: $KeepTaggedReleases · delete caches: $DeleteCaches")
 $md.Add('')
 $md.Add('| Decision | Runs |')
 $md.Add('| --- | ---: |')
