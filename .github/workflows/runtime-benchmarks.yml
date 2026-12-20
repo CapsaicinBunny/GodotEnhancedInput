@@ -131,7 +131,7 @@ jobs:
         Workload_Users_OneReceivingInput Workload_Game_MovementCameraActions Workload_Pads8_AnyDevice
         Workload_LargeConfigurations Workload_ConsumptionHeavy Workload_ContextChanges Workload_NestedMacrosAndSharedGraphs
         Workload_ProfilesAndLiveEdits Workload_RecordingReplayAndProfilingTogether Workload_Subscribers_CSharpAndGDScript
-        Workload_IdleAndSustained
+        Workload_IdleAndSustained Workload_ListsNotHandedOut
       PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
       MEASURE_REF: ${{ inputs.ref }}
       BASELINE_REF: ${{ inputs.baseline }}

@@ -549,6 +549,53 @@ public class WorkloadBenchmarks
     }
 
     // ------------------------------------------------------------------
+    //  Bindings whose lists were never handed out, and bindings loaded from saved resources
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// The 600-binding numeric configuration built as most games build it: with its modifiers and triggers passed to
+    /// <c>Add</c> (no list read through its getter), and saved to .tres files and loaded back. The other numeric
+    /// workloads add to <c>binding.Triggers</c>, which hands every list out. Idle, steady motion and a 16-key burst
+    /// every tick.
+    /// </summary>
+    [Fact(Explicit = true)]
+    public void Workload_ListsNotHandedOut()
+    {
+        void Run(string how, Rig rig)
+        {
+            using (rig)
+            {
+                PerformanceTests.Report($"lists not handed out ({how}): steady motion",
+                    PerformanceTests.Measure(rig, t => rig.Player.FeedEvent(PerformanceTests.Motion[t & 1]), $"Workload_Lists {how} steady"));
+                PerformanceTests.Report($"lists not handed out ({how}): 16-key burst every tick",
+                    PerformanceTests.Measure(rig, _ => Burst(rig.Player), $"Workload_Lists {how} bursts"));
+                rig.Release(Key.A).Release(Key.E).Tick(30);
+                PerformanceTests.Report($"lists not handed out ({how}): idle, nothing held",
+                    PerformanceTests.Measure(rig, null, $"Workload_Lists {how} idle"));
+            }
+        }
+
+        Run("built with Add", PerformanceTests.NumericRig(out _, handListsOut: false));
+
+        string folder = $"user://gei-bench-{System.Environment.ProcessId}";
+        DirAccess.MakeDirRecursiveAbsolute(folder);
+        var contexts = PerformanceTests.NumericContexts(out _, handListsOut: false);
+        var loaded = new Rig();
+        for (int c = 0; c < contexts.Length; c++)
+        {
+            string path = $"{folder}/nc{c}.tres";
+            ResourceSaver.Save(contexts[c], path).Should().Be(Error.Ok);
+            var context = ResourceLoader.Load<EnhancedInputMappingContext>(path, null, ResourceLoader.CacheMode.Ignore);
+            context.Should().NotBeNull();
+            loaded.Add(context, c);
+            DirAccess.RemoveAbsolute(path);
+        }
+        DirAccess.RemoveAbsolute(folder);
+        loaded.Press(Key.A).Press(Key.E).Tick(30);
+        Run("loaded from .tres", loaded);
+    }
+
+    // ------------------------------------------------------------------
     //  Recording, replay and profiling together
     // ------------------------------------------------------------------
 

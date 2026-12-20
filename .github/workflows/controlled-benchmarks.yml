@@ -98,7 +98,7 @@ jobs:
         Workload_Users_OneReceivingInput Workload_Game_MovementCameraActions Workload_Pads8_AnyDevice
         Workload_LargeConfigurations Workload_ConsumptionHeavy Workload_ContextChanges Workload_NestedMacrosAndSharedGraphs
         Workload_ProfilesAndLiveEdits Workload_RecordingReplayAndProfilingTogether Workload_Subscribers_CSharpAndGDScript
-        Workload_IdleAndSustained
+        Workload_IdleAndSustained Workload_ListsNotHandedOut
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

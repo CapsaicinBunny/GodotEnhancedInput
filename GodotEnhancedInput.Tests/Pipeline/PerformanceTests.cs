@@ -20,9 +20,9 @@ public class PerformanceTests
         { Key.A, Key.B, Key.C, Key.D, Key.E, Key.F, Key.G, Key.H, Key.I, Key.J, Key.K, Key.L, Key.M, Key.N, Key.O, Key.P };
 
     /// <summary>200 actions (digital and 2D) over 8 contexts, 600 bindings with a mix of triggers and modifiers.</summary>
-    internal static Rig NumericRig(out EnhancedInputAction[] actions)
+    internal static Rig NumericRig(out EnhancedInputAction[] actions, bool handListsOut = true)
     {
-        var contexts = NumericContexts(out actions);
+        var contexts = NumericContexts(out actions, handListsOut);
         var rig = new Rig();
         for (int c = 0; c < contexts.Length; c++) rig.Add(contexts[c], c);
         rig.Press(Key.A).Press(Key.E).Tick(30);   // warm up and compile
@@ -30,7 +30,14 @@ public class PerformanceTests
     }
 
     /// <summary>The <see cref="NumericRig"/> configuration on its own: 8 contexts (add each at its index as priority).</summary>
-    internal static EnhancedInputMappingContext[] NumericContexts(out EnhancedInputAction[] actions)
+    /// <param name="handListsOut">
+    /// Whether the bindings' modifier and trigger lists are read through their getters (code that builds bindings and
+    /// then adds to <c>binding.Triggers</c>), which hands them out: a player then compares them with what it compiled
+    /// once a tick. False builds the same bindings with their modifiers and triggers passed to
+    /// <see cref="EnhancedInputMappingContext.Add(EnhancedInputAction, InputSource, Resource[])"/>, so no list is
+    /// handed out.
+    /// </param>
+    internal static EnhancedInputMappingContext[] NumericContexts(out EnhancedInputAction[] actions, bool handListsOut = true)
     {
         actions = new EnhancedInputAction[200];
         for (int i = 0; i < actions.Length; i++)
@@ -40,6 +47,7 @@ public class PerformanceTests
         if (System.Environment.GetEnvironmentVariable("GEI_BENCH_NOCONSUME") == "1")
             foreach (var action in actions) action.ConsumeInput = false;
         var contexts = new EnhancedInputMappingContext[8];
+        var extras = new List<Resource>();
         for (int c = 0; c < 8; c++)
         {
             var context = EnhancedInputMappingContext.Create($"nc{c}");
@@ -49,11 +57,22 @@ public class PerformanceTests
                 InputSource source = action.ValueKind == ActionValueKind.Axis2D
                     ? (b % 2 == 0 ? InputSource.ForMouseMotion() : InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D))
                     : InputSource.ForKey(Keys[(c + b) % Keys.Length]);
+                extras.Clear();
+                if (b % 3 == 0) extras.Add(new PressedTrigger());
+                if (b % 5 == 0) extras.Add(new HoldTrigger { HoldSeconds = 0.2f });
+                if (action.ValueKind == ActionValueKind.Axis2D) extras.Add(new DeadzoneModifier());
+                if (b % 7 == 0) extras.Add(new ScaleModifier { Scale = new Vector3(2f, 2f, 1f) });
+                if (!handListsOut)
+                {
+                    context.Add(action, source, extras.ToArray());
+                    continue;
+                }
                 var binding = context.Add(action, source);
-                if (b % 3 == 0) binding.Triggers.Add(new PressedTrigger());
-                if (b % 5 == 0) binding.Triggers.Add(new HoldTrigger { HoldSeconds = 0.2f });
-                if (action.ValueKind == ActionValueKind.Axis2D) binding.Modifiers.Add(new DeadzoneModifier());
-                if (b % 7 == 0) binding.Modifiers.Add(new ScaleModifier { Scale = new Vector3(2f, 2f, 1f) });
+                foreach (var extra in extras)
+                {
+                    if (extra is InputTrigger trigger) binding.Triggers.Add(trigger);
+                    else binding.Modifiers.Add((InputModifier)extra);
+                }
             }
             contexts[c] = context;
         }
