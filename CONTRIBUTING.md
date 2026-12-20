@@ -60,6 +60,7 @@ suite pass ([KnownDefects/README.md](GodotEnhancedInput.Tests/KnownDefects/READM
 - Compatibility fixtures (`Compatibility/Fixtures`) are locked by their `SHA256SUMS`: a fixture is never edited and a
   folder is never captured over. `current-format/` changes only in an approved format change
   ([support policy](docs/support-policy.md#files-saved-by-earlier-releases)).
+- Supplemental fixtures (`Compatibility/SupplementalFixtures`) are locked the same way.
 
 ## Public API
 
