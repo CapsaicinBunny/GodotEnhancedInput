@@ -47,6 +47,7 @@ internal static class Generator
             found.AddRange(CheckApprovals(exposed, approved, configuration));
             found.AddRange(SignalEmitters.Check(built, addonRelative));
             found.AddRange(ScriptBuilders.Check(built, addonRelative));
+            found.AddRange(ScriptArguments.Check(built, addonRelative));
             return (configuration, found, Exposed: exposed, Built: built);
         })).ToArray();
         var diagnostics = (List<Diagnostic>)result.Diagnostics;

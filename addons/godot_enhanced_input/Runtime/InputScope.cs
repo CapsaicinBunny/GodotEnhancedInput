@@ -335,14 +335,12 @@ public sealed partial class InputScope : RefCounted
         return result.AsGodotObject() as T;
     }
 
-    // The user the scope's GDScript forms go through (it disposes the callable's Variant). A player's scope has none:
-    // an error, and the callable is released here.
+    // The user the scope's GDScript forms go through. A player's scope has none: an error. The generated form releases
+    // its arguments, the callable included, on every path (#169, SB060).
     [IgnoreMember]
     private InputUser ForUser(string method, Variant callable)
     {
-        if (!IsInstanceValid(this)) callable.Dispose();   // released before the disposed handle throws
         if (Live._user != null) return _user.View();
-        callable.Dispose();
         GD.PushError($"[GodotEnhancedInput] {method}: a player's scope takes no script callables; use a user's.");
         return null;
     }

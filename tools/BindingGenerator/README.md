@@ -132,6 +132,12 @@ every path releases it; only that copy is disposed, never what it names, and par
 they are. A script property assigned a `Variant` is `SB057` too. Plugin code that calls such a form (a scope's forms
 call its user's) calls it by its Godot name, as a script does.
 
+`SB060` keeps that release single: every plugin method such a form reaches with a `Variant` (its `Via` adapter and
+what that calls, through any depth) must leave the Variant to the form, so the check refuses in one a `Dispose()` of a
+`Variant` parameter, `using (p)` and `using var x = p`. A second release throws in a game (Godot's disposables tracker
+refuses it, "Disposable not registered"), which the engine tests' host does not show. `ScriptData`'s `…Owned` builders
+own what they are given by contract and are not held to it.
+
 `SB059` keeps the builders of those collections honest: every plugin method a collection-returning form reaches (the
 `Data` converters, the `Script*` readers, and what they call) builds on `ScriptData` (`Put`, `PutOwned`, `Append`,
 `AppendOwned`), which disposes each Variant and nested collection it adds once the collection holds its own copy. The
