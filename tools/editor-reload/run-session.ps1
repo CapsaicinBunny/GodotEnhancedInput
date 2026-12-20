@@ -1,10 +1,11 @@
 # Issue 180: one editor session on Windows. Same driver as run-session.sh.
-#   pwsh run-session.ps1 -Label X -Steps "rebuild+check*12" -Godot <console exe> -Addon <add-on dir> -Demo <demo dir> -Out <dir> [-Headless]
+#   pwsh run-session.ps1 -Label X -Steps "rebuild+check*12" -Godot <console exe> [-Addon <add-on dir>] [-Demo <demo dir>] [-Template template|mrp-delegate|mrp-finalizer] -Out <dir> [-Headless]
 param(
   [Parameter(Mandatory)] [string] $Label,
   [Parameter(Mandatory)] [string] $Steps,
   [Parameter(Mandatory)] [string] $Godot,
-  [Parameter(Mandatory)] [string] $Addon,
+  [string] $Addon = "",
+  [string] $Template = "template",
   [string] $Demo = "",
   [Parameter(Mandatory)] [string] $Out,
   [switch] $Headless,
@@ -15,9 +16,9 @@ $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $proj = Join-Path $env:TEMP ("gei180\proj-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force -Path $proj | Out-Null
-Copy-Item -Recurse -Force (Join-Path $here 'template\*') $proj
+Copy-Item -Recurse -Force (Join-Path $here "$Template\*") $proj
 New-Item -ItemType Directory -Force -Path (Join-Path $proj 'addons') | Out-Null
-Copy-Item -Recurse -Force $Addon (Join-Path $proj 'addons\godot_enhanced_input')
+if ($Addon) { Copy-Item -Recurse -Force $Addon (Join-Path $proj 'addons\godot_enhanced_input') }
 if ($Demo) { Copy-Item -Recurse -Force $Demo (Join-Path $proj 'addons\godot_enhanced_input_demo') }
 Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $proj 'addons\godot_enhanced_input\.godot')
 $log = Join-Path $Out "$Label.log"; $plog = Join-Path $Out "$Label.probe.log"
