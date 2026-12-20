@@ -459,9 +459,30 @@ internal partial class InputPlayer
     {
         public Godot.Collections.Array Live;   // the list itself (an untyped view of it, not a copy)
         public Godot.Collections.Array Copy;   // what it held when last compiled or checked
+        public Variant LiveValue, CopyValue;   // the two as Variants, made once: putting them in a slot allocates nothing
         public int Slot = -1;
         public int UsedBy;
+
+        public void TakeCopy()
+        {
+            CopyValue.Dispose();
+            Copy = Live.Duplicate();
+            CopyValue = Variant.From(Copy);
+        }
+
+        public void Release()
+        {
+            LiveValue.Dispose();
+            CopyValue.Dispose();
+        }
     }
+
+    // Slots of the compared arrays no list uses (a list left the plan): they hold one empty array on both sides, which
+    // compares equal at once, until a list that joins the comparison takes the slot.
+    [IgnoreMember]
+    private readonly Stack<int> _vacantSlots = new();
+    [IgnoreMember]
+    private Variant _vacant;
 
     [IgnoreMember]
     private readonly List<InputSource> _sourceScratch = new();
@@ -514,25 +535,32 @@ internal partial class InputPlayer
         if (!known)
         {
             var live = (Godot.Collections.Array)list;
-            watched = new WatchedList { Live = live, Copy = live.Duplicate(), UsedBy = _watchCompile - 1 };
+            watched = new WatchedList { Live = live, LiveValue = Variant.From(live), UsedBy = _watchCompile - 1 };
+            watched.TakeCopy();
         }
-        else if (watched.Slot < 0 && !watched.Live.RecursiveEqual(watched.Copy)) watched.Copy = watched.Live.Duplicate();
-        if (watched.Slot < 0)
-        {
-            watched.Slot = _watchedLists.Count;
-            AddVariant(_watchedLists, watched.Live);
-            AddVariant(_watchedSnapshot, watched.Copy);
-        }
+        else if (watched.Slot < 0 && !watched.Live.RecursiveEqual(watched.Copy)) watched.TakeCopy();
+        if (watched.Slot < 0) Compare(watched);
         if (watched.UsedBy == _watchCompile) return;
         watched.UsedBy = _watchCompile;
         _liveWatched++;
     }
 
+    // Puts a list and its copy in the comparison, in a vacant slot if there is one.
     [IgnoreMember]
-    private static void AddVariant(Godot.Collections.Array to, Godot.Collections.Array item)
+    private void Compare(WatchedList watched)
     {
-        using var value = Variant.From(item);
-        to.Add(value);
+        if (_vacantSlots.TryPop(out int slot))
+        {
+            _watchedLists[slot] = watched.LiveValue;
+            _watchedSnapshot[slot] = watched.CopyValue;
+        }
+        else
+        {
+            slot = _watchedLists.Count;
+            _watchedLists.Add(watched.LiveValue);
+            _watchedSnapshot.Add(watched.CopyValue);
+        }
+        watched.Slot = slot;
     }
 
     // Before a compile: the compared lists keep their copies while they all still hold exactly what their copies hold
@@ -547,41 +575,49 @@ internal partial class InputPlayer
         foreach (var watched in _watchedByList.Values)
         {
             if (watched.Slot < 0 || watched.Live.RecursiveEqual(watched.Copy)) continue;
-            watched.Copy = watched.Live.Duplicate();
-            using var copy = Variant.From(watched.Copy);
-            _watchedSnapshot[watched.Slot] = copy;
+            watched.TakeCopy();
+            _watchedSnapshot[watched.Slot] = watched.CopyValue;
         }
     }
 
     // After a compile: lists no binding of the plan reads any more (a context removed, a binding replaced) leave the
     // comparison, since no edit to them can change what the plan does; their copies are kept for a context switched back
     // in (Watch checks them then). Once they outnumber the lists in use (and 64) they are dropped, so the references
-    // held do not grow without end.
+    // held do not grow without end; vacant slots are compacted away on the same terms.
     [IgnoreMember]
     private void EndWatching()
     {
-        if (_liveWatched < _watchedLists.Count)
+        if (_liveWatched < _watchedLists.Count - _vacantSlots.Count)
         {
+            if (_vacant.VariantType == Variant.Type.Nil) _vacant = Variant.From(new Godot.Collections.Array());
+            foreach (var watched in _watchedByList.Values)
+            {
+                if (watched.Slot < 0 || watched.UsedBy == _watchCompile) continue;
+                _watchedLists[watched.Slot] = _vacant;
+                _watchedSnapshot[watched.Slot] = _vacant;
+                _vacantSlots.Push(watched.Slot);
+                watched.Slot = -1;
+            }
+        }
+        if (_vacantSlots.Count > 64 && _vacantSlots.Count > _liveWatched)
+        {
+            _vacantSlots.Clear();
             _watchedLists.Clear();
             _watchedSnapshot.Clear();
             foreach (var watched in _watchedByList.Values)
-            {
-                if (watched.UsedBy != _watchCompile)
+                if (watched.Slot >= 0)
                 {
                     watched.Slot = -1;
-                    continue;
+                    Compare(watched);
                 }
-                watched.Slot = _watchedLists.Count;
-                AddVariant(_watchedLists, watched.Live);
-                AddVariant(_watchedSnapshot, watched.Copy);
-            }
         }
         int unused = _watchedByList.Count - _liveWatched;
         if (unused <= 64 || unused <= _liveWatched) return;
         _staleWatched.Clear();
         foreach (var (list, watched) in _watchedByList)
             if (watched.UsedBy != _watchCompile) _staleWatched.Add(list);
-        foreach (var list in _staleWatched) _watchedByList.Remove(list);
+        foreach (var list in _staleWatched)
+            if (_watchedByList.Remove(list, out var dropped)) dropped.Release();
         _staleWatched.Clear();
     }
 

@@ -324,8 +324,13 @@ public class LiveEditScopeTests
         rig.Player.PlanCompileCount.Should().Be(compiles, "the new copy matches");
     }
 
+    // The lists compared once a tick (vacant slots, left by lists the plan no longer reads, compare nothing).
     private static int Compared(InputPlayer player)
-        => ((Godot.Collections.Array)typeof(InputPlayer).GetField("_watchedLists", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(player)!).Count;
+    {
+        const System.Reflection.BindingFlags Private = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        int slots = ((Godot.Collections.Array)typeof(InputPlayer).GetField("_watchedLists", Private)!.GetValue(player)!).Count;
+        return slots - ((System.Collections.ICollection)typeof(InputPlayer).GetField("_vacantSlots", Private)!.GetValue(player)!).Count;
+    }
 
     private static System.Collections.Generic.Dictionary<object, object> Copies(InputPlayer player)
     {
