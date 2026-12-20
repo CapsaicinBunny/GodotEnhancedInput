@@ -324,6 +324,26 @@ public class LiveEditScopeTests
         rig.Player.PlanCompileCount.Should().Be(compiles, "the new copy matches");
     }
 
+    // The player's copy of a watched list is its own: once an edit replaces it, the old copy lets its stages go at once,
+    // not when the garbage collector finds it (a modifier removed through an alias is held only by its owner after).
+    [Fact]
+    public void AStageRemovedThroughAnAlias_IsNotKeptByThePlayersOldCopy()
+    {
+        var steer = Make.Action("steer", ActionValueKind.Axis1D);
+        var binding = Make.Bind(steer, Key.D);
+        var negate = new NegateModifier();
+        int alone = negate.GetReferenceCount();
+        var modifiers = binding.Modifiers;
+        modifiers.Add(negate);
+        using var rig = new Rig().Add(Make.Context("C", binding));
+        rig.Press(Key.D).Tick();
+        rig.Player.GetValue(steer).AsFloat().Should().Be(-1f);
+        modifiers.RemoveAt(0);
+        rig.Tick();
+        rig.Player.GetValue(steer).AsFloat().Should().Be(1f);
+        negate.GetReferenceCount().Should().Be(alone, "the list and the player's old copy both let it go, without a collection");
+    }
+
     // The lists compared once a tick (vacant slots, left by lists the plan no longer reads, compare nothing).
     private static int Compared(InputPlayer player)
     {

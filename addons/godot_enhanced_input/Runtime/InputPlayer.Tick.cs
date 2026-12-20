@@ -463,17 +463,22 @@ internal partial class InputPlayer
         public int Slot = -1;
         public int UsedBy;
 
+        // The copy is the player's own: a replaced one is released now, not when the garbage collector finds it, so the
+        // stages a copy held (a modifier removed through an alias, say) are not kept alive by it.
         public void TakeCopy()
         {
             CopyValue.Dispose();
+            Copy?.Dispose();
             Copy = Live.Duplicate();
             CopyValue = Variant.From(Copy);
         }
 
+        // The list itself is the binding's (Live is only a view of it): only the player's own references go.
         public void Release()
         {
             LiveValue.Dispose();
             CopyValue.Dispose();
+            Copy?.Dispose();
         }
     }
 
