@@ -219,10 +219,18 @@ partial class EnhancedInput
 
     /// <inheritdoc cref="SetDevicePose(string, int, string, in InputPose)"/>
     [ApiTier(ApiTier.Extension)]
-    public bool set_device_pose(string device_type, int index, string pose_name, Godot.Collections.Dictionary pose)
+    [ScriptReachable("GDScript's form, not C# API: the collection wrappers Godot's glue makes for its arguments are released when it returns (#169)")]
+    private bool set_device_pose(string device_type, int index, string pose_name, Godot.Collections.Dictionary pose)
     {
-        try { return ScriptSetDevicePose(device_type, index, pose_name, pose, "set_device_pose"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_device_pose", e)) { return default; }
+        try
+        {
+            try { return ScriptSetDevicePose(device_type, index, pose_name, pose, "set_device_pose"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_device_pose", e)) { return default; }
+        }
+        finally
+        {
+            pose?.Dispose();
+        }
     }
 
     /// <inheritdoc cref="InputMapBridge.Enabled"/>

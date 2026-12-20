@@ -8,10 +8,11 @@ namespace GodotEnhancedInput.Tests.KnownDefects;
 /// <c>get_state(action)</c>…) reaches C# as a Variant Godot's glue copies for the call (<c>VariantUtils.ConvertTo</c>),
 /// which nothing else disposes. Fixed by option B (the form disposes it when it returns); kept as the measure's control.
 /// <para>
-/// <see cref="ADeviceArrayPassedFromGDScript_LeavesNothingForTheFinalizer"/>: still open, outside options A and B. A form
-/// that takes a typed Godot collection (<c>InputRoute.with_devices(Array)</c>, <c>without_devices</c>,
-/// <c>EnhancedInput.set_device_pose(Dictionary)</c>) gets a C# wrapper of it made by Godot's glue, which nothing
-/// disposes: the finalizer releases the array, and with it the devices it holds, on its own thread.
+/// <see cref="ADeviceArrayPassedFromGDScript_LeavesNothingForTheFinalizer"/>: a form that takes a typed Godot collection
+/// (<c>InputRoute.with_devices(Array)</c>, <c>without_devices</c>, <c>EnhancedInput.set_device_pose(Dictionary)</c>) gets
+/// a C# wrapper of it made by Godot's glue, which nothing else disposes: the finalizer released the array, and with it
+/// the devices it holds, on its own thread. Fixed the same way (the form disposes the wrapper when it returns, the owner's
+/// 2026-12-20 decision); kept as the measure's control, which fails again if the generated release is removed.
 /// </para>
 /// </summary>
 [Collection("Godot")]

@@ -488,6 +488,46 @@ public sealed class GeneratorTests
         Assert.Equal("Debug:  | ExportDebug:  | ExportRelease: ", Summary(ApprovalErrors(ReleasedArguments, approved)));
     }
 
+    // #169 (owner, 2026-12-20): a script form that takes a Godot collection is a private adapter too, which disposes the
+    // wrapper Godot's glue made for the script's collection (null-safe: a script may pass null); a form that also takes a
+    // Variant releases both under the mixed reason. Other parameters are left alone.
+    private const string ReleasedCollections = Header + """
+        [assembly: ScriptApi(typeof(Thing))]
+        public partial class Thing : RefCounted
+        {
+            [ScriptBind("with_items", Via = nameof(ScriptWithItems))] public Thing WithItems(params int[] items) => this;
+            [IgnoreMember] private Thing ScriptWithItems(Godot.Collections.Array items, string method) => this;
+            [ScriptBind("set_pose", Via = nameof(ScriptSetPose))] public bool SetPose(string name, float x) => true;
+            [IgnoreMember] private bool ScriptSetPose(string name, Godot.Collections.Dictionary pose, Variant extra, string method) => true;
+            public void Mark(string name) { }
+        }
+        """;
+
+    [Fact]
+    public void AFormTakingACollection_IsAPrivateAdapter_ThatDisposesTheGluesWrapper()
+    {
+        var r = Run(ReleasedCollections, strict: true);
+        Assert.Equal("", Codes(r));
+        var file = r.Files["addons/x/Generated/Thing.Bindings.g.cs"];
+        Assert.Contains($"    [ScriptReachable({SymbolDisplay(Analyzer.CollectionArgumentsReason)})]\n    private Thing with_items(Godot.Collections.Array items)", file);
+        Assert.Contains("finally\n        {\n            items?.Dispose();\n        }", file);
+        Assert.Contains($"    [ScriptReachable({SymbolDisplay(Analyzer.ReleasedMixedReason)})]\n    private bool set_pose(string name, Godot.Collections.Dictionary pose, Variant extra)", file);
+        Assert.Contains("finally\n        {\n            pose?.Dispose();\n            extra.Dispose();\n        }", file);
+        Assert.DoesNotContain("name.Dispose()", file);
+        Assert.DoesNotContain("name?.Dispose()", file);
+        Assert.Contains("    public void mark(string name) => Mark(name);", file);
+        Assert.Equal(new[] { "items" }, Method(r, "Thing", "with_items").ReleasedArguments);
+        Assert.Contains("\"name\": \"with_items\"", r.Files["docs/bindings/gdscript.json"]);
+    }
+
+    // Negative control: without their approved entries the two forms fail SB055.
+    [Fact]
+    public void AFormTakingACollection_NeedsItsApprovedEntry()
+    {
+        Assert.Equal("Debug: SB055 SB055 | ExportDebug: SB055 SB055 | ExportRelease: SB055 SB055",
+            Summary(ApprovalErrors(ReleasedCollections, Array.Empty<ApprovedMember>())));
+    }
+
     [Fact]
     public void AScriptPropertyAssignedAVariant_IsAnError()
     {
@@ -1049,7 +1089,8 @@ public sealed class GeneratorTests
     // callback, for the editor build only. #169: every script form that returns a Godot collection, private adapters
     // whose collections are released on the engine thread, in every build (the four user lists on 2026-12-18, the other
     // 48 on 2026-12-20, option A); and every script form that takes a Variant, private adapters that release the copies
-    // Godot's glue makes of their Variant arguments (the other 114 on 2026-12-20, option B).
+    // Godot's glue makes of their Variant arguments (the other 114 on 2026-12-20, option B); and the three that take a
+    // Godot collection, private adapters that release the wrapper Godot's glue makes for it (2026-12-20).
     [Fact]
     public void TheRepositorysApprovedList_IsTheApprovedExceptions()
     {
@@ -1069,6 +1110,7 @@ public sealed class GeneratorTests
             ("GodotEnhancedInput.EnhancedInput", "method", "private GodotEnhancedInput.InputRoute device_route(Godot.Variant)", Every),
             ("GodotEnhancedInput.EnhancedInput", "method", "private System.Boolean reset_all_input(Godot.Variant)", Every),
             ("GodotEnhancedInput.EnhancedInput", "method", "private System.Boolean set_device_control(System.String, System.Int32, System.String, Godot.Variant)", Every),
+            ("GodotEnhancedInput.EnhancedInput", "method", "private System.Boolean set_device_pose(System.String, System.Int32, System.String, Godot.Collections.Dictionary)", Every),
             ("GodotEnhancedInput.InjectionHandle", "method", "private Godot.Collections.Dictionary get_value()", Every),
             ("GodotEnhancedInput.InjectionHandle", "method", "private System.Boolean cancel_with_reason(Godot.Variant)", Every),
             ("GodotEnhancedInput.InjectionHandle", "method", "private System.Boolean update(Godot.Variant)", Every),
@@ -1107,6 +1149,8 @@ public sealed class GeneratorTests
             ("GodotEnhancedInput.InputFrameSnapshot", "method", "private Godot.Collections.Dictionary get_state(Godot.Variant)", Every),
             ("GodotEnhancedInput.InputJoinAdapter", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.InputUser] get_users()", Every),
             ("GodotEnhancedInput.InputRoute", "method", "private Godot.Collections.Array`1[GodotEnhancedInput.InputDeviceInfo] get_devices()", Every),
+            ("GodotEnhancedInput.InputRoute", "method", "private GodotEnhancedInput.InputRoute with_devices(Godot.Collections.Array)", Every),
+            ("GodotEnhancedInput.InputRoute", "method", "private GodotEnhancedInput.InputRoute without_devices(Godot.Collections.Array)", Every),
             ("GodotEnhancedInput.InputScope", "method", "private GodotEnhancedInput.ActionSubscription on(Godot.Variant, Godot.Variant, Godot.Variant)", Every),
             ("GodotEnhancedInput.InputScope", "method", "private GodotEnhancedInput.ActionSubscription on_canceled(Godot.Variant, Godot.Variant)", Every),
             ("GodotEnhancedInput.InputScope", "method", "private GodotEnhancedInput.ActionSubscription on_completed(Godot.Variant, Godot.Variant)", Every),

@@ -1503,6 +1503,33 @@
       "configurations": ["Debug", "ExportDebug", "ExportRelease"],
       "reason": "GDScript's set_value(), generated private because it takes a Variant (an action or context by name or object, or a value): C# code uses the C# member it comes from, and the copies Godot's glue makes of its Variant arguments are disposed when it returns, on every path, so the .NET finalizer never releases the actions and contexts a script passes it. Every build: it is runtime script API.",
       "approval": "#169 option B (the 145 forms taking a Variant made script-only, their glue-made argument copies released), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.EnhancedInput",
+      "kind": "method",
+      "name": "set_device_pose",
+      "signature": "private System.Boolean set_device_pose(System.String, System.Int32, System.String, Godot.Collections.Dictionary)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's set_device_pose(), generated private because it takes a Godot collection (a pose Dictionary): C# code uses the C# member it comes from, and the managed wrapper Godot's glue makes for the script's collection is disposed when it returns, on every path, so the .NET finalizer never releases it; the collection and its elements stay the script's. Every build: it is runtime script API.",
+      "approval": "#169 remaining typed collection parameters (InputRoute.with_devices, InputRoute.without_devices, EnhancedInput.set_device_pose, same generator model as option B), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputRoute",
+      "kind": "method",
+      "name": "with_devices",
+      "signature": "private GodotEnhancedInput.InputRoute with_devices(Godot.Collections.Array)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's with_devices(), generated private because it takes a Godot collection (an Array of devices): C# code uses the C# member it comes from, and the managed wrapper Godot's glue makes for the script's collection is disposed when it returns, on every path, so the .NET finalizer never releases it; the collection and its elements stay the script's. Every build: it is runtime script API.",
+      "approval": "#169 remaining typed collection parameters (InputRoute.with_devices, InputRoute.without_devices, EnhancedInput.set_device_pose, same generator model as option B), approved by the project owner on 2026-12-20"
+    },
+    {
+      "declaringType": "GodotEnhancedInput.InputRoute",
+      "kind": "method",
+      "name": "without_devices",
+      "signature": "private GodotEnhancedInput.InputRoute without_devices(Godot.Collections.Array)",
+      "configurations": ["Debug", "ExportDebug", "ExportRelease"],
+      "reason": "GDScript's without_devices(), generated private because it takes a Godot collection (an Array of devices): C# code uses the C# member it comes from, and the managed wrapper Godot's glue makes for the script's collection is disposed when it returns, on every path, so the .NET finalizer never releases it; the collection and its elements stay the script's. Every build: it is runtime script API.",
+      "approval": "#169 remaining typed collection parameters (InputRoute.with_devices, InputRoute.without_devices, EnhancedInput.set_device_pose, same generator model as option B), approved by the project owner on 2026-12-20"
     }
   ]
 }

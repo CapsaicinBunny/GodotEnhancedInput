@@ -78,4 +78,62 @@ public sealed class ScriptArgumentTests
         Assert.Equal(new[] { "SB060" }, found.Select(d => d.Code));
         Assert.Contains(where, found[0].Message, StringComparison.Ordinal);
     }
+
+    private const string CollectionPlugin = """
+        using Godot;
+        namespace GodotEnhancedInput;
+        public partial class Thing : RefCounted
+        {
+            internal bool Adapter(Godot.Collections.Array items, string method)
+            {
+                //BODY
+                return items != null;
+            }
+        }
+        """;
+
+    private const string CollectionBindings = """
+        using Godot;
+        namespace GodotEnhancedInput;
+        partial class Thing
+        {
+            private bool with_items(Godot.Collections.Array items)
+            {
+                try { return Adapter(items, "with_items"); }
+                finally { items?.Dispose(); }
+            }
+        }
+        """;
+
+    private static List<Diagnostic> CheckCollection(string body)
+    {
+        var source = SourceSet.FromSources(new[]
+        {
+            ($"{Addon}/Thing.cs", CollectionPlugin.Replace("//BODY", body, StringComparison.Ordinal)),
+            ($"{Addon}/Generated/Thing.Bindings.g.cs", CollectionBindings),
+        });
+        var (built, _, godot) = source.AsBuilt(Array.Empty<(string, string)>());
+        Assert.Empty(SourceSet.ErrorsOf(built, godot));
+        return ScriptArguments.Check(built, Addon).ToList();
+    }
+
+    // A form that takes a Godot collection disposes the glue's wrapper, so its adapter may read it, not dispose it.
+    [Fact]
+    public void AnAdapterThatReadsTheFormsCollection_Passes()
+    {
+        Assert.Empty(CheckCollection("using (var copy = items.Duplicate()) { }"));
+    }
+
+    [Theory]
+    [InlineData("items.Dispose();")]
+    [InlineData("items?.Dispose();")]
+    [InlineData("using (items) { }")]
+    [InlineData("using var held = items;")]
+    public void AnAdapterThatDisposesTheFormsCollection_IsSB060(string body)
+    {
+        var found = CheckCollection(body);
+        Assert.Equal(new[] { "SB060" }, found.Select(d => d.Code));
+        Assert.Contains("Thing.Adapter", found[0].Message, StringComparison.Ordinal);
+        Assert.Contains("Godot.Collections.Array", found[0].Message, StringComparison.Ordinal);
+    }
 }

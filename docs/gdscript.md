@@ -283,10 +283,8 @@ what it returns are unchanged.
 - A method called from inside a handler another method raised releases its own copies; the outer call's are
   released when it returns.
 - A call from a thread other than the main thread releases its copies on that thread.
-- The three methods that take a typed collection (`route.with_devices(devices)`, `route.without_devices(devices)`,
-  `host.set_device_pose(device_type, index, pose_name, pose)`) are not covered: Godot's glue makes that collection's
-  C# wrapper, which the finalizer releases with the devices it holds. Pass the devices to `host.device_route([...])`,
-  which is covered, where you can. #169 tracks it.
+- The three methods that take a typed collection are covered the same way: see
+  [Collections scripts pass](#collections-scripts-pass).
 
 C# code uses the C# members, which take the action, context or value itself:
 
@@ -416,6 +414,27 @@ user.push_context_at(menu, 10, default);
 if (user.WasPressed(jump)) Jump();
 user.PushContext(menu, 10);
 ```
+
+### Collections scripts pass
+
+The three generated methods whose parameter is a typed collection (an `Array` or a `Dictionary`) are GDScript's alone
+too: `route.with_devices(devices)`, `route.without_devices(devices)` and
+`host.set_device_pose(device_type, index, pose_name, pose)`. Godot's script glue hands such a method a C# wrapper of
+the script's array or dictionary, which nothing else releases: the finalizer's release of that wrapper could free a
+temporary array (`with_devices([pad])`) off the main thread, and with it the devices it holds. So each is private,
+generated for scripts only, and releases that wrapper when it returns, on every path, as above. Names, parameters
+and results are unchanged.
+
+- Only the wrapper is released, never the collection. An array or dictionary the script keeps holds the same devices
+  and values afterwards, and can be changed and passed again; a temporary one is freed when the call ends.
+- The method reads the collection during the call and keeps nothing of it: the route keeps its own list of devices,
+  and the pose is copied into the device's sample.
+
+| GDScript | Returns | C# |
+|---|---|---|
+| `route.with_devices(devices)` | InputRoute | `route.WithDevices(params InputDeviceInfo[] devices)` |
+| `route.without_devices(devices)` | InputRoute | `route.WithoutDevices(params InputDeviceInfo[] devices)` |
+| `host.set_device_pose(device_type, index, pose_name, pose)` | bool | `host.SetDevicePose(deviceType, index, poseName, in InputPose pose)` |
 
 ## Dictionaries
 

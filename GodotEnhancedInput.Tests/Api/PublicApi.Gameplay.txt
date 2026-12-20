@@ -1578,11 +1578,9 @@ sealed class GodotEnhancedInput.InputRoute : Godot.RefCounted
   public GodotEnhancedInput.InputRoute WithoutDevices(params GodotEnhancedInput.InputDeviceInfo[] devices)
   public GodotEnhancedInput.InputRoute replace(GodotEnhancedInput.InputDeviceInfo from, GodotEnhancedInput.InputDeviceInfo to)
   public GodotEnhancedInput.InputRoute shared()
-  public GodotEnhancedInput.InputRoute with_devices(Godot.Collections.Array devices)
   public GodotEnhancedInput.InputRoute with_filter(string filter)
   public GodotEnhancedInput.InputRoute with_input_map()
   public GodotEnhancedInput.InputRoute with_pointer_region(Godot.Control region)
-  public GodotEnhancedInput.InputRoute without_devices(Godot.Collections.Array devices)
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputDeviceInfo> Devices { get; }
   public bool IsManual { get; }
   public bool IsShared { get; }

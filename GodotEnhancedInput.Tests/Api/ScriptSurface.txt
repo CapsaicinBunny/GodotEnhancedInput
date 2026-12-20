@@ -623,7 +623,7 @@ EnhancedInput.publish_frames() public script
 EnhancedInput.reset_all_input() private script, accepted: GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)
 EnhancedInput.resolve_joypad_reconnect() public script
 EnhancedInput.set_device_control() private script, accepted: GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)
-EnhancedInput.set_device_pose() public script
+EnhancedInput.set_device_pose() private script, accepted: GDScript's form, not C# API: the collection wrappers Godot's glue makes for its arguments are released when it returns (#169)
 EnhancedInput.set_input_map_mirroring() public script
 EnhancedInput.tick() public script
 EnhancedInput.transfer_device() public script
@@ -1067,11 +1067,11 @@ InputRoute.is_shared() public script
 InputRoute.polls_input_map() public script
 InputRoute.replace() public script
 InputRoute.shared() public script
-InputRoute.with_devices() public script
+InputRoute.with_devices() private script, accepted: GDScript's form, not C# API: the collection wrappers Godot's glue makes for its arguments are released when it returns (#169)
 InputRoute.with_filter() public script
 InputRoute.with_input_map() public script
 InputRoute.with_pointer_region() public script
-InputRoute.without_devices() public script
+InputRoute.without_devices() private script, accepted: GDScript's form, not C# API: the collection wrappers Godot's glue makes for its arguments are released when it returns (#169)
 InputRouteConflict.ToString() public native
 InputRouteConflict.get_device() public script
 InputRouteConflict.get_filter() public script

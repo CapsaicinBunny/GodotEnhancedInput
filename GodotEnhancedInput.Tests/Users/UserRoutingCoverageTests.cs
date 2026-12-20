@@ -458,19 +458,19 @@ public sealed class UserRoutingCoverageTests
             var route = p.Host.ScriptCall<InputRoute>("device_route", name);
             route.get_filter().Should().Be(name);
             route.Filter.Should().Be(InputRoute.ParseFilter(name));
-            route.with_devices(new Godot.Collections.Array { p.Pad0 }).get_filter().Should().Be(name, "adding devices keeps the filter");
+            route.ScriptCall<InputRoute>("with_devices", new Godot.Collections.Array { p.Pad0 }).get_filter().Should().Be(name, "adding devices keeps the filter");
         }
         p.Host.ScriptCall<InputRoute>("device_route", new StringName("any_xr")).Filter.Should().Be(DeviceFilter.AnyXR, "a StringName works too");
         InputRoute.Manual().get_filter().Should().BeEmpty();
 
         var pad0 = InputRoute.ForDevices(p.Pad0);
-        pad0.with_devices(new Godot.Collections.Array { 1 }).Should().BeNull();
-        pad0.without_devices(new Godot.Collections.Array { "x" }).Should().BeNull();
+        pad0.ScriptCall<InputRoute>("with_devices", new Godot.Collections.Array { 1 }).Should().BeNull();
+        pad0.ScriptCall<InputRoute>("without_devices", new Godot.Collections.Array { "x" }).Should().BeNull();
         pad0.replace(p.Pad1, p.Pad0).Should().BeNull();
         pad0.replace(p.Pad0, p.Pad1).ScriptArray<InputDeviceInfo>("get_devices").Should().Equal(p.Pad1);
         pad0.with_pointer_region(null).Should().BeNull();
         InputRoute.Manual().with_input_map().Should().BeNull();
-        InputRoute.Manual().with_devices(new Godot.Collections.Array { p.Pad0 }).Should().BeNull();
+        InputRoute.Manual().ScriptCall<InputRoute>("with_devices", new Godot.Collections.Array { p.Pad0 }).Should().BeNull();
         pad0.with_input_map().polls_input_map().Should().BeTrue();
         pad0.shared().is_shared().Should().BeTrue();
         pad0.is_manual().Should().BeFalse();

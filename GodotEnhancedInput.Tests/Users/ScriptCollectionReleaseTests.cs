@@ -28,6 +28,7 @@ public sealed class ScriptCollectionReleaseTests(EngineFixture fixture)
     private const string Reason = "GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)";
     private const string ArgumentsReason = "GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)";
     private const string BothReason = "GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)";
+    private const string CollectionArgumentsReason = "GDScript's form, not C# API: the collection wrappers Godot's glue makes for its arguments are released when it returns (#169)";
 
     private static bool IsCollection(Type t)
         => t == typeof(Godot.Collections.Array) || t == typeof(Godot.Collections.Dictionary)
@@ -120,37 +121,53 @@ public sealed class ScriptCollectionReleaseTests(EngineFixture fixture)
 
     public static TheoryData<string> Rows()
     {
-        var forms = CollectionForms().Concat(ArgumentForms()).Select(FormKey).ToHashSet();
-        var unreleased = CollectionArgumentForms().Select(m => $".{m.Name}(").ToList();
+        var forms = CollectionForms().Concat(ArgumentForms()).Concat(CollectionArgumentForms()).Select(FormKey).ToHashSet();
         var data = new TheoryData<string>();
         foreach (var row in BehaviorCases.All)
-            if (row.Covers.Any(forms.Contains) && !unreleased.Any(row.Gd.Contains)) data.Add(row.Name);
+            if (row.Covers.Any(forms.Contains)) data.Add(row.Name);
         return data;
     }
 
     /// <summary>
     /// The forms that take a typed Godot collection (an Array of devices, a pose Dictionary): Godot's glue makes that
-    /// parameter's C# wrapper, which nothing disposes. Not part of options A or B (the owner's scope: collections returned,
-    /// Variants taken), so a row that calls one is not measured above; reported as a residual
-    /// (<see cref="KnownDefects.ScriptArgumentKnownDefects"/>).
+    /// parameter's C# wrapper for the call, which the generated form disposes when it returns (#169, the owner's
+    /// 2026-12-20 decision on the residual of options A and B); the collection and its elements stay the script's.
     /// </summary>
     internal static List<MethodInfo> CollectionArgumentForms()
         => GdscriptValidationTests.GdscriptTypes()
             .SelectMany(GdscriptValidationTests.SnakeCase)
             .Where(m => m.GetParameters().Any(p => IsCollection(p.ParameterType)))
-            .DistinctBy(FormKey)
             .ToList();
 
-    /// <summary>The rows left out for a typed collection argument are only those, and the forms are the three known.</summary>
+    /// <summary>
+    /// The three forms that take a typed collection are each private, kept for scripts with the reason that names what
+    /// they release, and no other form carries that reason.
+    /// </summary>
     [Fact]
-    public void OnlyTheThreeFormsTakingATypedCollection_AreLeftOutOfTheMeasure()
+    public void EveryFormTakingACollection_IsPrivate_AndKeptForScriptsWithTheCollectionArgumentReason()
     {
+        var forms = CollectionArgumentForms();
         Assert.Equal(new[] { "EnhancedInput.set_device_pose", "InputRoute.with_devices", "InputRoute.without_devices" },
-            CollectionArgumentForms().Select(FormKey).Order(StringComparer.Ordinal));
-        var forms = CollectionForms().Concat(ArgumentForms()).Select(FormKey).ToHashSet();
+            forms.Select(FormKey).Distinct().Order(StringComparer.Ordinal));
+        var wrong = forms.Where(m => m.IsPublic || m.GetCustomAttribute<ScriptReachableAttribute>()?.Reason != CollectionArgumentsReason)
+            .Select(FormKey).ToList();
+        Assert.Empty(wrong);
+        var others = GdscriptValidationTests.GdscriptTypes().SelectMany(GdscriptValidationTests.SnakeCase)
+            .Where(m => !forms.Contains(m) && m.GetCustomAttribute<ScriptReachableAttribute>()?.Reason is CollectionArgumentsReason)
+            .Select(FormKey).ToList();
+        Assert.Empty(others);
+    }
+
+    /// <summary>Each form that takes a typed collection has a behavior row run below, and no row is left out.</summary>
+    [Fact]
+    public void EveryFormTakingACollection_HasARowMeasuredHere()
+    {
         var measured = Rows().Select(r => r.Data).ToHashSet();
-        var left = BehaviorCases.All.Where(r => r.Covers.Any(forms.Contains) && !measured.Contains(r.Name)).Select(r => r.Name).ToList();
-        Assert.Equal(new[] { "host: route get_devices in order" }, left);
+        var covered = BehaviorCases.All.Where(r => measured.Contains(r.Name)).SelectMany(r => r.Covers).ToHashSet();
+        var missing = CollectionArgumentForms().Select(FormKey).Distinct().Where(k => !covered.Contains(k)).Order(StringComparer.Ordinal).ToList();
+        Assert.True(missing.Count == 0, "forms taking a collection no row measures: " + string.Join(", ", missing));
+        var forms = CollectionForms().Concat(ArgumentForms()).Concat(CollectionArgumentForms()).Select(FormKey).ToHashSet();
+        Assert.Empty(BehaviorCases.All.Where(r => r.Covers.Any(forms.Contains) && !measured.Contains(r.Name)).Select(r => r.Name));
     }
 
     /// <summary>

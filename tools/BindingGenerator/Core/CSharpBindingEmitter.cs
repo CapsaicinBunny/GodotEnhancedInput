@@ -86,7 +86,7 @@ internal static class CSharpBindingEmitter
             : m.CSharpReturn == "string[]" ? "System.Array.Empty<string>()" : m.CSharpReturn == "string" ? "string.Empty" : "default");
         string refused = returnsVoid ? "return;" : $"return {neutral};";
         text.Append('\n').Append(indent).Append("    {\n");
-        // A form that takes a Variant disposes Godot's copy of each when it returns (#169 option B): the checks, a refusal,
+        // A form that takes a Variant or a Godot collection disposes Godot's copy or wrapper of each when it returns (#169): the checks, a refusal,
         // the call and an exception all leave through the finally. The copy is the glue's; what it names is the game's.
         string outer = indent;
         if (releases)
@@ -121,8 +121,10 @@ internal static class CSharpBindingEmitter
         {
             indent = outer;
             text.Append(indent).Append("        }\n").Append(indent).Append("        finally\n").Append(indent).Append("        {\n");
+            // A Variant is a struct; a collection wrapper may be null (a script's null argument).
             foreach (var name in m.ReleasedArguments)
-                text.Append(indent).Append("            ").Append(Analyzer.Escape(name)).Append(".Dispose();\n");
+                text.Append(indent).Append("            ").Append(Analyzer.Escape(name))
+                    .Append(m.Parameters.Any(p => p.Name == name && Analyzer.IsCollectionArgument(p)) ? "?.Dispose();\n" : ".Dispose();\n");
             text.Append(indent).Append("        }\n");
         }
         text.Append(indent).Append("    }\n");

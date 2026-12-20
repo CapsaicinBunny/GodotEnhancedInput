@@ -54,6 +54,24 @@ public sealed class ScriptArgumentReleaseTests(EngineFixture fixture)
                 log.append([w.user.is_input_down(w.jump), w.user.get_state(w.jump).size() > 0, w.user.set_context_priority(w.game, 2)])))
         func custom(user, action):
             return user.get_custom(action)
+        # Collections the script keeps, passed to the forms that take a typed collection, then used and passed again.
+        var kept_devices := []
+        var kept_pose := {}
+        func collections(w) -> Array:
+            kept_devices = [w.pad]
+            var route = w.host.device_route([w.pad2]).with_devices(kept_devices)
+            kept_devices.append(w.pad2)
+            var narrowed = route.without_devices(kept_devices)
+            kept_pose = {"position": Vector3(1, 2, 3), "rotation": Quaternion.IDENTITY, "tracking": 3}
+            var posed = w.host.set_device_pose("parity", 0, "grip", kept_pose)
+            var posed_again = w.host.set_device_pose("parity", 0, "grip", kept_pose)
+            # A temporary pose that also holds a device (a key the pose ignores): freed with the call, not by the finalizer.
+            var posed_holding = w.host.set_device_pose("parity", 0, "grip", {"position": Vector3(1, 2, 3), "note": w.pad})
+            return [route.get_devices().size(), narrowed.get_devices().size(), kept_devices.size(),
+                    kept_devices[0] == w.pad and kept_devices[1] == w.pad2, kept_pose["position"] == Vector3(1, 2, 3),
+                    posed and posed_again and posed_holding, route.with_devices([1]) == null]
+        func kept() -> Array:
+            return [kept_devices.size(), kept_devices[0], kept_devices[1], kept_pose.size(), kept_pose["position"]]
         """;
 
     private (ParityWorld w, RefCounted calls, List<RefCounted> watched) Setup(bool menuHeld = true)
@@ -199,6 +217,40 @@ public sealed class ScriptArgumentReleaseTests(EngineFixture fixture)
                 Assert.Equal(Variant.Type.Nil, answer.VariantType);   // the payload threw: the read is refused
             });
             Assert.True(left.Count == 0, string.Join("\n", left));
+        }
+    }
+
+    /// <summary>
+    /// The forms that take a typed collection (<c>with_devices</c>, <c>without_devices</c>, <c>set_device_pose</c>) dispose
+    /// the wrapper Godot's glue made for the script's collection, and only that: the array and dictionary the script keeps
+    /// hold the same devices and values afterwards, can be changed and passed again, and stay valid across frames; a
+    /// refused array (an element that is no device) is released too. Nothing is left for the finalizer, the devices included,
+    /// also a device held only by a temporary pose dictionary (the control for <c>set_device_pose</c>, whose pose values
+    /// are otherwise plain values a reference count cannot see).
+    /// </summary>
+    [Fact]
+    public void ACollectionTheScriptPasses_StaysTheScripts_AfterItsWrapperIsReleased()
+    {
+        var (w, calls, watched) = Setup();
+        using (w)
+        {
+            watched.AddRange(new RefCounted[] { w.Pad, w.Pad2 });
+            var left = LeftForTheFinalizer(watched.Distinct().ToList(), () =>
+            {
+                using var result = calls.Call("collections", w.Objects);
+                using var answers = result.AsGodotArray();
+                Assert.Equal(new[] { "2", "0", "2", "true", "true", "true", "true" }, answers.Select(a => { using (a) return a.ToString().ToLowerInvariant(); }));
+            });
+            Assert.True(left.Count == 0, string.Join("\n", left));
+            fixture.Frame(0);
+            fixture.Frame(0);
+            using var kept = calls.Call("kept");
+            using var values = kept.AsGodotArray();
+            using (var count = values[0]) Assert.Equal(2, count.AsInt32());
+            using (var first = values[1]) Assert.Same(w.Pad, first.AsGodotObject());
+            using (var second = values[2]) Assert.Same(w.Pad2, second.AsGodotObject());
+            using (var poseKeys = values[3]) Assert.Equal(3, poseKeys.AsInt32());
+            using (var position = values[4]) Assert.Equal(new Vector3(1, 2, 3), position.AsVector3());
         }
     }
 }
