@@ -24,5 +24,5 @@ Control (each object disposed instead of dropped):
 
 Control: `set REPRO_DISPOSE=1` before the last command.
 
-Each surviving reload prints `repro: survived reload N`; a run that survives all ten prints
+Each reload the editor completes (the node answers from the newly loaded assembly) prints `repro: survived reload N`; a run that survives all ten prints
 `repro: no crash after 10 reloads` and quits.
