@@ -24,7 +24,7 @@ start=$(date +%s)
 GEI_STEPS="$steps" GEI_PROBE_LOG="$plog" timeout --signal=KILL "${EDITOR_TIMEOUT:-900}" "${wrap[@]}" "$godot" "${args[@]}" 2>&1 | python3 -u "$(dirname "$0")/stamp.py" "$log" "$out/$label.ts.log"
 status=${PIPESTATUS[0]}
 # Godot writes a file opened for WRITE to "<name><NNN>.tmp" and renames it on close, so a killed or aborted editor leaves the .tmp.
-if [[ ! -f "$plog" ]]; then tmp=$(ls -t "$plog"*.tmp 2>/dev/null | head -1); [[ -n "$tmp" ]] && mv "$tmp" "$plog"; fi
+if [[ ! -f "$plog" ]]; then tmp=$(ls -t "$plog"*.tmp "$plog"-* 2>/dev/null | head -1); [[ -n "$tmp" ]] && mv "$tmp" "$plog"; fi
 dur=$(( $(date +%s) - start ))
 pre="$out/$label.pre.log"; awk '/PROBE t=[0-9]* done/{exit} {print}' "$log" > "$pre"
 fatal=$(grep -m1 -oE 'FATAL: Condition "[^"]+" is true' "$log" | head -1)
