@@ -165,6 +165,55 @@ public partial class ToolHostProbe : Node
         return $"partial: EnsureBuilt={rebuilt} orphan_valid={IsInstanceIdValid(id)}";
     }
 
+    /// <summary>
+    /// Runs the dock's Calibration tab wizard through a whole trigger calibration with fed readings (no device), then
+    /// applies, reverts and resets it and puts its settings back. Reports how far it got.
+    /// </summary>
+    public string CalibrateDockWizard()
+    {
+        var found = GetTree().Root.FindChild("ToolsWizard", true, false);
+        if (found == null) return "NO-WIZARD";
+        if (found is not CalibrationWizard wizard) return "SCRIPTLESS script=" + (found.GetScript().Obj as Script)?.ResourcePath;
+        var (target, device, read, rest, auto) = (wizard.Target, wizard.Device, wizard.ReadDevice, wizard.RestSeconds, wizard.AutoApply);
+        var sb = new StringBuilder();
+        try
+        {
+            wizard.ReadDevice = false;
+            wizard.AutoApply = false;
+            wizard.Target = CalibrationTarget.Trigger;
+            wizard.Device = 3;
+            wizard.RestSeconds = 0.5;
+            int completed = 0;
+            void OnDone(CalibrationResult r) => completed++;
+            wizard.Completed += OnDone;
+            wizard.Begin();
+            sb.Append("start=").Append(wizard.Session?.Stage);
+            for (int i = 0; i < 40; i++) wizard.Feed(Vector4.Zero, 1.0 / 60.0);
+            sb.Append(" afterRest=").Append(wizard.Session?.Stage);
+            for (float v = 0f; v <= 1.01f; v += 0.1f) wizard.Feed(new Vector4(v, 0f, 0f, 0f), 1.0 / 60.0);
+            wizard.Completed -= OnDone;
+            var result = wizard.Result;
+            sb.Append(" end=").Append(wizard.Session?.Stage).Append(" completed=").Append(completed)
+              .Append(" result=").Append(result == null ? "null" : result.Rejected ? "rejected" : "ok");
+            wizard.Apply();
+            sb.Append(" applied=").Append(wizard.Applied != null && ReferenceEquals(wizard.Applied, result));
+            wizard.Revert();
+            sb.Append(" reverted=").Append(wizard.Applied == null);
+            wizard.Reset();
+            sb.Append(" reset=").Append(wizard.Session == null);
+        }
+        catch (Exception e) { sb.Append(" EXC ").Append(e.GetType().Name).Append(": ").Append(e.Message); }
+        finally
+        {
+            wizard.Target = target;
+            wizard.Device = device;
+            wizard.RestSeconds = rest;
+            wizard.AutoApply = auto;
+            wizard.ReadDevice = read;
+        }
+        return sb.ToString();
+    }
+
     /// <summary>A debugger tab's state: its profiler's tick count and its status line.</summary>
     public string DebuggerTabReport(Node tab)
     {

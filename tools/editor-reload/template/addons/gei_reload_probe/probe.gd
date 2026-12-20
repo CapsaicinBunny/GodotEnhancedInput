@@ -227,6 +227,10 @@ func _do(step: String) -> void:
 			for pl in pls:
 				_p("teardown-twice %s" % str(_stamp_node.call("TearDownTwice", pl)))
 			await _frames(3)
+		"calib":
+			# Drives the dock's Calibration tab wizard through a fed trigger calibration, apply, revert and reset.
+			_p("calib %s" % str(_stamp_node.call("CalibrateDockWizard")))
+			await _frames(3)
 		"partial-debugger":
 			var pls := []
 			_count_script(get_tree().root, "EnhancedInputPlugin.cs", pls)
