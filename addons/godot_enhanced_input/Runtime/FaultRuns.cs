@@ -75,6 +75,17 @@ internal sealed class FaultRuns
         Logged++;
     }
 
+    /// <summary>
+    /// A call failed whose target was removed during it (a backend that removed itself and then threw): logged, and not
+    /// kept, so it belongs to no run and a later attachment of the same target starts clean.
+    /// </summary>
+    internal void FailedUnkept(object target, string operation, Exception e)
+    {
+        GD.PushError($"[GodotEnhancedInput] {Who(target)}: {operation} failed: {e}\n"
+                     + "It was removed during the call: this failure is not kept.");
+        Logged++;
+    }
+
     /// <summary>A call worked: logged when it ends a run of failures. Costs one check while nothing fails.</summary>
     internal void Succeeded(object target, string operation)
     {
