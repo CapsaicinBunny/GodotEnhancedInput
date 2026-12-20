@@ -48,7 +48,7 @@ public class ArchitectureBaselineTests
     [Fact(Explicit = true)]
     public void Scaling_WithUsers()
     {
-        foreach (int count in new[] { 1, 4, 8 })
+        foreach (int count in new[] { 1, 2, 4, 8 })
         {
             var system = new EnhancedInput { TickMode = TickMode.Manual };
             try

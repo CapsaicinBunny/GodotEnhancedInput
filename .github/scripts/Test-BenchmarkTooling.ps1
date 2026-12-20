@@ -188,11 +188,11 @@ try {
     Push-Location $repo
     try {
         $hash = (& bash .github/scripts/benchmark-fixtures.sh $older 2> $null) -join ''
-        $current = (Get-Content -Raw GodotEnhancedInput.Tests/Pipeline/ArchitectureBaselineTests.cs, GodotEnhancedInput.Tests/Pipeline/LatencyTests.cs, GodotEnhancedInput.Tests/Pipeline/PerformanceTests.cs) -join ''
-        $expected = (& bash -c 'cat GodotEnhancedInput.Tests/Pipeline/ArchitectureBaselineTests.cs GodotEnhancedInput.Tests/Pipeline/LatencyTests.cs GodotEnhancedInput.Tests/Pipeline/PerformanceTests.cs | git hash-object --stdin') -join ''
+        $current = (Get-Content -Raw GodotEnhancedInput.Tests/Pipeline/ArchitectureBaselineTests.cs, GodotEnhancedInput.Tests/Pipeline/LatencyTests.cs, GodotEnhancedInput.Tests/Pipeline/PerformanceTests.cs, GodotEnhancedInput.Tests/Pipeline/WorkloadBenchmarks.cs) -join ''
+        $expected = (& bash -c 'cat GodotEnhancedInput.Tests/Pipeline/ArchitectureBaselineTests.cs GodotEnhancedInput.Tests/Pipeline/LatencyTests.cs GodotEnhancedInput.Tests/Pipeline/PerformanceTests.cs GodotEnhancedInput.Tests/Pipeline/WorkloadBenchmarks.cs | git hash-object --stdin') -join ''
     } finally { Pop-Location }
     Check 'fixtures: the older checkout records the current fixtures hash' ($hash -eq $expected)
-    $copied = Get-Content -Raw (Join-Path $older 'GodotEnhancedInput.Tests/Pipeline/ArchitectureBaselineTests.cs'), (Join-Path $older 'GodotEnhancedInput.Tests/Pipeline/LatencyTests.cs'), (Join-Path $older 'GodotEnhancedInput.Tests/Pipeline/PerformanceTests.cs')
+    $copied = Get-Content -Raw (Join-Path $older 'GodotEnhancedInput.Tests/Pipeline/ArchitectureBaselineTests.cs'), (Join-Path $older 'GodotEnhancedInput.Tests/Pipeline/LatencyTests.cs'), (Join-Path $older 'GodotEnhancedInput.Tests/Pipeline/PerformanceTests.cs'), (Join-Path $older 'GodotEnhancedInput.Tests/Pipeline/WorkloadBenchmarks.cs')
     Check 'fixtures: a renamed member gets the older name' (($copied -join '') -notmatch '\bForceRemoveContext\b')
     Check 'fixtures: nothing else changes' ((($copied -join '') -replace '\bRemoveContext\b', 'X') -eq (($current -replace '\bForceRemoveContext\b', 'X') -replace '\bRemoveContext\b', 'X'))
 

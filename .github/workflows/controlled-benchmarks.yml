@@ -77,6 +77,12 @@ jobs:
     env:
       BASELINE_COMMIT: ${{ needs.baseline.outputs.sha }}
       TEST_PROJECT: GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj
+      # The tests of GodotEnhancedInput.Tests/Pipeline/WorkloadBenchmarks.cs, each measured in its own process.
+      WORKLOAD_FIXTURES: >-
+        Workload_Users_OneReceivingInput Workload_Game_MovementCameraActions Workload_Pads8_AnyDevice
+        Workload_LargeConfigurations Workload_ConsumptionHeavy Workload_ContextChanges Workload_NestedMacrosAndSharedGraphs
+        Workload_ProfilesAndLiveEdits Workload_RecordingReplayAndProfilingTogether Workload_Subscribers_CSharpAndGDScript
+        Workload_IdleAndSustained
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -128,6 +134,12 @@ jobs:
                 Structured_Steady XR_PosesAt1kHz Skeletons_TwoHandsAndABodyAt90Hz; do
               measure "$1" "$2" "$fixture"
             done
+            # The game-shaped workloads (WorkloadBenchmarks.cs, copied into the baseline with the other fixtures), and the
+            # consumption-heavy ones again with consumption off: consumption's own cost in the same build.
+            for fixture in $WORKLOAD_FIXTURES; do
+              measure "$1" "$2" "$fixture"
+            done
+            GEI_BENCH_NOCONSUME=1 measure "$1" "$2" Workload_ConsumptionHeavy -noconsume
           }
           suite baseline-1 "$RUNNER_TEMP/gei-phase3"
           suite candidate-1 "$GITHUB_WORKSPACE"

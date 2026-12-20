@@ -13,8 +13,8 @@ namespace GodotEnhancedInput.Tests.Pipeline;
 [Collection("Godot")]
 public class PerformanceTests
 {
-    private const int Runs = 7;
-    private const int Ticks = 400;
+    internal const int Runs = 7;
+    internal const int Ticks = 400;
 
     private static readonly Key[] Keys =
         { Key.A, Key.B, Key.C, Key.D, Key.E, Key.F, Key.G, Key.H, Key.I, Key.J, Key.K, Key.L, Key.M, Key.N, Key.O, Key.P };
@@ -121,14 +121,21 @@ public class PerformanceTests
     }
 
     internal static (double Us, long Bytes) Measure(Rig rig, Action<int> beforeTick = null, [System.Runtime.CompilerServices.CallerMemberName] string label = "")
-    {
-        // Untimed first, until the JIT has settled: the first case of a process otherwise pays for JIT and caches (seen
-        // up to 7× slower).
-        WarmUp(label, t =>
+        => MeasureSteps(t =>
         {
             beforeTick?.Invoke(t);
             rig.Player.Tick(Rig.Dt);
-        });
+        }, label);
+
+    /// <summary>
+    /// The median µs per call of <paramref name="step"/> (one tick and what goes with it) over <see cref="Runs"/> timed
+    /// runs of <see cref="Ticks"/> calls, after <see cref="WarmUp"/>; and the most bytes a call allocated in any run.
+    /// </summary>
+    internal static (double Us, long Bytes) MeasureSteps(Action<int> step, string label)
+    {
+        // Untimed first, until the JIT has settled: the first case of a process otherwise pays for JIT and caches (seen
+        // up to 7× slower).
+        WarmUp(label, step);
         long jit = System.Runtime.JitInfo.GetCompiledMethodCount();
         var times = new double[Runs];
         long worstBytes = 0;
@@ -136,11 +143,7 @@ public class PerformanceTests
         {
             long before = GC.GetAllocatedBytesForCurrentThread();
             var watch = Stopwatch.StartNew();
-            for (int t = 0; t < Ticks; t++)
-            {
-                beforeTick?.Invoke(t);
-                rig.Player.Tick(Rig.Dt);
-            }
+            for (int t = 0; t < Ticks; t++) step(t);
             watch.Stop();
             long bytes = (GC.GetAllocatedBytesForCurrentThread() - before) / Ticks;
             worstBytes = Math.Max(worstBytes, bytes);
