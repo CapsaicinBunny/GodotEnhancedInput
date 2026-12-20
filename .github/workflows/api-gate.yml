@@ -153,14 +153,13 @@ jobs:
           also=(); for p in $parents; do also+=(--also-candidate "$p"); done
           # On main, a merge commit carries the approval of the pull request head it merged (its parent).
           if [[ "$TRIGGER_EVENT" != push ]]; then also=(); fi
-          status=0
+          # The verdict, pass or fail, goes to the report job as an artifact; this step fails only if the judge crashed.
           dotnet gate/ApiGate.dll judge --repository "$REPOSITORY" --baseline "$BASELINE" --candidate "$CANDIDATE" "${also[@]}" \
             --baseline-dir lists/baseline --candidate-dir lists/candidate --package-dir lists/candidate-package \
             --trusted-root trusted --checker-tree "$(git -C trusted rev-parse HEAD:tools/ApiGate)" \
             "${touches[@]}" \
-            --approvals approvals --out verdict || status=$?
+            --approvals approvals --out verdict || [[ -f verdict/verdict.txt ]]
           cat verdict/summary.md >> "$GITHUB_STEP_SUMMARY"
-          exit 0
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
