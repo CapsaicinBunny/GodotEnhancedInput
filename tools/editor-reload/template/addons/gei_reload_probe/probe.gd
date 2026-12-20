@@ -13,6 +13,7 @@ var _step_no := 0
 var _t0 := 0
 var _edit_gen := 0
 var _inspector_ids := {}
+var _debugger_ids := {}
 const EDIT_RES := "res://addons/godot_enhanced_input_demo/actions/jump.tres"
 
 func _enter_tree() -> void:
@@ -220,6 +221,48 @@ func _do(step: String) -> void:
 			_count_script(get_tree().root, "EnhancedInputPlugin.cs", pls)
 			for pl in pls:
 				_p("forget-dock %s" % str(_stamp_node.call("ForgetDock", pl)))
+		"teardown-twice":
+			var pls := []
+			_count_script(get_tree().root, "EnhancedInputPlugin.cs", pls)
+			for pl in pls:
+				_p("teardown-twice %s" % str(_stamp_node.call("TearDownTwice", pl)))
+			await _frames(3)
+		"partial-debugger":
+			var pls := []
+			_count_script(get_tree().root, "EnhancedInputPlugin.cs", pls)
+			for pl in pls:
+				_p("partial-debugger %s" % str(_stamp_node.call("PartialDebugger", pl)))
+			await _frames(3)
+		"play":
+			# Runs a scene as a game, so the debugger tab gets a live session.
+			EditorInterface.play_custom_scene(arg)
+			await _seconds(6.0)
+			_p("playing %s is_playing=%s" % [arg, EditorInterface.is_playing_scene()])
+		"stop-game":
+			EditorInterface.stop_playing_scene()
+			await _seconds(1.0)
+			_p("stopped is_playing=%s" % EditorInterface.is_playing_scene())
+		"dbg-profile":
+			# Presses the Enhanced Input debugger tab's Start profiling, waits, reports what it received, stops.
+			var tabs := []
+			_count_script(get_tree().root, "EnhancedInputDebuggerTab.cs", tabs)
+			var live := tabs.filter(func(t): return t.name == "Enhanced Input")
+			if live.is_empty():
+				_p("dbg-profile NO-TAB tabs=%d" % tabs.size())
+			else:
+				var tab: Node = live[0]
+				var start := _find_button_text(tab, "Start profiling")
+				if start == null:
+					_p("dbg-profile NO-BUTTON")
+				else:
+					start.emit_signal("pressed")
+					await _seconds(3.0)
+					_p("dbg-profile on %s" % str(_stamp_node.call("DebuggerTabReport", tab)))
+					var stop := _find_button_text(tab, "Stop profiling")
+					if stop:
+						stop.emit_signal("pressed")
+					await _seconds(0.5)
+					_p("dbg-profile off %s" % str(_stamp_node.call("DebuggerTabReport", tab)))
 		"gc":
 			# DIAGNOSTIC ONLY (tests whether objects waiting for the .NET finalizer cause the reload abort); never a fix.
 			_p("gc %s" % str(_stamp_node.call("DrainFinalizers")))
@@ -248,6 +291,15 @@ func _find_named(n: Node, nm: String) -> Node:
 		return n
 	for c in n.get_children(true):
 		var r := _find_named(c, nm)
+		if r:
+			return r
+	return null
+
+func _find_button_text(n: Node, text: String) -> Button:
+	if n is Button and n.text == text:
+		return n
+	for c in n.get_children(true):
+		var r := _find_button_text(c, text)
 		if r:
 			return r
 	return null
@@ -305,6 +357,9 @@ func _check(label: String) -> void:
 			var iid: int = _stamp_node.call("InspectorIdOf", pl) if _stamp_node.has_method("InspectorIdOf") else 0
 			if iid != 0:
 				_inspector_ids[iid] = true
+			var did: int = _stamp_node.call("DebuggerIdOf", pl) if _stamp_node.has_method("DebuggerIdOf") else 0
+			if did != 0:
+				_debugger_ids[did] = true
 	var alive := 0
 	var scriptless := 0
 	for iid in _inspector_ids.keys():
@@ -312,7 +367,17 @@ func _check(label: String) -> void:
 			alive += 1
 			if instance_from_id(iid).get_script() == null:
 				scriptless += 1
+	var dbg_alive := 0
+	var dbg_scriptless := 0
+	for did in _debugger_ids.keys():
+		if is_instance_id_valid(did):
+			dbg_alive += 1
+			if instance_from_id(did).get_script() == null:
+				dbg_scriptless += 1
+	var tabs := []
+	_count_script(get_tree().root, "EnhancedInputDebuggerTab.cs", tabs)
+	var closing := tabs.filter(func(t): return t.name != "Enhanced Input").size()
 	var users := "-"
 	if _host_probe and is_instance_valid(_host_probe) and _host_probe.has_method("Report"):
 		users = _host_probe.call("Report")
-	_p("check %s plugins=%d inspectors_seen=%d inspectors_alive=%d inspectors_scriptless=%d plugin=%s docks=%d dock_children=%d profiler=%s gen_buttons=%d orphans=%d objects=%d stamp=%s users={%s}" % [label, plugins.size(), _inspector_ids.size(), alive, scriptless, EditorInterface.is_plugin_enabled(ADDON), docks.size(), dock_children, prof, buttons, Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT), _stamp(), users])
+	_p("check %s plugins=%d inspectors_seen=%d inspectors_alive=%d inspectors_scriptless=%d plugin=%s docks=%d dock_children=%d profiler=%s gen_buttons=%d orphans=%d objects=%d debuggers_seen=%d debuggers_alive=%d debuggers_scriptless=%d dbg_tabs=%d dbg_tabs_other=%d stamp=%s users={%s}" % [label, plugins.size(), _inspector_ids.size(), alive, scriptless, EditorInterface.is_plugin_enabled(ADDON), docks.size(), dock_children, prof, buttons, Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT), _debugger_ids.size(), dbg_alive, dbg_scriptless, tabs.size() - closing, closing, _stamp(), users])

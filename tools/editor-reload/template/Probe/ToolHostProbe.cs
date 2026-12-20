@@ -123,6 +123,60 @@ public partial class ToolHostProbe : Node
         return ensure == null ? "no EnsureBuilt" : "forgot dock, EnsureBuilt=" + ensure.Invoke(plugin, null);
     }
 
+    /// <summary>The instance id of the debugger plugin the add-on's plugin holds (field _debugger), or 0.</summary>
+    public ulong DebuggerIdOf(Node plugin)
+    {
+        var f = plugin.GetType().GetField("_debugger", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        return f != null && f.GetValue(plugin) is GodotObject o && IsInstanceValid(o) ? o.GetInstanceId() : 0;
+    }
+
+    /// <summary>Repeated teardown: the plugin's TearDown twice in a row, then EnsureBuilt (which builds again).</summary>
+    public string TearDownTwice(Node plugin)
+    {
+        var inst = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var t = plugin.GetType();
+        var tear = t.GetMethod("TearDown", inst);
+        var ensure = t.GetMethod("EnsureBuilt", inst);
+        if (tear == null || ensure == null) return "no TearDown/EnsureBuilt";
+        tear.Invoke(plugin, null);
+        tear.Invoke(plugin, null);
+        return "torn down twice, EnsureBuilt=" + ensure.Invoke(plugin, null);
+    }
+
+    /// <summary>
+    /// A partly built plugin: its _debugger field holds a debugger plugin the editor never got (as if Build had failed
+    /// between making it and adding it), then the next EnsureBuilt tears down and builds again.
+    /// </summary>
+    public string PartialDebugger(Node plugin)
+    {
+        var inst = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var stat = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
+        var t = plugin.GetType();
+        var field = t.GetField("_debugger", inst);
+        var type = t.Assembly.GetType("GodotEnhancedInput.EnhancedInputDebuggerPlugin");
+        if (field == null || type == null) return "no _debugger";
+        var orphan = (GodotObject)Activator.CreateInstance(type);
+        ulong id = orphan.GetInstanceId();
+        // The real one stays added: removed by hand first, as a failed Build would never have added the new one.
+        if (field.GetValue(plugin) is EditorDebuggerPlugin current && IsInstanceValid(current)) ((EditorPlugin)plugin).RemoveDebuggerPlugin(current);
+        field.SetValue(plugin, orphan);
+        t.GetField("_built", stat)?.SetValue(null, null);
+        var rebuilt = t.GetMethod("EnsureBuilt", inst)?.Invoke(plugin, null);
+        return $"partial: EnsureBuilt={rebuilt} orphan_valid={IsInstanceIdValid(id)}";
+    }
+
+    /// <summary>A debugger tab's state: its profiler's tick count and its status line.</summary>
+    public string DebuggerTabReport(Node tab)
+    {
+        var inst = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+        var t = tab.GetType();
+        object profiler = t.GetField("_profiler", inst)?.GetValue(tab);
+        object count = profiler?.GetType().GetProperty("Count")?.GetValue(profiler);
+        var status = t.GetField("_status", inst)?.GetValue(tab) as Label;
+        object running = t.GetField("_running", inst)?.GetValue(tab);
+        return $"ticks={count ?? "-"} running={running} status=\"{status?.Text}\"";
+    }
+
     /// <summary>The instance id of the inspector plugin the add-on's plugin holds (field _inspector, or the id field of the experiment).</summary>
     public ulong InspectorIdOf(Node plugin)
     {
