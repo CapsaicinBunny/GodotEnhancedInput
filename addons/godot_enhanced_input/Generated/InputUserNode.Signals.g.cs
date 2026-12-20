@@ -21,6 +21,7 @@ partial class InputUserNode
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(user);
         }
     }
 
@@ -42,6 +43,7 @@ partial class InputUserNode
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(action);
         }
     }
 
@@ -63,6 +65,7 @@ partial class InputUserNode
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(action);
         }
     }
 
@@ -84,6 +87,7 @@ partial class InputUserNode
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(action);
         }
     }
 
@@ -105,6 +109,7 @@ partial class InputUserNode
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(action);
         }
     }
 
@@ -126,6 +131,7 @@ partial class InputUserNode
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(action);
         }
     }
 

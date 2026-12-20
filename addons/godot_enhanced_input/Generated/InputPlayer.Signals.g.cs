@@ -42,6 +42,7 @@ partial class InputPlayer
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(mode);
         }
     }
 
@@ -95,6 +96,7 @@ partial class InputPlayer
         {
             a1.Dispose();
             a0.Dispose();
+            global::System.GC.KeepAlive(source);
         }
     }
 
@@ -148,6 +150,8 @@ partial class InputPlayer
         {
             a1.Dispose();
             a0.Dispose();
+            global::System.GC.KeepAlive(action);
+            global::System.GC.KeepAlive(name);
         }
     }
 
@@ -169,6 +173,7 @@ partial class InputPlayer
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(action);
         }
     }
 
@@ -190,6 +195,7 @@ partial class InputPlayer
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(action);
         }
     }
 
@@ -211,6 +217,7 @@ partial class InputPlayer
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(action);
         }
     }
 
@@ -232,6 +239,7 @@ partial class InputPlayer
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(action);
         }
     }
 
@@ -253,6 +261,7 @@ partial class InputPlayer
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(action);
         }
     }
 
@@ -276,6 +285,7 @@ partial class InputPlayer
         {
             a1.Dispose();
             a0.Dispose();
+            global::System.GC.KeepAlive(context);
         }
     }
 
@@ -297,6 +307,7 @@ partial class InputPlayer
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(context);
         }
     }
 

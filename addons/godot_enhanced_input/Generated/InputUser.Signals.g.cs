@@ -21,6 +21,7 @@ partial class InputUser
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(action);
         }
     }
 
@@ -42,6 +43,7 @@ partial class InputUser
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(action);
         }
     }
 
@@ -63,6 +65,7 @@ partial class InputUser
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(action);
         }
     }
 
@@ -84,6 +87,7 @@ partial class InputUser
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(action);
         }
     }
 
@@ -105,6 +109,7 @@ partial class InputUser
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(action);
         }
     }
 
@@ -128,6 +133,8 @@ partial class InputUser
         {
             a1.Dispose();
             a0.Dispose();
+            global::System.GC.KeepAlive(action);
+            global::System.GC.KeepAlive(name);
         }
     }
 
@@ -163,6 +170,7 @@ partial class InputUser
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(route);
         }
     }
 
@@ -184,6 +192,7 @@ partial class InputUser
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(device);
         }
     }
 
@@ -205,6 +214,7 @@ partial class InputUser
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(device);
         }
     }
 

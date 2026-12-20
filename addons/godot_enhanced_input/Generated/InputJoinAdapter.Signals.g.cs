@@ -23,6 +23,8 @@ partial class InputJoinAdapter
         {
             a1.Dispose();
             a0.Dispose();
+            global::System.GC.KeepAlive(user);
+            global::System.GC.KeepAlive(device);
         }
     }
 

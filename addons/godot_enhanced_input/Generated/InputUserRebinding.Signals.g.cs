@@ -30,6 +30,7 @@ partial class InputUserRebinding
         {
             a1.Dispose();
             a0.Dispose();
+            global::System.GC.KeepAlive(source);
         }
     }
 

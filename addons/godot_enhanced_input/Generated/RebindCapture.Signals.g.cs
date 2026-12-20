@@ -21,6 +21,7 @@ partial class RebindCapture
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(source);
         }
     }
 

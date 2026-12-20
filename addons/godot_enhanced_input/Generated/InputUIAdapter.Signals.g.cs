@@ -21,6 +21,7 @@ partial class InputUIAdapter
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(control);
         }
     }
 
@@ -42,6 +43,7 @@ partial class InputUIAdapter
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(control);
         }
     }
 

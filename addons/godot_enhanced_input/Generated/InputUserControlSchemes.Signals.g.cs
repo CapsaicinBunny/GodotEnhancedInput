@@ -21,6 +21,7 @@ partial class InputUserControlSchemes
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(scheme);
         }
     }
 

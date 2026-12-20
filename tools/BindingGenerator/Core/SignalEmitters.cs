@@ -64,6 +64,19 @@ internal static class SignalEmitters
 
     private static bool IsVariant(ITypeSymbol type) => type.ToDisplayString() == "Godot.Variant";
 
+    // A reference-type argument whose wrapper owns a native value: a GodotObject, or a Godot collection, StringName or
+    // NodePath (each is IDisposable). A string is copied into native memory by value and needs nothing.
+    private static bool IsWrapper(ITypeSymbol type)
+        => type.IsReferenceType && type.SpecialType != SpecialType.System_String
+           && (Derives(type, "Godot.GodotObject") || type.AllInterfaces.Any(i => i.SpecialType == SpecialType.System_IDisposable));
+
+    private static bool Derives(ITypeSymbol type, string name)
+    {
+        for (var t = type as INamedTypeSymbol; t != null; t = t.BaseType)
+            if (t.ToDisplayString() == name) return true;
+        return false;
+    }
+
     /// <summary>The generated files: one partial class per plugin class that declares signals.</summary>
     public static SortedDictionary<string, string> Emit(Compilation compilation, string addonRelative)
     {
@@ -152,6 +165,13 @@ internal static class SignalEmitters
             text.Append(indent).Append("    {\n");
             foreach (var (_, i) in Enumerable.Reverse(made))
                 text.Append(indent).Append("        a").Append(i).Append(".Dispose();\n");
+            // Every Godot wrapper argument stays reachable until its variant is made, emitted and released. An object
+            // only this call holds (a fresh Duplicate()) has a weak handle until Godot's count reaches 2, so optimized
+            // code could otherwise let a collection clear it inside Variant.From and C# listeners would hear null; a
+            // collection or name wrapper could be finalized while its native value is copied (#169). Reference types
+            // only, so nothing is boxed.
+            foreach (var (p, _) in made.Where(x => IsWrapper(x.p.Type)))
+                text.Append(indent).Append("        global::System.GC.KeepAlive(").Append(ParameterName(p)).Append(");\n");
             text.Append(indent).Append("    }\n");
         }
         text.Append(indent).Append("}\n");

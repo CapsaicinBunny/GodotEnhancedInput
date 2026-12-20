@@ -69,6 +69,27 @@ public sealed class SignalEmitterTests
     }
 
     [Fact]
+    public void EachWrapperArgument_IsKeptAlive_UntilItsVariantIsReleased()
+    {
+        var text = Emitter(Run("").Files);
+        // Pad (a GodotObject) and StringName (a disposable wrapper): kept reachable in the finally, after the releases,
+        // so a collection can't clear or finalize them inside Variant.From or during the emission (#169).
+        var padLost = text[text.IndexOf("EmitPadLostSignal(", StringComparison.Ordinal)..];
+        padLost = padLost[..padLost.IndexOf("\n    }\n", StringComparison.Ordinal)];
+        int released = padLost.IndexOf("a0.Dispose();", StringComparison.Ordinal);
+        int kept = padLost.IndexOf("global::System.GC.KeepAlive(pad);", StringComparison.Ordinal);
+        Assert.True(padLost.IndexOf("finally", StringComparison.Ordinal) < released && released < kept, padLost);
+        Assert.DoesNotContain("KeepAlive(index)", padLost);   // a value is never boxed for it
+        var named = text[text.IndexOf("EmitNamedSignal(", StringComparison.Ordinal)..];
+        named = named[..named.IndexOf("\n    }\n", StringComparison.Ordinal)];
+        Assert.Contains("global::System.GC.KeepAlive(name);", named);
+        Assert.DoesNotContain("KeepAlive(payload)", named);   // the caller's variant, and a value type
+        // The borrowed forms keep nothing: their variants are the caller's.
+        var borrowed = text[text.IndexOf("EmitPadLostSignalBorrowed", StringComparison.Ordinal)..];
+        Assert.DoesNotContain("KeepAlive", borrowed[..borrowed.IndexOf(";\n", StringComparison.Ordinal)]);
+    }
+
+    [Fact]
     public void AVariantParameter_IsTheCallers_HandedOnAndNeverReleased()
     {
         var text = Emitter(Run("").Files);

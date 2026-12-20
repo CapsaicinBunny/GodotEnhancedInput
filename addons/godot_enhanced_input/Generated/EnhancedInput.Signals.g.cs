@@ -23,6 +23,7 @@ partial class EnhancedInput
         {
             a1.Dispose();
             a0.Dispose();
+            global::System.GC.KeepAlive(device);
         }
     }
 
@@ -48,6 +49,8 @@ partial class EnhancedInput
             a2.Dispose();
             a1.Dispose();
             a0.Dispose();
+            global::System.GC.KeepAlive(device);
+            global::System.GC.KeepAlive(chosen);
         }
     }
 
@@ -71,6 +74,8 @@ partial class EnhancedInput
         {
             a1.Dispose();
             a0.Dispose();
+            global::System.GC.KeepAlive(device);
+            global::System.GC.KeepAlive(@event);
         }
     }
 
@@ -92,6 +97,7 @@ partial class EnhancedInput
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(user);
         }
     }
 
@@ -113,6 +119,7 @@ partial class EnhancedInput
         finally
         {
             a0.Dispose();
+            global::System.GC.KeepAlive(user);
         }
     }
 

@@ -29,6 +29,8 @@ GodotEnhancedInput.Tests.Prompts.PromptChangeTests | ^ERROR: System\.InvalidOper
 # A typed signal handler that throws while the generated emitter raises the signal, caught and logged by the bridge
 # (the emitter still releases its arguments, #169).
 GodotEnhancedInput.Tests.Users.SignalEmitterLifetimeTests | ^ERROR: System\.InvalidOperationException: handler fails \(#169 test\)$ | after: ^\s+at GodotEnhancedInput\.Tests\.Users\.SignalEmitterLifetimeTests\. | max: 2
+# A capture listener that throws while RebindCapture.Completed is raised; the listeners after it still hear a live copy (#169).
+GodotEnhancedInput.Tests.Users.SignalEmitterKeepAliveTests | ^ERROR: System\.InvalidOperationException: handler fails \(#169 keep-alive test\)$ | after: ^\s+at GodotEnhancedInput\.Tests\.Users\.SignalEmitterKeepAliveTests\. | max: 1
 # Saves into, and loads from, damaged files in the test's own temporary folders (gei-resource-save-*).
 GodotEnhancedInput.Tests.EditorResourceSaveTests | ^ERROR: .*gei-resource-save-[^\\/]+[\\/]action\.t?res\b
 GodotEnhancedInput.Tests.EditorResourceSaveTests | ^ERROR: Invalid string length, corrupt binary resource\.$
