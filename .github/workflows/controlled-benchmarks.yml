@@ -24,8 +24,10 @@ on:
 permissions:
   contents: read
 
+# One comparison at a time per branch and pair of revisions: comparisons of other pairs (attribution along a range)
+# run side by side, each on its own runners.
 concurrency:
-  group: controlled-benchmarks-${{ github.ref }}
+  group: controlled-benchmarks-${{ github.ref }}-${{ inputs.baseline }}-${{ inputs.candidate }}
   cancel-in-progress: false
 
 jobs:
