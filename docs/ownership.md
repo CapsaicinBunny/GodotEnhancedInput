@@ -45,12 +45,12 @@ Elsewhere they rebuild the same plan.
   resource that changed. A user compiles its bindings again only when a resource it compiled changed, so an edit to a
   binding or source no user reads costs nothing. Such an edit made from a callback during a tick is seen from the next
   step of that tick.
-- **A list edited in place through a reference you were handed** (a context's `Bindings`, a binding's `Modifiers` or
-  `Triggers`, a composite's `Parts`) raises nothing, because Godot arrays do not. Each user compares every such list
+- **A list edited in place through a reference you were handed, or kept after assigning it** (a context's `Bindings`, a
+  binding's `Modifiers` or `Triggers`, a composite's `Parts`) raises nothing, because Godot arrays do not. Each user compares every such list
   with a copy taken when it compiled, once a tick at its start, item by item and in order (`Array.RecursiveEqual`, one
   native pass). The comparison is exact: a binding replaced by another at the same place, or two bindings swapped, is
   seen. An in-place list edit made from a callback during a tick takes effect at the next tick.
-- Lists that were never handed out cannot be edited this way and are not compared. A list handed out after the
+- Lists that were never handed out or assigned from outside cannot be edited this way and are not compared. A list handed out after the
   bindings were compiled is compared item by item with what was compiled the first time, then watched like the rest.
 - Copies are kept across compiles, so a context switch (which compiles every binding again) copies only lists the user
   was not watching yet. Before each compile the same exact comparison runs once; if any list no longer matches its
@@ -78,6 +78,9 @@ Elsewhere they rebuild the same plan.
 - Edits to a context's list that keep its length (`ContextListEditTests`): a binding replaced in place
   (`context.Bindings[0] = other`), bindings reordered, and a binding inserted and then edited, for every user of the
   context. A reorder leaves a held action held.
+- `LiveEditHandOffTests`: a modifier or trigger list assigned to a binding and then edited through the caller's
+  reference (an item added, a same-count replacement, a list assigned to two bindings, a list a GDScript object
+  assigned and kept).
 - `LiveEditScopeTests`: a composite's parts moved, replaced or added in place, lists handed out before the bindings
   were compiled, a binding shared by several users, and edits that no user reads or that belong to another context.
   Kept copies: a list edited (or replaced item for item) while its context was out is seen when the context comes

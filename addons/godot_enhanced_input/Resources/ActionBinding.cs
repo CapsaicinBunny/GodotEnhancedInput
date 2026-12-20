@@ -98,7 +98,7 @@ public partial class ActionBinding : Resource
     internal ActionBinding CopyBinding() => new()
     {
         Action = Action, _id = _id, Source = Source,
-        Modifiers = new Array<InputModifier>(_modifiers), Triggers = new Array<InputTrigger>(_triggers),
+        _modifiers = new Array<InputModifier>(_modifiers), _triggers = new Array<InputTrigger>(_triggers),
         Groups = (string[])(Groups ?? System.Array.Empty<string>()).Clone(), Controllers = Controllers,
         PromptGlyph = PromptGlyph, PromptGlyphsByFamily = new Godot.Collections.Dictionary<string, Texture2D>(PromptGlyphsByFamily),
         PromptTint = PromptTint, PromptFlair = PromptFlair, OptionId = OptionId,
@@ -136,6 +136,8 @@ public partial class ActionBinding : Resource
         set
         {
             _modifiers = value ?? new();
+            // The caller keeps its reference to the list it gave: an edit through it is one through an alias.
+            if (value != null) ShareLists();
             Edited();
         }
     }
@@ -157,6 +159,7 @@ public partial class ActionBinding : Resource
         set
         {
             _triggers = value ?? new();
+            if (value != null) ShareLists();
             Edited();
         }
     }
@@ -168,9 +171,10 @@ public partial class ActionBinding : Resource
     internal Array<InputTrigger> TriggerList => _triggers;
 
     /// <summary>
-    /// Whether the lists were handed out through their getters. A Godot array can then change through any alias, which
-    /// raises nothing, so a player using this binding compares them with what it compiled once a tick. Lists never handed
-    /// out can change only through the setters, which tell the binding's contexts.
+    /// Whether the lists were handed out through their getters, or handed in through their setters (the caller keeps its
+    /// reference). A Godot array can then change through any alias, which raises nothing, so a player using this binding
+    /// compares them with what it compiled once a tick. Lists never handed out or in can change only through the setters,
+    /// which tell the binding's contexts.
     /// </summary>
     internal bool ListsShared { get; private set; }
 
