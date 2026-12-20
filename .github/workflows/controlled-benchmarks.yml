@@ -8,9 +8,16 @@ on:
         description: Optional baseline tag or commit (empty selects the latest reachable release tag before the candidate)
         type: string
         default: ''
+      candidate:
+        description: Optional candidate tag or commit, measured with this branch's fixtures (empty measures this branch)
+        type: string
+        default: ''
   workflow_call:
     inputs:
       baseline:
+        type: string
+        default: ''
+      candidate:
         type: string
         default: ''
 
@@ -28,6 +35,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       sha: ${{ steps.resolve.outputs.sha }}
+      candidate: ${{ steps.resolve.outputs.candidate }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,8 +47,11 @@ jobs:
         shell: bash
         env:
           REQUESTED: ${{ inputs.baseline }}
+          REQUESTED_CANDIDATE: ${{ inputs.candidate }}
         run: |
-          candidate=$(git rev-parse HEAD)
+          # An older candidate (attribution between two earlier revisions) is measured with this branch's fixtures, as
+          # the baseline is.
+          candidate=$(git rev-parse --verify --end-of-options "${REQUESTED_CANDIDATE:-HEAD}^{commit}")
           ref="$REQUESTED"
           if [[ -z "$ref" ]]; then
             # Do not benchmark a newly tagged release against itself.
@@ -51,7 +62,7 @@ jobs:
                 ref="refs/tags/$tag"
                 break
               fi
-            done < <(git -c versionsort.suffix=- tag --merged HEAD --list 'v*' --sort=-v:refname)
+            done < <(git -c versionsort.suffix=- tag --merged "$candidate" --list 'v*' --sort=-v:refname)
           fi
           if [[ -z "$ref" ]]; then
             echo "::error::No earlier reachable release tag. Specify an explicit baseline commit."
@@ -63,7 +74,9 @@ jobs:
             exit 1
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "candidate=$candidate" >> "$GITHUB_OUTPUT"
           echo "Baseline: $ref ($sha)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Candidate: ${REQUESTED_CANDIDATE:-this branch} ($candidate)" | tee -a "$GITHUB_STEP_SUMMARY"
 
   compare:
     name: Compare baseline and candidate (${{ matrix.os }})
@@ -76,6 +89,7 @@ jobs:
         os: [ ubuntu-latest, windows-latest, macos-latest ]
     env:
       BASELINE_COMMIT: ${{ needs.baseline.outputs.sha }}
+      CANDIDATE_COMMIT: ${{ needs.baseline.outputs.candidate }}
       TEST_PROJECT: GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj
       # The tests of GodotEnhancedInput.Tests/Pipeline/WorkloadBenchmarks.cs, each measured in its own process.
       WORKLOAD_FIXTURES: >-
@@ -96,9 +110,17 @@ jobs:
         run: |
           baseline=$(git rev-parse --verify "$BASELINE_COMMIT^{commit}")
           git worktree add --detach "$RUNNER_TEMP/gei-phase3" "$baseline"
-          # Measure both revisions with the same fixtures (benchmark-fixtures.sh copies all three into the baseline).
+          # Measure both revisions with the same fixtures (benchmark-fixtures.sh copies them into the baseline, and into
+          # a candidate other than this branch).
           bash .github/scripts/benchmark-fixtures.sh "$RUNNER_TEMP/gei-phase3" > /dev/null
-          dotnet build "$TEST_PROJECT" -c Debug -p:Optimize=true
+          candidate_dir="$GITHUB_WORKSPACE"
+          if [[ "$CANDIDATE_COMMIT" != "$(git rev-parse HEAD)" ]]; then
+            candidate_dir="$RUNNER_TEMP/gei-candidate"
+            git worktree add --detach "$candidate_dir" "$CANDIDATE_COMMIT"
+            bash .github/scripts/benchmark-fixtures.sh "$candidate_dir" > /dev/null
+          fi
+          echo "CANDIDATE_DIR=$candidate_dir" >> "$GITHUB_ENV"
+          dotnet build "$candidate_dir/$TEST_PROJECT" -c Debug -p:Optimize=true
           dotnet build "$RUNNER_TEMP/gei-phase3/$TEST_PROJECT" -c Debug -p:Optimize=true
 
       - name: Compare runtime workloads and latency
@@ -111,7 +133,7 @@ jobs:
           reports="$GITHUB_WORKSPACE/phase4-benchmarks"
           mkdir -p "$reports"
           {
-            git rev-parse "$BASELINE_COMMIT" HEAD
+            git rev-parse "$BASELINE_COMMIT" "$CANDIDATE_COMMIT"
             dotnet --info
           } > "$reports/environment.txt"
           measure() {
@@ -142,8 +164,8 @@ jobs:
             GEI_BENCH_NOCONSUME=1 measure "$1" "$2" Workload_ConsumptionHeavy -noconsume
           }
           suite baseline-1 "$RUNNER_TEMP/gei-phase3"
-          suite candidate-1 "$GITHUB_WORKSPACE"
-          suite candidate-2 "$GITHUB_WORKSPACE"
+          suite candidate-1 "$CANDIDATE_DIR"
+          suite candidate-2 "$CANDIDATE_DIR"
           suite baseline-2 "$RUNNER_TEMP/gei-phase3"
 
           # Keep the shared-process results above and compare each latency workload from a fresh
@@ -160,8 +182,8 @@ jobs:
             done
           }
           isolate_latency baseline-1 "$RUNNER_TEMP/gei-phase3"
-          isolate_latency candidate-1 "$GITHUB_WORKSPACE"
-          isolate_latency candidate-2 "$GITHUB_WORKSPACE"
+          isolate_latency candidate-1 "$CANDIDATE_DIR"
+          isolate_latency candidate-2 "$CANDIDATE_DIR"
           isolate_latency baseline-2 "$RUNNER_TEMP/gei-phase3"
 
           # Repeat the latency fixtures under one fixed JIT tier.
@@ -175,8 +197,8 @@ jobs:
             done
           }
           diagnose baseline-1 "$RUNNER_TEMP/gei-phase3"
-          diagnose candidate-1 "$GITHUB_WORKSPACE"
-          diagnose candidate-2 "$GITHUB_WORKSPACE"
+          diagnose candidate-1 "$CANDIDATE_DIR"
+          diagnose candidate-2 "$CANDIDATE_DIR"
           diagnose baseline-2 "$RUNNER_TEMP/gei-phase3"
 
       - name: Summarize performance and check deterministic gates

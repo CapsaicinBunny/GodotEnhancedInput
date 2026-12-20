@@ -503,8 +503,8 @@ public class WorkloadBenchmarks
         {
             var profiles = new[] { LargeProfile(bindings, 1), LargeProfile(bindings, 2) };
             string json = profiles[0].ToJson();
-            PerformanceTests.Report($"profiles: reading a {json.Length / 1024} KiB profile (FromJson), per read",
-                MeasureCalls("Workload_Profiles read", () => InputProfile.FromJson(json), 20));
+            PerformanceTests.Report($"profiles: reading a {json.Length / 1024} KiB profile (FromJson), time and bytes per read, not per tick",
+                MeasureCalls("Workload_Profiles read", () => InputProfile.FromJson(json), 20), $"median of {PerformanceTests.Runs}×20 reads");
 
             rig.Player.Profile = profiles[0];
             rig.Tick(30);
