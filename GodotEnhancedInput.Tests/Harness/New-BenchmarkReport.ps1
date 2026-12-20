@@ -229,6 +229,34 @@ function Get-Rows($result) {
     }
 }
 
+# This run's own measurements (candidate/, one mode), whatever the baselines: what a platform shows when nothing compares
+# (the measured revision is the same code as main and the release, or no comparable stored run exists).
+function Get-OwnRows([string] $platform, [string] $modeKey) {
+    $result = $data[$platform].Gates[$modeKey]
+    if ($null -eq $result -or $result.notMeasured) { return @() }
+    foreach ($w in $result.workloads) {
+        $runs = @(foreach ($run in 'candidate-1', 'candidate-2') { if ($w.runs.ContainsKey($run)) { $w.runs[$run] } })
+        $value = { param($metric) $v = @($runs | ForEach-Object { $_[$metric] } | Where-Object { $null -ne $_ }); if ($v.Count) { [double[]]$v } else { $null } }
+        $bytes = @($runs | ForEach-Object { $_['bytes'] } | Where-Object { $null -ne $_ })
+        $missed = @($runs | ForEach-Object { $_['missed'] } | Where-Object { $null -ne $_ })
+        [pscustomobject]@{
+            Name = $w.name; Group = Get-Group $w.name
+            Median = & $value 'median'; P95 = & $value 'p95'; P99 = & $value 'p99'
+            Bytes = if ($bytes.Count) { ($bytes | Measure-Object -Maximum).Maximum } else { $null }
+            Missed = if ($missed.Count) { ($missed | Measure-Object -Sum).Sum } else { $null }
+        }
+    }
+}
+# Both runs of one metric, as "1,234 / 1,240" (µs).
+function Format-Runs($values) {
+    if ($null -eq $values) { return '—' }
+    return (@($values | ForEach-Object { Format-Us $_ }) -join ' / ')
+}
+$ownModes = @{}
+foreach ($platform in $platforms) {
+    $ownModes[$platform] = @($Modes | Where-Object { @(Get-OwnRows $platform $_.Key).Count -gt 0 })
+}
+
 $rows = @{}
 foreach ($platform in $platforms) {
     $rows[$platform] = @{}
@@ -439,6 +467,19 @@ if ($problems) {
 foreach ($platform in $platforms) {
     $md.Add('')
     $md.Add("<details><summary><b>$platform</b>: every measurement</summary>")
+    foreach ($mode in $ownModes[$platform]) {
+        $md.Add('')
+        $md.Add("**This revision · $($mode.Label)**: $($mode.Note) Both runs.")
+        $md.Add('')
+        $md.Add('| Workload | Median (µs) | p95 | p99 | Allocated (B) | Missed |')
+        $md.Add('| --- | ---: | ---: | ---: | ---: | ---: |')
+        foreach ($r in (Get-OwnRows $platform $mode.Key | Sort-Object Group, Name)) {
+            $missed = if ($null -ne $r.Missed) { "$($r.Missed)" } else { '—' }
+            $bytes = if ($null -ne $r.Bytes) { "$($r.Bytes)" } else { '—' }
+            $md.Add("| $(Format-MdCell $r.Name) | $(Format-Runs $r.Median) | $(Format-Runs $r.P95) | $(Format-Runs $r.P99) | $bytes | $missed |")
+        }
+    }
+    if (!$ownModes[$platform].Count -and !$Views.Count) { $md.Add(''); $md.Add('_No results._') }
     foreach ($view in $Views) {
         $list = $rows[$platform][$view.Key]
         $md.Add('')
@@ -617,6 +658,23 @@ function Get-MeasurementTable($list) {
     return $sb.ToString()
 }
 
+function Get-OwnMeasurementsHtml([string] $platform) {
+    if (!$ownModes[$platform].Count) { return "<p class='muted'>No measurements of this revision.</p>" }
+    $sb = [Text.StringBuilder]::new()
+    foreach ($mode in $ownModes[$platform]) {
+        [void]$sb.Append("<h3>This revision · $(Enc $mode.Label)</h3><p class='muted'>$(Enc $mode.Note) Both runs.</p>")
+        [void]$sb.Append("<div class='table-wrap'><table><thead><tr><th>Workload</th><th>Median (µs)</th><th>p95</th><th>p99</th><th>Allocated (B)</th><th>Missed</th></tr></thead><tbody>")
+        foreach ($r in (Get-OwnRows $platform $mode.Key | Sort-Object Group, Name)) {
+            $missed = if ($null -ne $r.Missed) { "$($r.Missed)" } else { '—' }
+            $bytes = if ($null -ne $r.Bytes) { "$($r.Bytes)" } else { '—' }
+            $cls = if ($r.Missed -gt 0) { " class='failed'" } else { '' }
+            [void]$sb.Append("<tr><td>$(Enc $r.Name)</td><td class='num'>$(Format-Runs $r.Median)</td><td class='num'>$(Format-Runs $r.P95)</td><td class='num'>$(Format-Runs $r.P99)</td><td class='num'>$bytes</td><td class='num'><span$cls>$missed</span></td></tr>")
+        }
+        [void]$sb.Append('</tbody></table></div>')
+    }
+    return $sb.ToString()
+}
+
 # ---- HTML ----------------------------------------------------------------------------------------------------------
 function Get-Slug([string] $s) { ($s -replace '[^A-Za-z0-9]+', '-').ToLowerInvariant().Trim('-') }
 $tabs = @('Overview') + $platforms
@@ -679,7 +737,7 @@ $($css.ToString())
 "@
 foreach ($t in $tabs) { Add-Html "<input class='tab-input' type='radio' name='tab' id='tab-$(Get-Slug $t)'$(if ($t -eq 'Overview') { ' checked' }) aria-label='$(Enc $t)'>" }
 $overallText = switch ($overall) { 'failed' { '❌ A correctness gate failed or results are missing.' } 'warned' { '⚠️ No correctness failures; some timings regressed by over 10 %.' } default { '✅ No correctness failures and no timing regressions over 10 %.' } }
-$against = if ($measured.Count) { " · against $(($measured | ForEach-Object { Get-BaselineText $_ }) -join ' and ')" } else { ' · no stored baseline to compare with' }
+$against = if ($measured.Count) { " · against $(($measured | ForEach-Object { Get-BaselineText $_ }) -join ' and ')" } elseif ($skippedNotes.Count) { " · $(Enc ($skippedNotes -join ' ')) Its own measurements are on each platform's tab." } else { ' · no stored baseline to compare with' }
 if ($prompts.Count) { $overallText += ' ⚠️ Some baselines have no stored results (below).' }
 Add-Html "<header><h1>Runtime benchmarks</h1><div>$overallText</div><div class='muted'>Measured <code>$(Enc (Short ($candidateSha -join ',')))</code>$(if ($candidateRef) { " ($(Enc $candidateRef))" })$against$(if ($RunUrl) { " · <a href='$(Enc $RunUrl)'>workflow run</a>" }) · generated $([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm', $inv)) UTC</div></header>"
 Add-Html '<nav aria-label="Platforms">'
@@ -765,9 +823,13 @@ foreach ($platform in $platforms) {
     $platformProblems = @($s.Missing | ForEach-Object { "No results for $_." }) + @($s.Failures)
     if ($platformProblems.Count) { Add-Html "<div class='alert'><b>Failures</b><ul>$(($platformProblems | ForEach-Object { "<li>$(Enc $_)</li>" }) -join '')</ul></div>" }
     if (!$Views.Count) {
-        Add-Html "<p class='muted'>No stored baseline to compare with; the gates of this revision are on the Overview tab.</p>$(Get-PromptHtml)</section>"
+        $why = @($skippedNotes)
+        Add-Html "<p class='muted'>Not compared with a stored baseline$(if ($why.Count) { ": $(Enc ($why -join ' '))" } else { '.' }) This revision's own measurements follow; its gates are on the Overview tab.</p>$(Get-PromptHtml)"
+        Add-Html (Get-OwnMeasurementsHtml $platform)
+        Add-Html '</section>'
         continue
     }
+    Add-Html "<details><summary>This revision's own measurements</summary>$(Get-OwnMeasurementsHtml $platform)</details>"
     $first = $true
     foreach ($view in $Views) {
         Add-Html "<input class='tab-input' type='radio' name='view-$(Get-Slug $platform)' id='view-$(Get-Slug $platform)-$(Get-Slug $view.Key)'$(if ($first) { ' checked' }) aria-label='$(Enc $view.Label)'>"
