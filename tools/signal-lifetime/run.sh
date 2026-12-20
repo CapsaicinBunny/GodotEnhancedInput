@@ -6,6 +6,8 @@
 # Environment:
 #   ADDON    the add-on folder to build the game with (default: this repository's addons/godot_enhanced_input)
 #   MODES    "gc:frames:players ..." (default below)
+#   EXPORT   debug or release: export the game with Godot's official export templates (installed for this Godot) and
+#            run the exported game instead of the project in the player
 set -uo pipefail
 godot="$1"
 runs="${2:-3}"
@@ -27,6 +29,34 @@ if ! dotnet build "$project/SignalLifetimeGame.csproj" -c Debug > "$out/build.lo
   cat "$out/build.log"; echo "::error::The signal-lifetime game does not build."; exit 1
 fi
 timeout 600 "$godot" --headless --path "$project" --import > "$out/import.log" 2>&1 || true
+run=("$godot" --headless --path "$project")
+if [[ -n "${EXPORT:-}" ]]; then
+  # An exported game, as a player gets it: the official template, the game's assemblies published next to it.
+  cat > "$project/export_presets.cfg" <<'PRESET'
+[preset.0]
+name="Linux"
+platform="Linux"
+runnable=true
+export_filter="all_resources"
+include_filter=""
+exclude_filter=""
+export_path="export/game.x86_64"
+
+[preset.0.options]
+binary_format/architecture="x86_64"
+dotnet/include_scripts_content=false
+dotnet/include_debug_symbols=true
+dotnet/embed_build_outputs=false
+PRESET
+  mkdir -p "$project/export"
+  # Godot's .NET export publishes the game through its solution, named after the project's assembly.
+  (cd "$project" && dotnet new sln --format sln -n SignalLifetimeGame > /dev/null && dotnet sln SignalLifetimeGame.sln add SignalLifetimeGame.csproj > /dev/null)
+  timeout 900 "$godot" --headless --path "$project" "--export-$EXPORT" Linux "$project/export/game.x86_64" > "$out/export.log" 2>&1 || true
+  if [[ ! -x "$project/export/game.x86_64" ]]; then
+    cat "$out/export.log"; echo "::error::The signal-lifetime game does not export ($EXPORT)."; exit 1
+  fi
+  run=("$project/export/game.x86_64" --headless)
+fi
 
 failed=0
 for spec in $modes; do
@@ -35,7 +65,7 @@ for spec in $modes; do
     log="$out/$gc-$players-$n.log"
     status=0
     start=$(date +%s.%N)
-    timeout 900 "$godot" --headless --path "$project" -- "$gc" "$frames" "$players" > "$log" 2>&1 || status=$?
+    timeout 900 "${run[@]}" -- "$gc" "$frames" "$players" > "$log" 2>&1 || status=$?
     end=$(date +%s.%N)
     done_line=$(grep -m1 '^GAME DONE' "$log")
     handle=$(grep -c 'Handle is not initialized' "$log")

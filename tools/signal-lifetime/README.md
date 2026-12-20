@@ -34,4 +34,8 @@ pwsh tools/signal-lifetime/run.ps1 -Godot <Godot .NET console binary> [-Runs 3] 
 ```
 
 `ADDON=<folder>` (`-Addon` on Windows) builds the game with another copy of the add-on, such as a release's, to compare.
+`EXPORT=debug` or `EXPORT=release` (`-Export` on Windows) exports the game with Godot's official export templates and
+runs the exported game instead of the project in the player: the templates installed for that Godot, or on Windows a
+folder holding `windows_debug_x86_64.exe` and `windows_release_x86_64.exe` from them (`-Templates`). The Linux script
+writes a Linux preset, Windows a Windows Desktop one with its console wrapper, and both a solution for the .NET export.
 The race is timing-dependent: a clean run is evidence, not proof.
