@@ -621,7 +621,7 @@ internal partial class InputPlayer : Node, ISourceReader
         InvalidatePrompts();
         _planChangeReason = InputEndReason.ContextRemoved;
         RebuildNameIndex();
-        EmitSignal(SignalName.ContextAdded, context, priority);
+        this.EmitAndRelease(SignalName.ContextAdded, context, priority);
         return entry;
     }
 
@@ -665,7 +665,7 @@ internal partial class InputPlayer : Node, ISourceReader
         InvalidatePrompts();
         _planChangeReason = InputEndReason.ContextRemoved;
         RebuildNameIndex();
-        EmitSignal(SignalName.ContextRemoved, context);
+        this.EmitAndRelease(SignalName.ContextRemoved, context);
         return true;
     }
 

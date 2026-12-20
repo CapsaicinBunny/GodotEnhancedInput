@@ -160,8 +160,8 @@ internal partial class InputPlayer
                         break;
                     default:
                         SequenceEventRaised?.Invoke(args);
-                        if (OwningUser == null) EmitSignal(SignalName.SequenceEvent, args.Action, effect.EventName ?? new StringName());
-                        else OwningUser.ExistingView?.EmitSignal(InputUser.SignalName.SequenceEvent, args.Action, effect.EventName ?? new StringName());
+                        if (OwningUser == null) this.EmitAndRelease(SignalName.SequenceEvent, args.Action, effect.EventName ?? new StringName());
+                        else OwningUser.ExistingView?.EmitAndRelease(InputUser.SignalName.SequenceEvent, args.Action, effect.EventName ?? new StringName());
                         break;
                 }
             }

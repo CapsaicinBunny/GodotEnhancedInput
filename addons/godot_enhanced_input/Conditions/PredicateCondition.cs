@@ -60,7 +60,14 @@ public partial class PredicateCondition : InputCondition
         // One scope per predicate, reused; a nested ask of the same predicate gets a scope of its own.
         var scope = _scope.Player == null ? _scope : new RuleScope();
         scope.Player = context.Player;
-        try { return Callable.Call(scope).AsBool(); }
+        // The scope goes in through a Variant released here, not by the .NET finalizer: only C# holds the scope, so a late
+        // release would swap its GC handle on the finalizer thread while this thread passes it to the next call (#169).
+        using var arg = Variant.From(scope);
+        try
+        {
+            using var answer = Callable.Call(arg);
+            return answer.AsBool();
+        }
         finally { scope.Player = null; }
     }
 

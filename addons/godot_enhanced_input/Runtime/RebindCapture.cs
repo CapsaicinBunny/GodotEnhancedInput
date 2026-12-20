@@ -155,7 +155,7 @@ public sealed partial class RebindCapture : RefCounted
     internal void SetResult(RebindResult result) => Result = result;
 
     [IgnoreMember]
-    internal void RaiseCompleted() => EmitSignal(SignalName.Completed, Source);
+    internal void RaiseCompleted() => this.EmitAndRelease(SignalName.Completed, Source);
 
     /// <inheritdoc/>
     public override string ToString() => Part >= 0 ? $"RebindCapture({Id} part {Part}: {Status})" : $"RebindCapture({Id}: {Status})";

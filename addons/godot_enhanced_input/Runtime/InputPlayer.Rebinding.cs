@@ -483,7 +483,7 @@ internal partial class InputPlayer
         if (_capturedPending is not { } captured) return;
         _capturedPending = null;
         captured.Handle?.SetResult(result);
-        EmitSignal(SignalName.RebindCaptured, captured.Id, captured.Source);
+        this.EmitAndRelease(SignalName.RebindCaptured, captured.Id, captured.Source);
     }
 
     /// <summary>

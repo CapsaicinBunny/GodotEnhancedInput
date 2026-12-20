@@ -294,7 +294,7 @@ public partial class InputUserNode : Node
 
     private void Forward(ActionEventArgs e)
     {
-        if (ActionSignals.Of(e.Event) is { } signal) EmitSignal(signal, e.Action);
+        if (ActionSignals.Of(e.Event) is { } signal) this.EmitAndRelease(signal, e.Action);
     }
 
     /// <inheritdoc/>

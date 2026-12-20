@@ -18,7 +18,7 @@ public partial class EnhancedInput
     {
         var open = _world.Open;
         for (int i = 0; i < open.Count; i++) open[i].Runtime?.InvalidatePrompts();
-        EmitSignal(SignalName.DeviceConnectionChanged, device, connected);
+        this.EmitAndRelease(SignalName.DeviceConnectionChanged, device, connected);
     }
 
     /// <summary>Profiles for wheels, pedals, flight sticks and other devices (first match wins).</summary>

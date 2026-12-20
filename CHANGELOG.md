@@ -3,6 +3,11 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [Unreleased]
+
+### Fixed
+- Signals that pass a device, route, captured source, context, control scheme or action now release their temporary native arguments on the emitting thread, as user notifications already did (#169): `UnclaimedDeviceUsed`, `DeviceConnectionChanged`, `DeviceLost`, `DeviceRegained`, `RouteChanged`, `ContextAdded`, `ContextRemoved`, both `ControlSchemeChanged`, both `RebindCaptured`, `RebindCapture.Completed`, `SequenceEvent`, the user node's action signals and `CalibrationFinished`. A `PredicateCondition` callable's scope is released the same way. Objects only C# holds (devices, routes, captured sources, contexts and actions built in code) no longer have their GC handle swapped on the .NET finalizer thread while the engine thread hands them to handlers.
+
 ## [1.0.0-alpha.6] — Alpha 5 API review
 
 Alpha 6 is a pre-release. The API can still change before stabilization.

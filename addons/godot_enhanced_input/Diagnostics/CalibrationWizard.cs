@@ -924,7 +924,7 @@ public partial class CalibrationWizard : PanelContainer
             _corrected.Analyzer.Clear();
             if (AutoApply) Apply();
             Completed?.Invoke(result);
-            EmitSignal(SignalName.CalibrationFinished, (int)result.Target, result.Device);
+            this.EmitAndRelease(SignalName.CalibrationFinished, (int)result.Target, result.Device);
         }
         UpdateUi();
     }

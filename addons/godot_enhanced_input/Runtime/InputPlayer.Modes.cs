@@ -30,7 +30,7 @@ internal partial class InputPlayer
             _planDirty = true;
             InvalidatePrompts();
             _planChangeReason = InputEndReason.ControlSchemeChanged;
-            EmitSignal(SignalName.ControlSchemeChanged, value);
+            this.EmitAndRelease(SignalName.ControlSchemeChanged, value);
         }
     }
 
