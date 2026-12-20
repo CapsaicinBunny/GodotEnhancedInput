@@ -1,22 +1,28 @@
 name: Clean up Actions
 
 # Manual only (Actions › Clean up Actions › Run workflow). Deletes finished workflow runs, with their logs and artifacts,
-# to keep the Actions list and storage small. By default it deletes every finished run except:
-# - runs holding stored benchmark results (unexpired benchmark-runs-* artifacts), which later benchmark runs compare
-#   with: deleting them means re-measuring main or a release, and
-# - runs of tagged releases: run on a v* tag, or on a commit a tag points to (the Release addon run, the docs publish).
-# It never deletes a run that has not finished or itself. Use "dry run" first to see the list in the job summary.
-# Deleted runs cannot be restored. Uses .github/scripts/Remove-ActionsRuns.ps1, which also runs locally with -DryRun.
+# to keep the Actions list and storage small. It never deletes (.github/scripts/ActionsRetention.ps1):
+# - a run that has not finished, this run, or any run of this workflow (the record of earlier cleanups),
+# - a run younger than 30 days,
+# - a run of controlled-benchmarks.yml (same-runner measurements behind performance decisions),
+# - a run holding stored benchmark results (unexpired benchmark-runs-* artifacts), which later benchmark runs compare
+#   with,
+# - a run of a tagged release: run on a v* tag, or on a commit a tag points to (the Release addon run, the docs publish),
+# - a run pinned in .github/actions-retention-pins.txt, until its date.
+# It is a dry run unless told otherwise: the job summary lists every run with its decision and every reason. If the
+# runs, artifacts or tags cannot be listed completely, or the pin list does not parse, it stops before deleting
+# anything. Deleted runs cannot be restored. Uses .github/scripts/Remove-ActionsRuns.ps1, which also runs locally with
+# -DryRun.
 
 on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Dry run: only list what would be deleted'
+        description: 'Dry run: only list what would be deleted, and why each run is kept'
         type: boolean
-        default: false
+        default: true
       older_than_days:
-        description: 'Only runs older than this many days (0: any age)'
+        description: 'Only runs older than this many days (never younger than 30)'
         type: number
         default: 0
       workflows:
@@ -28,14 +34,6 @@ on:
         type: choice
         options: [ any, failure, cancelled, skipped, success, timed_out, startup_failure ]
         default: any
-      keep_benchmark_results:
-        description: 'Keep runs with stored benchmark results (benchmark-runs-*)'
-        type: boolean
-        default: true
-      keep_tagged_releases:
-        description: 'Keep runs of tagged releases (on a tag or a tagged commit)'
-        type: boolean
-        default: true
       delete_caches:
         description: 'Also delete every Actions cache (NuGet packages are downloaded again on the next run)'
         type: boolean
@@ -62,7 +60,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: .github/scripts
+          sparse-checkout: .github
 
       - name: Delete runs
         shell: pwsh
@@ -75,8 +73,6 @@ jobs:
           -OlderThanDays ${{ inputs.older_than_days }}
           -Workflows $env:WORKFLOWS
           -Conclusion '${{ inputs.conclusion }}'
-          -KeepBenchmarkResults $${{ inputs.keep_benchmark_results }}
-          -KeepTaggedReleases $${{ inputs.keep_tagged_releases }}
           -DeleteCaches $${{ inputs.delete_caches }}
           -MaxDeletions ${{ inputs.max_deletions }}
           -CurrentRunId ${{ github.run_id }}

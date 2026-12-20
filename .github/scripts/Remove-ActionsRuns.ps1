@@ -1,73 +1,87 @@
-# Deletes finished GitHub Actions workflow runs (with their logs and artifacts) of one repository, keeping by default the
-# runs that hold stored benchmark results (unexpired benchmark-runs-* artifacts, which later benchmark runs compare
-# with) and the runs of tagged releases (run on a tag, or on a commit a tag points to). Run by
+# Deletes finished GitHub Actions workflow runs (with their logs and artifacts) of one repository that no retention
+# rule protects (ActionsRetention.ps1: the cleanup's own runs, runs younger than 30 days, controlled benchmark runs,
+# runs with stored benchmark results, tagged releases, and runs pinned in .github/actions-retention-pins.txt). Run by
 # .github/workflows/cleanup-actions.yml; locally with the GitHub CLI signed in:
 #
 #   pwsh .github/scripts/Remove-ActionsRuns.ps1 -Repo owner/name -DryRun
 #
-# Never deletes a run that has not finished (queued, in progress, waiting) or the run executing this script.
+# The report lists every run with its decision and every reason for it. When the runs, artifacts or tags cannot be
+# listed completely, or the pin list does not parse, it stops before deleting anything.
 param(
     [Parameter(Mandatory)] [string] $Repo,
     [switch] $DryRun,
     [int] $OlderThanDays = 0,
     [string] $Workflows = '',
     [ValidateSet('any', 'success', 'failure', 'cancelled', 'skipped', 'timed_out', 'startup_failure')] [string] $Conclusion = 'any',
-    [bool] $KeepBenchmarkResults = $true,
-    [bool] $KeepTaggedReleases = $true,
     [bool] $DeleteCaches = $false,
     [int] $MaxDeletions = 1000,
     [long] $CurrentRunId = 0,
+    [string] $PinsFile = (Join-Path $PSScriptRoot '../actions-retention-pins.txt'),
     [string] $Summary
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'ActionsRetention.ps1')
 
-function Get-GhList([string] $path, [string] $jq) {
-    $lines = & gh api --paginate $path --jq $jq
-    if ($LASTEXITCODE) { throw "gh api $path failed ($LASTEXITCODE)" }
-    return @($lines | Where-Object { $_ } | ForEach-Object { $_ | ConvertFrom-Json })
+function Invoke-GhJson([string] $path) {
+    $out = & gh api $path
+    if ($LASTEXITCODE) { throw "gh api $path failed ($LASTEXITCODE)." }
+    $text = ($out -join "`n").Trim()
+    if (!$text) { throw "gh api $path returned nothing." }
+    return ConvertFrom-Json -InputObject $text -NoEnumerate
+}
+function Get-Listed([string] $path, [string] $what, [string] $items) {
+    $sep = if ($path.Contains('?')) { '&' } else { '?' }
+    Get-AllPages -What $what -ItemsProperty $items -FetchPage { param($page) Invoke-GhJson "$path${sep}per_page=$($script:PageSize)&page=$page" }
 }
 
-Write-Output "Listing workflow runs of $Repo…"
-$runs = Get-GhList "repos/$Repo/actions/runs?per_page=100" '.workflow_runs[] | {id, name, path, event, head_branch, head_sha, status, conclusion, created_at}'
-$tags = if ($KeepTaggedReleases) { Get-GhList "repos/$Repo/tags?per_page=100" '.[] | {name, sha: .commit.sha}' } else { @() }
+$pins = Read-RetentionPins $PinsFile
+Write-Output "Listing workflow runs, artifacts and tags of $Repo…"
+$runs = Get-Listed "repos/$Repo/actions/runs" 'workflow runs' 'workflow_runs'
+$artifacts = Get-Listed "repos/$Repo/actions/artifacts" 'artifacts' 'artifacts'
+$tags = Get-Listed "repos/$Repo/tags" 'tags' ''
+# The tags list has no total: check it against the tag refs, so a short read cannot unprotect a release.
+$tagRefs = Invoke-GhJson "repos/$Repo/git/matching-refs/tags"
+$refCount = @($tagRefs | Where-Object { ([string]$_.ref).StartsWith('refs/tags/') }).Count
+if ($refCount -ne $tags.Count) { throw "Listing tags: $($tags.Count) tags but $refCount tag refs; incomplete." }
+
 $benchmarkRuns = [System.Collections.Generic.HashSet[long]]::new()
-if ($KeepBenchmarkResults) {
-    $ids = Get-GhList "repos/$Repo/actions/artifacts?per_page=100" '.artifacts[] | select(.expired | not) | select(.name | startswith("benchmark-runs-")) | {id: .workflow_run.id}'
-    foreach ($a in $ids) { [void]$benchmarkRuns.Add([long]$a.id) }
+foreach ($a in $artifacts) {
+    if ($a.expired -or !([string]$a.name).StartsWith('benchmark-runs-')) { continue }
+    if ($null -eq $a.workflow_run -or !$a.workflow_run.id) { throw "Artifact $($a.name) ($($a.id)) does not name its run: cannot protect it." }
+    [void]$benchmarkRuns.Add([long]$a.workflow_run.id)
 }
-$tagNames = [System.Collections.Generic.HashSet[string]]::new([string[]]@($tags | ForEach-Object name))
-$tagShas = [System.Collections.Generic.HashSet[string]]::new([string[]]@($tags | ForEach-Object sha))
-$only = @($Workflows -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-$cutoff = [DateTimeOffset]::UtcNow.AddDays(-$OlderThanDays)
-
-# The first reason that applies keeps a run; a run no reason keeps is deleted.
-function Get-Decision($run) {
-    if ([long]$run.id -eq $CurrentRunId) { return 'keep: this cleanup run' }
-    if ($run.status -ne 'completed') { return 'keep: not finished' }
-    if ($OlderThanDays -gt 0 -and [DateTimeOffset]::Parse($run.created_at) -gt $cutoff) { return "keep: newer than $OlderThanDays day(s)" }
-    if ($only.Count -and $only -notcontains [IO.Path]::GetFileName($run.path)) { return 'keep: another workflow' }
-    if ($Conclusion -ne 'any' -and $run.conclusion -ne $Conclusion) { return "keep: not $Conclusion" }
-    if ($KeepBenchmarkResults -and $benchmarkRuns.Contains([long]$run.id)) { return 'keep: stored benchmark results' }
-    if ($KeepTaggedReleases -and (($run.head_branch -and $tagNames.Contains($run.head_branch)) -or $tagShas.Contains($run.head_sha))) { return 'keep: tagged release' }
-    return 'delete'
+$context = [pscustomobject]@{
+    CurrentRunId = $CurrentRunId
+    Now = [DateTimeOffset]::UtcNow
+    OlderThanDays = $OlderThanDays
+    Workflows = @($Workflows -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    Conclusion = $Conclusion
+    BenchmarkRuns = $benchmarkRuns
+    TagNames = [System.Collections.Generic.HashSet[string]]::new([string[]]@($tags | ForEach-Object name))
+    TagShas = [System.Collections.Generic.HashSet[string]]::new([string[]]@($tags | ForEach-Object { $_.commit.sha }))
+    Pins = $pins
 }
 
-$plan = foreach ($run in $runs) { [pscustomobject]@{ Run = $run; Decision = Get-Decision $run } }
-$toDelete = @($plan | Where-Object Decision -eq 'delete' | Select-Object -First $MaxDeletions)
-$over = @($plan | Where-Object Decision -eq 'delete').Count - $toDelete.Count
+# Every run is decided before anything is deleted, so a run the rules cannot read stops the whole cleanup.
+$plan = @(foreach ($run in $runs) { $d = Get-RunDecision $run $context; [pscustomobject]@{ Run = $run; Action = $d.Action; Reasons = $d.Reasons } })
+$toDelete = @($plan | Where-Object Action -eq 'delete' | Select-Object -First $MaxDeletions)
+$over = @($plan | Where-Object Action -eq 'delete').Count - $toDelete.Count
+$listedIds = [System.Collections.Generic.HashSet[long]]::new([long[]]@($runs | ForEach-Object { [long]$_.id }))
+$missingPins = @($pins.Values | Where-Object { !$listedIds.Contains($_.Run) } | Sort-Object Run)
 
 $deleted = 0; $failed = [System.Collections.Generic.List[string]]::new()
-foreach ($item in $toDelete) {
-    $r = $item.Run
-    if ($DryRun) { continue }
-    & gh api -X DELETE "repos/$Repo/actions/runs/$($r.id)" --silent
-    if ($LASTEXITCODE) { $failed.Add("$($r.id) ($($r.name))") } else { $deleted++ }
+if (!$DryRun) {
+    foreach ($item in $toDelete) {
+        $r = $item.Run
+        & gh api -X DELETE "repos/$Repo/actions/runs/$($r.id)" --silent
+        if ($LASTEXITCODE) { $failed.Add("$($r.id) ($($r.name))") } else { $deleted++ }
+    }
 }
 
 $cachesDeleted = 0; $cacheCount = 0
 if ($DeleteCaches) {
-    $caches = Get-GhList "repos/$Repo/actions/caches?per_page=100" '.actions_caches[] | {id, key}'
+    $caches = Get-Listed "repos/$Repo/actions/caches" 'caches' 'actions_caches'
     $cacheCount = $caches.Count
     if (!$DryRun) {
         foreach ($c in $caches) {
@@ -78,47 +92,47 @@ if ($DeleteCaches) {
 }
 
 # Report
+function Cell([string] $s) { $s -replace '\|', '\|' }
 $md = [System.Collections.Generic.List[string]]::new()
 $verb = if ($DryRun) { 'Would delete' } else { 'Deleted' }
 $md.Add("## Clean up Actions$(if ($DryRun) { ' (dry run: nothing deleted)' })")
 $md.Add('')
 $md.Add("$verb **$(if ($DryRun) { $toDelete.Count } else { $deleted })** of $($runs.Count) workflow runs$(if ($DeleteCaches) { " and $(if ($DryRun) { $cacheCount } else { $cachesDeleted }) caches" }).$(if ($over -gt 0) { " $over more match but are over the limit of $MaxDeletions; run it again." })")
 $md.Add('')
-$md.Add("Options: older than $(if ($OlderThanDays -gt 0) { "$OlderThanDays days" } else { 'any age' }) · workflows: $(if ($only.Count) { $only -join ', ' } else { 'all' }) · conclusion: $Conclusion · keep stored benchmark results: $KeepBenchmarkResults · keep tagged releases: $KeepTaggedReleases · delete caches: $DeleteCaches")
+$md.Add("Read completely: $($runs.Count) runs, $($artifacts.Count) artifacts ($($benchmarkRuns.Count) runs with stored benchmark results), $($tags.Count) tags, $($pins.Count) pins. Options: older than $(if ($OlderThanDays -gt 0) { "$OlderThanDays days" } else { 'any age' }) (never younger than $script:MinimumAgeDays days) · workflows: $(if ($context.Workflows.Count) { $context.Workflows -join ', ' } else { 'all' }) · conclusion: $Conclusion · delete caches: $DeleteCaches")
 $md.Add('')
-$md.Add('| Decision | Runs |')
+$md.Add('| Reason | Runs |')
 $md.Add('| --- | ---: |')
-foreach ($g in $plan | Group-Object Decision | Sort-Object Name) { $md.Add("| $($g.Name) | $($g.Count) |") }
+$counts = @{}
+foreach ($item in $plan) {
+    $keys = if ($item.Action -eq 'delete') { @('delete: no protection applies') } else { @($item.Reasons | Where-Object { $_ -notlike 'pin expired*' } | ForEach-Object { 'keep: ' + ($_ -replace ' \(.*$', '' -replace ':.*$', '') }) }
+    foreach ($k in $keys) { $counts[$k] = 1 + [int]$counts[$k] }
+}
+foreach ($k in $counts.Keys | Sort-Object) { $md.Add("| $(Cell $k) | $($counts[$k]) |") }
+$md.Add('')
+$md.Add('A run kept for several reasons is counted under each.')
+if ($missingPins.Count) {
+    $md.Add('')
+    $md.Add("Pinned but not among the runs ($($missingPins.Count)): $(($missingPins | ForEach-Object { "$($_.Run) ($(Cell $_.Reason))" }) -join '; ').")
+}
 if ($failed.Count) {
     $md.Add('')
     $md.Add("### Failed to delete ($($failed.Count))")
     $md.Add('')
     foreach ($f in $failed) { $md.Add("- $f") }
 }
-if ($toDelete.Count) {
-    $md.Add('')
-    $md.Add("<details><summary>$verb ($($toDelete.Count))</summary>")
-    $md.Add('')
-    $md.Add('| Run | Workflow | Event | Branch or tag | Commit | Result | Created |')
-    $md.Add('| ---: | --- | --- | --- | --- | --- | --- |')
-    foreach ($item in $toDelete | Select-Object -First 500) {
-        $r = $item.Run
-        $md.Add("| $($r.id) | $($r.name) | $($r.event) | $($r.head_branch) | ``$($r.head_sha.Substring(0, 7))`` | $($r.conclusion) | $(([DateTimeOffset]::Parse($r.created_at)).ToString('yyyy-MM-dd')) |")
-    }
-    $md.Add('')
-    $md.Add('</details>')
+$md.Add('')
+$md.Add("<details><summary>Every run and why ($($plan.Count))</summary>")
+$md.Add('')
+$md.Add('| Run | Workflow | Event | Branch or tag | Commit | Result | Created | Decision | Why |')
+$md.Add('| ---: | --- | --- | --- | --- | --- | --- | --- | --- |')
+foreach ($item in $plan | Sort-Object { $_.Action -ne 'delete' }, { [long]$_.Run.id }) {
+    $r = $item.Run
+    $decision = if ($item.Action -eq 'delete') { if ($DryRun) { 'would delete' } else { 'delete' } } else { 'keep' }
+    $md.Add("| $($r.id) | $(Cell $r.name) | $($r.event) | $(Cell $r.head_branch) | ``$(([string]$r.head_sha).Substring(0, 7))`` | $($r.conclusion) | $(([DateTimeOffset]::Parse([string]$r.created_at, [Globalization.CultureInfo]::InvariantCulture)).ToString('yyyy-MM-dd')) | $decision | $(Cell ($item.Reasons -join '; ')) |")
 }
-$kept = @($plan | Where-Object { $_.Decision -in 'keep: stored benchmark results', 'keep: tagged release' })
-if ($kept.Count) {
-    $md.Add('')
-    $md.Add("<details><summary>Kept for benchmark results or a tagged release ($($kept.Count))</summary>")
-    $md.Add('')
-    $md.Add('| Run | Workflow | Branch or tag | Commit | Why |')
-    $md.Add('| ---: | --- | --- | --- | --- |')
-    foreach ($item in $kept) { $r = $item.Run; $md.Add("| $($r.id) | $($r.name) | $($r.head_branch) | ``$($r.head_sha.Substring(0, 7))`` | $($item.Decision -replace '^keep: ', '') |") }
-    $md.Add('')
-    $md.Add('</details>')
-}
+$md.Add('')
+$md.Add('</details>')
 $md | Write-Output
 if ($Summary) { $md | Add-Content -LiteralPath $Summary -Encoding utf8 }
 if ($failed.Count) { throw "$($failed.Count) deletions failed (listed above)." }

@@ -167,7 +167,9 @@ function Get-StoredRunText([string] $platform, [string] $key, [switch] $Markdown
     $exact = if ($c.Info['exact'] -eq 'true') { 'measured at this commit' } elseif ($c.Info['exact'] -eq 'false') { 'older main commit (this one never measured)' } else { '' }
     $shaText = if ($Markdown) { "``$sha``" } else { "<code>$sha</code>" }
     # Where the stored results came from: the run's artifact, or the committed baseline archive kept after it expired.
-    $source = if ($c.Info['source'] -eq 'archive') { "committed baseline $(if ($Markdown) { "``$($c.Info['archive'])``" } else { "<code>$(Enc $c.Info['archive'])</code>" })" } elseif ($run) { 'stored artifact' } else { '' }
+    $archive = [string]$c.Info['archive']
+    $archiveText = if ($Markdown) { '`' + $archive + '`' } else { '<code>' + (Enc $archive) + '</code>' }
+    $source = if ($c.Info['source'] -eq 'archive') { "committed baseline $archiveText" } elseif ($run) { 'stored artifact' } else { '' }
     return (@($shaText, $exact, $source, $runText, $date) | Where-Object { $_ }) -join ' · '
 }
 
