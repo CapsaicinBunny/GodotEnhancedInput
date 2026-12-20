@@ -27,6 +27,15 @@ internal interface IChannelMask
 internal sealed partial class RawInputState
 {
 
+    /// <summary>
+    /// Counts the changes to what this state reads as (every write, step, cut-off and clear), so a reader may keep an
+    /// answer worked out from it while the count and the step's view (<see cref="View"/>) stay the same.
+    /// </summary>
+    internal ulong Version;
+
+    /// <summary>Which changes the current step observes (see <see cref="ObserveBefore"/> and <see cref="PeekBefore"/>).</summary>
+    internal long View => _boundary;
+
     private readonly Dictionary<SourceKey, Vector4> _current = new();
     private readonly Dictionary<SourceKey, ChannelQueue> _pending = new();
     private readonly List<ChannelQueue> _active = new();
@@ -158,6 +167,7 @@ internal sealed partial class RawInputState
     /// </summary>
     public void Set(in SourceKey key, Vector4 value)
     {
+        Version++;
         var before = GetCurrent(key);
         if (before == Vector4.Zero && value != Vector4.Zero) _pressOrder[key] = ++_pressCounter;
         bool presentBefore = _present.Contains(key);
@@ -241,6 +251,7 @@ internal sealed partial class RawInputState
     /// </summary>
     public void SetPayload(in SourceKey key, object payload)
     {
+        Version++;
         NotePayloadBefore(key);
         if (payload == null) _payloadOf.Remove(key);
         else _payloadOf[key] = payload;
@@ -380,6 +391,7 @@ internal sealed partial class RawInputState
     /// </summary>
     public int ReleaseStuck()
     {
+        Version++;
         _scratch.Clear();
         foreach (var pair in _current)
         {
@@ -401,7 +413,11 @@ internal sealed partial class RawInputState
     }
 
     /// <summary>Adds scrolling for this tick.</summary>
-    public void AddWheel(Vector2 amount) => _wheel += amount;
+    public void AddWheel(Vector2 amount)
+    {
+        Version++;
+        _wheel += amount;
+    }
 
     private static readonly SortedSet<int> NoDevices = new();
 
@@ -440,6 +456,7 @@ internal sealed partial class RawInputState
     /// <summary>Adds to a virtual control for this tick only (on top of its held value).</summary>
     public void AddVirtualDelta(string name, Vector4 delta)
     {
+        Version++;
         name ??= string.Empty;
         _virtualDelta[name] = (_virtualDelta.TryGetValue(name, out var sum) ? sum : Vector4.Zero) + delta;
     }
@@ -447,6 +464,7 @@ internal sealed partial class RawInputState
     /// <summary>Adds finger movement for this tick.</summary>
     public void AddTouchDrag(int finger, Vector2 relative)
     {
+        Version++;
         _touchDrag[finger] = (_touchDrag.TryGetValue(finger, out var sum) ? sum : Vector2.Zero) + relative;
         if (_fingers.Add(finger)) _devicesVersion++;
     }
@@ -473,11 +491,16 @@ internal sealed partial class RawInputState
     public Vector4 GetCurrent(in SourceKey key) => _current.TryGetValue(key, out var v) ? v : Vector4.Zero;
 
     /// <summary>Adds mouse movement for this tick.</summary>
-    public void AddMouseMotion(Vector2 relative) => _motion += relative;
+    public void AddMouseMotion(Vector2 relative)
+    {
+        Version++;
+        _motion += relative;
+    }
 
     /// <summary>Updates the mouse position.</summary>
     public void SetMousePosition(Vector2 position)
     {
+        Version++;
         _position = position;
         _positionStamp = Stamp();
     }
@@ -625,6 +648,7 @@ internal sealed partial class RawInputState
     /// <summary>Called by the user after each tick: clears per-frame data (mouse motion, scrolling, drags, gestures).</summary>
     public void EndTick()
     {
+        Version++;
         // A tick can leave queued edges behind. Reclaim a canceled control after its last edge is observed.
         if (_retiredChannels.Count > 0) _retiredChannels.RemoveWhere(ReclaimRetiredChannel);
         _analogRun++;   // the next sample on each analog channel starts a fresh run
@@ -648,6 +672,7 @@ internal sealed partial class RawInputState
     /// </summary>
     public void Clear(InputEndReason reason, bool force = false)
     {
+        Version++;
         if (Frozen && !force) return;
         bool frozen = Frozen;
         Frozen = false;
@@ -684,6 +709,7 @@ internal sealed partial class RawInputState
     /// <summary>Forgets all channels of one joypad (e.g. when it disconnects). Held channels are cut off, not released.</summary>
     public void ClearDevice(int device, InputEndReason reason = InputEndReason.DeviceDisconnected)
     {
+        Version++;
         if (Frozen) return;
         CancelWhere(static (in SourceKey key, int device, string _) => key.IsJoypad && key.Device == device, device, null, reason);
         // Its cut-offs are queued: until they are observed it stays listed, so the step before the loss still reads the
@@ -726,6 +752,7 @@ internal sealed partial class RawInputState
     /// <summary>Forgets all channels of one custom device (e.g. when its backend removes it). Held channels are cut off.</summary>
     public void ClearCustomDevice(string deviceType, int device, InputEndReason reason = InputEndReason.DeviceDisconnected)
     {
+        Version++;
         if (Frozen) return;
         CancelWhere(static (in SourceKey key, int device, string prefix)
                 => key.Kind == RawKind.DeviceControl && key.Device == device && key.Name != null && key.Name.StartsWith(prefix, System.StringComparison.Ordinal),
@@ -735,6 +762,7 @@ internal sealed partial class RawInputState
     /// <summary>Cuts off every touch channel (fingers move to another user, or the touchscreen is taken away).</summary>
     public void ClearTouch(InputEndReason reason = InputEndReason.DeviceReassigned)
     {
+        Version++;
         if (Frozen) return;
         CancelWhere(static (in SourceKey key, int _, string _) => IsTouchScreen(key), 0, null, reason);
         _touchDrag.Clear();
@@ -791,6 +819,7 @@ internal sealed partial class RawInputState
     /// <summary>Cuts off every game action channel (InputEventAction input of a window that is no longer the user's).</summary>
     public void ClearInputMapActions(InputEndReason reason = InputEndReason.DeviceReassigned)
     {
+        Version++;
         if (Frozen) return;
         CancelWhere(static (in SourceKey key, int _, string _) => key.Kind == RawKind.InputMapAction, 0, null, reason);
     }
@@ -801,6 +830,7 @@ internal sealed partial class RawInputState
     /// </summary>
     internal void ClearPointer(int pointer, InputEndReason reason)
     {
+        Version++;
         if (Frozen) return;
         CancelWhere(static (in SourceKey key, int pointer, string _) => pointer < 0 ? IsMousePointer(key) : key.IsTouch && key.Device == pointer,
             pointer, null, reason);
@@ -810,6 +840,7 @@ internal sealed partial class RawInputState
     /// <summary>Cuts off every keyboard, mouse-button and pen channel (keyboard and mouse move to another user).</summary>
     public void ClearKeyboardMouse(InputEndReason reason = InputEndReason.DeviceReassigned)
     {
+        Version++;
         if (Frozen) return;
         CancelWhere(static (in SourceKey key, int _, string _) => IsKeyboardMouse(key), 0, null, reason);
         _motion = _screenMotion = Vector2.Zero;
