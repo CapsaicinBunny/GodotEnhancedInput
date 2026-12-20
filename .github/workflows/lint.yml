@@ -102,6 +102,17 @@ jobs:
         shell: pwsh
         run: ./.github/scripts/Test-BenchmarkTooling.ps1
 
+      # Every committed baseline matches its SHA256SUMS and provenance (GodotEnhancedInput.Tests/BenchmarkBaselines/README.md).
+      - name: Committed benchmark baselines are intact
+        run: |
+          found=0
+          while IFS= read -r sums; do
+            bash .github/scripts/benchmark-baseline-verify.sh "$(dirname "$sums")"
+            found=$((found + 1))
+          done < <(find GodotEnhancedInput.Tests/BenchmarkBaselines -name SHA256SUMS | sort)
+          (( found )) || { echo "::error::No committed benchmark baselines found."; exit 1; }
+          echo "Committed benchmark baselines: $found folders verified."
+
       - name: actionlint
         run: |
           archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"

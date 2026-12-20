@@ -1,0 +1,41 @@
+Engine: 2dog 4.8.0.233, starting Godot instance...
+Engine: Godot instance created successfully!
+Godot Engine (2dog) v4.8.stable.mono.2dog.f308f9335 (2026-12-11 08:11:21 UTC) - https://2dog.dev
+
+Engine: Godot started successfully!
+latency [idle] worst tick sample 394: 9748.17 µs, 0 bytes, collections by generation 0/0/0
+latency [idle] intake: median 3.04 µs, p95 21.67, p99 30.67, worst 41.38: 3.04 µs per tick (median of 7×400), 0 bytes per tick
+latency [idle] event to Started callback: median 4.42 µs, p95 28.88, p99 54.50, worst 85.46: 4.42 µs per tick (median of 7×400), 0 bytes per tick
+latency [idle] tick (evaluation + dispatch): median 226.17 µs, p95 1090.75, p99 2312.50, worst 9748.17: 226.17 µs per tick (median of 7×400), 0 bytes per tick
+latency [idle] frame publication: median 22.67 µs, p95 100.04, p99 262.75, worst 1346.75: 22.67 µs per tick (median of 7×400), 0 bytes per tick
+latency [idle]: 0/400 missed updates, 0 bytes per pressed tick at most: 0.00 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion] worst tick sample 379: 5072.50 µs, 0 bytes, collections by generation 0/0/0
+latency [steady motion] intake: median 7.25 µs, p95 52.38, p99 108.96, worst 215.25: 7.25 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion] event to Started callback: median 7.12 µs, p95 57.75, p99 108.12, worst 218.71: 7.12 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion] tick (evaluation + dispatch): median 333.33 µs, p95 1547.46, p99 2406.12, worst 5072.50: 333.33 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion] frame publication: median 30.75 µs, p95 138.04, p99 178.29, worst 794.00: 30.75 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion]: 0/400 missed updates, 66680 bytes per pressed tick at most: 0.00 µs per tick (median of 7×400), 66680 bytes per tick
+[[32m+0[m/[31mx0[m/[33m?0[m] GodotEnhancedInput.Tests.dll (net10.0|arm64) - GodotEnhancedInput.Tests.Pipeline.LatencyTests.Latency_WallClock (3s)
+
+latency [burst of 32 key events] worst tick sample 17: 11340.00 µs, 0 bytes, collections by generation 0/0/0
+latency [burst of 32 key events] intake: median 41.17 µs, p95 196.12, p99 565.04, worst 45862.88: 41.17 µs per tick (median of 7×400), 0 bytes per tick
+latency [burst of 32 key events] event to Started callback: median 836.83 µs, p95 3420.21, p99 6348.54, worst 11124.75: 836.83 µs per tick (median of 7×400), 0 bytes per tick
+latency [burst of 32 key events] tick (evaluation + dispatch): median 1025.04 µs, p95 3888.92, p99 8148.54, worst 11340.00: 1025.04 µs per tick (median of 7×400), 0 bytes per tick
+latency [burst of 32 key events] frame publication: median 15.50 µs, p95 70.00, p99 163.92, worst 692.38: 15.50 µs per tick (median of 7×400), 0 bytes per tick
+latency [burst of 32 key events]: 0/400 missed updates, 0 bytes per pressed tick at most: 0.00 µs per tick (median of 7×400), 0 bytes per tick
+[[32m+0[m/[31mx0[m/[33m?0[m] GodotEnhancedInput.Tests.dll (net10.0|arm64) - GodotEnhancedInput.Tests.Pipeline.LatencyTests.Latency_WallClock (6s)
+
+latency [context switch every tick] worst tick sample 90: 5304.46 µs, 9008 bytes, collections by generation 0/0/0
+latency [context switch every tick] intake: median 1.17 µs, p95 8.25, p99 13.79, worst 181.50: 1.17 µs per tick (median of 7×400), 0 bytes per tick
+latency [context switch every tick] event to Started callback: median 1149.17 µs, p95 2803.58, p99 3224.83, worst 5120.88: 1149.17 µs per tick (median of 7×400), 0 bytes per tick
+latency [context switch every tick] tick (evaluation + dispatch): median 1302.00 µs, p95 3137.00, p99 3840.04, worst 5304.46: 1302.00 µs per tick (median of 7×400), 0 bytes per tick
+latency [context switch every tick] frame publication: median 29.62 µs, p95 75.17, p99 173.21, worst 1534.12: 29.62 µs per tick (median of 7×400), 0 bytes per tick
+latency [context switch every tick]: 0/400 missed updates, 12880 bytes per pressed tick at most: 0.00 µs per tick (median of 7×400), 12880 bytes per tick
+Engine: Godot instance destroyed.
+
+[32mTest run summary: Passed![90m - [m/Users/runner/work/_temp/gei-target/GodotEnhancedInput.Tests/bin/Debug/net10.0/GodotEnhancedInput.Tests.dll (net10.0|arm64)
+[m  total: 1
+  failed: 0
+[32m  succeeded: 1
+[m  skipped: 0
+  duration: 6s 871ms

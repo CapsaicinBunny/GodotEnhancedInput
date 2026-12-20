@@ -8,7 +8,9 @@ name: Runtime benchmarks
 #   gh workflow run runtime-benchmarks.yml --ref main -f baseline=v1.0.0-alpha.5
 #
 # Every run stores its own measurements as the artifact benchmark-runs-<os>-<git tree hash> (90 days), so a later run
-# finds the results of exactly the same code by its tree. A pull request merged without main moving in between leaves
+# finds the results of exactly the same code by its tree. When that artifact has expired, a committed baseline of the
+# same tree and runner is used instead (GodotEnhancedInput.Tests/BenchmarkBaselines, kept by archive-benchmark-baseline.yml
+# for releases), never one of another revision. A pull request merged without main moving in between leaves
 # main's results behind automatically. For main, when its exact code was never measured, the newest stored measurement
 # of an older main commit is used and marked stale. When a baseline has no stored results, the report says so and how to
 # measure it once, e.g. for main and for a tag:
@@ -196,7 +198,18 @@ jobs:
             hit=$(find_exact "$tree")
             read -r run artifact <<< "$hit"
             if [[ -n "$hit" ]] && fetch "$dir" "$run" "$artifact"; then
-              printf 'run=%s\nartifact=%s\nexact=true\n' "$run" "$artifact" >> "$dir/baseline.txt"
+              printf 'run=%s\nartifact=%s\nexact=true\nsource=artifact\n' "$run" "$artifact" >> "$dir/baseline.txt"
+              return
+            fi
+            # No unexpired artifact of this code: a committed baseline of exactly this tree on this runner, verified
+            # against its checksums (a damaged one fails this step). Never one of another revision or platform.
+            archived=$(bash .github/scripts/benchmark-baseline-select.sh "$archives" "$MATRIX_OS" "$tree" "$fixtures_hash")
+            if [[ -n "$archived" ]]; then
+              rm -rf "$dir/stored"
+              mkdir -p "$dir/stored"
+              cp -R "$archived/." "$dir/stored/"
+              printf 'run=%s\nartifact=%s\nexact=true\nsource=archive\narchive=%s\n' "$(sed -n 's/^run=//p' "$archived/provenance.txt")" \
+                "$(sed -n 's/^artifact=//p' "$archived/provenance.txt")" "${archived#"$workspace"/}" >> "$dir/baseline.txt"
               return
             fi
             if [[ "$name" == main ]]; then
@@ -218,6 +231,13 @@ jobs:
             fi
           }
 
+          # Committed baselines (GodotEnhancedInput.Tests/BenchmarkBaselines), and the measurement code this run uses, which
+          # picks among several baselines of one revision.
+          # Forward slashes: a backslash in the Windows workspace path would escape the next character of a glob.
+          workspace="${GITHUB_WORKSPACE//\\//}"
+          archives="$workspace/GodotEnhancedInput.Tests/BenchmarkBaselines"
+          pipeline="$TARGET_DIR/GodotEnhancedInput.Tests/Pipeline"
+          fixtures_hash="${FIXTURES_HASH:-$(cat "$pipeline/ArchitectureBaselineTests.cs" "$pipeline/LatencyTests.cs" "$pipeline/PerformanceTests.cs" | git hash-object --stdin)}"
           main_sha="${PR_BASE_SHA:-$(git rev-parse origin/main)}"
           baseline main main "$main_sha"
           release_tag=$(git -c versionsort.suffix=- tag --list 'v*' --sort=-v:refname | sed -n 1p)

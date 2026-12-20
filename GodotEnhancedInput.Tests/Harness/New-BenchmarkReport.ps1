@@ -9,7 +9,8 @@
 #   candidate/                    this run's gates alone (results.json, isolated-latency/, tiering-disabled/)
 #   vs-main/, vs-release/         baseline.txt (name, ref, sha; skipped=<reason>; incompatible=<what differs> and
 #                                 incompatible-keys=<keys> when the stored run is not comparable; missing=true and command=<how to measure
-#                                 it> when no stored results exist; run, artifact, exact=true|false when found),
+#                                 it> when no stored results exist; run, artifact, exact=true|false when found, and
+#                                 source=artifact|archive with archive=<folder> for a committed baseline),
 #                                 stored/measured.txt (the stored measurement's revision and runner) and the results.
 # A platform folder that holds results.json itself (an older layout) is read as one comparison.
 param(
@@ -165,7 +166,9 @@ function Get-StoredRunText([string] $platform, [string] $key, [switch] $Markdown
     $runText = if ($run -and $RepoUrl) { if ($Markdown) { "[run $run]($RepoUrl/actions/runs/$run)" } else { "<a href='$(Enc "$RepoUrl/actions/runs/$run")'>run $run</a>" } } elseif ($run) { "run $run" } else { '' }
     $exact = if ($c.Info['exact'] -eq 'true') { 'measured at this commit' } elseif ($c.Info['exact'] -eq 'false') { 'older main commit (this one never measured)' } else { '' }
     $shaText = if ($Markdown) { "``$sha``" } else { "<code>$sha</code>" }
-    return (@($shaText, $exact, $runText, $date) | Where-Object { $_ }) -join ' · '
+    # Where the stored results came from: the run's artifact, or the committed baseline archive kept after it expired.
+    $source = if ($c.Info['source'] -eq 'archive') { "committed baseline $(if ($Markdown) { "``$($c.Info['archive'])``" } else { "<code>$(Enc $c.Info['archive'])</code>" })" } elseif ($run) { 'stored artifact' } else { '' }
+    return (@($shaText, $exact, $source, $runText, $date) | Where-Object { $_ }) -join ' · '
 }
 
 # A view is one comparison in one mode: "main/shared-process".
@@ -392,6 +395,10 @@ function Get-BaselineText([string] $key, [switch] $Markdown) {
     return "<b>$(Enc $label)</b> <code>$sha</code>$(if ($what) { " <span class='muted'>($what)</span>" })"
 }
 
+# Every comparison here is with a measurement from another runner session; only Controlled benchmarks measures both
+# revisions on one runner, alternating (ABBA). Equivalent measurement code is not evidence of equivalent runtime behavior.
+$KindText = '**Kind of comparison: stored historical.** Each baseline was measured in an earlier runner session (a stored artifact, or a committed baseline archive), not alongside this run, so runner hardware and load can differ even with the same CPU model. It can show that something may have changed, not what caused it: attribute a change with the Controlled benchmarks workflow (both revisions on one runner, alternating). The same measurement code on both sides makes the numbers comparable, not the runtime behavior of the two revisions the same.'
+
 # ---- Markdown summary ----------------------------------------------------------------------------------------------
 $md = [System.Collections.Generic.List[string]]::new()
 $headline = switch ($overall) { 'failed' { '❌ a correctness gate failed or results are missing' } 'warned' { "⚠️ $candidateName over 10 % slower than a baseline on some timings (see below)" } default { "✅ no failures; $candidateName nowhere over 10 % slower than a baseline" } }
@@ -400,6 +407,8 @@ if ($prompts.Count) { $headline += ' · ⚠️ baselines without stored results'
 $md.Add("## Runtime benchmarks: $headline")
 $md.Add('')
 $md.Add("Measured ``$(Short ($candidateSha -join ','))``$(if ($candidateRef) { " ($(Format-MdCell $candidateRef))" }) twice on each platform$(if ($measured.Count) { ", compared with stored measurements of $(($measured | ForEach-Object { Get-BaselineText $_ -Markdown }) -join ' and ')" }).")
+$md.Add('')
+$md.Add($KindText)
 foreach ($key in $measured) { $md.Add(''); $md.Add("**Direction, against $(Format-MdCell (Get-ComparisonLabel $key))**: $(Format-MdCell (Get-DirectionText $key))") }
 foreach ($note in $skippedNotes) { $md.Add(''); $md.Add($note) }
 if ($prompts.Count) {
@@ -781,7 +790,7 @@ $overallText = switch ($overall) { 'failed' { '❌ A correctness gate failed or 
 $against = if ($measured.Count) { " · against $(($measured | ForEach-Object { Get-BaselineText $_ }) -join ' and ')" } elseif ($skippedNotes.Count) { " · $(Enc ($skippedNotes -join ' ')) Its own measurements are on each platform's tab." } else { ' · no stored baseline to compare with' }
 foreach ($b in $baselineRegressions) { $overallText += " ⚠️ $(Enc (Get-ComparisonLabel $b.Key)) is over 10 % slower than the older $(Enc $candidateName) on $($b.Count) timing(s) (a regression of $(Enc (Get-ComparisonLabel $b.Key)))." }
 if ($prompts.Count) { $overallText += ' ⚠️ Some baselines have no stored results (below).' }
-Add-Html "<header><h1>Runtime benchmarks</h1><div>$overallText</div><div class='muted'>Measured <code>$(Enc (Short ($candidateSha -join ',')))</code>$(if ($candidateRef) { " ($(Enc $candidateRef))" })$against$(if ($RunUrl) { " · <a href='$(Enc $RunUrl)'>workflow run</a>" }) · generated $([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm', $inv)) UTC</div></header>"
+Add-Html "<header><h1>Runtime benchmarks</h1><div>$overallText</div><div class='muted'>Measured <code>$(Enc (Short ($candidateSha -join ',')))</code>$(if ($candidateRef) { " ($(Enc $candidateRef))" })$against$(if ($RunUrl) { " · <a href='$(Enc $RunUrl)'>workflow run</a>" }) · generated $([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm', $inv)) UTC</div><div class='note'>$((Enc $KindText) -replace '\*\*([^*]+)\*\*', '<b>$1</b>')</div></header>"
 Add-Html '<nav aria-label="Platforms">'
 foreach ($t in $tabs) {
     $badge = if ($t -ne 'Overview') { " $(@{ passed = '✅'; warned = '⚠️'; failed = '❌'; missing = '❌' }[$state[$t].State])" } else { '' }

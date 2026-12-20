@@ -1,0 +1,20 @@
+latency [idle] intake: median 1.58 µs, p95 3.79, p99 12.50, worst 28.67: 1.58 µs per tick (median of 7×400), 0 bytes per tick
+latency [idle] event to Started callback: median 2.83 µs, p95 5.96, p99 15.42, worst 19.58: 2.83 µs per tick (median of 7×400), 0 bytes per tick
+latency [idle] tick (evaluation + dispatch): median 197.33 µs, p95 265.58, p99 1379.58, worst 10549.25: 197.33 µs per tick (median of 7×400), 0 bytes per tick
+latency [idle] frame publication: median 19.88 µs, p95 30.29, p99 59.25, worst 210.38: 19.88 µs per tick (median of 7×400), 0 bytes per tick
+latency [idle]: 0/400 missed updates, 0 bytes per pressed tick at most: 0.00 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion] intake: median 2.88 µs, p95 4.29, p99 7.08, worst 13.88: 2.88 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion] event to Started callback: median 3.00 µs, p95 4.33, p99 6.67, worst 12.33: 3.00 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion] tick (evaluation + dispatch): median 227.29 µs, p95 275.96, p99 289.54, worst 448.17: 227.29 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion] frame publication: median 20.17 µs, p95 27.62, p99 33.54, worst 135.25: 20.17 µs per tick (median of 7×400), 0 bytes per tick
+latency [steady motion]: 0/400 missed updates, 66680 bytes per pressed tick at most: 0.00 µs per tick (median of 7×400), 66680 bytes per tick
+latency [burst of 32 key events] intake: median 5.88 µs, p95 23.54, p99 30.67, worst 19736.21: 5.88 µs per tick (median of 7×400), 0 bytes per tick
+latency [burst of 32 key events] event to Started callback: median 409.21 µs, p95 558.92, p99 610.62, worst 705.50: 409.21 µs per tick (median of 7×400), 0 bytes per tick
+latency [burst of 32 key events] tick (evaluation + dispatch): median 481.04 µs, p95 648.38, p99 704.83, worst 837.21: 481.04 µs per tick (median of 7×400), 0 bytes per tick
+latency [burst of 32 key events] frame publication: median 3.92 µs, p95 10.62, p99 13.29, worst 16.46: 3.92 µs per tick (median of 7×400), 0 bytes per tick
+latency [burst of 32 key events]: 0/400 missed updates, 0 bytes per pressed tick at most: 0.00 µs per tick (median of 7×400), 0 bytes per tick
+latency [context switch every tick] intake: median 0.33 µs, p95 0.88, p99 2.58, worst 8.75: 0.33 µs per tick (median of 7×400), 0 bytes per tick
+latency [context switch every tick] event to Started callback: median 290.79 µs, p95 994.25, p99 1103.54, worst 13102.58: 290.79 µs per tick (median of 7×400), 0 bytes per tick
+latency [context switch every tick] tick (evaluation + dispatch): median 383.58 µs, p95 1086.21, p99 1273.00, worst 13238.12: 383.58 µs per tick (median of 7×400), 0 bytes per tick
+latency [context switch every tick] frame publication: median 15.04 µs, p95 21.50, p99 30.79, worst 99.96: 15.04 µs per tick (median of 7×400), 0 bytes per tick
+latency [context switch every tick]: 0/400 missed updates, 12880 bytes per pressed tick at most: 0.00 µs per tick (median of 7×400), 12880 bytes per tick

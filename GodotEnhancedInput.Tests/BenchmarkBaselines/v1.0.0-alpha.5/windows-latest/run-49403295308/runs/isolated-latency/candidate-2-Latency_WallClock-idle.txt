@@ -1,0 +1,5 @@
+latency [idle] intake: median 1.80 µs, p95 4.40, p99 5.40, worst 9.30: 1.80 µs per tick (median of 7×400), 0 bytes per tick
+latency [idle] event to Started callback: median 3.20 µs, p95 7.00, p99 9.10, worst 12.40: 3.20 µs per tick (median of 7×400), 0 bytes per tick
+latency [idle] tick (evaluation + dispatch): median 177.50 µs, p95 214.30, p99 228.30, worst 363.30: 177.50 µs per tick (median of 7×400), 0 bytes per tick
+latency [idle] frame publication: median 17.70 µs, p95 20.80, p99 27.90, worst 33.70: 17.70 µs per tick (median of 7×400), 0 bytes per tick
+latency [idle]: 0/400 missed updates, 0 bytes per pressed tick at most: 0.00 µs per tick (median of 7×400), 0 bytes per tick
