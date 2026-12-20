@@ -214,7 +214,8 @@ func _do(step: String) -> void:
 			_p("unknown step %s" % step)
 
 func _find_build_button(n: Node) -> Button:
-	if n is Button and n.shortcut != null and n.shortcut.get_as_text().contains("B") and n.tooltip_text.contains("Build"):
+	# Godot 4.8 GodotSharpEditor: a run-bar Button whose shortcut is "Build Project" (mono/build_solution); it has no tooltip text.
+	if n is Button and n.shortcut != null and (n.shortcut.resource_name == "Build Project" or (n.theme_type_variation == &"RunBarButton" and n.shortcut.get_as_text().ends_with("B"))):
 		return n
 	for c in n.get_children(true):
 		var r := _find_build_button(c)

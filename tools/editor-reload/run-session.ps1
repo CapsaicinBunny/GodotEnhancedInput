@@ -49,6 +49,7 @@ if ($status -eq 'KILLED') { $result = 'HANG-or-KILLED' }
 if ($fatalText) { $result = 'ABORT' }
 if ($result -eq 'ok' -and $status -ne 0) { $result = "EXIT-$status" }
 if ($result -eq 'ok' -and -not ((Test-Path $plog) -and (Select-String -Path $plog -Pattern 'PROBE t=\d+ done' -Quiet))) { $result = 'UNFINISHED' }
+if ($result -eq 'ok' -and (Test-Path $plog) -and (Select-String -Path $plog -Pattern 'NOT-FOUND|NO-DOCK|NO-BUTTON' -Quiet)) { $result = 'STEP-NOT-RUN' }
 $pre | Where-Object { $_ -match '^(ERROR|WARNING):' } | ForEach-Object { $_ -replace '[@0-9]+', '' } | Group-Object | Sort-Object Count -Descending | ForEach-Object { "{0,7} {1}" -f $_.Count, $_.Name } | Set-Content (Join-Path $Out "$Label.errors.txt")
 $line = "$Label mode=windows-$(if ($Headless) {'headless'} else {'windowed'}) result=$result exit=$status dur=${dur}s fatal=`"$fatalText`" handle=$(Count 'Handle is not initialized') ode=$(Count 'ObjectDisposedException') delegate=$(Count 'delegate_handle') disconnect=$(Count 'Attempt to disconnect a nonexistent connection') exc=$(Count 'System\.[A-Za-z]+Exception') errors=$(Count '^ERROR:')"
 $line | Tee-Object -Append (Join-Path $Out 'summary.txt')

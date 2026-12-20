@@ -216,7 +216,8 @@ func _do(step: String) -> void:
 			_p("unknown step %s" % step)
 
 func _find_build_button(n: Node) -> Button:
-	if n is Button and n.shortcut != null and n.shortcut.get_as_text().contains("B") and n.tooltip_text.contains("Build"):
+	# Godot 4.8 GodotSharpEditor: a run-bar Button whose shortcut is "Build Project" (mono/build_solution); it has no tooltip text.
+	if n is Button and n.shortcut != null and (n.shortcut.resource_name == "Build Project" or (n.theme_type_variation == &"RunBarButton" and n.shortcut.get_as_text().ends_with("B"))):
 		return n
 	for c in n.get_children(true):
 		var r := _find_build_button(c)
@@ -274,6 +275,10 @@ func _check(label: String) -> void:
 	var dock_children := -1
 	if docks.size() > 0:
 		dock_children = docks[0].get_child_count()
+	var prof := "-"
+	if docks.size() > 0:
+		var run := _find_named(docks[0], "ToolsLiveProfile") as Button
+		prof = "none" if run == null else ("on" if run.button_pressed else "off")
 	var buttons := -1
 	var cfg := "res://addons/godot_enhanced_input_demo/demo_input.tres"
 	if EditorInterface.is_plugin_enabled(ADDON) and ResourceLoader.exists(cfg):
@@ -299,4 +304,4 @@ func _check(label: String) -> void:
 	var users := "-"
 	if _host_probe and is_instance_valid(_host_probe) and _host_probe.has_method("Report"):
 		users = _host_probe.call("Report")
-	_p("check %s plugins=%d inspectors_seen=%d inspectors_alive=%d inspectors_scriptless=%d plugin=%s docks=%d dock_children=%d gen_buttons=%d orphans=%d objects=%d stamp=%s users={%s}" % [label, plugins.size(), _inspector_ids.size(), alive, scriptless, EditorInterface.is_plugin_enabled(ADDON), docks.size(), dock_children, buttons, Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT), _stamp(), users])
+	_p("check %s plugins=%d inspectors_seen=%d inspectors_alive=%d inspectors_scriptless=%d plugin=%s docks=%d dock_children=%d profiler=%s gen_buttons=%d orphans=%d objects=%d stamp=%s users={%s}" % [label, plugins.size(), _inspector_ids.size(), alive, scriptless, EditorInterface.is_plugin_enabled(ADDON), docks.size(), dock_children, prof, buttons, Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT), _stamp(), users])

@@ -37,11 +37,13 @@ c_unh=$(grep -cE "Unhandled exception|System\.[A-Za-z]+Exception" "$pre")
 c_err=$(grep -c "^ERROR:" "$pre"); grep "^ERROR:\|^WARNING:" "$pre" | sed -E "s/[@0-9]+//g" | sort | uniq -c | sort -rn > "$out/$label.errors.txt"
 c_leak=$(grep -cE "Leaked instance" "$log"); orphan_exit=$(grep -c "^Orphan node\|ObjectDB instances leaked" "$log")
 done_=$(grep -c "PROBE t=[0-9]* done" "$plog" 2>/dev/null)
+notfound=$(grep -c "NOT-FOUND\|NO-DOCK\|NO-BUTTON" "$plog" 2>/dev/null)
 steps_done=$(grep -c "PROBE t=[0-9]* step " "$plog" 2>/dev/null)
 result=ok
 [[ $status -eq 137 ]] && result=HANG-or-KILLED
 [[ -n "$fatal" ]] && result="ABORT"
 [[ $status -ne 0 && $result == ok ]] && result="EXIT-$status"
 [[ "$done_" -eq 0 && $result == ok ]] && result="UNFINISHED"
+[[ "${notfound:-0}" -gt 0 && $result == ok ]] && result="STEP-NOT-RUN"
 echo "$label mode=$mode result=$result exit=$status dur=${dur}s steps=$steps_done fatal=\"$fatal\" $fatal_at handle=$c_handle ode=$c_ode delegate=$c_deleg disconnect=$c_disc exc=$c_unh errors=$c_err leaks=$c_leak" | tee -a "$out/summary.txt"
 rm -rf "$proj"
