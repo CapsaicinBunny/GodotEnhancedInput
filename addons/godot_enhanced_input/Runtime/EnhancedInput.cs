@@ -193,7 +193,7 @@ public partial class EnhancedInput : Node
                 catch (System.Exception e) { GD.PushError($"[GodotEnhancedInput] backend {backend.Name} failed to detach: {e}"); }
             }
             _backends.Clear();
-            _eventBackends = null;
+            _attachedBackends = null;
             return;
         }
         if (what == NotificationWMWindowFocusOut && _userWindowRelays.Count > 0)
@@ -274,28 +274,30 @@ public partial class EnhancedInput : Node
     [ScriptBind("feed_event", Via = nameof(ScriptFeedEvent))]
     public bool FeedEvent(InputEvent @event, IntakeStage stage = IntakeStage.Direct) => FeedEvent(@event, stage, MainWindow, viaRelay: false);
 
-    // The backends FeedEvent offers an event to, each with the attachment it had when the copy was made: a copy of
-    // _backends, made again after one is added or removed (#162).
+    // The backends FeedEvent offers an event to, and a tick polls, each with the attachment it had when the copy was
+    // made: a copy of _backends, made again after one is added or removed (#162). An entry whose attachment ended is
+    // skipped; a backend added meanwhile, or removed and added again (a new attachment), is in the next copy, so it
+    // starts with the next event or tick.
     [IgnoreMember]
-    private EventBackend[] _eventBackends;
+    private AttachedBackend[] _attachedBackends;
 
-    private readonly struct EventBackend
+    private readonly struct AttachedBackend
     {
         public readonly InputBackend Backend;
         public readonly BackendAttachment Attachment;
-        public EventBackend(InputBackend backend) { Backend = backend; Attachment = backend.HostAttachment; }
+        public AttachedBackend(InputBackend backend) { Backend = backend; Attachment = backend.HostAttachment; }
         // Not once the attachment ended: the backend was removed, and if it was added again since, its new attachment
-        // starts with the next event.
+        // starts with the next event or tick.
         public bool Attached => Attachment is { IsActive: true };
     }
 
     [IgnoreMember]
-    private EventBackend[] EventBackends()
+    private AttachedBackend[] AttachedBackends()
     {
-        if (_eventBackends != null) return _eventBackends;
-        var copy = new EventBackend[_backends.Count];
-        for (int i = 0; i < copy.Length; i++) copy[i] = new EventBackend(_backends[i]);
-        return _eventBackends = copy;
+        if (_attachedBackends != null) return _attachedBackends;
+        var copy = new AttachedBackend[_backends.Count];
+        for (int i = 0; i < copy.Length; i++) copy[i] = new AttachedBackend(_backends[i]);
+        return _attachedBackends = copy;
     }
 
     // The event a backend took at the Early stage, so the Unhandled offer of the same event skips the users.
@@ -326,7 +328,7 @@ public partial class EnhancedInput : Node
         // attachments current when the event came, and one that ended meanwhile gets the event no more. A backend added
         // meanwhile, or removed and added again, starts with the next event.
         if (stage != IntakeStage.Unhandled && _backends.Count > 0)
-            foreach (var entry in EventBackends())
+            foreach (var entry in AttachedBackends())
             {
                 if (!entry.Attached) continue;
                 var backend = entry.Backend;

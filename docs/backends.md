@@ -12,7 +12,7 @@ one it must keep.
 | When | What the host does |
 |---|---|
 | `EnhancedInput.AddBackend(backend)` | sets `backend.Host` and calls `Attached()`. If `Attached` throws, the backend is removed again (its devices disconnected) and the exception is rethrown. A backend belongs to one host at a time. |
-| Every host tick | before any user is ticked: runs what the backend [posted](#threads), then calls `Poll(delta)`. An exception from `Poll` is logged ([once per run](#when-a-backend-call-fails)); the other backends are still polled, and this one is polled again next tick. A backend may remove itself from `Poll`. |
+| Every host tick | before any user is ticked: runs what the backend [posted](#threads), then calls `Poll(delta)`. An exception from `Poll` is logged ([once per run](#when-a-backend-call-fails)); the other backends are still polled, and this one is polled again next tick. A backend may remove itself, or add or remove another backend, from `Poll` or from an action it posted. The tick polls the backends that were attached when it began and still are: one removed meanwhile is not polled, and one added meanwhile, or removed and added again (a new [attachment](#threads)), is first polled next tick, with that tick's `delta`. |
 | Every input event | `HandleEvent(event)`, once per event, before the users see it. Return true when the event was the backend's own (MIDI): the users then do not get it. One that throws has not taken the event: the other backends and the users still get it. A backend may remove itself, or add or remove another backend, from `HandleEvent`. The event goes on to the backends that were attached when it came and still are: one removed meanwhile is offered no more events, and one added meanwhile, or removed and added again (a new [attachment](#threads)), starts with the next event. What a backend that removed itself returned for the event still counts: true takes it. |
 | Haptics | `Rumble(device, weak, strong, seconds)`, `Rumble(..., frequency)` and `SetForceFeedback(device, force)` for its devices, when the user that owns the device plays them. |
 | `EnhancedInput.RemoveBackend(backend)` | disconnects each of its devices (actions reading them end), forgets its indices, calls `Detached()`, clears `Host` and drops what it posted and the host has not run yet. Freeing the host does the same, after stopping force feedback on its devices. |
@@ -30,7 +30,9 @@ with a tick.
 A backend that reads hardware on a thread of its own (a driver's callback, a socket) hands its readings over with
 `Post(action)`. `Post` is safe from any thread. The action runs on the main thread when the host next polls the
 backend, just before `Poll`, in the order posted. A failing action is reported and the others still run; one posted
-from a posted action waits for the next poll.
+from a posted action waits for the next poll. An action that removes its backend ends the attachment: its
+other actions are dropped, `Poll` is not called, and what is posted to the backend added again runs when that new
+attachment is first polled, next tick.
 
 Posting is open only while the backend is attached: from `AddBackend` (`Attached` included) until `RemoveBackend`.
 Each attachment is an object of its own, `Attachment` (a `BackendAttachment`). When the backend is removed, that
