@@ -1,3 +1,4 @@
+using System.Linq;
 using FluentAssertions;
 using Godot;
 using Godot.Collections;
@@ -112,6 +113,59 @@ public class LiveEditHandOffTests
     public void ACopiedBinding_HasListsNobodyElseHolds()
     {
         var binding = Make.Bind(Make.Action("jump"), Key.K);
-        binding.CopyBinding().ListsShared.Should().BeFalse("the copy's lists are its own: nobody holds a reference to them");
+        binding.Triggers.Add(new PressedTrigger());
+        binding.Modifiers.Add(new NegateModifier());
+        var copy = binding.CopyBinding();
+        copy.ModifiersShared.Should().BeFalse("the copy's lists are its own: nobody holds a reference to them");
+        copy.TriggersShared.Should().BeFalse();
+    }
+
+    [Fact]
+    public void AListSetToNull_IsReplacedByOneNobodyElseHolds()
+    {
+        var binding = Make.Bind(Make.Action("jump"), Key.K);
+        binding.Triggers = new Array<InputTrigger>();
+        binding.TriggersShared.Should().BeTrue();
+        binding.Triggers = null;
+        binding.TriggersShared.Should().BeFalse("the empty list the binding made in its place was never handed out");
+    }
+
+    // Each list is tracked on its own: a game that edits only triggers through the getter pays nothing for the
+    // modifier lists of the same bindings.
+    [Fact]
+    public void AHandedOutTriggerList_LeavesTheSameBindingsModifierListUnwatched()
+    {
+        var jump = Make.Action("jump");
+        var binding = Make.Bind(jump, Key.K);
+        var triggers = binding.Triggers;   // handed out
+        using var rig = new Rig().Add(Make.Context("C", binding));
+        rig.Tick();
+        Watched(rig.Player).Should().ContainSingle("the modifier list was never handed out or in").Which.Should().BeSameAs(triggers);
+        binding.ModifiersShared.Should().BeFalse();
+
+        // Handing the modifier list out later is seen (an edit through it before the next tick included).
+        binding.Modifiers.Add(new NegateModifier());
+        rig.Press(Key.K).Tick();
+        Watched(rig.Player).Should().HaveCount(2);
+        rig.Player.IsTriggered(jump).Should().BeTrue("negating a pressed key's value keeps it actuated");
+    }
+
+    [Fact]
+    public void AModifierListHandedOutAfterTheCompile_IsComparedWithWhatWasCompiled()
+    {
+        var move = Make.Action("move", ActionValueKind.Axis1D);
+        var binding = Make.Bind(move, Key.D);
+        using var rig = new Rig().Add(Make.Context("C", binding));
+        rig.Press(Key.D).Tick();
+        rig.Player.GetValue(move).AsFloat().Should().Be(1f);
+        binding.Modifiers.Add(new NegateModifier());   // the first hand-out and an edit, between two ticks
+        rig.Tick();
+        rig.Player.GetValue(move).AsFloat().Should().Be(-1f, "the list no longer holds what was compiled");
+    }
+
+    internal static System.Collections.Generic.List<object> Watched(InputPlayer player)
+    {
+        var field = typeof(InputPlayer).GetField("_watchedByList", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        return new System.Collections.Generic.List<object>(((System.Collections.IDictionary)field.GetValue(player)!).Keys.Cast<object>());
     }
 }

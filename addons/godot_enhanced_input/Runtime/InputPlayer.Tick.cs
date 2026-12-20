@@ -388,8 +388,8 @@ internal partial class InputPlayer
         foreach (var entry in _ordered)
             if (entry.Context.BindingList.Shared && (entry.PlanItems == null || !entry.Context.BindingList.Items.RecursiveEqual(entry.PlanItems))) return true;
         if (_watchedLists.Count != 0 && !_watchedLists.RecursiveEqual(_watchedSnapshot)) return true;
-        // A binding handed its modifier or trigger lists out for the first time since the compile (rare: once in a
-        // binding's life). An edit through the new alias may already have happened: its lists are compared item by item
+        // A binding handed its modifier or trigger list out (or took one in) since the compile (rare: once per list a
+        // binding holds). An edit through the new alias may already have happened: its lists are compared item by item
         // with what was compiled, then watched like the rest. Reading a list is no edit, so nothing is compiled again.
         if (_watchedListsVersion != ActionBinding.SharedListsVersion && !WatchNewlySharedLists()) return true;
         return false;
@@ -403,11 +403,19 @@ internal partial class InputPlayer
         foreach (var compiled in _plan)
         {
             var binding = compiled.Binding;
-            if (binding == null || !binding.ListsShared || compiled.ListsWatched) continue;
-            if (!SameItems(binding.ModifierList, compiled.Modifiers) || !SameItems(binding.TriggerList, compiled.Triggers)) return false;
-            Watch(binding.ModifierList);
-            Watch(binding.TriggerList);
-            compiled.ListsWatched = true;
+            if (binding == null) continue;
+            if (binding.ModifiersShared && !compiled.ModifiersWatched)
+            {
+                if (!SameItems(binding.ModifierList, compiled.Modifiers)) return false;
+                Watch(binding.ModifierList);
+                compiled.ModifiersWatched = true;
+            }
+            if (binding.TriggersShared && !compiled.TriggersWatched)
+            {
+                if (!SameItems(binding.TriggerList, compiled.Triggers)) return false;
+                Watch(binding.TriggerList);
+                compiled.TriggersWatched = true;
+            }
         }
         return true;
     }
@@ -846,13 +854,12 @@ internal partial class InputPlayer
         compiled.Triggers = Snapshot(resolved.TriggerList, compiled.Triggers);
         compiled.HasTriggers = HasTriggers(compiled.Triggers);
         RecordSources(compiled, source);
-        // Lists that may change through an alias: the binding's own once handed out, and any a layout gives instead.
-        compiled.ListsWatched = binding.ListsShared || !ReferenceEquals(resolved.ModifierList, binding.ModifierList) || !ReferenceEquals(resolved.TriggerList, binding.TriggerList);
-        if (compiled.ListsWatched)
-        {
-            if (resolved.ModifierList != null) Watch(resolved.ModifierList);
-            if (resolved.TriggerList != null) Watch(resolved.TriggerList);
-        }
+        // Lists that may change through an alias: the binding's own once handed out (or in), and any a layout gives
+        // instead. Each list on its own: one handed out leaves the other unwatched.
+        compiled.ModifiersWatched = binding.ModifiersShared || !ReferenceEquals(resolved.ModifierList, binding.ModifierList);
+        compiled.TriggersWatched = binding.TriggersShared || !ReferenceEquals(resolved.TriggerList, binding.TriggerList);
+        if (compiled.ModifiersWatched && resolved.ModifierList != null) Watch(resolved.ModifierList);
+        if (compiled.TriggersWatched && resolved.TriggerList != null) Watch(resolved.TriggerList);
         if (!CompilesSafely(compiled))
         {
             // A stage of the project's threw while the plan read what it needs of it: the binding is left out, as a
