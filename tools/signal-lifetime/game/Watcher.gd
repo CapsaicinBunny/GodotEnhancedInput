@@ -47,6 +47,10 @@ func _on_user_created(user) -> void:
 	user.control_schemes.ControlSchemeChanged.connect(func(s): heard("ControlSchemeChanged", id(s)))
 
 # The custom predicate of the odd players' pad binding.
+func watch_capture(capture) -> void:
+	capture.Completed.connect(func(s): heard("CaptureCompleted", id(s), 1 if s != null else 2))
+
+
 func allow(scope) -> bool:
 	return scope != null
 

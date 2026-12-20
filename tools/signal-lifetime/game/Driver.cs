@@ -21,7 +21,7 @@ public partial class Driver : Node
     {
         "UnclaimedDeviceUsed", "DeviceConnectionChanged", "UserCreated", "UserClosed",
         "DeviceLost", "DeviceRegained", "RouteChanged", "ActionStarted", "ActionTriggered", "ActionCompleted",
-        "SequenceEvent", "Closed", "RebindCaptured", "ControlSchemeChanged",
+        "SequenceEvent", "Closed", "RebindCaptured", "ControlSchemeChanged", "CaptureCompleted",
     };
     private const long P = 2147483647;
     private const int UnclaimedPad = 7;
@@ -184,6 +184,7 @@ public partial class Driver : Node
     private void OnClosed() => Heard(0, "Closed");
     private void OnRebindCaptured(string id, InputSource s) => Heard(0, "RebindCaptured", Id(s));
     private void OnControlSchemeChanged(InputControlScheme s) => Heard(0, "ControlSchemeChanged", Id(s));
+    private void OnCaptureCompleted(InputSource s) => Heard(0, "CaptureCompleted", Id(s), s != null ? 1 : 2);
 
     // ------------------------------------------------------------------ the players
 
@@ -259,10 +260,13 @@ public partial class Driver : Node
                 {
                     var key = _rebindKeys[_rebinds++ & 1];
                     _capturing = key;
-                    capture.Completed += s => { if (s == null) _wrong++; else CheckCaptured(s); };
+                    capture.Connect(RebindCapture.SignalName.Completed, new Callable(this, MethodName.OnCaptureCompleted));
+                    capture.Connect(RebindCapture.SignalName.Completed, Callable.From((InputSource s) => Heard(1, "CaptureCompleted", Id(s), s != null ? 1 : 2)));
+                    capture.Completed += s => { Heard(2, "CaptureCompleted", Id(s), s != null ? 1 : 2); if (s == null) _wrong++; else CheckCaptured(s); };
+                    _watcher.Call("watch_capture", capture);
                     q.User.Feed(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true });
                     q.User.Feed(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = false });
-                    Expect("RebindCaptured");
+                    Expect("RebindCaptured"); Expect("CaptureCompleted");
                 }
                 break;
             case 3:   // the control scheme switches and back

@@ -35,6 +35,7 @@ foreach ($spec in $Modes) {
         $clock = [System.Diagnostics.Stopwatch]::StartNew()
         $p = Start-Process -FilePath $Godot -ArgumentList @("--headless", "--path", "`"$Project`"", "--", $gc, $frames, $players) `
             -RedirectStandardOutput $log -RedirectStandardError "$log.err" -NoNewWindow -PassThru
+        $null = $p.Handle   # keeps the exit code readable after WaitForExit(timeout) (a Start-Process quirk)
         $hung = -not $p.WaitForExit(900000)
         if ($hung) { $p.Kill(); $p.WaitForExit() }
         $clock.Stop()
