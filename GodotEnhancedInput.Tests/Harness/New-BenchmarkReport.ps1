@@ -46,6 +46,7 @@ function Get-PlatformName([string] $folder) {
         default { return $folder }
     }
 }
+function Short([string] $sha) { if ($sha) { $sha.Substring(0, [math]::Min(7, $sha.Length)) } else { '?' } }
 function Read-KeyValues([string] $file) {
     $map = [ordered]@{}
     if (Test-Path -LiteralPath $file) {
@@ -98,7 +99,7 @@ foreach ($platform in $platforms) {
     foreach ($key in $data[$platform].Comparisons.Keys) {
         $info = $data[$platform].Comparisons[$key].Info
         if (!$comparisonInfo.Contains($key)) { $comparisonInfo[$key] = [ordered]@{} }
-        foreach ($k in 'name', 'ref', 'sha', 'command') { if ($info[$k] -and !$comparisonInfo[$key][$k]) { $comparisonInfo[$key][$k] = $info[$k] } }
+        foreach ($k in 'name', 'ref', 'sha', 'command', 'measured-is') { if ($info[$k] -and !$comparisonInfo[$key][$k]) { $comparisonInfo[$key][$k] = $info[$k] } }
     }
 }
 function Get-ComparisonState([string] $platform, [string] $key) {
@@ -119,8 +120,14 @@ function Get-ComparisonLabel([string] $key) {
 # Compared on at least one platform: gets a view. Skipped everywhere (same code, no tag): a note. Not stored somewhere: a prompt.
 $measured = @($comparisonKeys | Where-Object { $k = $_; @($platforms | Where-Object { (Get-ComparisonState $_ $k) -eq 'compared' }).Count -gt 0 })
 $skippedNotes = @(foreach ($key in $comparisonKeys) {
-    $reasons = @($platforms | ForEach-Object { $c = $data[$_].Comparisons[$key]; if ($c -and $c.Info['skipped']) { $c.Info['skipped'] } } | Select-Object -Unique)
-    if ($reasons.Count -and $measured -notcontains $key) { "Not compared with $(Get-ComparisonLabel $key): $($reasons -join '; ')." }
+    if ($measured -contains $key) { continue }
+    # Not comparable names what differs on each platform; any other skip has one reason for all.
+    $reasons = @($platforms | ForEach-Object {
+        $c = $data[$_].Comparisons[$key]
+        if ($c -and $c.Info['incompatible']) { "not comparable on $($_) ($($c.Info['incompatible']))" }
+        elseif ($c -and $c.Info['skipped']) { $c.Info['skipped'] }
+    } | Select-Object -Unique)
+    if ($reasons.Count) { "Not compared with $(Get-ComparisonLabel $key): $($reasons -join '; ')." }
 })
 $prompts = @(foreach ($key in $comparisonKeys) {
     $where = @($platforms | Where-Object { (Get-ComparisonState $_ $key) -eq 'not-stored' })
@@ -242,15 +249,19 @@ function Get-OwnRows([string] $platform, [string] $modeKey) {
         [pscustomobject]@{
             Name = $w.name; Group = Get-Group $w.name
             Median = & $value 'median'; P95 = & $value 'p95'; P99 = & $value 'p99'
-            Bytes = if ($bytes.Count) { ($bytes | Measure-Object -Maximum).Maximum } else { $null }
-            Missed = if ($missed.Count) { ($missed | Measure-Object -Sum).Sum } else { $null }
+            Bytes = if ($bytes.Count) { [long[]]$bytes } else { $null }
+            Missed = if ($missed.Count) { [long[]]$missed } else { $null }
         }
     }
 }
-# Both runs of one metric, as "1,234 / 1,240" (µs).
+# Both runs of one metric, as "1,234 / 1,240" (µs), or of a count, as "0 / 0".
 function Format-Runs($values) {
     if ($null -eq $values) { return '—' }
     return (@($values | ForEach-Object { Format-Us $_ }) -join ' / ')
+}
+function Format-Counts($values) {
+    if ($null -eq $values) { return '—' }
+    return (@($values | ForEach-Object { $_.ToString('#,0', $inv) }) -join ' / ')
 }
 $ownModes = @{}
 foreach ($platform in $platforms) {
@@ -301,8 +312,29 @@ function Get-PlatformState([string] $platform) {
 $state = @{}
 foreach ($platform in $platforms) { $state[$platform] = Get-PlatformState $platform }
 
+# A newer baseline being slower than an older measured revision is a regression of that baseline: said in the headline,
+# since the measured revision's own result (passed) would otherwise read as good news about it.
+$baselineRegressions = @(foreach ($key in $measured) {
+    if ($comparisonInfo[$key]['measured-is'] -ne 'older') { continue }
+    $n = ($platforms | ForEach-Object { $state[$_].Counts[$key].Faster } | Measure-Object -Sum).Sum
+    if ($n) { @{ Key = $key; Count = $n } }
+})
 $candidateSha = @($platforms | ForEach-Object { $data[$_].Measured['sha'] } | Where-Object { $_ } | Select-Object -Unique)
 $candidateRef = @($platforms | ForEach-Object { $data[$_].Measured['ref'] } | Where-Object { $_ } | Select-Object -Unique) -join ', '
+# The measured revision by name everywhere, so no table leaves the reader to work out which side is which.
+$candidateName = if ($candidateRef) { $candidateRef } elseif ($candidateSha.Count) { Short ($candidateSha -join ',') } else { 'the measured revision' }
+# Which way one comparison runs: the measured revision is newer than, older than, or diverged from the stored one.
+function Get-Relation([string] $key) { $comparisonInfo[$key]['measured-is'] }
+function Get-DirectionText([string] $key) {
+    $base = Get-ComparisonLabel $key
+    $text = "Percentages are $candidateName relative to $($base): ▲ slower means $candidateName took longer than $base, ▼ faster means it took less time."
+    switch (Get-Relation $key) {
+        'older' { $text += " $candidateName is OLDER than $($base): ▼ faster here means $base became slower since $candidateName (a regression of $base), not an improvement." }
+        'diverged' { $text += " Neither revision contains the other: a difference is not a change made by either one alone." }
+        'unknown' { $text += " Which of the two is newer could not be determined." }
+    }
+    return $text
+}
 $overall = if (@($platforms | Where-Object { $state[$_].State -in 'failed', 'missing' }).Count) { 'failed' }
     elseif (@($platforms | Where-Object { $state[$_].State -eq 'warned' }).Count) { 'warned' } else { 'passed' }
 
@@ -342,24 +374,27 @@ function Get-ComparisonCell([string] $platform, [string] $key) {
         default { return '—' }
     }
 }
-$StatusLegend = 'Result: ✅ passed (this revision''s correctness and allocation gates passed) · ⚠️ performance warning (gates passed; a timing regressed by over 10 % against a comparable baseline) · ❌ failed (a gate failed, or this revision''s results are missing). Comparisons: slower / faster / noise counts, ≠ not comparable (the stored baseline ran on a different CPU, SDK or measurement code: timings are not compared, gates still are), ∅ missing baseline (no stored measurement yet), same code (nothing to compare).'
-function Short([string] $sha) { if ($sha) { $sha.Substring(0, [math]::Min(7, $sha.Length)) } else { '?' } }
+$StatusLegend = 'Result: ✅ passed (the measured revision''s correctness and allocation gates passed) · ⚠️ performance warning (gates passed; the measured revision is over 10 % slower than a comparable baseline on a timing) · ❌ failed (a gate failed, or the measured revision''s results are missing: the job failed or was cancelled). Comparisons: slower / faster / noise counts, ≠ not comparable (the stored baseline ran on a different CPU, SDK or measurement code: timings are not compared, gates still are), ∅ missing baseline (no stored measurement yet), same code (nothing to compare).'
 function Enc([string] $s) { [System.Net.WebUtility]::HtmlEncode($s) }
 function Format-MdCell([string] $s) { $s -replace '\|', '\|' }
 function Get-BaselineText([string] $key, [switch] $Markdown) {
     $label = Get-ComparisonLabel $key; $sha = Short $comparisonInfo[$key]['sha']
-    $what = switch ($key) { 'main' { 'what this change does' } 'release' { 'change since the latest release' } default { '' } }
+    # Only a newer measured revision is "a change" on top of its baseline.
+    $what = if ((Get-Relation $key) -eq 'newer') { switch ($key) { 'main' { 'what this change does' } 'release' { 'change since the latest release' } default { 'change since it' } } }
+        elseif ((Get-Relation $key) -eq 'older') { "newer than $candidateName" } else { '' }
     if ($Markdown) { return "**$label** ``$sha``$(if ($what) { " ($what)" })" }
     return "<b>$(Enc $label)</b> <code>$sha</code>$(if ($what) { " <span class='muted'>($what)</span>" })"
 }
 
 # ---- Markdown summary ----------------------------------------------------------------------------------------------
 $md = [System.Collections.Generic.List[string]]::new()
-$headline = switch ($overall) { 'failed' { '❌ a correctness gate failed or results are missing' } 'warned' { '⚠️ timing regressions over 10 % (see below)' } default { '✅ no failures, no timing regressions over 10 %' } }
+$headline = switch ($overall) { 'failed' { '❌ a correctness gate failed or results are missing' } 'warned' { "⚠️ $candidateName over 10 % slower than a baseline on some timings (see below)" } default { "✅ no failures; $candidateName nowhere over 10 % slower than a baseline" } }
+foreach ($b in $baselineRegressions) { $headline += " · ⚠️ $(Get-ComparisonLabel $b.Key) is over 10 % slower than the older $candidateName on $($b.Count) timing(s)" }
 if ($prompts.Count) { $headline += ' · ⚠️ baselines without stored results' }
 $md.Add("## Runtime benchmarks: $headline")
 $md.Add('')
 $md.Add("Measured ``$(Short ($candidateSha -join ','))``$(if ($candidateRef) { " ($(Format-MdCell $candidateRef))" }) twice on each platform$(if ($measured.Count) { ", compared with stored measurements of $(($measured | ForEach-Object { Get-BaselineText $_ -Markdown }) -join ' and ')" }).")
+foreach ($key in $measured) { $md.Add(''); $md.Add("**Direction, against $(Format-MdCell (Get-ComparisonLabel $key))**: $(Format-MdCell (Get-DirectionText $key))") }
 foreach ($note in $skippedNotes) { $md.Add(''); $md.Add($note) }
 if ($prompts.Count) {
     $md.Add('')
@@ -392,7 +427,7 @@ if ($measured.Count) {
         }
     }
     $md.Add('')
-    $md.Add("🟥 slower / 🟩 faster: both runs of this revision beyond both stored baseline runs by over $([math]::Round($Threshold * 100)) %; each square is 10 % (at most five). ⬜ within noise. Percentages compare the mean of two runs on each side. The baseline was measured in an earlier run, so runner hardware can differ: check the notes.")
+    $md.Add("🟥 slower / 🟩 faster: both runs of $candidateName beyond both stored baseline runs by over $([math]::Round($Threshold * 100)) %; each square is 10 % (at most five). ⬜ within noise. Percentages compare the mean of two runs on each side. The baseline was measured in an earlier run, so runner hardware can differ: check the notes.")
 }
 
 function Add-CrossPlatformTable([string] $viewKey, [string] $metric) {
@@ -415,7 +450,9 @@ function Add-CrossPlatformTable([string] $viewKey, [string] $metric) {
 foreach ($key in $measured) {
     $label = Get-ComparisonLabel $key
     $md.Add('')
-    $md.Add("### Median time per workload against $label (shared process)")
+    $md.Add("### Median time of $(Format-MdCell $candidateName) against $label (shared process)")
+    $md.Add('')
+    $md.Add((Format-MdCell (Get-DirectionText $key)))
     Add-CrossPlatformTable "$key/shared-process" 'Median'
     foreach ($extra in @(@{ Mode = 'isolated-latency'; Metric = 'Median'; Title = 'isolated latency, median' }, @{ Mode = 'isolated-latency'; Metric = 'P99'; Title = 'isolated latency, p99' }, @{ Mode = 'shared-process'; Metric = 'P99'; Title = 'shared process, p99' }, @{ Mode = 'tiering-disabled'; Metric = 'Median'; Title = 'tiering disabled (diagnostic), median' })) {
         $md.Add('')
@@ -426,7 +463,7 @@ foreach ($key in $measured) {
     }
 }
 
-# Biggest regressions and improvements across every platform, comparison and mode, with absolute times for scale.
+# Largest slowdowns and speedups of the measured revision across every platform, comparison and mode, with absolute times for scale.
 $ranked = foreach ($platform in $platforms) {
     foreach ($view in $Views) {
         foreach ($r in $rows[$platform][$view.Key]) {
@@ -439,13 +476,15 @@ $ranked = foreach ($platform in $platforms) {
         }
     }
 }
-foreach ($list in @(@{ Title = 'Biggest regressions'; Status = 'slower'; Desc = $true }, @{ Title = 'Biggest improvements'; Status = 'faster'; Desc = $false })) {
+# Named by what was measured against what: an older revision being faster is a slowdown of the baseline, not a gain.
+$rankLists = @(@{ Title = "Where $candidateName is slower than the baseline"; Status = 'slower'; Desc = $true }, @{ Title = "Where $candidateName is faster than the baseline"; Status = 'faster'; Desc = $false })
+foreach ($list in $rankLists) {
     $items = @($ranked | Where-Object { $_.Stat.Status -eq $list.Status } | Sort-Object { $_.Stat.Change } -Descending:$list.Desc | Select-Object -First 8)
     if ($items.Count -eq 0) { continue }
     $md.Add('')
     $md.Add("### $($list.Title)")
     $md.Add('')
-    $md.Add('| | Platform | Against | Mode | Workload | Metric | Baseline → candidate (µs) |')
+    $md.Add("| | Platform | Against (baseline) | Mode | Workload | Metric | Baseline → $(Format-MdCell $candidateName) (µs) |")
     $md.Add('| ---: | --- | --- | --- | --- | --- | ---: |')
     foreach ($i in $items) {
         $md.Add("| $(Format-Pct $i.Stat.Change) | $($i.Platform) | $(Format-MdCell $i.Against) | $($i.Mode) | $(Format-MdCell $i.Name) | $($i.Metric) | $(Format-Us $i.Stat.Before) → $(Format-Us $i.Stat.After) |")
@@ -469,14 +508,12 @@ foreach ($platform in $platforms) {
     $md.Add("<details><summary><b>$platform</b>: every measurement</summary>")
     foreach ($mode in $ownModes[$platform]) {
         $md.Add('')
-        $md.Add("**This revision · $($mode.Label)**: $($mode.Note) Both runs.")
+        $md.Add("**$(Format-MdCell $candidateName) (measured) · $($mode.Label)**: $($mode.Note) Both runs, separated by /.")
         $md.Add('')
         $md.Add('| Workload | Median (µs) | p95 | p99 | Allocated (B) | Missed |')
         $md.Add('| --- | ---: | ---: | ---: | ---: | ---: |')
         foreach ($r in (Get-OwnRows $platform $mode.Key | Sort-Object Group, Name)) {
-            $missed = if ($null -ne $r.Missed) { "$($r.Missed)" } else { '—' }
-            $bytes = if ($null -ne $r.Bytes) { "$($r.Bytes)" } else { '—' }
-            $md.Add("| $(Format-MdCell $r.Name) | $(Format-Runs $r.Median) | $(Format-Runs $r.P95) | $(Format-Runs $r.P99) | $bytes | $missed |")
+            $md.Add("| $(Format-MdCell $r.Name) | $(Format-Runs $r.Median) | $(Format-Runs $r.P95) | $(Format-Runs $r.P99) | $(Format-Counts $r.Bytes) | $(Format-Counts $r.Missed) |")
         }
     }
     if (!$ownModes[$platform].Count -and !$Views.Count) { $md.Add(''); $md.Add('_No results._') }
@@ -486,7 +523,7 @@ foreach ($platform in $platforms) {
         $md.Add("**$(Format-MdCell ($view.Label.Substring(0, 1).ToUpperInvariant() + $view.Label.Substring(1)))**: $($view.Mode.Note)")
         if ($list.Count -eq 0) { $md.Add(''); $md.Add('_No results._'); continue }
         $md.Add('')
-        $md.Add('| Workload | Median (µs) | p95 | p99 | Allocated (B) | Missed | Result |')
+        $md.Add("| Workload | Median (µs), baseline → $(Format-MdCell $candidateName) | p95 | p99 | Allocated (B) | Missed | $(Format-MdCell $candidateName) is |")
         $md.Add('| --- | ---: | ---: | ---: | ---: | ---: | --- |')
         foreach ($r in $list) {
             $cell = { param($s) if ($s) { "$(Format-Us $s.Before) → $(Format-Us $s.After) ($(Format-Pct $s.Change))" } else { '—' } }
@@ -641,7 +678,7 @@ function Get-MeasurementTable($list) {
     if ($list.Count -eq 0) { return "<p class='muted'>No results.</p>" }
     $sb = [Text.StringBuilder]::new()
     [void]$sb.Append("<div class='table-wrap'><table><thead><tr><th>Workload</th><th>Result</th>")
-    foreach ($h in 'Median', 'p95', 'p99') { [void]$sb.Append("<th colspan='2'>$h (µs): baseline runs → candidate runs</th>") }
+    foreach ($h in 'Median', 'p95', 'p99') { [void]$sb.Append("<th colspan='2'>$h (µs): baseline runs → $(Enc $candidateName) runs</th>") }
     [void]$sb.Append('<th>Allocated (B)</th><th>Missed</th></tr></thead><tbody>')
     foreach ($r in ($list | Sort-Object Group, Name)) {
         [void]$sb.Append("<tr><td>$(Enc $r.Name)</td><td class='status $($r.Status)'>$($StatusText[$r.Status])</td>")
@@ -659,16 +696,14 @@ function Get-MeasurementTable($list) {
 }
 
 function Get-OwnMeasurementsHtml([string] $platform) {
-    if (!$ownModes[$platform].Count) { return "<p class='muted'>No measurements of this revision.</p>" }
+    if (!$ownModes[$platform].Count) { return "<p class='muted'>No measurements of $(Enc $candidateName).</p>" }
     $sb = [Text.StringBuilder]::new()
     foreach ($mode in $ownModes[$platform]) {
-        [void]$sb.Append("<h3>This revision · $(Enc $mode.Label)</h3><p class='muted'>$(Enc $mode.Note) Both runs.</p>")
+        [void]$sb.Append("<h3>$(Enc $candidateName) (measured) · $(Enc $mode.Label)</h3><p class='muted'>$(Enc $mode.Note) Both runs, separated by /.</p>")
         [void]$sb.Append("<div class='table-wrap'><table><thead><tr><th>Workload</th><th>Median (µs)</th><th>p95</th><th>p99</th><th>Allocated (B)</th><th>Missed</th></tr></thead><tbody>")
         foreach ($r in (Get-OwnRows $platform $mode.Key | Sort-Object Group, Name)) {
-            $missed = if ($null -ne $r.Missed) { "$($r.Missed)" } else { '—' }
-            $bytes = if ($null -ne $r.Bytes) { "$($r.Bytes)" } else { '—' }
-            $cls = if ($r.Missed -gt 0) { " class='failed'" } else { '' }
-            [void]$sb.Append("<tr><td>$(Enc $r.Name)</td><td class='num'>$(Format-Runs $r.Median)</td><td class='num'>$(Format-Runs $r.P95)</td><td class='num'>$(Format-Runs $r.P99)</td><td class='num'>$bytes</td><td class='num'><span$cls>$missed</span></td></tr>")
+            $cls = if (@($r.Missed | Where-Object { $_ -gt 0 }).Count) { " class='failed'" } else { '' }
+            [void]$sb.Append("<tr><td>$(Enc $r.Name)</td><td class='num'>$(Format-Runs $r.Median)</td><td class='num'>$(Format-Runs $r.P95)</td><td class='num'>$(Format-Runs $r.P99)</td><td class='num'>$(Format-Counts $r.Bytes)</td><td class='num'><span$cls>$(Format-Counts $r.Missed)</span></td></tr>")
         }
         [void]$sb.Append('</tbody></table></div>')
     }
@@ -736,8 +771,9 @@ $($css.ToString())
 </style></head><body>
 "@
 foreach ($t in $tabs) { Add-Html "<input class='tab-input' type='radio' name='tab' id='tab-$(Get-Slug $t)'$(if ($t -eq 'Overview') { ' checked' }) aria-label='$(Enc $t)'>" }
-$overallText = switch ($overall) { 'failed' { '❌ A correctness gate failed or results are missing.' } 'warned' { '⚠️ No correctness failures; some timings regressed by over 10 %.' } default { '✅ No correctness failures and no timing regressions over 10 %.' } }
+$overallText = switch ($overall) { 'failed' { '❌ A correctness gate failed or results are missing.' } 'warned' { "⚠️ No correctness failures; $(Enc $candidateName) is over 10 % slower than a baseline on some timings." } default { "✅ No correctness failures; $(Enc $candidateName) is nowhere over 10 % slower than a baseline." } }
 $against = if ($measured.Count) { " · against $(($measured | ForEach-Object { Get-BaselineText $_ }) -join ' and ')" } elseif ($skippedNotes.Count) { " · $(Enc ($skippedNotes -join ' ')) Its own measurements are on each platform's tab." } else { ' · no stored baseline to compare with' }
+foreach ($b in $baselineRegressions) { $overallText += " ⚠️ $(Enc (Get-ComparisonLabel $b.Key)) is over 10 % slower than the older $(Enc $candidateName) on $($b.Count) timing(s) (a regression of $(Enc (Get-ComparisonLabel $b.Key)))." }
 if ($prompts.Count) { $overallText += ' ⚠️ Some baselines have no stored results (below).' }
 Add-Html "<header><h1>Runtime benchmarks</h1><div>$overallText</div><div class='muted'>Measured <code>$(Enc (Short ($candidateSha -join ',')))</code>$(if ($candidateRef) { " ($(Enc $candidateRef))" })$against$(if ($RunUrl) { " · <a href='$(Enc $RunUrl)'>workflow run</a>" }) · generated $([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm', $inv)) UTC</div></header>"
 Add-Html '<nav aria-label="Platforms">'
@@ -747,7 +783,7 @@ foreach ($t in $tabs) {
 }
 Add-Html '</nav><main>'
 
-$legend = "<div class='legend'><span><span class='swatch' style='background:var(--slower)'></span>▲ slower: both runs of this revision over $([math]::Round($Threshold * 100)) % above both stored baseline runs</span><span><span class='swatch' style='background:var(--faster)'></span>▼ faster: both over $([math]::Round($Threshold * 100)) % below</span><span><span class='swatch' style='background:var(--noise)'></span>within noise</span><span><span class='swatch' style='background:var(--band)'></span>±$([math]::Round($NoiseBand * 100)) % band</span><span>dashed lines ±$([math]::Round($Threshold * 100)) % · whisker: range the four runs allow · » beyond the axis</span></div>"
+$legend = "<div class='legend'><span><span class='swatch' style='background:var(--slower)'></span>▲ slower: both runs of $(Enc $candidateName) over $([math]::Round($Threshold * 100)) % above both stored baseline runs</span><span><span class='swatch' style='background:var(--faster)'></span>▼ faster: both over $([math]::Round($Threshold * 100)) % below</span><span><span class='swatch' style='background:var(--noise)'></span>within noise</span><span><span class='swatch' style='background:var(--band)'></span>±$([math]::Round($NoiseBand * 100)) % band</span><span>dashed lines ±$([math]::Round($Threshold * 100)) % · whisker: range the four runs allow · » beyond the axis</span></div>"
 
 function Get-PromptHtml {
     if (!$prompts.Count) { return '' }
@@ -758,6 +794,7 @@ function Get-PromptHtml {
 # Overview
 Add-Html "<section class='panel' id='panel-overview'>"
 Add-Html (Get-PromptHtml)
+foreach ($key in $measured) { Add-Html "<div class='note$(if ((Get-Relation $key) -eq 'older') { ' prompt' })'><b>Direction, against $(Enc (Get-ComparisonLabel $key))</b>: $(Enc (Get-DirectionText $key))</div>" }
 foreach ($note in $skippedNotes) { Add-Html "<div class='note'>$(Enc $note)</div>" }
 Add-Html "<div class='cards'>"
 foreach ($platform in $platforms) {
@@ -790,19 +827,19 @@ if ($measured.Count) {
 }
 $platformLegend = ($platforms | ForEach-Object { "<span><svg width='14' height='14' viewBox='0 0 14 14'>$(Get-Marker $_ 7 7)</svg> $(Enc $_)</span>" }) -join ''
 foreach ($key in $measured) {
-    Add-Html "<h2>Median change against $(Enc (Get-ComparisonLabel $key)), every platform</h2><p class='muted'>Shared-process runs. Each platform is compared only with its own stored baseline; absolute times are not comparable across platforms.</p>"
+    Add-Html "<h2>Median change of $(Enc $candidateName) against $(Enc (Get-ComparisonLabel $key)), every platform</h2><p class='muted'>$(Enc (Get-DirectionText $key)) Shared-process runs. Each platform is compared only with its own stored baseline; absolute times are not comparable across platforms.</p>"
     Add-Html "<div class='legend'>$platformLegend</div>$(Get-PlatformDotChart "$key/shared-process")"
 }
-foreach ($list in @(@{ Title = 'Biggest regressions'; Status = 'slower'; Desc = $true }, @{ Title = 'Biggest improvements'; Status = 'faster'; Desc = $false })) {
+foreach ($list in $rankLists) {
     if (!$measured.Count) { break }
     $items = @($ranked | Where-Object { $_.Stat.Status -eq $list.Status } | Sort-Object { $_.Stat.Change } -Descending:$list.Desc | Select-Object -First 12)
     Add-Html "<h3>$($list.Title)</h3>"
     if ($items.Count -eq 0) { Add-Html "<p class='muted'>None beyond the threshold.</p>"; continue }
-    Add-Html "<div class='table-wrap'><table><thead><tr><th>Change</th><th>Platform</th><th>Against</th><th>Mode</th><th>Workload</th><th>Metric</th><th>Baseline → this revision (µs)</th></tr></thead><tbody>"
+    Add-Html "<div class='table-wrap'><table><thead><tr><th>Change</th><th>Platform</th><th>Against (baseline)</th><th>Mode</th><th>Workload</th><th>Metric</th><th>Baseline → $(Enc $candidateName) (µs)</th></tr></thead><tbody>"
     foreach ($i in $items) { Add-Html "<tr><td class='num $($list.Status)'>$(Format-Pct $i.Stat.Change)</td><td>$(Enc $i.Platform)</td><td>$(Enc $i.Against)</td><td>$(Enc $i.Mode)</td><td>$(Enc $i.Name)</td><td>$($i.Metric)</td><td class='num'>$(Format-Us $i.Stat.Before) → $(Format-Us $i.Stat.After)</td></tr>" }
     Add-Html '</tbody></table></div>'
 }
-Add-Html "<h3>Correctness gates of this revision</h3><div class='table-wrap'><table><thead><tr><th>Platform</th>$(($Modes | ForEach-Object { "<th>$($_.Label)</th>" }) -join '')</tr></thead><tbody>"
+Add-Html "<h3>Correctness gates of $(Enc $candidateName)</h3><div class='table-wrap'><table><thead><tr><th>Platform</th>$(($Modes | ForEach-Object { "<th>$($_.Label)</th>" }) -join '')</tr></thead><tbody>"
 foreach ($platform in $platforms) {
     Add-Html "<tr><td>$(Enc $platform)</td>"
     foreach ($mode in $Modes) {
@@ -824,12 +861,12 @@ foreach ($platform in $platforms) {
     if ($platformProblems.Count) { Add-Html "<div class='alert'><b>Failures</b><ul>$(($platformProblems | ForEach-Object { "<li>$(Enc $_)</li>" }) -join '')</ul></div>" }
     if (!$Views.Count) {
         $why = @($skippedNotes)
-        Add-Html "<p class='muted'>Not compared with a stored baseline$(if ($why.Count) { ": $(Enc ($why -join ' '))" } else { '.' }) This revision's own measurements follow; its gates are on the Overview tab.</p>$(Get-PromptHtml)"
+        Add-Html "<p class='muted'>Not compared with a stored baseline$(if ($why.Count) { ": $(Enc ($why -join ' '))" } else { '.' }) The measurements of $(Enc $candidateName) follow; its gates are on the Overview tab.</p>$(Get-PromptHtml)"
         Add-Html (Get-OwnMeasurementsHtml $platform)
         Add-Html '</section>'
         continue
     }
-    Add-Html "<details><summary>This revision's own measurements</summary>$(Get-OwnMeasurementsHtml $platform)</details>"
+    Add-Html "<details><summary>Measurements of $(Enc $candidateName) alone (both runs)</summary>$(Get-OwnMeasurementsHtml $platform)</details>"
     $first = $true
     foreach ($view in $Views) {
         Add-Html "<input class='tab-input' type='radio' name='view-$(Get-Slug $platform)' id='view-$(Get-Slug $platform)-$(Get-Slug $view.Key)'$(if ($first) { ' checked' }) aria-label='$(Enc $view.Label)'>"
@@ -845,7 +882,7 @@ foreach ($platform in $platforms) {
     foreach ($view in $Views) {
         $list = $rows[$platform][$view.Key]; $r = Get-ViewResult $platform $view
         $compState = Get-ComparisonState $platform $view.Comparison
-        Add-Html "<div class='sub sub-$(Get-Slug $view.Key)'><p class='muted'>$(Enc $view.Mode.Note) Baseline: $(Get-StoredRunText $platform $view.Comparison).</p>"
+        Add-Html "<div class='sub sub-$(Get-Slug $view.Key)'><p class='muted'>$(Enc $view.Mode.Note) Baseline: $(Get-StoredRunText $platform $view.Comparison).</p><div class='note$(if ((Get-Relation $view.Comparison) -eq 'older') { ' prompt' })'>$(Enc (Get-DirectionText $view.Comparison))</div>"
         if ($compState -eq 'not-stored') { Add-Html "$(Get-PromptHtml)</div>"; continue }
         if ($compState -ne 'compared') { Add-Html "<p class='muted'>Not compared on this platform: $(Enc $data[$platform].Comparisons[$view.Comparison].Info['skipped']).</p></div>"; continue }
         if ($r -and $r.notMeasured) { Add-Html "<p class='muted'>Not compared: $(Enc $r.notMeasured).</p></div>"; continue }
@@ -854,7 +891,7 @@ foreach ($platform in $platforms) {
         $notes = Get-BaselineNotes $platform $view.Comparison
         if ($notes) { Add-Html "<div class='note'>⚠️ $(Enc ($notes -join '; '))</div>" }
         Add-Html $legend
-        Add-Html "<h3>Median change</h3>$(Get-DivergingChart $list 'Median' "$platform · $($view.Label): median time per tick, this revision against the stored baseline, sorted by change")"
+        Add-Html "<h3>Median change</h3>$(Get-DivergingChart $list 'Median' "$platform · $($view.Label): median time per tick, $candidateName against the stored baseline, sorted by change")"
         $tail = @($list | Where-Object { $_.P99 })
         if ($tail.Count) {
             Add-Html "<h3>Tail latency</h3><div class='grid-charts'><div><h4>p95</h4>$(Get-DivergingChart $tail 'P95' "$platform · $($view.Label): p95")</div><div><h4>p99</h4>$(Get-DivergingChart $tail 'P99' "$platform · $($view.Label): p99")</div></div>"
@@ -862,7 +899,7 @@ foreach ($platform in $platforms) {
         Add-Html (Get-ScalingCharts $list)
         if ($r.notes.Count) { Add-Html "<details><summary>Workloads only one side has ($($r.notes.Count))</summary><ul>$(($r.notes | ForEach-Object { "<li>$(Enc $_)</li>" }) -join '')</ul></details>" }
         if ($r.warnings.Count) { Add-Html "<details><summary>Timing warnings ($($r.warnings.Count))</summary><ul>$(($r.warnings | ForEach-Object { "<li>$(Enc $_)</li>" }) -join '')</ul></details>" }
-        Add-Html "<h3>Every measurement</h3><p class='muted'>Per-run values: baseline-1, baseline-2 (the stored measurement) → this run's two runs.</p>$(Get-MeasurementTable $list)</div>"
+        Add-Html "<h3>Every measurement</h3><p class='muted'>Per-run values: baseline-1, baseline-2 (the stored measurement of $(Enc (Get-ComparisonLabel $view.Comparison))) → the two runs of $(Enc $candidateName).</p>$(Get-MeasurementTable $list)</div>"
     }
     Add-Html '</div></section>'
 }

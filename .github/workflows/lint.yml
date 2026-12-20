@@ -98,6 +98,10 @@ jobs:
         shell: pwsh
         run: ./.github/scripts/Test-CIGates.ps1
 
+      - name: Verify the benchmark tooling (compatibility, report, fixtures, release summary; mocked inputs)
+        shell: pwsh
+        run: ./.github/scripts/Test-BenchmarkTooling.ps1
+
       - name: actionlint
         run: |
           archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"

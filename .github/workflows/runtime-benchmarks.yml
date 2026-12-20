@@ -339,13 +339,17 @@ jobs:
           has_runs() { compgen -G "$1/candidate-*.txt" > /dev/null; }
           for dir in "$raw"/vs-*; do
             [[ -f "$dir/stored/measured.txt" ]] || continue
-            for key in schema configuration engine os arch cpu cores dotnet godot-sdk fixtures; do
-              a=$(sed -n "s/^$key=//p" "$dir/stored/measured.txt")
-              b=$(sed -n "s/^$key=//p" "$raw/measured.txt")
-              if [[ -z "$a" || -z "$b" || "$a" != "$b" ]]; then
-                printf "%s: %s != %s\n" "$key" "$a" "$b" >> "$dir/incompatible.txt"
-              fi
-            done
+            # Which way the comparison runs, against the commit the stored results measured, so the report never reads
+            # an older revision being faster as an improvement of the newer one.
+            stored_sha=$(sed -n 's/^sha=//p' "$dir/stored/measured.txt")
+            if ! git cat-file -e "$stored_sha^{commit}" 2> /dev/null; then relation=unknown
+            elif [[ "$stored_sha" == "$TARGET_SHA" ]]; then relation=same
+            elif git merge-base --is-ancestor "$TARGET_SHA" "$stored_sha" 2> /dev/null; then relation=older
+            elif git merge-base --is-ancestor "$stored_sha" "$TARGET_SHA" 2> /dev/null; then relation=newer
+            else relation=diverged; fi
+            echo "measured-is=$relation" >> "$dir/baseline.txt"
+            bash .github/scripts/benchmark-compatibility.sh "$dir/stored/measured.txt" "$raw/measured.txt" > "$dir/incompatible.txt"
+            [[ -s "$dir/incompatible.txt" ]] || rm "$dir/incompatible.txt"
             if [[ -f "$dir/incompatible.txt" ]]; then
               {
                 echo "skipped=stored environment or measurement schema is incompatible; use controlled benchmarks"

@@ -175,17 +175,14 @@ jobs:
         run: bash .github/consumer-smoke/run.sh "$ZIP" "$GODOT" "$TEMPLATES"
 
       # What this release saves, captured by its own code. From 1.0.0-rc.1 on, commit the folder from the artifact to
-      # GodotEnhancedInput.Tests/Compatibility/Fixtures, and every later test run checks those files still load. Alphas
-      # and betas are not kept compatible (docs/support-policy.md): their capture is uploaded for inspection only, and a
-      # committed pre-release folder would be loaded by every later run as if it were supported (#179).
+      # GodotEnhancedInput.Tests/Compatibility/Fixtures, and every later test run checks those files still load. Other
+      # pre-releases (alphas, betas) are not kept compatible (docs/support-policy.md): their capture is uploaded for
+      # inspection only, and a committed pre-release folder would be loaded by every later run as if it were supported
+      # (#179). release-fixture-summary.sh says which, and Test-BenchmarkTooling.ps1 checks it.
       - name: Capture this release's compatibility fixtures
         run: |
           bash tools/compat/capture-fixtures.sh "$COMMIT" "$VERSION"
-          if [[ "$VERSION" =~ -(alpha|beta)(\.|$) ]]; then
-            echo "Compatibility fixtures of $VERSION captured for inspection only: $VERSION is a pre-release, so do not commit them (fixtures are committed from 1.0.0-rc.1 on)." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "Compatibility fixtures of $VERSION captured: commit the compat-fixtures artifact to GodotEnhancedInput.Tests/Compatibility/Fixtures/$VERSION." >> "$GITHUB_STEP_SUMMARY"
-          fi
+          bash .github/scripts/release-fixture-summary.sh "$VERSION" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the compatibility fixtures
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
