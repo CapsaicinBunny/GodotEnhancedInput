@@ -57,8 +57,9 @@ GodotEnhancedInput.Tests.Api.Behavior.BehaviorParityTests | ^ERROR: Attempt to d
 #   bridge-lifetime class of #169.
 # A read whose piece Godot cannot allocate (TextFiles.Faults.FailNextReadOf asks for 2^61 bytes): Godot's own allocation
 # failure, two "mem" and two "mem_new" lines and one resize error (with that size) for each of the class's 11 failed reads.
-# The maximums are those counts, so a real allocation failure anywhere else in the run is one too many and fails it; the
-# backtrace is not matched, as the runner's progress lines can come between it and the error.
-GodotEnhancedInput.Tests.ReadFailureTests | ^ERROR: Can't resize data to 2305843009213693952 elements\.$ | after: ^\s+at: FileAccess::get_buffer \( | max: 11
-GodotEnhancedInput.Tests.ReadFailureTests | ^ERROR: Parameter "mem" is null\.$ | after: ^\s+at: Memory::alloc_static \( | max: 22
-GodotEnhancedInput.Tests.ReadFailureTests | ^ERROR: Parameter "mem_new" is null\.$ | after: ^\s+at: CowData<unsigned char>::_alloc_exact \( | max: 22
+# The maximums are those counts, so a real allocation failure anywhere else in the run is one too many and fails it. The
+# "at:" line is matched with or without its class: Windows builds print "at: FileAccess::get_buffer (", Linux and macOS
+# builds "at: get_buffer (".
+GodotEnhancedInput.Tests.ReadFailureTests | ^ERROR: Can't resize data to 2305843009213693952 elements\.$ | after: ^\s+at: (FileAccess::)?get_buffer \( | max: 11
+GodotEnhancedInput.Tests.ReadFailureTests | ^ERROR: Parameter "mem" is null\.$ | after: ^\s+at: (Memory::)?alloc_static \( | max: 22
+GodotEnhancedInput.Tests.ReadFailureTests | ^ERROR: Parameter "mem_new" is null\.$ | after: ^\s+at: (CowData<unsigned char>::)?_alloc_exact \( | max: 22
