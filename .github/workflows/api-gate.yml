@@ -11,8 +11,8 @@ name: API gate
 # Jobs, each with only what it needs:
 #   resolve  checks the inputs and fixes the candidate and the trusted commit for every other job.
 #   build    no token, no secrets: compiles the baseline and the candidate (the trusted commit's project files with only
-#            the revision's addons/godot_enhanced_input, and the packaged add-on in a clean project). Nothing it
-#            compiles is run.
+#            the revision's addons/godot_enhanced_input, and the packaged add-on in a clean project), each in Debug,
+#            ExportDebug and ExportRelease. Nothing it compiles is run.
 #   judge    read-only: re-makes each package with git archive and checks it against what build compiled, lists every
 #            assembly with the trusted checker (metadata only), checks the trust record and judges.
 #   report   decides (.github/api-gate/decide.sh: success only from a finished judge's pass about this very candidate
@@ -171,18 +171,20 @@ jobs:
             cmp -s "$RUNNER_TEMP/$name.zip" "built/$name/package.zip" || { echo "::error::The $name package differs."; exit 1; }
             mkdir -p "src/$name" && unzip -q "$RUNNER_TEMP/$name.zip" -d "src/$name"
           done
-      - name: List the assemblies (metadata only)
+      - name: List the assemblies (metadata only), in every configuration
         run: |
-          dotnet gate/ApiGate.dll list --assembly built/baseline/package/ConsumerSmoke.dll --out lists/baseline --source src/baseline
-          dotnet gate/ApiGate.dll list --assembly built/baseline/source/GodotEnhancedInput.dll --out lists/baseline-source --source src/baseline
-          dotnet gate/ApiGate.dll list --assembly built/candidate/source/GodotEnhancedInput.dll --out lists/candidate --source src/candidate
-          dotnet gate/ApiGate.dll list --assembly built/candidate/package/ConsumerSmoke.dll --out lists/candidate-package --source src/candidate
+          for c in Debug ExportDebug ExportRelease; do
+            dotnet gate/ApiGate.dll list --assembly "built/baseline/package/$c/ConsumerSmoke.dll" --out "lists/baseline/$c" --source src/baseline
+            dotnet gate/ApiGate.dll list --assembly "built/baseline/source/$c/GodotEnhancedInput.dll" --out "lists/baseline-source/$c" --source src/baseline
+            dotnet gate/ApiGate.dll list --assembly "built/candidate/source/$c/GodotEnhancedInput.dll" --out "lists/candidate/$c" --source src/candidate
+            dotnet gate/ApiGate.dll list --assembly "built/candidate/package/$c/ConsumerSmoke.dll" --out "lists/candidate-package/$c" --source src/candidate
+          done
       - name: Check the checker still reproduces the baseline's own committed listings
         run: |
           baseline=$(sed -nE 's/^baseline ([0-9a-f]{40})$/\1/p' trusted/.github/api-gate/trust.txt)
           for tier in Gameplay Extension Tooling; do
             git -C trusted show "$baseline:GodotEnhancedInput.Tests/Api/PublicApi.$tier.txt" > "$RUNNER_TEMP/committed.txt"
-            cmp "$RUNNER_TEMP/committed.txt" "lists/baseline-source/PublicApi.$tier.txt" \
+            cmp "$RUNNER_TEMP/committed.txt" "lists/baseline-source/Debug/PublicApi.$tier.txt" \
               || { echo "::error::The checker no longer reproduces the baseline's committed $tier listing."; exit 1; }
           done
       - name: Judge

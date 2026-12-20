@@ -40,11 +40,13 @@ local changes. The jobs:
 
 1. **resolve** (no permissions) checks the inputs: the run is on the default branch, the candidate is a full commit
    SHA, the repository name is well formed.
-2. **build** (no token, no secrets) builds the baseline and the candidate in two ways, with the trusted commit's
-   build files. One is the controlled source build: the trusted `GodotEnhancedInput.csproj`, its lock file,
+2. **build** (no token, no secrets) builds the baseline and the candidate in two ways, each in Debug, ExportDebug and
+   ExportRelease, with the trusted commit's build files. One is the controlled source build: the trusted `GodotEnhancedInput.csproj`, its lock file,
    `project.godot` and `.editorconfig`, with only the revision's `addons/godot_enhanced_input`. The other is the
    packaged add-on (`git archive`) built in a clean project from the trusted consumer template. A build file inside
-   the add-on folder refuses the revision. Nothing compiled is run.
+   the add-on folder refuses the revision. The trusted lock file is Debug's restore; an export configuration restores
+   into a lock file of its own, and every package in it must be pinned by the trusted one with the same version and
+   content hash. Nothing compiled is run.
 3. **judge** (`contents: read`) does the trusted comparison:
    - It remakes each package with `git archive` and checks it against what build compiled (hash and bytes).
    - It lists every assembly with the trusted commit's checker, and checks that it still reproduces the baseline's
@@ -180,7 +182,11 @@ Commit the record and its signature on top of the commit it describes (they aren
 - What the C# and Godot metadata can't express isn't compared. That covers behavior, the JSON formats' runtime
   version numbers, and values computed by engine calls inside an initializer, which show only as the calls made.
   `ReleasedCompatibilityTests` and the behavior suites still cover those.
-- Export configurations (`export_presets.cfg` and what an export ships) aren't compared yet.
+- Every listing is made for Debug (the editor build, `TOOLS` defined), ExportDebug and ExportRelease, and compared per
+  configuration (`Debug/PublicApi.Gameplay.txt: ...`), so a change inside or outside `#if TOOLS` is seen. Godot's
+  generators emit `GetGodotPropertyDefaultValues` only with `TOOLS`, so property defaults are read from the Debug build
+  only: a default that differs only in an export build is not seen. `export_presets.cfg` and the files an export
+  packs aren't compared.
 - The candidate's own `.gitattributes` decides what `git archive` puts in its package. That is what a release of that
   commit would ship, so it is judged as such.
 - A result is current when it is posted. A check that passed stays on its commit after the trust record changes on

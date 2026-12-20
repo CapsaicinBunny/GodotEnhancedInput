@@ -6,8 +6,10 @@
 # The trusted checkout (the default branch) brings every build file: GodotEnhancedInput.csproj, its lock file, the
 # consumer project template and .editorconfig. Only the revision's addons/godot_enhanced_input is taken from it, and a
 # build file inside that folder (which could change how the build runs) refuses the revision.
-#   <out>/source/GodotEnhancedInput.dll  the controlled source build (trusted project + the revision's add-on, Debug)
-#   <out>/package/ConsumerSmoke.dll      the packaged add-on (git archive, as the release packages it) in a clean project
+# Both builds are made in every configuration Godot's SDK defines: Debug (the editor, TOOLS defined), ExportDebug and
+# ExportRelease (exported games), because #if TOOLS makes their APIs differ.
+#   <out>/source/<configuration>/GodotEnhancedInput.dll  the controlled source build (trusted project + the revision's add-on)
+#   <out>/package/<configuration>/ConsumerSmoke.dll      the packaged add-on (git archive, as the release packages it) in a clean project
 #   (each with the Godot assemblies it was built against beside it)
 #   <out>/package.zip, <out>/package.sha256, <out>/addon-tree
 set -euo pipefail
@@ -45,8 +47,6 @@ cp "$trusted/GodotEnhancedInput.csproj" "$trusted/packages.lock.json" "$trusted/
 [[ -f "$trusted/.editorconfig" ]] && cp "$trusted/.editorconfig" "$src/"
 unzip -q "$out/package.zip" -d "$src"
 refuse_build_files "$src/addons"
-dotnet build "$src/GodotEnhancedInput.csproj" -c Debug -p:RestoreLockedMode=true -p:TreatWarningsAsErrors=false -nologo -v:q
-dll=$(find "$src/.godot/mono/temp/bin/Debug" -maxdepth 1 -name GodotEnhancedInput.dll | head -1)
 
 # 2. The packaged add-on in a clean consumer project (the consumer smoke test's template), as a game builds it.
 pkg="$work/package"
@@ -56,10 +56,32 @@ sed "s/GODOT_SDK_VERSION/$sdk/" "$trusted/.github/consumer-smoke/ConsumerSmoke.c
 cp "$trusted/.github/consumer-smoke/project.godot" "$pkg/"
 unzip -q "$out/package.zip" -d "$pkg"
 refuse_build_files "$pkg/addons"
-dotnet build "$pkg/ConsumerSmoke.csproj" -c Debug -p:TreatWarningsAsErrors=false -nologo -v:q
-pkgdll=$(find "$pkg/.godot/mono/temp/bin/Debug" -maxdepth 1 -name ConsumerSmoke.dll | head -1)
 
-mkdir -p "$out/source" "$out/package"
-cp "$(dirname "$dll")"/*.dll "$out/source/"
-cp "$(dirname "$pkgdll")"/*.dll "$out/package/"
+# The trusted lock file is the Debug restore's (Debug alone references GodotSharpEditor). An export configuration
+# restores into its own lock file, and every package in it must be one the trusted lock file pins, with the same
+# version and content hash.
+same_packages() {
+  jq -e --slurpfile trusted "$trusted/packages.lock.json" '
+    [.dependencies[] | to_entries[] | {key, resolved: .value.resolved, hash: .value.contentHash}] as $mine
+    | ([$trusted[0].dependencies[] | to_entries[] | {key, resolved: .value.resolved, hash: .value.contentHash}]) as $pinned
+    | ($mine | length) > 0 and all($mine[]; . as $p | any($pinned[]; . == $p))' "$1" > /dev/null
+}
+for configuration in Debug ExportDebug ExportRelease; do
+  if [[ "$configuration" == Debug ]]; then
+    dotnet build "$src/GodotEnhancedInput.csproj" -c Debug -p:RestoreLockedMode=true -p:TreatWarningsAsErrors=false -nologo -v:q
+  else
+    rm -f "$work/$configuration.lock.json"
+    dotnet build "$src/GodotEnhancedInput.csproj" -c "$configuration" -p:NuGetLockFilePath="$work/$configuration.lock.json" \
+      -p:TreatWarningsAsErrors=false -nologo -v:q
+    same_packages "$work/$configuration.lock.json" \
+      || { echo "::error::The $configuration restore of $commit resolved packages the trusted lock file does not pin."; exit 1; }
+  fi
+  dotnet build "$pkg/ConsumerSmoke.csproj" -c "$configuration" -p:TreatWarningsAsErrors=false -nologo -v:q
+  dll="$src/.godot/mono/temp/bin/$configuration/GodotEnhancedInput.dll"
+  pkgdll="$pkg/.godot/mono/temp/bin/$configuration/ConsumerSmoke.dll"
+  [[ -f "$dll" && -f "$pkgdll" ]] || { echo "::error::The $configuration build of $commit made no assembly."; exit 1; }
+  mkdir -p "$out/source/$configuration" "$out/package/$configuration"
+  cp "$(dirname "$dll")"/*.dll "$out/source/$configuration/"
+  cp "$(dirname "$pkgdll")"/*.dll "$out/package/$configuration/"
+done
 echo "Built $commit (add-on tree $(cat "$out/addon-tree"), package sha256 $(cat "$out/package.sha256"))."

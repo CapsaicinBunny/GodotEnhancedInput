@@ -28,6 +28,16 @@ public static partial class Gate
     /// keyed by the type's name, not its whole header, so a changed header (base type, modifiers, tier, uid) is reported
     /// as itself and the type's member changes are still listed under it.
     /// </summary>
+    /// The build configurations the gate compares. Godot's SDK defines TOOLS in Debug (the editor) only, so a member inside
+    /// <c>#if TOOLS</c> (or outside it) exists in some of them and not others; an exported game is built ExportDebug or
+    /// ExportRelease.
+    public static readonly string[] Configurations = { "Debug", "ExportDebug", "ExportRelease" };
+
+    /// <see cref="Difference"/> for every one of <see cref="Configurations"/>, each listing in a folder named after its
+    /// configuration; entries read <c>Configuration/File: ...</c>. A configuration with no listings fails closed.
+    public static List<string> DifferenceByConfiguration(string baselineDir, string candidateDir)
+        => Configurations.SelectMany(c => Difference(Path.Combine(baselineDir, c), Path.Combine(candidateDir, c)).Select(e => c + "/" + e)).ToList();
+
     public static List<string> Difference(string baselineDir, string candidateDir)
     {
         var entries = new List<string>();

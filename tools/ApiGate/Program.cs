@@ -62,7 +62,7 @@ public static class Program
 
     private static int Diff(Options o)
     {
-        var entries = Gate.Difference(o.Required("baseline-dir"), o.Required("candidate-dir"));
+        var entries = Gate.DifferenceByConfiguration(o.Required("baseline-dir"), o.Required("candidate-dir"));
         Console.Write(Gate.Text(entries));
         Console.Error.WriteLine($"{entries.Count} differences, sha256:{Gate.Sha256(Gate.Text(entries))}");
         return entries.Count == 0 ? 0 : 1;
@@ -131,12 +131,12 @@ public static class Program
         }
 
         // 4. The difference, and the packaged candidate's agreement with the source build.
-        var entries = Gate.Difference(o.Required("baseline-dir"), o.Required("candidate-dir"));
+        var entries = Gate.DifferenceByConfiguration(o.Required("baseline-dir"), o.Required("candidate-dir"));
         string diff = Gate.Text(entries);
         File.WriteAllText(Path.Combine(outDir, "diff.txt"), diff);
         if (o.Optional("package-dir") is { } packageDir)
         {
-            var packaged = Gate.Difference(o.Required("candidate-dir"), packageDir);
+            var packaged = Gate.DifferenceByConfiguration(o.Required("candidate-dir"), packageDir);
             if (packaged.Count > 0)
             {
                 problems.Add($"the packaged add-on's API differs from the source build's in {packaged.Count} places");
@@ -212,7 +212,11 @@ public static class Program
 
     private sealed record PolicyRules(HashSet<string> Block, HashSet<string> Report)
     {
-        public bool Blocks(string entry) => !Report.Contains(entry[..entry.IndexOf(':')]);
+        public bool Blocks(string entry)
+        {
+            string file = entry[..entry.IndexOf(':')];
+            return !Report.Contains(file[(file.LastIndexOf('/') + 1)..]);
+        }
     }
 
     // "block <file>" or "report <file>" per line; a file not named blocks.
