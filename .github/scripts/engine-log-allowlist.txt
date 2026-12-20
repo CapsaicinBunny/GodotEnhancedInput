@@ -26,6 +26,9 @@ GodotEnhancedInput.Tests.Diagnostics.DebuggerStreamFaultTests | ^ERROR: Can't se
 GodotEnhancedInput.Tests.HostileInputTests | ^ERROR: Condition "p_axis < JoyAxis::INVALID \|\| p_axis > JoyAxis::MAX" is true\.$
 # A prompt handler that throws, caught and logged by the bridge.
 GodotEnhancedInput.Tests.Prompts.PromptChangeTests | ^ERROR: System\.InvalidOperationException: a failing prompt handler$
+# A typed signal handler that throws while the generated emitter raises the signal, caught and logged by the bridge
+# (the emitter still releases its arguments, #169).
+GodotEnhancedInput.Tests.Users.SignalEmitterLifetimeTests | ^ERROR: System\.InvalidOperationException: handler fails \(#169 test\)$ | after: ^\s+at GodotEnhancedInput\.Tests\.Users\.SignalEmitterLifetimeTests\. | max: 2
 # Saves into, and loads from, damaged files in the test's own temporary folders (gei-resource-save-*).
 GodotEnhancedInput.Tests.EditorResourceSaveTests | ^ERROR: .*gei-resource-save-[^\\/]+[\\/]action\.t?res\b
 GodotEnhancedInput.Tests.EditorResourceSaveTests | ^ERROR: Invalid string length, corrupt binary resource\.$

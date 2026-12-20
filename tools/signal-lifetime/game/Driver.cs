@@ -96,7 +96,8 @@ public partial class Driver : Node
                     GC.WaitForPendingFinalizers();
                     Thread.Sleep(1);
                 }
-            }) { IsBackground = true, Name = "collector" };
+            })
+            { IsBackground = true, Name = "collector" };
             _collector.Start();
         }
         Console.WriteLine($"GAME start gc={_gc} frames={_frames} players={_players} godot={Engine.GetVersionInfo()["string"]} dotnet={System.Environment.Version} os={OS.GetName()}");
