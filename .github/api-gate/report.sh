@@ -25,9 +25,9 @@ payload=$(printf '{"iat":%d,"exp":%d,"iss":"%s"}' $((now - 60)) $((now + 540)) "
 signature=$(printf '%s.%s' "$header" "$payload" | openssl dgst -sha256 -sign "$key" -binary | b64url)
 jwt="$header.$payload.$signature"
 call() { curl -fsS -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" "$@"; }
-installation=$(call -H "Authorization: Bearer $jwt" "$api/repos/$REPOSITORY/installation" | jq -r .id)
+installation=$(call -H "Authorization: Bearer $jwt" "$api/repos/$REPOSITORY/installation" | jq -er .id)
 token=$(call -X POST -H "Authorization: Bearer $jwt" "$api/app/installations/$installation/access_tokens" \
-  -d "$(jq -nc --arg r "${REPOSITORY#*/}" '{repositories: [$r], permissions: {checks: "write"}}')" | jq -r .token)
+  -d "$(jq -nc --arg r "${REPOSITORY#*/}" '{repositories: [$r], permissions: {checks: "write"}}')" | jq -er .token)
 echo "::add-mask::$token"
 conclusion=$([[ "$state" == success ]] && echo success || echo failure)
 call -X POST -H "Authorization: Bearer $token" "$api/repos/$REPOSITORY/check-runs" \

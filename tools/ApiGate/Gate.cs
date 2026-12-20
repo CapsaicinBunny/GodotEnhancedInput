@@ -265,9 +265,9 @@ public static partial class Gate
         var actual = TrustFields(repo, commit);
         foreach (var (name, value) in actual)
             if (!fields.TryGetValue(name, out var pinned) || pinned != value)
-                throw new GateException($"the trust record pins {name} {pinned ?? "(nothing)"}, but it is {value}: a change to the judge needs a new signed trust record");
-        var unknown = fields.Keys.Where(k => k.StartsWith("pin ", StringComparison.Ordinal) && !actual.ContainsKey(k)).ToList();
-        if (unknown.Count > 0) throw new GateException("the trust record pins paths this checker does not: " + string.Join(", ", unknown));
+                throw new GateException($"the trust record pins {name[4..]} as {pinned ?? "nothing"}, but it is {value}: a change to the judge needs a new signed trust record");
+        var unknown = fields.Keys.Where(k => !actual.ContainsKey(k) && k is not ("repository" or "baseline" or "baseline-addon-tree")).ToList();
+        if (unknown.Count > 0) throw new GateException("the trust record has fields this checker does not know: " + string.Join(", ", unknown));
         string baseline = Commit(fields.GetValueOrDefault("baseline") ?? "");
         string tree = fields.GetValueOrDefault("baseline-addon-tree") ?? throw new GateException("the trust record pins no add-on tree");
         if (Git(repo, "rev-parse", $"{baseline}:addons/godot_enhanced_input") != tree)
