@@ -341,6 +341,15 @@ public partial class ReleasedCompatibilityTests
                 problems.Add($"{name}: line {i + 1} saved \"{w}\", loaded \"{g}\"");
                 break;
             }
+            // Which paths reach one shared object (<name>.shared.txt, captured since 2026-12; older folders have none).
+            string sharedFile = System.IO.Path.ChangeExtension(file, ".shared.txt");
+            if (System.IO.File.Exists(sharedFile))
+            {
+                var wantShared = System.IO.File.ReadAllLines(sharedFile).Where(l => l.Length > 0).ToList();
+                var gotShared = SavedTree.Shared(loaded);
+                foreach (var line in wantShared.Except(gotShared)) problems.Add($"{name}: saved as one object, loaded otherwise: {line}");
+                foreach (var line in gotShared.Except(wantShared)) problems.Add($"{name}: loaded as one object, saved otherwise: {line}");
+            }
         }
         Assert.True(problems.Count == 0, $"Scenarios {version} saved that do not load as saved:\n" + string.Join("\n", problems));
     }

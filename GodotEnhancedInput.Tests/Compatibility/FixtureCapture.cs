@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Reflection;
 using System.Text;
 using Godot;
 
@@ -35,10 +36,9 @@ public class FixtureCapture
         var values = new StringBuilder();
         foreach (var type in SavedSchema.SavedTypes())
         {
-            var obj = (GodotObject)Activator.CreateInstance(type);
+            var obj = Filled(type);
             try
             {
-                FillWithValues(obj);
                 bool node = obj is Node;
                 string file = System.IO.Path.Combine(folder, node ? "scenes" : "resources", type.Name + (node ? ".tscn" : ".tres"));
                 System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file));
@@ -64,6 +64,15 @@ public class FixtureCapture
         CaptureJson(System.IO.Path.Combine(folder, "json"));
     }
 
+    /// <summary>A new <paramref name="type"/> as its fixture saves it: every stored property and every exported list filled.</summary>
+    internal static GodotObject Filled(Type type)
+    {
+        var obj = (GodotObject)Activator.CreateInstance(type);
+        FillWithValues(obj);
+        FillListsStoredWhenNotEmpty(obj);
+        return obj;
+    }
+
     // ---- scenarios: resources as a game puts them together ------------------------------------------------------------
 
     /// <summary>
@@ -81,6 +90,7 @@ public class FixtureCapture
             var saved = ResourceSaver.Save(resource, file);
             if (saved != Error.Ok) throw new InvalidOperationException($"scenario {name} was not saved: {saved}");
             System.IO.File.WriteAllText(System.IO.Path.Combine(folder, name + ".txt"), string.Join("\n", SavedTree.Of(resource)) + "\n");
+            System.IO.File.WriteAllText(System.IO.Path.Combine(folder, name + ".shared.txt"), string.Join("\n", SavedTree.Shared(resource)) + "\n");
         }
     }
 
@@ -150,6 +160,85 @@ public class FixtureCapture
         yield return ("config", config);
         yield return ("gameplay_context", gameplay);
         yield return ("nested_source", shifted);
+        yield return ("stage_lists", StageLists());
+    }
+
+    /// <summary>
+    /// Every kind of stage list populated, at every level: an action's own modifiers and triggers (left out of a file
+    /// while empty, so a new object never shows them), a binding's, composite parts. Elements are shared inside a list
+    /// and between owners, in orders that are not palindromes, so a lost reference or a reversed list shows. Conditions
+    /// nest in a trigger and cancel a three-step sequence, and values are not the defaults.
+    /// </summary>
+    internal static EnhancedInputMappingContext StageLists()
+    {
+        var aim = EnhancedInputAction.Create("aim", ActionValueKind.Axis2D);
+        var block = EnhancedInputAction.Create("block");
+        var scale = new ScaleModifier { Scale = new Vector3(1.5f, 2.5f, 1) };
+        var hold = new HoldTrigger { HoldSeconds = 0.4f, OneShot = true };
+        var pressed = new PressedTrigger { ActuationThreshold = 0.3f };
+        aim.Modifiers = new() { new DeadzoneModifier { RescaleRadial = false }, scale };
+        aim.Triggers = new() { hold, pressed, hold, pressed };
+
+        var stick = InputSource.ForJoyStick(JoyStickSide.Right);
+        var withShift = InputSource.Composite(CompositeMode.WithModifiers, InputSource.ForKey(Key.Shift), stick);
+        var withCtrl = InputSource.Composite(CompositeMode.WithModifiers, InputSource.ForKey(Key.Ctrl), stick);   // a part both share
+
+        var notBlocking = NotCondition.Of(ActionHeldCondition.Of(block));
+        var guard = new ConditionTrigger { Condition = AllOfCondition.Of(notBlocking, ActionHeldCondition.Of(aim)) };
+        var steps = InputSequence.Chain(
+            PressNode.Of(aim, ActionStepMoment.Started),
+            TriggerNode.Of(InputSource.ForKey(Key.E), new PressedTrigger()),
+            PressNode.Of(block, ActionStepMoment.Triggered));
+        steps.ToleranceSeconds = 0.08f;
+        steps.CancelWhen = notBlocking;   // the same condition as the guard's
+
+        var context = EnhancedInputMappingContext.Create("stage_lists");
+        context.DefaultPriority = 3;
+        var first = ActionBinding.Create(aim, withShift, new NegateModifier(), scale);   // the action's scale modifier too
+        first.Triggers = new() { guard, hold };
+        context.Bindings.Add(first);
+        context.Bindings.Add(ActionBinding.Create(aim, withCtrl, new SwizzleModifier()));
+        context.Bindings.Add(ActionBinding.Create(block, InputSource.ForKey(Key.Q), new SequenceTrigger { Sequence = steps }));
+        return context;
+    }
+
+    /// <summary>
+    /// Gives an element to each list that Godot leaves out of a file while it is empty, so the file holds it:
+    /// <see cref="FillWithValues"/> sees only what a new object stores. A list that stays unstored with an element in it
+    /// is put back as it was.
+    /// </summary>
+    internal static void FillListsStoredWhenNotEmpty(GodotObject obj)
+    {
+        var stored = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var p in SavedSchema.StoredProperties(obj)) stored.Add((string)p["name"]);
+        var native = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var p in ClassDB.ClassGetPropertyList(obj.GetClass())) native.Add((string)p["name"]);
+        var lists = new List<Godot.Collections.Dictionary>();
+        foreach (var p in obj.GetPropertyList())
+        {
+            string name = (string)p["name"];
+            if (stored.Contains(name) || native.Contains(name) || name == "script" || name.Contains('/')) continue;
+            // [Export]ed lists only: the script's other members are registered too but never meant to be saved.
+            if ((Variant.Type)(int)p["type"] == Variant.Type.Array
+                && obj.GetType().GetProperty(name, BindingFlags.Public | BindingFlags.Instance)?.GetCustomAttribute<ExportAttribute>() != null) lists.Add(p);
+        }
+        foreach (var info in lists)
+        {
+            string name = (string)info["name"];
+            var before = obj.Get(name);
+            var value = ValueFor(before, Variant.Type.Array, (PropertyHint)(int)info["hint"], (string)info["hint_string"], name,
+                                 SavedSchema.HeldType(obj.GetType(), name));
+            if (value.VariantType == Variant.Type.Nil) continue;
+            try { obj.Set(name, value); }
+            catch (Exception e)
+            {
+                Console.WriteLine($"[FixtureCapture] {obj.GetType().Name}.{name} kept its default: {e.Message}");
+                continue;
+            }
+            bool nowStored = false;
+            foreach (var p in SavedSchema.StoredProperties(obj)) nowStored |= (string)p["name"] == name;
+            if (!nowStored) obj.Set(name, before);
+        }
     }
 
     // One file of each JSON format, through the API every captured version has; the formats only written (an input
@@ -508,6 +597,65 @@ internal static class SavedTree
         var lines = new List<string>();
         Walk(root, "", lines, new List<GodotObject>());
         return lines;
+    }
+
+    /// <summary>
+    /// The objects of <see cref="Of"/>'s tree that more than one path reaches, one line each: its paths in tree order,
+    /// joined by " = ". A shared resource saved once must load as one object again, not as copies.
+    /// </summary>
+    internal static List<string> Shared(GodotObject root)
+    {
+        var paths = new Dictionary<GodotObject, List<string>>(ReferenceEqualityComparer.Instance);
+        var order = new List<GodotObject>();
+        Collect(root, "", paths, order, new List<GodotObject>());
+        var lines = new List<string>();
+        foreach (var obj in order)
+            if (paths[obj].Count > 1) lines.Add(string.Join(" = ", paths[obj]));
+        return lines;
+    }
+
+    private static void Collect(GodotObject obj, string path, Dictionary<GodotObject, List<string>> paths, List<GodotObject> order, List<GodotObject> above)
+    {
+        if (above.Contains(obj)) return;
+        above.Add(obj);
+        try
+        {
+            var names = new List<string>();
+            foreach (var info in SavedSchema.StoredProperties(obj)) names.Add((string)info["name"]);
+            names.Sort(StringComparer.Ordinal);
+            foreach (var name in names) CollectValue(obj.Get(name), path.Length == 0 ? name : path + "." + name, paths, order, above);
+        }
+        finally { above.RemoveAt(above.Count - 1); }
+    }
+
+    private static void CollectValue(Variant value, string path, Dictionary<GodotObject, List<string>> paths, List<GodotObject> order, List<GodotObject> above)
+    {
+        switch (value.VariantType)
+        {
+            case Variant.Type.Object when value.AsGodotObject() is { } obj && obj.GetType().Assembly == SavedSchema.Plugin:
+                if (!paths.TryGetValue(obj, out var list))
+                {
+                    paths[obj] = list = new List<string>();
+                    order.Add(obj);
+                }
+                list.Add(path);
+                Collect(obj, path, paths, order, above);
+                return;
+            case Variant.Type.Array:
+            {
+                var array = value.AsGodotArray();
+                for (int i = 0; i < array.Count; i++) CollectValue(array[i], $"{path}[{i}]", paths, order, above);
+                return;
+            }
+            case Variant.Type.Dictionary:
+            {
+                var pairs = new List<(string Key, Variant Value)>();
+                foreach (var pair in value.AsGodotDictionary()) pairs.Add((SavedValues.Text(pair.Key), pair.Value));
+                pairs.Sort((a, b) => StringComparer.Ordinal.Compare(a.Key, b.Key));
+                foreach (var (key, item) in pairs) CollectValue(item, $"{path}[{key}]", paths, order, above);
+                return;
+            }
+        }
     }
 
     private static void Walk(GodotObject obj, string path, List<string> lines, List<GodotObject> above)
