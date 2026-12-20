@@ -1,0 +1,3 @@
+# The owner's public keys for the API gate's signed records (ssh-keygen -Y; see tools/ApiGate/README.md), one per line:
+#   gei-owner namespaces="gei-api-approval,gei-api-trust" ssh-ed25519 AAAA...
+# Until the owner adds a key here and signs trust.txt, the gate fails closed: nothing is approved.
