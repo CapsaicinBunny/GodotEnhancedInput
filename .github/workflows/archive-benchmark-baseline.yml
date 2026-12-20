@@ -10,6 +10,10 @@ name: Archive benchmark baseline
 # benchmarks run, or whose artifacts are expired, incomplete or do not match their commit, fails the job.
 
 on:
+  # TEMPORARY (removed in the next commit): a workflow runs by hand only once it is on main, so PR 181 archives the
+  # alpha 5 and alpha 6 measurements through this pull_request trigger before their artifacts expire.
+  pull_request:
+    paths: [ '.github/workflows/archive-benchmark-baseline.yml' ]
   workflow_dispatch:
     inputs:
       runs:
@@ -34,7 +38,7 @@ jobs:
       - name: Download, verify and seal
         env:
           GH_TOKEN: ${{ github.token }}
-          RUNS: ${{ inputs.runs }}
+          RUNS: ${{ inputs.runs || '49403295308 50390710922 50590249360 50592089736 50595858707 50584765283 50589285573' }}
         run: |
           out="$RUNNER_TEMP/benchmark-baselines"
           mkdir -p "$out"
