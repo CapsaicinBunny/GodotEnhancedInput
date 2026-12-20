@@ -1,0 +1,252 @@
+[gd_resource type="Resource" script_class="EnhancedInputMappingContext" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/ActionBinding.cs" id="1"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Sequences/ActionEventEffect.cs" id="2"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/InputModifier.cs" id="3"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/ScaleModifier.cs" id="4"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/NegateModifier.cs" id="5"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputEnumOption.cs" id="6"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Triggers/InputTrigger.cs" id="7"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Triggers/HoldTrigger.cs" id="8"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Triggers/PressedTrigger.cs" id="9"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputAction.cs" id="10"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputSource.cs" id="11"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputMappingContext.cs" id="12"]
+
+[sub_resource type="Resource" id="Resource_0fpj8"]
+script = ExtResource("4")
+ScaleDeltaValues = false
+ByDeltaTime = false
+ReferenceFov = 75.0
+ByFieldOfView = false
+ReferenceDpi = 96.0
+ByScreenDpi = false
+ScaleW = 1.0
+Scale = Vector3(2, 3, 1)
+Field = 1
+Enabled = true
+
+[sub_resource type="Resource" id="Resource_mhjf0"]
+script = ExtResource("5")
+W = true
+Z = true
+Y = true
+X = true
+Field = 1
+Enabled = true
+
+[sub_resource type="Resource" id="Resource_2esu0"]
+script = ExtResource("8")
+MaxSeconds = 0.0
+FireOnRelease = false
+OneShot = true
+HoldSeconds = 0.5
+Field = 1
+ReleaseThreshold = 0.0
+ActuationThreshold = 0.5
+Enabled = true
+
+[sub_resource type="Resource" id="Resource_inshd"]
+script = ExtResource("9")
+Field = 1
+ReleaseThreshold = 0.0
+ActuationThreshold = 0.5
+Enabled = true
+
+[sub_resource type="Resource" id="Resource_fa0d7"]
+script = ExtResource("10")
+IntegerMaximum = 10
+IntegerMinimum = 0
+ClampInteger = false
+IntegerRounding = 0
+InvalidOption = 0
+DefaultOptionId = ""
+Selection = 0
+Options = Array[ExtResource("6")]([])
+IntentionalIssues = PackedStringArray()
+Description = ""
+Events = Array[ExtResource("2")]([])
+Triggers = Array[ExtResource("7")]([SubResource("Resource_2esu0"), SubResource("Resource_inshd"), SubResource("Resource_2esu0"), SubResource("Resource_inshd")])
+Modifiers = Array[ExtResource("3")]([SubResource("Resource_0fpj8"), SubResource("Resource_mhjf0")])
+TriggerWhenPaused = false
+ConsumeInput = true
+Ownership = 0
+Accumulation = 0
+ValueKind = 2
+Evaluation = 0
+KeepBufferedWhenCanceled = false
+MirrorToInputMap = ""
+DisplayName = ""
+FormerIds = PackedStringArray()
+Id = "fixture_move"
+Name = "fixture_move"
+
+[sub_resource type="Resource" id="Resource_3w6hj"]
+script = ExtResource("5")
+W = true
+Z = true
+Y = true
+X = true
+Field = 1
+Enabled = true
+
+[sub_resource type="Resource" id="Resource_67gyx"]
+script = ExtResource("4")
+ScaleDeltaValues = false
+ByDeltaTime = false
+ReferenceFov = 75.0
+ByFieldOfView = false
+ReferenceDpi = 96.0
+ByScreenDpi = false
+ScaleW = 1.0
+Scale = Vector3(5, 1, 1)
+Field = 1
+Enabled = true
+
+[sub_resource type="Resource" id="Resource_guw3s"]
+script = ExtResource("11")
+AllowMixedDevices = false
+ReleaseVelocityWindow = 0.1
+ContactSelection = 0
+ControlName = ""
+GestureChannel = 0
+DeviceType = ""
+CompositeMode = 2
+MotionOfHandheld = true
+MotionSensor = 1
+TouchpadIndex = 0
+TouchpadChannel = 0
+PenChannel = 0
+RawIndex = -1
+TouchIndex = -1
+TouchChannel = 0
+VirtualName = ""
+InputMapAction = ""
+Device = -1
+JoyStick = 0
+AxisRange = 0
+JoyAxis = 0
+JoyButton = 0
+MouseButton = 1
+DownKey = 83
+UpKey = 87
+NegativeKey = 65
+PositiveKey = 68
+KeySide = 0
+Key = 87
+OpposingVertical = 0
+Opposing = 0
+KeyMatch = 0
+Kind = 1
+
+[sub_resource type="Resource" id="Resource_qscfw"]
+script = ExtResource("11")
+AllowMixedDevices = false
+ReleaseVelocityWindow = 0.1
+ContactSelection = 0
+ControlName = ""
+GestureChannel = 0
+DeviceType = ""
+CompositeMode = 2
+MotionOfHandheld = true
+MotionSensor = 1
+TouchpadIndex = 0
+TouchpadChannel = 0
+PenChannel = 0
+RawIndex = -1
+TouchIndex = -1
+TouchChannel = 0
+VirtualName = ""
+InputMapAction = ""
+Device = -1
+JoyStick = 0
+AxisRange = 0
+JoyAxis = 0
+JoyButton = 0
+MouseButton = 1
+DownKey = 83
+UpKey = 87
+NegativeKey = 65
+PositiveKey = 68
+KeySide = 0
+Key = 4194325
+OpposingVertical = 0
+Opposing = 0
+KeyMatch = 0
+Kind = 1
+
+[sub_resource type="Resource" id="Resource_yfld1"]
+script = ExtResource("11")
+AllowMixedDevices = false
+ReleaseVelocityWindow = 0.1
+ContactSelection = 0
+ControlName = ""
+GestureChannel = 0
+DeviceType = ""
+Parts = Array[ExtResource("11")]([SubResource("Resource_guw3s"), SubResource("Resource_qscfw")])
+CompositeMode = 2
+MotionOfHandheld = true
+MotionSensor = 1
+TouchpadIndex = 0
+TouchpadChannel = 0
+PenChannel = 0
+RawIndex = -1
+TouchIndex = -1
+TouchChannel = 0
+VirtualName = ""
+InputMapAction = ""
+Device = -1
+JoyStick = 0
+AxisRange = 0
+JoyAxis = 0
+JoyButton = 0
+MouseButton = 1
+DownKey = 83
+UpKey = 87
+NegativeKey = 65
+PositiveKey = 68
+KeySide = 0
+Key = 0
+OpposingVertical = 0
+Opposing = 0
+KeyMatch = 0
+Kind = 16
+
+[sub_resource type="Resource" id="Resource_rgv14"]
+script = ExtResource("8")
+MaxSeconds = 0.0
+FireOnRelease = true
+OneShot = false
+HoldSeconds = 0.5
+Field = 1
+ReleaseThreshold = 0.0
+ActuationThreshold = 0.5
+Enabled = true
+
+[sub_resource type="Resource" id="Resource_318l7"]
+script = ExtResource("1")
+RebindFormerIds = PackedStringArray()
+RebindCategory = ""
+RebindDisplayName = ""
+RebindId = ""
+OptionId = ""
+PromptTint = Color(1, 1, 1, 0)
+PromptGlyphsByFamily = Dictionary[String, Texture2D]({})
+Controllers = 0
+Groups = PackedStringArray()
+Triggers = Array[ExtResource("7")]([SubResource("Resource_rgv14")])
+Modifiers = Array[ExtResource("3")]([SubResource("Resource_3w6hj"), SubResource("Resource_67gyx")])
+Source = SubResource("Resource_yfld1")
+Id = ""
+Action = SubResource("Resource_fa0d7")
+
+[resource]
+script = ExtResource("12")
+IntentionalIssues = PackedStringArray()
+Description = ""
+BlockLowerPriority = false
+Bindings = Array[ExtResource("1")]([SubResource("Resource_318l7")])
+DefaultPriority = 0
+FormerIds = PackedStringArray()
+Id = "fixture_conditional_lists"
+Name = "fixture_conditional_lists"

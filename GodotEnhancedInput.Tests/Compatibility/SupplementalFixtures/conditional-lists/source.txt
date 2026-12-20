@@ -1,0 +1,7 @@
+Captured from main ba11ad23 (no production changes) with:
+  GEI_CAPTURE_CONDITIONAL=$PWD/GodotEnhancedInput.Tests/Compatibility/SupplementalFixtures/conditional-lists dotnet run --project GodotEnhancedInput.Tests -- --filter-method '*Capture_supplemental_fixture'
+Godot 4.8 stable (2dog test host), .NET 10.0.16, Linux.
+context.tres: one mapping context whose binding, action and composite source all have populated stage lists
+(action Modifiers x2, action Triggers x4: two triggers, each in it twice, binding Modifiers x2, binding Triggers x1,
+source Parts x2). context.txt: SavedTree.Of(context) at capture time.
+These files are never edited or recaptured to make a test pass. A new capture goes in a new folder.
