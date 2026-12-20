@@ -304,11 +304,15 @@ public class PerformanceTests
         });
         while (rig.Player.IsReplaying) rig.Player.Tick(Rig.Dt);
         rig.Player.StartReplay(recording);
+        // The allocation used to be reported as 0 without being measured.
+        long replayBefore = GC.GetAllocatedBytesForCurrentThread();
         var watch = Stopwatch.StartNew();
         int ticks = 0;
         while (rig.Player.IsReplaying && ticks < 10_000) { rig.Player.Tick(Rig.Dt); ticks++; }
         watch.Stop();
-        Report("numeric replay", (watch.Elapsed.TotalMilliseconds * 1000.0 / Math.Max(1, ticks), 0));
+        long replayBytes = (GC.GetAllocatedBytesForCurrentThread() - replayBefore) / Math.Max(1, ticks);
+        Report("numeric replay", (watch.Elapsed.TotalMilliseconds * 1000.0 / Math.Max(1, ticks), replayBytes),
+            $"mean of one replay of {ticks} ticks");
     }
 
     // ------------------------------------------------------------------
