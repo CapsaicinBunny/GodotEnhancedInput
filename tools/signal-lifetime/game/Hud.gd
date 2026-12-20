@@ -2,8 +2,9 @@ extends Node
 # A HUD scene (Driver.cs swaps it for a new instance every few hundred frames, as a game changes scenes): every frame
 # it calls the collection-returning methods for every open player, keeps what it read across frames, changes some of
 # it and keeps nested parts after their parent, as a HUD or a menu holding last frame's data does. Actions are passed
-# by name; one call per frame passes a context object, as Watcher.gd does. The collections it keeps are freed with
-# the scene.
+# by name, and again by object (the action and contexts the plugin answered, objects only C# made), with a GDScript
+# listener on each player's jump subscribed through the player's form while the scene lives (#169 option B). The
+# collections it keeps are freed with the scene.
 
 var calls := 0
 var reads := 0
@@ -11,6 +12,8 @@ var kept := {}
 var parts: Array = []
 var frames := 0
 var tester
+var heard := 0
+var subscriptions := {}
 
 func _ready() -> void:
 	# A deterministic tester (its own host) with frame captures, read once per scene.
@@ -54,6 +57,21 @@ func _process(_delta: float) -> void:
 		var prompts: Array = user.prompts.list("jump", -1)
 		user.prompts.list_for("jump", -1, -1)
 		calls += 19
+		# The same reads with the objects themselves, and a listener per player, subscribed by object.
+		var jump = state.get("action")
+		if jump != null:
+			reads += int(user.is_input_down(jump)) + int(user.was_pressed(jump)) + int(user.is_triggered(jump))
+			reads += user.get_state(jump).size() + int(user.get_float(jump) >= 0.0) + user.get_trigger_progress(jump).size()
+			reads += user.process.get_state(jump).size() + int(user.process.was_pressed(jump))
+			calls += 8
+			if not subscriptions.has(user.get_name()):
+				subscriptions[user.get_name()] = user.on_triggered(jump, func() -> void: heard += 1)
+				calls += 1
+		for ctx in user.get_contexts():
+			if user.get_context_priority(ctx) != null:
+				reads += 1
+			reads += user.layouts.get_bindings(ctx).size()
+			calls += 2
 		# What a HUD keeps until the next frame, read on that frame through the objects in it.
 		var last = kept.get(user.get_name())
 		if last != null:
@@ -83,5 +101,11 @@ func _process(_delta: float) -> void:
 		if d != null and d.get_display_name() != "":
 			reads += 1
 
+func _exit_tree() -> void:
+	for s in subscriptions.values():
+		if s != null:
+			s.release()
+	subscriptions.clear()
+
 func counts() -> Array:
-	return [calls, reads]
+	return [calls, reads + heard]
