@@ -6,7 +6,7 @@ using GodotEnhancedInput;
 // nothing here loads or holds a script. While the add-on's workaround for godotengine/godot#109711 is missing, these
 // workloads end in Godot's FATAL "script.is_null()" abort within a few thousand operations, mostly on Linux.
 // Usage: godot --headless --path . -- <workload> <gc> [operations]
-//   workload: users | profiles | contexts | mapping-contexts | hosts | mixed | scenes
+//   workload: users | profiles | contexts | mapping-contexts | custom | hosts | mixed | scenes
 //             prehost (run.sh starts it with no EnhancedInput autoload: no host ever exists)
 //             nohost  (the autoload host is freed first: no host exists any more)
 //   gc      : alloc   (about 1 MB of short-lived arrays per operation: the collector runs often, on its own)
@@ -48,7 +48,7 @@ public partial class Driver : Node
         var shared = type.GetField("Shared", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)?.GetValue(null);
         object Get(string name) => type.GetProperty(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.GetValue(shared);
         var paths = (System.Collections.ICollection)type.GetProperty("Paths", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)?.GetValue(null);
-        return $"retention=present held={Get("HeldCount")} paths={paths?.Count}";
+        return $"retention=present held={Get("HeldCount")} paths={paths?.Count} own={Get("OwnScriptCount")}";
     }
 
     private InputUser User
@@ -125,6 +125,15 @@ public partial class Driver : Node
                 _ = new InputUserOptions { Name = "player", Configuration = GameInput.Config };
                 _ = InputRoute.Manual();
                 _ = GameInput.MakeLevelContext(_done);
+                break;
+            }
+            case "custom":             // a level context using the game's own trigger, plus its own modifier and condition
+            {
+                var context = EnhancedInputMappingContext.Create($"custom_{_done % 8}");
+                context.Add(GameInput.Jump, InputSource.ForKey(Key.W), new GameTapTrigger());
+                _ = new GameHalfModifier();
+                _ = new GameAlwaysCondition();
+                User.PushContext(context).Release();
                 break;
             }
             case "hosts":              // a second host (a split-screen lobby, a tool) made, used and freed

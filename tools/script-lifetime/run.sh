@@ -14,7 +14,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 out="${3:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/gei-script-lifetime-logs}"
 addon="${ADDON:-$repo/addons/godot_enhanced_input}"
-workloads="${WORKLOADS:-profiles:alloc:20000 users:alloc:20000 mixed:alloc:20000 scenes:alloc:3000 users:collect:3000 prehost:alloc:20000 nohost:alloc:20000}"
+workloads="${WORKLOADS:-profiles:alloc:20000 users:alloc:20000 mixed:alloc:20000 custom:collect:3000 scenes:alloc:3000 users:collect:3000 prehost:alloc:20000 nohost:alloc:20000}"
 expect_retention="${EXPECT_RETENTION:-1}"
 project="${SCRIPT_LIFETIME_PROJECT:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/gei-script-lifetime-game}"
 
