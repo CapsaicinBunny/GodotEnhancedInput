@@ -3,9 +3,10 @@
 
     python3 tools/compat/mutations/run.py <repo> <spec> <results.tsv> [mutant ids...]
 
-<repo> is a clean checkout (a worktree you can spare): each mutant edits one add-on file, rebuilds the tests, runs the
-checked classes, and puts the file back with `git checkout`. The run starts with an unmutated control that must pass,
-and stops if the add-on folder is not clean afterwards. Results already in <results.tsv> are skipped, so a run can be
+<repo> is a clean checkout (a worktree you can spare): each mutant edits one file (in the add-on, or from the
+repository root when its path starts with "/"), rebuilds the tests, runs the checked classes (MUTATION_CLASSES to
+choose others), and puts the file back with `git checkout`. The run starts with an unmutated control that must pass,
+and stops if the checkout is not clean afterwards. Results already in <results.tsv> are skipped, so a run can be
 resumed. Spec format: see conditional-lists.spec.
 """
 import os
@@ -14,7 +15,8 @@ import subprocess
 import sys
 import time
 
-CLASSES = [
+# The test classes run against each mutant; MUTATION_CLASSES (comma-separated full names) replaces them.
+CLASSES = [c for c in os.environ.get("MUTATION_CLASSES", "").split(",") if c] or [
     "GodotEnhancedInput.Tests.Compatibility.ConditionalStorageTests",
     "GodotEnhancedInput.Tests.Compatibility.ReleasedCompatibilityTests",
 ]
@@ -66,7 +68,8 @@ def run_checks(repo):
 
 
 def addon_clean(repo):
-    return subprocess.run(["git", "status", "--porcelain", "--", ADDON], cwd=repo, capture_output=True,
+    """No local change to tracked files (the add-on and the test code a mutant may edit)."""
+    return subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=repo, capture_output=True,
                           text=True).stdout.strip() == ""
 
 
@@ -77,13 +80,14 @@ def main():
     if os.path.exists(results):
         done = {line.split("\t")[0] for line in open(results, encoding="utf-8")}
     if not addon_clean(repo):
-        sys.exit("the add-on folder has local changes; use a clean checkout")
+        sys.exit("the checkout has local changes; use a clean one")
     mutants = [("control", "-", "no change", "", "", "")] + load(spec)
     for mid, prop, defect, rel, orig, repl in mutants:
         if (only and mid not in only and mid != "control") or mid in done:
             continue
         started = time.time()
-        path = os.path.join(repo, ADDON, rel) if rel else None
+        # A path starting with "/" is from the repository root (test code); others are inside the add-on.
+        path = (os.path.join(repo, rel.lstrip("/")) if rel.startswith("/") else os.path.join(repo, ADDON, rel)) if rel else None
         try:
             if path:
                 text = open(path, encoding="utf-8").read()
@@ -105,7 +109,7 @@ def main():
         if mid == "control" and not status.startswith("SURVIVED"):
             sys.exit("the unmutated control failed; fix that first")
         if not addon_clean(repo):
-            sys.exit(f"the add-on folder is not clean after {mid}")
+            sys.exit(f"the checkout is not clean after {mid}")
 
 
 if __name__ == "__main__":
