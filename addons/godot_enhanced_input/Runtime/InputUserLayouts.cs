@@ -31,7 +31,7 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
     internal static readonly StringName[] FeatureSignals = { SignalName.LayoutChanged };
 
     internal static void Forward(InputPlayer runtime, UserState state)
-        => runtime.LayoutChanged += id => FeatureAccess.Signaled<InputUserLayouts>(state)?.EmitSignal(SignalName.LayoutChanged, id);
+        => runtime.LayoutChanged += id => FeatureAccess.Signaled<InputUserLayouts>(state)?.EmitLayoutChangedSignal(id);
 
     /// <summary>Raised when the user's layout changed (empty: the base bindings).</summary>
     [Signal] public delegate void LayoutChangedEventHandler(string layoutId);
@@ -169,14 +169,14 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
     private Godot.Collections.Dictionary ScriptResolve(Variant context, ActionBinding binding, string method)
         => _a.Binding(binding, context, method, out var c) ? BindingData(Live(c, binding)) : null;
 
-    private static Godot.Collections.Dictionary BindingData(in ResolvedBinding r) => new()
-    {
-        ["binding"] = r.Binding, ["source"] = r.Source, ["layout_source"] = r.LayoutSource, ["modifiers"] = r.ModifierList.Duplicate(), ["triggers"] = r.TriggerList.Duplicate(),
-        ["enabled"] = r.Enabled, ["prompt_glyph"] = r.PromptGlyph, ["groups"] = (string[])(r.GroupList ?? Array.Empty<string>()).Clone(),
-        ["controllers"] = (long)r.Controllers, ["rebind_id"] = r.RebindId ?? string.Empty, ["is_rebindable"] = r.IsRebindable,
-        ["is_rebound"] = r.IsRebound, ["overridden"] = (long)r.Overridden, ["inherited"] = (long)r.Inherited,
-        ["added_by"] = r.AddedBy, ["is_changed"] = r.IsChanged,
-    };
+    // Built through ScriptData (#169): its own arrays are handed over, the Variants it makes released (SB059).
+    private static Godot.Collections.Dictionary BindingData(in ResolvedBinding r) => new Godot.Collections.Dictionary()
+        .Put("binding", r.Binding).Put("source", r.Source).Put("layout_source", r.LayoutSource)
+        .PutOwned("modifiers", r.ModifierList.Duplicate()).PutOwned("triggers", r.TriggerList.Duplicate())
+        .Put("enabled", r.Enabled).Put("prompt_glyph", r.PromptGlyph).Put("groups", (string[])(r.GroupList ?? Array.Empty<string>()).Clone())
+        .Put("controllers", (long)r.Controllers).Put("rebind_id", r.RebindId ?? string.Empty).Put("is_rebindable", r.IsRebindable)
+        .Put("is_rebound", r.IsRebound).Put("overridden", (long)r.Overridden).Put("inherited", (long)r.Inherited)
+        .Put("added_by", r.AddedBy).Put("is_changed", r.IsChanged);
 
     // resolve_action: action, modifiers, triggers, events, accumulation, overridden, inherited, is_changed. Its arrays
     // are its own, holding the authored resources, as ResolveAction's lists do.
@@ -185,11 +185,9 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
     {
         if (_a.Action(action, method) is not { } a) return null;
         var r = Live(a);
-        return new Godot.Collections.Dictionary
-        {
-            ["action"] = a, ["modifiers"] = r.ModifierList.Duplicate(), ["triggers"] = r.TriggerList.Duplicate(),
-            ["events"] = r.EventList.Duplicate(), ["accumulation"] = (int)r.Accumulation, ["overridden"] = (long)r.Overridden,
-            ["inherited"] = (long)r.Inherited, ["is_changed"] = r.IsChanged,
-        };
+        return new Godot.Collections.Dictionary()
+            .Put("action", a).PutOwned("modifiers", r.ModifierList.Duplicate()).PutOwned("triggers", r.TriggerList.Duplicate())
+            .PutOwned("events", r.EventList.Duplicate()).Put("accumulation", (int)r.Accumulation).Put("overridden", (long)r.Overridden)
+            .Put("inherited", (long)r.Inherited).Put("is_changed", r.IsChanged);
     }
 }

@@ -161,39 +161,280 @@ print(result["applied"])
 
 Signals keep their C# names (`Closed`, `ActionTriggered`): Godot does not rename them.
 
-### Lists of users
+### Collections scripts get
 
-`get_users()`, `get_device_users(device)` and `get_reconnect_candidates(device)` on the host, and `get_users()` on an
-`InputJoinAdapter`, return a new `Array[InputUser]` on each call, which the script owns: keep it across frames, store it
-in a variable, change it or pass it to another script. Changing it changes neither the host's users nor another call's
-array, and a user that closes stays in it, closed, until the script drops it.
+Every generated method that returns a Godot collection (an `Array`, an `Array[T]` or a `Dictionary`: the 52 listed
+below) gives a new collection on each call, which the script owns: keep it across frames,
+store it, change it, pass it to another script, or keep a part of it (one dictionary of a list, an `event_log`, a
+`lanes` array) after dropping the rest. Changing it changes neither the plugin nor what another call returns. The
+objects in it (devices, users, actions, contexts, bindings, sources) are the plugin's own, shared and never copied: a
+user that closes stays in a kept list, closed, until the script drops it.
 
-These four are GDScript's alone. Godot's script glue left the array's C# wrapper to the .NET finalizer, whose release of
-the users on its own thread could make their C# signal handlers miss signals while the engine raised them, or abort
-the engine (#169). Since Alpha 6 they are private, generated for scripts only, and the plugin releases each array's
-wrapper on the main thread once Godot has the array: at the next such call or at the end of the frame. Call them on the
-main thread, as the rest of the plugin.
+These methods are GDScript's alone: C# code uses the C# members, below. Godot's script glue leaves a returned
+collection's C# wrapper to the .NET finalizer, and the finalizer's release of what the wrapper holds, on its own
+thread, can be the release that leaves an object only C# holds (a device, a route, an action or context built in
+code) with one reference: Godot then swaps that object's GC handle off the engine thread while the engine uses it,
+which shows as "Handle is not initialized" errors, a C# handler missing a signal, or an abort (#169). So each such
+method is private, generated for scripts only (Godot registers it all the same), and:
 
-C# code uses the C# members, which return a list the caller owns, unchanged:
+- the plugin releases the collection's wrapper on the main thread once Godot has the collection: at the next such call
+  or at the end of the frame, whichever comes first. One wrapper waits at most, and it holds its contents until then;
+- the values and nested collections it was built from are released while it is built, before it returns;
+- what the script holds is never released by the plugin: only the plugin's own wrapper and temporaries are.
 
-| GDScript | C# |
-|---|---|
-| `host.get_users()` | `host.Users` |
-| `host.get_device_users(device)` | `host.GetDeviceUsers(device)` |
-| `host.get_reconnect_candidates(device)` | `host.GetReconnectCandidates(device)` |
-| `join.get_users()` | `join.Users` |
+Limits, not changed by this:
 
-C# that called the snake_case methods before Alpha 6 no longer compiles. Use the C# member; where a Godot array is
-needed (to pass to a script or a signal), make one from it and dispose it when done:
+- A call from a thread other than the main thread (the plugin is used on the main thread) gives the same answer, but
+  its wrapper is left to the finalizer as before: only that thread knows when Godot is done with it.
+- What a script passes in is released as [Arguments scripts pass](#arguments-scripts-pass) says; the 31 methods
+  below that take an action or a context by name or object release both.
+- The defect itself is in Godot's C# glue, which leaves those wrappers to the finalizer; the plugin works around it
+  for what it returns. Your own C# methods that return Godot collections to scripts are not covered.
+
+C# code uses the C# members, which return a list or a value the caller owns:
+
+| GDScript | Returns | C# |
+|---|---|---|
+| `host.get_users()` | Array[InputUser] | `host.Users` |
+| `host.get_device_users(device)` | Array[InputUser] | `host.GetDeviceUsers(device)` |
+| `host.get_reconnect_candidates(device)` | Array[InputUser] | `host.GetReconnectCandidates(device)` |
+| `join.get_users()` | Array[InputUser] | `join.Users` |
+| `host.get_devices()` | Array[InputDeviceInfo] | `host.Devices` |
+| `handle.get_value()` | Dictionary | `handle.Value` |
+| `frame.get_custom(action)` | Dictionary | `frame.Read(action).AsCustom<T>()` |
+| `frame.get_pen(action)` | Dictionary | `frame.Read(action).AsPen()` |
+| `frame.get_pose(action)` | Dictionary | `frame.Read(action).AsPose()` |
+| `frame.get_pose2d(action)` | Dictionary | `frame.Read(action).AsPose2D()` |
+| `frame.get_ray(action)` | Dictionary | `frame.Read(action).AsRay()` |
+| `frame.get_sample(action)` | Dictionary | `frame.Read<InputSample>(action)` |
+| `frame.get_skeleton(action)` | Dictionary | `frame.Read(action).AsSkeleton()` |
+| `frame.get_state(action)` | Dictionary | `frame.GetState(action)` |
+| `frame.get_touch(action)` | Dictionary | `frame.Read(action).AsTouch()` |
+| `frame.read(action)` | Dictionary | `frame.Read(action)` |
+| `snapshot.get_actions()` | Array | `snapshot.Actions` |
+| `snapshot.get_state(action)` | Dictionary | `snapshot.GetState(action)` |
+| `route.get_devices()` | Array[InputDeviceInfo] | `route.Devices` |
+| `tester.get_captures()` | Array[InputFrameSnapshot] | `tester.Captures` |
+| `user.get_all_states()` | Array | `user.GetAllStates()` |
+| `user.get_contexts()` | Array[EnhancedInputMappingContext] | `user.Contexts` |
+| `user.get_custom(action)` | Dictionary | `user.Read(action).AsCustom<T>()` |
+| `user.get_owned_devices()` | Array[InputDeviceInfo] | `user.GetOwnedDevices()` |
+| `user.get_pen(action)` | Dictionary | `user.Read(action).AsPen()` |
+| `user.get_pose(action)` | Dictionary | `user.Read(action).AsPose()` |
+| `user.get_pose2d(action)` | Dictionary | `user.Read(action).AsPose2D()` |
+| `user.get_ray(action)` | Dictionary | `user.Read(action).AsRay()` |
+| `user.get_sample(action)` | Dictionary | `user.Read<InputSample>(action)` |
+| `user.get_skeleton(action)` | Dictionary | `user.Read(action).AsSkeleton()` |
+| `user.get_state(action)` | Dictionary | `user.GetState(action)` |
+| `user.get_touch(action)` | Dictionary | `user.Read(action).AsTouch()` |
+| `user.get_trigger_progress(action)` | Array | `user.GetTriggerProgress(action)` |
+| `user.get_usable_devices()` | Array[InputDeviceInfo] | `user.GetUsableDevices()` |
+| `user.read(action)` | Dictionary | `user.Read(action)` |
+| `user.try_set_route(route)` | Array[InputRouteConflict] | `user.TrySetRoute(route, out var conflicts)` |
+| `user.control_schemes.get_available()` | Array[InputControlScheme] | `user.ControlSchemes.Available` |
+| `user.haptics.get_playing()` | Array[HapticHandle] | `user.Haptics.Playing` |
+| `user.layouts.get_available()` | Array[InputBindingLayout] | `user.Layouts.Available` |
+| `user.layouts.get_bindings(context)` | Array[ActionBinding] | `user.Layouts.GetBindings(context)` |
+| `user.layouts.resolve(context, binding)` | Dictionary | `user.Layouts.Resolve(context, binding)` |
+| `user.layouts.resolve_action(action)` | Dictionary | `user.Layouts.ResolveAction(action)` |
+| `user.ownership.get_owner(action)` | Dictionary | `user.Ownership.Get(action)` |
+| `user.prompts.list(action, kind)` | Array[Dictionary] | `user.Prompts.List(action, kind)` |
+| `user.prompts.list_for(action, kind, style)` | Array[Dictionary] | `user.Prompts.List(action, kind, style)` |
+| `user.rebinding.clear(id)` | Dictionary | `user.Rebinding.Clear(id)` |
+| `user.rebinding.find_conflicts(id, source, scope)` | Array[Dictionary] | `user.Rebinding.FindConflicts(id, source, scope)` |
+| `user.rebinding.get_known_contexts()` | Array[EnhancedInputMappingContext] | `user.Rebinding.GetKnownContexts()` |
+| `user.rebinding.get_slot(id)` | Dictionary | `user.Rebinding.GetSlot(id)` |
+| `user.rebinding.get_slots()` | Array[Dictionary] | `user.Rebinding.GetSlots()` |
+| `user.rebinding.rebind(id, source, policy, scope)` | Dictionary | `user.Rebinding.Rebind(id, source, policy, scope)` |
+| `user.rebinding.rebind_part(id, part, source, policy, scope)` | Dictionary | `user.Rebinding.RebindPart(id, part, source, policy, scope)` |
+
+C# that calls one of these snake_case methods no longer compiles (the four lists of users since Alpha 6, the other 48
+since Beta 1). Use the C# member; where a Godot collection is needed (to pass to a script or a signal), make one from
+it and dispose it when done:
 
 ```csharp
-// Before Alpha 6
+// Before
+Godot.Collections.Dictionary state = user.get_state(jump);
 Godot.Collections.Array<InputUser> users = host.get_users();
 
-// Alpha 6
+// Now
+ActionSnapshot state = user.GetState(jump);
 IReadOnlyList<InputUser> users = host.Users;
 using var array = new Godot.Collections.Array<InputUser>(host.GetDeviceUsers(pad));
 ```
+
+A test or tool that has to call the script form itself from C# calls it through Godot, as a script does:
+`using var state = user.Call("get_state", "jump");`.
+
+### Arguments scripts pass
+
+Every generated method with a parameter that takes "any value" (a `Variant`: an action or context by name or object,
+a value, a reason, a callable, an options dictionary: 145 methods, 31 of the collection methods above and the 114
+below) is GDScript's alone too, for the same reason. Godot's script glue hands such a method a C# copy of what the
+script passed, which nothing else releases: the finalizer's release of that copy is the same off-thread release, of
+the very action or context the script passed. So each such method is private, generated for scripts only, and
+releases its copies of those arguments when it returns, whether it did what was asked, refused an argument (an
+unknown name, the wrong kind of object, a closed user), or stopped on an error. Its name, parameters, defaults and
+what it returns are unchanged.
+
+- Only the plugin's copy is released. The action, context, device or value the script passed stays the script's and
+  the game's; what the method keeps from it (a pushed context, an injected value, a subscription's callable) stays
+  valid after it returns.
+- A method called from inside a handler another method raised releases its own copies; the outer call's are
+  released when it returns.
+- A call from a thread other than the main thread releases its copies on that thread.
+- The three methods that take a typed collection are covered the same way: see
+  [Collections scripts pass](#collections-scripts-pass).
+
+C# code uses the C# members, which take the action, context or value itself:
+
+| GDScript | Returns | C# |
+|---|---|---|
+| `host.device_route(devices_or_filter)` | InputRoute | `InputRoute.ForDevices(devices)`, `InputRoute.ForDevices(filter)` |
+| `host.find_action(action)` | EnhancedInputAction | `host.FindAction(action)` |
+| `host.reset_all_input(reason)` | bool | `host.ResetAllInput(reason)` |
+| `host.set_device_control(device_type, index, control, value)` | bool | `host.SetDeviceControl(deviceType, index, control, value)` |
+| `injection.cancel_with_reason(reason)` | bool | `injection.Cancel(reason)` |
+| `injection.update(value)` | bool | `injection.Update(value)` |
+| `frame.get_bool(action)` | bool | `frame.Read<bool>(action)` |
+| `frame.get_float(action)` | float | `frame.Read<float>(action)` |
+| `frame.get_int(action)` | int | `frame.Read<int>(action)` |
+| `frame.get_option_id(action)` | String | `frame.Read<string>(action)` |
+| `frame.get_phase(action)` | TriggerPhase | `frame.GetPhase(action)` |
+| `frame.get_read_status(action)` | ReadStatus | `frame.TryRead<T>(action, out value, out status)` |
+| `frame.get_rotation(action)` | Quaternion | `frame.Read<Quaternion>(action)` |
+| `frame.get_vector2(action)` | Vector2 | `frame.Read<Vector2>(action)` |
+| `frame.get_vector3(action)` | Vector3 | `frame.Read<Vector3>(action)` |
+| `frame.get_vector4(action)` | Vector4 | `frame.Read<Vector4>(action)` |
+| `frame.has_buffered_trigger(action, within_seconds)` | bool | `frame.HasBufferedTrigger(action, withinSeconds)` |
+| `frame.has_value(action)` | bool | `frame.TryRead<T>(action, out value)` |
+| `frame.is_input_down(action)` | bool | `frame.IsInputDown(action)` |
+| `frame.is_triggered(action)` | bool | `frame.IsTriggered(action)` |
+| `frame.try_consume_buffered_trigger(action, within_seconds)` | bool | `frame.TryConsumeBufferedTrigger(action, withinSeconds)` |
+| `frame.was_canceled(action)` | bool | `frame.WasCanceled(action)` |
+| `frame.was_completed(action)` | bool | `frame.WasCompleted(action)` |
+| `frame.was_pressed(action)` | bool | `frame.WasPressed(action)` |
+| `frame.was_released(action)` | bool | `frame.WasReleased(action)` |
+| `frame.was_started(action)` | bool | `frame.WasStarted(action)` |
+| `frame.was_triggered(action)` | bool | `frame.WasTriggered(action)` |
+| `scope.begin_injection(action, value)` | InjectionHandle | `scope.BeginInjection(action, value)` |
+| `scope.hold_virtual_control(name, value)` | VirtualControlHandle | `scope.HoldVirtualControl(name, value)` |
+| `scope.on(action, events, callable)` | ActionSubscription | `scope.On(action, events, callback)` |
+| `scope.on_canceled(action, callable)` | ActionSubscription | `scope.OnCanceled(action, callback)` |
+| `scope.on_completed(action, callable)` | ActionSubscription | `scope.OnCompleted(action, callback)` |
+| `scope.on_ongoing(action, callable)` | ActionSubscription | `scope.OnOngoing(action, callback)` |
+| `scope.on_started(action, callable)` | ActionSubscription | `scope.OnStarted(action, callback)` |
+| `scope.on_triggered(action, callable)` | ActionSubscription | `scope.OnTriggered(action, callback)` |
+| `scope.push_context(context)` | ContextHandle | `scope.PushContext(context)` |
+| `scope.push_context_at(context, priority, options)` | ContextHandle | `scope.PushContext(context, priority, options)` |
+| `tester.set_control(device, control, value)` | bool | `tester.SetControl(device, control, value)` |
+| `user.add_to_virtual_control(name, delta)` | bool | `user.AddToVirtualControl(name, delta)` |
+| `user.begin_injection(action, value)` | InjectionHandle | `user.BeginInjection(action, value)` |
+| `user.cancel_virtual_control_with_reason(name, reason)` | bool | `user.CancelVirtualControl(name, reason)` |
+| `user.clear_input_with_reason(reason)` | bool | `user.ClearInput(reason)` |
+| `user.force_remove_context(context)` | bool | `user.ForceRemoveContext(context)` |
+| `user.force_switch_context(from, to)` | ContextHandle | `user.ForceSwitchContext(from, to)` |
+| `user.force_switch_context_at(from, to, priority, options)` | ContextHandle | `user.ForceSwitchContext(from, to, priority, options)` |
+| `user.force_unbind_all(action)` | bool | `user.ForceUnbindAll(action)` |
+| `user.get_bool(action)` | bool | `user.Read<bool>(action)` |
+| `user.get_context_priority(context)` | Variant | `user.GetContextPriority(context)` |
+| `user.get_float(action)` | float | `user.Read<float>(action)` |
+| `user.get_int(action)` | int | `user.Read<int>(action)` |
+| `user.get_option_id(action)` | String | `user.Read<string>(action)` |
+| `user.get_phase(action)` | TriggerPhase | `user.GetPhase(action)` |
+| `user.get_read_status(action)` | ReadStatus | `user.TryRead<T>(action, out value, out status)` |
+| `user.get_rotation(action)` | Quaternion | `user.Read<Quaternion>(action)` |
+| `user.get_vector2(action)` | Vector2 | `user.Read<Vector2>(action)` |
+| `user.get_vector3(action)` | Vector3 | `user.Read<Vector3>(action)` |
+| `user.get_vector4(action)` | Vector4 | `user.Read<Vector4>(action)` |
+| `user.has_buffered_trigger(action, within_seconds)` | bool | `user.HasBufferedTrigger(action, withinSeconds)` |
+| `user.has_value(action)` | bool | `user.TryRead<T>(action, out value)` |
+| `user.hold_virtual_control(name, value)` | VirtualControlHandle | `user.HoldVirtualControl(name, value)` |
+| `user.inject(action, value)` | bool | `user.Inject(action, value)` |
+| `user.is_action_enabled(action)` | bool | `user.IsActionEnabled(action)` |
+| `user.is_input_down(action)` | bool | `user.IsInputDown(action)` |
+| `user.is_triggered(action)` | bool | `user.IsTriggered(action)` |
+| `user.on(action, events, callable)` | ActionSubscription | `user.On(action, events, callback)` |
+| `user.on_canceled(action, callable)` | ActionSubscription | `user.OnCanceled(action, callback)` |
+| `user.on_completed(action, callable)` | ActionSubscription | `user.OnCompleted(action, callback)` |
+| `user.on_ongoing(action, callable)` | ActionSubscription | `user.OnOngoing(action, callback)` |
+| `user.on_started(action, callable)` | ActionSubscription | `user.OnStarted(action, callback)` |
+| `user.on_triggered(action, callable)` | ActionSubscription | `user.OnTriggered(action, callback)` |
+| `user.push_context(context)` | ContextHandle | `user.PushContext(context)` |
+| `user.push_context_at(context, priority, options)` | ContextHandle | `user.PushContext(context, priority, options)` |
+| `user.set_action_enabled(action, enabled)` | bool | `user.SetActionEnabled(action, enabled)` |
+| `user.set_context_priority(context, priority)` | bool | `user.SetContextPriority(context, priority)` |
+| `user.set_virtual_control(name, value)` | bool | `user.SetVirtualControl(name, value)` |
+| `user.switch_context(from, to)` | ContextHandle | `user.SwitchContext(from, to)` |
+| `user.switch_context_at(from, to, priority, options)` | ContextHandle | `user.SwitchContext(from, to, priority, options)` |
+| `user.try_consume_buffered_trigger(action, within_seconds)` | bool | `user.TryConsumeBufferedTrigger(action, withinSeconds)` |
+| `user.was_canceled(action)` | bool | `user.WasCanceled(action)` |
+| `user.was_completed(action)` | bool | `user.WasCompleted(action)` |
+| `user.was_pressed(action)` | bool | `user.WasPressed(action)` |
+| `user.was_released(action)` | bool | `user.WasReleased(action)` |
+| `user.was_started(action)` | bool | `user.WasStarted(action)` |
+| `user.was_triggered(action)` | bool | `user.WasTriggered(action)` |
+| `user.control_schemes.is_binding_active(context, binding)` | bool | `user.ControlSchemes.IsBindingActive(context, binding)` |
+| `user.haptics.bind(action, events, effect, strength)` | ActionSubscription | `user.Haptics.Bind(action, events, effect, strength)` |
+| `user.haptics.set_force_feedback(force)` | bool | `user.Haptics.SetForceFeedback(force)` |
+| `user.haptics.set_force_feedback_on(device, force)` | bool | `user.Haptics.SetForceFeedback(device, force)` |
+| `user.haptics.set_trigger_resistance(side, resistance)` | bool | `user.Haptics.SetTriggerResistance(side, resistance)` |
+| `user.haptics.set_trigger_resistance_on(device, side, resistance)` | bool | `user.Haptics.SetTriggerResistance(device, side, resistance)` |
+| `user.layouts.set_layout(layout)` | bool | `user.Layouts.Set(layout)` |
+| `user.ownership.clear(action)` | bool | `user.Ownership.Clear(action)` |
+| `user.ownership.select_binding(action, context, binding_id)` | bool | `user.Ownership.SelectBinding(action, context, bindingId)` |
+| `user.ownership.select_injection(action)` | bool | `user.Ownership.SelectInjection(action)` |
+| `user.prompts.bbcode(action, height)` | String | `user.Prompts.BBCode(action, height)` |
+| `user.prompts.bbcode_for(action, kind, separator, height)` | String | `user.Prompts.BBCode(action, kind, separator, height)` |
+| `user.prompts.icon(action)` | Texture2D | `user.Prompts.Icon(action)` |
+| `user.prompts.icon_for(action, kind)` | Texture2D | `user.Prompts.Icon(action, kind)` |
+| `user.prompts.set_joypad_style_override(joypad_style_override)` | bool | `user.Prompts.JoypadStyleOverride = …` |
+| `user.prompts.text(action)` | String | `user.Prompts.Text(action)` |
+| `user.prompts.text_for(action, kind, separator)` | String | `user.Prompts.Text(action, kind, separator)` |
+| `user.rebinding.begin_capture(id, options, part)` | RebindCapture | `user.Rebinding.BeginCapture(id, options, part)` |
+| `user.rebinding.register_context(context)` | bool | `user.Rebinding.RegisterContext(context)` |
+| `user.rebinding.unregister_context(context)` | bool | `user.Rebinding.UnregisterContext(context)` |
+| `user.settings.is_hold_to_toggle(action)` | bool | `user.Settings.IsHoldToToggle(action)` |
+| `user.settings.set_hold_to_toggle(action, toggle)` | bool | `user.Settings.SetHoldToToggle(action, toggle)` |
+| `user.view.set_basis_override(basis_override)` | bool | `user.View.BasisOverride = …` |
+| `user.view.set_canvas_transform_override(canvas_transform_override)` | bool | `user.View.CanvasTransformOverride = …` |
+| `user.view.set_fov_override(fov_override)` | bool | `user.View.FovOverride = …` |
+| `user.view.set_screen_dpi_override(screen_dpi_override)` | bool | `user.View.ScreenDpiOverride = …` |
+| `user.view.set_viewport_size_override(viewport_size_override)` | bool | `user.View.ViewportSizeOverride = …` |
+| `control.set_safe_area_override(area)` | bool | `control.SafeAreaOverride = …` |
+| `held.cancel_with_reason(reason)` | bool | `held.Cancel(reason)` |
+| `held.set_value(value)` | bool | `held.SetValue(value)` |
+
+```csharp
+// Before
+if (user.was_pressed(jump)) Jump();
+user.push_context_at(menu, 10, default);
+
+// Now
+if (user.WasPressed(jump)) Jump();
+user.PushContext(menu, 10);
+```
+
+### Collections scripts pass
+
+The three generated methods whose parameter is a typed collection (an `Array` or a `Dictionary`) are GDScript's alone
+too: `route.with_devices(devices)`, `route.without_devices(devices)` and
+`host.set_device_pose(device_type, index, pose_name, pose)`. Godot's script glue hands such a method a C# wrapper of
+the script's array or dictionary, which nothing else releases: the finalizer's release of that wrapper could free a
+temporary array (`with_devices([pad])`) off the main thread, and with it the devices it holds. So each is private,
+generated for scripts only, and releases that wrapper when it returns, on every path, as above. Names, parameters
+and results are unchanged.
+
+- Only the wrapper is released, never the collection. An array or dictionary the script keeps holds the same devices
+  and values afterwards, and can be changed and passed again; a temporary one is freed when the call ends.
+- The method reads the collection during the call and keeps nothing of it: the route keeps its own list of devices,
+  and the pose is copied into the device's sample.
+
+| GDScript | Returns | C# |
+|---|---|---|
+| `route.with_devices(devices)` | InputRoute | `route.WithDevices(params InputDeviceInfo[] devices)` |
+| `route.without_devices(devices)` | InputRoute | `route.WithoutDevices(params InputDeviceInfo[] devices)` |
+| `host.set_device_pose(device_type, index, pose_name, pose)` | bool | `host.SetDevicePose(deviceType, index, poseName, in InputPose pose)` |
 
 ## Dictionaries
 

@@ -292,9 +292,23 @@ internal sealed class ActionState
     internal InputTrigger[] TriggerEntries;
     internal int StackPlan = -1;                  // the plan compile the entries were last compared at
 
-    // The action as a signal argument, made once.
+    // The action as a signal argument, made once. It holds a native reference to the action, which the player lets
+    // go of when it is freed (ReleaseSignalArg), not the .NET finalizer (#169).
     internal Variant SignalArg;
     internal bool SignalArgReady;
+
+    /// <summary>
+    /// Releases the cached signal argument now, on the calling thread: its native reference to the action goes, and the
+    /// action itself is left as it is. Safe to call again; the next emission would make the argument anew.
+    /// </summary>
+    internal void ReleaseSignalArg()
+    {
+        if (!SignalArgReady) return;
+        SignalArgReady = false;
+        var arg = SignalArg;
+        SignalArg = default;
+        arg.Dispose();
+    }
 
     /// <summary>
     /// Moves to the next phase and works out the events of the transition:

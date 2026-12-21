@@ -11,19 +11,28 @@ partial class InputUserLayouts
 {
     /// <inheritdoc cref="Available"/>
     [UserRead]
-    public Godot.Collections.Array<InputBindingLayout> get_available()
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Array<InputBindingLayout> get_available()
     {
-        try { return new Godot.Collections.Array<InputBindingLayout>(Available); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_available", e)) { return new(); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<InputBindingLayout>(Available)); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_available", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<InputBindingLayout>()); }
     }
 
     /// <inheritdoc cref="GetBindings"/>
     [UserRead]
-    public Godot.Collections.Array<ActionBinding> get_bindings(Variant context)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
+    private Godot.Collections.Array<ActionBinding> get_bindings(Variant context)
     {
-        if (((IUserFeature)this).ScriptContext(context, "get_bindings") is not { } resolved0) return new();
-        try { return new Godot.Collections.Array<ActionBinding>(GetBindings(resolved0)); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_bindings", e)) { return new(); }
+        try
+        {
+            if (((IUserFeature)this).ScriptContext(context, "get_bindings") is not { } resolved0) return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<ActionBinding>());
+            try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<ActionBinding>(GetBindings(resolved0))); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_bindings", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<ActionBinding>()); }
+        }
+        finally
+        {
+            context.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Id"/>
@@ -52,26 +61,50 @@ partial class InputUserLayouts
 
     /// <inheritdoc cref="Resolve"/>
     [UserRead]
-    public Godot.Collections.Dictionary resolve(Variant context, ActionBinding binding)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
+    private Godot.Collections.Dictionary resolve(Variant context, ActionBinding binding)
     {
-        try { return ScriptResolve(context, binding, "resolve"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("resolve", e)) { return default; }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptResolve(context, binding, "resolve")); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("resolve", e)) { return default; }
+        }
+        finally
+        {
+            context.Dispose();
+        }
     }
 
     /// <inheritdoc cref="ResolveAction"/>
     [UserRead]
-    public Godot.Collections.Dictionary resolve_action(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it, and the Variant arguments Godot's glue copies for it when it returns (#169)")]
+    private Godot.Collections.Dictionary resolve_action(Variant action)
     {
-        try { return ScriptResolveAction(action, "resolve_action"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("resolve_action", e)) { return default; }
+        try
+        {
+            try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptResolveAction(action, "resolve_action")); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("resolve_action", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Set(InputBindingLayout)"/>
     [UserChange]
-    public bool set_layout(Variant layout)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool set_layout(Variant layout)
     {
-        try { return ScriptSetLayout(layout, "set_layout"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_layout", e)) { return default; }
+        try
+        {
+            try { return ScriptSetLayout(layout, "set_layout"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_layout", e)) { return default; }
+        }
+        finally
+        {
+            layout.Dispose();
+        }
     }
 
     /// <inheritdoc cref="UseBase"/>

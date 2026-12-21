@@ -13,7 +13,18 @@ partial class InjectionHandle
     public void cancel() => ScriptCancel("cancel");
 
     /// <inheritdoc cref="Cancel"/>
-    public bool cancel_with_reason(Variant reason) => ScriptCancelWithReason(reason, "cancel_with_reason");
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool cancel_with_reason(Variant reason)
+    {
+        try
+        {
+            return ScriptCancelWithReason(reason, "cancel_with_reason");
+        }
+        finally
+        {
+            reason.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="Action"/>
     public EnhancedInputAction get_action() => Action;
@@ -22,7 +33,8 @@ partial class InjectionHandle
     public InputUser get_user() => User;
 
     /// <inheritdoc cref="Value"/>
-    public Godot.Collections.Dictionary get_value() => ScriptValues.ValueData(Value);
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Dictionary get_value() => global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptValues.ValueData(Value));
 
     /// <inheritdoc cref="IsActive"/>
     public bool is_active() => IsActive;
@@ -31,5 +43,16 @@ partial class InjectionHandle
     public void release() => Release();
 
     /// <inheritdoc cref="Update(ActionValue)"/>
-    public bool update(Variant value) => ScriptUpdate(value, "update");
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool update(Variant value)
+    {
+        try
+        {
+            return ScriptUpdate(value, "update");
+        }
+        finally
+        {
+            value.Dispose();
+        }
+    }
 }

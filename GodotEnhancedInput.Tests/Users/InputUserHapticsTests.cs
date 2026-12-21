@@ -265,7 +265,7 @@ public sealed class InputUserHapticsTests
             Assert.True(first.IsPlaying);
             Assert.Contains(first, user.Haptics.Playing);
             Assert.DoesNotContain(second, user.Haptics.Playing);
-            Assert.Equal(2, user.Haptics.get_playing().Count);
+            Assert.Equal(2, user.Haptics.ScriptArray<HapticHandle>("get_playing").Count);
 
             user.Haptics.StopEffect(engine);                    // every instance of the effect, whoever played it
             Assert.False(first.IsPlaying);

@@ -160,9 +160,9 @@ public class ScopeCoverageTests
         scope.is_active().Should().BeTrue();
         scope.ToString().Should().Be("scope of a player");
 
-        scope.on_triggered(jump, Callable.From(() => { })).Should().BeNull("a player's scope takes no script callables");
-        scope.push_context(Make.Context("x")).Should().BeNull();
-        scope.hold_virtual_control("v", 1f).Should().BeNull();
+        scope.ScriptCall<ActionSubscription>("on_triggered", jump, Callable.From(() => { })).Should().BeNull("a player's scope takes no script callables");
+        scope.ScriptCall<ContextHandle>("push_context", Make.Context("x")).Should().BeNull();
+        scope.ScriptCall<VirtualControlHandle>("hold_virtual_control", "v", 1f).Should().BeNull();
 
         scope.release();
         scope.is_active().Should().BeFalse();

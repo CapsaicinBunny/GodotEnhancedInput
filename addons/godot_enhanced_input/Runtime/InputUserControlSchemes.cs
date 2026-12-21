@@ -32,7 +32,7 @@ public sealed partial class InputUserControlSchemes : RefCounted, IUserFeature
     internal static readonly StringName[] FeatureSignals = { SignalName.ControlSchemeChanged };
 
     internal static void Forward(InputPlayer runtime, UserState state)
-        => runtime.ControlSchemeChanged += mode => FeatureAccess.Signaled<InputUserControlSchemes>(state)?.EmitSignal(SignalName.ControlSchemeChanged, mode);
+        => runtime.ControlSchemeChanged += mode => FeatureAccess.Signaled<InputUserControlSchemes>(state)?.EmitControlSchemeChangedSignal(mode);
 
     /// <summary>Raised when the active control scheme changed.</summary>
     [Signal] public delegate void ControlSchemeChangedEventHandler(InputControlScheme scheme);

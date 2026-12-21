@@ -140,7 +140,7 @@ public sealed partial class RebindCapture : RefCounted
     }
 
     [IgnoreMember]
-    internal void RaiseCanceled(RebindCaptureStatus status) => EmitSignal(SignalName.Canceled, (int)status);
+    internal void RaiseCanceled(RebindCaptureStatus status) => EmitCanceledSignal(status);
 
     [IgnoreMember]
     internal void Capture(InputSource source, double elapsed)
@@ -155,7 +155,7 @@ public sealed partial class RebindCapture : RefCounted
     internal void SetResult(RebindResult result) => Result = result;
 
     [IgnoreMember]
-    internal void RaiseCompleted() => EmitSignal(SignalName.Completed, Source);
+    internal void RaiseCompleted() => EmitCompletedSignal(Source);
 
     /// <inheritdoc/>
     public override string ToString() => Part >= 0 ? $"RebindCapture({Id} part {Part}: {Status})" : $"RebindCapture({Id}: {Status})";

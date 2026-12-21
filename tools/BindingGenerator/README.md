@@ -112,12 +112,45 @@ that configuration, and each entry approved for a configuration must be there (`
 on a nested class, a member under `#if !TOOLS` or a changed accessor is another entry, which only the owner adds. The
 engine test `ScriptBindingManifestTests` checks the running editor build against the same file.
 
-`[ScriptReleasedArray("why")]` on a member makes its script form a private GDScript-facing adapter, not C# API: the
-form a member returning a typed array of Godot objects would get, written `private`, marked
-`[ScriptReachable("why")]`, and handing its array to `ScriptArrayRelease`, which disposes the array's C# wrapper on the
-engine thread once Godot's glue has its own reference (#169: the finalizer's release of a returned array of users
-raced the users' C# signals). Scripts see the same method, typed return included; C# code uses the member. Each form
-is an entry of the approved list like any other `[ScriptReachable]` member; the mark on any other member is `SB057`.
+A script form that returns a Godot collection (`Array`, `Array[T]` or `Dictionary`) is GDScript's alone, not C# API
+(#169, option A): the generator writes it `private`, marks it `[ScriptReachable]` with the reason
+`Analyzer.ReleasedReason`, and hands its collection to `ScriptCollectionRelease.AfterMarshalling`, which disposes the
+collection's C# wrapper on the engine thread once Godot's glue holds its own reference (at the next such call or at the
+end of the frame). Scripts see the same method, its name, parameters, defaults and return type unchanged; C# code uses
+the member the form comes from. Left to the .NET finalizer, the wrapper's release of what it holds (devices, routes,
+actions, contexts only C# keeps) swaps those objects' GC handles off the engine thread, which Godot reports as "Handle
+is not initialized". Each such form is an entry of the approved list like any other `[ScriptReachable]` member, so a
+new one fails `SB055` until the owner approves it. A script *property* that returns a collection is `SB057`: a getter
+can't be made private.
+
+A script form that takes a `Variant` (an action or context by name or object, a value; #169, option B) is GDScript's
+alone the same way: private, `[ScriptReachable]` with `Analyzer.ArgumentsReason` (`Analyzer.ReleasedBothReason` when it
+also returns a collection), and its body is wrapped in a `try`/`finally` that disposes each `Variant` parameter
+(`ScriptMethod.ReleasedArguments`): the copy Godot's glue makes of the script's argument for the call, which nothing
+else disposes. The `finally` covers the checks, a refusal (the guard's `catch`), an early return and the call, so
+every path releases it; only that copy is disposed, never what it names, and parameters of other types are left as
+they are. A script property assigned a `Variant` is `SB057` too. Plugin code that calls such a form (a scope's forms
+call its user's) calls it by its Godot name, as a script does.
+
+A script form whose parameter is a Godot collection (`Array`, `Dictionary` or their generic forms; #169, the three
+`with_devices`, `without_devices` and `set_device_pose` today) is released the same way: the glue wraps the script's
+collection in a managed wrapper for the call, and the `finally` disposes that wrapper (`?.Dispose()`, as a script may
+pass null), never the collection or its elements. Its reason is `Analyzer.CollectionArgumentsReason`
+(`Analyzer.ReleasedMixedReason` when it also takes a `Variant` or returns a collection).
+
+`SB060` keeps that release single: every plugin method such a form reaches with a `Variant` or a Godot collection
+(its `Via` adapter and what that calls, through any depth) must leave that argument to the form, so the check refuses
+in one a `Dispose()` (or `?.Dispose()`) of such a parameter, `using (p)` and `using var x = p`. A second release throws in a game (Godot's disposables tracker
+refuses it, "Disposable not registered"), which the engine tests' host does not show. `ScriptData`'s `…Owned` builders
+own what they are given by contract and are not held to it.
+
+`SB059` keeps the builders of those collections honest: every plugin method a collection-returning form reaches (the
+`Data` converters, the `Script*` readers, and what they call) builds on `ScriptData` (`Put`, `PutOwned`, `Append`,
+`AppendOwned`), which disposes each Variant and nested collection it adds once the collection holds its own copy. The
+check refuses, in those methods, an implicit conversion to `Variant`, `Variant.From` or `VariantUtils`, a collection
+mutator (`Add`, `Insert`, `Merge`, an indexer set and the like), putting a collection with `Put` instead of
+`PutOwned`, putting a Variant the builder made itself, and a typed collection of collections built from a list. A
+Variant passed in as a parameter is the caller's and is put as it is.
 
 `--check-built` checks what the compiled assemblies really register, not the source: it reads
 `.godot/mono/temp/bin/{Debug,ExportDebug,ExportRelease}/GodotEnhancedInput.dll` with System.Reflection.Metadata (nothing
@@ -142,6 +175,24 @@ What Godot really binds is also checked against the running engine, in the plugi
   `GEI_WRITE_API=1`.
 - `GdscriptValidationTests` calls every snake_case method from GDScript with hostile arguments, an undefined enum value
   among them, and requires each to be refused with a report.
+
+## Signal emitters (#169)
+
+Every `[Signal]` the add-on declares gets an emitter in `Generated/{Type}.Signals.g.cs` (`Core/SignalEmitters.cs`):
+`Emit{X}Signal(typed arguments)`, internal and `[IgnoreMember]`, so scripts and the editor's reload never see it. It
+makes one `Variant` per argument, emits through the span overload (no array), and disposes the variants it made in a
+`finally`, on the emitting thread, in reverse order: an argument that fails to convert, or a handler that throws, still
+releases what was made. A `Variant` parameter is the caller's and is passed through untouched. Where any argument is not
+a `Variant`, `Emit{X}SignalBorrowed(in Variant ...)` also exists for a caller that owns cached variants (the action
+signals' per-state argument): it never disposes. Left to the .NET finalizer, a temporary's release can take an object
+only C# holds to one reference on the finalizer thread, where Godot swaps its GC handle while the engine thread uses it.
+
+`SB058` keeps every emission on that path. It rejects, in the add-on's code: `EmitSignal` of an add-on signal (by
+`SignalName.X` of an add-on class, by a string literal or a `static readonly` name with an add-on signal's name),
+`EmitSignal` with a name it cannot resolve, Godot's generated `EmitSignal{X}` for an add-on signal, and an implicit
+conversion into a `Variant` parameter of an emitter (it would make a temporary nobody releases). Engine signals
+(`SignalName` of a Godot class, such as `Resource.SignalName.Changed`) and user signals added at run time under a name
+no declared signal has stay allowed.
 
 ## Languages
 

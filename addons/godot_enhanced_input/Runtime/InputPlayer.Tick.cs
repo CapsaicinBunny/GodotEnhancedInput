@@ -1305,7 +1305,26 @@ internal partial class InputPlayer
     {
         if (what == NotificationParented) _host = GetParent() as EnhancedInput;
         else if (what == NotificationUnparented) _host = null;
-        else if (what == NotificationPredelete) DetachProfile();   // a profile outliving the runtime keeps no listener of it
+        else if (what == NotificationPredelete)
+        {
+            DetachProfile();   // a profile outliving the runtime keeps no listener of it
+            ReleaseSignalArgs();
+        }
+    }
+
+    // Set once the runtime is being freed and its states' signal arguments are released (#169).
+    [IgnoreMember]
+    private bool _signalArgsReleased;
+
+    /// <summary>
+    /// Releases the cached signal argument of every action state, live and dormant, on the thread freeing the runtime,
+    /// so none is left for the .NET finalizer (#169). The actions are the game's and stay as they are.
+    /// </summary>
+    [IgnoreMember]
+    private void ReleaseSignalArgs()
+    {
+        _signalArgsReleased = true;
+        foreach (var state in GetAllStates()) state.ReleaseSignalArg();
     }
 
     /// <summary>The strongest channel an action's input comes from now, for its provenance (null when none).</summary>
@@ -1427,25 +1446,31 @@ internal partial class InputPlayer
         if (MomentOf(flag) is { } moment && ActionEventsOf(action) is { Count: > 0 }) QueueActionMoment(action, moment);
         if (!EmitActionSignals || CallbacksSuspended) return;
         // A user's signals are its handle's: the one a script connects to (skipped when no handle is held).
-        GodotObject target = this;
-        if (OwningUser != null)
+        InputUser view = null;
+        if (OwningUser != null && (view = OwningUser.ExistingView) == null) return;
+        if (!((GodotObject)view ?? this).HasConnections(signal)) return;
+        if (_signalArgsReleased)
         {
-            if (OwningUser.ExistingView is not { } view) return;
-            target = view;
+            // The runtime is being freed while this step still emits (a callback closed its user): the cached
+            // arguments are gone, so this emission makes its own and releases it before returning.
+            var arg = Variant.From(action);
+            try
+            {
+                if (view != null) ActionSignals.EmitBorrowed(view, flag, arg);
+                else ActionSignals.EmitBorrowed(this, flag, arg);
+            }
+            finally { arg.Dispose(); }
+            return;
         }
-        if (!target.HasConnections(signal)) return;
-        // The argument list and the action's variant are reused, so emitting does not allocate.
+        // The action's variant is reused, so emitting does not allocate.
         if (!state.SignalArgReady)
         {
             state.SignalArg = Variant.From(action);
             state.SignalArgReady = true;
         }
-        _signalArgs[0] = state.SignalArg;
-        target.EmitSignal(signal, _signalArgs);
-        _signalArgs[0] = default;
+        if (view != null) ActionSignals.EmitBorrowed(view, flag, state.SignalArg);
+        else ActionSignals.EmitBorrowed(this, flag, state.SignalArg);
     }
-
-    private readonly Variant[] _signalArgs = new Variant[1];
 
     /// <summary>
     /// Emit the action signals (<c>ActionStarted</c>, <c>ActionTriggered</c>…) as well as the C# callbacks.

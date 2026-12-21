@@ -33,8 +33,10 @@ try {
         $cases = ($JUnitNames | ForEach-Object { "<testcase name=`"$_`"/>" }) -join ''
         "<testsuites><testsuite>$cases</testsuite></testsuites>" | Set-Content (Join-Path $reports "$Suite.xml")
     }
-    $validate = { & $validator -Directory $reports -MinimumPassed 2 -SourceRoot $sources }
+    $validate = { & $validator -Directory $reports -MinimumPassed 2 -MinimumRelease 1 -SourceRoot $sources }
+    $measured = 'GodotEnhancedInput.Tests.Users.ScriptCollectionReleaseTests.ARow'
     Write-Report 'differential' 'ComparePreCutoverCorpus'
+    Write-Report 'release' $measured
     Write-Report 'tests' 'A', 'B', 'ExplicitOne=pending'
     & $validate
     Write-Output 'Accepted: complete reports, with an explicit test not run'
@@ -60,6 +62,22 @@ try {
     Write-Report 'differential' 'ComparePreCutoverCorpus', 'Another'
     MustFail 'a differential run of more than the corpus' { & $validate }
     Write-Report 'differential' 'ComparePreCutoverCorpus'
+    MustFail 'missing release-measure report' {
+        Remove-Item (Join-Path $reports 'release.json')
+        & $validate
+    }
+    Write-Report 'release' 'A'
+    MustFail 'a release measure that ran another test' { & $validate }
+    Write-Report 'release' $measured
+    MustFail "the default release floor (the class's size) against a one-test report" { & $validator -Directory $reports -MinimumPassed 2 -SourceRoot $sources }
+    Write-Report 'release' "$measured=failed"
+    MustFail 'a failed release-measure test' { & $validate }
+    Write-Report 'release' $measured
+    Write-Report 'tests' 'A', 'B', $measured, 'ExplicitOne=pending'
+    MustFail 'the full suite running a release-measure test too' { & $validate }
+    Write-Report 'tests' 'A', 'B', 'ExplicitOne=pending'
+    & $validate
+    Write-Output 'Accepted: reports restored'
     '{"results":{"summary":{"tests":3,"passed":2,"failed":0,"pending":1},"tests":[]}}' | Set-Content (Join-Path $reports 'tests.json')
     MustFail 'summary without test evidence' { & $validate }
     '{broken' | Set-Content (Join-Path $reports 'tests.json')

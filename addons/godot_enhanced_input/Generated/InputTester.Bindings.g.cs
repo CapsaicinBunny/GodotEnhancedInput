@@ -47,10 +47,11 @@ partial class InputTester
     }
 
     /// <inheritdoc cref="Captures"/>
-    public Godot.Collections.Array<GodotEnhancedInput.InputFrameSnapshot> get_captures()
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Array<GodotEnhancedInput.InputFrameSnapshot> get_captures()
     {
-        try { return ScriptGetCaptures("get_captures"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_captures", e)) { return new(); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(ScriptGetCaptures("get_captures")); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_captures", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<GodotEnhancedInput.InputFrameSnapshot>()); }
     }
 
     /// <inheritdoc cref="Host"/>
@@ -171,10 +172,18 @@ partial class InputTester
 
     /// <inheritdoc cref="SetControl(InputDeviceInfo, string, Vector4)"/>
     [UserChange]
-    public bool set_control(InputDeviceInfo device, string control, Variant value)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool set_control(InputDeviceInfo device, string control, Variant value)
     {
-        try { return ScriptSetControl(device, control, value, "set_control"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_control", e)) { return default; }
+        try
+        {
+            try { return ScriptSetControl(device, control, value, "set_control"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_control", e)) { return default; }
+        }
+        finally
+        {
+            value.Dispose();
+        }
     }
 
     /// <inheritdoc cref="StepSeconds"/>

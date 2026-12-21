@@ -160,7 +160,9 @@ public sealed class PublicApiTests
             string name = $"{member.DeclaringType.Name}.{member.Name}";
             if (marks.Count > 1) wrong.Add($"{name} is marked {marks.Count} times");
             if (Promise[(int)marks[0].Tier] >= Promise[(int)own]) wrong.Add($"{name} is marked {marks[0].Tier} on a {own} type");
-            if (!IsVisible(member.DeclaringType) || !MemberIsVisible(member)) wrong.Add($"{name} is marked but not public");
+            // A generated private script form (#169) is GDScript's API: it keeps the tier of the C# member it comes from.
+            bool scriptForm = member is MethodInfo method && GdscriptValidationTests.IsScriptForm(method);
+            if (!IsVisible(member.DeclaringType) || !MemberIsVisible(member) && !scriptForm) wrong.Add($"{name} is marked but not public");
         }
         Assert.True(wrong.SequenceEqual(KnownMarkingMistakes), string.Join("\n", wrong));
     }
