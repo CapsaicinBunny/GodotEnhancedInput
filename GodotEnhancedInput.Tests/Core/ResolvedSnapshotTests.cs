@@ -189,7 +189,7 @@ public sealed class ResolvedSnapshotTests
     {
         using var s = new Setup();
         var stranger = new PressedTrigger();
-        var d = s.User.Layouts.resolve(s.Game, s.JumpKey);
+        var d = s.User.Layouts.ScriptDictionary("resolve", s.Game, s.JumpKey);
         var triggers = d["triggers"].AsGodotArray<InputTrigger>();
         var modifiers = d["modifiers"].AsGodotArray<InputModifier>();
         triggers.Should().Equal(new InputTrigger[] { s.BindingHold }, "the elements are the layout's resources");
@@ -199,7 +199,7 @@ public sealed class ResolvedSnapshotTests
 
         s.AuthoredTriggers.Should().Equal(new InputTrigger[] { s.BindingHold });
         s.JumpKey.Modifiers.Should().Equal(new InputModifier[] { s.BaseNegate });
-        var again = s.User.Layouts.resolve(s.Game, s.JumpKey);
+        var again = s.User.Layouts.ScriptDictionary("resolve", s.Game, s.JumpKey);
         again["triggers"].AsGodotArray<InputTrigger>().Should().Equal(new InputTrigger[] { s.BindingHold });
         again["modifiers"].AsGodotArray<InputModifier>().Should().Equal(new InputModifier[] { s.BaseNegate });
         again["groups"].AsStringArray().Should().Equal("keyboard");
@@ -212,7 +212,7 @@ public sealed class ResolvedSnapshotTests
     public void TheGdscriptActionDictionary_HoldsArraysOfItsOwn_SoChangingThemChangesNothing()
     {
         using var s = new Setup(actionLayout: true);
-        var d = s.User.Layouts.resolve_action(s.Jump);
+        var d = s.User.Layouts.ScriptDictionary("resolve_action", s.Jump);
         var triggers = d["triggers"].AsGodotArray<InputTrigger>();
         var events = d["events"].AsGodotArray<ActionEventEffect>();
         var modifiers = d["modifiers"].AsGodotArray<InputModifier>();
@@ -224,7 +224,7 @@ public sealed class ResolvedSnapshotTests
         s.AuthoredActionTriggers.Should().Equal(new InputTrigger[] { s.ActionHold });
         s.AuthoredEvents.Should().Equal(new[] { s.Landed });
         s.Jump.Modifiers.Should().BeEmpty();
-        var again = s.User.Layouts.resolve_action(s.Jump);
+        var again = s.User.Layouts.ScriptDictionary("resolve_action", s.Jump);
         again["triggers"].AsGodotArray<InputTrigger>().Should().Equal(new InputTrigger[] { s.ActionHold });
         again["events"].AsGodotArray<ActionEventEffect>().Should().Equal(new[] { s.Landed });
         again["modifiers"].AsGodotArray<InputModifier>().Should().BeEmpty();
@@ -244,12 +244,12 @@ public sealed class ResolvedSnapshotTests
 
         s.User.Layouts.Set("other");
         s.User.Layouts.ResolveAction(s.Jump).Triggers.Should().Equal(new InputTrigger[] { tap }, "the layout switched to");
-        s.User.Layouts.resolve_action(s.Jump)["triggers"].AsGodotArray<InputTrigger>().Should().Equal(new InputTrigger[] { tap });
+        s.User.Layouts.ScriptDictionary("resolve_action", s.Jump)["triggers"].AsGodotArray<InputTrigger>().Should().Equal(new InputTrigger[] { tap });
         s.Rig.Tick();
 
         var press = new PressedTrigger();
         other.SetActionTriggers(s.Jump, new InputTrigger[] { press });
         s.User.Layouts.ResolveAction(s.Jump).Triggers.Should().Equal(new InputTrigger[] { press }, "the layout as edited, as Resolve answers for a binding");
-        s.User.Layouts.resolve_action(s.Jump)["triggers"].AsGodotArray<InputTrigger>().Should().Equal(new InputTrigger[] { press });
+        s.User.Layouts.ScriptDictionary("resolve_action", s.Jump)["triggers"].AsGodotArray<InputTrigger>().Should().Equal(new InputTrigger[] { press });
     }
 }

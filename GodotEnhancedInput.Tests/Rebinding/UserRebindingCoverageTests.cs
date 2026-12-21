@@ -800,7 +800,7 @@ public sealed class UserRebindingCoverageTests
     {
         using var s = new Setup();
         var r = s.Rebinding;
-        var byPath = r.rebind("jump_key", "key:j", (int)RebindConflictPolicy.Allow, (int)ConflictScope.SameContext);
+        var byPath = r.ScriptDictionary("rebind", "jump_key", "key:j", (int)RebindConflictPolicy.Allow, (int)ConflictScope.SameContext);
         byPath["applied"].AsBool().Should().BeTrue();
         byPath["id"].AsString().Should().Be("jump_key");
         byPath["source"].As<InputSource>().Key.Should().Be(Key.J);
@@ -809,27 +809,27 @@ public sealed class UserRebindingCoverageTests
         byPath["conflicts"].AsGodotArray().Should().BeEmpty();
         byPath["changed_slots"].AsStringArray().Should().BeEmpty();
 
-        var byResource = r.rebind("jump_key", InputSource.ForKey(Key.F), (int)RebindConflictPolicy.Swap, (int)ConflictScope.SameContext);
+        var byResource = r.ScriptDictionary("rebind", "jump_key", InputSource.ForKey(Key.F), (int)RebindConflictPolicy.Swap, (int)ConflictScope.SameContext);
         byResource["changed_slots"].AsStringArray().Should().Equal("fire_key");
         var conflict = byResource["conflicts"].AsGodotArray()[0].AsGodotDictionary();
         conflict["rebind_id"].AsString().Should().Be("fire_key");
         conflict["context"].As<EnhancedInputMappingContext>().Should().BeSameAs(s.Game);
         conflict["binding"].As<ActionBinding>().Should().BeSameAs(s.FireKey);
 
-        var cleared = r.rebind("jump_key", default, 0, 0);
+        var cleared = r.ScriptDictionary("rebind", "jump_key", default, 0, 0);
         cleared["applied"].AsBool().Should().BeTrue();
         s.Current("jump_key").Should().BeNull("null clears the slot");
 
         int before = s.Results.Count;
-        r.rebind("jump_key", "not a path at all", 0, 0).Should().BeNull();
-        r.rebind("jump_key", 42, 0, 0).Should().BeNull();
-        r.rebind("jump_key", new RefCounted(), 0, 0).Should().BeNull("an object that is no source");
-        r.rebind("jump_key", "key:k", 99, 0).Should().BeNull("no such policy");
-        r.rebind("jump_key", "key:k", 0, -1).Should().BeNull("no such scope");
+        r.ScriptDictionary("rebind", "jump_key", "not a path at all", 0, 0).Should().BeNull();
+        r.ScriptDictionary("rebind", "jump_key", 42, 0, 0).Should().BeNull();
+        r.ScriptDictionary("rebind", "jump_key", new RefCounted(), 0, 0).Should().BeNull("an object that is no source");
+        r.ScriptDictionary("rebind", "jump_key", "key:k", 99, 0).Should().BeNull("no such policy");
+        r.ScriptDictionary("rebind", "jump_key", "key:k", 0, -1).Should().BeNull("no such scope");
         s.Results.Should().HaveCount(before, "a refused call never reaches the rebind");
         s.Current("jump_key").Should().BeNull();
 
-        var unknown = r.rebind("nope", "key:k", 0, 0);
+        var unknown = r.ScriptDictionary("rebind", "nope", "key:k", 0, 0);
         unknown["applied"].AsBool().Should().BeFalse();
         unknown["failure_reason"].AsString().Should().Contain("nope");
         unknown["previous_source"].Obj.Should().BeNull();
@@ -840,13 +840,13 @@ public sealed class UserRebindingCoverageTests
     {
         using var s = new Setup();
         var r = s.Rebinding;
-        r.rebind_part("move_keys", 1, "key:down", 0, 0)["applied"].AsBool().Should().BeTrue();
+        r.ScriptDictionary("rebind_part", "move_keys", 1, "key:down", 0, 0)["applied"].AsBool().Should().BeTrue();
         s.Current("move_keys").DownKey.Should().Be(Key.Down);
-        r.rebind_part("move_keys", 7, "key:down", 0, 0)["failure_reason"].AsString().Should().Be("slot 'move_keys' has no part 7");
-        r.rebind_part("move_keys", 1, "key:up", 5, 0).Should().BeNull();
-        r.rebind_part("move_keys", 1, Variant.From(1.5f), 0, 0).Should().BeNull();
+        r.ScriptDictionary("rebind_part", "move_keys", 7, "key:down", 0, 0)["failure_reason"].AsString().Should().Be("slot 'move_keys' has no part 7");
+        r.ScriptDictionary("rebind_part", "move_keys", 1, "key:up", 5, 0).Should().BeNull();
+        r.ScriptDictionary("rebind_part", "move_keys", 1, Variant.From(1.5f), 0, 0).Should().BeNull();
 
-        var slot = r.get_slot("move_keys");
+        var slot = r.ScriptDictionary("get_slot", "move_keys");
         slot["id"].AsString().Should().Be("move_keys");
         slot["display_name"].AsString().Should().Be("move");
         slot["category"].AsString().Should().BeEmpty();
@@ -854,16 +854,16 @@ public sealed class UserRebindingCoverageTests
         slot["is_overridden"].AsBool().Should().BeTrue();
         slot["default_source"].As<InputSource>().DownKey.Should().Be(Key.S);
         slot["current_source"].As<InputSource>().DownKey.Should().Be(Key.Down);
-        r.get_slot("nope").Should().BeNull();
-        r.get_slots().Select(d => d["id"].AsString()).Should().Equal("jump_key", "fire_key", "move_keys");
+        r.ScriptDictionary("get_slot", "nope").Should().BeNull();
+        r.ScriptArray<Godot.Collections.Dictionary>("get_slots").Select(d => d["id"].AsString()).Should().Equal("jump_key", "fire_key", "move_keys");
 
-        r.clear("fire_key")["applied"].AsBool().Should().BeTrue();
-        r.get_slot("fire_key")["current_source"].Obj.Should().BeNull();
-        r.clear("nope")["applied"].AsBool().Should().BeFalse();
+        r.ScriptDictionary("clear", "fire_key")["applied"].AsBool().Should().BeTrue();
+        r.ScriptDictionary("get_slot", "fire_key")["current_source"].Obj.Should().BeNull();
+        r.ScriptDictionary("clear", "nope")["applied"].AsBool().Should().BeFalse();
         r.reset("fire_key").Should().BeTrue();
         r.reset("fire_key").Should().BeFalse("nothing left to reset");
         r.reset_all().Should().BeTrue();
-        r.get_slot("move_keys")["is_overridden"].AsBool().Should().BeFalse();
+        r.ScriptDictionary("get_slot", "move_keys")["is_overridden"].AsBool().Should().BeFalse();
     }
 
     [Fact]
@@ -871,14 +871,14 @@ public sealed class UserRebindingCoverageTests
     {
         using var s = new Setup();
         var r = s.Rebinding;
-        var found = r.find_conflicts("jump_key", "key:escape", (int)ConflictScope.SameContext);
+        var found = r.ScriptArray<Godot.Collections.Dictionary>("find_conflicts", "jump_key", "key:escape", (int)ConflictScope.SameContext);
         found.Should().ContainSingle();
         found[0]["rebind_id"].AsString().Should().BeEmpty("a fixed binding has no rebind id");
         found[0]["source"].As<InputSource>().Key.Should().Be(Key.Escape);
-        r.find_conflicts("jump_key", "key:escape", 7).Should().BeEmpty("no such scope");
-        r.find_conflicts("jump_key", default, 0).Should().BeEmpty("no source");
-        r.find_conflicts("jump_key", "%%%", 0).Should().BeEmpty("not a path");
-        r.find_conflicts("jump_key", 3, 0).Should().BeEmpty("not a source");
+        r.ScriptArray<Godot.Collections.Dictionary>("find_conflicts", "jump_key", "key:escape", 7).Should().BeEmpty("no such scope");
+        r.ScriptArray<Godot.Collections.Dictionary>("find_conflicts", "jump_key", default, 0).Should().BeEmpty("no source");
+        r.ScriptArray<Godot.Collections.Dictionary>("find_conflicts", "jump_key", "%%%", 0).Should().BeEmpty("not a path");
+        r.ScriptArray<Godot.Collections.Dictionary>("find_conflicts", "jump_key", 3, 0).Should().BeEmpty("not a source");
     }
 
     [Fact]
@@ -888,19 +888,19 @@ public sealed class UserRebindingCoverageTests
         var r = s.Rebinding;
         var menu = Make.Context("menu");
         menu.Add(Make.Action("confirm"), InputSource.ForKey(Key.Enter)).Rebindable("confirm_key");
-        r.register_context(menu).Should().BeTrue();
-        r.get_known_contexts().Should().Equal(s.Game, menu);
-        r.unregister_context(menu).Should().BeTrue();
-        r.get_known_contexts().Should().Equal(s.Game);
-        r.register_context("menu").Should().BeFalse("a name the user does not know");
-        r.register_context(new RefCounted()).Should().BeFalse("an object that is no context");
-        r.register_context(default).Should().BeFalse();
-        r.unregister_context(12).Should().BeFalse();
+        r.ScriptCall<bool>("register_context", menu).Should().BeTrue();
+        r.ScriptArray<EnhancedInputMappingContext>("get_known_contexts").Should().Equal(s.Game, menu);
+        r.ScriptCall<bool>("unregister_context", menu).Should().BeTrue();
+        r.ScriptArray<EnhancedInputMappingContext>("get_known_contexts").Should().Equal(s.Game);
+        r.ScriptCall<bool>("register_context", "menu").Should().BeFalse("a name the user does not know");
+        r.ScriptCall<bool>("register_context", new RefCounted()).Should().BeFalse("an object that is no context");
+        r.ScriptCall<bool>("register_context", default(Variant)).Should().BeFalse();
+        r.ScriptCall<bool>("unregister_context", 12).Should().BeFalse();
 
-        ResolvedSource(s.User.Layouts.resolve("game", s.JumpKey)).Key.Should().Be(Key.Space);
-        ResolvedSource(s.User.Layouts.resolve(s.Game, s.JumpKey)).Key.Should().Be(Key.Space);
-        ResolvedSource(s.User.Layouts.resolve(s.Game, null)).Should().BeNull();
-        ResolvedSource(s.User.Layouts.resolve("nowhere", s.JumpKey)).Should().BeNull();
+        ResolvedSource(s.User.Layouts.ScriptDictionary("resolve", "game", s.JumpKey)).Key.Should().Be(Key.Space);
+        ResolvedSource(s.User.Layouts.ScriptDictionary("resolve", s.Game, s.JumpKey)).Key.Should().Be(Key.Space);
+        ResolvedSource(s.User.Layouts.ScriptDictionary("resolve", s.Game, default(Variant))).Should().BeNull();
+        ResolvedSource(s.User.Layouts.ScriptDictionary("resolve", "nowhere", s.JumpKey)).Should().BeNull();
     }
 
     [Fact]
@@ -909,10 +909,10 @@ public sealed class UserRebindingCoverageTests
         using var s = new Setup();
         var r = s.Rebinding;
         r.get_current_capture().Should().BeNull();
-        r.begin_capture("nope", default, -1).Should().BeNull();
+        r.ScriptCall<RebindCapture>("begin_capture", "nope", default(Variant), -1).Should().BeNull();
 
         var options = new Godot.Collections.Dictionary { ["keyboard"] = false, ["mouse"] = false, ["any_joypad"] = false, ["axis_threshold"] = 0.9 };
-        r.begin_capture("jump_key", options, -1).Should().NotBeNull();
+        r.ScriptCall<RebindCapture>("begin_capture", "jump_key", options, -1).Should().NotBeNull();
         r.get_current_capture().get_id().Should().Be("jump_key");
         s.Feed(Rig.KeyEvent(Key.K, true)).Should().BeFalse("the keyboard is off");
         s.Feed(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true }).Should().BeFalse("the mouse is off");
@@ -921,7 +921,7 @@ public sealed class UserRebindingCoverageTests
         var bound = s.Current("jump_key");
         (bound.JoyAxis, bound.AxisRange, bound.Device).Should().Be((JoyAxis.LeftX, JoyAxisRange.Negative, 1));
 
-        var part = r.begin_capture("move_keys", default, 2);
+        var part = r.ScriptCall<RebindCapture>("begin_capture", "move_keys", default(Variant), 2);
         part.Should().NotBeNull();
         r.get_current_capture().get_part().Should().Be(2);
         r.force_cancel_capture().Should().BeTrue();
@@ -935,21 +935,21 @@ public sealed class UserRebindingCoverageTests
         using var s = new Setup();
         var r = s.Rebinding;
         s.User.Close();
-        r.rebind("jump_key", "key:j", 0, 0).Should().BeNull();
-        r.rebind_part("move_keys", 0, "key:j", 0, 0).Should().BeNull();
-        r.clear("jump_key").Should().BeNull();
+        r.ScriptDictionary("rebind", "jump_key", "key:j", 0, 0).Should().BeNull();
+        r.ScriptDictionary("rebind_part", "move_keys", 0, "key:j", 0, 0).Should().BeNull();
+        r.ScriptDictionary("clear", "jump_key").Should().BeNull();
         r.reset("jump_key").Should().BeFalse();
         r.reset_all().Should().BeFalse();
-        r.register_context(s.Game).Should().BeFalse();
-        r.begin_capture("jump_key", default, -1).Should().BeNull();
+        r.ScriptCall<bool>("register_context", s.Game).Should().BeFalse();
+        r.ScriptCall<RebindCapture>("begin_capture", "jump_key", default(Variant), -1).Should().BeNull();
         r.force_cancel_capture().Should().BeFalse();
         r.begin_session(null).Should().BeNull();
-        r.get_slots().Should().BeEmpty();
-        r.get_slot("jump_key").Should().BeNull();
-        r.get_known_contexts().Should().BeEmpty();
+        r.ScriptArray<Godot.Collections.Dictionary>("get_slots").Should().BeEmpty();
+        r.ScriptDictionary("get_slot", "jump_key").Should().BeNull();
+        r.ScriptArray<EnhancedInputMappingContext>("get_known_contexts").Should().BeEmpty();
         r.get_current_capture().Should().BeNull();
-        ResolvedSource(s.User.Layouts.resolve("game", s.JumpKey)).Should().BeNull("a closed user knows no context by that name");
-        ResolvedSource(s.User.Layouts.resolve(s.Game, s.JumpKey)).Should().BeSameAs(s.JumpKey.Source, "the binding's own source, as in C#");
+        ResolvedSource(s.User.Layouts.ScriptDictionary("resolve", "game", s.JumpKey)).Should().BeNull("a closed user knows no context by that name");
+        ResolvedSource(s.User.Layouts.ScriptDictionary("resolve", s.Game, s.JumpKey)).Should().BeSameAs(s.JumpKey.Source, "the binding's own source, as in C#");
         s.User.Layouts.Resolve(s.Game, s.JumpKey).Source.Should().BeSameAs(s.JumpKey.Source, "C#: the binding's own source");
         Assert.Throws<ObjectDisposedException>(() => r.RebindCompleted += _ => { });
     }

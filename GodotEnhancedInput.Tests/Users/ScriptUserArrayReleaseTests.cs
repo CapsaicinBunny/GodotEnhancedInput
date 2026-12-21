@@ -9,7 +9,7 @@ namespace GodotEnhancedInput.Tests.Users;
 /// <c>get_reconnect_candidates</c>, <c>InputJoinAdapter.get_users</c>). Godot's glue copies a returned array and leaves
 /// its C# wrapper to the .NET finalizer, whose release of the users races the engine thread raising their C# signals
 /// (a typed handler missed signals; the engine aborted). The four are private adapters now, not C# API, and
-/// <see cref="ScriptArrayRelease"/> disposes each wrapper on the engine thread: at the next adapter call or at the end
+/// <see cref="ScriptCollectionRelease"/> disposes each wrapper on the engine thread: at the next adapter call or at the end
 /// of the frame. These tests count the users' native references with the finalizer kept from running (a no-GC region),
 /// so a reference released by the finalizer instead would show.
 /// </summary>
@@ -275,10 +275,10 @@ public sealed class ScriptUserArrayReleaseTests(EngineFixture fixture)
             NoGC(() =>
             {
                 Assert.Equal(users.Length, call(script));
-                Assert.True(ScriptArrayRelease.Waiting, name);
+                Assert.True(ScriptCollectionRelease.Waiting, name);
                 Assert.Equal(With(w, baseline, users), w.Refs());
                 fixture.Frame(0);
-                Assert.False(ScriptArrayRelease.Waiting, name);
+                Assert.False(ScriptCollectionRelease.Waiting, name);
                 Assert.Equal(baseline, w.Refs());
             });
         }
@@ -302,7 +302,7 @@ public sealed class ScriptUserArrayReleaseTests(EngineFixture fixture)
             Assert.Equal(With(w, baseline, new[] { w.J }), w.Refs());
             fixture.Frame(0);
             Assert.Equal(baseline, w.Refs());
-            Assert.False(ScriptArrayRelease.Waiting);
+            Assert.False(ScriptCollectionRelease.Waiting);
         });
     }
 
@@ -388,7 +388,7 @@ public sealed class ScriptUserArrayReleaseTests(EngineFixture fixture)
                 Int(keeper, keep, args());
                 Int(second, keep, args());
                 for (int i = 0; i < 3; i++) fixture.Frame(Rig.Dt);
-                Assert.False(ScriptArrayRelease.Waiting);
+                Assert.False(ScriptCollectionRelease.Waiting);
                 // Two kept lists, each the script's own reference: the wrappers' are gone.
                 Assert.Equal(w.Everyone.Select((u, i) => baseline[i] + (users.Contains(u) ? 2 : 0)).ToArray(), w.Refs());
 
@@ -514,7 +514,7 @@ public sealed class ScriptUserArrayReleaseTests(EngineFixture fixture)
             using (var reentered = script.Get("reentered")) Assert.True(reentered.AsInt32() > 0);
             Assert.Empty(errors.Entries);
             fixture.Frame(0);
-            Assert.False(ScriptArrayRelease.Waiting);
+            Assert.False(ScriptCollectionRelease.Waiting);
             LifecycleBoundsTests.Collect();
             Assert.All(w.Everyone.Append(user), u => Assert.Equal(1, u.GetReferenceCount()));
         }
@@ -604,12 +604,12 @@ public sealed class ScriptUserArrayReleaseTests(EngineFixture fixture)
             NoGC(() =>
             {
                 Assert.Equal(2, Int(script, "users", host));
-                Assert.True(ScriptArrayRelease.Waiting);
+                Assert.True(ScriptCollectionRelease.Waiting);
                 Assert.Equal(Error.Ok, tree.ChangeSceneToNode(new Node { Name = "Scene169B" }));
                 fixture.Frame(0);
                 fixture.Frame(0);
                 Assert.False(GodotObject.IsInstanceValid(scene));
-                Assert.False(ScriptArrayRelease.Waiting);
+                Assert.False(ScriptCollectionRelease.Waiting);
                 Assert.All(users, u => Assert.Equal(1, u.GetReferenceCount()));
             });
 
@@ -649,9 +649,9 @@ public sealed class ScriptUserArrayReleaseTests(EngineFixture fixture)
         using var w = new World(fixture.Tree);
         var script = Script();
         fixture.Frame(0);
-        Assert.False(ScriptArrayRelease.Waiting);
+        Assert.False(ScriptCollectionRelease.Waiting);
         Assert.Equal(Ids(w.Everyone), Ids(script, "from_thread", w.Host));
-        Assert.False(ScriptArrayRelease.Waiting);
+        Assert.False(ScriptCollectionRelease.Waiting);
         LifecycleBoundsTests.Collect();
         Assert.All(w.Everyone, u => Assert.Equal(1, u.GetReferenceCount()));
     }

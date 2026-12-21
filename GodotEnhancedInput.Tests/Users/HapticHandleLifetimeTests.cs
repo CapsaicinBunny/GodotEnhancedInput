@@ -281,7 +281,7 @@ public sealed class HapticHandleLifetimeTests
             user.Haptics.play(effect, 1f, false).Should().BeNull("GDScript: an error, and null");
             user.Haptics.play_on(pad, effect, 1f, true).Should().BeNull();
             scope.play_haptic(effect, 1f, false).Should().BeNull();
-            user.Haptics.bind(Variant.From(jump), Variant.From("triggered"), effect, 1f).Should().BeNull();
+            user.Haptics.ScriptCall<ActionSubscription>("bind", Variant.From(jump), Variant.From("triggered"), effect, 1f).Should().BeNull();
             user.Haptics.Playing.Should().BeEmpty();
             scope.Release();
         }

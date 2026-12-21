@@ -1,19 +1,22 @@
-# Validates a Tests job's reports (CTRF JSON and JUnit XML of the full suite and of the differential baseline) on their
-# own evidence, independently of the runner's exit code:
+# Validates a Tests job's reports (CTRF JSON and JUnit XML of the full suite, of the release measure and of the
+# differential baseline) on their own evidence, independently of the runner's exit code:
 # - both reports exist and parse, and list the same tests;
 # - nothing failed, and at least -MinimumPassed tests of the full suite passed;
 # - nothing was skipped: the only tests allowed not to run are the explicit (opt-in) ones, which the runner reports as
 #   pending; with -SourceRoot each of those must be declared `Explicit = true` at the line the report names;
+# - the release measure (#169, run in its own process) ran only ScriptCollectionReleaseTests, at least -MinimumRelease of
+#   them, and the full suite none of them;
 # - the differential baseline ran exactly one test, ComparePreCutoverCorpus, and it passed.
 #
 # The default floor is the suite's size, the one number tests.yml and ci.yml both rely on. Raise it when tests are
 # added; lower it only in the change that removes tests on purpose. A discovery or filter problem that runs fewer tests,
 # or a test turned explicit or skipped, then fails instead of passing.
 #
-#   pwsh .github/scripts/Test-TestReports.ps1 -Directory test-results [-SourceRoot .] [-MinimumPassed <n>]
+#   pwsh .github/scripts/Test-TestReports.ps1 -Directory test-results [-SourceRoot .] [-MinimumPassed <n>] [-MinimumRelease <n>]
 param(
     [Parameter(Mandatory)] [string] $Directory,
     [int] $MinimumPassed = 6368,
+    [int] $MinimumRelease = 1014,
     [string] $SourceRoot
 )
 $ErrorActionPreference = 'Stop'
@@ -30,7 +33,8 @@ function Get-DeclarationLine($test) {
     $lines[$index]
 }
 
-foreach ($suite in @('tests', 'differential')) {
+$releaseClass = 'GodotEnhancedInput.Tests.Users.ScriptCollectionReleaseTests.'
+foreach ($suite in @('tests', 'release', 'differential')) {
     $jsonPath = Join-Path $Directory "$suite.json"
     $xmlPath = Join-Path $Directory "$suite.xml"
     foreach ($path in @($jsonPath, $xmlPath)) {
@@ -49,7 +53,7 @@ foreach ($suite in @('tests', 'differential')) {
         $count[$key] = [int]$value
     }
     $compact = $summary | ConvertTo-Json -Compress
-    $minimum = if ($suite -eq 'tests') { $MinimumPassed } else { 1 }
+    $minimum = switch ($suite) { 'tests' { $MinimumPassed } 'release' { $MinimumRelease } default { 1 } }
     if ($count.failed -ne 0) { throw "Failed tests in ${jsonPath}: $compact" }
     if ($count.passed -lt $minimum) { throw "Too few tests passed in ${jsonPath}: $($count.passed), at least $minimum expected: $compact" }
     if ($count.skipped -ne 0 -or $count.other -ne 0) { throw "Skipped or unclassified tests in ${jsonPath}: $compact" }
@@ -63,6 +67,15 @@ foreach ($suite in @('tests', 'differential')) {
     }
     # Theory rows can share a (truncated) display name, so names are compared as a multiset, not required unique.
     $names = @($entries | ForEach-Object { "$($_.name)" })
+
+    # The release measure runs apart from the full suite: each of its tests in exactly one of the two.
+    if ($suite -eq 'release') {
+        $other = @($entries | Where-Object { "$($_.name)" -notlike "$releaseClass*" })
+        if ($other.Count -ne 0) { throw "The release measure ran other tests: $($other[0].name) in $jsonPath" }
+    } elseif ($suite -eq 'tests') {
+        $measured = @($entries | Where-Object { "$($_.name)" -like "$releaseClass*" })
+        if ($measured.Count -ne 0) { throw "The full suite ran release-measure tests, which run in their own process: $($measured[0].name) in $jsonPath" }
+    }
 
     if ($suite -eq 'differential') {
         if ($entries.Count -ne 1 -or $passed.Count -ne 1 -or $passed[0].name -notlike '*ComparePreCutoverCorpus*') {

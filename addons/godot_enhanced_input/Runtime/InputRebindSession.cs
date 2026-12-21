@@ -258,7 +258,7 @@ public sealed partial class InputRebindSession : RefCounted, IScriptCalls
         _undo.TrimExcess();
         _profile = null;
         _begin = _last = null;
-        EmitSignal(SignalName.Ended, committed);
+        EmitEndedSignal(committed);
     }
 
     private static Dictionary<string, Entry> Take(InputProfile profile)

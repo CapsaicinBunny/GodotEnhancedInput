@@ -35,11 +35,19 @@ partial class InputUserSettings
 
     /// <inheritdoc cref="IsHoldToToggle"/>
     [UserRead]
-    public bool is_hold_to_toggle(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool is_hold_to_toggle(Variant action)
     {
-        if (((IUserFeature)this).ScriptAction(action, "is_hold_to_toggle") is not { } resolved0) return default;
-        try { return IsHoldToToggle(resolved0); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_hold_to_toggle", e)) { return default; }
+        try
+        {
+            if (((IUserFeature)this).ScriptAction(action, "is_hold_to_toggle") is not { } resolved0) return default;
+            try { return IsHoldToToggle(resolved0); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("is_hold_to_toggle", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Remove"/>
@@ -60,12 +68,20 @@ partial class InputUserSettings
 
     /// <inheritdoc cref="SetHoldToToggle"/>
     [UserChange]
-    public bool set_hold_to_toggle(Variant action, bool toggle)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool set_hold_to_toggle(Variant action, bool toggle)
     {
-        if (!((global::GodotEnhancedInput.IScriptCalls)this).ScriptOpen("set_hold_to_toggle")) return default;
-        if (((IUserFeature)this).ScriptAction(action, "set_hold_to_toggle") is not { } resolved0) return default;
-        try { SetHoldToToggle(resolved0, toggle); return true; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_hold_to_toggle", e)) { return default; }
+        try
+        {
+            if (!((global::GodotEnhancedInput.IScriptCalls)this).ScriptOpen("set_hold_to_toggle")) return default;
+            if (((IUserFeature)this).ScriptAction(action, "set_hold_to_toggle") is not { } resolved0) return default;
+            try { SetHoldToToggle(resolved0, toggle); return true; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_hold_to_toggle", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="SetValue"/>

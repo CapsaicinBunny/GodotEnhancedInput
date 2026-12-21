@@ -25,10 +25,18 @@ partial class EnhancedInput
     }
 
     /// <inheritdoc cref="InputRoute.ForDevices(InputDeviceInfo[])"/>
-    public InputRoute device_route(Variant devices_or_filter)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private InputRoute device_route(Variant devices_or_filter)
     {
-        try { return ScriptDeviceRoute(devices_or_filter, "device_route"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("device_route", e)) { return default; }
+        try
+        {
+            try { return ScriptDeviceRoute(devices_or_filter, "device_route"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("device_route", e)) { return default; }
+        }
+        finally
+        {
+            devices_or_filter.Dispose();
+        }
     }
 
     /// <inheritdoc cref="FeedEvent(InputEvent, IntakeStage)"/>
@@ -39,10 +47,18 @@ partial class EnhancedInput
     }
 
     /// <inheritdoc cref="FindAction(string)"/>
-    public EnhancedInputAction find_action(Variant action)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private EnhancedInputAction find_action(Variant action)
     {
-        try { return ScriptFindAction(action, "find_action"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("find_action", e)) { return default; }
+        try
+        {
+            try { return ScriptFindAction(action, "find_action"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("find_action", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+        }
     }
 
     /// <inheritdoc cref="GetCustomDevice(string, int)"/>
@@ -60,18 +76,19 @@ partial class EnhancedInput
     }
 
     /// <inheritdoc cref="GetDeviceUsers"/>
-    [ScriptReachable("GDScript's form, not C# API: its array is released on the engine thread once Godot holds it (#169)")]
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
     private Godot.Collections.Array<InputUser> get_device_users(InputDeviceInfo device)
     {
-        try { return global::GodotEnhancedInput.ScriptArrayRelease.AfterMarshalling(new Godot.Collections.Array<InputUser>(GetDeviceUsers(device))); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_device_users", e)) { return new(); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<InputUser>(GetDeviceUsers(device))); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_device_users", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<InputUser>()); }
     }
 
     /// <inheritdoc cref="Devices"/>
-    public Godot.Collections.Array<InputDeviceInfo> get_devices()
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Array<InputDeviceInfo> get_devices()
     {
-        try { return new Godot.Collections.Array<InputDeviceInfo>(Devices); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_devices", e)) { return new(); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<InputDeviceInfo>(Devices)); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_devices", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<InputDeviceInfo>()); }
     }
 
     /// <inheritdoc cref="GetJoypadDevice"/>
@@ -89,11 +106,11 @@ partial class EnhancedInput
     }
 
     /// <inheritdoc cref="GetReconnectCandidates"/>
-    [ScriptReachable("GDScript's form, not C# API: its array is released on the engine thread once Godot holds it (#169)")]
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
     private Godot.Collections.Array<InputUser> get_reconnect_candidates(InputDeviceInfo device)
     {
-        try { return global::GodotEnhancedInput.ScriptArrayRelease.AfterMarshalling(new Godot.Collections.Array<InputUser>(GetReconnectCandidates(device))); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_reconnect_candidates", e)) { return new(); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<InputUser>(GetReconnectCandidates(device))); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_reconnect_candidates", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<InputUser>()); }
     }
 
     /// <inheritdoc cref="StuckInputReleased"/>
@@ -112,11 +129,11 @@ partial class EnhancedInput
     }
 
     /// <inheritdoc cref="Users"/>
-    [ScriptReachable("GDScript's form, not C# API: its array is released on the engine thread once Godot holds it (#169)")]
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
     private Godot.Collections.Array<InputUser> get_users()
     {
-        try { return global::GodotEnhancedInput.ScriptArrayRelease.AfterMarshalling(new Godot.Collections.Array<InputUser>(Users)); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_users", e)) { return new(); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<InputUser>(Users)); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_users", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<InputUser>()); }
     }
 
     /// <inheritdoc cref="InputMapBridge.Enabled"/>
@@ -163,10 +180,18 @@ partial class EnhancedInput
     }
 
     /// <inheritdoc cref="ResetAllInput(InputEndReason)"/>
-    public bool reset_all_input(Variant reason)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool reset_all_input(Variant reason)
     {
-        try { return ScriptResetAllInput(reason, "reset_all_input"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("reset_all_input", e)) { return default; }
+        try
+        {
+            try { return ScriptResetAllInput(reason, "reset_all_input"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("reset_all_input", e)) { return default; }
+        }
+        finally
+        {
+            reason.Dispose();
+        }
     }
 
     /// <inheritdoc cref="ResolveJoypadReconnect"/>
@@ -178,18 +203,34 @@ partial class EnhancedInput
 
     /// <inheritdoc cref="SetDeviceControl(string, int, string, Vector4)"/>
     [ApiTier(ApiTier.Extension)]
-    public bool set_device_control(string device_type, int index, string control, Variant value)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool set_device_control(string device_type, int index, string control, Variant value)
     {
-        try { return ScriptSetDeviceControl(device_type, index, control, value, "set_device_control"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_device_control", e)) { return default; }
+        try
+        {
+            try { return ScriptSetDeviceControl(device_type, index, control, value, "set_device_control"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_device_control", e)) { return default; }
+        }
+        finally
+        {
+            value.Dispose();
+        }
     }
 
     /// <inheritdoc cref="SetDevicePose(string, int, string, in InputPose)"/>
     [ApiTier(ApiTier.Extension)]
-    public bool set_device_pose(string device_type, int index, string pose_name, Godot.Collections.Dictionary pose)
+    [ScriptReachable("GDScript's form, not C# API: the collection wrappers Godot's glue makes for its arguments are released when it returns (#169)")]
+    private bool set_device_pose(string device_type, int index, string pose_name, Godot.Collections.Dictionary pose)
     {
-        try { return ScriptSetDevicePose(device_type, index, pose_name, pose, "set_device_pose"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_device_pose", e)) { return default; }
+        try
+        {
+            try { return ScriptSetDevicePose(device_type, index, pose_name, pose, "set_device_pose"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_device_pose", e)) { return default; }
+        }
+        finally
+        {
+            pose?.Dispose();
+        }
     }
 
     /// <inheritdoc cref="InputMapBridge.Enabled"/>

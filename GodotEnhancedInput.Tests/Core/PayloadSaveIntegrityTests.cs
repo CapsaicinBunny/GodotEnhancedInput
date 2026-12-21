@@ -142,14 +142,14 @@ public sealed class PayloadSaveIntegrityTests
             user.Inject(glove, ActionValue.FromCustom(payload, Held));   // an injection gives one tick its value
             host.Tick(Rig.Dt);
             payload.Fail = true;
-            var refused = user.get_custom(glove);
+            var refused = user.ScriptDictionary("get_custom", glove);
             Assert.Null(refused);   // the call's neutral answer, no made-up record
             Assert.Contains(log.Entries, e => e.Message.Contains("get_custom", System.StringComparison.Ordinal)
                                               && e.Message.Contains(typeof(Flaky).FullName!, System.StringComparison.Ordinal));
             Assert.Throws<HostileExtensionException>(() => user.Read<Flaky>(glove).ToVariant());
 
             payload.Fail = false;
-            var data = user.get_custom(glove);
+            var data = user.ScriptDictionary("get_custom", glove);
             Assert.Equal("test.flaky/v1", data["type"].AsString());
             Assert.True(data["payload"].AsGodotDictionary()["ok"].AsBool());
         }

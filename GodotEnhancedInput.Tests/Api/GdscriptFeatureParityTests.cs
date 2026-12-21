@@ -529,11 +529,11 @@ public sealed class GdscriptFeatureParityTests
         Assert.Equal(0, reads["ticks"].AsInt32());
 
         // The same forms called from C# do not throw either: the validation is FeatureAccess's, not Godot's interop.
-        Assert.False(user.Prompts.set_joypad_style_override(1));
+        Assert.False(user.Prompts.ScriptCall<bool>("set_joypad_style_override", 1));
         Assert.False(user.Settings.set_value("s", 1));
-        Assert.False(user.Ownership.select_injection(jump));
+        Assert.False(user.Ownership.ScriptCall<bool>("select_injection", jump));
         Assert.Null(user.Rebinding.begin_session(null));
-        Assert.False(user.Haptics.set_force_feedback(new Godot.Collections.Dictionary { ["spring"] = 1 }));
+        Assert.False(user.Haptics.ScriptCall<bool>("set_force_feedback", new Godot.Collections.Dictionary { ["spring"] = 1 }));
         Assert.Equal(Error.Unavailable, user.Profiles.save(""));
         Assert.All(features, f => Assert.Equal(user.Id, Assert.IsType<InputUser>(f.Call("get_user").AsGodotObject()).Id));
     }

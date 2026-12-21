@@ -113,7 +113,7 @@ internal partial class InputPlayer
     private void RaiseInputDeviceChanged(InputDeviceKind kind, int joypad)
     {
         InvalidatePrompts();
-        EmitSignal(SignalName.InputDeviceChanged, Variant.From(kind), joypad);
+        EmitInputDeviceChangedSignal(kind, joypad);
     }
 
     [IgnoreMember]

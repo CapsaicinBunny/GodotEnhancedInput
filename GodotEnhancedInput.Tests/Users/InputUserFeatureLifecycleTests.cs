@@ -130,7 +130,9 @@ public sealed class InputUserFeatureLifecycleTests
         foreach (var property in FeatureProperties)
         {
             var type = property.PropertyType;
-            var methods = type.GetMethods(BindingFlags.Public | BindingFlags.Instance).Select(m => m.Name).ToHashSet();
+            // A form is public, or private and kept for scripts (a form returning a collection is GDScript's alone, #169).
+            var methods = type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+                .Where(m => m.IsPublic || m.GetCustomAttribute<ScriptReachableAttribute>() != null).Select(m => m.Name).ToHashSet();
             var expected = new List<string>();
             foreach (var m in Methods(type).Where(m => char.IsUpper(m.Name[0]))) expected.Add(Exceptions.GetValueOrDefault($"{type.Name}.{m.Name}") ?? Snake(m.Name));
             foreach (var p in Properties(type))
