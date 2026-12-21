@@ -11,10 +11,19 @@ partial class InputUserHaptics
 {
     /// <inheritdoc cref="Bind"/>
     [UserChange]
-    public ActionSubscription bind(Variant action, Variant events, HapticEffect effect, float strength)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private ActionSubscription bind(Variant action, Variant events, HapticEffect effect, float strength)
     {
-        try { return ScriptBindHaptic(action, events, effect, strength, "bind"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("bind", e)) { return default; }
+        try
+        {
+            try { return ScriptBindHaptic(action, events, effect, strength, "bind"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("bind", e)) { return default; }
+        }
+        finally
+        {
+            action.Dispose();
+            events.Dispose();
+        }
     }
 
     /// <inheritdoc cref="ForceFeedbackStrengthSetting"/>
@@ -27,10 +36,11 @@ partial class InputUserHaptics
 
     /// <inheritdoc cref="Playing"/>
     [UserRead]
-    public Godot.Collections.Array<HapticHandle> get_playing()
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Array<HapticHandle> get_playing()
     {
-        try { return new Godot.Collections.Array<HapticHandle>(Playing); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_playing", e)) { return new(); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<HapticHandle>(Playing)); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_playing", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<HapticHandle>()); }
     }
 
     /// <inheritdoc cref="RefreshSeconds"/>
@@ -91,18 +101,34 @@ partial class InputUserHaptics
 
     /// <inheritdoc cref="SetForceFeedback(ForceFeedback)"/>
     [UserChange]
-    public bool set_force_feedback(Variant force)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool set_force_feedback(Variant force)
     {
-        try { return ScriptSetForceFeedback(force, "set_force_feedback"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_force_feedback", e)) { return default; }
+        try
+        {
+            try { return ScriptSetForceFeedback(force, "set_force_feedback"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_force_feedback", e)) { return default; }
+        }
+        finally
+        {
+            force.Dispose();
+        }
     }
 
     /// <inheritdoc cref="SetForceFeedback(InputDeviceInfo, ForceFeedback)"/>
     [UserChange]
-    public bool set_force_feedback_on(InputDeviceInfo device, Variant force)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool set_force_feedback_on(InputDeviceInfo device, Variant force)
     {
-        try { return ScriptSetForceFeedbackOn(device, force, "set_force_feedback_on"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_force_feedback_on", e)) { return default; }
+        try
+        {
+            try { return ScriptSetForceFeedbackOn(device, force, "set_force_feedback_on"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_force_feedback_on", e)) { return default; }
+        }
+        finally
+        {
+            force.Dispose();
+        }
     }
 
     /// <inheritdoc cref="ForceFeedbackStrengthSetting"/>
@@ -139,18 +165,34 @@ partial class InputUserHaptics
 
     /// <inheritdoc cref="SetTriggerResistance(TriggerSide, TriggerResistance)"/>
     [UserChange]
-    public bool set_trigger_resistance(long side, Variant resistance)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool set_trigger_resistance(long side, Variant resistance)
     {
-        try { return ScriptSetTriggerResistance(side, resistance, "set_trigger_resistance"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_trigger_resistance", e)) { return default; }
+        try
+        {
+            try { return ScriptSetTriggerResistance(side, resistance, "set_trigger_resistance"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_trigger_resistance", e)) { return default; }
+        }
+        finally
+        {
+            resistance.Dispose();
+        }
     }
 
     /// <inheritdoc cref="SetTriggerResistance(InputDeviceInfo, TriggerSide, TriggerResistance)"/>
     [UserChange]
-    public bool set_trigger_resistance_on(InputDeviceInfo device, long side, Variant resistance)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool set_trigger_resistance_on(InputDeviceInfo device, long side, Variant resistance)
     {
-        try { return ScriptSetTriggerResistanceOn(device, side, resistance, "set_trigger_resistance_on"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_trigger_resistance_on", e)) { return default; }
+        try
+        {
+            try { return ScriptSetTriggerResistanceOn(device, side, resistance, "set_trigger_resistance_on"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_trigger_resistance_on", e)) { return default; }
+        }
+        finally
+        {
+            resistance.Dispose();
+        }
     }
 
     /// <inheritdoc cref="VibrationStrengthSetting"/>

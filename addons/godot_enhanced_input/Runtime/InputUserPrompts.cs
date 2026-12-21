@@ -33,10 +33,10 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     internal static void Forward(InputPlayer runtime, UserState state)
     {
         runtime.InputDeviceChanged += (kind, joypad)
-            => FeatureAccess.Signaled<InputUserPrompts>(state)?.EmitSignal(SignalName.InputDeviceChanged, (int)kind, joypad);
+            => FeatureAccess.Signaled<InputUserPrompts>(state)?.EmitInputDeviceChangedSignal(kind, joypad);
         runtime.DeviceSwitched += (from, to) => { if (state.IsOpen) state.DeviceSwitched?.Invoke(from, to); };
         runtime.PromptsChanged += ()
-            => FeatureAccess.Signaled<InputUserPrompts>(state)?.EmitSignal(SignalName.Changed);
+            => FeatureAccess.Signaled<InputUserPrompts>(state)?.EmitChangedSignal();
     }
 
     /// <summary>
@@ -201,11 +201,9 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     // ------------------------------------------------------------------
 
     // The prompts' dictionary schema (D5): text, source_text, chord_text, icon_key, device_kind, style, binding, context.
-    private static Godot.Collections.Dictionary PromptData(ActionPrompt p) => new()
-    {
-        ["text"] = p.Text, ["source_text"] = p.SourceText, ["chord_text"] = p.ChordText, ["icon_key"] = p.IconKey,
-        ["device_kind"] = (int)p.DeviceKind, ["style"] = (int)p.Style, ["binding"] = p.Binding, ["context"] = p.Context,
-    };
+    private static Godot.Collections.Dictionary PromptData(ActionPrompt p) => new Godot.Collections.Dictionary()
+        .Put("text", p.Text).Put("source_text", p.SourceText).Put("chord_text", p.ChordText).Put("icon_key", p.IconKey)
+        .Put("device_kind", (int)p.DeviceKind).Put("style", (int)p.Style).Put("binding", p.Binding).Put("context", p.Context);
 
     // list / list_for: the prompts as Dictionaries (PromptData), for a device kind (−1: the last used) and a style (−1: the detected one).
     [IgnoreMember]
@@ -220,7 +218,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     {
         var all = new Godot.Collections.Array<Godot.Collections.Dictionary>();
         if (_a.Action(action, method) is not { } a) return all;
-        foreach (var p in List(a, kind, style)) all.Add(PromptData(p));
+        foreach (var p in List(a, kind, style)) all.AppendOwned(PromptData(p));
         return all;
     }
 

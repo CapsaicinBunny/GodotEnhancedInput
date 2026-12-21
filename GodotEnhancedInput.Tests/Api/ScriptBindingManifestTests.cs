@@ -311,12 +311,15 @@ public sealed class ScriptBindingManifestTests
         => scriptPath.StartsWith("res://addons/godot_enhanced_input/", StringComparison.Ordinal)
            && File.ReadLines(ProjectSettings.GlobalizePath(scriptPath)).FirstOrDefault()?.Trim() != "#if TOOLS";
 
-    // A generated script form: "script", and for a private one (a [ScriptReleasedArray] adapter, #169) the recorded
+    // A generated script form: "script", and for a private one (a form that returns a Godot collection, #169) the recorded
     // decision that keeps it, which a nonpublic form needs as any nonpublic member does.
     private static string ScriptForm(Type type, string method)
     {
         if (Access(type, method) == "public") return "script";
-        var reachable = type.GetMember(method, All).Select(m => m.GetCustomAttribute<ScriptReachableAttribute>()).FirstOrDefault(a => a != null);
+        // A private form is its declaring class's: a class extending it (TouchZone of TouchControl) reaches it as Godot does.
+        ScriptReachableAttribute reachable = null;
+        for (var t = type; reachable == null && t != null && t.Assembly == typeof(EnhancedInput).Assembly; t = t.BaseType)
+            reachable = t.GetMember(method, All | BindingFlags.DeclaredOnly).Select(m => m.GetCustomAttribute<ScriptReachableAttribute>()).FirstOrDefault(a => a != null);
         return reachable == null ? null : "script, accepted: " + reachable.Reason;
     }
 

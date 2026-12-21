@@ -13,7 +13,18 @@ partial class VirtualControlHandle
     public void cancel() => ScriptCancel("cancel");
 
     /// <inheritdoc cref="Cancel"/>
-    public bool cancel_with_reason(Variant reason) => ScriptCancelWithReason(reason, "cancel_with_reason");
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool cancel_with_reason(Variant reason)
+    {
+        try
+        {
+            return ScriptCancelWithReason(reason, "cancel_with_reason");
+        }
+        finally
+        {
+            reason.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="ControlName"/>
     public string get_control_name() => ControlName;
@@ -31,5 +42,16 @@ partial class VirtualControlHandle
     public void release() => Release();
 
     /// <inheritdoc cref="SetValue(Vector4)"/>
-    public bool set_value(Variant value) => ScriptSetValue(value, "set_value");
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool set_value(Variant value)
+    {
+        try
+        {
+            return ScriptSetValue(value, "set_value");
+        }
+        finally
+        {
+            value.Dispose();
+        }
+    }
 }

@@ -45,11 +45,14 @@ internal static class Generator
             var exposed = ScriptSurface.NonPublic(built, trees)
                 .Concat(ScriptSurface.SecondSurface(built, trees).Where(e => e.Decided || InFolder(e.Type, addonRelative))).ToList();
             found.AddRange(CheckApprovals(exposed, approved, configuration));
+            found.AddRange(SignalEmitters.Check(built, addonRelative));
+            found.AddRange(ScriptBuilders.Check(built, addonRelative));
+            found.AddRange(ScriptArguments.Check(built, addonRelative));
             return (configuration, found, Exposed: exposed, Built: built);
         })).ToArray();
         var diagnostics = (List<Diagnostic>)result.Diagnostics;
         var runs = checks.Select(c => c.GetAwaiter().GetResult()).ToList();
-        foreach (var run in runs) diagnostics.AddRange(run.found);
+        foreach (var d in runs.SelectMany(r => r.found).DistinctBy(d => d.ToString())) diagnostics.Add(d);
         var shipped = Shipped(runs.Select(r => r.Exposed), runs.Single(r => r.configuration == BuildConfiguration.ExportRelease).Built);
         var toHide = shipped.Where(e => e.Kept == null).ToList();
         diagnostics.AddRange(toHide.Select(ScriptSurface.ToDiagnostic));
@@ -140,6 +143,7 @@ internal static class Generator
         var model = analyzer.Run();
         var diagnostics = analyzer.Diagnostics.ToList();
         var files = CSharpBindingEmitter.Emit(model, addonRelative);
+        foreach (var (path, text) in SignalEmitters.Emit(source.Compilation, addonRelative)) files[path] = text;
         foreach (var target in targets)
         {
             diagnostics.AddRange(target.Validate(model, analyzer));

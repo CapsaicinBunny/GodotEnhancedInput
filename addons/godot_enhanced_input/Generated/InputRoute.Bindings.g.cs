@@ -10,10 +10,11 @@ namespace GodotEnhancedInput;
 partial class InputRoute
 {
     /// <inheritdoc cref="Devices"/>
-    public Godot.Collections.Array<InputDeviceInfo> get_devices()
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Array<InputDeviceInfo> get_devices()
     {
-        try { return new Godot.Collections.Array<InputDeviceInfo>(Devices); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_devices", e)) { return new(); }
+        try { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<InputDeviceInfo>(Devices)); }
+        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("get_devices", e)) { return global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<InputDeviceInfo>()); }
     }
 
     /// <inheritdoc cref="Filter"/>
@@ -73,10 +74,18 @@ partial class InputRoute
     }
 
     /// <inheritdoc cref="WithDevices(InputDeviceInfo[])"/>
-    public InputRoute with_devices(Godot.Collections.Array devices)
+    [ScriptReachable("GDScript's form, not C# API: the collection wrappers Godot's glue makes for its arguments are released when it returns (#169)")]
+    private InputRoute with_devices(Godot.Collections.Array devices)
     {
-        try { return ScriptWithDevices(devices, "with_devices"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("with_devices", e)) { return default; }
+        try
+        {
+            try { return ScriptWithDevices(devices, "with_devices"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("with_devices", e)) { return default; }
+        }
+        finally
+        {
+            devices?.Dispose();
+        }
     }
 
     /// <inheritdoc cref="WithDevices(DeviceFilter)"/>
@@ -101,9 +110,17 @@ partial class InputRoute
     }
 
     /// <inheritdoc cref="WithoutDevices"/>
-    public InputRoute without_devices(Godot.Collections.Array devices)
+    [ScriptReachable("GDScript's form, not C# API: the collection wrappers Godot's glue makes for its arguments are released when it returns (#169)")]
+    private InputRoute without_devices(Godot.Collections.Array devices)
     {
-        try { return ScriptWithoutDevices(devices, "without_devices"); }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("without_devices", e)) { return default; }
+        try
+        {
+            try { return ScriptWithoutDevices(devices, "without_devices"); }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("without_devices", e)) { return default; }
+        }
+        finally
+        {
+            devices?.Dispose();
+        }
     }
 }

@@ -10,13 +10,36 @@ namespace GodotEnhancedInput;
 partial class InputScope
 {
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, ActionValue)"/>
-    public InjectionHandle begin_injection(Variant action, Variant value) => ScriptBeginInjection(action, value, "begin_injection");
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private InjectionHandle begin_injection(Variant action, Variant value)
+    {
+        try
+        {
+            return ScriptBeginInjection(action, value, "begin_injection");
+        }
+        finally
+        {
+            action.Dispose();
+            value.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="User"/>
     public InputUser get_user() => User;
 
     /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
-    public VirtualControlHandle hold_virtual_control(string name, Variant value) => ScriptHoldVirtualControl(name, value, "hold_virtual_control");
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private VirtualControlHandle hold_virtual_control(string name, Variant value)
+    {
+        try
+        {
+            return ScriptHoldVirtualControl(name, value, "hold_virtual_control");
+        }
+        finally
+        {
+            value.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="IsActive"/>
     public bool is_active() => IsActive;
@@ -25,22 +48,95 @@ partial class InputScope
     public GodotObject keep(GodotObject item) => ScriptKeep(item, "keep");
 
     /// <inheritdoc cref="On"/>
-    public ActionSubscription on(Variant action, Variant events, Variant callable) => ScriptOn(action, events, callable, "on");
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private ActionSubscription on(Variant action, Variant events, Variant callable)
+    {
+        try
+        {
+            return ScriptOn(action, events, callable, "on");
+        }
+        finally
+        {
+            action.Dispose();
+            events.Dispose();
+            callable.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="OnCanceled(EnhancedInputAction, System.Action{GodotEnhancedInput.ActionEventArgs})"/>
-    public ActionSubscription on_canceled(Variant action, Variant callable) => ScriptOnCanceled(action, callable, "on_canceled");
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private ActionSubscription on_canceled(Variant action, Variant callable)
+    {
+        try
+        {
+            return ScriptOnCanceled(action, callable, "on_canceled");
+        }
+        finally
+        {
+            action.Dispose();
+            callable.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="OnCompleted(EnhancedInputAction, System.Action{GodotEnhancedInput.ActionEventArgs})"/>
-    public ActionSubscription on_completed(Variant action, Variant callable) => ScriptOnCompleted(action, callable, "on_completed");
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private ActionSubscription on_completed(Variant action, Variant callable)
+    {
+        try
+        {
+            return ScriptOnCompleted(action, callable, "on_completed");
+        }
+        finally
+        {
+            action.Dispose();
+            callable.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="OnOngoing(EnhancedInputAction, System.Action{GodotEnhancedInput.ActionEventArgs})"/>
-    public ActionSubscription on_ongoing(Variant action, Variant callable) => ScriptOnOngoing(action, callable, "on_ongoing");
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private ActionSubscription on_ongoing(Variant action, Variant callable)
+    {
+        try
+        {
+            return ScriptOnOngoing(action, callable, "on_ongoing");
+        }
+        finally
+        {
+            action.Dispose();
+            callable.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="OnStarted(EnhancedInputAction, System.Action{GodotEnhancedInput.ActionEventArgs})"/>
-    public ActionSubscription on_started(Variant action, Variant callable) => ScriptOnStarted(action, callable, "on_started");
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private ActionSubscription on_started(Variant action, Variant callable)
+    {
+        try
+        {
+            return ScriptOnStarted(action, callable, "on_started");
+        }
+        finally
+        {
+            action.Dispose();
+            callable.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="OnTriggered(EnhancedInputAction, System.Action{GodotEnhancedInput.ActionEventArgs})"/>
-    public ActionSubscription on_triggered(Variant action, Variant callable) => ScriptOnTriggered(action, callable, "on_triggered");
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private ActionSubscription on_triggered(Variant action, Variant callable)
+    {
+        try
+        {
+            return ScriptOnTriggered(action, callable, "on_triggered");
+        }
+        finally
+        {
+            action.Dispose();
+            callable.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="PlayHaptic(HapticEffect, float, bool)"/>
     public HapticHandle play_haptic(HapticEffect effect, float strength, bool loop) => ScriptPlayHaptic(effect, strength, loop, "play_haptic");
@@ -49,10 +145,34 @@ partial class InputScope
     public HapticHandle play_haptic_on(InputDeviceInfo device, HapticEffect effect, float strength, bool loop) => ScriptPlayHapticOn(device, effect, strength, loop, "play_haptic_on");
 
     /// <inheritdoc cref="PushContext"/>
-    public ContextHandle push_context(Variant context) => ScriptPushContext(context, "push_context");
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private ContextHandle push_context(Variant context)
+    {
+        try
+        {
+            return ScriptPushContext(context, "push_context");
+        }
+        finally
+        {
+            context.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="PushContext"/>
-    public ContextHandle push_context_at(Variant context, Variant priority, Variant options) => ScriptPushContextAt(context, priority, options, "push_context_at");
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private ContextHandle push_context_at(Variant context, Variant priority, Variant options)
+    {
+        try
+        {
+            return ScriptPushContextAt(context, priority, options, "push_context_at");
+        }
+        finally
+        {
+            context.Dispose();
+            priority.Dispose();
+            options.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="Release"/>
     public void release() => ScriptRelease("release");

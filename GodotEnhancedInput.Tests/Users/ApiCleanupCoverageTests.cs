@@ -106,7 +106,7 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
             user.Contexts.Should().Equal(low, high);
             user.GetContextPriority(low).Should().Be(10);
             changes.Should().Be(1);
-            user.set_context_priority(Variant.From(low), Variant.From(-3)).Should().BeTrue();
+            user.ScriptCall<bool>("set_context_priority", Variant.From(low), Variant.From(-3)).Should().BeTrue();
             host.Tick(Rig.Dt);
             user.Contexts.Should().Equal(high, low);
 
@@ -384,7 +384,7 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
             var e = Assert.Throws<ArgumentException>(() => user.Layouts.Set("right_handed"));
             e.ParamName.Should().Be("idOrName");
             e.Message.Should().Contain("right_handed");
-            user.Layouts.set_layout("right_handed").Should().BeFalse();
+            user.Layouts.ScriptCall<bool>("set_layout", "right_handed").Should().BeFalse();
             user.Layouts.Layout.Should().BeSameAs(lefty, "a name it lacks changes nothing");
             changes.Should().Equal("left_handed");
 

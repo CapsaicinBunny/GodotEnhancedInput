@@ -522,7 +522,7 @@ public partial class InputScopeView : VBoxContainer
             menu.SetItemChecked(menu.GetItemIndex(ViewStatistics), _showStatistics);
             menu.SetItemChecked(menu.GetItemIndex(ViewLog), _showLog);
         }
-        EmitSignal(SignalName.ViewChanged);
+        EmitViewChangedSignal();
     }
 
     // ------------------------------------------------------------------
@@ -675,7 +675,7 @@ public partial class InputScopeView : VBoxContainer
     {
         if (!SaveToUserFolder)
         {
-            EmitSignal(SignalName.SaveRequested);
+            EmitSaveRequestedSignal();
             return;
         }
         string path = "user://input_capture/capture_" + DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture) + ".csv";

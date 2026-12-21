@@ -115,10 +115,18 @@ partial class InputUserView
 
     /// <inheritdoc cref="BasisOverride"/>
     [UserChange]
-    public bool set_basis_override(Variant basis_override)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool set_basis_override(Variant basis_override)
     {
-        try { BasisOverride = global::GodotEnhancedInput.ScriptReads.OptionalBasis(basis_override); return true; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_basis_override", e)) { return default; }
+        try
+        {
+            try { BasisOverride = global::GodotEnhancedInput.ScriptReads.OptionalBasis(basis_override); return true; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_basis_override", e)) { return default; }
+        }
+        finally
+        {
+            basis_override.Dispose();
+        }
     }
 
     /// <inheritdoc cref="Camera"/>
@@ -131,18 +139,34 @@ partial class InputUserView
 
     /// <inheritdoc cref="CanvasTransformOverride"/>
     [UserChange]
-    public bool set_canvas_transform_override(Variant canvas_transform_override)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool set_canvas_transform_override(Variant canvas_transform_override)
     {
-        try { CanvasTransformOverride = global::GodotEnhancedInput.ScriptReads.OptionalTransform2D(canvas_transform_override); return true; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_canvas_transform_override", e)) { return default; }
+        try
+        {
+            try { CanvasTransformOverride = global::GodotEnhancedInput.ScriptReads.OptionalTransform2D(canvas_transform_override); return true; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_canvas_transform_override", e)) { return default; }
+        }
+        finally
+        {
+            canvas_transform_override.Dispose();
+        }
     }
 
     /// <inheritdoc cref="FovOverride"/>
     [UserChange]
-    public bool set_fov_override(Variant fov_override)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool set_fov_override(Variant fov_override)
     {
-        try { FovOverride = global::GodotEnhancedInput.ScriptReads.OptionalFloat(fov_override); return true; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_fov_override", e)) { return default; }
+        try
+        {
+            try { FovOverride = global::GodotEnhancedInput.ScriptReads.OptionalFloat(fov_override); return true; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_fov_override", e)) { return default; }
+        }
+        finally
+        {
+            fov_override.Dispose();
+        }
     }
 
     /// <inheritdoc cref="PointerViewport"/>
@@ -155,17 +179,33 @@ partial class InputUserView
 
     /// <inheritdoc cref="ScreenDpiOverride"/>
     [UserChange]
-    public bool set_screen_dpi_override(Variant screen_dpi_override)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool set_screen_dpi_override(Variant screen_dpi_override)
     {
-        try { ScreenDpiOverride = global::GodotEnhancedInput.ScriptReads.OptionalFloat(screen_dpi_override); return true; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_screen_dpi_override", e)) { return default; }
+        try
+        {
+            try { ScreenDpiOverride = global::GodotEnhancedInput.ScriptReads.OptionalFloat(screen_dpi_override); return true; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_screen_dpi_override", e)) { return default; }
+        }
+        finally
+        {
+            screen_dpi_override.Dispose();
+        }
     }
 
     /// <inheritdoc cref="ViewportSizeOverride"/>
     [UserChange]
-    public bool set_viewport_size_override(Variant viewport_size_override)
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool set_viewport_size_override(Variant viewport_size_override)
     {
-        try { ViewportSizeOverride = global::GodotEnhancedInput.ScriptReads.OptionalVector2(viewport_size_override); return true; }
-        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_viewport_size_override", e)) { return default; }
+        try
+        {
+            try { ViewportSizeOverride = global::GodotEnhancedInput.ScriptReads.OptionalVector2(viewport_size_override); return true; }
+            catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ((global::GodotEnhancedInput.IScriptCalls)this).ScriptRefused("set_viewport_size_override", e)) { return default; }
+        }
+        finally
+        {
+            viewport_size_override.Dispose();
+        }
     }
 }

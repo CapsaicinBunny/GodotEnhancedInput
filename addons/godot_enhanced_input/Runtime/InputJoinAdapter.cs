@@ -38,7 +38,6 @@ public partial class InputJoinAdapter : Node
     public EnhancedInput Host { get; set; }
 
     /// <summary>The users the adapter created that are still open, in joining order.</summary>
-    [ScriptReleasedArray("GDScript's form, not C# API: its array is released on the engine thread once Godot holds it (#169)")]
     public IReadOnlyList<InputUser> Users
     {
         get
@@ -93,9 +92,7 @@ public partial class InputJoinAdapter : Node
         }
         _users.Add(UserRef.Of(user));
         if (!ConsumeJoinPress) user.Feed(@event);
-        using var userArg = Variant.From(user);
-        using var deviceArg = Variant.From(device);
-        EmitSignal(SignalName.UserJoined, userArg, deviceArg);
+        EmitUserJoinedSignal(user, device);
     }
 
     // get_host: the host it listens to (the one it connected to, else Host), or null. A recorded discrepancy: C#'s Host

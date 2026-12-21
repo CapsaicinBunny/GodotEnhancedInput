@@ -128,19 +128,16 @@ public sealed partial class InputUser : IScriptActionReader, IScriptCalls
     [IgnoreMember]
     private ActionSubscription ScriptOn(Variant action, Variant events, Variant callable, string method)
     {
-        // The callable's Variant is released on every path, made into a subscription or not: left to the .NET
-        // finalizer, a script lambda it holds is released after GDScript shut down and ends the process.
-        using (callable)
+        // The callable's Variant is the generated form's, which releases it on every path (#169, SB060): left to the
+        // .NET finalizer, a script lambda it holds is released after GDScript shut down and ends the process.
+        var a = A(action, method);
+        if (a == null) return null;
+        if (ScriptReads.Events(events) is not { } flags || flags == ActionEvents.None)
         {
-            var a = A(action, method);
-            if (a == null) return null;
-            if (ScriptReads.Events(events) is not { } flags || flags == ActionEvents.None)
-            {
-                GD.PushError($"[GodotEnhancedInput] {method}: events must be a name (started, ongoing, triggered, completed, canceled), an array of names, or flags; got {events}.");
-                return null;
-            }
-            return Subscribe(a, flags, callable, withArgs: true, method);
+            GD.PushError($"[GodotEnhancedInput] {method}: events must be a name (started, ongoing, triggered, completed, canceled), an array of names, or flags; got {events}.");
+            return null;
         }
+        return Subscribe(a, flags, callable, withArgs: true, method);
     }
 
     // on_triggered, on_started…: calls the callable (no arguments) for each event of one kind.
@@ -161,11 +158,9 @@ public sealed partial class InputUser : IScriptActionReader, IScriptCalls
 
     [IgnoreMember]
     private ActionSubscription Subscribe(Variant action, ActionEvents events, Variant callable, string method)
-    {
-        using (callable) return Subscribe(A(action, method), events, callable, withArgs: false, method);
-    }
+        => Subscribe(A(action, method), events, callable, withArgs: false, method);
 
-    // The caller disposes the callable's Variant: the connection made here keeps the engine's own reference.
+    // The generated form disposes the callable's Variant: the connection made here keeps the engine's own reference.
     [IgnoreMember]
     private ActionSubscription Subscribe(EnhancedInputAction action, ActionEvents events, Variant callable, bool withArgs, string method)
     {

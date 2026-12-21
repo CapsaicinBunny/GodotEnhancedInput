@@ -89,7 +89,7 @@ internal partial class InputPlayer
         _planDirty = true;
         InvalidatePrompts();
         _planChangeReason = InputEndReason.BindingChanged;
-        EmitSignal(SignalName.BindingsChanged);
+        EmitBindingsChangedSignal();
         ApplyProfileLayout();
     }
 
@@ -483,7 +483,7 @@ internal partial class InputPlayer
         if (_capturedPending is not { } captured) return;
         _capturedPending = null;
         captured.Handle?.SetResult(result);
-        EmitSignal(SignalName.RebindCaptured, captured.Id, captured.Source);
+        EmitRebindCapturedSignal(captured.Id, captured.Source);
     }
 
     /// <summary>
@@ -769,7 +769,7 @@ internal partial class InputPlayer
         LastCaptureTimedOut = reason == RebindCaptureStatus.TimedOut;
         EndCapture();
         bool ended = handle?.End(reason, elapsed) ?? false;
-        EmitSignal(SignalName.RebindCaptureCanceled, id, (int)reason);
+        EmitRebindCaptureCanceledSignal(id, reason);
         if (ended) handle.RaiseCanceled(reason);
     }
 

@@ -13,8 +13,8 @@ partial class InputJoinAdapter
     public EnhancedInput get_host() => ScriptGetHost("get_host");
 
     /// <inheritdoc cref="Users"/>
-    [ScriptReachable("GDScript's form, not C# API: its array is released on the engine thread once Godot holds it (#169)")]
-    private Godot.Collections.Array<InputUser> get_users() => global::GodotEnhancedInput.ScriptArrayRelease.AfterMarshalling(new Godot.Collections.Array<InputUser>(Users));
+    [ScriptReachable("GDScript's form, not C# API: its collection is released on the engine thread once Godot holds it (#169)")]
+    private Godot.Collections.Array<InputUser> get_users() => global::GodotEnhancedInput.ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array<InputUser>(Users));
 
     /// <inheritdoc cref="Host"/>
     public void set_host(EnhancedInput host) => Host = host;

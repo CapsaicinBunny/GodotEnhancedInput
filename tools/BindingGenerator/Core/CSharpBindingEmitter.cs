@@ -73,15 +73,27 @@ internal static class CSharpBindingEmitter
     private static void Body(StringBuilder text, ScriptMethod m, string indent = "")
     {
         bool returnsVoid = m.CSharpReturn == "void";
-        if (m.Pre.Count == 0 && m.Guard == Guard.None)
+        bool releases = m.ReleasedArguments.Count > 0;
+        if (m.Pre.Count == 0 && m.Guard == Guard.None && !releases)
         {
             text.Append(" => ").Append(m.Body).Append(";\n");
             return;
         }
         // A refused call answers the neutral value: nothing for a list (an empty one), else the type's default.
-        string neutral = m.Refused ?? (m.Returns.Kind is VariantKind.Array ? "new()" : m.CSharpReturn == "string[]" ? "System.Array.Empty<string>()" : m.CSharpReturn == "string" ? "string.Empty" : "default");
+        // A collection form's empty list goes the way of its result (#169): released once Godot holds it, not by the finalizer.
+        string neutral = m.Refused ?? (m.Returns.Kind is VariantKind.Array
+            ? (Analyzer.ReturnsCollection(m) ? $"{Analyzer.Release}(new {m.CSharpReturn}())" : "new()")
+            : m.CSharpReturn == "string[]" ? "System.Array.Empty<string>()" : m.CSharpReturn == "string" ? "string.Empty" : "default");
         string refused = returnsVoid ? "return;" : $"return {neutral};";
         text.Append('\n').Append(indent).Append("    {\n");
+        // A form that takes a Variant or a Godot collection disposes Godot's copy or wrapper of each when it returns (#169): the checks, a refusal,
+        // the call and an exception all leave through the finally. The copy is the glue's; what it names is the game's.
+        string outer = indent;
+        if (releases)
+        {
+            text.Append(indent).Append("        try\n").Append(indent).Append("        {\n");
+            indent += "    ";
+        }
         // A change on a closed object is refused as closed before an action or context is looked up by its name, which a
         // closed user no longer has (IScriptCalls.ScriptOpen); other argument checks keep their place, as before generation.
         bool open = !m.OpenBeforeLookup;
@@ -104,6 +116,16 @@ internal static class CSharpBindingEmitter
             text.Append(indent).Append("        try { ").Append(call).Append(" }\n");
             text.Append(indent).Append("        catch (System.Exception e) when (global::GodotEnhancedInput.UserChanges.IsCallerError(e) && ")
                 .Append(Analyzer.ScriptCalls).Append(".ScriptRefused(\"").Append(m.Name).Append("\", e)) { ").Append(refused).Append(" }\n");
+        }
+        if (releases)
+        {
+            indent = outer;
+            text.Append(indent).Append("        }\n").Append(indent).Append("        finally\n").Append(indent).Append("        {\n");
+            // A Variant is a struct; a collection wrapper may be null (a script's null argument).
+            foreach (var name in m.ReleasedArguments)
+                text.Append(indent).Append("            ").Append(Analyzer.Escape(name))
+                    .Append(m.Parameters.Any(p => p.Name == name && Analyzer.IsCollectionArgument(p)) ? "?.Dispose();\n" : ".Dispose();\n");
+            text.Append(indent).Append("        }\n");
         }
         text.Append(indent).Append("    }\n");
     }

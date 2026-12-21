@@ -1,0 +1,17 @@
+config_version=5
+
+[application]
+config/name="SignalLifetimeGame"
+run/main_scene="res://Main.tscn"
+config/features=PackedStringArray("4.8", "C#")
+
+[autoload]
+
+EnhancedInput="*res://addons/godot_enhanced_input/Runtime/EnhancedInput.cs"
+
+[dotnet]
+project/assembly_name="SignalLifetimeGame"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/godot_enhanced_input/plugin.cfg")

@@ -110,7 +110,7 @@ internal sealed class UserState
     /// <summary>Raises ContextsChanged on the user's handle (while it is open and a handle exists).</summary>
     public void RaiseContextsChanged()
     {
-        if (IsOpen) ExistingView?.EmitSignal(InputUser.SignalName.ContextsChanged);
+        if (IsOpen) ExistingView?.EmitContextsChangedSignal();
     }
 
     private InputUser _view;

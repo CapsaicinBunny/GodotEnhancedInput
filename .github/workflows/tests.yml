@@ -36,7 +36,11 @@ permissions:
 
 env:
   PHASE_IN: CA1305;CA1310;CA2231
-  MIN_TESTS: '6368'
+  MIN_TESTS: '6522'
+  # The release measure (#169) runs in its own process, below: every row collects the whole managed heap six times, which
+  # inside the full suite (a heap that grew over thousands of tests) took over 17 minutes on Windows, alone about one.
+  RELEASE_CLASS: GodotEnhancedInput.Tests.Users.ScriptCollectionReleaseTests
+  MIN_RELEASE_TESTS: '1014'
   TEST_PROJECT: GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj
   DOTNET_NOLOGO: true
 
@@ -102,8 +106,22 @@ jobs:
           if [[ "$RUNNER_OS" == "Linux" ]]; then runner=(xvfb-run --auto-servernum); fi
           "${runner[@]}" dotnet run --project "$TEST_PROJECT" --configuration Debug --no-build -- \
             --no-progress --minimum-expected-tests "$MIN_TESTS" --results-directory "$GITHUB_WORKSPACE/test-results" \
+            --filter-not-class "$RELEASE_CLASS" \
             --report-ctrf --report-ctrf-filename tests.json --report-junit --report-junit-filename tests.xml \
             2>&1 | tee "$GITHUB_WORKSPACE/test-output/tests.log"
+
+      # The release measure alone, in a fresh process: the same tests the full suite would run, on a small heap.
+      - name: Release measure (#169)
+        shell: bash
+        run: |
+          set -o pipefail
+          runner=()
+          if [[ "$RUNNER_OS" == "Linux" ]]; then runner=(xvfb-run --auto-servernum); fi
+          "${runner[@]}" dotnet run --project "$TEST_PROJECT" --configuration Debug --no-build -- \
+            --no-progress --filter-class "$RELEASE_CLASS" --minimum-expected-tests "$MIN_RELEASE_TESTS" \
+            --results-directory "$GITHUB_WORKSPACE/test-results" \
+            --report-ctrf --report-ctrf-filename release.json --report-junit --report-junit-filename release.xml \
+            2>&1 | tee "$GITHUB_WORKSPACE/test-output/release.log"
 
       - name: Compare the full differential baseline
         shell: bash
@@ -128,7 +146,7 @@ jobs:
         shell: pwsh
         run: |
           ./.github/scripts/Test-EngineLog.ps1 -SourceRoot $env:GITHUB_WORKSPACE `
-            -Path test-output/tests.log, test-output/differential.log
+            -Path test-output/tests.log, test-output/release.log, test-output/differential.log
 
       - name: Summary
         if: always()

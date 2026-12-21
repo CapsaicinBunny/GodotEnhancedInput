@@ -32,7 +32,7 @@ internal static class ScriptArguments
     internal static Godot.Collections.Array ArrayOf<T>(System.Collections.Generic.IEnumerable<T> items, Func<T, Godot.Collections.Dictionary> convert)
     {
         var all = new Godot.Collections.Array();
-        foreach (var item in items) all.Add(convert(item));
+        foreach (var item in items) all.AppendOwned(convert(item));   // each dictionary handed over (#169)
         return all;
     }
 

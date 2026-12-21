@@ -37,7 +37,18 @@ partial class TouchControl
     public void set_editing(bool editing) => Editing = editing;
 
     /// <inheritdoc cref="SafeAreaOverride"/>
-    public bool set_safe_area_override(Variant area) => ScriptSetSafeAreaOverride(area, "set_safe_area_override");
+    [ScriptReachable("GDScript's form, not C# API: the Variant arguments Godot's glue copies for it are released when it returns (#169)")]
+    private bool set_safe_area_override(Variant area)
+    {
+        try
+        {
+            return ScriptSetSafeAreaOverride(area, "set_safe_area_override");
+        }
+        finally
+        {
+            area.Dispose();
+        }
+    }
 
     /// <inheritdoc cref="User"/>
     public void set_user(InputUser user) => User = user;

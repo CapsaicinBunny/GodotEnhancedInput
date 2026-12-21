@@ -375,7 +375,7 @@ public sealed class GdscriptUserParityTests
             // Ended handles keep their last value, as in C#.
             injection.Release();
             hold.Release();
-            Assert.Equal(new Vector4(1, 0, 0, 0), injection.get_value()["value"].AsVector4());
+            Assert.Equal(new Vector4(1, 0, 0, 0), injection.ScriptDictionary("get_value")["value"].AsVector4());
             Assert.Equal(hold.Value, hold.get_value());
         }
         finally { host.Free(); }
