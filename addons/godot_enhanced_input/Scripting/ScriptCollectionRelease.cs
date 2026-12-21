@@ -79,11 +79,16 @@ internal static class ScriptCollectionRelease
 
     // Disposes the wrapper waiting. It was returned by a script call that has finished, and the glue marshals a return
     // before anything else runs on the engine thread, so Godot has its own reference. Taken first: the release can free
-    // a closed user, whose teardown could make another such call.
+    // the last reference to an object (a closed user, an object of the game's) whose teardown makes another such call,
+    // which registers its wrapper here while this release runs. That call has returned when the release does, so its
+    // wrapper is disposed by this loop too, before a caller stores the next one over it.
     private static void Flush()
     {
-        var wrapper = _waiting;
-        _waiting = null;
-        wrapper?.Dispose();
+        while (_waiting != null)
+        {
+            var wrapper = _waiting;
+            _waiting = null;
+            wrapper.Dispose();
+        }
     }
 }
