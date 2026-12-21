@@ -371,8 +371,10 @@ public sealed class ClaimCacheDifferentialTests
         fresh.Rig.Press(Key.A).Press(Key.S);
         if (what == 3)
         {
-            cached.Rig.Tick().Add(cached.Contexts[1], 10);
-            fresh.Rig.Tick().Add(fresh.Contexts[1], 10);
+            // Added while S is held, with the option, so it ignores S until S is let go or it is added again without it.
+            var ignoring = new ContextOptions { IgnoreHeldSourcesUntilReleased = true };
+            cached.Rig.Tick().Player.AddContext(cached.Contexts[1], 10, ignoring);
+            fresh.Rig.Tick().Player.AddContext(fresh.Contexts[1], 10, ignoring);
         }
         for (int tick = 0; tick < 12; tick++)
         {

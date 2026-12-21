@@ -118,6 +118,77 @@ public sealed class ConsumptionDeviceRulesTests
         }
     }
 
+    // The same rules at every input event of a tick, not only at its end: several events per tick, each stamped with its
+    // own time (UseEventTimes), a control often pressed and let go within one tick. Each action starts at the event that
+    // makes it see its control and completes at the one that takes it away, with that event's time, in that order.
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public void TimestampedEvents_MatchTheRulesAtEveryEvent(int seed, bool cache)
+    {
+        var random = new Random(seed);
+        var planned = new List<Planned>();
+        for (int context = 0; context < 3; context++)
+            for (int n = random.Next(1, 5); n > 0; n--)
+                planned.Add(new Planned(context, RandomControl(random), random.Next(4) != 0));
+
+        ulong now = 1_000_000;
+        using var rig = new Rig();
+        rig.Player.UseClaimCache = cache;
+        rig.Player.Clock = () => now;
+        rig.Player.UseEventTimes = true;
+        var actions = new List<EnhancedInputAction>();
+        var contexts = new[] { Make.Context("C0"), Make.Context("C1"), Make.Context("C2") };
+        var seen = new List<List<(ActionEvents Event, double At)>>();
+        foreach (var p in planned)
+        {
+            var action = Make.Action($"a{actions.Count}");
+            action.ConsumeInput = p.Consumes;
+            contexts[p.Context].Add(action, Source(p.Control));
+            var log = new List<(ActionEvents, double)>();
+            rig.Player.Bind(action, ActionEvents.Started | ActionEvents.Completed | ActionEvents.Canceled, e => log.Add((e.Event, e.Timestamp)));
+            actions.Add(action);
+            seen.Add(log);
+        }
+        for (int c = 0; c < 3; c++) rig.Add(contexts[c], c * 5);
+        rig.Tick();
+        now += 16_667;
+
+        var expected = planned.Select(_ => new List<(ActionEvents Event, double At)>()).ToList();
+        var held = new HashSet<Control>();
+        var down = Expected(planned, held);
+        for (int tick = 0; tick < 80; tick++)
+        {
+            ulong start = now;
+            int events = random.Next(0, 6);
+            for (int n = 0; n < events; n++)
+            {
+                // Mostly a control already touched this tick: pressed and let go within one tick.
+                var control = RandomControl(random);
+                bool press = held.Add(control);
+                if (!press) held.Remove(control);
+                now = start + (ulong)(n + 1) * 2_000;
+                rig.Player.FeedEvent(Event(control, press));
+                var after = Expected(planned, held);
+                double at = now / 1_000_000.0;
+                for (int i = 0; i < planned.Count; i++)
+                {
+                    if (after[i] && !down[i]) expected[i].Add((ActionEvents.Started, at));
+                    else if (!after[i] && down[i]) expected[i].Add((ActionEvents.Completed, at));
+                }
+                down = after;
+            }
+            now = start + 16_667;
+            rig.Tick();
+        }
+        for (int i = 0; i < planned.Count; i++)
+        {
+            var got = seen[i].Select(e => (e.Event, Math.Round(e.At, 6))).ToList();
+            var want = expected[i].Select(e => (e.Event, Math.Round(e.At, 6))).ToList();
+            got.Should().Equal(want, $"seed {seed}, cache {cache}, C{planned[i].Context} {Describe(planned[i].Control)}{(planned[i].Consumes ? "" : " (not consuming)")}");
+        }
+        expected.Sum(e => e.Count).Should().BeGreaterThan(0, "the script presses something");
+    }
+
     public static IEnumerable<object[]> Cases()
         => from seed in Enumerable.Range(1, 30) from cache in new[] { true, false } select new object[] { seed, cache };
 
