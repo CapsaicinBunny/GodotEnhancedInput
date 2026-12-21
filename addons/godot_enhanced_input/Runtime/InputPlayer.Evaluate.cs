@@ -909,6 +909,7 @@ internal partial class InputPlayer : IChannelMask
     private bool OtherController(in SourceKey key)
     {
         if (_readControllers == ControllerFamilies.None || key.Device < 0) return false;
+        if (key.IsJoypad || IsXRKey(key)) _claimVolatile = true;   // a device's kind can change with no input (CachedClaimingRank)
         if (key.IsJoypad) return !ControllerSets.Allows(_readControllers, PadFamily(key.Device));
         if (IsXRKey(key)) return !ControllerSets.Allows(_readControllers, XRFamily(key.Device));
         return false;
@@ -955,6 +956,7 @@ internal partial class InputPlayer : IChannelMask
         var value = Raw.Read(key, mask);
         if (PolledLive(key) && (mask == null || !mask.IsMasked(key)))
         {
+            _claimVolatile = true;   // read live from Godot: no version counts it (CachedClaimingRank)
             if (!_inputMapNames.TryGetValue(key.Name, out var name))
                 _inputMapNames[key.Name] = name = new StringName(key.Name);
             if (InputMap.HasAction(name))

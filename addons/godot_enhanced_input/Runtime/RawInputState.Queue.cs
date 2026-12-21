@@ -161,6 +161,7 @@ internal sealed partial class RawInputState
     /// </summary>
     internal void DiscardPending()
     {
+        Version++;
         DiscardPending(null);
         _active.Clear();
         _boundary = long.MaxValue;
@@ -174,6 +175,7 @@ internal sealed partial class RawInputState
     /// </summary>
     internal void DiscardPending(System.Predicate<SourceKey> match)
     {
+        Version++;
         if (Frozen && match != null) return;   // a replay owns the queue: a route cut leaves what it plays alone
         for (int i = _active.Count - 1; i >= 0; i--)
         {
@@ -336,6 +338,7 @@ internal sealed partial class RawInputState
     /// </summary>
     public void SetFrameWindow(ulong start, ulong end, bool useStamps)
     {
+        Version++;
         _windowStart = start;
         _windowEnd = end;
         _useStamps = useStamps;
@@ -348,6 +351,7 @@ internal sealed partial class RawInputState
     /// </summary>
     public bool NextEventStep(List<SourceKey> changed, out double fraction)
     {
+        Version++;
         changed.Clear();
         _canceled.Clear();
         ChannelQueue first = null;
@@ -425,6 +429,7 @@ internal sealed partial class RawInputState
     /// <summary>Starts the tick's final step: settled values plus the frame's per-frame amounts.</summary>
     public void BeginFinalStep()
     {
+        Version++;
         _boundary = long.MinValue;
         _canceled.Clear();
         _frameStep = true;
@@ -436,6 +441,7 @@ internal sealed partial class RawInputState
     /// <summary>Ends an evaluation step: the changes it observed become the channels' settled values.</summary>
     public void EndStep()
     {
+        Version++;
         for (int i = _active.Count - 1; i >= 0; i--)
         {
             var q = _active[i];
@@ -484,6 +490,7 @@ internal sealed partial class RawInputState
     /// </summary>
     internal bool Adopt(in SourceKey key, Vector4 value)
     {
+        Version++;
         if (_pending.TryGetValue(key, out var queue) && queue.Count > 0) return false;
         if (GetCurrent(key) == Vector4.Zero && value != Vector4.Zero) _pressOrder[key] = ++_pressCounter;
         _current[key] = value;
@@ -499,6 +506,7 @@ internal sealed partial class RawInputState
     /// </summary>
     public void Cancel(in SourceKey key, InputEndReason reason)
     {
+        Version++;
         if (Frozen) return;
         if (key.Kind == RawKind.Virtual) _retiredChannels.Add(key);
         bool wasPresent = _present.Remove(key);
@@ -576,6 +584,7 @@ internal sealed partial class RawInputState
     /// <summary>Marks a channel as a tracked quantity (a pose, position or gaze): while present it counts as input even at zero or identity.</summary>
     public void MarkTracked(in SourceKey key)
     {
+        Version++;
         if (_absolute.Add(key) && key.IsKey) KeyEvaluationVersion++;
     }
 

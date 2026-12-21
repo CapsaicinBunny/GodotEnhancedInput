@@ -22,7 +22,6 @@ ActionBinding.HasOwnId internal read-only editor
 ActionBinding.HasPromptTint internal read-only editor
 ActionBinding.Id public read-write export
 ActionBinding.IsRebindable public read-only editor
-ActionBinding.ListsShared internal read-write editor
 ActionBinding.ModifierList internal read-only editor
 ActionBinding.Modifiers public read-write export
 ActionBinding.OptionId public read-write export
@@ -45,8 +44,10 @@ ActionBinding._controllers private read-write editor
 ActionBinding._groups private read-write editor
 ActionBinding._id private read-write editor
 ActionBinding._modifiers private read-write editor
+ActionBinding._modifiersShared private read-write editor
 ActionBinding._source private read-write editor
 ActionBinding._triggers private read-write editor
+ActionBinding._triggersShared private read-write editor
 ActionEventCondition.Action public read-write export
 ActionEventCondition.Describe() public virtual
 ActionEventCondition.Events public read-write export

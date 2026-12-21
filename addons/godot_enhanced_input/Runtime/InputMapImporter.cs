@@ -98,8 +98,8 @@ public static class InputMapImporter
                 if (note != null) result.Approximated.Add($"{name}: {e.AsText()} — {note}");
                 var binding = ActionBinding.Create(action, source);
                 if (e is InputEventJoypadMotion && deadzone > 0f)
-                    binding.Modifiers.Add(new DeadzoneModifier { Shape = DeadzoneShape.Axial, Lower = Mathf.Clamp(deadzone, 0f, 0.99f), Upper = 1f });
-                result.Context.Bindings.Add(binding);
+                    binding.ModifierList.Add(new DeadzoneModifier { Shape = DeadzoneShape.Axial, Lower = Mathf.Clamp(deadzone, 0f, 0.99f), Upper = 1f });
+                result.Context.AddBinding(binding);
             }
         }
         return result;

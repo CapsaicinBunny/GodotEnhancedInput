@@ -113,6 +113,15 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
         return binding;
     }
 
+    // Appends a binding the plugin built or holds, without handing the list out (a context it builds itself, say): the
+    // list stays unwatched until a caller reads Bindings.
+    [IgnoreMember]
+    internal void AddBinding(ActionBinding binding)
+    {
+        BindingList.Items.Add(binding);
+        Version++;
+    }
+
     // Adds a binding that tells this context when its shortcuts change it.
     [IgnoreMember]
     private void Adopt(ActionBinding binding)

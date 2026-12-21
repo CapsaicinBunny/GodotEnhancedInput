@@ -48,7 +48,7 @@ public class ArchitectureBaselineTests
     [Fact(Explicit = true)]
     public void Scaling_WithUsers()
     {
-        foreach (int count in new[] { 1, 4, 8 })
+        foreach (int count in new[] { 1, 2, 4, 8 })
         {
             var system = new EnhancedInput { TickMode = TickMode.Manual };
             try
@@ -63,6 +63,28 @@ public class ArchitectureBaselineTests
                 for (int t = 0; t < 30; t++) system.Tick(Rig.Dt);
 
                 const int ticks = 400;
+                // The first ticks with input grow each user's per-action buffers to their bounded size (about 1.5 MB per
+                // user, all within the first 128 ticks) and tier up the JIT for the event path, which a warm-up without
+                // events does not reach. That run is reported on its own line, so the one-time growth stays visible, and
+                // is left out of the steady-state median and allocation below (it used to make the steady line read
+                // 3,778 bytes per user per tick, though every later run allocates nothing).
+                long firstBefore = GC.GetAllocatedBytesForCurrentThread();
+                var first = Stopwatch.StartNew();
+                for (int t = 0; t < ticks; t++)
+                {
+                    foreach (var player in runtimes) player.FeedEvent(PerformanceTests.Motion[t & 1]);
+                    system.Tick(Rig.Dt);
+                }
+                first.Stop();
+                PerformanceTests.Report($"users: {count} × 600 bindings, first {ticks} ticks with mouse motion (one-time buffer growth and JIT)",
+                    (first.Elapsed.TotalMilliseconds * 1000.0 / ticks, (GC.GetAllocatedBytesForCurrentThread() - firstBefore) / ticks), $"mean of one run of {ticks}");
+
+                PerformanceTests.WarmUp($"Scaling_WithUsers {count}", t =>
+                {
+                    foreach (var player in runtimes) player.FeedEvent(PerformanceTests.Motion[t & 1]);
+                    system.Tick(Rig.Dt);
+                });
+                long jit = System.Runtime.JitInfo.GetCompiledMethodCount();
                 var times = new double[7];
                 long bytes = 0;
                 for (int run = 0; run < times.Length; run++)
@@ -78,6 +100,7 @@ public class ArchitectureBaselineTests
                     bytes = Math.Max(bytes, (GC.GetAllocatedBytesForCurrentThread() - before) / ticks);
                     times[run] = watch.Elapsed.TotalMilliseconds * 1000.0 / ticks;
                 }
+                PerformanceTests.LogJit($"Scaling_WithUsers {count}", jit);
                 Array.Sort(times);
                 PerformanceTests.Report($"users: {count} × 600 bindings, host tick with mouse motion ({times[3] / count:F2} µs per user)", (times[3], bytes));
             }
@@ -163,6 +186,14 @@ public class ArchitectureBaselineTests
         // warm-up before the independently measured steady block.
         Measure("initial", samples: 400);
         Measure(null, samples: 800);
+        PerformanceTests.WarmUp("Latency_EventToAction", s =>
+        {
+            var key = (s & 1) == 0 ? Key.F12 : Key.F11;
+            rig.Player.FeedEvent(PerformanceTests.KeyEvent(key, true));
+            rig.Player.Tick(Rig.Dt);
+            rig.Player.FeedEvent(PerformanceTests.KeyEvent(key, false));
+            rig.Player.Tick(Rig.Dt);
+        });
         Measure("warmed", samples: 400);
 
         void Measure(string label, int samples)

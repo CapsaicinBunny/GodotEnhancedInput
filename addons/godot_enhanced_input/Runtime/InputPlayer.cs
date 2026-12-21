@@ -187,7 +187,7 @@ internal partial class InputPlayer : Node, ISourceReader
         public Claimant ClaimantCache;   // kept for the next build of the claimants
         public InputSource[] SourceNodes = System.Array.Empty<InputSource>();   // every source read, parts included
         public int[] SourceVersions = System.Array.Empty<int>();                // their edit counts as compiled
-        public bool ListsWatched;                                               // its modifier and trigger lists are compared once a tick
+        public bool ModifiersWatched, TriggersWatched;                          // that list is compared once a tick (PlanIsStale)
     }
 
     private sealed class BindingMemory

@@ -79,7 +79,7 @@ public static class InputCodeGenerator
         foreach (var context in contexts)
         {
             var own = new List<EnhancedInputAction>();
-            foreach (var binding in context.Bindings)
+            foreach (var binding in context.BindingList.Items)
             {
                 var action = binding?.Action;
                 if (action == null) continue;

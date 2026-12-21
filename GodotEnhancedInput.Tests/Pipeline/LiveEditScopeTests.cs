@@ -273,4 +273,90 @@ public class LiveEditScopeTests
         rig.TickFor(0.6);
         rig.Player.IsTriggered(jump).Should().BeTrue();
     }
+    // Lists no binding of the plan reads leave the once-a-tick comparison (an edit there changes nothing the plan does);
+    // their copies are kept and checked when the context comes back.
+    [Fact]
+    public void ListsOfAContextTakenOut_AreNoLongerCompared_AndAreCheckedWhenItComesBack()
+    {
+        var jump = Make.Action("jump");
+        var fire = Make.Action("fire");
+        var (kept, _) = HandedOut("kept", jump, 2);
+        var (switched, lists) = HandedOut("switched", fire, 1);
+        using var rig = new Rig().Add(kept, 0).Add(switched, 1);
+        rig.Tick();
+        Compared(rig.Player).Should().Be(3);
+        rig.Player.ForceRemoveContext(switched);
+        rig.Tick();
+        Compared(rig.Player).Should().Be(2, "only the kept context's lists are read by the plan");
+        int compiles = rig.Player.PlanCompileCount;
+        lists[0].Add(new HoldTrigger { HoldSeconds = 0.5f });   // no plan reads it: nothing to compile
+        rig.Tick(2);
+        rig.Player.PlanCompileCount.Should().Be(compiles);
+        rig.Player.AddContext(switched, 1);
+        rig.Press(Key.K).Tick();
+        Compared(rig.Player).Should().Be(3);
+        rig.Player.IsTriggered(fire).Should().BeFalse("the hold added while the context was out applies");
+        rig.TickFor(0.6);
+        rig.Player.IsTriggered(fire).Should().BeTrue();
+        compiles = rig.Player.PlanCompileCount;
+        rig.Tick(3);
+        rig.Player.PlanCompileCount.Should().Be(compiles, "the edited list was copied again when the context came back");
+    }
+
+    // An edit through one alias copies that list again, not every list watched.
+    [Fact]
+    public void AnEditThroughOneAlias_CopiesOnlyThatListAgain()
+    {
+        var jump = Make.Action("jump");
+        var (context, lists) = HandedOut("C", jump, 4);
+        using var rig = new Rig().Add(context);
+        rig.Tick();
+        var before = Copies(rig.Player);
+        lists[2].Add(new HoldTrigger { HoldSeconds = 0.5f });
+        rig.Press(Key.K).Tick();
+        rig.Player.IsTriggered(jump).Should().BeTrue("three bindings still trigger on K");
+        var after = Copies(rig.Player);
+        for (int i = 0; i < lists.Length; i++)
+            if (i == 2) after[lists[i]].Should().NotBeSameAs(before[lists[i]], "the edited list is copied again");
+            else after[lists[i]].Should().BeSameAs(before[lists[i]], "an unedited list keeps its copy");
+        int compiles = rig.Player.PlanCompileCount;
+        rig.Tick(3);
+        rig.Player.PlanCompileCount.Should().Be(compiles, "the new copy matches");
+    }
+
+    // The player's copy of a watched list is its own: once an edit replaces it, the old copy lets its stages go at once,
+    // not when the garbage collector finds it (a modifier removed through an alias is held only by its owner after).
+    [Fact]
+    public void AStageRemovedThroughAnAlias_IsNotKeptByThePlayersOldCopy()
+    {
+        var steer = Make.Action("steer", ActionValueKind.Axis1D);
+        var binding = Make.Bind(steer, Key.D);
+        var negate = new NegateModifier();
+        int alone = negate.GetReferenceCount();
+        var modifiers = binding.Modifiers;
+        modifiers.Add(negate);
+        using var rig = new Rig().Add(Make.Context("C", binding));
+        rig.Press(Key.D).Tick();
+        rig.Player.GetValue(steer).AsFloat().Should().Be(-1f);
+        modifiers.RemoveAt(0);
+        rig.Tick();
+        rig.Player.GetValue(steer).AsFloat().Should().Be(1f);
+        negate.GetReferenceCount().Should().Be(alone, "the list and the player's old copy both let it go, without a collection");
+    }
+
+    // The lists compared once a tick (vacant slots, left by lists the plan no longer reads, compare nothing).
+    private static int Compared(InputPlayer player)
+    {
+        const System.Reflection.BindingFlags Private = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        int slots = ((Godot.Collections.Array)typeof(InputPlayer).GetField("_watchedLists", Private)!.GetValue(player)!).Count;
+        return slots - ((System.Collections.ICollection)typeof(InputPlayer).GetField("_vacantSlots", Private)!.GetValue(player)!).Count;
+    }
+
+    private static System.Collections.Generic.Dictionary<object, object> Copies(InputPlayer player)
+    {
+        var byList = (System.Collections.IDictionary)typeof(InputPlayer).GetField("_watchedByList", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(player)!;
+        var copies = new System.Collections.Generic.Dictionary<object, object>(ReferenceEqualityComparer.Instance);
+        foreach (System.Collections.DictionaryEntry e in byList) copies[e.Key] = e.Value!.GetType().GetField("Copy")!.GetValue(e.Value)!;
+        return copies;
+    }
 }

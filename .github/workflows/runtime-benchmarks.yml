@@ -126,6 +126,12 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       TEST_PROJECT: GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj
+      # The tests of GodotEnhancedInput.Tests/Pipeline/WorkloadBenchmarks.cs, each measured in its own process.
+      WORKLOAD_FIXTURES: >-
+        Workload_Users_OneReceivingInput Workload_Game_MovementCameraActions Workload_Pads8_AnyDevice
+        Workload_LargeConfigurations Workload_ConsumptionHeavy Workload_ContextChanges Workload_NestedMacrosAndSharedGraphs
+        Workload_ProfilesAndLiveEdits Workload_RecordingReplayAndProfilingTogether Workload_Subscribers_CSharpAndGDScript
+        Workload_IdleAndSustained Workload_ListsNotHandedOut
       PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
       MEASURE_REF: ${{ inputs.ref }}
       BASELINE_REF: ${{ inputs.baseline }}
@@ -244,7 +250,7 @@ jobs:
           workspace="${GITHUB_WORKSPACE//\\//}"
           archives="$workspace/GodotEnhancedInput.Tests/BenchmarkBaselines"
           pipeline="$TARGET_DIR/GodotEnhancedInput.Tests/Pipeline"
-          fixtures_hash="${FIXTURES_HASH:-$(cat "$pipeline/ArchitectureBaselineTests.cs" "$pipeline/LatencyTests.cs" "$pipeline/PerformanceTests.cs" | git hash-object --stdin)}"
+          fixtures_hash="${FIXTURES_HASH:-$(cat "$pipeline/ArchitectureBaselineTests.cs" "$pipeline/LatencyTests.cs" "$pipeline/PerformanceTests.cs" "$pipeline/WorkloadBenchmarks.cs" | git hash-object --stdin)}"
           main_sha="${PR_BASE_SHA:-$(git rev-parse origin/main)}"
           baseline main main "$main_sha"
           release_tag=$(git -c versionsort.suffix=- tag --list 'v*' --sort=-v:refname | sed -n 1p)
@@ -296,7 +302,7 @@ jobs:
             echo "configuration=Debug-Optimize"
             echo "engine=$(sed -nE 's/.*Include="2dog.engine" Version="([^"]+)".*/\1/p' "$TARGET_DIR/$TEST_PROJECT" | sed -n 1p)"
             # Changes to the measurement code make timings incomparable; the report flags a different hash.
-            echo "fixtures=${FIXTURES_HASH:-$(cat "$pipeline/ArchitectureBaselineTests.cs" "$pipeline/LatencyTests.cs" "$pipeline/PerformanceTests.cs" | git hash-object --stdin)}"
+            echo "fixtures=${FIXTURES_HASH:-$(cat "$pipeline/ArchitectureBaselineTests.cs" "$pipeline/LatencyTests.cs" "$pipeline/PerformanceTests.cs" "$pipeline/WorkloadBenchmarks.cs" | git hash-object --stdin)}"
             # The stress wall-clock workloads live in StressTests.cs, the measured revision's own (not copied into an older
             # checkout, not in the fixtures hash): they are compared only with a stored run of the same file.
             echo "stress=$(git hash-object "$pipeline/StressTests.cs" 2> /dev/null || echo none)"
@@ -342,6 +348,16 @@ jobs:
                 echo "::notice::$fixture is not in the measured revision."
               fi
             done
+            # The game-shaped workloads (WorkloadBenchmarks.cs), and the consumption-heavy ones again with consumption off:
+            # consumption's own cost in the same build.
+            if [[ -f "$TARGET_DIR/GodotEnhancedInput.Tests/Pipeline/WorkloadBenchmarks.cs" ]]; then
+              for fixture in $WORKLOAD_FIXTURES; do
+                measure "$run" "$fixture" "$runs_dir/shared"
+              done
+              GEI_BENCH_NOCONSUME=1 measure "$run" Workload_ConsumptionHeavy "$runs_dir/shared" -noconsume
+            else
+              echo "::notice::WorkloadBenchmarks.cs is not in the measured revision."
+            fi
           done
           # Each latency workload in a fresh process under default JIT settings.
           for run in candidate-1 candidate-2; do

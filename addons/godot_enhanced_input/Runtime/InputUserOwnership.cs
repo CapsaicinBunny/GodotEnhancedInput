@@ -101,7 +101,7 @@ public sealed partial class InputUserOwnership : RefCounted, IUserFeature
         bool Known(EnhancedInputMappingContext c)
         {
             if (!ReferenceEquals(c, address.Context)) return false;
-            if (Match(c.Bindings) || (runtime != null && Match(runtime.GetBindings(c)))) return true;
+            if (Match(c.BindingList.Items) || (runtime != null && Match(runtime.GetBindings(c)))) return true;
             if (user.Configuration is { } config)
                 foreach (var layout in config.Layouts)
                     if (layout != null && Match(layout.AddedBindings(c))) return true;

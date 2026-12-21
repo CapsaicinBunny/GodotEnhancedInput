@@ -13,6 +13,7 @@ internal sealed partial class RawInputState
     /// </summary>
     public bool Apply(InputEvent @event, IntakeStage stage)
     {
+        Version++;
         BeginEventGroup();
         try
         {

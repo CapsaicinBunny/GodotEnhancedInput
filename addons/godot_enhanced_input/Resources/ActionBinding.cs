@@ -77,7 +77,7 @@ public partial class ActionBinding : Resource
     {
         string id = Id;
         if (context == null || string.IsNullOrEmpty(id)) return false;
-        foreach (var other in context.Bindings)
+        foreach (var other in context.BindingList.Items)
             if (other != null && !ReferenceEquals(other, this) && other.Id == id) return true;
         return false;
     }
@@ -98,7 +98,7 @@ public partial class ActionBinding : Resource
     internal ActionBinding CopyBinding() => new()
     {
         Action = Action, _id = _id, Source = Source,
-        Modifiers = new Array<InputModifier>(_modifiers), Triggers = new Array<InputTrigger>(_triggers),
+        _modifiers = new Array<InputModifier>(_modifiers), _triggers = new Array<InputTrigger>(_triggers),
         Groups = (string[])(Groups ?? System.Array.Empty<string>()).Clone(), Controllers = Controllers,
         PromptGlyph = PromptGlyph, PromptGlyphsByFamily = new Godot.Collections.Dictionary<string, Texture2D>(PromptGlyphsByFamily),
         PromptTint = PromptTint, PromptFlair = PromptFlair, OptionId = OptionId,
@@ -130,12 +130,16 @@ public partial class ActionBinding : Resource
     {
         get
         {
-            ShareLists();
+            Share(ref _modifiersShared);
             return _modifiers;
         }
         set
         {
             _modifiers = value ?? new();
+            // The caller keeps its reference to the list it gave: an edit through it is one through an alias. A list
+            // made here (null given) is held by nobody else.
+            if (value != null) Share(ref _modifiersShared);
+            else _modifiersShared = false;
             Edited();
         }
     }
@@ -151,12 +155,14 @@ public partial class ActionBinding : Resource
     {
         get
         {
-            ShareLists();
+            Share(ref _triggersShared);
             return _triggers;
         }
         set
         {
             _triggers = value ?? new();
+            if (value != null) Share(ref _triggersShared);
+            else _triggersShared = false;
             Edited();
         }
     }
@@ -168,23 +174,34 @@ public partial class ActionBinding : Resource
     internal Array<InputTrigger> TriggerList => _triggers;
 
     /// <summary>
-    /// Whether the lists were handed out through their getters. A Godot array can then change through any alias, which
-    /// raises nothing, so a player using this binding compares them with what it compiled once a tick. Lists never handed
-    /// out can change only through the setters, which tell the binding's contexts.
+    /// Whether the modifier list (or the trigger list) was handed out through its getter, or handed in through its
+    /// setter (the caller keeps its reference). A Godot array can then change through any alias, which raises nothing, so
+    /// a player using this binding compares that list with what it compiled once a tick. A list never handed out or in
+    /// can change only through the setter, which tells the binding's contexts. Each list is tracked on its own: handing
+    /// out one does not make the other one watched.
     /// </summary>
-    internal bool ListsShared { get; private set; }
+    [IgnoreMember]
+    internal bool ModifiersShared => _modifiersShared;
+
+    /// <inheritdoc cref="ModifiersShared"/>
+    [IgnoreMember]
+    internal bool TriggersShared => _triggersShared;
+
+    // Registered (no [IgnoreMember]): the editor's C# reload restores them with the lists, so a list handed out before
+    // a rebuild is still watched after it.
+    private bool _modifiersShared, _triggersShared;
 
     [IgnoreMember]
-    private void ShareLists()
+    private static void Share(ref bool shared)
     {
-        if (ListsShared) return;
-        ListsShared = true;
+        if (shared) return;
+        shared = true;
         System.Threading.Interlocked.Increment(ref _sharedListsVersion);
     }
 
     private static int _sharedListsVersion;
 
-    /// <summary>Goes up whenever a binding hands its lists out for the first time.</summary>
+    /// <summary>Goes up whenever a binding hands one of its lists out (or takes one in) that it had not shared.</summary>
     internal static int SharedListsVersion => System.Threading.Volatile.Read(ref _sharedListsVersion);
 
     /// <summary>

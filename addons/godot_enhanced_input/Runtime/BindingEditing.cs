@@ -97,13 +97,13 @@ public static class BindingEditing
     /// <summary>Whether a binding is a macro: no input of its own, and a Sequence trigger whose steps fire it.</summary>
     public static bool IsMacro(ActionBinding binding)
         => binding != null && (binding.Source == null || binding.Source.Kind == SourceKind.None)
-           && binding.Triggers != null && TriggerGroup.Leaves(binding.Triggers).Any(t => t is SequenceTrigger);
+           && binding.TriggerList != null && TriggerGroup.Leaves(binding.TriggerList).Any(t => t is SequenceTrigger);
 
     /// <summary>What kind of macro a binding is, from its steps: "Chord macro", "Motion macro", "Charge macro", "Sequence macro".</summary>
     public static string MacroType(ActionBinding binding)
     {
         // Like IsMacro: a Sequence trigger inside a trigger group counts too.
-        var sequence = binding?.Triggers == null ? null : TriggerGroup.Leaves(binding.Triggers).OfType<SequenceTrigger>().FirstOrDefault()?.Sequence;
+        var sequence = binding?.TriggerList == null ? null : TriggerGroup.Leaves(binding.TriggerList).OfType<SequenceTrigger>().FirstOrDefault()?.Sequence;
         var steps = sequence?.Nodes.Where(n => n is { IsStep: true } and not StartNode and not EndNode).ToList() ?? new List<SequenceNode>();
         var inputs = steps.Where(n => n.TakesValue || n is ChordNode).ToList();
         if (inputs.Count == 1 && inputs[0] is ChordNode) return "Chord macro";
@@ -156,8 +156,8 @@ public static class BindingEditing
     {
         if (binding == null) return string.Empty;
         var parts = new List<string>();
-        foreach (var m in binding.Modifiers) parts.Add(ShortName(m));
-        foreach (var t in binding.Triggers) parts.Add(ShortName(t));
+        foreach (var m in binding.ModifierList) parts.Add(ShortName(m));
+        foreach (var t in binding.TriggerList) parts.Add(ShortName(t));
         if (binding.Groups is { Length: > 0 }) parts.Add($"groups: {string.Join(",", binding.Groups)}");
         if (binding.IsRebindable) parts.Add($"rebind: {binding.RebindId}");
         return string.Join("  ·  ", parts);
@@ -170,8 +170,8 @@ public static class BindingEditing
         if (contexts == null) return list;
         foreach (var context in contexts)
         {
-            if (context?.Bindings == null) continue;
-            foreach (var binding in context.Bindings)
+            if (context?.BindingList.Items == null) continue;
+            foreach (var binding in context.BindingList.Items)
                 if (binding?.Action != null && !list.Contains(binding.Action)) list.Add(binding.Action);
         }
         list.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));

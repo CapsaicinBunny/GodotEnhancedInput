@@ -20,10 +20,10 @@ internal partial class InputPlayer
     {
         if (source.Kind == SourceKind.Composite)
         {
-            if (!InputSource.EnterParts()) return;   // a composite holding itself (compiled as none anyway)
+            if (source.PartList is not { } parts || !InputSource.EnterParts()) return;   // no parts, or a composite holding itself (compiled as none anyway)
             try
             {
-                foreach (var part in source.Parts)
+                foreach (var part in parts)
                     if (part != null) PollSensors(part);
             }
             finally { InputSource.LeaveParts(); }

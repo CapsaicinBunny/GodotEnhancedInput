@@ -274,24 +274,24 @@ public partial class InputUIAdapter : Node
         PulseTrigger Repeat() => new() { InitialDelaySeconds = 0.4f, IntervalSeconds = 0.1f, MissedPulses = MissedPulses.Skip };
         if (navigate != null)
         {
-            context.Bindings.Add(ActionBinding.Create(navigate, InputSource.ForKeyAxis2D(Key.Up, Key.Down, Key.Left, Key.Right), Repeat()));
-            context.Bindings.Add(ActionBinding.Create(navigate, InputSource.ForJoyStick(JoyStickSide.Left), Repeat()));
-            context.Bindings.Add(ActionBinding.Create(navigate, InputSource.Composite(CompositeMode.Axis2D,
+            context.AddBinding(ActionBinding.Create(navigate, InputSource.ForKeyAxis2D(Key.Up, Key.Down, Key.Left, Key.Right), Repeat()));
+            context.AddBinding(ActionBinding.Create(navigate, InputSource.ForJoyStick(JoyStickSide.Left), Repeat()));
+            context.AddBinding(ActionBinding.Create(navigate, InputSource.Composite(CompositeMode.Axis2D,
                 InputSource.ForJoyButton(JoyButton.DpadUp), InputSource.ForJoyButton(JoyButton.DpadDown),
                 InputSource.ForJoyButton(JoyButton.DpadLeft), InputSource.ForJoyButton(JoyButton.DpadRight)), Repeat()));
         }
         if (submit != null)
         {
-            context.Bindings.Add(ActionBinding.Create(submit, InputSource.ForKey(Key.Enter), new PressedTrigger()));
-            context.Bindings.Add(ActionBinding.Create(submit, InputSource.ForKey(Key.KpEnter), new PressedTrigger()));
-            context.Bindings.Add(ActionBinding.Create(submit, InputSource.ForJoyButton(JoyButton.A), new PressedTrigger()));
+            context.AddBinding(ActionBinding.Create(submit, InputSource.ForKey(Key.Enter), new PressedTrigger()));
+            context.AddBinding(ActionBinding.Create(submit, InputSource.ForKey(Key.KpEnter), new PressedTrigger()));
+            context.AddBinding(ActionBinding.Create(submit, InputSource.ForJoyButton(JoyButton.A), new PressedTrigger()));
         }
         if (cancel != null)
         {
-            context.Bindings.Add(ActionBinding.Create(cancel, InputSource.ForKey(Key.Escape), new PressedTrigger()));
-            context.Bindings.Add(ActionBinding.Create(cancel, InputSource.ForJoyButton(JoyButton.B), new PressedTrigger()));
+            context.AddBinding(ActionBinding.Create(cancel, InputSource.ForKey(Key.Escape), new PressedTrigger()));
+            context.AddBinding(ActionBinding.Create(cancel, InputSource.ForJoyButton(JoyButton.B), new PressedTrigger()));
         }
-        if (scroll != null) context.Bindings.Add(ActionBinding.Create(scroll, InputSource.ForJoyStick(JoyStickSide.Right)));
+        if (scroll != null) context.AddBinding(ActionBinding.Create(scroll, InputSource.ForJoyStick(JoyStickSide.Right)));
         return context;
     }
 

@@ -388,8 +388,8 @@ internal partial class InputPlayer
         foreach (var entry in _ordered)
             if (entry.Context.BindingList.Shared && (entry.PlanItems == null || !entry.Context.BindingList.Items.RecursiveEqual(entry.PlanItems))) return true;
         if (_watchedLists.Count != 0 && !_watchedLists.RecursiveEqual(_watchedSnapshot)) return true;
-        // A binding handed its modifier or trigger lists out for the first time since the compile (rare: once in a
-        // binding's life). An edit through the new alias may already have happened: its lists are compared item by item
+        // A binding handed its modifier or trigger list out (or took one in) since the compile (rare: once per list a
+        // binding holds). An edit through the new alias may already have happened: its lists are compared item by item
         // with what was compiled, then watched like the rest. Reading a list is no edit, so nothing is compiled again.
         if (_watchedListsVersion != ActionBinding.SharedListsVersion && !WatchNewlySharedLists()) return true;
         return false;
@@ -403,11 +403,19 @@ internal partial class InputPlayer
         foreach (var compiled in _plan)
         {
             var binding = compiled.Binding;
-            if (binding == null || !binding.ListsShared || compiled.ListsWatched) continue;
-            if (!SameItems(binding.ModifierList, compiled.Modifiers) || !SameItems(binding.TriggerList, compiled.Triggers)) return false;
-            Watch(binding.ModifierList);
-            Watch(binding.TriggerList);
-            compiled.ListsWatched = true;
+            if (binding == null) continue;
+            if (binding.ModifiersShared && !compiled.ModifiersWatched)
+            {
+                if (!SameItems(binding.ModifierList, compiled.Modifiers)) return false;
+                Watch(binding.ModifierList);
+                compiled.ModifiersWatched = true;
+            }
+            if (binding.TriggersShared && !compiled.TriggersWatched)
+            {
+                if (!SameItems(binding.TriggerList, compiled.Triggers)) return false;
+                Watch(binding.TriggerList);
+                compiled.TriggersWatched = true;
+            }
         }
         return true;
     }
@@ -430,7 +438,8 @@ internal partial class InputPlayer
     private long _tickStarts, _aliasesCheckedAt = -1;
 
     // The lists the plan compiled that may change through an alias (modifier and trigger lists handed out, a
-    // composite's parts), and a copy of each as compiled. Kept across compiles (see BeginWatching): a context switch
+    // composite's parts), and a copy of each as compiled: only the lists the current plan reads, compared once a tick
+    // (PlanIsStale) in one native pass. Copies are kept across compiles (see BeginWatching and Watch): a context switch
     // compiles every binding again, and copying every list each time made one cost about ten times what it did.
     [IgnoreMember]
     private Godot.Collections.Array _watchedLists = new();
@@ -439,7 +448,8 @@ internal partial class InputPlayer
     [IgnoreMember]
     private int _watchedListsVersion = -1;
 
-    // Each watched list (by reference) with its slot in the two arrays above and the last compile that read it.
+    // Every list watched (by reference), with its copy, its slot in the two arrays above (-1 while the plan does not
+    // read it: kept, uncompared, for a context switched back in) and the last compile that read it.
     [IgnoreMember]
     private readonly Dictionary<object, WatchedList> _watchedByList = new(ReferenceEqualityComparer.Instance);
     [IgnoreMember]
@@ -447,9 +457,37 @@ internal partial class InputPlayer
 
     private sealed class WatchedList
     {
-        public int Slot;
+        public Godot.Collections.Array Live;   // the list itself (an untyped view of it, not a copy)
+        public Godot.Collections.Array Copy;   // what it held when last compiled or checked
+        public Variant LiveValue, CopyValue;   // the two as Variants, made once: putting them in a slot allocates nothing
+        public int Slot = -1;
         public int UsedBy;
+
+        // The copy is the player's own: a replaced one is released now, not when the garbage collector finds it, so the
+        // stages a copy held (a modifier removed through an alias, say) are not kept alive by it.
+        public void TakeCopy()
+        {
+            CopyValue.Dispose();
+            Copy?.Dispose();
+            Copy = Live.Duplicate();
+            CopyValue = Variant.From(Copy);
+        }
+
+        // The list itself is the binding's (Live is only a view of it): only the player's own references go.
+        public void Release()
+        {
+            LiveValue.Dispose();
+            CopyValue.Dispose();
+            Copy?.Dispose();
+        }
     }
+
+    // Slots of the compared arrays no list uses (a list left the plan): they hold one empty array on both sides, which
+    // compares equal at once, until a list that joins the comparison takes the slot.
+    [IgnoreMember]
+    private readonly Stack<int> _vacantSlots = new();
+    [IgnoreMember]
+    private Variant _vacant;
 
     [IgnoreMember]
     private readonly List<InputSource> _sourceScratch = new();
@@ -492,69 +530,100 @@ internal partial class InputPlayer
         foreach (var part in parts) CollectSourceNodes(part, depth + 1);
     }
 
-    // A list the plan compiled, compared once a tick with its copy (PlanIsStale). A list already watched keeps its copy,
-    // which BeginWatching found still exact; a new one is copied as it is now, which is what was just compiled.
+    // A list the plan compiled, compared once a tick with its copy (PlanIsStale). A list compared until now keeps its
+    // copy, which BeginWatching (or this tick's comparison) found exact; one known but not compared since (its context
+    // was out) is checked first and copied again if it changed meanwhile; a new one is copied as it is now, which is
+    // what was just compiled.
     private void Watch<[MustBeVariant] T>(Godot.Collections.Array<T> list)
     {
         ref var watched = ref CollectionsMarshal.GetValueRefOrAddDefault(_watchedByList, list, out bool known);
         if (!known)
         {
-            watched = new WatchedList { Slot = _watchedLists.Count, UsedBy = _watchCompile - 1 };
-            _watchedLists.Add(Variant.From(list));
-            _watchedSnapshot.Add(Variant.From(list.Duplicate()));
+            var live = (Godot.Collections.Array)list;
+            watched = new WatchedList { Live = live, LiveValue = Variant.From(live), UsedBy = _watchCompile - 1 };
+            watched.TakeCopy();
         }
+        else if (watched.Slot < 0 && !watched.Live.RecursiveEqual(watched.Copy)) watched.TakeCopy();
+        if (watched.Slot < 0) Compare(watched);
         if (watched.UsedBy == _watchCompile) return;
         watched.UsedBy = _watchCompile;
         _liveWatched++;
     }
 
-    // Before a compile: the copies are kept only while every watched list still holds exactly what its copy holds (one
-    // native pass, the same comparison as at every tick). Otherwise (a list edited through an alias, the usual reason for
-    // this compile) every list is copied afresh as the compile reads it.
+    // Puts a list and its copy in the comparison, in a vacant slot if there is one.
+    [IgnoreMember]
+    private void Compare(WatchedList watched)
+    {
+        if (_vacantSlots.TryPop(out int slot))
+        {
+            _watchedLists[slot] = watched.LiveValue;
+            _watchedSnapshot[slot] = watched.CopyValue;
+        }
+        else
+        {
+            slot = _watchedLists.Count;
+            _watchedLists.Add(watched.LiveValue);
+            _watchedSnapshot.Add(watched.CopyValue);
+        }
+        watched.Slot = slot;
+    }
+
+    // Before a compile: the compared lists keep their copies while they all still hold exactly what their copies hold
+    // (one native pass, the same comparison as at every tick). Otherwise (a list edited through an alias, the usual
+    // reason for this compile) only the lists that changed are copied afresh, as the compile is about to read them.
     [IgnoreMember]
     private void BeginWatching()
     {
         _watchCompile++;
         _liveWatched = 0;
-        if (_watchedLists.Count != 0 && !_watchedLists.RecursiveEqual(_watchedSnapshot)) ForgetWatched();
+        if (_watchedLists.Count == 0 || _watchedLists.RecursiveEqual(_watchedSnapshot)) return;
+        foreach (var watched in _watchedByList.Values)
+        {
+            if (watched.Slot < 0 || watched.Live.RecursiveEqual(watched.Copy)) continue;
+            watched.TakeCopy();
+            _watchedSnapshot[watched.Slot] = watched.CopyValue;
+        }
     }
 
-    [IgnoreMember]
-    private void ForgetWatched()
-    {
-        _watchedByList.Clear();
-        _watchedLists.Clear();
-        _watchedSnapshot.Clear();
-    }
-
-    // After a compile: lists no binding of the plan reads any more (a context removed, a binding replaced) are still
-    // compared, which is harmless (a change there costs one needless compile, which copies afresh) and lets a context
-    // switched back in find them still copied. Once they outnumber the lists in use they are dropped, so neither the
-    // comparison nor the references held grow without end.
+    // After a compile: lists no binding of the plan reads any more (a context removed, a binding replaced) leave the
+    // comparison, since no edit to them can change what the plan does; their copies are kept for a context switched back
+    // in (Watch checks them then). Once they outnumber the lists in use (and 64) they are dropped, so the references
+    // held do not grow without end; vacant slots are compacted away on the same terms.
     [IgnoreMember]
     private void EndWatching()
     {
+        if (_liveWatched < _watchedLists.Count - _vacantSlots.Count)
+        {
+            if (_vacant.VariantType == Variant.Type.Nil) _vacant = Variant.From(new Godot.Collections.Array());
+            foreach (var watched in _watchedByList.Values)
+            {
+                if (watched.Slot < 0 || watched.UsedBy == _watchCompile) continue;
+                _watchedLists[watched.Slot] = _vacant;
+                _watchedSnapshot[watched.Slot] = _vacant;
+                _vacantSlots.Push(watched.Slot);
+                watched.Slot = -1;
+            }
+        }
+        if (_vacantSlots.Count > 64 && _vacantSlots.Count > _liveWatched)
+        {
+            _vacantSlots.Clear();
+            _watchedLists.Clear();
+            _watchedSnapshot.Clear();
+            foreach (var watched in _watchedByList.Values)
+                if (watched.Slot >= 0)
+                {
+                    watched.Slot = -1;
+                    Compare(watched);
+                }
+        }
         int unused = _watchedByList.Count - _liveWatched;
         if (unused <= 64 || unused <= _liveWatched) return;
-        var lists = new Godot.Collections.Array();
-        var copies = new Godot.Collections.Array();
         _staleWatched.Clear();
         foreach (var (list, watched) in _watchedByList)
-        {
-            if (watched.UsedBy != _watchCompile)
-            {
-                _staleWatched.Add(list);
-                continue;
-            }
-            int slot = watched.Slot;
-            watched.Slot = lists.Count;
-            lists.Add(_watchedLists[slot]);
-            copies.Add(_watchedSnapshot[slot]);
-        }
-        foreach (var list in _staleWatched) _watchedByList.Remove(list);
+            if (watched.UsedBy != _watchCompile) _staleWatched.Add(list);
+        foreach (var list in _staleWatched)
+            if (_watchedByList.Remove(list, out var dropped)) dropped.Release();
         _staleWatched.Clear();
-        _watchedLists = lists;
-        _watchedSnapshot = copies;
     }
 
     [IgnoreMember]
@@ -602,7 +671,10 @@ internal partial class InputPlayer
             entry.PlanVersion = context.Version;
             int count = bindings.Count;
             entry.PlanCount = count;
-            entry.PlanItems = context.BindingList.Shared ? bindings.Duplicate() : null;
+            // A handed-out list is compared with a copy once a tick; the copy taken last time is kept while it still
+            // matches (a context switch or a priority change compiles again with the same bindings).
+            if (!context.BindingList.Shared) entry.PlanItems = null;
+            else if (entry.PlanItems == null || !bindings.RecursiveEqual(entry.PlanItems)) entry.PlanItems = bindings.Duplicate();
             var added = _layout?.AddedBindings(context);
             int slots = count + (added?.Count ?? 0);
             if (entry.Memories.Length < slots) Array.Resize(ref entry.Memories, slots);
@@ -846,13 +918,12 @@ internal partial class InputPlayer
         compiled.Triggers = Snapshot(resolved.TriggerList, compiled.Triggers);
         compiled.HasTriggers = HasTriggers(compiled.Triggers);
         RecordSources(compiled, source);
-        // Lists that may change through an alias: the binding's own once handed out, and any a layout gives instead.
-        compiled.ListsWatched = binding.ListsShared || !ReferenceEquals(resolved.ModifierList, binding.ModifierList) || !ReferenceEquals(resolved.TriggerList, binding.TriggerList);
-        if (compiled.ListsWatched)
-        {
-            if (resolved.ModifierList != null) Watch(resolved.ModifierList);
-            if (resolved.TriggerList != null) Watch(resolved.TriggerList);
-        }
+        // Lists that may change through an alias: the binding's own once handed out (or in), and any a layout gives
+        // instead. Each list on its own: one handed out leaves the other unwatched.
+        compiled.ModifiersWatched = binding.ModifiersShared || !ReferenceEquals(resolved.ModifierList, binding.ModifierList);
+        compiled.TriggersWatched = binding.TriggersShared || !ReferenceEquals(resolved.TriggerList, binding.TriggerList);
+        if (compiled.ModifiersWatched && resolved.ModifierList != null) Watch(resolved.ModifierList);
+        if (compiled.TriggersWatched && resolved.TriggerList != null) Watch(resolved.TriggerList);
         if (!CompilesSafely(compiled))
         {
             // A stage of the project's threw while the plan read what it needs of it: the binding is left out, as a
@@ -980,7 +1051,7 @@ internal partial class InputPlayer
     {
         if (source == null) return 0;
         var pointer = source.IsPointerPosition && action.ValueKind == ActionValueKind.Ray3D ? source
-            : source.Kind == SourceKind.Composite && source.CompositeMode == CompositeMode.Ray && source.Parts.Count == 1 && source.Parts[0] != null && source.Parts[0].IsPointerPosition ? source.Parts[0]
+            : source.Kind == SourceKind.Composite && source.CompositeMode == CompositeMode.Ray && source.PartList is { Count: 1 } parts && parts[0] != null && parts[0].IsPointerPosition ? parts[0]
             : null;
         if (pointer == null) return 0;
         return pointer.Kind == SourceKind.Touch ? 2 : 1;
@@ -990,10 +1061,11 @@ internal partial class InputPlayer
     private static bool UsesSensors(InputSource source)
     {
         if (source.Kind is SourceKind.Motion or SourceKind.JoyTouchpad) return true;
-        if (source.Kind != SourceKind.Composite || source.Parts == null || !InputSource.EnterParts()) return false;
+        // The parts as they are (PartList): reading Parts would make an empty list for a composite that has none.
+        if (source.Kind != SourceKind.Composite || source.PartList is not { } parts || !InputSource.EnterParts()) return false;
         try
         {
-            foreach (var part in source.Parts)
+            foreach (var part in parts)
                 if (part != null && UsesSensors(part)) return true;
             return false;
         }

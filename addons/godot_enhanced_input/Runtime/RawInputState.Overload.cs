@@ -62,12 +62,14 @@ internal sealed partial class RawInputState
     /// </summary>
     internal void NoteStepBudgetSpent()
     {
+        Version++;
         if (HasPendingChanges) _overdueUpTo = _sequence;
     }
 
     /// <summary>At the start of a tick: merges input that already waited through a tick into at most <paramref name="maxSteps"/> steps.</summary>
     internal void CoalesceOverdue(int maxSteps)
     {
+        Version++;
         if (_overdueUpTo == 0) return;
         long upTo = _overdueUpTo;
         _overdueUpTo = 0;
