@@ -1,0 +1,36 @@
+diff --git a/GodotEnhancedInput.Tests/Core/TemporarySourceReleaseTests.cs b/GodotEnhancedInput.Tests/Core/TemporarySourceReleaseTests.cs
+index a49667d..8ae18e8 100644
+--- a/GodotEnhancedInput.Tests/Core/TemporarySourceReleaseTests.cs
++++ b/GodotEnhancedInput.Tests/Core/TemporarySourceReleaseTests.cs
+@@ -150,4 +150,31 @@ public class TemporarySourceReleaseTests
+         Assert.True(LeftAlive(() => InputSourcePath.Format(InputSource.ForKey(Key.A))) >= 1);
+         Assert.True(LeftAlive(() => InputSourcePath.Format(InputSourcePath.Parse("axis1d(pad:lt, pad:rt)"))) >= 3);
+     }
++
++    // SCRATCH (depth audit, not committed): how many objects a refused deeply nested path leaves alive.
++    [Theory]
++    [InlineData(10)] [InlineData(13)] [InlineData(25)] [InlineData(31)] [InlineData(32)] [InlineData(33)] [InlineData(34)]
++    public void DepthAudit(int levels)
++    {
++        var path = string.Concat(System.Linq.Enumerable.Repeat("anyof(", levels - 1)) + "anyof(pad:a, pad:b" + new string(')', levels);
++        var parsed = InputSourcePath.ParseOrNull(path);
++        long left = LeftAlive(() => InputSourcePath.ParseOrNull(path));
++        long left2 = LeftAlive(() => InputSourcePath.ParseOrNull(path)); string why = ""; try { InputSourcePath.Parse(path); } catch (System.FormatException e) { why = e.Message; } System.Console.WriteLine($"DEPTH-AUDIT levels={levels} parsed={(parsed != null)} left={left},{left2} why={why}");
++    }
++
++    // SCRATCH (depth audit 2, not committed): which nodes of an L-level temporary tree ReleaseTemporary leaves undisposed.
++    [Theory]
++    [InlineData(8)] [InlineData(9)] [InlineData(10)] [InlineData(11)] [InlineData(12)] [InlineData(20)] [InlineData(31)]
++    public void DepthAudit2(int levels)
++    {
++        var all = new System.Collections.Generic.List<InputSource>();
++        InputSource node = null;
++        var a = InputSource.ForKey(Key.A); var b = InputSource.ForKey(Key.B); all.Add(a); all.Add(b);
++        node = InputSource.Composite(CompositeMode.AnyOf, a, b); all.Add(node);
++        for (int i = 1; i < levels; i++) { node = InputSource.Composite(CompositeMode.AnyOf, node); all.Add(node); }
++        InputSourcePath.ReleaseTemporary(node);
++        int alive = 0; foreach (var n in all) if (GodotObject.IsInstanceValid(n)) alive++;
++        System.Console.WriteLine($"DEPTH-AUDIT2 levels={levels} depth={levels} nodes={all.Count} undisposed={alive}");
++        foreach (var n in all) if (GodotObject.IsInstanceValid(n)) n.Dispose();
++    }
+ }
