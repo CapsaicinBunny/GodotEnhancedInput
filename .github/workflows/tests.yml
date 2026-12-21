@@ -15,7 +15,7 @@ name: Tests
 # The runner must run at least MIN_TESTS tests (it counts the tests it ran: explicit ones not run do not count), and
 # the reports must show at least that many passed, none skipped, and only tests declared Explicit not run
 # (.github/scripts/Test-TestReports.ps1; raise both floors as the suite grows): a discovery problem that silently runs
-# fewer fails instead of passing. Reports (CTRF JSON and JUnit XML) are uploaded as test-results-<os>.
+# fewer fails instead of passing. Reports (CTRF JSON and JUnit XML) are uploaded as test-results-<os>-attempt-<n>.
 
 on:
   workflow_call:
@@ -146,11 +146,25 @@ jobs:
               '| Rule | Hits | |', '| --- | ---: | --- |') + $rows | Add-Content $env:GITHUB_STEP_SUMMARY
           }
 
+      # Whose reports these are, for the aggregate in ci.yml: a re-run of failed jobs leaves the reports of earlier
+      # attempts in the run, so each upload is named by its attempt and carries this record (Select-TestReports.ps1).
+      - name: Record whose reports these are
+        if: always()
+        shell: bash
+        env:
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          PLATFORM: ${{ matrix.os }}
+        run: |
+          mkdir -p test-results
+          printf 'run_id=%s\nrun_attempt=%s\nplatform=%s\ncommit=%s\n' "$RUN_ID" "$RUN_ATTEMPT" "$PLATFORM" "$(git rev-parse HEAD)" \
+            > test-results/report-identity.txt
+
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-results-${{ matrix.os }}
+          name: test-results-${{ matrix.os }}-attempt-${{ github.run_attempt }}
           path: test-results/*.*
           if-no-files-found: error
           retention-days: 14

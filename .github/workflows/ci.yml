@@ -122,6 +122,9 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # list this run's jobs and artifacts and download the test reports
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -131,15 +134,28 @@ jobs:
             .github/scripts
             GodotEnhancedInput.Tests
 
-      - name: Download every platform's test reports
+      # A re-run of failed jobs keeps the reports of earlier attempts in the run: take, for each platform, the report of
+      # its Tests job's latest execution and nothing else, and fail when it is missing, duplicated or not that one's.
+      - name: Select every platform's test reports
+        id: reports
         if: needs.tests.result != 'skipped'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: test-results-*
-          path: test-results
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLATFORMS: ${{ needs.changes.outputs.platforms }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          SHA: ${{ github.sha }}
+          TESTS: ${{ needs.tests.result }}
+        run: |
+          $table = ./.github/scripts/Select-TestReports.ps1 -Platforms $env:PLATFORMS -RunId $env:RUN_ID -Attempt $env:RUN_ATTEMPT `
+            -Sha $env:SHA -OutDir test-results -Repository $env:REPOSITORY -RequireSuccess:($env:TESTS -eq 'success')
+          $table | Write-Output
+          @('### Test reports read', '') + $table | Add-Content $env:GITHUB_STEP_SUMMARY
 
       - name: Test results, every platform
-        if: needs.tests.result != 'skipped'
+        if: always() && steps.reports.outcome == 'success'
         shell: pwsh
         run: ./.github/scripts/Write-TestSummary.ps1 -Path test-results -Title 'Test results, every platform' -Summary $env:GITHUB_STEP_SUMMARY
 
