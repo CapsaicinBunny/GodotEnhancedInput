@@ -22,6 +22,28 @@ public partial class ToolHostProbe : Node
 
     /// <summary>DIAGNOSTIC ONLY: runs every pending .NET finalizer now, on the main thread's request, so a following
     /// reload starts with none outstanding. Used to test a hypothesis, never as a fix.</summary>
+    // DIAGNOSTIC ONLY: leaves n InputSource objects to the .NET finalizer, like main's throwaway sources did.
+    public string MakeGarbage(int n)
+    {
+        for (int i = 0; i < n; i++) _ = new GodotEnhancedInput.InputSource();
+        return $"left {n} InputSource objects to the finalizer";
+    }
+
+    // DIAGNOSTIC ONLY: one collection, NOT waiting for finalizers, so whatever is unreachable now is finalized while the editor quits.
+    public string CollectNoWait()
+    {
+        GC.Collect();
+        return "collected gen2, finalizers not awaited";
+    }
+
+    // The probe's own script reads release their Variant at once, so the probe leaves no script reference to the
+    // .NET finalizer (it would otherwise add holders to the editor-quit measurements).
+    private static string ScriptPathOf(GodotObject o)
+    {
+        using var v = o.GetScript();
+        return (v.Obj as Script)?.ResourcePath;
+    }
+
     public string DrainFinalizers()
     {
         long before = GC.GetTotalMemory(false);
@@ -123,6 +145,45 @@ public partial class ToolHostProbe : Node
         return ensure == null ? "no EnsureBuilt" : "forgot dock, EnsureBuilt=" + ensure.Invoke(plugin, null);
     }
 
+    /// <summary>
+    /// For the parts-by-id prototype: points the plugin's part ids at objects that are not its parts (a freed node, a
+    /// live foreign dock and inspector plugin that carry no owner mark, and the plugin itself), then rebuilds the plugin's
+    /// parts the way a recovered reload does. Reports whether the foreign objects survived untouched.
+    /// </summary>
+    public string StaleIds(Node plugin)
+    {
+        var freed = new Node();
+        ulong freedId = freed.GetInstanceId();
+        freed.Free();
+        var foreignDock = new EditorDock { Title = "e180 foreign" };
+        var foreignInspector = new EditorInspectorPlugin();
+        var sb = new StringBuilder();
+        try
+        {
+            var inst = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var t = plugin.GetType();
+            // Take the parts down first, so the ids written next are the only ones the plugin has (as after a reload
+            // that left it with ids naming objects that are gone or not its own).
+            t.GetMethod("TearDown", inst)?.Invoke(plugin, null);
+            plugin.SetMeta("_gei_dock_id", freedId);
+            plugin.SetMeta("_gei_debugger_id", foreignDock.GetInstanceId());
+            plugin.SetMeta("_gei_inspector_id", foreignInspector.GetInstanceId());
+            var ensure = t.GetMethod("EnsureBuilt", inst);
+            sb.Append("EnsureBuilt=").Append(ensure?.Invoke(plugin, null));
+            sb.Append(" foreign_dock_valid=").Append(IsInstanceValid(foreignDock));
+            sb.Append(" foreign_dock_in_tree=").Append(IsInstanceValid(foreignDock) && foreignDock.IsInsideTree());
+            sb.Append(" foreign_inspector_valid=").Append(IsInstanceValid(foreignInspector));
+            sb.Append(" plugin_valid=").Append(IsInstanceValid(plugin));
+        }
+        catch (Exception e) { sb.Append(" EXC ").Append(e.InnerException?.GetType().Name ?? e.GetType().Name).Append(": ").Append(e.InnerException?.Message ?? e.Message); }
+        finally
+        {
+            if (IsInstanceValid(foreignDock)) foreignDock.Free();
+            foreignInspector.Dispose();
+        }
+        return sb.ToString();
+    }
+
     /// <summary>The instance id of the debugger plugin the add-on's plugin holds (field _debugger), or 0.</summary>
     public ulong DebuggerIdOf(Node plugin)
     {
@@ -173,7 +234,7 @@ public partial class ToolHostProbe : Node
     {
         var found = GetTree().Root.FindChild("ToolsWizard", true, false);
         if (found == null) return "NO-WIZARD";
-        if (found is not CalibrationWizard wizard) return "SCRIPTLESS script=" + (found.GetScript().Obj as Script)?.ResourcePath;
+        if (found is not CalibrationWizard wizard) return "SCRIPTLESS script=" + ScriptPathOf(found);
         var (target, device, read, rest, auto) = (wizard.Target, wizard.Device, wizard.ReadDevice, wizard.RestSeconds, wizard.AutoApply);
         var sb = new StringBuilder();
         try
@@ -234,7 +295,8 @@ public partial class ToolHostProbe : Node
         if (f != null && f.GetValue(plugin) is GodotObject o && IsInstanceValid(o)) return o.GetInstanceId();
         var id = plugin.GetType().GetField("_inspectorId", flags);
         if (id != null && id.GetValue(plugin) is ulong u) return u;
-        return 0;
+        // The parts-by-id prototype keeps it only as metadata on the plugin.
+        return plugin.HasMeta("_gei_inspector_id") ? plugin.GetMeta("_gei_inspector_id").AsUInt64() : 0;
     }
 
     /// <summary>
@@ -288,7 +350,7 @@ public partial class ToolHostProbe : Node
     private static string OwnerPath(Node n)
     {
         for (var a = n; a != null; a = a.GetParent())
-            if (a.GetScript().Obj is Script s && s.ResourcePath.Contains("godot_enhanced_input")) return s.ResourcePath.GetFile() + (a == n ? "" : "/…");
+            if (ScriptPathOf(a) is string p && p.Contains("godot_enhanced_input")) return p.GetFile() + (a == n ? "" : "/…");
         return "(editor)";
     }
 
@@ -313,7 +375,7 @@ public partial class ToolHostProbe : Node
         if (hostValid)
         {
             sb.Append(" host_name=").Append(_host.Name).Append(" host_pm=").Append(_host.ProcessMode);
-            sb.Append(" host_script=").Append(_host.GetScript().VariantType != Variant.Type.Nil ? 1 : 0);
+            sb.Append(" host_script=").Append(ScriptPathOf(_host) != null ? 1 : 0);
             try { sb.Append(" host_users=").Append(_host.Users.Count); } catch (Exception e) { sb.Append(" host_users=EX:").Append(e.GetType().Name); }
             try
             {

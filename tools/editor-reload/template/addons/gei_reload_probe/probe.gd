@@ -221,6 +221,12 @@ func _do(step: String) -> void:
 			_count_script(get_tree().root, "EnhancedInputPlugin.cs", pls)
 			for pl in pls:
 				_p("forget-dock %s" % str(_stamp_node.call("ForgetDock", pl)))
+		"stale-ids":
+			var pls := []
+			_count_script(get_tree().root, "EnhancedInputPlugin.cs", pls)
+			for pl in pls:
+				_p("stale-ids %s" % str(_stamp_node.call("StaleIds", pl)))
+			await _frames(3)
 		"teardown-twice":
 			var pls := []
 			_count_script(get_tree().root, "EnhancedInputPlugin.cs", pls)
@@ -267,6 +273,26 @@ func _do(step: String) -> void:
 						stop.emit_signal("pressed")
 					await _seconds(0.5)
 					_p("dbg-profile off %s" % str(_stamp_node.call("DebuggerTabReport", tab)))
+		"dumpwait":
+			# DIAGNOSTIC ONLY: blocks the editor until the harness has written a .NET dump of this process.
+			var mark := OS.get_environment("GEI_DUMP_MARK")
+			if mark == "":
+				_p("dumpwait skipped (no GEI_DUMP_MARK)")
+			else:
+				var f := FileAccess.open(mark, FileAccess.WRITE)
+				f.store_string(str(OS.get_process_id()))
+				f.close()
+				var waited := 0
+				while not FileAccess.file_exists(mark + ".done") and waited < 180000:
+					OS.delay_msec(200)
+					waited += 200
+				_p("dumpwait released after %d ms" % waited)
+		"garbage":
+			# DIAGNOSTIC ONLY: recreates main's backlog of throwaway InputSource objects.
+			_p("garbage %s" % str(_stamp_node.call("MakeGarbage", 3000)))
+		"gc-nowait":
+			# DIAGNOSTIC ONLY: moves unreachable objects to the finalizer queue right before the editor quits; never a fix.
+			_p("gc-nowait %s" % str(_stamp_node.call("CollectNoWait")))
 		"gc":
 			# DIAGNOSTIC ONLY (tests whether objects waiting for the .NET finalizer cause the reload abort); never a fix.
 			_p("gc %s" % str(_stamp_node.call("DrainFinalizers")))
