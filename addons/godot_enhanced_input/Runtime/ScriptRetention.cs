@@ -98,12 +98,21 @@ internal sealed class ScriptRetention
     {
         // This object already uses its script, so getting it loads nothing. The plugin's own scripts are held already
         // (a class with no script of its own of the game's shows the plugin class's).
-        var script = IsPluginClass(type) ? null : instance.GetScript().As<Script>();
+        Script script = null;
+        if (!IsPluginClass(type))
+        {
+            // GetScript() returns a new Variant holding the script; release it here, not on the .NET finalizer thread.
+            using var held = instance.GetScript();
+            script = held.As<Script>();
+        }
         if (script != null && script.ResourcePath.StartsWith(PluginRoot, StringComparison.Ordinal)) script = null;
         lock (_ownGate)
         {
             if (!_seenClasses.TryAdd(type, 0) || script == null || IsClosed) return;
-            (_ownScripts ??= new Godot.Collections.Array()).Add(script);
+            // An explicit Variant, released at once: the array keeps its own reference. An implicit conversion's
+            // Variant is left to the .NET finalizer, which can release it after Godot's C# layer has shut down.
+            using var entry = Variant.From(script);
+            (_ownScripts ??= new Godot.Collections.Array()).Add(entry);
         }
     }
 
@@ -144,7 +153,11 @@ internal sealed class ScriptRetention
                 // Already loaded when an instance exists: this takes one more reference, it does not reload. A plugin
                 // object this load makes calls Ensure again: the state is Loading, so it returns at once.
                 var script = ResourceLoader.Load<Script>(path, null, ResourceLoader.CacheMode.Reuse);
-                if (script != null) scripts.Add(script);
+                if (script != null)
+                {
+                    using var entry = Variant.From(script);   // released at once; the array keeps its own reference
+                    scripts.Add(entry);
+                }
                 else GD.PushError($"[GodotEnhancedInput] could not load the plugin script {path} to keep it loaded (godotengine/godot#109711 workaround).");
             }
         }
