@@ -36,7 +36,7 @@ permissions:
 
 env:
   PHASE_IN: CA1305;CA1310;CA2231
-  MIN_TESTS: '6368'
+  MIN_TESTS: '6522'
   # The release measure (#169) runs in its own process, below: every row collects the whole managed heap six times, which
   # inside the full suite (a heap that grew over thousands of tests) took over 17 minutes on Windows, alone about one.
   RELEASE_CLASS: GodotEnhancedInput.Tests.Users.ScriptCollectionReleaseTests
