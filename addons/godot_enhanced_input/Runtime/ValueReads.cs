@@ -352,13 +352,18 @@ internal static class ScriptValues
                 throw new System.InvalidOperationException($"the custom payload {payload.GetType().FullName} could not be given to GDScript ({e.GetType().Name}: {e.Message}).", e);
             }
         }
-        // The payload's Variant is the payload's answer for this call: the dictionary takes its own reference to the value
-        // and the Variant is released here.
-        return Common(value)
+        return CustomData(value, type, converted);
+    }
+
+    // The payload's Variant stays the payload's: ICustomInputPayload gives a read no ownership of it (a payload may cache
+    // it and return it to every read). So it comes in as a value the caller keeps: the dictionary takes its own copy and
+    // the Variant is left as it was, as alpha 6 left it. A Variant made fresh for each call goes to the .NET finalizer,
+    // as it did then.
+    private static Godot.Collections.Dictionary CustomData(in ActionValue value, string type, Variant payload)
+        => Common(value)
             .Put("type", type)
             .PutOwned("lanes", Lanes(value))
-            .PutOwned("payload", converted);
-    }
+            .Put("payload", payload);
 
     /// <summary>A snapshot: phase, value, edges, events, counts and the ordered event log.</summary>
     public static Godot.Collections.Dictionary SnapshotData(ActionSnapshot s)
