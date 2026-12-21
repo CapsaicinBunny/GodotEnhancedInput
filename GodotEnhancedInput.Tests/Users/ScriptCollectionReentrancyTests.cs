@@ -57,7 +57,7 @@ public sealed class ScriptCollectionReentrancyTests(EngineFixture fixture)
             teardown.Dispose();
             ScriptCollectionRelease.AfterMarshalling(holder);
             Assert.True(ScriptCollectionRelease.Waiting);
-            Assert.Equal(0, record.Count);
+            Assert.Empty(record);
 
             // The next registration releases it: the teardown runs inside that release and registers its own wrapper.
             ScriptCollectionRelease.AfterMarshalling(new Godot.Collections.Array());
