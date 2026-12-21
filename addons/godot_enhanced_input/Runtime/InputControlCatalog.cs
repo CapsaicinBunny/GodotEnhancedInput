@@ -58,16 +58,8 @@ public sealed class InputControlEntry
     public bool CanBePart => Kind is ActionValueKind.Digital or ActionValueKind.Axis1D && IsSingle;
 
     /// <summary>Whether it is one control: not a set of keys, a composite (<c>pose(…)</c>, <c>ray(…)</c>) or "none".</summary>
-    public bool IsSingle => _isSingle ??= ReadIsSingle(Path);
-
-    // Parsed only to read its kind, then released (not left for the .NET finalizer).
-    private static bool ReadIsSingle(string path)
-    {
-        var source = InputSourcePath.ParseOrNull(path);
-        if (source == null) return false;
-        try { return source.Kind is not (SourceKind.None or SourceKind.Composite or SourceKind.KeyAxis1D or SourceKind.KeyAxis2D); }
-        finally { InputSourcePath.ReleaseTemporary(source); }
-    }
+    public bool IsSingle => _isSingle ??= InputSourcePath.ParseOrNull(Path) is { } source
+                                          && source.Kind is not (SourceKind.None or SourceKind.Composite or SourceKind.KeyAxis1D or SourceKind.KeyAxis2D);
 
     private bool? _isSingle;
 
@@ -179,7 +171,7 @@ public static class InputControlCatalog
     public static InputControlEntry Find(string path)
     {
         if (string.IsNullOrEmpty(path)) return null;
-        string canonical = InputSourcePath.Canonical(path) ?? path;
+        string canonical = InputSourcePath.ParseOrNull(path) is { } source ? InputSourcePath.Format(source) : path;
         foreach (var entry in Entries)
             if (string.Equals(entry.Path, canonical, StringComparison.Ordinal)) return entry;
         return null;
@@ -250,19 +242,17 @@ public static class InputControlCatalog
         Key.Apostrophe, Key.Comma, Key.Period, Key.Slash, Key.Section, Key.Yen,
     };
 
-    // Every source made here exists only to be written as its entry's path: each is released right after (through
-    // FormatTemporary), so building the catalog leaves none of them for the .NET finalizer.
     private static List<InputControlEntry> Build()
     {
         var list = new List<InputControlEntry>();
         var listedKeys = new HashSet<Key>();
         void Add(string group, string label, InputSource source, ActionValueKind kind, string keywords = "")
-            => list.Add(new InputControlEntry(group, label, InputSourcePath.FormatTemporary(source), kind, keywords));
+            => list.Add(new InputControlEntry(group, label, InputSourcePath.Format(source), kind, keywords));
         // A part of the control added last ("Up" of the left stick), found by its full name too.
         void AddPart(string label, string fullName, InputSource source, ActionValueKind kind, string keywords = "")
         {
             var whole = list[^1].Parent.Length == 0 ? list[^1] : list.FindLast(e => e.Group == list[^1].Group && e.Path == list[^1].Parent);
-            list.Add(new InputControlEntry(whole.Group, label, InputSourcePath.FormatTemporary(source), kind, $"{fullName} {keywords}".Trim(), whole.Path));
+            list.Add(new InputControlEntry(whole.Group, label, InputSourcePath.Format(source), kind, $"{fullName} {keywords}".Trim(), whole.Path));
         }
         // Written back the way Format writes it (canonical: "pad:lt" is "pad:trigger_left"), so the current input is found.
         void AddPath(string group, string label, string path, ActionValueKind kind, string keywords = "")
@@ -410,11 +400,11 @@ public static class InputControlCatalog
             var (group, set, style, older, _, _, _, _) = section;
             string words = $"{group} {older} controller";
             void Control(string label, InputSource source, ActionValueKind kind, string keywords = "")
-                => list.Add(new InputControlEntry(group, label, InputSourcePath.FormatTemporary(source), kind, $"{words} {keywords}".Trim(), controllers: set));
+                => list.Add(new InputControlEntry(group, label, InputSourcePath.Format(source), kind, $"{words} {keywords}".Trim(), controllers: set));
             void Part(string label, string fullName, InputSource source, ActionValueKind kind)
             {
                 var whole = list[^1].Parent.Length == 0 ? list[^1] : list.FindLast(e => e.Group == group && e.Path == list[^1].Parent);
-                list.Add(new InputControlEntry(group, label, InputSourcePath.FormatTemporary(source), kind, $"{fullName} {words}", whole.Path, set));
+                list.Add(new InputControlEntry(group, label, InputSourcePath.Format(source), kind, $"{fullName} {words}", whole.Path, set));
             }
             void Press(JoyButton button, string name = null)
                 => Control(name ?? InputPrompts.JoyButtonName(button, style), InputSource.ForJoyButton(button), ActionValueKind.Digital,
@@ -432,7 +422,7 @@ public static class InputControlCatalog
                 Part("X (left − / right +)", InputPrompts.JoyAxisName(x, style: style), InputSource.ForJoyAxis(x), ActionValueKind.Axis1D);
                 Part("Y (up − / down +)", InputPrompts.JoyAxisName(y, style: style), InputSource.ForJoyAxis(y), ActionValueKind.Axis1D);
             }
-            list.Add(new InputControlEntry(group, "D-Pad (2D axis)", InputSourcePath.FormatTemporary(InputSourcePath.Parse("axis2d(pad:dpad_up, pad:dpad_down, pad:dpad_left, pad:dpad_right)")),
+            list.Add(new InputControlEntry(group, "D-Pad (2D axis)", InputSourcePath.Format(InputSourcePath.Parse("axis2d(pad:dpad_up, pad:dpad_down, pad:dpad_left, pad:dpad_right)")),
                 ActionValueKind.Axis2D, $"{words} dpad", controllers: set));
             foreach (var (button, name) in new[] { (JoyButton.DpadUp, "Up"), (JoyButton.DpadDown, "Down"), (JoyButton.DpadLeft, "Left"), (JoyButton.DpadRight, "Right") })
                 Part(name, InputPrompts.JoyButtonName(button, style), InputSource.ForJoyButton(button), ActionValueKind.Digital);
@@ -529,7 +519,7 @@ public static class InputControlCatalog
         // there works on that controller only.
         foreach (var (group, set, words, controls) in XRSections)
             foreach (var (control, label, kind) in controls)
-                list.Add(new InputControlEntry(group, label, InputSourcePath.FormatTemporary(InputSource.ForDeviceControl(XRInputBackend.DeviceType, control)), kind,
+                list.Add(new InputControlEntry(group, label, InputSourcePath.Format(InputSource.ForDeviceControl(XRInputBackend.DeviceType, control)), kind,
                     $"{words} vr controller {control}", controllers: set));
 
         // An eye tracker through EyeTrackerBackend (device type "eye").

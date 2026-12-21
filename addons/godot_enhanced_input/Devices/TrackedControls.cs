@@ -10,7 +10,7 @@ namespace GodotEnhancedInput;
 internal static class TrackedControls
 {
     /// <summary>The path of a backend device's control ("@&lt;type&gt;:&lt;control&gt;", names quoted where they need it).</summary>
-    internal static string Path(string deviceType, string control) => InputSourcePath.FormatTemporary(InputSource.ForDeviceControl(deviceType, control));
+    internal static string Path(string deviceType, string control) => InputSourcePath.Format(InputSource.ForDeviceControl(deviceType, control));
 
     /// <summary>A position in metres.</summary>
     internal static InputControlDescriptor Position(string deviceType, string control, string displayName)

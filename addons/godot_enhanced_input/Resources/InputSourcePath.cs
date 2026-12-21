@@ -67,10 +67,7 @@ public static class InputSourcePath
             var parser = new Parser(text);
             var source = parser.ParseAll();
             if (source.Kind == SourceKind.Composite && source.CompositeDepth is int depth && depth > InputSource.MaxCompositeDepth)
-            {
-                ReleaseTemporary(source);   // refused: nobody gets it
                 throw new FormatException($"'{text}' nests composites {depth} deep: players read {InputSource.MaxCompositeDepth}");
-            }
             return source;
         }
         catch (ArgumentException e)
@@ -85,57 +82,6 @@ public static class InputSourcePath
     {
         try { return Parse(text); }
         catch (FormatException) { return null; }
-    }
-
-    // Here, not on InputSource: Godot registers every method of a script class for scripts to call, and this one is
-    // for this assembly only.
-    /// <summary>
-    /// Releases a source that was made only to be read here (written as a path, parsed to compare or inspect) and was
-    /// never handed to anyone, with its parts list and its parts, so none of it is left for the .NET finalizer. Never call
-    /// it on a source a caller passed in, one returned to a caller, one held by a binding, a layout or a cache, or one
-    /// whose parts came from elsewhere: it disposes every part too.
-    /// </summary>
-    internal static void ReleaseTemporary(InputSource source) => ReleaseTemporary(source, 0);
-
-    private static void ReleaseTemporary(InputSource source, int depth)
-    {
-        if (source == null) return;
-        var list = source.PartList;
-        InputSource[] parts = null;
-        // A temporary is a tree the parser or a factory just made; the depth limit only stops a malformed one.
-        if (list != null && list.Count > 0 && depth < InputSource.MaxCompositeDepth + 1)
-        {
-            parts = new InputSource[list.Count];
-            for (int i = 0; i < parts.Length; i++) parts[i] = list[i];
-        }
-        // The source first: nothing else holds it, so it is freed now. Then its list, which frees its hold on the
-        // parts, so each part is freed by its own Dispose instead of being detached from its script while still held.
-        source.Dispose();
-        ((Godot.Collections.Array)list)?.Dispose();   // the typed list is a view of this one, which owns the native array
-        if (parts == null) return;
-        foreach (var part in parts) ReleaseTemporary(part, depth + 1);
-    }
-
-    /// <summary>
-    /// The canonical spelling of a path (<c>Format(Parse(text))</c>), or null when it is not one. The source parsed to
-    /// get it is released at once, not left for the .NET finalizer.
-    /// </summary>
-    internal static string Canonical(string text)
-    {
-        var source = ParseOrNull(text);
-        if (source == null) return null;
-        try { return Format(source); }
-        finally { ReleaseTemporary(source); }
-    }
-
-    /// <summary>
-    /// The path of a source made only to be written (<c>Format(InputSource.ForKey(key))</c>), which is then released
-    /// with its parts, not left for the .NET finalizer. Only for a source made for this call: never one a caller keeps.
-    /// </summary>
-    internal static string FormatTemporary(InputSource temporary)
-    {
-        try { return Format(temporary); }
-        finally { ReleaseTemporary(temporary); }
     }
 
     // ------------------------------------------------------------------
@@ -170,13 +116,6 @@ public static class InputSourcePath
 
         public Parser(string text) => _text = text;
 
-        // What a refused path parsed so far: made here, held by nobody else.
-        private static void ReleaseAll(List<InputSource> parts)
-        {
-            foreach (var part in parts) ReleaseTemporary(part);
-            parts.Clear();
-        }
-
         // A message that quotes the part it is about stands alone; any other names the whole path.
         private FormatException Error(string message) => new(message.StartsWith('\'') ? message : $"'{_text}': {message}");
 
@@ -185,18 +124,10 @@ public static class InputSourcePath
         public InputSource ParseAll()
         {
             var source = ParseExpression();
-            try
-            {
-                SkipSpace();
-                if (_pos < _text.Length) throw Error($"unexpected text {Here} (between sources: ' + ', ' | ' or ',')");
-                if (_wildcards.Count > 0) throw Error("'/*' (every part of a pose) only stands alone in pose(…) or ray(…)");
-                return source;
-            }
-            catch
-            {
-                ReleaseTemporary(source);   // refused: what was parsed so far goes nowhere
-                throw;
-            }
+            SkipSpace();
+            if (_pos < _text.Length) throw Error($"unexpected text {Here} (between sources: ' + ', ' | ' or ',')");
+            if (_wildcards.Count > 0) throw Error("'/*' (every part of a pose) only stands alone in pose(…) or ray(…)");
+            return source;
         }
 
         private void SkipSpace()
@@ -222,15 +153,7 @@ public static class InputSourcePath
             try
             {
                 var parts = new List<InputSource> { ParseTerm() };
-                try
-                {
-                    while (Peek() == '|') { _pos++; parts.Add(ParseTerm()); }
-                }
-                catch
-                {
-                    ReleaseAll(parts);
-                    throw;
-                }
+                while (Peek() == '|') { _pos++; parts.Add(ParseTerm()); }
                 return parts.Count == 1 ? parts[0] : InputSource.Composite(CompositeMode.AnyOf, parts.ToArray());
             }
             finally { _nesting--; }
@@ -239,15 +162,7 @@ public static class InputSourcePath
         private InputSource ParseTerm()
         {
             var parts = new List<InputSource> { ParsePrimary() };
-            try
-            {
-                while (Peek() == '+') { _pos++; parts.Add(ParsePrimary()); }
-            }
-            catch
-            {
-                ReleaseAll(parts);
-                throw;
-            }
+            while (Peek() == '+') { _pos++; parts.Add(ParsePrimary()); }
             return parts.Count == 1 ? parts[0] : InputSource.Composite(CompositeMode.WithModifiers, parts.ToArray());
         }
 
@@ -258,12 +173,7 @@ public static class InputSourcePath
             {
                 _pos++;
                 var inner = ParseExpression();
-                try { Expect(')'); }
-                catch
-                {
-                    ReleaseTemporary(inner);
-                    throw;
-                }
+                Expect(')');
                 return inner;
             }
             if (c == '@') { _pos++; return ParseDeviceControl(); }
@@ -292,9 +202,9 @@ public static class InputSourcePath
             if (name != "skeleton" && Array.FindIndex(Functions, f => f.Name == name) < 0)
                 throw Error($"'{name}(' is not a source path: no composite is called {name} (anyof, withmodifiers, axis1d to axis4d, pose, pose2d, ray, skeleton)");
             if (++_nesting > MaxNesting) throw Error($"nested more than {MaxNesting} deep");
-            var parts = new List<InputSource>();
             try
             {
+                var parts = new List<InputSource>();
                 if (Peek() != ')')
                 {
                     parts.Add(ParseExpression());
@@ -316,14 +226,10 @@ public static class InputSourcePath
                     // pose(@xr:aim/*), ray(@xr:aim/*): every part of a backend pose.
                     if (parts.Count == 1 && _wildcards.Remove(parts[0]))
                     {
-                        // The stand-in only names the backend pose: the composite made from it replaces it.
                         var pose = parts[0];
-                        var made = mode == CompositeMode.Pose ? InputSource.Pose(pose.DeviceType, pose.ControlName, pose.Device)
-                            : mode == CompositeMode.Ray ? InputSource.Ray(pose.DeviceType, pose.ControlName, pose.Device)
-                            : throw Error("'/*' (every part of a pose) only stands alone in pose(…) or ray(…)");
-                        parts.Clear();
-                        ReleaseTemporary(pose);
-                        return made;
+                        if (mode == CompositeMode.Pose) return InputSource.Pose(pose.DeviceType, pose.ControlName, pose.Device);
+                        if (mode == CompositeMode.Ray) return InputSource.Ray(pose.DeviceType, pose.ControlName, pose.Device);
+                        throw Error("'/*' (every part of a pose) only stands alone in pose(…) or ray(…)");
                     }
                     if (parts.Count < min || parts.Count > max)
                         throw Error(min == max ? $"{fn}(…) takes {min} parts, not {parts.Count}"
@@ -332,11 +238,6 @@ public static class InputSourcePath
                     return InputSource.Composite(mode, parts.ToArray());
                 }
                 throw Error($"'{name}(' is not a source path");
-            }
-            catch
-            {
-                ReleaseAll(parts);   // refused: the parts parsed so far go nowhere
-                throw;
             }
             finally { _nesting--; }
         }

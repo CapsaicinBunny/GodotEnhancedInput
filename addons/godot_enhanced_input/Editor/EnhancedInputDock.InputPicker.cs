@@ -186,7 +186,8 @@ public partial class EnhancedInputDock
         // A path typed into the search that the list does not have.
         if (searching)
         {
-            string path = InputSourcePath.Canonical(search.Trim());
+            var typed = InputSourcePath.ParseOrNull(search.Trim());
+            string path = typed == null ? null : InputSourcePath.Format(typed);
             if (path != null && !_pickerEntries.Any(e => string.Equals(e.Path, path, StringComparison.Ordinal)))
             {
                 var use = _pickerTree.CreateItem(root);
@@ -282,14 +283,14 @@ public partial class EnhancedInputDock
         builtIn.Sort(StringComparer.Ordinal);
         foreach (var (group, names) in new[] { ("Other/Input Map actions", own), ("Other/Built-in UI actions", builtIn) })
             foreach (var action in names)
-                list.Add(new InputControlEntry(group, action, InputSourcePath.FormatTemporary(InputSource.ForInputMapAction(action)), ActionValueKind.Axis1D, "inputmap project settings"));
+                list.Add(new InputControlEntry(group, action, InputSourcePath.Format(InputSource.ForInputMapAction(action)), ActionValueKind.Axis1D, "inputmap project settings"));
 
         var virtuals = new SortedDictionary<string, ActionValueKind>(StringComparer.Ordinal);
         foreach (var (_, context) in _contexts)
             foreach (var binding in context.Bindings)
                 if (binding?.Source != null) CollectVirtual(binding.Source, binding.Action?.ValueKind ?? ActionValueKind.Axis1D, virtuals);
         foreach (var (name, kind) in virtuals)
-            list.Add(new InputControlEntry("Other/Virtual controls", name, InputSourcePath.FormatTemporary(InputSource.ForVirtual(name)), kind, "virtual on-screen touch code"));
+            list.Add(new InputControlEntry("Other/Virtual controls", name, InputSourcePath.Format(InputSource.ForVirtual(name)), kind, "virtual on-screen touch code"));
         return list;
     }
 

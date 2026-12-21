@@ -216,9 +216,7 @@ public partial class EnhancedInputDock
         catch (Exception) { return result; }
         if (source == null) return result;
         keys.Clear();
-        // Made only to list the channels it reads: released now, not left for the .NET finalizer.
-        try { source.CollectKeys(keys); }
-        finally { InputSourcePath.ReleaseTemporary(source); }
+        source.CollectKeys(keys);
         foreach (var key in keys)
         {
             var exact = T.Inspected >= 0 && key.IsJoypad ? key with { Device = T.Inspected } : key;
