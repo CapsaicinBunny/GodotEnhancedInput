@@ -363,6 +363,112 @@ esac
     $stale = Join-Path $root 'stale-allowlist.txt'
     'GodotEnhancedInput.Tests.NoSuchTests | ^ERROR: anything$' | Set-Content -LiteralPath $stale
     MustFail 'an allow-list entry naming a test class that does not exist' { & $engineLog -Path $provoked -AllowList $stale -SourceRoot $checkout }
+
+    # Select-TestReports.ps1: which report artifact "CI passed" reads for each platform. Runs are recorded data shaped as
+    # the GitHub API returns them; the times of attempts 1 and 2 are those of run 50690148848 (12-20), where a re-run of
+    # the failed Linux job left the attempt-1 report of Linux in the run beside the attempt-2 one, and the old download by
+    # name pattern read the stale one.
+    $select = Join-Path $PSScriptRoot 'Select-TestReports.ps1'
+    $sha = 'ec83e7e9ed3971b4f48f52ca50e04b0aa07b4231'
+    $linux1 = @{ os = 'ubuntu-latest'; started = '2026-12-20T22:43:14Z'; completed = '2026-12-20T22:48:30Z'; conclusion = 'failure' }
+    $linux2 = @{ os = 'ubuntu-latest'; started = '2026-12-20T22:56:13Z'; completed = '2026-12-20T23:02:58Z'; conclusion = 'success' }
+    $windows1 = @{ os = 'windows-latest'; started = '2026-12-20T22:43:10Z'; completed = '2026-12-20T22:52:10Z'; conclusion = 'success' }
+    $runCount = 0
+    # -Attempts: one list of jobs per attempt. -Artifacts: @{ name; attempt (identity); os; sha; run; extra; noIdentity; expired; runOf }.
+    function New-Run([object[]]$Attempts, [object[]]$Artifacts) {
+        $script:runCount++
+        $dir = Join-Path $root "select-$($script:runCount)"
+        New-Item -ItemType Directory -Path (Join-Path $dir 'artifacts') | Out-Null
+        for ($n = 1; $n -le $Attempts.Count; $n++) {
+            $jobs = @(foreach ($j in $Attempts[$n - 1]) {
+                @{ name = "Tests / Test ($($j.os))"; status = 'completed'; conclusion = $j.conclusion; started_at = $j.started; completed_at = $j.completed; run_attempt = $n }
+            })
+            @{ jobs = $jobs } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $dir "attempt-$n-jobs.json")
+        }
+        $id = 1000
+        $list = @(foreach ($a in $Artifacts) {
+            $id++
+            $files = Join-Path $dir "artifacts/$id"
+            New-Item -ItemType Directory -Path $files | Out-Null
+            "report of $($a.name)" | Set-Content (Join-Path $files 'tests.json')
+            if (!$a.noIdentity) {
+                $lines = @("run_id=$(if ($a.run) { $a.run } else { '50690148848' })", "run_attempt=$($a.attempt)",
+                           "platform=$(if ($a.os) { $a.os } else { ($a.name -replace '^test-results-(.+)-attempt-\d+$', '$1') })",
+                           "commit=$(if ($a.sha) { $a.sha } else { $sha })")
+                if ($a.extra) { $lines += $a.extra }
+                $lines | Set-Content (Join-Path $files 'report-identity.txt')
+            }
+            @{ id = $id; name = $a.name; expired = [bool]$a.expired; workflow_run = @{ id = $(if ($a.runOf) { $a.runOf } else { 50690148848 }) } }
+        })
+        @{ artifacts = $list } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $dir 'artifacts.json')
+        return $dir
+    }
+    function Invoke-Select([string]$Dir, [int]$Attempt, [string]$Platforms = '["ubuntu-latest", "windows-latest"]') {
+        $out = Join-Path $Dir 'out'
+        & $select -Platforms $Platforms -RunId 50690148848 -Attempt $Attempt -Sha $sha -OutDir $out -DataDir $Dir | Out-Null
+        return $out
+    }
+    function Assert-Picked([string]$Out, [string]$Os, [string]$Name) {
+        $text = Get-Content -Raw (Join-Path $Out "test-results-$Os/tests.json")
+        if ($text.Trim() -ne "report of $Name") { throw "Expected $Os to read $Name, read: $text" }
+        if (Test-Path (Join-Path $Out "test-results-$Os/report-identity.txt")) { throw 'The identity file was left among the reports.' }
+    }
+    $l1 = @{ name = 'test-results-ubuntu-latest-attempt-1'; attempt = 1 }
+    $l2 = @{ name = 'test-results-ubuntu-latest-attempt-2'; attempt = 2 }
+    $w1 = @{ name = 'test-results-windows-latest-attempt-1'; attempt = 1 }
+    $w2 = @{ name = 'test-results-windows-latest-attempt-2'; attempt = 2 }
+    $windows2 = @{ os = 'windows-latest'; started = '2026-12-20T22:56:20Z'; completed = '2026-12-20T23:05:01Z'; conclusion = 'success' }
+
+    $out = Invoke-Select (New-Run @(, @($linux1, $windows1)) @($l1, $w1)) 1
+    Assert-Picked $out 'ubuntu-latest' $l1.name; Assert-Picked $out 'windows-latest' $w1.name
+    Write-Output 'Accepted: one attempt, each platform its own report'
+    # The case of run 50690148848: attempt 2 re-ran only Linux; Windows carries over attempt 1's execution.
+    $out = Invoke-Select (New-Run @(@($linux1, $windows1), @($linux2, $windows1)) @($l1, $w1, $l2)) 2
+    Assert-Picked $out 'ubuntu-latest' $l2.name; Assert-Picked $out 'windows-latest' $w1.name
+    Write-Output 'Accepted: a re-run of the failed Linux job reads the new Linux report and the carried-over Windows one'
+    $out = Invoke-Select (New-Run @(@($linux1, $windows1), @($linux2, $windows2)) @($l1, $w1, $l2, $w2)) 2
+    Assert-Picked $out 'ubuntu-latest' $l2.name; Assert-Picked $out 'windows-latest' $w2.name
+    Write-Output 'Accepted: a re-run of every job reads only the new reports'
+    $out = Invoke-Select (New-Run @(@($linux1, $windows1), @($linux2, $windows1), @($linux2, $windows1)) @($l1, $w1, $l2)) 3
+    Assert-Picked $out 'ubuntu-latest' $l2.name; Assert-Picked $out 'windows-latest' $w1.name
+    Write-Output 'Accepted: a third attempt that re-ran nothing of Tests carries both executions over'
+
+    $partial = @(@($linux1, $windows1), @($linux2, $windows1))
+    $unfinished = @{ os = 'ubuntu-latest'; started = '2026-12-20T22:56:13Z'; completed = $null; conclusion = $null }
+    $controls = [ordered]@{
+        'a stale report: the re-run Linux job uploaded nothing, only attempt 1''s report is there' = @{ attempts = $partial; artifacts = @($l1, $w1); attempt = 2 }
+        'a partial re-run whose carried-over Windows report is missing' = @{ attempts = $partial; artifacts = @($l1, $l2); attempt = 2 }
+        'a failed upload in a single attempt' = @{ attempts = @(, @($linux1, $windows1)); artifacts = @($w1); attempt = 1 }
+        'two reports with the same name' = @{ attempts = $partial; artifacts = @($l1, $w1, $l2, $l2); attempt = 2 }
+        'a report of another commit' = @{ attempts = $partial; artifacts = @($l1, $w1, @{ name = $l2.name; attempt = 2; sha = '0000000000000000000000000000000000000000' }); attempt = 2 }
+        'a report whose identity names another attempt' = @{ attempts = $partial; artifacts = @($l1, $w1, @{ name = $l2.name; attempt = 1 }); attempt = 2 }
+        'a report whose identity names another platform' = @{ attempts = $partial; artifacts = @($l1, $w1, @{ name = $l2.name; attempt = 2; os = 'windows-latest' }); attempt = 2 }
+        'a report whose identity names another run' = @{ attempts = $partial; artifacts = @($l1, $w1, @{ name = $l2.name; attempt = 2; run = '1' }); attempt = 2 }
+        'a report from another run' = @{ attempts = $partial; artifacts = @($l1, $w1, @{ name = $l2.name; attempt = 2; runOf = 1 }); attempt = 2 }
+        'a report without an identity' = @{ attempts = $partial; artifacts = @($l1, $w1, @{ name = $l2.name; noIdentity = $true }); attempt = 2 }
+        'an identity with a field the check does not know' = @{ attempts = $partial; artifacts = @($l1, $w1, @{ name = $l2.name; attempt = 2; extra = 'verdict=pass' }); attempt = 2 }
+        'an identity naming a field twice' = @{ attempts = $partial; artifacts = @($l1, $w1, @{ name = $l2.name; attempt = 2; extra = 'commit=' + $sha }); attempt = 2 }
+        'an expired report' = @{ attempts = $partial; artifacts = @($l1, $w1, @{ name = $l2.name; attempt = 2; expired = $true }); attempt = 2 }
+        'a report from a later attempt than the latest execution' = @{ attempts = $partial; artifacts = @($l1, $w1, $l2, @{ name = 'test-results-windows-latest-attempt-2'; attempt = 2 }); attempt = 2 }
+        'an old report named without its attempt' = @{ attempts = $partial; artifacts = @($l1, $w1, $l2, @{ name = 'test-results-windows-latest'; attempt = 1; os = 'windows-latest' }); attempt = 2 }
+        'a Tests job still running in this attempt' = @{ attempts = @(@($linux1, $windows1), @($unfinished, $windows1)); artifacts = @($l1, $w1); attempt = 2 }
+        'a scheduled platform with no Tests job' = @{ attempts = @(, @($linux1)); artifacts = @($l1); attempt = 1 }
+    }
+    foreach ($case in $controls.Keys) {
+        $c = $controls[$case]
+        $dir = New-Run $c.attempts $c.artifacts
+        MustFail "report selection: $case" { Invoke-Select $dir $c.attempt }
+    }
+    MustFail 'report selection: no platforms' { Invoke-Select (New-Run @(, @($linux1)) @($l1)) 1 '[]' }
+    # With -RequireSuccess (the Tests job reported success) every selected execution must have succeeded.
+    $dir = New-Run @(, @($linux1, $windows1)) @($l1, $w1)
+    MustFail 'report selection: a failed latest execution when success is required' {
+        & $select -Platforms '["ubuntu-latest", "windows-latest"]' -RunId 50690148848 -Attempt 1 -Sha $sha -OutDir (Join-Path $dir 'out') -DataDir $dir -RequireSuccess | Out-Null
+    }
+    $dir = New-Run @(@($linux1, $windows1), @($linux2, $windows1)) @($l1, $w1, $l2)
+    & $select -Platforms '["ubuntu-latest", "windows-latest"]' -RunId 50690148848 -Attempt 2 -Sha $sha -OutDir (Join-Path $dir 'out') -DataDir $dir -RequireSuccess | Out-Null
+    Assert-Picked (Join-Path $dir 'out') 'ubuntu-latest' $l2.name
+    Write-Output 'Accepted: success required, and every latest execution succeeded'
     Write-Output 'CI evidence negative controls passed.'
 } finally {
     Remove-Item -LiteralPath $root -Recurse -Force
