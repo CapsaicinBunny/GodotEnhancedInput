@@ -1,0 +1,15 @@
+config_version=5
+
+[application]
+config/name="E180Reload"
+config/features=PackedStringArray("4.8", "C#")
+
+[autoload]
+
+EnhancedInput="*res://addons/godot_enhanced_input/Runtime/EnhancedInput.cs"
+
+[dotnet]
+project/assembly_name="E180Reload"
+
+[editor_plugins]
+enabled=PackedStringArray("res://addons/godot_enhanced_input/plugin.cfg", "res://addons/gei_reload_probe/plugin.cfg")

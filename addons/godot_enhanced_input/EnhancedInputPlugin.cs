@@ -112,6 +112,14 @@ public partial class EnhancedInputPlugin : EditorPlugin
         {
             if (IsInstanceValid(_debugger)) _debugger.RenameTabsForRemoval();
             RemoveDebuggerPlugin(_debugger);
+            if (IsInstanceValid(_debugger))
+            {
+                // Released now that the editor has let go of it, like the inspector plugin below: left to the .NET
+                // finalizer, a toggle's or a rebuild's old debugger plugin was finalized while the next C# reload was
+                // releasing handles, and the editor aborted (#180). Its tabs, which Godot frees at the end of the
+                // frame, check that the plugin is valid before using it.
+                _debugger.Dispose();
+            }
             _debugger = null;
         }
         if (_inspector != null)

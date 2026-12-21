@@ -21,7 +21,7 @@ official Godot .NET binary, with no such pin:
 
 | Check | What it runs | Passes when |
 |---|---|---|
-| `run.sh` | A small game with the add-on as shipped (`game/`): users joining and leaving, menus opened and closed, profiles read, contexts built in code, extra hosts made and freed, scene changes, and settings built with no host (before any host exists: `prehost`, which starts the game without the `EnhancedInput` autoload; after the last one is freed: `nohost`). Ordinary allocation drives the collector. | Every run finishes its workload and exits 0, the add-on's retention was active, and nothing aborted or threw. The abort, or any other crash, fails it. |
+| `run.sh` | A small game with the add-on as shipped (`game/`): users joining and leaving, menus opened and closed, profiles read, contexts built in code, contexts using the game's own trigger, modifier and condition subclasses (`custom`), extra hosts made and freed, scene changes, and settings built with no host (before any host exists: `prehost`, which starts the game without the `EnhancedInput` autoload; after the last one is freed: `nohost`). Ordinary allocation drives the collector. | Every run finishes its workload and exits 0, the add-on's retention was active, and nothing aborted or threw. The abort, or any other crash, fails it. |
 | `monitor.sh` | Godot alone (`engine/`): one C# `RefCounted` class, dropped and constructed again while its finalizer runs. No add-on, nothing held. | Every run either aborts with the defect's own signature (*still present*) or finishes (*not reproduced*: review whether the workaround is still needed). Any other ending fails it. |
 
 ```sh
